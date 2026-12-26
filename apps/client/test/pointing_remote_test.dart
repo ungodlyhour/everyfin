@@ -12,6 +12,7 @@ import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -162,6 +163,20 @@ void main() {
     await ctx.settle(controlsTimeout);
     expect((hasControls(), pointer.isShown), (false, false));
     expect(pointer.cursor, SystemMouseCursors.none);
+    await ctx.finish();
+  });
+
+  testWidgets('OK held on the picture is a slow click, and never speeds it up', (tester) async {
+    final (ctx, pointer) = await open(tester);
+    await ctx.play(newFilm(1));
+    PlaybackState state() => ctx.session.player.playback.state.value;
+
+    final hand = await pointer.hold(const Offset(600, 200));
+    await ctx.settle(kLongPressTimeout + kPressTimeout);
+    expect((state().speed, state().phase), (1, PlaybackPhase.playing));
+    await hand.release();
+
+    expect((state().speed, state().phase), (1, PlaybackPhase.paused));
     await ctx.finish();
   });
 

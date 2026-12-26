@@ -79,7 +79,8 @@ class _VideoClicksState extends State<VideoClicks> {
 
   void _onPress() => _isMeantElsewhere ? null : widget.onPress();
 
-  void _onHold() => _isMeantElsewhere ? null : widget.onHold();
+  /// OK on a remote that points pauses, as with its arrows, however long it is held.
+  void _onHold() => _isMeantElsewhere || ServicesScope.of(context).platform.isPointedAt ? null : widget.onHold();
 
   void _onLetGo() => widget.onLetGo() ? null : _onPress();
 

@@ -1436,7 +1436,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - The highlight goes along with the pointer, and nothing scrolls or opens because of it. OK does there what it does with the arrows: it opens the page of a title, wherever on its card the pointer is, and held down it opens its menu.
 - An arrow hides the pointer and goes on from what it was on. Moving the remote brings it back.
 - The wheel moves the page, the channels of the guide, and the pages of a book. A row that goes on has an arrow at its end while the pointer is on it, and the guide has arrows for earlier and later while somebody points. With the arrows alone every page looks as on other TVs.
-- Over a film the pointer brings the controls, and goes with them. OK on the picture pauses and goes on, and on the line it goes there.
+- Over a film the pointer brings the controls, and goes with them. OK on the picture pauses and goes on, however long it is held, and on the line it goes there.
 - Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them. The coloured buttons do nothing, as on other TVs.
 
 **Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page. Point at a film in the second row, and hold OK: its menu opens. Play it, wait until the controls are gone, and move the remote: they are back, with the pointer.
