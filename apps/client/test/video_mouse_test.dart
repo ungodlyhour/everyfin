@@ -170,6 +170,19 @@ void main() {
       expect(phaseOf(ctx), PlaybackPhase.playing);
       await ctx.finish();
     });
+
+    testWidgets('gives the usual speed back, also when a finger is held meanwhile', (tester) async {
+      final (ctx, mouse) = await play(tester);
+
+      final hand = await hold(ctx, mouse);
+      final finger = await tester.startGesture(_picture + const Offset(200, 0), pointer: 300);
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      await finger.up();
+      await hand.release();
+
+      expect(speedOf(ctx), 1);
+      await ctx.finish();
+    });
   });
 
   group('the click that brings the window to the front is not for the picture', () {

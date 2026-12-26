@@ -258,6 +258,11 @@ class _VideoHandState extends State<VideoHand> {
   // Holding.
 
   void _speedUp() {
+    // A mouse and a finger can hold at once. The usual speed is the one before both.
+    if (_usualSpeed != null) {
+      return;
+    }
+
     final speeds = ServicesScope.of(context).platform.capabilities.speeds;
     if (!widget.isReady || !_isPlaying || !widget.player.canSetSpeed || !speeds.contains(_fast)) {
       return;
