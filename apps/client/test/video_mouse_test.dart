@@ -135,6 +135,43 @@ void main() {
     await ctx.finish();
   });
 
+  group('holding the button', () {
+    double speedOf(TestContext ctx) => ctx.session.player.playback.state.value.speed;
+
+    Future<TestHand> hold(TestContext ctx, TestMouse mouse) async {
+      final hand = await mouse.hold(_picture);
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      return hand;
+    }
+
+    testWidgets('plays at double speed until it is let go, and pauses nothing', (tester) async {
+      final (ctx, mouse) = await play(tester);
+
+      final hand = await hold(ctx, mouse);
+      expect((speedOf(ctx), phaseOf(ctx)), (2, PlaybackPhase.playing));
+      expect(find.text('2×'), findsOneWidget);
+      await hand.moveTo(_picture + const Offset(100, 50));
+      expect(speedOf(ctx), 2);
+      await hand.release();
+
+      expect((speedOf(ctx), phaseOf(ctx)), (1, PlaybackPhase.playing));
+      expect(find.text('2×'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is a slow click while the video is paused', (tester) async {
+      final (ctx, mouse) = await play(tester);
+      await mouse.press();
+
+      final hand = await hold(ctx, mouse);
+      expect((speedOf(ctx), phaseOf(ctx)), (1, PlaybackPhase.paused));
+      await hand.release();
+
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+      await ctx.finish();
+    });
+  });
+
   group('the click that brings the window to the front is not for the picture', () {
     testWidgets('when it comes before the window is there', (tester) async {
       final (ctx, mouse) = await play(tester);

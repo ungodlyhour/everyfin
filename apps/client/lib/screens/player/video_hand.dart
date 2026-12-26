@@ -38,7 +38,7 @@ class VideoHand extends StatefulWidget {
     this.loudness,
     this.edges = EdgeInsets.zero,
     this.bubble,
-    required this.child,
+    required this.buildClicks,
   });
 
   final QueuePlayer player;
@@ -61,8 +61,8 @@ class VideoHand extends StatefulWidget {
   /// Shows the place that a pull has led to, where no line does.
   final Widget Function(Duration place, {required bool isLive})? bubble;
 
-  /// What the mouse does here.
-  final Widget child;
+  /// What the mouse does here. Holding it is the same as holding a finger, and `onLetGo` says whether that did anything.
+  final Widget Function({required VoidCallback onHold, required bool Function() onLetGo}) buildClicks;
 
   @override
   State<VideoHand> createState() => _VideoHandState();
@@ -259,7 +259,7 @@ class _VideoHandState extends State<VideoHand> {
 
   void _speedUp() {
     final speeds = ServicesScope.of(context).platform.capabilities.speeds;
-    if (_isSpent || !widget.isReady || !_isPlaying || !widget.player.canSetSpeed || !speeds.contains(_fast)) {
+    if (!widget.isReady || !_isPlaying || !widget.player.canSetSpeed || !speeds.contains(_fast)) {
       return;
     }
 
@@ -273,13 +273,18 @@ class _VideoHandState extends State<VideoHand> {
     );
   }
 
-  void _slowDown() {
-    if (_usualSpeed case final double speed) {
-      _usualSpeed = null;
-      unawaited(widget.player.setSpeed(speed));
-      _signEnd?.cancel();
-      _signEnd = Timer(Duration.zero, _clearSign);
+  /// Returns whether it was faster.
+  bool _slowDown() {
+    final speed = _usualSpeed;
+    if (speed == null) {
+      return false;
     }
+
+    _usualSpeed = null;
+    unawaited(widget.player.setSpeed(speed));
+    _signEnd?.cancel();
+    _signEnd = Timer(Duration.zero, _clearSign);
+    return true;
   }
 
   // Pulls.
@@ -422,7 +427,7 @@ class _VideoHandState extends State<VideoHand> {
       excludeFromSemantics: true,
       supportedDevices: fingers,
       onTapUp: _onTap,
-      onLongPress: _speedUp,
+      onLongPress: () => _isSpent ? null : _speedUp(),
       onLongPressUp: _slowDown,
       onLongPressCancel: _slowDown,
       onScaleStart: _startPull,
@@ -431,7 +436,7 @@ class _VideoHandState extends State<VideoHand> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          widget.child,
+          widget.buildClicks(onHold: _speedUp, onLetGo: _slowDown),
           IgnorePointer(
             child: ValueListenableBuilder(
               valueListenable: _sign,

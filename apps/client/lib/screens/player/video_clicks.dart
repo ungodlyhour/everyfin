@@ -10,13 +10,24 @@ import '../../platform/platform.dart';
 import '../../scope.dart';
 import 'video_hand.dart';
 
-/// Takes the clicks of a mouse on the picture of a video, below everything that lies over it. See [VideoHand] for
+/// Takes what a mouse does on the picture of a video, below everything that lies over it. See [VideoHand] for
 /// fingers.
 class VideoClicks extends StatefulWidget {
-  const VideoClicks({super.key, required this.onPress, required this.onEnter});
+  const VideoClicks({
+    super.key,
+    required this.onPress,
+    required this.onHold,
+    required this.onLetGo,
+    required this.onEnter,
+  });
 
   /// Comes a moment after the click, when it was not the first half of a double click. That is for full screen.
   final VoidCallback onPress;
+
+  final VoidCallback onHold;
+
+  /// Returns whether holding did anything. If not, it was a slow click.
+  final bool Function() onLetGo;
 
   /// The mouse has come to it, such as from what lies over it.
   final VoidCallback onEnter;
@@ -66,6 +77,12 @@ class _VideoClicksState extends State<VideoClicks> {
     _isMeantElsewhere = FrontScreen.notePress(context, at: event.position, isTyping: false) || isForWindow;
   }
 
+  void _onPress() => _isMeantElsewhere ? null : widget.onPress();
+
+  void _onHold() => _isMeantElsewhere ? null : widget.onHold();
+
+  void _onLetGo() => widget.onLetGo() ? null : _onPress();
+
   @override
   Widget build(BuildContext context) => MouseRegion(
     onEnter: (_) => widget.onEnter(),
@@ -75,8 +92,11 @@ class _VideoClicksState extends State<VideoClicks> {
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
         supportedDevices: _mice,
-        onTap: () => _isMeantElsewhere ? null : widget.onPress(),
+        onTap: _onPress,
         onDoubleTap: ServicesScope.of(context).platform.fullScreen?.toggle,
+        onLongPress: _onHold,
+        onLongPressUp: _onLetGo,
+        onLongPressCancel: widget.onLetGo,
       ),
     ),
   );

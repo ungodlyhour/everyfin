@@ -1058,7 +1058,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         max(0, _systemEnds - (page.height - picture.bottom)),
       ),
       bubble: isOver ? null : _buildBubble,
-      child: VideoClicks(onPress: _onClick, onEnter: _leavePointed),
+      buildClicks: ({required onHold, required onLetGo}) =>
+          VideoClicks(onPress: _onClick, onHold: onHold, onLetGo: onLetGo, onEnter: _leavePointed),
     );
   }
 
