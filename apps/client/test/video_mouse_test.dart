@@ -186,6 +186,20 @@ void main() {
   });
 
   group('the click that brings the window to the front is not for the picture', () {
+    testWidgets('also when it is held', (tester) async {
+      final (ctx, mouse) = await play(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+
+      final hand = await mouse.hold(_picture);
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      expect(ctx.session.player.playback.state.value.speed, 1);
+      await hand.release();
+
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await ctx.finish();
+    });
+
     testWidgets('when it comes before the window is there', (tester) async {
       final (ctx, mouse) = await play(tester);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
