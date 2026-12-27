@@ -594,6 +594,30 @@ void main() {
       expect(server.asked, ['GET /movie/9']);
     });
 
+    for (final (state, answer) in [('away', const ServerUnreachable('')), ('without its details', 500)]) {
+      test('is found in the library while the service is $state', () async {
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/movie/2': answer,
+          'GET /Items': {
+            'Items': [newOurs('b', 2)],
+          },
+        });
+
+        final title = await sut.getTitle(newOutside(2));
+
+        expect((title.inLibrary?.id, title.item.name), ('b', 'Title 2'));
+      });
+    }
+
+    test('that the library does not have either cannot be shown while the service is away', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': const ServerUnreachable(''),
+        'GET /Items': const {'Items': <Object?>[]},
+      });
+
+      await expectLater(sut.getTitle(newOutside(2)), throwsA(isA<SeerrUnreachable>()));
+    });
+
     test('is looked for in the library while the service is asked about it', () async {
       final held = Completer<Object?>();
       final (:server, :sut, connection: _, logger: _) = newContext({

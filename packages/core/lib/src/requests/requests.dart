@@ -274,11 +274,23 @@ class Requests {
     );
   }
 
-  /// With our own item for it, which Seerr may not know. A card has the name already, so our server is asked beside it.
+  /// With our own item for it, which Seerr may not know. A card has the name already, so our server is asked beside it,
+  /// and what is in the library is found without Seerr as well.
   Future<OutsideTitle> getTitle(BaseItemDto item) async {
     final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
     final rights = _connection.person == null || canAsk(item) ? null : _askForRights();
-    final title = await _getTitle(item.outside!);
+    final OutsideTitle title;
+    try {
+      title = await _getTitle(item.outside!);
+    } on Exception {
+      final ours = asked.isEmpty ? null : await findInLibrary(item, asked: asked);
+      if (ours == null) {
+        rethrow;
+      }
+
+      return OutsideTitle(item: item, inLibrary: ours);
+    }
+
     final ours = await findInLibrary(title.item, asked: asked);
     await rights;
     return title.foundAs(ours, canBeKept: _canBeKept);
