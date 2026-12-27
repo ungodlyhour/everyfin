@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:client/screens/player/seek_bubble.dart';
@@ -42,6 +43,24 @@ const _film = <String, Object?>{
 /// What comes after it by itself. It has no such pictures.
 final _next = {..._film, 'Id': 'day', 'Name': 'Day drive'}..remove('Trickplay');
 
+/// A grey sheet as large as the server says, in the plainest format there is.
+Uint8List _drawSheet() {
+  const head = 54;
+  const size = head + 640 * 360 * 3;
+  final words = ByteData(head)
+    ..setUint32(2, size, Endian.little)
+    ..setUint32(10, head, Endian.little)
+    ..setUint32(14, head - 14, Endian.little)
+    ..setInt32(18, 640, Endian.little)
+    ..setInt32(22, 360, Endian.little)
+    ..setUint16(26, 1, Endian.little)
+    ..setUint16(28, 24, Endian.little);
+  return Uint8List(size)
+    ..fillRange(head, size, 128)
+    ..setAll(0, words.buffer.asUint8List())
+    ..setAll(0, 'BM'.codeUnits);
+}
+
 void main() {
   const right = LogicalKeyboardKey.arrowRight;
   const left = LogicalKeyboardKey.arrowLeft;
@@ -54,7 +73,7 @@ void main() {
         'POST /Items/$id/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': _film['MediaSources']},
       'GET /Items/day': _next,
     });
-    pictures = ctx.servePictures();
+    pictures = ctx.servePictures()..picture = _drawSheet();
     await ctx.start();
     await ctx.play(_film);
     return ctx;
@@ -164,6 +183,27 @@ void main() {
     await ctx.finish();
   });
 
+  /// Which sheet the picture on screen is from, and how wide that is.
+  (int sheet, int width)? shown(WidgetTester tester) {
+    final painter = drawn(tester) as dynamic;
+    return painter == null ? null : (painter.preview.sheet as int, painter.sheet.width as int);
+  }
+
+  testWidgets('is there at half its width first, which takes half the time, and sharp after that', (tester) async {
+    final ctx = await play(tester);
+    final widths = <int?>[];
+    await tester.sendKeyEvent(right);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump();
+      widths.add(shown(tester)?.$2);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+    }
+
+    expect(widths.nonNulls.toSet(), [320, 640]);
+    expect(sheets(), ['0.jpg'], reason: 'both are read from the same');
+    await ctx.finish();
+  });
+
   group('while a key is held', () {
     Duration place(WidgetTester tester) => tester.widget<SeekPreviewImage>(find.byType(SeekPreviewImage)).position;
 
@@ -180,6 +220,67 @@ void main() {
       await tester.pump();
       expect(sheets().take(2), ['0.jpg', '${place(tester).inMinutes ~/ 2}.jpg']);
 
+      await tester.sendKeyUpEvent(right);
+      await ctx.finish();
+    });
+
+    testWidgets('has the next sheet unpacked before the mark gets there, both at half their width', (tester) async {
+      final ctx = await play(tester);
+      final seen = <(int sheet, int width)>{};
+      final late = <Duration>[];
+      Future<void> pass(int milliseconds) async {
+        for (var i = 0; i < milliseconds ~/ 50; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          // Unpacking goes by another clock.
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          final now = shown(tester);
+          now == null ? null : seen.add(now);
+          if (now != null && now.$1 != place(tester).inSeconds ~/ 120) {
+            late.add(place(tester));
+          }
+        }
+      }
+
+      await tester.sendKeyDownEvent(right);
+      await pass(400);
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyRepeatEvent(right);
+        await pass(100);
+      }
+
+      expect(place(tester), greaterThan(const Duration(minutes: 4)));
+      expect(seen.where((one) => one.$1 > 0).map((one) => one.$2).toSet(), {320});
+      expect(late, isEmpty);
+
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      await ctx.settlePictures();
+      expect(shown(tester)!.$2, 640, reason: 'sharp where it stands');
+      await ctx.finish();
+    });
+
+    testWidgets('goes on also when the mark came back to a sheet while another was on its way', (tester) async {
+      final ctx = await play(tester);
+      await move(ctx, right);
+      final late = pictures.hold = Completer();
+      for (final key in [right, right, right, for (var i = 0; i < 10; i++) left]) {
+        await move(ctx, key);
+      }
+      expect(sheets(), ['0.jpg', '1.jpg']);
+      pictures.hold = null;
+      late.complete();
+      await ctx.settlePictures();
+
+      await tester.sendKeyDownEvent(right);
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyRepeatEvent(right);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      }
+
+      expect(place(tester), greaterThan(const Duration(minutes: 4)));
+      expect(shown(tester)!.$1, place(tester).inMinutes ~/ 2);
       await tester.sendKeyUpEvent(right);
       await ctx.finish();
     });
@@ -293,25 +394,67 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a sheet is unpacked once, however often the mark came back to it while it was on its way', (
-      tester,
-    ) async {
+    testWidgets('there are two sheets unpacked while a key runs over them, and one after that', (tester) async {
       final ctx = await play(tester);
-      final late = pictures.hold = Completer();
       count();
-      for (final key in [right, right, right, right, left, right, left, left, left]) {
-        await move(ctx, key);
-      }
-      expect(find.text('1:50'), findsWidgets, reason: 'on the first sheet');
-      expect(sheets(), ['0.jpg', '1.jpg']);
 
-      late.complete();
+      await tester.sendKeyDownEvent(right);
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyRepeatEvent(right);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        expect(unpacked().length, lessThanOrEqualTo(2));
+      }
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
       await ctx.settlePictures();
 
-      expect(times, 1);
-      expect(drawn(tester), isNotNull);
+      expect(unpacked(), hasLength(1));
       await ctx.finish();
     });
+
+    testWidgets('the next sheet goes when the key is let go before the mark is there', (tester) async {
+      final ctx = await play(tester);
+      count();
+      await move(ctx, right);
+      expect(unpacked(), hasLength(1));
+
+      await tester.sendKeyDownEvent(right);
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyRepeatEvent(right);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      }
+      expect(unpacked(), hasLength(2));
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+
+      expect(unpacked(), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets(
+      'a sheet is unpacked once at each width, however often the mark came back to it while it was on its way',
+      (tester) async {
+        final ctx = await play(tester);
+        final late = pictures.hold = Completer();
+        count();
+        for (final key in [right, right, right, right, left, right, left, left, left]) {
+          await move(ctx, key);
+        }
+        expect(find.text('1:50'), findsWidgets, reason: 'on the first sheet');
+        expect(sheets(), ['0.jpg', '1.jpg']);
+
+        late.complete();
+        await ctx.settlePictures();
+
+        expect(times, 2);
+        expect(drawn(tester), isNotNull);
+        await ctx.finish();
+      },
+    );
 
     testWidgets('nothing is left once the next one follows', (tester) async {
       final ctx = await play(tester);

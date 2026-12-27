@@ -1223,6 +1223,9 @@ class PictureServer implements HttpClient {
   /// Whether every picture is nothing but white, which is the hardest one to read words over.
   bool isWhite = false;
 
+  /// What everybody gets otherwise, in place of a very small one.
+  Uint8List? picture;
+
   /// Takes requests and never answers.
   bool isSilent = false;
 
@@ -1244,7 +1247,7 @@ class PictureServer implements HttpClient {
     }
 
     await hold?.future;
-    return _PictureRequest(isWhite ? _white : _picture);
+    return _PictureRequest(isWhite ? _white : picture ?? _picture);
   }
 
   @override

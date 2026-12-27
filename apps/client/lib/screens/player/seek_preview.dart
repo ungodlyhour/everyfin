@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
@@ -28,7 +29,7 @@ class SeekPreviewImage extends StatefulWidget {
   final Duration rest;
 
   /// Whether a held key takes the mark over many sheets. Then the next one is asked for only once the last one has come,
-  /// for where the mark is by then.
+  /// for where the mark is by then, and none is unpacked at more than half its width.
   final bool isRunning;
   final double width;
 
@@ -44,8 +45,13 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
   bool _isOnItsWay = false;
   int _direction = 1;
 
-  /// What is on screen. While a sheet is on its way that is the last picture of the one before.
-  ({ui.Image sheet, SeekPreview preview})? _shown;
+  /// Which one a held key takes the mark to after that.
+  int? _next;
+  bool _isNextOnItsWay = false;
+
+  /// What is on screen, and how wide the sheet was to be. While one is on its way that is the last picture of the one
+  /// before.
+  ({ui.Image sheet, int width, SeekPreview preview})? _shown;
   late final PreviewSheetsState _sheets = PreviewSheets.of(context);
 
   /// A sheet can also fail once this is gone, and then there is nobody to ask for it.
@@ -79,34 +85,58 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
   void dispose() {
     _rest?.cancel();
     _shown?.sheet.dispose();
+    _forgetNext();
     super.dispose();
   }
 
+  /// A sheet holds a hundred pictures, so unpacking more pixels than are shown is a waste of memory.
+  int get _width =>
+      max(widget.previews.halfWidth, min(widget.previews.columns * _pixels, widget.previews.halfWidth * 2));
+
+  int get _pixels => (widget.width * MediaQuery.devicePixelRatioOf(context)).round();
+
   void _follow() {
     final preview = widget.previews.at(widget.position);
+    if (!widget.isRunning && preview.sheet != _next) {
+      _forgetNext();
+    }
+
     if (preview.sheet == _number) {
       final shown = _shown;
       if (shown != null && shown.preview.sheet == _number) {
-        _shown = (sheet: shown.sheet, preview: preview);
+        _shown = (sheet: shown.sheet, width: shown.width, preview: preview);
         _fetchAhead();
+        _sharpen();
       }
       return;
     }
 
-    if (widget.isRunning && _isOnItsWay) {
+    if (widget.isRunning && (_isOnItsWay || _isNextOnItsWay && preview.sheet != _next)) {
       return;
     }
 
     _rest?.cancel();
     _number = preview.sheet;
-    if (_sheets.find(_uriOf(preview.sheet)) case final ui.Image sheet) {
-      return _receive(sheet);
+    if (_sheets.take(_uriOf(preview.sheet)) case (:final image, :final width)) {
+      // What is still on its way is of another sheet.
+      _isOnItsWay = false;
+      _receive(image, width: width);
+      return _sharpen();
     }
 
-    widget.rest == Duration.zero ? unawaited(_load(preview.sheet)) : _rest = Timer(widget.rest, () => _load(_number!));
+    // Half the width is unpacked in half the time, and until then there is nothing or the picture of another place.
+    void load() => unawaited(_load(_number!, width: widget.previews.halfWidth));
+    widget.rest == Duration.zero ? load() : _rest = Timer(widget.rest, load);
   }
 
-  Future<void> _load(int number) async {
+  /// Not while the mark runs, when no picture stays for long enough to tell.
+  void _sharpen() {
+    if (!widget.isRunning && !_isOnItsWay && _shown!.width < _width) {
+      unawaited(_load(_number!, width: _width));
+    }
+  }
+
+  Future<void> _load(int number, {required int width}) async {
     final previews = widget.previews;
     bool isWanted() =>
         mounted &&
@@ -116,11 +146,9 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
         previews.at(widget.position).sheet == number;
     _isOnItsWay = true;
     try {
-      // A sheet holds a hundred pictures, so unpacking more pixels than are shown is a waste of memory.
-      final pixels = (widget.width * MediaQuery.devicePixelRatioOf(context)).round();
-      final sheet = await _sheets.load(_uriOf(number), width: pixels * previews.columns, isWanted: isWanted);
+      final sheet = await _sheets.load(_uriOf(number), width: width, isWanted: isWanted);
       if (sheet != null) {
-        setState(() => _receive(sheet));
+        setState(() => _receive(sheet, width: width));
       }
     } on Object catch (error) {
       _logFailure(error);
@@ -139,18 +167,53 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
     }
   }
 
-  void _receive(ui.Image sheet) {
+  void _receive(ui.Image sheet, {required int width}) {
     _shown?.sheet.dispose();
-    _shown = (sheet: sheet, preview: widget.previews.at(widget.position));
+    _shown = (sheet: sheet, width: width, preview: widget.previews.at(widget.position));
     _fetchAhead();
   }
 
   /// The next sheet, for someone who keeps going the same way. Not before half of this one is behind them. It is unpacked
-  /// when they get there, because each takes a lot of memory.
+  /// when they get there, because each takes a lot of memory. A held key would be there before that is done, and at half the
+  /// width two together take half of what one does.
   void _fetchAhead() {
-    final ahead = widget.previews.at(widget.position + widget.previews.sheetLength * 0.5 * _direction).sheet;
-    if (ahead != _number) {
+    final SeekPreviews(:at, :sheetLength) = widget.previews;
+    final ahead = at(widget.position + sheetLength * (widget.isRunning ? 1 : 0.5) * _direction).sheet;
+    if (ahead == _number) {
+      return;
+    }
+
+    if (widget.isRunning) {
+      unawaited(_loadNext(ahead));
+    } else {
       _sheets.fetch(_uriOf(ahead)).then<void>((_) {}, onError: (Object error, _) => _logFailure(error)).ignore();
+    }
+  }
+
+  void _forgetNext() {
+    if (_next != null) {
+      _next = null;
+      _isNextOnItsWay = false;
+      _sheets.dropNext();
+    }
+  }
+
+  Future<void> _loadNext(int number) async {
+    if (_next == number) {
+      return;
+    }
+
+    _next = number;
+    _isNextOnItsWay = true;
+    bool isWanted() => mounted && _next == number;
+    try {
+      await _sheets.loadNext(_uriOf(number), width: widget.previews.halfWidth, isWanted: isWanted);
+    } on Object catch (error) {
+      _logFailure(error);
+    }
+    if (isWanted()) {
+      _isNextOnItsWay = false;
+      _follow();
     }
   }
 
@@ -164,7 +227,7 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
     height: widget.width / widget.previews.aspectRatio,
     child: switch (_shown) {
       null => const ColoredBox(color: Palette.surface),
-      (:final sheet, :final preview) => CustomPaint(painter: _CutPainter(sheet, widget.previews, preview)),
+      (:final sheet, :final preview, width: _) => CustomPaint(painter: _CutPainter(sheet, widget.previews, preview)),
     },
   );
 }

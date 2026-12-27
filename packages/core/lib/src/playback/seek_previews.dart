@@ -45,6 +45,9 @@ class SeekPreviews {
 
   int get height => _info.height!;
 
+  /// How many pixels across half a sheet are. A picture of a sheet can be read at that size in one go.
+  int get halfWidth => width * columns ~/ 2;
+
   int get sheetCount => (_info.thumbnailCount! / (columns * _info.tileHeight!)).ceil();
 
   /// How much of the video is on one sheet.
