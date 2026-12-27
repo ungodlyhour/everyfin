@@ -191,17 +191,22 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('whoever signs out in another tab is out here too', (tester) async {
-    final (ctx, page) = await open(tester);
+  for (final (what, key, left) in [
+    ('whoever signs out in another tab is', AccountStore.accountsKey, '[]'),
+    ('with all that the browser has kept everybody is', null, null),
+  ]) {
+    testWidgets('$what out here too', (tester) async {
+      final (ctx, page) = await open(tester);
 
-    await ctx.platform.store.write(AccountStore.accountsKey, '[]');
-    page.otherTab.add(AccountStore.accountsKey);
-    await ctx.settle();
+      await ctx.platform.store.write(AccountStore.accountsKey, left);
+      page.otherTab.add(key);
+      await ctx.settle();
 
-    expect(find.byType(HomeShell), findsNothing);
-    expect(ctx.services.accounts.all.value, isEmpty);
-    await ctx.finish();
-  });
+      expect(find.byType(HomeShell), findsNothing);
+      expect(ctx.services.accounts.all.value, isEmpty);
+      await ctx.finish();
+    });
+  }
 
   group('without anybody here', () {
     testWidgets('a page that a server hands out goes straight to signing in there', (tester) async {

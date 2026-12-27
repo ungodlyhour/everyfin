@@ -704,10 +704,10 @@ class FakeBrowserPage implements BrowserPage {
   @override
   final Duration? away;
 
-  final otherTab = StreamController<String>.broadcast();
+  final otherTab = StreamController<String?>.broadcast();
 
   @override
-  Stream<String> get changesInStore => otherTab.stream;
+  Stream<String?> get changesInStore => otherTab.stream;
   late Future<void> Function() goBack;
   late void Function(String address) open;
   late bool Function() isStillThere;

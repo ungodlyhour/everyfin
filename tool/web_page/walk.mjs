@@ -71,6 +71,16 @@ for (const file of WEB_SERVERS.split(':')) {
       await see(`PIN for ${account.username}`);
     });
 
+    test('lets go of everybody when the browser has forgotten them', async () => {
+      const { page, see, signIn } = await open();
+      await signIn();
+      // Another page of the same address, as in a second tab.
+      await page.run(`document.body.append(Object.assign(document.createElement('iframe'), { id: 'other' }))`);
+      await page.run(`document.getElementById('other').contentWindow.localStorage.clear()`);
+      await see(account.username);
+      assert.deepEqual(await page.run(`Object.keys(localStorage).filter((key) => key.endsWith('accounts'))`), []);
+    });
+
     test('knows two servers at one address apart', async () => {
       const { site, goTo, see, signIn, wait, page } = await open({ folders: ['/one', '/two'] });
       await signIn();

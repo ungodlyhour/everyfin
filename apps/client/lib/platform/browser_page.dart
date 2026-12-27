@@ -21,8 +21,8 @@ abstract interface class BrowserPage {
   /// was there any more when the page went away.
   Duration? get away;
 
-  /// The keys of what another tab has just put into the store.
-  Stream<String> get changesInStore;
+  /// The keys of what another tab has just put into the store, and null when all of it is gone.
+  Stream<String?> get changesInStore;
 
   /// From now on [goBack] leaves what is in front, as often as somebody goes back. It completes once that is done, also when
   /// the page has kept it for something else. [open] gets the address of a page that somebody comes to without a press in the

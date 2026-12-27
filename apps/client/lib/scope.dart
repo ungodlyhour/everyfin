@@ -74,7 +74,9 @@ class Services {
     });
     platform.links.begin(_onLink);
     pages?.begin();
-    platform.page?.changesInStore.listen((key) => key == AccountStore.accountsKey ? accounts.reread() : null);
+    platform.page?.changesInStore.listen(
+      (key) => key == null || key == AccountStore.accountsKey ? accounts.reread() : null,
+    );
     journal
       ..now = now
       ..hidden = _findSecrets;

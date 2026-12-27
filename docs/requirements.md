@@ -2460,9 +2460,9 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Several people can be signed in, with PINs (PPL-1). Whoever opens the page in a new tab with more than one person says who is watching.
 - Loading the page anew goes on with the same person. After ten minutes it asks who is watching, and for a PIN after one.
 - Loading it anew is no way past that question: where the app asks it, or would with the next press, it asks afterwards too.
-- Each tab keeps its own person. Whoever signs in or out in one is there or gone in the others at once.
+- Each tab keeps its own person. Whoever signs in or out in one is there or gone in the others at once. When somebody clears what the browser has kept, nobody is left in any of them.
 
-**Check:** sign in as two people, one with a PIN. Load the page anew: the same person is there. Close the tab, wait for more than a minute and open it again: it asks. Load it anew while it asks: it still does. Open two tabs with one person each, let a third one sign in, and look at the other tab. `tool/test_web.sh` loads it anew while it asks.
+**Check:** sign in as two people, one with a PIN. Load the page anew: the same person is there. Close the tab, wait for more than a minute and open it again: it asks. Load it anew while it asks: it still does. Open two tabs with one person each, let a third one sign in, and look at the other tab. `tool/test_web.sh` loads it anew while it asks, and clears what the browser has kept.
 
 ### WEB-4: the address, back and forward
 

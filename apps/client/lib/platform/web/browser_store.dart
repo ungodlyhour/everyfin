@@ -33,17 +33,22 @@ class BrowserStore implements KeyValueStore {
     }
   }
 
-  /// The keys that another tab has written. It says nothing about those of its own.
-  late final Stream<String> changes = _listen().asBroadcastStream();
+  /// The keys that another tab has written, and null when somebody has cleared all of it. It says nothing about those of its own.
+  late final Stream<String?> changes = _listen().asBroadcastStream();
 
-  Stream<String> _listen() {
-    final changes = StreamController<String>();
+  Stream<String?> _listen() {
+    final changes = StreamController<String?>();
     web.window.addEventListener(
       'storage',
       ((web.StorageEvent event) {
-        // Without a key, all of it is gone.
-        if (event.key case final String key? when key.startsWith(_prefix)) {
-          changes.add(key.substring(_prefix.length));
+        switch (event.key) {
+          case null:
+            _memory.clear();
+            changes.add(null);
+          case final String name when name.startsWith(_prefix):
+            final key = name.substring(_prefix.length);
+            _memory.remove(key);
+            changes.add(key);
         }
       }).toJS,
     );

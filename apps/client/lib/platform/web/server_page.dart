@@ -76,7 +76,7 @@ class ServerPage implements BrowserPage {
   late final Duration? away = _store.takeAbsence();
 
   @override
-  Stream<String> get changesInStore => _store.changes;
+  Stream<String?> get changesInStore => _store.changes;
 
   @override
   void begin({
