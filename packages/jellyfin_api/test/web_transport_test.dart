@@ -65,6 +65,18 @@ void main() {
       expect((answer.body, answer.mimeType), (null, 'text/html'));
     });
 
+    test('says when an answer is cut short', () async {
+      await expectLater(ask(WebTransport(), '/broken?status=200'), throwsFormatException);
+    });
+
+    for (final statusCode in [401, 500, 502]) {
+      test('still says $statusCode when the reason is cut short', () async {
+        final answer = await ask(WebTransport(), '/broken?status=$statusCode');
+
+        expect((answer.statusCode, answer.body), (statusCode, null));
+      });
+    }
+
     test('passes on what time it is on the server', () async {
       final dates = <DateTime>[];
       await ask(WebTransport(onDate: dates.add), '/dated');

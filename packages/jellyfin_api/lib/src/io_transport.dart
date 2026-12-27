@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'client.dart';
+import 'json.dart';
 
 /// Above this size, decoding on the UI thread would drop frames on a TV.
 const _backgroundDecodeBytes = 32 * 1024;
@@ -78,16 +79,18 @@ class IoTransport implements ApiTransport {
     final builder = BytesBuilder(copy: false);
     await response.forEach(builder.add);
     final bytes = builder.takeBytes();
+    final statusCode = response.statusCode;
     final mimeType = response.headers.contentType?.mimeType;
     final landed = response.redirects.fold(request.uri, (uri, redirect) => uri.resolveUri(redirect.location));
     final redirectedTo = response.redirects.isEmpty ? null : landed;
     final cookies = _readCookies(response.headers);
     if (bytes.isEmpty || !(mimeType?.endsWith('json') ?? false)) {
-      return ApiResponse(response.statusCode, null, redirectedTo, cookies, mimeType);
+      return ApiResponse(statusCode, null, redirectedTo, cookies, mimeType);
     }
 
-    final decoded = bytes.length < _backgroundDecodeBytes ? _decode(bytes) : await Isolate.run(() => _decode(bytes));
-    return ApiResponse(response.statusCode, decoded, redirectedTo, cookies, mimeType);
+    Object? decode() => decodeBody(bytes, statusCode: statusCode);
+    final decoded = bytes.length < _backgroundDecodeBytes ? decode() : await Isolate.run(decode);
+    return ApiResponse(statusCode, decoded, redirectedTo, cookies, mimeType);
   }
 
   /// Not through [HttpClientResponse.cookies], which refuses whole answers for a value that servers do use.
@@ -96,6 +99,4 @@ class IoTransport implements ApiTransport {
       if (RegExp(r'^\s*([^=;\s]+)\s*=\s*([^;]*)').firstMatch(header) case final match?)
         match[1]!: match[2]!.trimRight(),
   };
-
-  static Object? _decode(Uint8List bytes) => utf8.decoder.fuse(json.decoder).convert(bytes);
 }

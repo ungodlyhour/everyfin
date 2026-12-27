@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
-import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
 import 'client.dart';
+import 'json.dart';
 
 const _responseTimeout = Duration(seconds: 30);
 
@@ -37,7 +37,7 @@ class WebTransport implements ApiTransport {
     final end = isOpening ? null : Timer(_patience, () => ending.abort());
     try {
       return await _sendAgain(request, ending.signal);
-    } on ApiException {
+    } on FormatException {
       rethrow;
     } on Object catch (error) {
       // A browser does not say what went wrong: nobody there, a certificate it does not know, or a server that lets no page
@@ -95,7 +95,7 @@ class WebTransport implements ApiTransport {
     final mimeType = response.headers.get('Content-Type')?.split(';').first.trim().toLowerCase();
     return ApiResponse(
       response.status,
-      bytes.isEmpty || !(mimeType?.endsWith('json') ?? false) ? null : _decode(bytes),
+      bytes.isEmpty || !(mimeType?.endsWith('json') ?? false) ? null : decodeBody(bytes, statusCode: response.status),
       response.redirected ? Uri.parse(response.url) : null,
       // No page may see those.
       const {},
@@ -110,6 +110,4 @@ class WebTransport implements ApiTransport {
     ),
     _ => null,
   };
-
-  static Object? _decode(Uint8List bytes) => utf8.decoder.fuse(json.decoder).convert(bytes);
 }

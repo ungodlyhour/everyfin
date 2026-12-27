@@ -202,6 +202,37 @@ void main() {
     }
   });
 
+  group('when it is cut short, even where that is decoded in the background,', () {
+    Future<ApiResponse> ask(int statusCode, {required int length}) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        request.response
+          ..statusCode = statusCode
+          ..headers.contentType = ContentType.json
+          ..write('{"Name": "${'a' * length}');
+        unawaited(request.response.close());
+      });
+      final sut = IoTransport();
+      addTearDown(sut.close);
+      return sut.send(ApiRequest(method: 'GET', uri: Uri.parse('http://127.0.0.1:${server.port}/'), headers: const {}));
+    }
+
+    for (final length in [1, 100000]) {
+      test('says so for an answer of $length', () async {
+        await expectLater(ask(200, length: length), throwsFormatException);
+      });
+
+      for (final statusCode in [401, 500, 502]) {
+        test('still says $statusCode, with a reason of $length', () async {
+          final answer = await ask(statusCode, length: length);
+
+          expect((answer.statusCode, answer.body), (statusCode, null));
+        });
+      }
+    }
+  });
+
   test('passes on what time it is on the server', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

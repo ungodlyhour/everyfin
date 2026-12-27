@@ -63,6 +63,11 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
       response
         ..headers.set('Content-Type', 'text/html; charset=utf-8')
         ..write('any');
+    case '/broken':
+      response
+        ..statusCode = int.parse(request.uri.queryParameters['status']!)
+        ..headers.set('Content-Type', 'application/json; charset=utf-8')
+        ..write('{"Name": "a');
     case '/dated':
       response.headers.date = DateTime.utc(2026, 12, 22, 20, 15);
     case '/echo':

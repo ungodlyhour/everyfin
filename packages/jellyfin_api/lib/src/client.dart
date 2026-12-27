@@ -40,7 +40,7 @@ class ApiResponse {
 
   final int statusCode;
 
-  /// Decoded JSON, or null when the server sent none.
+  /// Decoded JSON, or null when the server sent none. Also null for a refusal whose reason cannot be read.
   final Object? body;
 
   /// Where the answer came from, when that is not where it was asked.
@@ -53,7 +53,8 @@ class ApiResponse {
   final String? mimeType;
 }
 
-/// Carries requests to the server. Throws [ServerUnreachable] when it cannot.
+/// Carries requests to the server. Throws [ServerUnreachable] when it cannot, and a [FormatException] when an answer cannot be
+/// read.
 abstract interface class ApiTransport {
   Future<ApiResponse> send(ApiRequest request);
 }
