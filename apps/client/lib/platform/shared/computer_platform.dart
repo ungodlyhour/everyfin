@@ -158,6 +158,9 @@ abstract class ComputerPlatform implements ClientPlatform {
       LanCastSearch(findOwn: devBridgeUrl.isEmpty ? LanCastSearch.findOwnAddresses : LanCastSearch.findLoopback);
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   Network? get network => null;
 
   @override

@@ -18,3 +18,6 @@ plugins {
 }
 
 include(":app")
+if (System.getenv("GOOGLE_CAST") == "yes") {
+    include(":cast")
+}

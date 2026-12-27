@@ -1,0 +1,30 @@
+<!-- Google's code for casting. Nothing of it begins by itself: until somebody opens the list of devices, what stands here is only read. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <package android:name="com.google.android.gms"/>
+    </queries>
+    <application>
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="org.everyfin.cast.Options"/>
+        <!-- For its own notice, for coming back to its own last session, and for its own questions. Those here are ours. -->
+        <receiver
+            android:name="com.google.android.gms.cast.framework.media.MediaIntentReceiver"
+            tools:node="remove"/>
+        <service android:name="com.google.android.gms.cast.framework.ReconnectionService" tools:node="remove"/>
+        <activity android:name="com.google.android.gms.common.api.GoogleApiActivity" tools:node="remove"/>
+        <!-- They tell Google how casting went, some of it later. Off until Google.kt switches them on. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            android:enabled="false"
+            tools:replace="android:enabled"/>
+        <service
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+            android:enabled="false"
+            tools:replace="android:enabled"/>
+        <receiver
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+            android:enabled="false"
+            tools:replace="android:enabled"/>
+    </application>
+</manifest>

@@ -10,7 +10,7 @@ commit=${1:-origin/main}
 folder=$root/.toolchain/release
 export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
 export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image
-unset DEV_BRIDGE FOR_SHOPS
+unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST
 
 rm -rf "$folder"
 git clone --quiet --shared --no-checkout "$root" "$folder/code"

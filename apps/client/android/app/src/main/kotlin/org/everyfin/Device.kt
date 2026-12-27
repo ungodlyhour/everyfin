@@ -54,6 +54,7 @@ class Device(
         "hasSmallWindow" to hasSmallWindow(app),
         "hasCamera" to hasCamera(app),
         "hasStartPage" to hasStartPage(app),
+        "hasGoogleCast" to hasGoogleCast(app),
         "car" to car?.state?.word,
         "isComingBack" to isComingBack,
     )

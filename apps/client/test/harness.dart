@@ -1053,6 +1053,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeCastSearch? castSearch;
 
   @override
+  GoogleCast? googleCast;
+
+  @override
   FakeCodeReader? codeReader;
 
   @override

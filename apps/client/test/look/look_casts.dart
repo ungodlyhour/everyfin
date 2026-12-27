@@ -61,6 +61,7 @@ class LookCasts {
   late final CastReach reach = (
     ways: const SystemWays(),
     open: (device) async => _devices[device]!.connect(),
+    google: null,
     ownPage: everyfinCastPage,
   );
 

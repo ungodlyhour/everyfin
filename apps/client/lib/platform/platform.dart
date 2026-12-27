@@ -620,6 +620,9 @@ abstract interface class ClientPlatform {
   /// Null where nobody would send what plays to yet another device, as on every TV.
   CastSearch? get castSearch;
 
+  /// Null where the app has none of Google's own code for casting, as everywhere but in some copies for Android.
+  GoogleCast? get googleCast;
+
   /// Null where the app does not ask, because the device usually stays where it is.
   Network? get network;
 

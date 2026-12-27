@@ -186,6 +186,9 @@ class IosPlatform implements ClientPlatform {
   );
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   late final CodeReader? codeReader = _facts.hasCamera ? HostCodeReader() : null;
 
   @override

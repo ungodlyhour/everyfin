@@ -34,6 +34,7 @@ void main() {
       'hasSmallWindow': true,
       'hasCamera': true,
       'hasStartPage': true,
+      'hasGoogleCast': false,
       'car': null,
       'isComingBack': false,
     };

@@ -21,6 +21,7 @@ class AndroidFacts {
       hasSmallWindow = description['hasSmallWindow']! as bool,
       hasCamera = description['hasCamera']! as bool,
       hasStartPage = description['hasStartPage']! as bool,
+      hasGoogleCast = description['hasGoogleCast']! as bool,
       car = switch (description['car']) {
         final String state => CarState.values.byName(state),
         _ => null,
@@ -52,6 +53,9 @@ class AndroidFacts {
 
   /// Whether it has a start page where apps have something of their own.
   final bool hasStartPage;
+
+  /// Whether Google's own code for casting is in the app, and what that needs on the device.
+  final bool hasGoogleCast;
 
   /// Null on a TV, which no car has.
   final CarState? car;

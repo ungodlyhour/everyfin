@@ -166,6 +166,9 @@ class WebPlatform implements ClientPlatform {
   CastSearch? get castSearch => null;
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   Network? get network => null;
 
   @override

@@ -68,16 +68,22 @@ build_number() {
 }
 
 # Ends the build when what it made for shops still looks for new versions, or knows our own page for Chromecasts, somewhere in the
-# folder $1. See `isForShops` in Dart.
+# folder $1. See `isForShops` in Dart. With yes as $2 that copy has Google's own code, which may lead to our page.
 check_for_shops() {
   [ "${FOR_SHOPS:-}" = yes ] || return 0
   local page; page=$(sed -n "s/^const everyfinCastPage = '\(.*\)';/\1/p" "$root/packages/core/lib/src/constants.dart")
   [ "$page" ] || { echo "No ID of our page for Chromecasts in constants.dart"; exit 1; }
-  ! grep -rlF -e latest/download/newest.json -e "$page" "$1" || {
+  local ours=(-e latest/download/newest.json)
+  [ "${2:-}" = yes ] || ours+=(-e "$page")
+  ! grep -rlF "${ours[@]}" "$1" || {
     echo "The files above look for new versions by themselves or know our page for Chromecasts, which no copy for a shop may do"
     exit 1
   }
 }
+
+# Whether the app for Android has Google's own code for casting in it, see docs/design.md. This is the one place for that. It
+# stays off until Google has published our page. Until then GOOGLE_CAST=yes makes a file to try, and tool/release.sh takes none.
+google_cast=${GOOGLE_CAST:-no}
 
 # Ends a build before it begins when APPLE_KEYS is there for something that Apple's shop never gets. The keys stay on the Mac
 # that they were given to, so no other one builds with them.

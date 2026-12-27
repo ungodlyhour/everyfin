@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../browser_page.dart';
 import '../platform.dart';
@@ -32,6 +33,8 @@ import 'android_installer.dart';
 import 'android_player.dart';
 import 'android_start_page.dart';
 import 'android_titles.dart';
+import 'host_google_cast.dart';
+import 'joint_cast_search.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._(
@@ -207,7 +210,13 @@ class AndroidPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  CastSearch? get castSearch => _hand?.castSearch;
+  late final CastSearch? castSearch = switch (googleCast) {
+    null => _hand?.castSearch,
+    final GoogleCast google => JointCastSearch(_hand!.castSearch, google),
+  };
+
+  @override
+  late final GoogleCast? googleCast = hasGoogleCast && _hand != null && _facts.hasGoogleCast ? HostGoogleCast() : null;
 
   @override
   Network? get network => _hand?.network;

@@ -17,6 +17,15 @@ val isForCarScreen = wish("CAR_SCREEN") == "yes"
 /** Whether this goes to a shop, which sees to new versions itself. See tool/build_android.sh. */
 val isForShops = wish("FOR_SHOPS") == "yes"
 
+/** Whether Google's own code for casting is in it, which is all in the module `cast`. See tool/env.sh. */
+val hasGoogleCast = wish("GOOGLE_CAST") == "yes"
+
+// Android's compiler otherwise makes one class of several small ones that never meet, Google's and ours among them, and 33 of
+// Google's were loaded with every start. tool/google_cast.py looks whether it still listens to this.
+if (hasGoogleCast) {
+    System.setProperty("com.android.tools.r8.disableHorizontalClassMerging", "true")
+}
+
 /** A folder outside of this repository, with a key and what opens it. See tool/build_android.sh. */
 val keyFolder = wish("ANDROID_KEYS")?.let(::File)
 
@@ -65,6 +74,8 @@ android {
         sourceSets.getByName("release").manifest.srcFile("src/shops/AndroidManifest.xml")
     }
 
+    sourceSets.getByName("main").java.srcDir(if (hasGoogleCast) "src/google/kotlin" else "src/noGoogle/kotlin")
+
     // Nothing else is ever built.
     testBuildType = "release"
 
@@ -92,5 +103,8 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     // Finds a code in a picture. It knows nothing of cameras, and asks nobody.
     implementation("com.google.zxing:core:3.5.4")
+    if (hasGoogleCast) {
+        implementation(project(":cast"))
+    }
     testImplementation("junit:junit:4.13.2")
 }

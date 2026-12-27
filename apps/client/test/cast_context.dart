@@ -84,7 +84,7 @@ class CastContext extends TestContext {
         'GET /Sessions': const <Object>[],
         ...answers,
       }) {
-    castReach = (ways: _Ways(), open: _open, ownPage: ownPage);
+    castReach = (ways: _Ways(), open: _open, google: null, ownPage: ownPage);
     platform.castSearch = search;
   }
 

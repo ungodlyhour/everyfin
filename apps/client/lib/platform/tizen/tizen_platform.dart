@@ -225,6 +225,9 @@ class TizenPlatform implements ClientPlatform {
   CastSearch? get castSearch => null;
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   CodeReader? get codeReader => null;
 
   /// Samsung says nowhere that an app may do that on a TV.

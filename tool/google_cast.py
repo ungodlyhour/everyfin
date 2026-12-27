@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""For a build of the app for Android that has Google's code for casting in it.
+
+Usage: google_cast.py add <list> <more>            puts the checksums of what that brings along into the <list> of the app
+       google_cast.py take <list> <usual> <more>   writes down as <more> what is in the <list> and not among the <usual>
+       google_cast.py asleep <manifest> <mapping>  fails when something of Google's in it can begin before anybody casts
+       google_cast.py loaded <heap> <mapping>      names what is loaded of it in a program, whose heap Android has written down.
+                                                   See `google` in tool/device/android.sh
+"""
+import pathlib, re, struct, sys
+import xml.etree.ElementTree as xml
+
+SPACE = "https://schema.gradle.org/dependency-verification"
+COMPONENTS, ARTIFACT = f"{{{SPACE}}}components", f"{{{SPACE}}}artifact"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+GOOGLES = re.compile(r"com\.google\.(android\.(gms|datatransport)|firebase)\.|androidx\.mediarouter\.|org\.everyfin\.cast\.")
+PARTS = {"activity", "activity-alias", "provider", "receiver", "service"}
+
+xml.register_namespace("", SPACE)
+
+
+def read(path: pathlib.Path) -> tuple[xml.ElementTree, dict[tuple, xml.Element]]:
+    tree = xml.parse(path)
+    return tree, {tuple(sorted(component.items())): component for component in tree.getroot().find(COMPONENTS)}
+
+
+def names(component: xml.Element | None) -> set[str]:
+    return set() if component is None else {artifact.get("name") for artifact in component.iter(ARTIFACT)}
+
+
+def write(tree: xml.ElementTree, path: pathlib.Path) -> None:
+    xml.indent(tree, "   ")
+    tree.write(path, encoding="UTF-8", xml_declaration=True)
+
+
+def add(path: pathlib.Path, more: pathlib.Path) -> None:
+    tree, known = read(path)
+    for key, component in read(more)[1].items():
+        if key in known:
+            known[key].extend(artifact for artifact in component if artifact.get("name") not in names(known[key]))
+        else:
+            tree.getroot().find(COMPONENTS).append(component)
+    write(tree, path)
+
+
+def take(path: pathlib.Path, usual: pathlib.Path, more: pathlib.Path) -> None:
+    tree, there = read(path)
+    known = read(usual)[1]
+    for key, component in there.items():
+        for artifact in [artifact for artifact in component if artifact.get("name") in names(known.get(key))]:
+            component.remove(artifact)
+        if not len(component):
+            tree.getroot().find(COMPONENTS).remove(component)
+    write(tree, more)
+
+
+def find_awake(manifest: pathlib.Path, mapping: pathlib.Path) -> list[str]:
+    """What Android could start in the <manifest>, and what stands in the <mapping> of the compiler where it has made one class of
+    several. Android loads all of such a class for any of them."""
+    parts = xml.parse(manifest).getroot().find("application")
+    awake = [part.get(f"{ANDROID}name") for part in parts if part.tag in PARTS and part.get(f"{ANDROID}enabled") != "false"]
+    awake = [name for name in awake if name.startswith("com.google.")]
+    return awake + (["classes that are one with those of others"] if "$r8$classId" in mapping.read_text() else [])
+
+
+def asleep(manifest: pathlib.Path, mapping: pathlib.Path) -> None:
+    if awake := find_awake(manifest, mapping):
+        sys.exit("Of Google's code for casting, this can begin before anybody casts: " + ", ".join(awake))
+
+
+def find_loaded(heap: pathlib.Path, mapping: pathlib.Path) -> tuple[int, list[str]]:
+    """How many classes there are in the <heap>, and which of them are Google's or only there for those."""
+    data = heap.read_bytes()
+    at = data.index(b"\0") + 1
+    size, = struct.unpack_from(">I", data, at)
+    at += 12
+    texts, classes = {}, []
+    while at < len(data):
+        kind, _, length = struct.unpack_from(">BII", data, at)
+        body, at = at + 9, at + 9 + length
+        if kind == 1:  # A text, by its number.
+            texts[data[body:body + size]] = data[body + size:at].decode("utf-8", "replace")
+        elif kind == 2:  # A class that is loaded, with the number of its name.
+            classes.append(data[body + 8 + size:body + 8 + 2 * size])
+    real = dict(match.groups()[::-1] for match in re.finditer(r"^(\S+) -> (\S+):$", mapping.read_text(), re.M))
+    names = [texts[name].replace("/", ".") for name in classes]
+    return len(names), sorted(name for name in (real.get(name, name) for name in names) if GOOGLES.match(name))
+
+
+def loaded(heap: pathlib.Path, mapping: pathlib.Path) -> None:
+    number, googles = find_loaded(heap, mapping)
+    print(*googles, f"{len(googles)} of {number} classes are Google's for casting", sep="\n")
+
+
+if __name__ == "__main__":
+    {"add": add, "take": take, "asleep": asleep, "loaded": loaded}[sys.argv[1]](*map(pathlib.Path, sys.argv[2:]))

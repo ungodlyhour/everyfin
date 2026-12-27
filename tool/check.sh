@@ -105,9 +105,10 @@ run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-
 run test-players "$root/tool/test_players.sh"
 run test-swift "$root/tool/test_swift.sh"
 # Nobody's phone tells Google anything through us, and the switch for Chromecasts promises it. Android builds with nothing
-# that is not in that list.
+# that is not in that list. What Google has for casting there is in a module of its own, which only the switch in env.sh takes in.
 run without-google bash -c "! grep -rnE 'com\.google\.(android\.(gms|datatransport)|firebase)|GoogleCast' \
-  '$root/apps/client/android/gradle/verification-metadata.xml' '$root'/apps/client/{ios,macos,apple}"
+  '$root/apps/client/android/gradle/verification-metadata.xml' '$root'/apps/client/{ios,macos,apple,linux,windows} '$root/packages/cast/lib' &&
+  ! grep -rnE 'com\.google\.android\.(gms\.(cast|common)|datatransport)|play-services|androidx\.mediarouter' '$root'/apps/client/android/{app,*.kts}"
 # What the compiler for browsers takes, and only fails once somebody uses it.
 run web-code python3 "$root/tool/web_code.py"
 run test-web-code python3 "$root/tool/web_code_test.py"
@@ -115,6 +116,7 @@ run icons python3 "$root/tool/make_icons.py" --check
 run test-icons python3 "$root/tool/make_icons_test.py"
 run test-pack-web python3 "$root/tool/pack_web_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"
+run test-google-cast python3 "$root/tool/google_cast_test.py"
 run test-build-number python3 "$root/tool/build_number_test.py"
 run test-apple-app python3 "$root/tool/apple_app_test.py"
 run test-apple-signing python3 "$root/tool/apple_signing_test.py"

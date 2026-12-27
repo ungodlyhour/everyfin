@@ -114,7 +114,7 @@ class PlaybackSettings extends StatelessWidget {
           device.usesCasts,
           label: t('casts'),
           icon: AppIcons.cast,
-          about: t('casts_about', {'app': appName}),
+          about: t(platform.googleCast == null ? 'casts_about' : 'casts_about_google', {'app': appName}),
         ),
       SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
     ];

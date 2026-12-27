@@ -12,8 +12,9 @@
 # FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
 # cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
+# GOOGLE_CAST=yes takes Google's own code for casting along, to try it. Otherwise tool/env.sh decides. See docs/design.md.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
-# or a plugin is used, and has to be looked through and committed.
+# or a plugin is used, and has to be looked through and committed. With GOOGLE_CAST=yes it is about what that brings along.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 suffix=${APP_SUFFIX:-}
@@ -33,6 +34,8 @@ if [[ ${FOR_SHOPS:-} == yes ]]; then
   made=bundle/release/app-release.aab
   set -- --dart-define=FOR_SHOPS=yes "$@"
 fi
+[[ ${GOOGLE_CAST:-} != yes ]] || name+=-google
+[[ $google_cast != yes ]] || set -- --dart-define=GOOGLE_CAST=yes "$@"
 # Copies for trying go over each other in any order, so all of them have the same.
 number=1000
 [[ $suffix ]] || number=$(build_number)
@@ -40,6 +43,11 @@ copy=$root/.toolchain/android
 home=$root/.toolchain/android-home
 mkdir -p "$home"
 copy_code "$copy"
+checksums=apps/client/android/gradle/verification-metadata.xml
+more=apps/client/android/cast/verification-metadata.xml
+if [[ $google_cast == yes && ${CHECKSUMS:-} != new ]]; then
+  "$root/tool/google_cast.py" add "$copy/$checksums" "$root/$more"
+fi
 keys=()
 if [[ -n ${ANDROID_KEYS:-} ]]; then
   keys=(-v "$(realpath "$ANDROID_KEYS"):/keys:ro" -e ANDROID_KEYS=/keys)
@@ -49,6 +57,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$home:/home/builder" \
   -e HOME=/home/builder -e GRADLE_USER_HOME=/home/builder/gradle -e ANDROID_USER_HOME=/home/builder/android \
   -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS -e CAR_SCREEN -e FOR_SHOPS \
+  -e GOOGLE_CAST="$google_cast" \
   "${keys[@]}" -w /everyfin/apps/client "$android_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
@@ -72,14 +81,23 @@ docker run --rm --user "$(id -u):$(id -g)" \
     # The tests of what is written in Kotlin. Those in Dart need no Android, see tool/check.sh.
     gradle testReleaseUnitTest --quiet' build "$flutter" build "$kind" --no-pub --release --target lib/main_android.dart \
   --target-platform "${TARGETS:-android-arm,android-arm64}" --build-number "$number" "$@"
-if [[ ${CHECKSUMS:-} == new ]]; then
-  cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
+if [[ ${CHECKSUMS:-} == new && $google_cast == yes ]]; then
+  "$root/tool/google_cast.py" take "$copy/$checksums" "$root/$checksums" "$root/$more"
+elif [[ ${CHECKSUMS:-} == new ]]; then
+  cp "$copy/$checksums" "$root/$checksums"
 fi
 built=$copy/apps/client/build
+has_google_cast=no
+! unzip -p "$built/app/outputs/$made" '*.dex' | grep -aF com.google.android.gms.cast >/dev/null || has_google_cast=yes
+[[ $has_google_cast == "$google_cast" ]] || { echo "Google's code for casting in it: $has_google_cast, and wanted: $google_cast"; exit 1; }
+if [[ $google_cast == yes ]]; then
+  "$root/tool/google_cast.py" asleep "$built/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml" \
+    "$built/app/outputs/mapping/release/mapping.txt"
+fi
 if [[ $kind == appbundle ]]; then
   rm -rf "$built/opened"
   unzip -q "$built/app/outputs/$made" -d "$built/opened"
-  check_for_shops "$built/opened"
+  check_for_shops "$built/opened" "$google_cast"
   # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
   if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
     <(tr '\n' ' ' <"$built/manifest.xml" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then

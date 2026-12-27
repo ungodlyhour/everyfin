@@ -45,6 +45,7 @@ class _Phone {
     'hasSmallWindow': true,
     'hasCamera': true,
     'hasStartPage': true,
+    'hasGoogleCast': true,
     'car': 'away',
     'isComingBack': false,
   };
@@ -160,8 +161,11 @@ void main() {
     },
   );
 
-  test('can look for Chromecasts', () async {
-    expect((await phone.load()).castSearch, isNotNull);
+  test('can look for Chromecasts, without anything of Google', () async {
+    final sut = await phone.load();
+
+    expect(sut.castSearch, isNotNull);
+    expect(sut.googleCast, isNull);
   });
 
   test('notices a keyboard, and that its page is gone', () async {

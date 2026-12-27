@@ -20,6 +20,8 @@
 #   android.sh <address> texts 130            how large the device wants all texts, in percent
 #   android.sh <address> night on             or off
 #   android.sh <address> buttons off          has the edges of the screen for Back instead of buttons, from Android 10 on
+#   android.sh <address> google <mapping.txt>  names the classes of Google's code for casting that the app has loaded. The file is
+#                                             in build/app/outputs/mapping/release after a build. For emulators alone
 #   android.sh <address> shell <command>      anything else
 #   android.sh emulator-5580 emulate <folder> [image]  starts a phone with 2 GB on this PC, and waits for it. The folder
 #                                             keeps it for the next time. The image is one that the SDK in ANDROID_HOME
@@ -98,6 +100,17 @@ case $what in
     ;;
   numbers) exec python3 "$here/measure_android.py" numbers "$address" "${1:?The file for the numbers}" ;;
   reverse) device reverse "tcp:$1" "tcp:$1" ;;
+  google)
+    heap=/data/local/tmp/everyfin.hprof
+    device shell rm -f "$heap"
+    device shell am dumpheap "$app" "$heap" >/dev/null
+    until size=$(device shell stat -c %s "$heap") && ((size > 0)) && sleep 2 && [[ $(device shell stat -c %s "$heap") == "$size" ]]; do sleep 1; done
+    copy=$(mktemp)
+    trap 'rm -f "$copy"' EXIT
+    device pull "$heap" "$copy" >/dev/null
+    device shell rm "$heap"
+    python3 "$here/../google_cast.py" loaded "$copy" "${1:?The mapping of the build}"
+    ;;
   shell) device shell "$@" ;;
   tap) device shell input tap "$1" "$2" ;;
   finger) device shell input motionevent "${1^^}" "$2" "$3" ;;

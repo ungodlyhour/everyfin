@@ -23,7 +23,12 @@ typedef TitleWish = ({TitleAddress address, DateTime at});
 
 /// The way from this device to Chromecasts, and our own page on them, which is empty where there is none. Whoever opens a
 /// line gets one of its own.
-typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, String ownPage});
+typedef CastReach = ({
+  Ways ways,
+  Future<CastLine> Function(CastNeighbour device) open,
+  GoogleCast? google,
+  String ownPage,
+});
 
 /// What the whole app shares, whoever is signed in.
 class Services {
@@ -717,7 +722,7 @@ class Session {
   /// Playing on Chromecasts from here. Null where nobody does.
   late final Casts? casts = switch (_services.castReach) {
     null => null,
-    (:final ways, :final open, :final ownPage) => Casts(
+    (:final ways, :final open, :final google, :final ownPage) => Casts(
       isOn: _services.preferences.usesCasts,
       client: client,
       account: account,
@@ -746,6 +751,7 @@ class Session {
         steady: () => _services.clock.steady,
         logger: _services.logger,
       ),
+      google: google,
       findBitrate: () async => switch (await connection.getLimit()) {
         (:final chosen, :final measured, automatic: _, custom: _) => chosen ?? measured,
       },

@@ -108,6 +108,9 @@ class MacPlatform extends ComputerPlatform {
   );
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   final VoiceInput voiceInput = HostVoiceInput();
 
   @override

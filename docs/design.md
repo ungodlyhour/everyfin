@@ -1185,7 +1185,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-`packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`), or [our own](#our-own-page-for-chromecasts) where the device knows that.
+`packages/cast` speaks with Chromecasts by itself, without Google's code, and the same line serves every platform. Only the app for Android can be built with [Google's code](#googles-code-on-phones-and-tablets) as well, and nothing that we publish is yet. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`), or [our own](#our-own-page-for-chromecasts) where the device knows that.
 
 - **A line** (`CastLine`) is TLS on port 8009, with messages that have a length and seven fields. Google only describes what is said on it, so the numbers of the fields are from [Chromium](https://chromium.googlesource.com/openscreen/+/refs/heads/main/cast/common/channel/proto/cast_channel.proto).
 - **Whatever happens to it ends the line and never the app**: a message that nobody can read or that is longer than 64 KB, a cut in the middle of writing, a device that says nothing for 10 to 15 seconds. We give a sign of life every 5 seconds. Every question has a limit.
@@ -1210,7 +1210,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 **Playing on one** is playing on another device. `CastLink` is a `RemoteLink` like the one to other Jellyfin apps, there is one for Jellyfin's page (`JellyfinCastLink`) and one for ours (`EveryfinCastLink`), and it makes of what the page and Google's player in it say what the server would say of an app (`SessionInfoDto`). So the wishes, the queue and the page with the buttons know no difference. `Casts` belongs to a person, has the one device in use, and keeps what was sent there, so that the app can go on with it after it was gone. It alone decides which page that is, and gives out a `CastWay`, which stays the same for as long as the device is chosen: when our page does not come up with a title, the link to Jellyfin's takes the place of the one to ours behind it, and the title is sent once more. `RemoteDevices.cast` chooses a device, and `casting` says how it goes and what went wrong.
 
-**What leads to a device** is a port, `CastCarrier`. It has what every way to a Chromecast can do: say whether the device knows a page, put ours there, go back to it and start nothing, speak with it, change how loud it is, end it, let go, and tell how the device is (away, back, cleared, lost). `Casts` and both links know only that. `CastStage` does it over our own line, and there is all that only a line has: the proof that the device is real, that the line is cut while nobody is here and made again, and what goes wrong with it (`CastException`, which comes out as one of the four kinds of `CastFailure`). So something else, such as Google's code, can stand beside it, and neither has to know of the other.
+**What leads to a device** is a port, `CastCarrier`. It has what every way to a Chromecast can do: say whether the device knows a page, put ours there, go back to it and start nothing, speak with it, change how loud it is, end it, let go, and tell how the device is (away, back, cleared, lost). `Casts` and both links know only that. `CastStage` does it over our own line, and there is all that only a line has: the proof that the device is real, that the line is cut while nobody is here and made again, and what goes wrong with it (`CastException`, which comes out as one of the four kinds of `CastFailure`). `GoogleStage` does it with Google's code, and neither of the two knows of the other.
 
 - **Choosing starts nothing.** It makes the line, finds the address of the server, looks what is on and asks for the proof. The page and the token (`CastLink.launch`) come with the first title, both at once, because the page needs some seconds to come up. It learns nothing before there is a token for it.
   - **The page comes at once where that ends nothing of anybody's** (`CastLook.isFree`): the device says that its own idle screen is on, that the TV shows it (`isActiveInput`) and that it is not on standby. An app that was opened with the remote of a TV with Android is not in the list of pages, and such a TV leaves that list out. So it never counts as free. What does not say so may also switch the TV over or wake it when a page begins.
@@ -1303,14 +1303,52 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 - **The device is asked whether it knows our page** (`GET_APP_AVAILABILITY`), on the same line that is used after that, and has two seconds for the answer. Before Google has published the page, only the devices know it that were named for it in Google's console.
 - **Jellyfin's page comes in its place without a word** when the device does not know ours, when it refuses to begin with it, and when ours says nothing for ten seconds. None of these is asked for it again while the app runs, so nobody waits twice.
 - **It is Jellyfin's page from the start** on speakers and on Google's screens for a table, which ours is not made for yet. Channels go to neither.
+- **Where the app has Google's code, only that leads to our page.** Everything else goes over our own line, also there.
 - **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page. A copy for shops never begins anything on ours, but it gets back to a film that another copy has left there. Otherwise nobody could stop that from the phone.
 - **The link to our page guesses nothing,** because the page says how it is whenever that changes. It keeps the last wish until the page has it, greets the page every two seconds until that says its first word, and lets go when the page has something with another `run`.
 - **A page that speaks another version says nothing to the app,** so Jellyfin's comes. The version changes only when the old words mean something else, and not for new ones beside them.
 - **It is never this device for the server.** Where the server makes no sign-in for the TV, the page has that of the person, but always an ID of its own (`CastSignIn.ownDeviceId`). Otherwise the server would take the phone for the one that plays.
 
+#### Google's code on phones and tablets
+
+[Google's terms](https://developers.google.com/cast/docs/terms) let an app open our published page only with Google's own code in it (3.4.2), and that code may open no page but ours (3.4.1). So the app for Android can have it, for now only to try it. `google_cast` in `tool/env.sh` says whether a build has it, and nothing else does. It says no until our page is published, because until then only the devices that were named for it know ours. `GOOGLE_CAST=yes tool/build_android.sh` makes a file to try, and `tool/release.sh` takes no notice of that.
+
+- **All of it is in a module of its own**, `apps/client/android/cast`. Without the switch Gradle does not even hear of the module, and an empty `GoogleLine.kt` takes the place of the one that calls it. The checksums of what it brings along are in the module too, so those of the app stay as they are. `check.sh` looks for Google's packages everywhere else (`without-google`), and `build_android.sh` looks into each finished file, for having it without the switch and for not having it with it.
+- **Who does what:** `Google.kt` is the only one that speaks with Google's classes. `Sessions.kt` decides which of Google's sessions is wanted, and is tested without Google. `GoogleLine.kt` and `HostGoogleCast` carry the words between Kotlin and Dart. `JointCastSearch` makes one list of what Google finds and what we find ourselves, each device once and as we have found it, because Google does not say what is on there. `GoogleStage` is the port to a device.
+- **It sleeps until somebody casts**, so that a start costs nothing and Google hears nothing from people who never do.
+  - Google's code is made when the list opens for the first time, or when the app goes back to what this person has left playing. Its guide wants that at the start of the app. It works as well later.
+  - Google's part of the manifest would let Android start several things. Three are taken out, as they are for Google's own notice, session and questions. The three that send its reports are switched off there, and Google's code gets them from the first use until somebody switches casting off.
+  - **Android's compiler has to be told to keep classes apart** (`disableHorizontalClassMerging`). It makes one class of several small ones, and had mixed Google's with others, so that 33 of them were loaded with each start. `tool/google_cast.py asleep` stops a build in which that has happened, or in which the manifest has something new of Google's that could begin by itself. The compiler has no documented switch for it.
+  - In an emulator with Android 15, 0 of the app's 28 340 classes were Google's after the start, 313 with the list open, 410 after a cast that did not work, and again 0 after switching casting off and starting anew. With Google Play services switched off or missing there were never any.
+- **Google always brings a page along when it gets to a device.** It cannot only look, or only join. So whatever only looks goes over a line of our own, which is closed again right after that: whether the device knows our page, what is on there, and whether what this person has left is still on. Google's code is asked once our page is to come or is there.
+- **It forgets every device once nobody looks for any.** Android then lets go of the part of Google Play services that knows them, some hundredths of a second after the list has closed. So each start looks for the device first. That takes 10 to 20 milliseconds when Google has seen it lately.
+- **Its session comes back for nobody.** Google keeps its last one and would go on with it by itself, also for the next person. That is switched off (`Options.kt`), and so are its notice, its controls and its handing over to other devices. What leads back is our own note, which each person has for themselves (`Casts.rejoin`). A session that nobody here asked for is ended, with the page if that came along with it.
+- **What fails there fails as `refused`**, and then our own line brings Jellyfin's page. Where Google Play services are missing nobody asks Google at all. Otherwise it takes as long as it takes to be sure, and is not tried again on this device while the app runs:
+
+| | Until Jellyfin's page is asked for |
+| --- | --- |
+| The device does not know our page | At once, as it says that itself |
+| Google does not find the device | 5 seconds. Coming back waits for 15, as nobody waits for that |
+| Google says no | 1 second, in which it is asked again every 250 milliseconds |
+| Google says nothing | 10 seconds |
+
+- **How far an emulator gets:** with the pretended device of `packages/cast/test` behind an answer to the search, Google finds it, asks it for our page, opens its line and asks for its proof, before any greeting. There it ends, 0.12 seconds after the choice: "Path does not chain with any of the trust anchors" (status 2280), as only Google can sign for a device. All that comes after that has only been seen with a pretended Google (`google_cast_test.dart`).
+- **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything, also for our page. Google's terms end that once the page is published, for computers as well. `ownLineHasOwnPage` in `constants.dart` is the place for it.
+- **What it costs**, in an emulator with Android 15 and each in turns with a build without it:
+
+| | Without | With |
+| --- | --- | --- |
+| Start, middle of 40 | 399 ms | 392 ms |
+| Memory after that | 98 MB | 99 MB |
+| From the button to the list, middle of 15 | 24 ms | 25 ms |
+| Memory with the list open | 93 MB | 103 MB |
+| File for one kind of processor | 26.9 MB | 27.9 MB |
+
+- **What changes on the day that it goes out:** `google_cast` in `tool/env.sh`, `ownLineHasOwnPage`, the first point of CST-2, what the [privacy page](https://everyfin.org/privacy) says about Google, and the form about data in Google's shop. The terms also want the newest version of the code (2.3). That is 23.0, which has to be compiled for Android 17, and this is 22.3.1.
+
 #### What the app and the page say to each other
 
-Everything that is about playing uses Google's own orders on `urn:x-cast:com.google.cast.media`, so the page takes them from every app that casts, from the remote of the TV, and later from Google's Cast SDK. Only what Google has no words for goes over a channel of our own, `urn:x-cast:org.everyfin.cast`, as JSON, version 2. `tool/cast_page_words.json` has one example of each, and both sides are tried with it.
+Everything that is about playing uses Google's own orders on `urn:x-cast:com.google.cast.media`, so the page takes them from every app that casts, from the remote of the TV, and from Google's code on a phone. Only what Google has no words for goes over a channel of our own, `urn:x-cast:org.everyfin.cast`, as JSON, version 2. `tool/cast_page_words.json` has one example of each, and both sides are tried with it.
 
 | From the app to Google's player | |
 |---|---|

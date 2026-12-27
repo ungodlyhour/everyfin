@@ -178,6 +178,9 @@ class TvosPlatform implements ClientPlatform {
   CastSearch? get castSearch => null;
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   CodeReader? get codeReader => null;
 
   /// The keyboard of the system does that itself.

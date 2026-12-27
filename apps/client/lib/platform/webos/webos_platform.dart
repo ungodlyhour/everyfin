@@ -198,6 +198,9 @@ class WebosPlatform implements ClientPlatform {
   CastSearch? get castSearch => null;
 
   @override
+  GoogleCast? get googleCast => null;
+
+  @override
   CodeReader? get codeReader => null;
 
   /// LG gives what is said to its own keyboard alone.
