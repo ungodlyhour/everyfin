@@ -58,7 +58,7 @@ class VersionNotes {
     DateTime? lookedAt,
     Release? Function()? newest,
     String? saidVersion,
-    DateTime? saidAt,
+    DateTime? Function()? saidAt,
     String? hopelessVersion,
     VersionWish? Function()? wish,
   }) => VersionNotes(
@@ -66,7 +66,7 @@ class VersionNotes {
     lookedAt: lookedAt ?? this.lookedAt,
     newest: newest == null ? this.newest : newest(),
     saidVersion: saidVersion ?? this.saidVersion,
-    saidAt: saidAt ?? this.saidAt,
+    saidAt: saidAt == null ? this.saidAt : saidAt(),
     hopelessVersion: hopelessVersion ?? this.hopelessVersion,
     wish: wish == null ? this.wish : wish(),
   );

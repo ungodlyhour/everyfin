@@ -5,19 +5,22 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
 import '../../components/observe.dart';
+import '../../components/outside_gate.dart';
 import '../../components/question.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../open_page.dart';
 
-/// Offers the version that is newer than this one, and stays until it is there, or until someone has had enough of it.
+/// Offers the version that is newer than this one, and stays until it is there, or until someone has had enough of it. On the
+/// screen of a car it goes away, and waits until the app is on the phone again.
 Future<void> showNewVersion(BuildContext context) async {
-  final versions = ServicesScope.of(context).versions!;
+  final Services(:versions, :platform) = ServicesScope.of(context);
   await showOver<void>(context, (_) => const _NewVersionPanel());
-  await versions.dismiss();
+  platform.isInCar ? versions!.postpone() : await versions!.dismiss();
 }
 
 class _NewVersionPanel extends StatefulWidget {
@@ -33,7 +36,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
   late final Session _session = SessionScope.of(context);
   late final bool _wasInterrupted;
   late final AppLifecycleListener _lifecycle;
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
 
   @override
   void initState() {
@@ -41,8 +44,11 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     _wasInterrupted = _versions.wasInterrupted;
     // The settings of a TV lie beside the app, which never goes out of sight then.
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_versions.comeBack()));
-    // Whoever said that they want it need not say so again, as long as they are still here.
-    _stop = _versions.step.listen((step) => step is VersionReady && _isWaitedFor ? unawaited(_finish()) : null);
+    _stops = [
+      // Whoever said that they want it need not say so again, as long as they are still here.
+      _versions.step.listen((step) => step is VersionReady && _isWaitedFor ? unawaited(_finish()) : null),
+      ?_services.platform.car?.state.listen((state) => state.isInCar ? closePage(context) : null),
+    ];
     if (_versions.step.value == null) {
       _versions.noteSaid();
     }
@@ -50,7 +56,9 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     _lifecycle.dispose();
     super.dispose();
   }

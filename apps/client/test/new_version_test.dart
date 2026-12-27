@@ -219,6 +219,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('again on the phone, after the app went to a car with the offer open', (tester) async {
+      final ctx = await open(tester);
+      final car = ctx.platform.car = FakeCar(CarState.away);
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+
+      car.state.value = CarState.unknown;
+      await rest(ctx);
+      expect(find.text(_offer), findsNothing);
+
+      car.state.value = CarState.away;
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+      await ctx.press([right, select]);
+      await rest(ctx);
+      expect(find.text(_offer), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('once, for whoever wants it later', (tester) async {
       final ctx = await openOffered(tester);
 
@@ -335,6 +354,48 @@ void main() {
         await finishInstalled(ctx);
       });
     }
+
+    testWidgets('only on the phone, when the file arrives on the screen of a car', (tester) async {
+      final ctx = await open(tester);
+      final car = ctx.platform.car = FakeCar(CarState.away);
+      await rest(ctx);
+      final end = holdFile(ctx);
+      await ctx.press([select]);
+      expect(find.text('Fetching Everyfin $_newer'), findsOneWidget);
+
+      car.state.value = CarState.parked;
+      end.complete();
+      await rest(ctx);
+      expect(installer.log, ['keep 200']);
+      expect(find.text('Everyfin $_newer is ready'), findsNothing);
+
+      car.state.value = CarState.away;
+      await rest(ctx);
+      expect(find.text('Everyfin $_newer is ready'), findsOneWidget);
+      expect(installer.log, ['keep 200']);
+      await ctx.press([select]);
+      expect(installer.log, ['keep 200', 'install']);
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('only on the phone, when nobody had allowed it before the app went to a car', (tester) async {
+      final ctx = await open(tester);
+      final car = ctx.platform.car = FakeCar(CarState.away);
+      installer.isOwnerWilling = false;
+      await rest(ctx);
+      await ctx.press([select]);
+      expect(find.text('Everyfin may not install anything yet'), findsOneWidget);
+
+      car.state.value = CarState.parked;
+      await rest(ctx);
+      expect(find.text('Everyfin may not install anything yet'), findsNothing);
+
+      car.state.value = CarState.away;
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+      expect(installer.log, isEmpty);
+      await ctx.finish();
+    });
 
     testWidgets('once somebody has allowed it, and comes back', (tester) async {
       final ctx = await openOffered(tester);

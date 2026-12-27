@@ -188,6 +188,20 @@ void main() {
       expect(await start().turn(), isTrue);
     });
 
+    withTime('again as soon as somebody can do something about it', () async {
+      final sut = start();
+      await sut.turn();
+      sut
+        ..noteSaid()
+        ..postpone();
+
+      expect(await start().turn(), isTrue);
+      expect(await sut.turn(), isTrue);
+      sut.noteSaid();
+      await sut.dismiss();
+      expect(await sut.turn(), isFalse);
+    });
+
     withTime('at once for the next one', () async {
       final sut = start();
       await sut.turn();
@@ -472,6 +486,18 @@ void main() {
 
       await sut.dismiss();
       expect(installer.log, ['keep 200', 'clear']);
+      expect(await sut.turn(), isFalse);
+    });
+
+    withTime('later, and is quiet after a no, when nobody could do anything about the file at first', () async {
+      final sut = await startOffered();
+      await sut.install();
+      sut.postpone();
+      expect(sut.step.value, isA<VersionReady>());
+      expect(await sut.turn(), isTrue);
+      expect(installer.log, ['keep 200']);
+
+      await sut.dismiss();
       expect(await sut.turn(), isFalse);
     });
 

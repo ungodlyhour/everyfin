@@ -231,7 +231,8 @@ class NewVersions {
   /// Somebody sees the offer. Then it is quiet for a while, whatever they do about it.
   void noteSaid() {
     _wasInterrupted = false;
-    _note(_notes.value.copyWith(saidVersion: '${state.value.newer!.version}', saidAt: _now()));
+    final now = _now();
+    _note(_notes.value.copyWith(saidVersion: '${state.value.newer!.version}', saidAt: () => now));
   }
 
   /// Somebody wants the new version.
@@ -356,6 +357,13 @@ class NewVersions {
     _note(_notes.value.copyWith(wish: () => null, hopelessVersion: problem.isFinal ? '${release.version}' : null));
     step.value = VersionFailed(release, problem);
     await installer.clear();
+  }
+
+  /// The app went to where nobody can do anything about a new version. The next [turn] says again what there was to say.
+  void postpone() {
+    if (step.value == null) {
+      _note(_notes.value.copyWith(saidAt: () => null));
+    }
   }
 
   /// Somebody has read what there was to say, and wants nothing more of it for now. What is on its way goes on.
