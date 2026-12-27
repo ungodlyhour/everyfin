@@ -47,6 +47,7 @@ Who asks is what Jellyfin says, each time. Whether they may see a title is asked
 
 Each has a line here and its addresses in a `README.md` in its own folder.
 
+- [front](../plugin/Everyfin/Front/README.md): whoever opens the server's own address in a browser gets Everyfin, once an administrator wants that. An app has nothing to do for it.
 - [subtitles](../plugin/Everyfin/Subtitles/README.md): what people are likely to watch soon has its subtitles ready before anybody asks for them. An app gets them from Jellyfin as always, only sooner.
 
 - [downloads](../plugin/Everyfin/Downloads/README.md): phones order films in a smaller quality, which the server makes in quiet hours. An app gets a file then that it can load in pieces, also while the phone sleeps.
@@ -188,7 +189,7 @@ A fault of the plugin must stay in the plugin, and a fault of a feature in the f
 
 ### What stands around it
 
-Jellyfin gets one service from us (`Features`) and one filter (`RequestFilter`), which need nothing. `Features` makes each feature in the background, while the server starts, and puts a `GuardedFeature` around it:
+Jellyfin gets one service from us (`Features`), one filter (`RequestFilter`) and one step before its own (`FrontDoor`), which need nothing. `Features` makes each feature in the background, while the server starts, and puts a `GuardedFeature` around it:
 
 | What throws | Then |
 | --- | --- |

@@ -1,0 +1,16 @@
+<div data-feature="front" style="order: 0">
+  <h2>The address of this server</h2>
+  <div class="checkboxContainer checkboxContainer-withDescription">
+    <label>
+      <input is="emby-checkbox" type="checkbox" name="isOn">
+      <span>Whoever opens it in a browser gets Everyfin</span>
+    </label>
+    <div class="fieldDescription checkboxFieldDescription">Jellyfin's own page and this dashboard stay at <a is="emby-linkbutton" class="everyfin-jellyfins button-link" href="../web/"></a>. Other apps for Jellyfin go on as before.</div>
+  </div>
+  <script>
+    {
+      const link = everyfinPage.querySelector('.everyfin-jellyfins');
+      link.href = link.textContent = ApiClient.getUrl('web/');
+    }
+  </script>
+</div>

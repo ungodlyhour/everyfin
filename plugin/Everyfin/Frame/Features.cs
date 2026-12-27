@@ -27,6 +27,10 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     private GuardedFeature[] _all = [];
     private Watching? _watching;
     private int _hasWatchingFailed;
+    private Entrance? _entrance;
+
+    /// <summary>Whether a browser that opens the server's own address is led to Everyfin.</summary>
+    internal bool LeadsHere => _entrance is { IsOurs: true };
 
     public static IEnumerable<Type> FindAll(Assembly plugin) =>
         plugin.GetTypes().Where(type => type.IsDefined(typeof(FeatureAttribute), inherit: false)).OrderBy(type => type.FullName, StringComparer.Ordinal);
@@ -156,6 +160,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
             }
 
             _watching = _parts.Find<Watching>();
+            _entrance = _parts.Find<Entrance>();
             _all = all;
             _ = ForgetWhoIsGone();
         }

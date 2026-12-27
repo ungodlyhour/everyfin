@@ -34,6 +34,7 @@ try {
     await useRequests();
     await useLimits();
     await useDownloads();
+    await useFront();
   }
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
@@ -142,6 +143,31 @@ async function useDownloads() {
   await shoot('downloads');
   await save('50', false);
   await until(`!${$(`${part} .everyfin-state`)}.textContent`, 'the end of it');
+}
+
+async function useFront() {
+  // Jellyfin may still hold earlier ones of this page.
+  const find = (what) => `everyfinPage.querySelector('${what}')`;
+  const box = find('[data-feature=front] [name=isOn]');
+  const save = async (isOn) => {
+    await until(`!document.querySelector('.toast') && window.everyfinPage && ${box}.checked === ${!isOn} && ${find('.everyfin-save')}.checkVisibility()`, 'the page');
+    await page.run(`${box}.click(); ${find('.everyfin-save')}.click()`);
+    await untilSaved();
+  };
+  /** Opens the address of the server, and waits until that has led to [folder]. */
+  const open = async (folder) => {
+    await page.send('Page.navigate', { url: server });
+    await until(`location.pathname === '/${folder}/'`, `the page in ${folder}`);
+  };
+  assert.equal(await page.run(`${find('.everyfin-jellyfins')}.textContent`), `${server}/web/`);
+  await save(true);
+  await page.run(`${box}.scrollIntoView({ block: 'center' })`);
+  await shoot('front');
+  await open('everyfin');
+  await page.send('Page.navigate', { url: `${server}/web/#/configurationpage?name=Everyfin` });
+  await save(false);
+  // It has not kept where that address led.
+  await open('web');
 }
 
 async function use() {

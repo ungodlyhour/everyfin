@@ -1669,11 +1669,22 @@ Dispatcharr collects about 1 MB before it lets the first viewer in. With a New C
 - **The catalogue names one version**, that of its release. `releases/latest/download/manifest.json` always leads to the newest one, which is all that Jellyfin needs for an update.
 - **The licence of the package is the GPL**, version 3, because Jellyfin's parts are under it. The source stays under the MPL, which allows that in so many words (3.3).
 
+#### The server's own address
+
+Whoever opens the bare address of a Jellyfin server is led to `web/` by Jellyfin itself (`BaseUrlRedirectionMiddleware`, the same in 10.11.0, 10.11.11 and 12.4). When an administrator wants that, `FrontDoor` leads them to `everyfin/` instead.
+
+- **It changes Jellyfin's answer and gives none of its own.** It stands before everything that Jellyfin does with a request, lets Jellyfin answer, and looks only at where that leads. So nothing of Jellyfin's is replaced, the folder of the server is the one that Jellyfin worked out, relative as Jellyfin writes it, and any proxy in front goes on as before. Should a later Jellyfin lead people in another way, the box does nothing any more, and nobody ends up nowhere.
+- **Only the bare address counts**: `/`, and the folder of the server with and without a slash. Jellyfin leads everything outside of its folder to its page as well, and that stays.
+- **Another way would have been Jellyfin's own setting for it** (`DefaultRedirectPath`). It changes all of these together, and for apps as well.
+- **Jellyfin's own apps open the bare address.** The ones for Android and iPhones show whatever is there, in a window of their own, and hand it their player. Those for computers and the Xbox ask with `HEAD` where it leads, and find the server by the `/web` in there. All four would be broken. So only a `GET` of something that calls itself a browser is led to Everyfin: with `Safari/` or `Firefox/` in its name, and without what apps have in there when they show a page (`; wv)` on Android, `WebView2` on an Xbox, nothing of either on an iPhone). Whatever is not known gets Jellyfin's page, as without the plugin.
+- **Nothing is kept.** The answer is a 302 with `no-store`, so the browser asks each time, and the box counts from the next visit on.
+- **Turned off it costs one look at a field for each request**, and turned on a look at the name of the browser.
+
 #### Its features
 
 Everything else that the plugin does is a feature in a folder of its own. How one is added, what it may not do and what apps ask is in [plugin.md](plugin.md). Why it is built like that:
 
-- **Jellyfin gets one service and one filter, which need nothing.** A service that cannot be made ends the server, and a filter that cannot be made answers every request to it with 500. So features are no services. The plugin makes them itself in the background, and what one throws ends there.
+- **Jellyfin gets one service, one filter and one step before its own, which need nothing.** A service that cannot be made ends the server, and a filter that cannot be made answers every request to it with 500. So features are no services. The plugin makes them itself in the background, and what one throws ends there.
 - **A feature that does not fit is found before somebody needs it.** The packages of Jellyfin are no proof: `IUserManager.Users` is in 10.11.0 and gone in 10.11.11. So every method of a feature is compiled when the server starts, and what is missing shows then.
 - **The addresses are no controllers.** One that names a missing type in a method ends the server at its start. One controller of ours takes all of them and hands them on, with what ASP.NET has for `MapGet`.
 - **One thing no guard can catch:** Jellyfin loads all types of a plugin at once, and turns the plugin off when one does not load. A field with an enum of Jellyfin's is enough, and the compiler makes such fields by itself for `await`. A test looks for them in the plugin.

@@ -22,6 +22,16 @@ Everyfin is there once the server is back. The menu of the Dashboard has it unde
 
 If you use a proxy for your server, there is nothing to change: Everyfin has the same address as Jellyfin itself, also when that ends in a folder.
 
+## At the address of your server
+
+Whoever opens the address of your server in a browser, such as `http://192.168.1.10:8096`, gets Jellyfin's page. If you would rather have Everyfin there, open the page of Everyfin in the Dashboard, tick "Whoever opens it in a browser gets Everyfin", and press Save. It counts at once, and is off from the start.
+
+- **Jellyfin's page stays at the same address with `/web/` at its end**, such as `http://192.168.1.10:8096/web/`, and with it the Dashboard. So the way back is always there: open that, go to the page of Everyfin in the Dashboard and take the tick away.
+- Bookmarks and links into Jellyfin's page go on, and so do its own apps, other plugins, and signing in through another service.
+- A page that shows Jellyfin inside of itself, such as a start page for everything at home, needs the address with `/web/`. No other site can show Everyfin inside its own.
+- In Everyfin itself, Settings, Server leads to Jellyfin's page, and an administrator to the Dashboard. Both open in a new tab. That page has a sign-in of its own, so you may have to sign in there once more.
+- When the plugin is turned off or taken off, the address leads to Jellyfin's page again.
+
 ## Subtitles always ready
 
 Many films have their subtitles inside. When somebody turns them on, Jellyfin reads the whole film before the first words appear, which takes minutes for a large one on a slow disk. With this plugin they are there at once, in Everyfin and in every other app for Jellyfin.

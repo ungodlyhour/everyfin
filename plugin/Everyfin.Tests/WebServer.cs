@@ -74,6 +74,8 @@ public sealed class WebServer : IAsyncLifetime
         builder.Logging.ClearProviders().AddProvider(Log);
         configure?.Invoke(builder.Services);
         _app = builder.Build();
+        _app.Configuration["DefaultRedirectPath"] = "web/";
+        _app.Use(LeadOn);
         _app.UseResponseCompression();
         _app.UseAuthentication();
         _app.UseAuthorization();
@@ -87,6 +89,15 @@ public sealed class WebServer : IAsyncLifetime
 
     /// <summary>By which Jellyfin itself is known.</summary>
     public static Guid Id { get; } = new("5b0e7c9d-1f2a-4c3b-8d4e-6a7f8091a2b3");
+
+    /// <summary>The folder of its address that Jellyfin has been told of, such as "/films".</summary>
+    public string Base { get; set; } = "";
+
+    /// <summary>Where Jellyfin leads whoever opens its bare address.</summary>
+    public string OwnPage
+    {
+        set => _app.Configuration["DefaultRedirectPath"] = value;
+    }
 
     /// <summary>Whose account there is.</summary>
     public List<Guid> People { get; } = [Kim];
@@ -172,6 +183,20 @@ public sealed class WebServer : IAsyncLifetime
         using var answer = await Ask(address, [$"X-Who: {who}"], method, content);
         var text = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         return (answer.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
+    }
+
+    /// <summary>As Jellyfin does before anything else, and from everything outside of its folder as well.</summary>
+    private Task LeadOn(HttpContext context, RequestDelegate next)
+    {
+        var path = context.Request.Path.Value!;
+        if (path.StartsWith($"{Base}/", StringComparison.OrdinalIgnoreCase) && path.Length > Base.Length + 1)
+        {
+            return next(context);
+        }
+
+        Uri At(string path) => new UriBuilder("http", "jellyfin", 80, path).Uri;
+        context.Response.Redirect(At(path).MakeRelativeUri(At($"{Base}/{_app.Configuration["DefaultRedirectPath"]}")).ToString());
+        return context.Request.Query.ContainsKey("early") ? context.Response.StartAsync() : Task.CompletedTask;
     }
 
     /// <summary>Takes whoever the header X-Who names at their word: "kim", "administrator", "key", or the ID of an account.</summary>

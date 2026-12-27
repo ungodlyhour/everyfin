@@ -19,6 +19,9 @@ public static partial class WebFolder
     /// <summary>Hands out nothing more until Jellyfin starts again, also when it cannot delete the files.</summary>
     public static void Close() => _isClosed = true;
 
+    /// <summary>Whether there is a page to lead somebody to.</summary>
+    public static bool IsThere => Find(null, []) is not null;
+
     /// <summary>Finds a file, and of what lies there packed the smallest that the browser can unpack.</summary>
     public static WebFile? Find(string? path, IList<StringWithQualityHeaderValue> accepted)
     {

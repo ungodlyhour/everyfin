@@ -44,12 +44,22 @@ public sealed class TakenOffTests : IDisposable
     {
         await using var sut = new WebServer(null, _plugin);
         await sut.InitializeAsync();
+        await sut.AskAs("administrator", "/everyfin/api/settings/front", HttpMethod.Post, new { isOn = true });
         using var before = await sut.Ask("/everyfin/");
+        Assert.Equal("everyfin/", await OpenServer(sut));
 
         takeOff(sut);
 
         using var after = await sut.Ask("/everyfin/");
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+        Assert.Equal("web/", await OpenServer(sut));
+    }
+
+    /// <summary>Where a browser is led that opens the server's own address.</summary>
+    private static async Task<string?> OpenServer(WebServer server)
+    {
+        using var answer = await server.Ask("/", ["User-Agent: Mozilla/5.0 Firefox/146.0"]);
+        return answer.Headers.Location?.OriginalString;
     }
 }

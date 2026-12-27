@@ -159,13 +159,21 @@ def expect(what, found, expected):
         raise AssertionError(f"{what}: expected {expected!r}, found {found!r}")
 
 
+def load(check):
+    """Not by its name alone, because Python itself may know another one called requests."""
+    kind = importlib.util.spec_from_file_location(check, CHECKS / f"{check}.py")
+    module = importlib.util.module_from_spec(kind)
+    kind.loader.exec_module(module)
+    return module
+
+
 def find_checks():
     # That of the features for tests comes first, because it wants a server in which nothing has happened.
     for file in sorted(CHECKS.glob("*.py"), key=lambda file: (file.stem != "echo", file.stem)):
-        kind = importlib.util.spec_from_file_location(file.stem, file)
-        module = importlib.util.module_from_spec(kind)
-        kind.loader.exec_module(module)
-        yield file.stem, module.check
+        yield file.stem, load(file.stem).check
+
+
+front = load("front")
 
 
 def check_page(jellyfin, web, version):
@@ -294,9 +302,16 @@ def try_with(server, folder, older, tested, newer):
         check_page(jellyfin, newer["web"], newer["version"])
         print(f"ok   {server}: updated, and what was kept stays")
 
+        expect("the server's own address, after the update", front.look(jellyfin), (302, "everyfin/", "no-store"))
         jellyfin.move_to("/films")
         check_page(jellyfin, newer["web"], newer["version"])
         check_frame(jellyfin, newer["version"])
+        expect("the server's own address, from its folder", front.look(jellyfin), (302, "everyfin/", "no-store"))
+        expect("Jellyfin's own page, in the folder", jellyfin.ask("web/")[0], 200)
+        jellyfin.base = ""
+        found = {path: front.look(jellyfin, path)[1] for path in ("", "films", "web/", "elsewhere")}
+        jellyfin.base = "/films"
+        expect("addresses outside of the folder", found, {"": "films/everyfin/", "films": "films/everyfin/", "web/": "../films/web/", "elsewhere": "films/web/"})
         print(f"ok   {server}: in a folder of the address, as behind many a proxy")
 
         # Jellyfin cannot delete the files now, and does so when it starts again.
@@ -307,12 +322,14 @@ def try_with(server, folder, older, tested, newer):
         jellyfin.call("DELETE", f"/Plugins/{package['guid']}/{newer['version']}")
         expect("the files, before the restart", (web / "index.html").exists(), True)
         expect("a plugin that was taken off, before the restart", jellyfin.ask("everyfin/")[0], 404)
+        expect("the server's own address, before the restart", front.look(jellyfin), (302, "web/", None))
         expect("what it has kept, before the restart", jellyfin.files(), [f"config/plugins/Everyfin_{newer['version']}"])
         for held in (web.parent, web):
             held.chmod(0o700)
         jellyfin.restart()
         expect("the plugins", (jellyfin.installed(), jellyfin.files()), ([], []))
         expect("a server without the plugin", (jellyfin.ask("everyfin/")[0], jellyfin.ask("everyfin/api/about")[0]), (404, 404))
+        expect("the server's own address, without the plugin", front.look(jellyfin), (302, "web/", None))
         expect("what Jellyfin complained about", jellyfin.complaints()[before:], [f"Unable to delete /config/plugins/Everyfin_{newer['version']}, so marking as deleteOnStartup."])
         print(f"ok   {server}: removed, and nothing left behind")
     except BaseException:

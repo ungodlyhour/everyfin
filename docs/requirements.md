@@ -2779,6 +2779,15 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which has four people with other ages, tags and libraries choose together, with films in two versions, of which one is too long or lies where one of them may not look, a short film that is stopped halfway, and a series that one of them has begun. What an app asks is in [plugin/Everyfin/Picks/README.md](../plugin/Everyfin/Picks/README.md).
 
+### SRV-10: Everyfin at the server's own address
+
+- An administrator can have the server's own address lead to Everyfin, with one box on the page of the plugin. It is off from the start, and counts as soon as it is saved. The page says where Jellyfin's own page stays.
+- Then whoever opens that address in a browser gets Everyfin: with and without a slash at its end, behind a proxy, and when the server is in a folder of its address.
+- Everything else is as it was: `/web/` and all that is below it, so the dashboard, bookmarks, other plugins and signing in through others, and what Jellyfin leads somewhere by itself. Jellyfin's own apps for Android, iPhones, the Xbox and computers open the same address and get the page that they need.
+- No browser keeps where the address led. Once the box is empty, everything is deleted or the plugin is taken off, it leads to Jellyfin's page again, without a restart. When the plugin does not run, the server does what it does without it.
+
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which does it with real servers and a browser. Then on a phone and a computer: turn it on, open the address of the server in a browser and in Jellyfin's own app, turn it off and open both again.
+
 ## New versions
 
 ### VER-1: hearing of one
