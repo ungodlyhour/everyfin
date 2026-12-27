@@ -7,8 +7,14 @@
 # The certificate goes into a keychain of its own, which is gone again afterwards. Nobody's keychains or their settings are touched.
 # TRY_SIGNING=yes takes a certificate that Apple has not given out, for trying all of this, and asks Apple nothing.
 # It ends with 75 when Apple's clock is away, which each signature needs, and with 1 when something is wrong.
+# SIGNING_SINCE is when that began, in seconds since 1970, for whoever signs several things and has no more time for all of them.
 set -euo pipefail
 signed=$1 system=$2
+# In seconds. Every library needs an answer of its own from Apple's clock, and they share the time, because GitHub ends a job that takes too long.
+patience=600 pause=30
+deadline=$((${SIGNING_SINCE:-$(date +%s)} + patience))
+# macOS has no "timeout", but perl can set an alarm. This is what a program ends with when it goes off.
+alarm=142
 here=$(cd "$(dirname "$0")" && pwd)
 case $system in
   macos)
@@ -64,15 +70,17 @@ security import "$APPLE_KEYS/distribution.p12" -k "$keychain" -f pkcs12 -P "$(<"
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 
 sign() {
-  local said tries=10
-  until said=$(codesign --force --keychain "$keychain" --sign "$identity" "$@" 2>&1); do
+  local said= code left
+  while left=$((deadline - $(date +%s))) && ((left > 0)); do
+    said=$(perl -e 'alarm shift; exec @ARGV or die "$!\n"' "$left" \
+      codesign --force --keychain "$keychain" --sign "$identity" "$@" 2>&1) && return
+    code=$?
+    ((code != alarm)) || break
     [[ $said == *timestamp* ]] || fail "$said"
-    if ((--tries == 0)); then
-      echo "Apple's clock has not answered for ten minutes: $said" >&2
-      exit 75
-    fi
-    sleep 60
+    sleep "$pause"
   done
+  echo "Apple's clock has not answered for every signature within $((patience / 60)) minutes. ${said:-codesign was still waiting for it.}" >&2
+  exit 75
 }
 time=--timestamp
 [[ ${TRY_SIGNING:-} != yes ]] || time=--timestamp=none

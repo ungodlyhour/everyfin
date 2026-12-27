@@ -33,6 +33,9 @@ sign() {
 
 if [[ -n ${APPLE_KEYS:-} ]]; then
   is_signed=yes
+  # The app and its image wait together.
+  SIGNING_SINCE=$(date +%s)
+  export SIGNING_SINCE
   signed_app=$work/$name.app signed_image=$work/$(basename "$image")
   ditto "$app" "$signed_app"
   sign "$signed_app"

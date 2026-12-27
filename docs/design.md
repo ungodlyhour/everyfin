@@ -1814,7 +1814,7 @@ macOS opens a download without a warning when a "Developer ID Application" of Ap
   | What happens | What the release does |
   | --- | --- |
   | Apple does not answer, or has said nothing after 30 minutes | It goes on with the image as it is: signed, and without a ticket. If Apple has it already and says yes later, macOS finds that out by itself on every Mac that is online |
-  | Apple's clock, which every signature needs, does not answer for ten minutes | It goes on with an app and an image as before there was a certificate, also when some of the signatures were there already |
+  | Apple's clock, which every signature needs, has not answered for all of them within ten minutes | It goes on with an app and an image as before there was a certificate, also when some of the signatures were there already |
   | There is no certificate | The same |
   | The ticket cannot be attached after a yes | It goes on. Only a Mac without internet misses it |
   | Apple says no | It stops, and shows Apple's reasons |

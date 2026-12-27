@@ -53,7 +53,7 @@ jobs:
 
   mac:
     runs-on: macos-26
-    # Half an hour of it is for Apple.
+    # Forty minutes of it are for Apple: ten for its clock, and half an hour for looking through the image.
     timeout-minutes: 100
     # Has the certificate for Macs, see docs/apple.md, and lets in nothing but main and version tags.
     environment: release

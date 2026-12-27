@@ -10,8 +10,9 @@ import try_apple_keys as keys
 
 SIGN, PACK = HERE / "toolchain/sign_apple.sh", HERE / "toolchain/pack_mac.sh"
 WORKFLOWS = HERE.parent / ".github/workflows"
+PATIENCE = 10 * 60
 # All of Apple's tools but the clock are this one. It writes down what it was asked, and where the keychains of whoever asked are. What it signs says so
-# from then on, and an image is a tar. Apple's clock answers by the letters in "clock", yes or no, over and over.
+# from then on, and an image is a tar. Apple's clock answers by the letters in "clock", yes, no or by hanging, over and over.
 PRETENDED = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 
@@ -37,6 +38,9 @@ elif "--entitlements" in words:
 if "--timestamp" in words:
     answers = (here / "clock").read_text()
     (here / "clock").write_text(answers[1:] + answers[0])
+    if answers[0] == "h":
+        import time
+        time.sleep(20)
     if answers[0] == "n":
         print("Everyfin.app: The timestamp service is not available.", file=sys.stderr)
         sys.exit(1)
@@ -155,13 +159,31 @@ class Signing(Tools):
         self.assertEqual(len(homes), 1)
         self.assertNotIn(str(self.folder), homes)
 
-    def test_waits_for_the_clock_of_apple_but_not_for_ever(self):
-        self.set_clock("n")
+    def test_waits_for_the_clock_of_apple(self):
+        self.set_clock("nnny")
 
         code, said = self.sign()
 
-        self.assertEqual((code, self.read_time()), (75, 9 * 60))
-        self.assertIn(CLOCK_AWAY, said)
+        self.assertEqual(code, 0, said)
+        self.assertGreater(self.read_time(), 0)
+
+    def test_does_not_wait_for_ever(self):
+        for clock in ("n", "n" * 16 + "y"):
+            with self.subTest(clock):
+                self.set_clock(clock)
+
+                code, said = self.sign()
+
+                self.assertEqual((code, self.read_time()), (75, PATIENCE))
+                self.assertIn(CLOCK_AWAY, said)
+                self.assertEqual(list(self.rest.iterdir()), [])
+
+    def test_ends_a_tool_that_hangs(self):
+        self.set_clock("h")
+
+        code, said = self.sign(SIGNING_SINCE=str(BEGIN - PATIENCE + 1))
+
+        self.assertEqual(code, 75, said)
         self.assertEqual(list(self.rest.iterdir()), [])
 
     def test_does_not_wait_for_what_is_wrong(self):
@@ -362,6 +384,18 @@ class Packing(Tools):
                 self.assertEqual(code, 0, said)
                 self.assertIn("::warning::Apple's clock is away", said)
                 self.check_signed_by_nobody()
+
+    def test_the_app_and_its_image_wait_no_longer_than_one_of_them(self):
+        for clock in ("n" * 5 + "y", "n" * 16 + "y"):
+            with self.subTest(clock):
+                shutil.rmtree(self.built)
+                make_app_for_mac(self.app)
+                self.set_clock(clock)
+
+                code, said = self.pack()
+
+                self.assertEqual(code, 0, said)
+                self.assertLessEqual(self.read_time(), PATIENCE)
 
     def test_without_a_certificate_nobody_signs_it(self):
         code, said = self.pack(APPLE_KEYS="")
