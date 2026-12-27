@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/sight_listener.dart';
 import '../../components/while_in_front.dart';
 import '../../constants.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import 'new_version_panel.dart';
 
@@ -55,6 +56,8 @@ class _NewVersionHostState extends State<NewVersionHost> {
       (ModalRoute.isCurrentOf(context) ?? true) &&
       _session.player.isIdle &&
       !_services.idle.isIdle.value &&
+      // It would close there, and what the system asks about it belongs on the phone.
+      !_services.platform.isInCar &&
       _services.sinceLastPress >= calmDelay;
 
   Future<void> _onTurn(NewVersions versions) async {

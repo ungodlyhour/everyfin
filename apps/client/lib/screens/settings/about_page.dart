@@ -17,6 +17,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../licences.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../new_version/new_version_panel.dart';
@@ -35,9 +36,10 @@ class AboutPage extends StatefulWidget {
       StepPage.suits(context) && ServicesScope.of(context).platform.otherApps != null;
 
   static List<SettingRow> rowsIn(BuildContext context) {
-    final Services(:versions) = ServicesScope.of(context);
+    final Services(:versions, :platform) = ServicesScope.of(context);
     return [
-      if (versions != null && versions.state.value.way != null) ..._newVersionRows(versions, versions.state.value),
+      if (versions != null && versions.state.value.way != null)
+        ..._newVersionRows(versions, versions.state.value, canInstall: versions.canHave && !platform.isInCar),
       SettingRow(
         label: t('report_send'),
         detail: () => t('report_send_detail'),
@@ -68,14 +70,14 @@ class AboutPage extends StatefulWidget {
     ];
   }
 
-  static List<SettingRow> _newVersionRows(NewVersions versions, VersionState state) => [
+  static List<SettingRow> _newVersionRows(NewVersions versions, VersionState state, {required bool canInstall}) => [
     SettingRow(
       label: t('new_version_look'),
       detail: () => _describeLook(state),
       icon: AppIcons.search,
       onSelect: (_) => unawaited(versions.look()),
     ),
-    if (state.newer case final Release newer when versions.canHave)
+    if (state.newer case final Release newer when canInstall)
       SettingRow(
         label: t('new_version_offer', {'app': appName, 'version': '${newer.version}'}),
         detail: () => newer.news,
@@ -111,7 +113,8 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ObserveAll([?_services.versions?.state], builder: _buildPage);
+  Widget build(BuildContext context) =>
+      ObserveAll([?_services.versions?.state, ?_services.platform.car?.state], builder: _buildPage);
 
   Widget _buildPage(BuildContext context) => SettingsPage(
     title: appName,

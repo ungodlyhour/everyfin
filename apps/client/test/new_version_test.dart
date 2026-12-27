@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/constants.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/apple_clock.dart';
 import 'package:client/platform/shared/linux_clock.dart';
 import 'package:client/platform/shared/posix_clock.dart';
@@ -203,6 +204,18 @@ void main() {
       await rest(ctx);
       expect(find.text(_offer), findsOneWidget);
       expect(ctx.releases!.questions, 1);
+      await ctx.finish();
+    });
+
+    testWidgets('on the phone, and not on the screen of a car that has the app', (tester) async {
+      final ctx = await open(tester);
+      final car = ctx.platform.car = FakeCar(CarState.parked);
+      await rest(ctx);
+      expect(ctx.releases!.questions, 0);
+
+      car.state.value = CarState.away;
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
       await ctx.finish();
     });
 
@@ -533,6 +546,21 @@ void main() {
       await ctx.press([down, select]);
       expect(find.textContaining(_news), findsWidgets);
       expect(ctx.isHighlighted('Install'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('names a new version on the screen of a car, and installs it only on the phone', (tester) async {
+      final ctx = await open(tester);
+      final car = ctx.platform.car = FakeCar(CarState.parked);
+
+      await ctx.openSettings('About Everyfin');
+      await ctx.press([select]);
+      expect(find.textContaining('$_newer is out. Looked on'), findsOneWidget);
+      expect(find.text(_offer), findsNothing);
+
+      car.state.value = CarState.away;
+      await ctx.settle();
+      expect(find.text(_offer), findsOneWidget);
       await ctx.finish();
     });
 

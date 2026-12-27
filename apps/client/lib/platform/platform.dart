@@ -66,6 +66,11 @@ abstract interface class Car {
   void ask();
 }
 
+extension ScreenOfCar on ClientPlatform {
+  /// Whether the app is on the screen of a car right now.
+  bool get isInCar => car?.state.value.isInCar ?? false;
+}
+
 /// What Back does on the first page.
 enum BackAtStart {
   /// Nothing. People close a window or put the app away, and the device has no way back of its own.

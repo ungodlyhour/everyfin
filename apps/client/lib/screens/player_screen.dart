@@ -1326,7 +1326,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         label: t(_playback.volume.value.isMuted ? 'unmute' : 'mute'),
         onPress: _player.toggleMute,
       ),
-    if (_small != null && _services.platform.car?.state.value.isInCar != true)
+    if (_small != null && !_services.platform.isInCar)
       HandTool(
         icon: AppIcons.smallWindow,
         label: t('small_window'),

@@ -180,7 +180,7 @@ class AndroidPlatform implements ClientPlatform {
 
   /// Not on the screen of a car either, see [otherApps].
   @override
-  PictureChooser? get pictureChooser => isNear && !_isInCar ? const HostPictureChooser(hidesApp: true) : null;
+  PictureChooser? get pictureChooser => isNear && !isInCar ? const HostPictureChooser(hidesApp: true) : null;
 
   @override
   final AppLinks links = HostLinks();
@@ -231,12 +231,10 @@ class AndroidPlatform implements ClientPlatform {
   @override
   Network? get network => _hand?.network;
 
-  bool get _isInCar => _car?.state.value.isInCar ?? false;
-
   /// None on the screen of a car, where it would open as well: the app could not take its picture away once the car drives.
   @override
   OtherApps? get otherApps {
-    if (_isInCar) {
+    if (isInCar) {
       return null;
     }
 
