@@ -192,7 +192,7 @@ void main() {
         Refusal.otherServer,
       ),
       ('takes nobody new', {initiate: recorded('initiate'), authenticate: 403}, true, Refusal.noAccount),
-      ('gives up', {initiate: recorded('initiate'), authenticate: 500}, true, Refusal.signInFailed),
+      ('cannot make an account', {initiate: recorded('initiate'), authenticate: 500}, true, Refusal.accountFailed),
       (
         'cannot write its database',
         {initiate: recorded('initiate'), authenticate: recorded('authenticate-new-person')},

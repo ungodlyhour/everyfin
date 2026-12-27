@@ -23,6 +23,7 @@ String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.wrongPassword => t('password_wrong'),
   Refusal.signInOff => t('requests_error_sign_in_off'),
   Refusal.signInFailed => t('requests_error_sign_in'),
+  Refusal.accountFailed => t('requests_error_account'),
   Refusal.needsRestart => t('requests_error_restart'),
   Refusal.signedOut => t('requests_error_signed_out'),
   Refusal.notAllowed || Refusal.unclear => t('error_not_allowed'),

@@ -30,6 +30,7 @@ enum Refusal {
   wrongPassword,
   signInOff,
   signInFailed,
+  accountFailed,
   needsRestart,
 
   // Asking and deciding.
@@ -252,7 +253,7 @@ class SeerrClient {
     await _signIn(
       '$path/authenticate',
       {'secret': secret},
-      const {403: Refusal.noAccount, 404: Refusal.otherServer, 500: Refusal.signInFailed},
+      const {403: Refusal.noAccount, 404: Refusal.otherServer, 500: Refusal.accountFailed},
     );
   }
 

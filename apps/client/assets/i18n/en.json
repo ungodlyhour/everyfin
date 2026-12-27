@@ -1197,6 +1197,7 @@
   "requests_detail": "For what your server doesn't have. Needs Seerr",
   "requests_disconnect_detail": "What was requested stays requested.",
   "requests_disconnect_question": "Disconnect requests?",
+  "requests_error_account": "It couldn't make an account for you. If it still has an old one with your name, whoever runs your server has to remove that first",
   "requests_error_no_account": "You don't have an account there yet. Whoever runs your server can add you",
   "requests_error_no_jellyfin": "It can't reach your server right now. Try again in a moment",
   "requests_error_not_seerr": "There is nothing for requests at that address",
