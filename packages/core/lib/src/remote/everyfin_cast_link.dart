@@ -27,6 +27,17 @@ class _Wish {
   final TrackChoice tracks;
 }
 
+/// Presses for another title, one after the other. The page hears only where they lead.
+class _Steps {
+  _Steps(this.goal);
+
+  /// In the queue.
+  int goal;
+
+  /// Takes the next press as well, until the page is told or something else is asked for.
+  bool isOpen = true;
+}
+
 typedef _Title = ({TrackChoice tracks, Duration end, List<Json> streams});
 
 const _Title _untitled = (tracks: TrackChoice(), end: Duration.zero, streams: []);
@@ -95,6 +106,12 @@ class EveryfinCastLink implements CastLink, OwnLink {
   Duration _since = Duration.zero;
   _Wish? _wish;
 
+  /// The last ones, which alone are asked for again.
+  _Steps? _steps;
+
+  /// Where in the queue the page is, or is told to begin.
+  int _at = 0;
+
   /// How the page is with what was sent from here, and when it said so. Null while it has not, and when nothing of it is
   /// on any more.
   EveryfinState? _state;
@@ -147,7 +164,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   bool get _isMoving =>
       _wish == null && (_state?.phase == EveryfinPhase.playing || _state?.phase == EveryfinPhase.paused);
 
-  int get _index => _wish?.index ?? _state?.index ?? 0;
+  int get _index => _wish?.index ?? _at;
 
   Duration get _place => switch ((_wish, _state)) {
     (final _Wish wish, _) => wish.from,
@@ -277,6 +294,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     }
     _takeTitle(state, isSame: last?.index == state.index);
     _state = state.phase == EveryfinPhase.ready || state.index >= _items.length ? null : state;
+    _at = state.index;
     _saidAt = _steady();
     // It may have said that before it heard the wish.
     if (_wish case final _Wish wish) {
@@ -327,6 +345,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _patience?.cancel();
     _state = null;
     _wish = null;
+    _steps = null;
     _choice = null;
     _hasMoved = _isLate = false;
   }
@@ -507,6 +526,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _stopping = _trouble = null;
     _run = run;
     _items = part;
+    _at = start;
     _wish = _Wish(start, since: _since, from: from, tracks: tracks);
     _onStep(CastStep.starting);
     _tell();
@@ -553,8 +573,8 @@ class EveryfinCastLink implements CastLink, OwnLink {
   Future<void> control(PlaystateCommand command) => _try(
     () => switch (command) {
       PlaystateCommand.stop => _stop(),
-      PlaystateCommand.pause => _order(const {'type': 'PAUSE'}),
-      PlaystateCommand.unpause => _order(const {'type': 'PLAY'}),
+      PlaystateCommand.pause => _order(() => const {'type': 'PAUSE'}),
+      PlaystateCommand.unpause => _order(() => const {'type': 'PLAY'}),
       PlaystateCommand.nextTrack => _step(1),
       PlaystateCommand.previousTrack => _step(-1),
       _ => _refuse(CastTrouble.impossible, 'The page has no word for ${command.value}'),
@@ -597,28 +617,42 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   /// Shows the wish at once.
   Future<void> _step(int by) async {
-    final index = _index + by;
+    final from = _index;
+    final index = from + by;
     if (!_isOn || index < 0 || index >= _items.length) {
       return;
     }
 
     _wish = _Wish(index, since: _steady());
     _tell();
-    await _order(
-      {
-        'type': 'QUEUE_UPDATE',
-        'jump': by,
-        'customData': {'owner': sender.userId},
-      },
-      isDone: () => _wish == null && _state?.index == index,
-      isWanted: () => _wish?.index == index,
-    );
+    if (_steps case final _Steps steps when steps.isOpen) {
+      steps.goal = index;
+      return;
+    }
+
+    final steps = _Steps(index);
+    int? last = _at;
+    Json? write() {
+      // What was asked before may still be on its way, and leads to where these begin. When the page has moved since, or
+      // has refused this, it has said where it is.
+      final jump = steps.goal - (_at == last ? from : _at);
+      last = null;
+      return jump == 0
+          ? null
+          : {
+              'type': 'QUEUE_UPDATE',
+              'jump': jump,
+              'customData': {'owner': sender.userId},
+            };
+    }
+
+    await _order(write, steps: steps, isWanted: () => _steps == steps);
   }
 
   @override
   Future<void> seekTo(Duration position) => _try(() {
     _dropAim();
-    return _order({'type': 'SEEK', 'currentTime': toSeconds(position)});
+    return _order(() => {'type': 'SEEK', 'currentTime': toSeconds(position)});
   });
 
   /// A finger moves faster than a television shows, so the page hears of it now and then, and at once when it is gone.
@@ -667,13 +701,16 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _items = [..._items.take(at), ...items, ..._items.skip(at)];
     _keep();
     _tell();
-    await _order({
-      'type': 'QUEUE_INSERT',
-      'items': [
-        for (final item in items) {'media': writeCastMedia(item.id!)},
-      ],
-      'customData': {'owner': sender.userId, 'isNext': isNext},
-    }, isWanted: () => true);
+    await _order(
+      () => {
+        'type': 'QUEUE_INSERT',
+        'items': [
+          for (final item in items) {'media': writeCastMedia(item.id!)},
+        ],
+        'customData': {'owner': sender.userId, 'isNext': isNext},
+      },
+      isWanted: () => true,
+    );
   });
 
   @override
@@ -697,36 +734,44 @@ class EveryfinCastLink implements CastLink, OwnLink {
       subtitleIndex: subtitle ?? last.subtitleIndex,
     );
     final ids = [?choice.audioIndex, if (choice.subtitleIndex case final int index when index >= 0) index];
-    return _order({'type': 'EDIT_TRACKS_INFO', 'activeTrackIds': ids});
+    return _order(() => {'type': 'EDIT_TRACKS_INFO', 'activeTrackIds': ids});
   }
 
   /// It is about what is on, so it comes after whatever the page is still to be told of that. With nothing on, nobody
   /// has to hear it. While something loads the player keeps every order for later, and nobody here waits for that.
-  /// It may have come about by itself before that, if anything says when it [isDone]. [isWanted] says whether to ask again
-  /// when another title has come in between. Without it that is so for the same one.
-  Future<void> _order(Json words, {bool Function()? isDone, bool Function()? isWanted}) async {
+  /// [write] is asked for the words each time, and has none when it has come about by itself. [isWanted] says whether to
+  /// ask again when another title has come in between. Without it that is so for the same one.
+  Future<void> _order(Json? Function() write, {_Steps? steps, bool Function()? isWanted}) async {
+    _steps?.isOpen = false;
+    _steps = steps ?? _steps;
+    final run = _run;
     await _beginning;
-    if (!_isOn || (isDone?.call() ?? false)) {
+    steps?.isOpen = false;
+    if (!_isOn || run != _run) {
       return;
     }
 
-    final index = _index;
-    final (run, isHeld) = (_run, !_isMoving);
+    final (index, isHeld) = (_index, !_isMoving);
     final work = _give(
-      words,
+      write,
       isWanted: () => _isOn && run == _run && (isWanted?.call() ?? _index == index),
       limit: isHeld ? castHoldLimit : answerLimit,
     );
     isHeld ? work.onError<CastFailure>(_onIgnored).ignore() : await work;
   }
 
-  Future<void> _give(Json words, {required bool Function() isWanted, required Duration limit}) async {
+  Future<void> _give(Json? Function() write, {required bool Function() isWanted, required Duration limit}) async {
+    final words = write();
+    if (words == null) {
+      return;
+    }
+
     final session = _session;
     final answer = await carrier.askPlayer({...words, 'mediaSessionId': ?session}, limit: limit);
     if (answer case {'type': final String type && != 'MEDIA_STATUS'}) {
       _logger.debug('The player on the Chromecast says $type ${answer['reason']} to ${words['type']}');
       if (_session != session && isWanted()) {
-        return _give(words, isWanted: isWanted, limit: limit);
+        return _give(write, isWanted: isWanted, limit: limit);
       }
     }
   }

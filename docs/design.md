@@ -1205,7 +1205,7 @@ Everything that is about playing uses Google's own orders on `urn:x-cast:com.goo
 |---|---|
 | `LOAD` | The film and its place. `credentials` has the token, which is the place that Google has for it, and which no other phone hears of. `customData` has all else: `run`, which names this wish, the server, what the server is to call the device, all titles, the tracks, the limit in bits per second, and the wishes for intros, the clock and the language. |
 | `PLAY`, `PAUSE`, `SEEK`, `STOP` | As they say. |
-| `QUEUE_UPDATE` | With `jump`: to the title before or after. The app says for whom, as with `QUEUE_INSERT`, and the page refuses it from somebody else. The remote of the TV says nothing of the kind, and may. |
+| `QUEUE_UPDATE` | With `jump`: so many titles on or back. The app tells presses in a row as one, as long as the player has not heard of the first. When the player refuses it, because another title has come in between, the app counts again from there. The app says for whom, as with `QUEUE_INSERT`, and the page refuses it from somebody else. The remote of the TV says nothing of the kind, and may. |
 | `QUEUE_INSERT` | Puts titles in line. Only with the `owner` that `state` names, as they are played with the sign-in of that person. |
 | `EDIT_TRACKS_INFO` | All tracks that are to be on, by their numbers at the server. |
 

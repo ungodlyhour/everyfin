@@ -1333,7 +1333,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that. Speakers and displays such as the Nest Hub have that one anyway.
 - While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
 - An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
-- What is asked for shows here at once, and what somebody does with another remote within a second. What is asked while a film still opens is done once it is there. Stop ends it at once also then.
+- What is asked for shows here at once, and what somebody does with another remote within a second. What is asked while a film still opens is done once it is there. Next and Previous lead to the same title then as later, and leave the film alone when they take each other back before the TV has heard of it. Stop ends it at once also then.
 - When the server of the TV is away, that is said here, and is over by itself when the film goes on.
 - The switch of CST-2 is for this page as well.
 

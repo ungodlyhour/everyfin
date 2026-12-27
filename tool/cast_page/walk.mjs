@@ -182,7 +182,7 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.ok(added.every((asked) => ctx.device.answersTo(asked).includes('MEDIA_STATUS')));
         ctx.device.order('PLAY');
         await ctx.moves(30);
-        for (const [jump, index] of [[1, 1], [1, 2], [-1, 1]]) {
+        for (const [jump, index] of [[1, 1], [1, 2], [-1, 1], [2, 3], [-3, 0]]) {
           ctx.device.order('QUEUE_UPDATE', { jump, customData: { owner } });
           await ctx.state((state) => state.index === index && state.phase !== 'opening');
         }

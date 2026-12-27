@@ -481,6 +481,114 @@ void main() {
       });
     }
 
+    for (final (what, presses, index) in [
+      ('twice next', [1, 1], 2),
+      ('next and back again', [1, -1], 0),
+      ('twice next and back again', [1, 1, -1, -1], 0),
+      ('back and twice next', [-1, 1, 1], 2),
+    ]) {
+      Future<void> press(CastContext ctx, {Duration pause = Duration.zero}) async {
+        for (final by in presses) {
+          unawaited(by > 0 ? ctx.remote.next() : ctx.remote.previous());
+          await ctx.time.pass(pause);
+        }
+      }
+
+      checkPage('is told once where presses lead that come before it is there, such as $what', (ctx) async {
+        await ctx.cast();
+        // Whoever takes the TV for something else ends the page.
+        ctx.device.leavePage();
+        await ctx.time.pass(second);
+        ctx.newOwnPage = () => ctx.makeOwnPage(wakes: second * 4);
+        await ctx.play(['a', 'b', 'c'], from: minute * 10, wait: second);
+
+        await press(ctx);
+        await ctx.time.pass(second * 20);
+
+        expect((ctx.ours.index, ctx.remote.item!.id), (index, ['a', 'b', 'c'][index]));
+        expect(
+          [
+            for (final words in ctx.ours.asked)
+              if (words case {'jump': final int jump}) jump,
+          ],
+          [if (index > 0) index],
+        );
+        expect(ctx.remote.position, index > 0 ? lessThan(minute) : greaterThan(minute * 10));
+      });
+
+      checkPage('is where presses lead that come while the first one opens, such as $what', (ctx) async {
+        ctx.newOwnPage = () => ctx.makeOwnPage()..loads = second * 5;
+        await ctx.cast();
+        await ctx.play(['a', 'b', 'c']);
+        expect((ctx.ours.phase, ctx.ours.index), ('opening', 0));
+
+        await press(ctx, pause: second ~/ 4);
+        await ctx.time.pass(second * 40);
+
+        expect((ctx.ours.phase, ctx.ours.index, ctx.remote.item!.id), ('playing', index, ['a', 'b', 'c'][index]));
+        // It has gone to the one after the first by then, and from there to where they lead.
+        expect(ctx.ours.session, 3);
+      });
+    }
+
+    checkPage('that is put next between two presses is where the second one leads', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.add([BaseItemDto(newFilm('n'))], isNext: true));
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 20);
+
+      expect(ctx.ours.items, ['a', 'b', 'n', 'c']);
+      expect((ctx.ours.index, ctx.remote.item!.id), (2, 'n'));
+    });
+
+    checkPage('is where presses lead with something else in between, also before the page is there', (ctx) async {
+      await ctx.cast();
+      ctx.device.leavePage();
+      await ctx.time.pass(second);
+      await ctx.play(['a', 'b', 'c'], start: 1, wait: second);
+
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.seekTo(minute * 10));
+      unawaited(ctx.remote.previous());
+      await ctx.time.pass(second * 20);
+
+      expect((ctx.ours.index, ctx.remote.item!.id), (1, 'b'));
+    });
+
+    checkPage('is where presses lead also when the one before opens anew first', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      unawaited(ctx.remote.selectAudio(2));
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.seekTo(minute * 10));
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 20);
+
+      expect((ctx.ours.index, ctx.remote.item!.id), (2, 'c'));
+    });
+
+    checkOurs('hears nothing that was asked for the one before it', (ctx) async {
+      await ctx.cast();
+      ctx.device.leavePage();
+      await ctx.time.pass(second);
+      await ctx.play(['a', 'b', 'c'], wait: second);
+
+      unawaited(ctx.remote.seekTo(minute * 10));
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.next());
+      await ctx.play(['d', 'e', 'f'], wait: second ~/ 2);
+      expect(ctx.ourPages, hasLength(1));
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 20);
+
+      expect((ctx.ours.index, ctx.remote.item!.id), (1, 'e'));
+      expect(ctx.ours.asked.map((words) => words['type']), ['LOAD', 'QUEUE_UPDATE']);
+    });
+
     checkPage('is one further with each of two presses, also when the next one has just begun by itself', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b', 'c', 'd']);
