@@ -23,13 +23,15 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
 name=everyfin${suffix:+-$suffix}
+car_screen=no
 if [[ ${CAR_SCREEN:-} == yes ]]; then
+  car_screen=yes
   name+=-car
 fi
 kind=apk
 made=flutter-apk/app-release.apk
 if [[ ${FOR_SHOPS:-} == yes ]]; then
-  [[ ${CAR_SCREEN:-} != yes ]] || { echo "No shop takes the file for the screen of a car, because it says that it is a game"; exit 1; }
+  [[ $car_screen == no ]] || { echo "No shop takes the file for the screen of a car, because it says that it is a game"; exit 1; }
   kind=appbundle
   made=bundle/release/app-release.aab
   set -- --dart-define=FOR_SHOPS=yes "$@"
@@ -85,7 +87,9 @@ docker run --rm --user "$(id -u):$(id -g)" \
     if [[ ${FOR_SHOPS:-} == yes ]]; then
       bundle=build/app/outputs/bundle/release/app-release.aab
       java -jar /opt/bundletool.jar validate --bundle "$bundle" >/dev/null
-      java -jar /opt/bundletool.jar dump manifest --bundle "$bundle" >build/manifest.xml
+      java -jar /opt/bundletool.jar dump manifest --bundle "$bundle" >build/manifest.txt
+    else
+      "$ANDROID_HOME"/build-tools/*/aapt2 dump xmltree --file AndroidManifest.xml build/app/outputs/flutter-apk/app-release.apk >build/manifest.txt
     fi
     # The tests of what is written in Kotlin. Those in Dart need no Android, see tool/check.sh.
     gradle testReleaseUnitTest --quiet' build "$flutter" build "$kind" --no-pub --release --target lib/main_android.dart \
@@ -99,6 +103,12 @@ built=$copy/apps/client/build
 has_google_cast=no
 ! unzip -p "$built/app/outputs/$made" '*.dex' | grep -aF com.google.android.gms.cast >/dev/null || has_google_cast=yes
 [[ $has_google_cast == "$google_cast" ]] || { echo "Google's code for casting in it: $has_google_cast, and wanted: $google_cast"; exit 1; }
+# All kinds of files are built in the same folder. The door for a car, and that it is a game (0), are in one of them alone.
+for part in CAR_LAUNCHER 'appCategory[^ =]*="?0\b'; do
+  has_part=no
+  ! grep -E "$part" "$built/manifest.txt" >/dev/null || has_part=yes
+  [[ $has_part == "$car_screen" ]] || { echo "What the screen of a car takes ($part) in it: $has_part, and wanted: $car_screen"; exit 1; }
+done
 if [[ $google_cast == yes ]]; then
   "$root/tool/google_cast.py" asleep "$built/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml" \
     "$built/app/outputs/mapping/release/mapping.txt"
@@ -109,7 +119,7 @@ if [[ $kind == appbundle ]]; then
   check_for_shops "$built/opened" "$google_cast"
   # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
   if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
-    <(tr '\n' ' ' <"$built/manifest.xml" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then
+    <(tr '\n' ' ' <"$built/manifest.txt" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then
     echo "What is above is missing in the bundle (<) or new (>). tool/toolchain/package_android.txt says what it may ask for"
     exit 1
   fi
