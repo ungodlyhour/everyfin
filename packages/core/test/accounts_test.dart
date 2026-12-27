@@ -356,6 +356,27 @@ void main() {
         );
       }
 
+      test('asks for a PIN when the one who only was gone for a moment is not the one who is left', () async {
+        final store = await newStore([newAccount()]);
+        final first = AccountStore(store);
+        await first.update(first.last!, (account) => account.copyWith(pin: () => '1234'));
+        await store.write(AccountStore.lastKey, 's1/u2');
+
+        expect(AccountStore(store, away: const Duration(seconds: 1)).active.value, isNull);
+      });
+
+      test('asks for a PIN after a while without a press, also when nothing was pressed since the start', () async {
+        final store = await newStore([newAccount()]);
+        final first = AccountStore(store);
+        await first.update(first.last!, (account) => account.copyWith(pin: () => '1234'));
+        var now = DateTime(2026, 12, 27, 13);
+        final sut = AccountStore(store, away: const Duration(seconds: 1), now: () => now);
+        now = now.add(visitLimit);
+
+        expect(sut.isStillThere(), isFalse);
+        expect(sut.comeBack(Absence.idle), isTrue);
+      });
+
       test('asks when the server has ended the sign-in', () async {
         final store = await newStore([newAccount()]);
         await AccountStore(store).expire('t1');
@@ -432,8 +453,10 @@ void main() {
           sut.leave(absence);
           now = now.add(away);
 
+          expect(sut.isStillThere(), !isAsked);
           expect(sut.comeBack(absence), isAsked);
           expect(sut.active.value, isAsked ? isNull : isNotNull);
+          expect(sut.isStillThere(), !isAsked, reason: 'until they have said who they are');
         });
       }
 
@@ -655,6 +678,7 @@ void main() {
 
             expect(sut.comeBack(Absence.outOfSight), asked != null);
             expect((sut.active.value, sut.question.value), (person, asked), reason: 'what plays goes on for them');
+            expect(sut.isStillThere(), asked == null);
           });
         }
       }

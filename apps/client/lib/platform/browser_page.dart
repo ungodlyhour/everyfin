@@ -17,7 +17,8 @@ abstract interface class BrowserPage {
   /// Where the page comes from, and then the only server that it can ask. Null where people choose one.
   ServerInfo? get server;
 
-  /// How long the tab was without the app when that has only been loaded again. Null for a tab that is new.
+  /// How long the tab was without the app when that has only been loaded again. Null for a tab that is new, and where nobody
+  /// was there any more when the page went away.
   Duration? get away;
 
   /// The keys of what another tab has just put into the store.
@@ -25,8 +26,12 @@ abstract interface class BrowserPage {
 
   /// From now on [goBack] leaves what is in front, as often as somebody goes back. It completes once that is done, also when
   /// the page has kept it for something else. [open] gets the address of a page that somebody comes to without a press in the
-  /// app: at the start, or by going forward.
-  void begin({required Future<void> Function() goBack, required void Function(String address) open});
+  /// app: at the start, or by going forward. [isStillThere] says whether somebody is, once the page goes away.
+  void begin({
+    required Future<void> Function() goBack,
+    required void Function(String address) open,
+    required bool Function() isStillThere,
+  });
 
   /// What is open now, from the first page to the one in front. Never nothing.
   void show(List<OpenPage> pages);

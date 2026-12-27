@@ -17,7 +17,6 @@ class ServerPage implements BrowserPage {
       web.window.addEventListener(press, ((web.Event _) => _trail.notePress()).toJS, true.toJS);
     }
     web.window.addEventListener('click', _onClick.toJS, true.toJS);
-    web.window.addEventListener('pagehide', ((web.Event _) => _store.noteLeave()).toJS);
   }
 
   /// Only this comes of a press with a screen reader. The click that a mouse ends with has a number, and the first one of a
@@ -80,8 +79,14 @@ class ServerPage implements BrowserPage {
   Stream<String> get changesInStore => _store.changes;
 
   @override
-  void begin({required Future<void> Function() goBack, required void Function(String address) open}) =>
-      _trail.begin(goBack: goBack, open: open);
+  void begin({
+    required Future<void> Function() goBack,
+    required void Function(String address) open,
+    required bool Function() isStillThere,
+  }) {
+    web.window.addEventListener('pagehide', ((web.Event _) => _store.noteLeave(isStillThere: isStillThere())).toJS);
+    _trail.begin(goBack: goBack, open: open);
+  }
 
   @override
   void show(List<OpenPage> pages) => _trail.show(pages);

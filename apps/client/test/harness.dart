@@ -710,15 +710,21 @@ class FakeBrowserPage implements BrowserPage {
   Stream<String> get changesInStore => otherTab.stream;
   late Future<void> Function() goBack;
   late void Function(String address) open;
+  late bool Function() isStillThere;
   List<OpenPage> pages = const [];
 
   /// One for each page, the one in front last.
   List<String> get addresses => [for (final page in pages) page.address];
 
   @override
-  void begin({required Future<void> Function() goBack, required void Function(String address) open}) {
+  void begin({
+    required Future<void> Function() goBack,
+    required void Function(String address) open,
+    required bool Function() isStillThere,
+  }) {
     this.goBack = goBack;
     this.open = open;
+    this.isStillThere = isStillThere;
     if (address.isNotEmpty) {
       open(address);
     }

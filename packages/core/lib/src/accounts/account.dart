@@ -138,7 +138,11 @@ class AccountStore {
     final last = this.last;
     if (last != null && !last.isSignedOut) {
       active.value = last;
-      _ask(_findQuestion(last, absence: Absence.outOfSight, away: away));
+      // Somebody else may be the only one left meanwhile. That one was not here a moment ago.
+      _ask(_findQuestion(last, absence: Absence.outOfSight, away: last.id == _lastId ? away : null));
+      if (away != null) {
+        leave(Absence.idle);
+      }
       if (question.value == null && active.value != null && last.id != _lastId) {
         // The only one left is here without a word from anybody. If this cannot be kept, their next PIN is asked for once.
         unawaited(activate(last).onError<Exception>((_, _) {}));
@@ -300,16 +304,40 @@ class AccountStore {
       return false;
     }
 
-    final now = _now();
-    if (absence == Absence.outOfSight && _isOnErrand && _isWithin(errandLimit, since, now)) {
+    if (absence == Absence.outOfSight && _isOnErrand && _isWithin(errandLimit, since, _now())) {
       leave(Absence.idle);
       return false;
     }
 
-    final hasPlayed = isPlaying || _isWithin(visitLimit, _playedUntil, now);
-    final question = _findQuestion(person, absence: absence, away: now.difference(since), hasPlayed: hasPlayed);
+    final question = _findQuestionSince(since, person, absence: absence, isPlaying: isPlaying);
     _ask(question);
     return question != null;
+  }
+
+  /// Whether whoever is there now is taken for the one who is [active]. If not, they have to say something first, or would
+  /// have to with the next press.
+  bool isStillThere({bool isPlaying = false}) {
+    final person = active.value;
+    return person != null &&
+        question.value == null &&
+        _absences.entries.every(
+          (absence) => _findQuestionSince(absence.value, person, absence: absence.key, isPlaying: isPlaying) == null,
+        );
+  }
+
+  WatcherQuestion? _findQuestionSince(
+    DateTime since,
+    Account person, {
+    required Absence absence,
+    required bool isPlaying,
+  }) {
+    final now = _now();
+    return _findQuestion(
+      person,
+      absence: absence,
+      away: now.difference(since),
+      hasPlayed: isPlaying || _isWithin(visitLimit, _playedUntil, now),
+    );
   }
 
   /// What has to be answered after [person] was [away], or null for nothing. Without a time the app has just started,

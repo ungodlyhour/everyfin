@@ -13,14 +13,16 @@ import 'platform/browser_page.dart';
 /// - `title/<server>/<title>`: the page of a title, as in [TitleAddress]
 class PageKeeper {
   /// [findServer] says which server the pages are about, and [onTitle] gets a title to open. See `ClientPlatform.wayOut` for
-  /// [wayOut].
+  /// [wayOut], and [AccountStore.isStillThere].
   PageKeeper(
     this._browser, {
     required Observable<bool> wayOut,
     required String? Function() findServer,
+    required bool Function() isStillThere,
     required void Function(TitleAddress title) onTitle,
   }) : _wayOut = wayOut,
        _findServer = findServer,
+       _isStillThere = isStillThere,
        _onTitle = onTitle {
     _wayOut.listen((_) => _tellSoon());
     place.listen((_) => _tellSoon());
@@ -32,6 +34,7 @@ class PageKeeper {
   final BrowserPage _browser;
   final Observable<bool> _wayOut;
   final String? Function() _findServer;
+  final bool Function() _isStillThere;
   final void Function(TitleAddress title) _onTitle;
   final _pages = <Route<Object?>>[];
 
@@ -52,6 +55,7 @@ class PageKeeper {
       _tell();
     },
     open: _open,
+    isStillThere: _isStillThere,
   );
 
   /// Has to be a new one for each navigator.

@@ -103,6 +103,7 @@ class Services {
       page,
       wayOut: platform.wayOut!,
       findServer: () => findSession()?.account.serverId,
+      isStillThere: () => accounts.isStillThere(isPlaying: _isPlaying(findSession())),
       onTitle: _wish,
     ),
     null => null,
@@ -227,12 +228,13 @@ class Services {
   /// there: it took the screensaver away, or they have to say who they are first.
   bool noticePress(Session? session) {
     _lastPress = clock.steady;
-    final isPlaying = idle.isHeldBack || (session?.player.isMoving ?? false);
-    final isAsking = accounts.comeBack(Absence.idle, isPlaying: isPlaying);
+    final isAsking = accounts.comeBack(Absence.idle, isPlaying: _isPlaying(session));
     // Until the next press nobody knows.
     accounts.leave(Absence.idle);
     return idle.touch() || isAsking;
   }
+
+  bool _isPlaying(Session? session) => idle.isHeldBack || (session?.player.isMoving ?? false);
 
   PictureStore _openPictures() {
     final pictures = platform.openPictures(now, addressesOf: (serverId) => accounts.addressesOf(serverId));

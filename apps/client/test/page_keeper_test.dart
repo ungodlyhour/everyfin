@@ -100,6 +100,32 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('nobody is there for the browser while the app asks who is', (tester) async {
+    final (ctx, page) = await open(tester);
+    expect(page.isStillThere(), isTrue);
+
+    await ctx.services.accounts.activate(null);
+
+    expect(page.isStillThere(), isFalse);
+    await ctx.finish();
+  });
+
+  testWidgets('whoever has something playing is still there after hours, and nobody is without that', (tester) async {
+    final (ctx, page) = await open(tester);
+    final accounts = ctx.services.accounts;
+    await accounts.update(accounts.active.value!, (known) => known.copyWith(pin: () => '1234'));
+    ctx.services.noticePress(ctx.session);
+    final film = ctx.services.idle.stayAwake();
+    await tester.pump(visitLimit);
+    expect(page.isStillThere(), isTrue);
+
+    film();
+    await tester.pump(visitLimit);
+
+    expect(page.isStillThere(), isFalse);
+    await ctx.finish();
+  });
+
   group('opened at an address', () {
     testWidgets('it is where that leads: a place', (tester) async {
       final (ctx, page) = await open(tester, address: 'place/settings');

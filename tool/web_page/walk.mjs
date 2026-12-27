@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, suite, test } from 'node:test';
-import { openRig } from './rig.mjs';
+import { find, openRig } from './rig.mjs';
 
+const isThere = (name) => `!!${find(name)}`;
 const { WEB_SERVERS, WEB_BROWSER, WEB_FILES } = process.env;
 
 for (const file of WEB_SERVERS.split(':')) {
@@ -49,6 +50,26 @@ for (const file of WEB_SERVERS.split(':')) {
     test('says so when it cannot start', async () => {
       const { page, wait } = await open({ missing: /^main\./ });
       await wait('A word about it', () => page.run(`document.querySelector('#start.failed button')?.textContent === 'Try again'`));
+    });
+
+    test('lets nobody past a PIN by loading the page anew', async () => {
+      const { page, reload, press, see, signIn, wait } = await open();
+      const findPage = () => wait('A page', async () => (await page.run(isThere('Home'))) ? 'in' : (await page.run(isThere("Who's watching?"))) && 'asked');
+      await signIn();
+      await page.run(`(() => {
+        const key = Object.keys(localStorage).find((key) => key.endsWith('accounts'));
+        localStorage[key] = JSON.stringify(JSON.parse(localStorage[key]).map((account) => ({ ...account, pin: '1234' })));
+      })()`);
+      await reload();
+      assert.equal(await findPage(), 'in', 'it goes on with whoever was there a moment ago');
+      // So does a tab begin that somebody opens.
+      await page.run(`addEventListener('pagehide', () => sessionStorage.clear())`);
+      await reload();
+      assert.equal(await findPage(), 'asked');
+      await reload();
+      assert.equal(await findPage(), 'asked');
+      await press(account.username);
+      await see(`PIN for ${account.username}`);
     });
 
     test('has an address for every page, for back, forward and once more', async () => {

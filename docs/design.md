@@ -938,7 +938,7 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 - *Going back in the browser means leaving.* In the app, Back first hides the controls of a film. In a browser that looked like a button that does nothing, so the app is asked again until the page has gone, at most four times. A page that asks something first has one page more then, and that ends it.
 - *After loading anew only the first page and the one in front are there.* What lies between them in the history is opened again as somebody goes back to it.
 
-**Tabs.** They share what the browser keeps, so all of them know the same people (`AccountStore.reread`), and each notes for itself who is in it. That note lives as long as the tab does. When it has gone for a moment only, as when a page is loaded anew, nobody is asked who they are (`away`).
+**Tabs.** They share what the browser keeps, so all of them know the same people (`AccountStore.reread`), and each notes for itself who is in it. That note lives as long as the tab does. When it has gone for a moment only, as when a page is loaded anew, nobody is asked who they are (`away`). A page that goes away only notes when that was if somebody was there (`AccountStore.isStillThere`), or loading it anew would answer the question who is watching.
 
 **Keys.** Flutter listens to the whole window before anybody else, and takes a key from the browser as soon as the app has a use for it. So `start.js` listens before Flutter does, and keeps from it what belongs to the browser. The rest of the browser's keys pass, because the app has no use for them.
 

@@ -8,7 +8,7 @@ const PATIENCE = 60 * SECOND;
 /** Without a graphics card Chromium draws with the processor, and says so only when asked. */
 const more = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'];
 /** Looks for what has [name] on the page. Flutter tells a page nothing of it until somebody asks to hear it. */
-const find = (name) => `(() => {
+export const find = (name) => `(() => {
   document.querySelector('flt-semantics-placeholder')?.click();
   const all = document.querySelectorAll('flt-semantics-host *');
   const getName = (it) => it.getAttribute('aria-label') || (it.childElementCount ? '' : it.textContent);
@@ -51,6 +51,12 @@ export async function openRig({ browser, account, files, folder, missing, start 
   /** Until letters go into a field. */
   const isTyping = (kind) => wait(`A field for ${kind}`, () => page.run(`document.activeElement?.type === '${kind}'`));
   const type = (text) => page.send('Input.insertText', { text });
+  /** Until the page is another one, which comes of what [act] does. */
+  const leave = async (act) => {
+    await page.run('self.isLeft = true');
+    await act();
+    await wait('Another page', () => page.run('!self.isLeft'));
+  };
   return {
     page,
     site,
@@ -60,6 +66,7 @@ export async function openRig({ browser, account, files, folder, missing, start 
     key,
     type,
     isTyping,
+    reload: () => leave(() => page.send('Page.reload')),
     getAddress: () => page.run('location.hash'),
     /** Where the film [name] has its page. */
     async findFilm(name) {

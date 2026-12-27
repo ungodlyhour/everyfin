@@ -77,8 +77,13 @@ class BrowserStore implements KeyValueStore {
 
   static const _leftKey = '${_prefix}left_at';
 
-  /// Notes that the page goes away now, for as long as there is this tab.
-  void noteLeave() => _tryAtTab((store) => store.setItem(_leftKey, '${DateTime.timestamp().millisecondsSinceEpoch}'));
+  /// Notes that the page goes away now, for as long as there is this tab. Without anybody there the next one is as in a new
+  /// tab: a browser can also bring this very page back, so there may be an older note.
+  void noteLeave({required bool isStillThere}) => _tryAtTab(
+    (store) => isStillThere
+        ? store.setItem(_leftKey, '${DateTime.timestamp().millisecondsSinceEpoch}')
+        : store.removeItem(_leftKey),
+  );
 
   /// How long ago the page went away that was in this tab before. Only says so once. Null for a new tab.
   Duration? takeAbsence() {
