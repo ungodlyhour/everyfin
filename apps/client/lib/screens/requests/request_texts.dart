@@ -286,6 +286,18 @@ String describeSeasons(List<int> numbers) {
   ].join(', ');
 }
 
+/// The name of a season from outside, with its number where that says nothing about it.
+String nameSeason(BaseItemDto season) {
+  final BaseItemDto(indexNumber: number, :name) = season;
+  final saysWhich = number == specialsSeason || RegExp('(?<!\\d)$number(?!\\d)').hasMatch(name ?? '');
+  return saysWhich
+      ? name ?? t('specials')
+      : [
+          describeSeasons([number!]),
+          ?name,
+        ].join(' · ');
+}
+
 /// What a card says about it. Null where there is nothing to say.
 String? describeProgress(Standing standing) => switch (standing) {
   Standing.waiting || Standing.approved => t('requested'),

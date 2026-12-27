@@ -968,7 +968,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-8: seasons
 
-- Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them.
+- Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them. A season with a name of its own has its number before that, because everything else that is said about it has only the number.
 - The limit is kept while ticking, because Seerr refuses a request that is too large as a whole.
 - More seasons for a request that still waits are added to it. Seerr leaves out without a word what somebody else has just requested, so its answer is compared with what was wanted, and what is missing is said.
 - On the page of a series in the library, the row of seasons ends with how many more can be requested, or else with how it stands with those that were. OK opens the same choice. What the library has counts as there, whatever Seerr knows.

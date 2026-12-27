@@ -477,6 +477,16 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('have their number before a name of their own', (tester) async {
+      final server = OutsideServer(seasonNames: const {3: 'Africa'});
+      final ctx = await openOutside(tester, server, item: newOutsideSeries());
+
+      expect(find.text('Season 3 · Africa'), findsOneWidget);
+      await ctx.press([down, right, right, select]);
+      expect(find.text('Season 3 · Africa'), findsNWidgets(2));
+      await ctx.finish();
+    });
+
     testWidgets('come to those that wait already, also when Back ended the wait for the answer', (tester) async {
       final server = OutsideServer(
         series: newMedia(

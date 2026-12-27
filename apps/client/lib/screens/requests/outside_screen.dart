@@ -254,7 +254,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
     actions: [
       for (final season in facts.title.seasons)
         RowAction(
-          label: season.name ?? '',
+          label: nameSeason(season),
           icon: signOf(
             facts.title.normal.seasons[season.indexNumber] ?? Standing.free,
             isKept: facts.title.isSeasonKept(season.indexNumber, is4k: false),

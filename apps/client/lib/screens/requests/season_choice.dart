@@ -147,7 +147,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   }
 
   String _explain(BaseItemDto season) {
-    final name = {'season': season.name ?? ''};
+    final name = {'season': nameSeason(season)};
     return switch (_standingOf(season)) {
       Standing.there => t(_isKept(season) ? 'request_season_not_shared' : 'request_season_here', name),
       Standing.partlyThere => t('request_season_partly', name),
@@ -280,7 +280,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
         if (_open.contains(season.indexNumber))
           Option(
             value: index + 1,
-            label: season.name ?? '',
+            label: nameSeason(season),
             detail: _describe(season),
             icon: _tickIcon(isTicked: _ticked.contains(season.indexNumber)),
           )
@@ -294,7 +294,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     final standing = _standingOf(season);
     return Option(
       value: line,
-      label: season.name ?? '',
+      label: nameSeason(season),
       detail: describeSeason(standing, isKept: _isKept(season)),
       picture: switch (signOf(standing, isKept: _isKept(season))) {
         (:final icon, :final color) => Icon(icon, size: OptionRow.iconSize, color: color),
@@ -413,7 +413,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     final isOpen = _open.contains(season.indexNumber);
     final sign = signOf(standing, isKept: _isKept(season));
     return _SeasonRow(
-      name: season.name ?? '',
+      name: nameSeason(season),
       detail: isOpen ? _describe(season) : describeSeason(standing, isKept: _isKept(season)),
       icon: isOpen ? _tickIcon(isTicked: _ticked.contains(season.indexNumber)) : sign?.icon,
       color: isOpen ? null : sign?.color,

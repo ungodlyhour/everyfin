@@ -150,10 +150,9 @@ ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
       if (value == standing) season,
   ];
   final waiting = standing == Standing.waiting ? SessionScope.of(context).requests.ownWaiting(title.normal) : null;
-  final name = asked.length == 1 ? asked.single.name : null;
   final numbers = [for (final season in asked) season.indexNumber!];
   return ItemAction(
-    label: '${name ?? describeSeasons(numbers)} · ${describeSeason(standing)}',
+    label: '${asked.length == 1 ? nameSeason(asked.single) : describeSeasons(numbers)} · ${describeSeason(standing)}',
     icon: signOf(standing)?.icon ?? AppIcons.error,
     onSelect: () => waiting == null
         ? requestTitle(context, facts, ticked: [numbers.first])

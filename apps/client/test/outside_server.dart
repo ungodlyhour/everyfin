@@ -67,6 +67,7 @@ class OutsideServer {
     this.quota = const {},
     this.settings = const {},
     this.seasonCount = 3,
+    this.seasonNames = const {},
     this.release = '2010-03-01',
     this.number = 111,
   });
@@ -78,6 +79,7 @@ class OutsideServer {
   final Map<String, Object?> quota;
   final Map<String, Object?> settings;
   final int seasonCount;
+  final Map<int, String> seasonNames;
   final String release;
 
   /// Of the series at TheTVDB.
@@ -156,7 +158,8 @@ class OutsideServer {
       'mediaInfo': series,
       'externalIds': {'tvdbId': number},
       'seasons': [
-        for (var i = 1; i <= seasonCount; i++) {'seasonNumber': i, 'name': 'Season $i', 'episodeCount': i * 10},
+        for (var i = 1; i <= seasonCount; i++)
+          {'seasonNumber': i, 'name': seasonNames[i] ?? 'Season $i', 'episodeCount': i * 10},
       ],
     },
     'GET /api/v1/tv/12/recommendations': {'results': <Object?>[]},
