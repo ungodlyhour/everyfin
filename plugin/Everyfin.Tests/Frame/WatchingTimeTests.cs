@@ -203,7 +203,12 @@ public sealed class WatchingTimeTests : IDisposable
         tablet.NowPlayingItem = new() { Id = Title, MediaType = MediaType.Video };
         Assert.Equal([false, false], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
 
+        // Music comes after the film, and goes on.
+        tablet.NowPlayingItem = new() { Id = Guid.NewGuid(), MediaType = MediaType.Audio };
+        Assert.Equal([false, false], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
+
         tablet.NowPlayingItem = null;
+        Assert.Equal([false, true], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
         _jellyfin.Clock.Pass(_sut.Patience);
         Assert.Equal([false, false], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
     }

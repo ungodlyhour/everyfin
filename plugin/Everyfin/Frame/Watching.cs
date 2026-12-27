@@ -199,7 +199,8 @@ public sealed class Watching
             session.PlayState?.IsPaused == true,
             new(session.LastPlaybackCheckIn, TimeSpan.Zero),
             rest is null ? null : TimeSpan.FromTicks(rest.Value),
-            playing is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience),
+            // One that tells of music has come to the end of its film.
+            session.NowPlayingItem is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience),
             session.UserId == person);
         return player with { LastSign = theirs.Where(showing => IsOf(showing, player)).Select(showing => showing.LastAt).Append(player.LastSign).Max() };
     }
