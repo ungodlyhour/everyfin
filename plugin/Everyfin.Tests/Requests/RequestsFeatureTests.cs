@@ -80,7 +80,7 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     [InlineData("http://somebody:password@127.0.0.1:5055")]
     public async Task What_is_no_address_is_not_asked(string address)
     {
-        Assert.Equal("This is no address. One looks like this: http://192.168.1.10:5055", await Save(address));
+        Assert.Equal("This is no address. One looks like this: http://10.0.0.20:5055", await Save(address));
         Assert.False(File.Exists(_sut.At("config/everyfin.json")));
     }
 

@@ -31,8 +31,8 @@ class PackageLists(unittest.TestCase):
 
     def test_name_no_address_in_a_network_at_home(self):
         self.assertIn(HOME, (ROOT / "tool/release.sh").read_text())
-        parts = [CLIENT / "assets", CLIENT / "lib", *(ROOT / "packages").glob("*/lib")]
-        texts = [file for part in parts for file in part.rglob("*") if file.suffix in {".dart", ".json", ".txt"}]
+        parts = [CLIENT / "assets", CLIENT / "lib", *(ROOT / "packages").glob("*/lib"), ROOT / "plugin/Everyfin", ROOT / "plugin/package"]
+        texts = [file for part in parts for file in part.rglob("*") if file.suffix in {".dart", ".json", ".txt", ".cs", ".html"}]
         self.assertTrue(texts)
 
         self.assertEqual([file.relative_to(ROOT).as_posix() for file in texts if re.search(HOME, file.read_text())], [])

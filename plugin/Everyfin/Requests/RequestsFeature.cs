@@ -133,7 +133,7 @@ internal sealed class RequestsFeature : Feature
 
         if (ReadAddress(typed) is not { } address)
         {
-            return "This is no address. One looks like this: http://192.168.1.10:5055";
+            return "This is no address. One looks like this: http://10.0.0.20:5055";
         }
 
         var (before, current) = _setup;

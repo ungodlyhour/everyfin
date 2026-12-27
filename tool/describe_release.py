@@ -5,7 +5,7 @@ Every copy of the app asks GitHub for this file, newest.json, to find out which 
 and the SHA-256 of every package, so that the app knows both before it fetches one, and what docs/news.md says about the
 version. Whoever puts another package into a release has to make this file anew, or nobody can install that one.
 
-notes.md beside it is for the page of the release. It says the same, and who the package for cars is for.
+notes.md beside it is for the page of the release. It says the same, and who the packages for cars and for servers are for.
 """
 import hashlib, json, pathlib, re, sys
 
@@ -14,6 +14,12 @@ CAR = (
     "`everyfin-car.apk` is only for films on the screen of a parked car with Android Auto: you install it by hand, Google does not "
     "support it, it has not worked in a real car yet, and everybody else takes `everyfin.apk`. "
     "[How that goes](https://github.com/zackpollard/everyfin/blob/main/docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone)"
+)
+SERVERS = (
+    "`everyfin-jellyfin.zip` is for whoever runs a Jellyfin server, so that everybody can watch there in a browser. Nobody downloads it by "
+    "hand: in the Dashboard, under Plugins and Manage Repositories, add "
+    "`https://github.com/zackpollard/everyfin/releases/latest/download/manifest.json`, then install Everyfin. "
+    "[How that goes](https://github.com/zackpollard/everyfin/blob/main/plugin/README.md#installing-it)"
 )
 LONGEST = 280  # More than that is no longer read on a TV, and the app cuts it off.
 
@@ -43,8 +49,7 @@ def describe(folder, version, news):
 
 def write_notes(news, files):
     parts = [news] if news else []
-    if any(name.endswith("-car.apk") for name in files):
-        parts.append(CAR)
+    parts += [words for ending, words in (("-jellyfin.zip", SERVERS), ("-car.apk", CAR)) if any(name.endswith(ending) for name in files)]
     return "\n\n".join(parts) + "\n"
 
 

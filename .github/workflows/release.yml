@@ -41,7 +41,7 @@ jobs:
           mkdir "$RUNNER_TEMP/keys"
           base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/keys/allsorts.jks"
           printf '%s\n' storeFile=allsorts.jks keyAlias=allsorts "storePassword=$PASSWORD" "keyPassword=$PASSWORD" >"$RUNNER_TEMP/keys/key.properties"
-      - run: ANDROID_KEYS="$RUNNER_TEMP/keys" tool/release.sh "$GITHUB_SHA"
+      - run: ANDROID_KEYS="$RUNNER_TEMP/keys" tool/release.sh "$GITHUB_SHA" packages
       - name: Take the key away
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
@@ -50,6 +50,33 @@ jobs:
           name: televisions-and-linux
           path: .toolchain/release/everyfin-*
           if-no-files-found: error
+
+  # The app for browsers, in the plugin that hands it out. Beside the job above, so that nobody waits for it. As long as
+  # isPluginPublished in constants.dart is false, the draft has nothing of it, and this keeps it to be tried.
+  servers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends brotli
+      - run: tool/setup.sh web
+      - run: tool/setup.sh plugin
+      - run: tool/release.sh "$GITHUB_SHA" plugin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: servers
+          path: |
+            .toolchain/release/everyfin-*
+            .toolchain/release/manifest.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: servers-unpublished
+          path: .toolchain/release/unpublished
+          if-no-files-found: ignore
 
   mac:
     runs-on: macos-26
@@ -175,7 +202,7 @@ jobs:
           if-no-files-found: error
 
   draft:
-    needs: [televisions-and-linux, mac, iphone-and-ipad, apple-tv, windows]
+    needs: [televisions-and-linux, servers, mac, iphone-and-ipad, apple-tv, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -187,7 +214,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{televisions-and-linux,mac,iphone-and-ipad,apple-tv,windows}'
+          pattern: '{televisions-and-linux,servers,mac,iphone-and-ipad,apple-tv,windows}'
           merge-multiple: true
           path: release
       # What the app reads to find out about a new version, and the text of the page. With all packages, which no other job has.
@@ -202,6 +229,9 @@ jobs:
           for package in "everyfin-${GITHUB_REF_NAME#v}"*; do
             cp "$package" "everyfin${package#"everyfin-${GITHUB_REF_NAME#v}"}"
           done
-          sha256sum everyfin* | tee SHA256SUMS
+          # manifest.json is what servers find the plugin with, where there is one.
+          shopt -s nullglob
+          files=(everyfin* manifest*.json)
+          sha256sum "${files[@]}" | tee SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Everyfin ${GITHUB_REF_NAME#v}" --notes-file notes.md \
-            everyfin* SHA256SUMS newest.json
+            "${files[@]}" SHA256SUMS newest.json

@@ -72,12 +72,26 @@ class Notes(unittest.TestCase):
             with self.subTest(news=news, files=files):
                 self.assertEqual(describe_release.write_notes(news, files), notes)
 
-    def test_have_one_line_for_cars_that_leads_to_what_is_written_about_them(self):
-        [file, part] = re.search(r"/blob/main/([^#)]+)#([^)]+)", describe_release.CAR).groups()
-        headings = re.findall(r"^#+ (.+)$", (describe_release.NEWS.parent.parent / file).read_text(), re.MULTILINE)
+    def test_say_who_the_package_for_servers_is_for(self):
+        for files, notes in [
+            (["everyfin-0.2.0-jellyfin.zip", "everyfin-0.2.0-car.apk"], f"News.\n\n{describe_release.SERVERS}\n\n{describe_release.CAR}\n"),
+            (["everyfin-0.2.0-windows-x64.zip"], "News.\n"),
+        ]:
+            with self.subTest(files=files):
+                self.assertEqual(describe_release.write_notes("News.", files), notes)
 
-        self.assertNotIn("\n", describe_release.CAR)
-        self.assertIn(part, [re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings])
+    def test_have_one_line_for_each_that_leads_to_what_is_written_about_it(self):
+        for line in (describe_release.CAR, describe_release.SERVERS):
+            [file, part] = re.search(r"/blob/main/([^#)]+)#([^)]+)", line).groups()
+            headings = re.findall(r"^#+ (.+)$", (describe_release.NEWS.parent.parent / file).read_text(), re.MULTILINE)
+            with self.subTest(file=file):
+                self.assertNotIn("\n", line)
+                self.assertIn(part, [re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings])
+
+    def test_give_the_address_that_the_plugin_says_itself(self):
+        address = re.search(r"`(https://[^`]+/manifest\.json)`", describe_release.SERVERS)[1]
+
+        self.assertIn(f"   {address}\n", (describe_release.NEWS.parent.parent / "plugin/README.md").read_text())
 
 
 if __name__ == "__main__":

@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
+# Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit] [part]
 # The version is the one in the manifest. They land in .toolchain/release: everyfin-<version>.tpk for Samsung TVs,
 # everyfin-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
 # everyfin-<version>.apk for Android and everyfin-<version>-car.apk for the screen of a car, see docs/car.md. newest.json beside
-# them is what the app reads to find out about a new version, see tool/describe_release.py. Publishing is a step of its own:
-# .github/workflows/release.yml.
+# them is what the app reads to find out about a new version, see tool/describe_release.py. everyfin-<version>-jellyfin.zip and
+# manifest.json are for servers, see tool/build_plugin.sh. They land in the folder "unpublished" as long as isPluginPublished in
+# constants.dart is false. The part "plugin" is these two alone, and "packages" all the rest. Publishing is a step of its own: .github/workflows/release.yml.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
+part=${2:-all}
+needs() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 folder=$root/.toolchain/release
 export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
 export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image DOLBY_VISION_IMAGE=$dolby_vision_image
-unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST CAR_SCREEN
+export PLUGIN_IMAGE=$plugin_image WEB_LETTERS=$web_letters HLS=$hls
+unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST CAR_SCREEN WEB PLUGIN_VERSION PLUGIN_BUILD PLUGIN_FEATURES
 
 rm -rf "$folder"
 git clone --quiet --shared --no-checkout "$root" "$folder/code"
 git -C "$folder/code" checkout --quiet --detach "$(git -C "$root" rev-parse "$commit")"
 version=$(sed -nE 's/.*<manifest .* version="([^"]+)".*/\1/p' "$folder/code/apps/client/tizen/tizen-manifest.xml")
 grep -q "^version: $version$" "$folder/code/apps/client/pubspec.yaml" || { echo "The manifest and pubspec.yaml have different versions"; exit 1; }
-
-PLACE=/build/everyfin "$folder/code/tool/build_tizen.sh"
-package=$folder/everyfin-$version.tpk
-cp "$folder"/code/apps/client/build/tizen/tpk/*.tpk "$package"
 
 # Nothing from the PC it was built on belongs in there. Prints what is inside.
 open_package() {
@@ -51,6 +51,28 @@ check_content() {
     exit 1
   fi
 }
+
+if needs plugin; then
+  "$folder/code/tool/build_plugin.sh"
+  package=$folder/everyfin-$version-jellyfin.zip
+  cp "$folder/code/plugin/build/"{"$(basename "$package")",manifest.json} "$folder"
+  # Without the checksums in the names, and without what lies there packed as well. What every copy of the app has is on the other
+  # lists, and tool/setup.sh has looked at the letters.
+  content=$(open_package "$package" | sed -E '/\.(br|gz)$/d; s/\.[0-9a-f]{16}([./])/.*\1/; s#(/assets/(assets|fonts|shaders)|web/letters\.\*)/.*#\1/#' | sort -u)
+  check_content plugin.txt "$content"
+  sha256sum "$package"
+  # The app speaks of it by the same constant. Without it, neither the files of the release nor its page have anything of the plugin.
+  if ! grep -qx 'const isPluginPublished = true;' "$folder/code/packages/core/lib/src/constants.dart"; then
+    mkdir "$folder/unpublished"
+    mv "$package" "$folder/manifest.json" "$folder/unpublished"
+    echo "The plugin is not part of this release, because constants.dart says so. It is in $folder/unpublished, to be tried"
+  fi
+fi
+needs packages || exit 0
+
+PLACE=/build/everyfin "$folder/code/tool/build_tizen.sh"
+package=$folder/everyfin-$version.tpk
+cp "$folder"/code/apps/client/build/tizen/tpk/*.tpk "$package"
 
 content=$(open_package "$package")
 check_without_google "$folder/opened"

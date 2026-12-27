@@ -2,7 +2,7 @@
 
 This plugin puts Everyfin on your own server. Everybody who has an account there can then watch in a browser, with nothing to install: they open the address of the server with `/everyfin` at its end, such as `http://192.168.1.10:8096/everyfin`.
 
-**It is not out yet.** It comes with one of the next versions of Everyfin. Until then the address in step 2 leads nowhere.
+**It is not out yet.** It comes with one of the next versions of Everyfin, and from then on with every one. Until then the address in step 2 leads nowhere.
 
 It needs Jellyfin 10.11 or newer, and somebody who may change the settings of the server.
 
@@ -20,7 +20,20 @@ It needs Jellyfin 10.11 or newer, and somebody who may change the settings of th
 
 Everyfin is there once the server is back. The menu of the Dashboard has it under Plugins, with a button that opens it and, once there is something to set, the settings.
 
+Every version has the file `everyfin-jellyfin.zip` too, on [the page of the release](https://github.com/zackpollard/everyfin/releases/latest). That is what your server fetches, and nobody needs it by hand.
+
 If you use a proxy for your server, there is nothing to change: Everyfin has the same address as Jellyfin itself, also when that ends in a folder.
+
+## What the page can do
+
+It is the same app as on every other device, made for computers first: films, series, live TV, music, books, photos, several people with PINs, and subtitles of every kind. It runs in Chrome, Edge, Firefox and Safari. On a phone or a tablet the app for that is the better one.
+
+What it cannot do, and the apps can:
+
+- take films and music along, play on a Chromecast, and search by voice
+- rewind a channel, or a recording that is still running
+- keep the screen on over plain http, because browsers allow that only with https
+- play as much as it is. Your server has more to convert for a browser: sound in DTS, films in HDR, and in many browsers HEVC
 
 ## At the address of your server
 

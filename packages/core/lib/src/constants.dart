@@ -1298,7 +1298,9 @@ const installRoomShare = 3;
 /// More than that about a new version nobody reads on a TV.
 const newsLimit = 280;
 
-/// Whether our plugin for Jellyfin can be had, so that whoever would gain by it hears of it. Its first release turns this on.
+/// Whether our plugin for Jellyfin can be had, so that whoever would gain by it hears of it. Its first release turns this on,
+/// and has the plugin only then: tool/release.sh goes by this too. Servers look for a new version of it in the newest release,
+/// so it stays on after that.
 const isPluginPublished = false;
 
 /// How often what was watched is taken off what is left of somebody's time. It is shown in minutes.
