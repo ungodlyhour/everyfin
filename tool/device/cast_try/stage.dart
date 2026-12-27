@@ -437,6 +437,7 @@ class Stage {
     await drop();
     await checkFree();
     _cast = casts;
+    casts.asker = (_) async => true;
     final link = await casts.open((
       id: _address.address,
       name: tvName,
@@ -444,7 +445,7 @@ class Stage {
       address: _address.address,
       port: port,
       hasPicture: true,
-    ), mayTrust: () async => true);
+    ));
     _checkHere();
     await _control(link ?? (throw const Failed('It cannot be chosen')), server);
   }

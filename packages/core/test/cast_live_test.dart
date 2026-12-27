@@ -71,7 +71,7 @@ void main() => withServer('cast-page', (find) {
   }
 
   Future<CastLink> cast([CastNeighbour neighbour = den]) async {
-    final link = await sut.open(neighbour, mayTrust: () async => false);
+    final link = await sut.open(neighbour);
     expect(link, isNotNull, reason: '${sut.news.value?.trouble}');
     return link!;
   }

@@ -117,7 +117,8 @@ class CastContext extends TestContext {
 
   /// Chooses the device without a page, although it does not show that it is real.
   Future<void> cast() async {
-    final choice = session.devices.cast(den, mayTrust: () async => true);
+    session.devices.asker = (_) async => true;
+    final choice = session.devices.cast(den);
     await settle(const Duration(seconds: 20));
     expect((await choice).isMade, isTrue);
   }

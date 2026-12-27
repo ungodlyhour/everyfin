@@ -17,6 +17,7 @@ import 'casts.dart';
 import 'playing_elsewhere.dart';
 import 'remote_link.dart';
 import 'remote_player.dart';
+import 'remote_question.dart';
 import 'server_link.dart';
 import 'session_news.dart';
 
@@ -111,6 +112,9 @@ class RemoteDevices {
     ComingCast(:final instead?) => instead.item,
     _ => _player.state.value.item,
   };
+
+  /// Asks the person before anything happens on another device that they may not want. Null while nobody is there.
+  set asker(RemoteAsker? asker) => _casts?.asker = asker;
 
   /// The device chosen. Null while this one plays.
   final current = Observable<RemotePlayer?>(null);
@@ -271,9 +275,8 @@ class RemoteDevices {
   );
 
   /// The same for a Chromecast that was found at home. It takes some seconds, and [casting] tells about them and about
-  /// whatever goes wrong with it, then and later. [mayTrust] asks the person whether to play there although the device
-  /// cannot show that it is real. For one that is on its way already this only says what is to begin there.
-  Future<DeviceChoice> cast(CastNeighbour device, {required Future<bool> Function() mayTrust, Instead? instead}) async {
+  /// whatever goes wrong with it, then and later. For one that is on its way already this only says what is to begin there.
+  Future<DeviceChoice> cast(CastNeighbour device, {Instead? instead}) async {
     if (instead == null ? _findObstacle(device) : device.findObstacle(instead.item) case final CastTrouble trouble) {
       // Nothing changes for that, also not with a device that is in use.
       return DeviceChoice.missed(CastNews(device, trouble: trouble));
@@ -289,10 +292,10 @@ class RemoteDevices {
       return const DeviceChoice.made();
     }
 
-    return _arrival = _bring(ComingCast(device, instead: instead), mayTrust);
+    return _arrival = _bring(ComingCast(device, instead: instead));
   }
 
-  Future<DeviceChoice> _bring(ComingCast cast, Future<bool> Function() mayTrust) async {
+  Future<DeviceChoice> _bring(ComingCast cast) async {
     final choice = _chooseAnew(cast);
     try {
       await _syncPlay.leave();
@@ -301,7 +304,7 @@ class RemoteDevices {
       }
 
       _drop(isChosen: true);
-      final link = await _casts!.open(cast.device, mayTrust: mayTrust);
+      final link = await _casts!.open(cast.device);
       if (choice != _choices) {
         link?.close();
         return const DeviceChoice.missed();

@@ -79,6 +79,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     super.initState();
     _notices = _session.notices.all.listen(_onNotice);
     _session.commands.screen = this;
+    _session.devices.asker = _ask;
     _groupNotices = _session.syncPlay.notices.listen(_onGroupNotice);
     _stopAside = _session.syncPlay.isAside.listen(_onAside);
     _deviceNotices = _session.devices.notices.listen(_onDeviceNotice);
@@ -124,9 +125,28 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     unawaited(_groupNotices.cancel());
     if (_session.commands.screen == this) {
       _session.commands.screen = null;
+      _session.devices.asker = null;
     }
     unawaited(_notices.cancel());
     super.dispose();
+  }
+
+  /// Also over the list of devices, which nobody has to leave open for it. The question goes with the device it is about.
+  Future<bool> _ask(RemoteQuestion question) async {
+    final DoubtQuestion(:device) = question as DoubtQuestion;
+    final isOver = Completer<void>();
+    final stop = _session.devices.casting.listen(
+      (news) => news?.device.id == device.id && news?.step != null || isOver.isCompleted ? null : isOver.complete(),
+    );
+    final answer = await askQuestion(
+      _navigator.context,
+      title: t('cast_untrusted', {'name': device.name}),
+      detail: t('cast_untrusted_detail'),
+      answers: [(t('cast_trust'), true), (t('cancel'), false)],
+      until: isOver.future,
+    );
+    stop();
+    return answer ?? false;
   }
 
   /// Someone did something here with their phone. Returns whether they have to say who they are first.

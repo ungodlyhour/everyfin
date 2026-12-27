@@ -517,9 +517,10 @@ class CastContext {
     );
     sut.notices.listen((notice) => notices.add(notice.problem));
     sut.started.listen((_) => starts++);
+    sut.asker = _ask;
   }
 
-  Future<bool> ask() async {
+  Future<bool> _ask(RemoteQuestion question) async {
     questions++;
     return switch (answer) {
       final Completer<bool> later => later.future,
@@ -530,7 +531,7 @@ class CastContext {
   /// Chooses a device, and says whether that worked.
   Future<bool> choose([CastNeighbour device = den, BaseItemDto? item]) async {
     final instead = item == null ? null : Instead(item, () => player.play(item));
-    final DeviceChoice(:isMade, :news) = await sut.cast(device, mayTrust: ask, instead: instead);
+    final DeviceChoice(:isMade, :news) = await sut.cast(device, instead: instead);
     missed = news;
     return isMade;
   }

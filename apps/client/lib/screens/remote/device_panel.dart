@@ -9,7 +9,6 @@ import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/panel.dart';
-import '../../components/question.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/sheet.dart';
@@ -235,13 +234,9 @@ class _DevicePanelState extends State<_DevicePanel> {
 
   Future<void> _cast(CastNeighbour device) async {
     setState(() => _trouble = null);
-    // It may be closed by the time these are needed.
-    final (route, navigator) = (_route, Navigator.of(context));
-    final choice = widget.devices.cast(
-      device,
-      instead: widget.instead,
-      mayTrust: () => _askTrust(device, mounted ? context : navigator.context),
-    );
+    // It may be closed by the time this is needed.
+    final route = _route;
+    final choice = widget.devices.cast(device, instead: widget.instead);
     widget.onChoose(choice);
     final DeviceChoice(:isMade, :news) = await choice;
     if (isMade) {
@@ -251,27 +246,6 @@ class _DevicePanelState extends State<_DevicePanel> {
     if (mounted && news != null) {
       setState(() => _trouble = news);
     }
-  }
-
-  /// Also without the list, which nobody has to leave open for it. The question goes with the device it is about.
-  Future<bool> _askTrust(CastNeighbour device, BuildContext asker) async {
-    if (!asker.mounted) {
-      return false;
-    }
-
-    final isOver = Completer<void>();
-    final stop = widget.devices.casting.listen(
-      (news) => news?.device.id == device.id && news?.step != null || isOver.isCompleted ? null : isOver.complete(),
-    );
-    final answer = await askQuestion(
-      asker,
-      title: t('cast_untrusted', {'name': device.name}),
-      detail: t('cast_untrusted_detail'),
-      answers: [(t('cast_trust'), true), (t('cancel'), false)],
-      until: isOver.future,
-    );
-    stop();
-    return answer ?? false;
   }
 
   /// With the one in use or on its way, also before it was found again.

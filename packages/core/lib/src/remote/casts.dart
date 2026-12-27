@@ -20,6 +20,7 @@ import 'everyfin_cast_link.dart';
 import 'everyfin_page.dart';
 import 'jellyfin_cast_link.dart';
 import 'remote_link.dart';
+import 'remote_question.dart';
 
 /// What leads to [device] for one time that it is used. When that cannot show that it is real, [mayTrust] asks the person
 /// whether they want it all the same. It is null when they do.
@@ -181,6 +182,9 @@ class Casts {
 
   /// Whether the person of this device wants any of it. Otherwise nothing here gets to a Chromecast, whatever is asked.
   final Observable<bool> isOn;
+
+  /// Null while nobody is there to answer. Then a device in doubt gets nothing.
+  RemoteAsker? asker;
   final JellyfinClient _client;
   final Account _account;
   final CastServer _server;
@@ -214,17 +218,18 @@ class Casts {
   /// Below the name of the person, so it goes when they do.
   String get _key => '${_account.id}/castDevice';
 
-  /// Gets [device] ready to play for this person, and goes on with what they have on there already. [mayTrust] asks them
-  /// whether to play there although it cannot show that it is real. Null when nothing came of it, and then [news] says
-  /// why.
-  Future<CastLink?> open(CastNeighbour device, {required Future<bool> Function() mayTrust}) async {
+  /// Gets [device] ready to play for this person, and goes on with what they have on there already. Null when nothing came
+  /// of it, and then [news] says why.
+  Future<CastLink?> open(CastNeighbour device) async {
     if (!isOn.value) {
       return null;
     }
 
     final askedAt = _steady();
     news.value = CastNews(device, step: CastStep.connecting);
-    final link = await _prepare(_Cast(device, mayTrust: mayTrust));
+    final link = await _prepare(
+      _Cast(device, mayTrust: () => asker?.call(DoubtQuestion(device)) ?? Future.value(false)),
+    );
     return link?..askedAt = askedAt;
   }
 

@@ -200,6 +200,7 @@ export 'src/remote/remote_devices.dart';
 export 'src/remote/remote_link.dart';
 export 'src/remote/remote_mark.dart';
 export 'src/remote/remote_player.dart';
+export 'src/remote/remote_question.dart';
 export 'src/remote/server_link.dart';
 export 'src/remote/session_news.dart';
 export 'src/remote_file.dart';
