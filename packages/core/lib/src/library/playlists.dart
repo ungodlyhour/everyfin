@@ -135,7 +135,7 @@ class Playlists {
     }
 
     if (order.find(itemId, near: index) case final int found) {
-      await _putAgain(id, itemId, order, [...order.ids]..removeAt(order.seen[found]));
+      await _changeOrder(id, itemId, order, [...order.ids]..removeAt(order.seen[found]));
     }
   });
 
@@ -147,7 +147,7 @@ class Playlists {
   });
 
   /// The server names entries after their item. It takes the first one with that name for the one to move, and
-  /// also for the one to put it behind. Where that is wrong, the entry is put in again instead.
+  /// also for the one to put it behind.
   Future<void> move(String id, {required String itemId, required int from, required int to}) => _change(() async {
     final order = await _getOrder(id);
     final found = order.find(itemId, near: from);
@@ -161,7 +161,7 @@ class Playlists {
       final ids = [...order.ids]
         ..removeAt(order.seen[found])
         ..insert(order.seen[target], itemId);
-      return _putAgain(id, itemId, order, ids);
+      return _changeOrder(id, itemId, order, ids);
     }
 
     // On its way down past hidden entries, each request brings it past only one of them.
@@ -171,16 +171,24 @@ class Playlists {
     }
   });
 
-  /// Takes out every copy of an item, and puts each in again where it is in [ids]. Never writes the whole list:
-  /// from that the server deletes, for everyone, what is hidden from the person who writes it.
-  ///
-  /// Jellyfin 10.11 puts everything at the end, but there a playlist cannot hold the same title twice either.
-  Future<void> _putAgain(String id, String itemId, _Order order, List<String> ids) async {
+  /// Writes the whole list in one request where nothing in it is hidden: what is taken out first and put in again later
+  /// is gone for good when the app is closed in between.
+  Future<void> _changeOrder(String id, String itemId, _Order order, List<String> ids) async {
+    // Replacing the list would remove titles the editor cannot see, even for other people.
+    if (order.canReplace) {
+      return _client.playlist.updatePlaylist(
+        playlistId: id,
+        body: UpdatePlaylistDto.of(ids: ids),
+      );
+    }
+
     // With nothing left in it that they may see, the playlist is gone for them, and nothing could be put in again.
-    if (order.hasHidden && order.seen.every((place) => order.ids[place] == itemId)) {
+    if (order.seen.every((place) => order.ids[place] == itemId)) {
       throw const RequestRejected(403, 'the only title someone sees');
     }
 
+    // Every copy is taken out, and each is put in again where it belongs. Jellyfin 10.11 puts everything at the end, but
+    // there a playlist cannot hold the same title twice either.
     await _client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: [itemId]);
     for (final (position, other) in ids.indexed) {
       if (other == itemId) {
@@ -207,7 +215,7 @@ class Playlists {
     final ids = (await _client.playlist.getPlaylist(playlistId: id)).itemIds;
     final count = (await _client.playlist.getPlaylistItems(playlistId: id, limit: 0)).totalRecordCount;
     if (count == ids.length) {
-      return _Order(ids, [for (var place = 0; place < ids.length; place++) place]);
+      return _Order(ids, [for (var place = 0; place < ids.length; place++) place], canReplace: true);
     }
 
     final page = await _client.playlist.getPlaylistItems(playlistId: id, enableImages: false, enableUserData: false);
@@ -251,14 +259,15 @@ class Playlists {
 
 /// Everything in a playlist, also what this person may not see. The lists they get leave that out without a word.
 class _Order {
-  const _Order(this.ids, this.seen);
+  const _Order(this.ids, this.seen, {this.canReplace = false});
 
   final List<String> ids;
 
   /// Where in [ids] the entries are that they see.
   final List<int> seen;
 
-  bool get hasHidden => seen.length < ids.length;
+  /// Seeing each distinct title does not tell us whether the number of entries still matches.
+  final bool canReplace;
 
   bool isOnce(String itemId) => ids.indexOf(itemId) == ids.lastIndexOf(itemId);
 

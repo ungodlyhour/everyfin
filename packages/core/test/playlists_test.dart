@@ -151,9 +151,12 @@ void main() {
     /// What someone who sees [ids] without the hidden ones, which start with `h`, is left with.
     Future<List<String>> after(List<String> ids, Future<void> Function(Playlists sut) change) async {
       final playlist = _ServerPlaylist(ids);
-      final (sut, _, library) = newSut(playlist.answers);
+      final (sut, server, library) = newSut(playlist.answers);
       await change(sut);
       expect(library.revision.value, 1);
+      if (!ids.every(_isSeen)) {
+        expect(server.changes, isNot(contains('POST /Playlists/p1')));
+      }
       return playlist.ids;
     }
 
@@ -161,9 +164,42 @@ void main() {
       expect(await after(['a', 'h', 'b', 'c'], (sut) => sut.remove('p1', itemId: 'b', index: 1)), ['a', 'h', 'c']);
     });
 
-    // The server would take both.
-    test('removes only one of two that are the same', () async {
-      expect(await after(['b', 'a', 'b', 'c'], (sut) => sut.remove('p1', itemId: 'b', index: 2)), ['b', 'a', 'c']);
+    test('removes one of two copies in one request', () async {
+      final (sut, server, library) = newSut(_ServerPlaylist(['b', 'a', 'b', 'c']).answers);
+
+      await sut.remove('p1', itemId: 'b', index: 2);
+
+      expect(server.changes, ['POST /Playlists/p1']);
+      expect(bodyOf(server, '/Playlists/p1'), {
+        'Ids': ['b', 'a', 'c'],
+      });
+      expect(library.revision.value, 1);
+    });
+
+    test('moves the second copy in one request and keeps both', () async {
+      final (sut, server, library) = newSut(_ServerPlaylist(['b', 'a', 'b', 'c']).answers);
+
+      await sut.move('p1', itemId: 'b', from: 2, to: 3);
+
+      expect(server.changes, ['POST /Playlists/p1']);
+      expect(bodyOf(server, '/Playlists/p1'), {
+        'Ids': ['b', 'a', 'c', 'b'],
+      });
+      expect(library.revision.value, 1);
+    });
+
+    test('keeps showing the same entries when the server refuses the change', () async {
+      const ids = ['b', 'a', 'b', 'c'];
+      final (sut, server, _) = newSut({..._ServerPlaylist(ids).answers, 'POST /Playlists/p1': 403});
+      final entries = sut.entries('p1');
+      await entries.ensure(0);
+
+      await expectLater(sut.remove('p1', itemId: 'b', index: 2), throwsA(isA<RequestRejected>()));
+
+      expect(server.changes, ['POST /Playlists/p1']);
+      expect((await entries.take(ids.length)).map((entry) => entry.id), ids);
+      await entries.renew();
+      expect((await entries.take(ids.length)).map((entry) => entry.id), ids);
     });
 
     test('leaves the hidden entries of others where they are', () async {
@@ -180,6 +216,21 @@ void main() {
         'h3',
         'c',
       ]);
+    });
+
+    test('does not replace the list when it grew between the two reads', () async {
+      final playlist = _ServerPlaylist(['b', 'a', 'b', 'c']);
+      final (sut, server, _) = newSut({
+        ...playlist.answers,
+        'GET /Playlists/p1': {
+          'ItemIds': ['b', 'a', 'b'],
+        },
+      });
+
+      await sut.remove('p1', itemId: 'b', index: 2);
+
+      expect(server.changes, isNot(contains('POST /Playlists/p1')));
+      expect(playlist.ids, ['b', 'a', 'c']);
     });
 
     // The server would put it behind the first of the two.
@@ -281,6 +332,13 @@ class _ServerPlaylist {
 
   Map<String, Object?> get answers => {
     'GET /Playlists/p1': () => {'ItemIds': ids},
+    'POST /Playlists/p1': (ApiRequest request) {
+      final change = UpdatePlaylistDto(request.body! as Map<String, Object?>);
+      ids
+        ..clear()
+        ..addAll(change.ids.where(_isSeen));
+      return const ApiResponse(204);
+    },
     'GET /Playlists/p1/Items': (ApiRequest request) => {
       'Items': [
         for (final id in _seen.take(int.parse(request.uri.queryParameters['limit'] ?? '1000'))) {'Id': id},
