@@ -132,6 +132,9 @@ class SeerrConnection {
   bool _hasEntered = false;
   bool _hasSearched = false;
 
+  /// Stands in for the address that someone typed, which may only not answer from here.
+  Uri? _helper;
+
   /// Null until the first answer.
   SeerrFacts? get facts => _facts;
 
@@ -222,6 +225,9 @@ class SeerrConnection {
     final service = await _ready();
     try {
       return await call(service);
+    } on SeerrUnreachable {
+      _leaveHelper(service);
+      rethrow;
     } on SeerrRefused catch (error) {
       if (error.reason == Refusal.notAllowed) {
         await _followRights(service);
@@ -380,11 +386,26 @@ class SeerrConnection {
       final found = _hasSearched ? null : await find();
       _hasSearched = true;
       if (found != null && isBeside(_client.baseUrl, found.baseUrl)) {
+        // What the app finds by itself has this port. Anything else was typed by someone, who may have to do so again.
+        _helper = service.baseUrl.port == seerrPort ? null : found.baseUrl;
         return found;
       }
 
       throw const SeerrUnreachable('It is not where it was');
     }
+  }
+
+  /// The address that someone typed is tried again.
+  void _leaveHelper(SeerrClient service) {
+    if (service.baseUrl != _helper || !identical(service, _service)) {
+      return;
+    }
+
+    final url = address!;
+    _helper = null;
+    _hasSearched = false;
+    _service = _newService(url, _store.cookieOf(_account.id, url: url)!);
+    _startOver();
   }
 
   Future<void> _follow(Uri url) async {
@@ -463,10 +484,13 @@ class SeerrConnection {
       throw SeerrRefused(isThem ? Refusal.notAllowed : Refusal.otherServer);
     }
 
-    await Future.wait([
-      _store.setAddress(_account.serverId, url),
-      _store.setCookie(_account.id, guest.cookie!, url: url),
-    ]);
+    if (isAsked || url != _helper) {
+      _helper = null;
+      await Future.wait([
+        _store.setAddress(_account.serverId, url),
+        _store.setCookie(_account.id, guest.cookie!, url: url),
+      ]);
+    }
     _person = me;
     _service = _newService(url, guest.cookie!);
     state.value = SeerrState.on;
@@ -482,7 +506,7 @@ class SeerrConnection {
       baseUrl: url,
       cookie: cookie,
       onCookie: (next) {
-        if (identical(service, _service) && _isKnown()) {
+        if (identical(service, _service) && url != _helper && _isKnown()) {
           unawaited(_store.setCookie(_account.id, next, url: url));
         }
       },
@@ -493,6 +517,10 @@ class SeerrConnection {
 
   void _drop(SeerrState next) {
     _turn++;
+    if (_service case final service? when service.baseUrl == _helper) {
+      unawaited(service.signOut().onError<Exception>((error, _) => _logger.debug('A session stays open: $error')));
+    }
+    _helper = null;
     _service = null;
     _person = null;
     _startOver();

@@ -912,9 +912,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The client looks at port 5055 of the host of the Jellyfin server and of the address that server gives for itself, over http and https, and offers what it finds. Only otherwise does someone type an address.
 - It signs in through Quick Connect and approves the code itself, with the sign-in of the person who is active. Nobody sees a code. When Quick Connect is off, or Seerr is older than 3.4, it asks for the Jellyfin password once and does not keep it.
 - Afterwards it checks that the account there belongs to this person on this server. A service that is not Seerr, one for another kind of server, and one for another Jellyfin server each get their own message.
-- The address belongs to the Jellyfin server on this device. When it no longer answers, the client looks once more on the host of the server, and an address can be entered without disconnecting first.
+- The address belongs to the Jellyfin server on this device. When it no longer answers, the client looks once more on the host of the server, and an address can be entered without disconnecting first. One that someone typed is kept then: what is found on the host of the server only stands in for it, until it stops answering or the app starts again.
+- An address copied from the browser is good enough, whichever page of Seerr it is of.
 
-**Check:** connect on a server with Seerr without typing anything. Turn Quick Connect off and connect as someone else. Enter the address of a Jellyfin server, and that of a Seerr that belongs to another one.
+**Check:** connect on a server with Seerr without typing anything. Turn Quick Connect off and connect as someone else. Enter the address of a Jellyfin server, and that of a Seerr that belongs to another one. Copy the address of Seerr's page to sign in at. Connect at an https address, start the app once while only the one at home answers, and once more with only the https address.
 
 ### REQ-3: everyone is themselves
 

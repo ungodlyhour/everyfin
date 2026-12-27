@@ -753,19 +753,70 @@ void main() {
   });
 
   group('an address that is silent', () {
+    /// Only answers at the host of the server, as long as [isAtHome] says so.
+    SeerrServer silenceElsewhere(SeerrServer server, {bool Function()? isAtHome}) {
+      Object? Function(ApiRequest) at(Object? Function(ApiRequest) answer) =>
+          (request) => (request.uri.host == beside.host) == (isAtHome?.call() ?? true)
+          ? answer(request)
+          : throw const ServerUnreachable('silent');
+      server.answers
+        ..['GET /api/v1/request/count'] = at(server.forThem({'pending': 3}))
+        ..['GET /api/v1/settings/public'] = at((_) => recordedBody('settings-public'));
+      return server;
+    }
+
     test('is looked for beside the server, once', () async {
-      final (:server, :sut, :store, kept: _, profile: _) = newContext(address: elsewhere, cookie: 'one');
-      server.answers['GET /api/v1/request/count'] = server.forThem({'pending': 3});
-      server.answers['GET /api/v1/settings/public'] = (ApiRequest request) => request.uri.host == elsewhere.host
-          ? throw const ServerUnreachable('silent')
-          : recordedBody('settings-public');
+      final former = Uri.parse('http://old:5055');
+      final (:server, :sut, :store, kept: _, profile: _) = newContext(address: former, cookie: 'one');
+      silenceElsewhere(server);
       sut.start();
 
       expect(await sut.run((service) => service.countWaiting()), 3);
 
       expect(store.addressOf('s1'), beside);
       final withOldSession = server.requests.where((request) => request.headers['Cookie'] == 'connect.sid=one');
-      expect(withOldSession.map((request) => request.uri.host), everyElement(elsewhere.host));
+      expect(withOldSession.map((request) => request.uri.host), everyElement(former.host));
+    });
+
+    group('and that someone typed', () {
+      test('is kept, and the one at home only helps out', () async {
+        final (:server, :sut, :store, kept: _, profile: _) = newContext(address: elsewhere, cookie: 'one');
+        silenceElsewhere(server);
+        server.answers['GET /api/v1/request/count'] = ApiResponse(200, {'pending': 3}, null, {'connect.sid': 'next'});
+        sut.start();
+
+        expect(await sut.run((service) => service.countWaiting()), 3);
+
+        expect(server.to('/api/v1/request/count').single.uri.host, beside.host);
+        expect(sut.address, elsewhere);
+        expect(store.cookieOf(newAccount().id, url: elsewhere), 'one');
+      });
+
+      test('is tried again when the other one is gone', () async {
+        var isAtHome = true;
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: elsewhere, cookie: 'one');
+        silenceElsewhere(server, isAtHome: () => isAtHome);
+        sut.start();
+        await sut.run((service) => service.countWaiting());
+
+        isAtHome = false;
+        await expectLater(sut.run((service) => service.countWaiting()), throwsA(isA<SeerrUnreachable>()));
+
+        expect(await sut.run((service) => service.countWaiting()), 3);
+        final asked = server.to('/api/v1/request/count').last;
+        expect((asked.uri.host, asked.headers['Cookie']), (elsewhere.host, 'connect.sid=one'));
+      });
+
+      test('leaves no session behind at the other one', () async {
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: elsewhere, cookie: 'one');
+        silenceElsewhere(server);
+        sut.start();
+        await sut.run((service) => service.countWaiting());
+
+        await sut.disconnect();
+
+        expect(server.to('/api/v1/auth/logout').map((request) => request.uri.host), {elsewhere.host, beside.host});
+      });
     });
 
     test('is away when nothing is there either', () async {
