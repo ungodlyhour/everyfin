@@ -123,6 +123,7 @@ class PlaybackCapabilities {
     this.beginsAnywhere = true,
     this.goesByPieces = false,
     this.landsExactly = false,
+    this.overshoots = false,
     this.stopsForSubtitles = false,
     this.piecesAhead,
     this.room,
@@ -190,6 +191,10 @@ class PlaybackCapabilities {
   /// Whether a jump in a video that comes in pieces ends at the very place. If not, the player may begin with the piece
   /// after it, so it is sent to the start of the one before.
   final bool landsExactly;
+
+  /// Whether a jump ahead ends at the next place where the picture can start, and one back at the place before. Then the
+  /// seconds in between are missed, unless the player is sent back to the same place once it is past that.
+  final bool overshoots;
 
   /// Whether the picture stands still for a moment as the player begins to hand out subtitles of its file.
   final bool stopsForSubtitles;

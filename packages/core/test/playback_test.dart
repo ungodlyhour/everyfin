@@ -215,6 +215,8 @@ class FakePlayer implements VideoPlayer {
 
   FakeSession get current => sessions.last;
 
+  FakeSession newSession(Uri uri) => FakeSession(uri, this);
+
   Duration _findLanding(Duration target) => switch (startsEvery) {
     final Duration step => step * (target.inMicroseconds / step.inMicroseconds).ceil(),
     null => target,
@@ -250,7 +252,7 @@ class FakePlayer implements VideoPlayer {
     this.picture = picture;
     this.hasSound = hasSound;
     this.isSoundAlone = isSoundAlone;
-    final session = FakeSession(uri, this)
+    final session = newSession(uri)
       ..position = startsAt
       ..canSeek = canSeek
       ..isIgnoringSeeks = isIgnoringSeeks;

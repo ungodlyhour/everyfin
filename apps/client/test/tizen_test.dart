@@ -583,6 +583,10 @@ Inter-|   Receive                                                |  Transmit
       expect(tizenCapabilities(const TvFacts()).beginsAnywhere, isFalse);
     });
 
+    test('knows that a jump ahead ends at the next picture, unless the player is asked twice', () {
+      expect(tizenCapabilities(const TvFacts()).overshoots, isTrue);
+    });
+
     test('takes Windows Media files only with the video that the TV decodes', () {
       final all = tizenCapabilities(const TvFacts());
       final none = answering({

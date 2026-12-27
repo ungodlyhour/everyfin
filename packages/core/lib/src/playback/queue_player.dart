@@ -1522,7 +1522,7 @@ class QueuePlayer {
     }
 
     final (offer: found, :skipped) = _offers.follow(
-      playback.position.value,
+      playback.place,
       duration: playing.duration,
       isEpisode: playing.item?.type == BaseItemKind.episode,
       next: _findNextOffer(playing),

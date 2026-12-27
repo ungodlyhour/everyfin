@@ -400,6 +400,10 @@ class Playback {
   /// Where someone wanted to go back to. Null after a jump ahead, which may land a little later.
   Duration? _backTo;
 
+  /// The last jump ahead on a player that [PlaybackCapabilities.overshoots]: from where, to where, and how many times it
+  /// may still be sent there again.
+  ({Duration from, Duration to, int left})? _ahead;
+
   /// See [_findStart]. Those of one stream.
   ({Uri uri, Future<WholeList?> list})? _list;
 
@@ -830,6 +834,7 @@ class Playback {
   /// One that is under way ends at the [place] as well, and is over only then.
   Future<void> _beginReturn(Duration place) async {
     _backTo = null;
+    _ahead = null;
     final going = _jumpTo(place, isUnasked: true);
     await (_returning ??= going.whenComplete(() => _returning = null));
   }
@@ -880,6 +885,7 @@ class Playback {
     _restsSince = null;
     position.value = place;
     _backTo = null;
+    _ahead = null;
     await _jumpTo(
       place,
       isUnasked: true,
@@ -985,6 +991,13 @@ class Playback {
   /// Whether it did so only for a while. See [PlayerInterrupted.isBrief].
   bool get isBrieflyInterrupted => interruption.value?.isBrief ?? false;
 
+  /// Where someone is who goes on to the next chapter, or has passed over an intro. The picture may begin a little before
+  /// the place they went to, and they have been there all the same.
+  Duration get place => switch (_ahead) {
+    (:final to, from: _, left: _) when position.value < to && to - position.value <= picturesApart => to,
+    _ => position.value,
+  };
+
   bool get _isPauseWanted => isPaused.value && !isInterrupted;
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
@@ -1056,6 +1069,8 @@ class Playback {
     }
 
     _backTo = landing < position.value && !canEndLater ? landing : null;
+    final isPrecise = landing > position.value && !canEndLater && _overshoots;
+    _ahead = isPrecise ? (from: position.value, to: landing, left: _canRepeat ? mostRepeats : 0) : null;
     _watchedFrom = null;
     _forgetReturn();
     position.value = landing;
@@ -1104,7 +1119,7 @@ class Playback {
         break;
       }
 
-      final next = _backTo == null ? wanted.to : await _findStart(wanted.to);
+      final next = _backTo == null && _ahead == null ? wanted.to : await _findNext(wanted.to);
       if (session != _session || _seekTarget != wanted) {
         continue;
       }
@@ -1120,7 +1135,11 @@ class Playback {
         return;
       }
 
-      _logger.debug('Seek to $next took ${_now().difference(begun).inMilliseconds} ms');
+      final took = _now().difference(begun);
+      _logger.debug('Seek to $next took ${took.inMilliseconds} ms');
+      if (_ahead case (:final from, :final to, left: _) when took > repeatLimit && _seekTarget == null) {
+        _ahead = (from: from, to: to, left: 0);
+      }
       // On its way there the picture could not move.
       _movedAt = _seenAt = _now();
       if (!hasArrived && _seekTarget == null) {
@@ -1129,6 +1148,7 @@ class Playback {
         }
 
         _return = null;
+        _ahead = null;
         await locate();
       } else if (session is GrowingSession && _seekTarget == null && _return == null) {
         // Less may have come than was due, and then it went less far.
@@ -1142,6 +1162,7 @@ class Playback {
     isSeeking.value = false;
     _showSubtitle();
     _reportProgress();
+    unawaited(_watchLanding(session!));
   }
 
   void _noteJump(PlayerSession session, {required Duration to}) {
@@ -1248,6 +1269,71 @@ class Playback {
 
   /// Where [_goFurtherBack] sent the player last, unless someone wants to be elsewhere by now.
   Duration? get _furtherBack => _backTo != null && _seekTarget == null ? _jump?.to : null;
+
+  bool get _overshoots => _planner.overshoots && _isPictureWanted && !state.value.isGrowing;
+
+  /// Whether sending the player to the same place again is over in a moment. The server would begin anew for that, and in a
+  /// file without an index each jump takes long.
+  bool get _canRepeat => _plan?.method == PlayMethod.directPlay && !_isOneOf(containersWithoutIndex);
+
+  /// Whether a jump ahead ended past the place it was made for, although the picture can start before that and still be
+  /// ahead. Or it ended no further than where it began: that is so when the jump before went further than this one was to
+  /// go, and in a file with even fewer places to start.
+  bool _isBeside(Duration current) {
+    final ahead = _ahead;
+    if (ahead == null || ahead.left == 0 || _jump == null || current == ahead.to) {
+      return false;
+    }
+
+    final isPast = ahead.left > 1 && current > ahead.to + _played + lateLimit && current - picturesApart > ahead.from;
+    return isPast || current - _played <= ahead.from;
+  }
+
+  /// Coming from [current], on the other side now, the player ends on this one. One that comes from behind gets ahead, and
+  /// is left where it lands.
+  Future<void> _repeatJump(Duration current) {
+    final (:from, :to, :left) = _ahead!;
+    _ahead = (from: from, to: to, left: current > to ? left - 1 : 0);
+    return _jumpTo(to);
+  }
+
+  /// Looks where a jump ahead has ended sooner than [tick] would, because all that is seen until then is of another place.
+  Future<void> _watchLanding(PlayerSession session) async {
+    final seeks = _seeks;
+    bool isOver() =>
+        seeks != _seeks ||
+        session != _session ||
+        state.value.phase != PlaybackPhase.playing ||
+        (_ahead?.left ?? 0) == 0;
+
+    for (var look = 0; look < landingLooks && !isOver(); look++) {
+      final current = await _askPosition(session);
+      if (isOver()) {
+        return;
+      }
+
+      if (current != null && _isBeside(current)) {
+        return _repeatJump(current);
+      }
+
+      if (current != _ahead!.to) {
+        return;
+      }
+
+      await Future<void>.delayed(landingRest);
+    }
+  }
+
+  /// Where to send the player that has to show [wanted] without missing anything. A jump ahead still has to get ahead.
+  Future<Duration> _findNext(Duration wanted) async {
+    final ahead = _ahead;
+    if (ahead == null) {
+      return _findStart(wanted);
+    }
+
+    final start = await _findStart(wanted, limit: aheadListLimit);
+    return start > ahead.from ? start : wanted;
+  }
 
   /// Where to send a player that has to show [target]. A stream comes in pieces, and most players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
@@ -1911,6 +1997,10 @@ class Playback {
 
     final isNews = current != null && seeks == _seeks;
     if (isNews) {
+      if (_isBeside(current)) {
+        return unawaited(_repeatJump(current));
+      }
+
       final wasAstray = _isAstray;
       final isFarOff = _isFarOff(current);
       _isAstray = isFarOff || _isLate(current);
@@ -2612,6 +2702,7 @@ class Playback {
   Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? told, Duration? from}) async {
     if (session is! GrowingSession) {
       final wanted = _backTo = _goal;
+      _ahead = null;
       _openedAt = from ?? await _findStart(wanted);
       if (isStale()) {
         return;
@@ -3059,6 +3150,7 @@ class Playback {
     _seekTarget = null;
     _jump = null;
     _backTo = null;
+    _ahead = null;
     _isAstray = false;
     _isCatchingUp = false;
     // What is opened again after this waits for someone.

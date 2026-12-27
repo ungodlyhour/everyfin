@@ -23,7 +23,7 @@ Future<void> chooseChapter(BuildContext context) async {
     context,
     title: t('chapters'),
     rowHeight: hasPictures ? 84 : OptionList.defaultRowHeight,
-    selected: chapters.indexAt(player.playback.position.value),
+    selected: chapters.indexAt(player.playback.place),
     options: [
       for (final (index, chapter) in chapters.indexed)
         Option(

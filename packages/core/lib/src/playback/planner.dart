@@ -188,6 +188,8 @@ class PlaybackPlanner {
 
   bool get landsExactly => _capabilities.landsExactly;
 
+  bool get overshoots => _capabilities.overshoots;
+
   bool get stopsForSubtitles => _capabilities.stopsForSubtitles;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;

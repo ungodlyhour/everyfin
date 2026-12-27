@@ -228,6 +228,20 @@ const landedAfter = Duration(seconds: 1);
 const lateLimit = Duration(seconds: 2);
 const furtherBack = Duration(seconds: 5);
 
+/// How far apart the places are at most, in nearly every file, where its picture can start. Whoever is sent back less far
+/// than this from past the mark may end up before where they were.
+const picturesApart = Duration(seconds: 12);
+
+/// How often a player that went past the mark is sent to the same place again: once to get to the picture before that, and
+/// once more to get ahead after all when that one is from before the jump. And how long the jump may have taken, because
+/// on a slow line each takes as long.
+const mostRepeats = 2;
+const repeatLimit = Duration(seconds: 1);
+
+/// How often to look where a jump ahead has ended, and how many times. By then a TV has said it.
+const landingRest = Duration(milliseconds: 100);
+const landingLooks = 6;
+
 /// How far the clock of a player may be before the moment at which it says that a piece begins.
 const clockSlack = Duration(milliseconds: 500);
 
@@ -237,6 +251,10 @@ const landingSlack = Duration(seconds: 5);
 
 /// How long a jump waits for the server to say where the pieces of a stream begin.
 const pieceListLimit = Duration(seconds: 3);
+
+/// The same for a jump ahead, which may come later by no more than asking the player a second time takes. The next jump has
+/// the list then.
+const aheadListLimit = Duration(milliseconds: 150);
 
 /// How long someone who looks at how a video comes in waits before asking for that list again.
 const pieceListRest = Duration(seconds: 10);

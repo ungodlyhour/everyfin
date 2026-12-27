@@ -28,9 +28,14 @@ Map<String, Object?> newItem(String id, {String type = 'Episode'}) => {
 };
 
 class TestContext {
-  TestContext({String type = 'Episode', MemoryStore? personStore, DevicePreferences? device, ServerRoute? route})
-    : personStore = personStore ?? MemoryStore(),
-      device = device ?? DevicePreferences(MemoryStore()) {
+  TestContext({
+    String type = 'Episode',
+    MemoryStore? personStore,
+    DevicePreferences? device,
+    ServerRoute? route,
+    PlaybackCapabilities capabilities = testCapabilities,
+  }) : personStore = personStore ?? MemoryStore(),
+       device = device ?? DevicePreferences(MemoryStore()) {
     for (final id in ['e1', 'e2', 'e3']) {
       server.answers['GET /Items/$id'] = newItem(id, type: type);
       server.answers['POST /Items/$id/PlaybackInfo'] = {
@@ -56,7 +61,7 @@ class TestContext {
         player: player,
         planner: planner = PlaybackPlanner(
           client: client,
-          findCapabilities: () => testCapabilities,
+          findCapabilities: () => capabilities,
           findPolicy: () => profile.policy,
           now: () => now,
         ),

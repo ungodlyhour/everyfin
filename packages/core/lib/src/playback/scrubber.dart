@@ -78,7 +78,7 @@ class Scrubber extends LineMark {
 
   /// Goes to where the next chapter starts, or with -1 this one, and then the one before.
   void moveToChapter(int direction) {
-    final from = target.value ?? position;
+    final from = target.value ?? _playback.place;
     final chapters = _player.chapters.value;
     if (!canSeek || chapters.length < 2) {
       return;
@@ -110,7 +110,7 @@ class Scrubber extends LineMark {
   bool get hasPartAfter => _hasChapterTowards(1) || _player.queue.state.value.after != null;
 
   bool _hasChapterTowards(int direction) {
-    final from = target.value ?? position;
+    final from = target.value ?? _playback.place;
     final chapters = _player.chapters.value;
     return chapters.length > 1 &&
         (direction > 0 ? chapters.last.start > from : from - chapters.first.start > restartLimit);
