@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -9,10 +8,13 @@ import '../dev/timing.dart';
 import '../scope.dart';
 import '../theme.dart';
 
+/// What stands in for a server that is not there answers with this or more.
+const _badGateway = 502;
+
 /// Whether a picture may come later. Anything else would only fail in the same way again.
 bool isOutage(Object error) => switch (error) {
-  NetworkImageLoadException(:final statusCode) => statusCode >= HttpStatus.badGateway,
-  _ => error is IOException || error is ServerUnreachable,
+  NetworkImageLoadException(:final statusCode) => statusCode >= _badGateway,
+  _ => error is ServerUnreachable,
 };
 
 /// A picture from the server, or [fallback] while there is none. One that failed because the server could not be

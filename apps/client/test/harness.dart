@@ -1139,7 +1139,7 @@ class PictureServer implements HttpClient {
   Future<HttpClientRequest> getUrl(Uri url) async {
     requests.add(url);
     if (isDown) {
-      throw const SocketException('');
+      throw const ServerUnreachable('Nobody is there');
     }
 
     if (isSilent || url.host == silentHost) {
