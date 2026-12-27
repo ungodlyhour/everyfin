@@ -40,32 +40,30 @@ void main() {
     });
   }
 
-  test(
-    'a player with one say about sound gets no file for another, and a channel only with sound that MPEG may have',
-    () {
-      const sut = PlaybackCapabilities(
-        containers: ['mkv'],
-        video: [VideoSupport(codec: 'h264')],
-        audioCodecs: ['aac', 'eac3', 'flac'],
-        segmentFormat: SegmentFormat.fmp4,
-        segmentVideoCodecs: ['h264'],
-        segmentAudioCodecs: ['aac', 'eac3', 'flac'],
-        channelAudioCodecs: ['aac'],
-        picksSound: false,
-      );
+  test('a player with one say about sound gets no file for another, and a channel as it wants to have it', () {
+    const sut = PlaybackCapabilities(
+      containers: ['mkv'],
+      video: [VideoSupport(codec: 'h264')],
+      audioCodecs: ['aac', 'eac3', 'flac'],
+      segmentFormat: SegmentFormat.fmp4,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac', 'eac3', 'flac'],
+      channelAudioCodecs: ['aac'],
+      channelPieceSeconds: 2,
+      picksSound: false,
+    );
 
-      final film = mapDeviceProfile(sut, maxBitrate: 8000000);
-      final channel = mapDeviceProfile(sut, maxBitrate: 8000000, isLive: true);
+    final film = mapDeviceProfile(sut, maxBitrate: 8000000);
+    final channel = mapDeviceProfile(sut, maxBitrate: 8000000, isLive: true);
 
-      final rule = film.codecProfiles.singleWhere((rule) => rule.type == CodecType.videoAudio);
-      final about = {
-        for (final condition in rule.conditions) condition.property: (condition.condition, condition.value),
-      };
-      expect(about[ProfileConditionValue.isSecondaryAudio], (ProfileConditionType.equals, 'false'));
-      expect(film.transcodingProfiles.first.audioCodec, 'aac,eac3,flac');
-      expect(channel.transcodingProfiles.first.audioCodec, 'aac');
-    },
-  );
+    final rule = film.codecProfiles.singleWhere((rule) => rule.type == CodecType.videoAudio);
+    final about = {for (final condition in rule.conditions) condition.property: (condition.condition, condition.value)};
+    expect(about[ProfileConditionValue.isSecondaryAudio], (ProfileConditionType.equals, 'false'));
+    expect(film.transcodingProfiles.first.audioCodec, 'aac,eac3,flac');
+    expect(channel.transcodingProfiles.first.audioCodec, 'aac');
+    expect(film.transcodingProfiles.first.segmentLength, isNull);
+    expect(channel.transcodingProfiles.first.segmentLength, 2);
+  });
 
   test('a file is only played with a sound that the player finds in that kind of file', () {
     const sut = PlaybackCapabilities(

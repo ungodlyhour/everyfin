@@ -293,6 +293,7 @@ DeviceProfile mapDeviceProfile(
         breakOnNonKeyFrames: false,
         // A broadcast comes in no faster than it is watched, so waiting for three pieces takes nine seconds.
         minSegments: isLive ? 1 : null,
+        segmentLength: isLive ? capabilities.channelPieceSeconds : null,
         conditions: [if (maxWidth != null) atMost(ProfileConditionValue.width, maxWidth)],
       ),
       TranscodingProfile.of(

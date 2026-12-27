@@ -112,6 +112,7 @@ class PlaybackCapabilities {
     required this.segmentAudioCodecs,
     this.fmp4VideoCodecs = const [],
     this.channelAudioCodecs,
+    this.channelPieceSeconds,
     this.surroundCodec,
     this.passedOn = const {},
     this.codecsIn = const {},
@@ -161,6 +162,10 @@ class PlaybackCapabilities {
 
   /// What sound may come in the pieces of a channel, which are MPEG. Null for the same as in all others.
   final List<String>? channelAudioCodecs;
+
+  /// How long the pieces of a channel should be, where the server's own three seconds are too long to wait for. It cuts where
+  /// a whole picture is, so they can be longer. Shorter ones make the list longer, which is fetched anew all the time.
+  final int? channelPieceSeconds;
 
   /// What sound with more than two channels is converted to instead. From other codecs, soundbars and receivers often
   /// get no more than two of them.
