@@ -1099,6 +1099,8 @@ class Playback {
     _ahead = isPrecise ? (from: position.value, to: landing, left: _canRepeat ? mostRepeats : 0) : null;
     _watchedFrom = null;
     _forgetReturn();
+    // Whoever hears of the new place is not to take what the player has for what it has there.
+    _seeks++;
     position.value = landing;
     _moved = Duration.zero;
     _showSubtitle();

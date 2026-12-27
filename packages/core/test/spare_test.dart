@@ -47,6 +47,30 @@ void main() {
       expect(ctx.sut.canSpare, isFalse);
     });
 
+    test('not after a jump until it is known how much waits there', () async {
+      final ctx = TestContext(bitrate: 20000000, capabilities: _capabilities);
+      await ctx.sut.start(ctx.item);
+      ctx.player.current.arrival = Arrival(received: 1000, buffered: _second * 20);
+      await ctx.advance(_second * 8);
+      await ctx.advance(_second);
+      final said = <bool>[];
+      ctx.sut.position.listen((_) => said.add(ctx.sut.canSpare));
+      expect(ctx.sut.canSpare, isTrue);
+
+      final jump = ctx.sut.seekTo(_second * 600);
+      expect(said, [false]);
+      await jump;
+      expect(ctx.sut.canSpare, isFalse);
+
+      ctx.player.current.arrival = Arrival(received: 1000, buffered: _second * 2);
+      await ctx.advance(_second);
+      expect(ctx.sut.canSpare, isFalse);
+
+      ctx.player.current.arrival = Arrival(received: 1000, buffered: _second * 20);
+      await ctx.advance(_second);
+      expect(ctx.sut.canSpare, isTrue);
+    });
+
     test('not when nothing plays', () => expect(TestContext().sut.canSpare, isFalse));
   });
 }

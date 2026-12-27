@@ -88,7 +88,7 @@ class _TimelineState extends State<Timeline> {
   @override
   void initState() {
     super.initState();
-    _stop = _playback.position.listen((_) => _prepare());
+    _stop = _playback.liveStats.samples.listen((_) => _prepare());
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
   }
 

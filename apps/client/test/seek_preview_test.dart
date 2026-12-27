@@ -252,6 +252,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('the sheet of another place waits until the video has enough there, also in a pause', (tester) async {
+      final ctx = await watch(tester, buffered: 20);
+      await ctx.press([LogicalKeyboardKey.mediaPause]);
+      await ctx.settle(const Duration(seconds: 2));
+      expect(sheets(), ['2.jpg']);
+      final player = ctx.platform.player.sessions.last
+        ..arrival = const Arrival(received: 1000000, buffered: Duration.zero);
+
+      unawaited(ctx.session.player.seekTo(const Duration(minutes: 9)));
+      await ctx.settle(const Duration(seconds: 3));
+      expect(sheets(), ['2.jpg']);
+
+      player.arrival = const Arrival(received: 1000000, buffered: Duration(seconds: 20));
+      await ctx.settle(const Duration(seconds: 2));
+      expect(sheets(), ['2.jpg', '4.jpg']);
+      await ctx.finish();
+    });
+
     testWidgets('no more than that sheet is fetched, however long the controls stay', (tester) async {
       final ctx = await watch(tester, buffered: 20);
 

@@ -122,6 +122,9 @@ class LiveStats {
   final samples = Observable<List<LiveSample>>(const []);
 
   String? _videoId;
+
+  /// What the last of [samples] is about.
+  LiveView? _lookedAt;
   bool _isMeasuring = false;
   bool _isWeighing = false;
   ({LiveView view, int bytes, Duration? busy, DateTime at})? _received;
@@ -153,10 +156,16 @@ class LiveStats {
     }
   }
 
-  /// Whether the player has [plenty] to show, or nearly as much as it has room for.
+  /// Whether the player has [plenty] to show, or nearly as much as it has room for. What it had before a jump is of no use
+  /// after it, so nobody knows that until the next look.
   bool get hasPlenty {
+    final view = _find();
+    if (view.jumps == null || view != _lookedAt) {
+      return false;
+    }
+
     final least = samples.value.lastOrNull?.least;
-    final (room, bitrate) = (_room, _find().finished?.bitrate);
+    final (room, bitrate) = (_room, view.finished?.bitrate);
     final most = room == null || bitrate == null ? plenty : room.holds(bitrate) * nearlyFull;
     return least != null && least >= (most < plenty ? most : plenty);
   }
@@ -253,6 +262,7 @@ class LiveStats {
       buffered: buffered,
       least: least,
     );
+    _lookedAt = view;
     samples.value = [...before, sample];
   }
 
