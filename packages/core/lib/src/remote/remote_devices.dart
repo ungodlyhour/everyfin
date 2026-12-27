@@ -269,20 +269,27 @@ class RemoteDevices {
     }
 
     _drop(isChosen: true);
-    return _playOn(_control(_linkTo(device), device, _onProblem), choice, findInstead: () => instead);
+    // They were asked just now about whatever begins with this.
+    var hasRoom = true;
+    final remote = _control(
+      _linkTo(device),
+      device,
+      _onProblem,
+      mayReplace: (session) async => hasRoom || session.userId == _userId || await _askInstead(session),
+    );
+    return _playOn(remote, choice, findInstead: () => instead).whenComplete(() => hasRoom = false);
   }
 
   /// Whether anything that would begin there may end what is on.
-  Future<bool> _mayBegin(SessionInfoDto device, Instead? instead) async {
-    final SessionInfoDto(:deviceName, :client, :nowPlayingItem, :userId, :userName) = device;
-    if (nowPlayingItem == null || instead == null && _player.isIdle) {
-      return true;
-    }
+  Future<bool> _mayBegin(SessionInfoDto device, Instead? instead) async =>
+      device.nowPlayingItem == null || instead == null && _player.isIdle || await _askInstead(device);
 
+  Future<bool> _askInstead(SessionInfoDto session) async {
+    final SessionInfoDto(:deviceName, :client, :nowPlayingItem, :userId, :userName) = session;
     final question = InsteadQuestion(
       deviceName ?? '',
       app: client,
-      title: nowPlayingItem.name,
+      title: nowPlayingItem?.name,
       person: userId == _userId ? null : userName,
     );
     return await _asker?.call(question) ?? true;
@@ -405,8 +412,9 @@ class RemoteDevices {
   RemotePlayer _control(
     RemoteLink link,
     SessionInfoDto session,
-    void Function(RemotePlayer remote, RemotePlayerProblem problem) onProblem,
-  ) {
+    void Function(RemotePlayer remote, RemotePlayerProblem problem) onProblem, {
+    Future<bool> Function(SessionInfoDto session)? mayReplace,
+  }) {
     late final RemotePlayer remote;
     return remote = RemotePlayer(
       link: link,
@@ -417,6 +425,7 @@ class RemoteDevices {
       onStarted: () => remote == current.value ? _started.add(null) : null,
       onProblem: (problem) => onProblem(remote, problem),
       isPocketed: () => isPocketed.value,
+      mayReplace: mayReplace,
     );
   }
 

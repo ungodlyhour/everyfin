@@ -44,6 +44,8 @@ class _Wish {
 /// The server takes about a second to say what came of a request. Until then this shows what was asked for,
 /// so that a button does not seem to do nothing.
 class RemotePlayer implements PlaybackDirector {
+  /// [mayReplace] says whether something from here may begin in place of what the device has on. It is null where the
+  /// [link] sees to that.
   RemotePlayer({
     required RemoteLink link,
     required Library library,
@@ -53,12 +55,14 @@ class RemotePlayer implements PlaybackDirector {
     required void Function() onStarted,
     required void Function(RemotePlayerProblem problem) onProblem,
     bool Function()? isPocketed,
+    Future<bool> Function(SessionInfoDto session)? mayReplace,
   }) : session = Observable(session),
        _link = link,
        _library = library,
        _steady = steady,
        _logger = logger,
        _isPocketed = isPocketed,
+       _mayReplace = mayReplace,
        _onStarted = onStarted,
        _onProblem = onProblem {
     receive(session);
@@ -88,6 +92,8 @@ class RemotePlayer implements PlaybackDirector {
 
   /// See `RemoteDevices.isPocketed`. Null where nobody carries this around.
   final bool Function()? _isPocketed;
+  final Future<bool> Function(SessionInfoDto session)? _mayReplace;
+  Future<bool>? _asking;
   final void Function() _onStarted;
   final void Function(RemotePlayerProblem problem) _onProblem;
 
@@ -99,6 +105,9 @@ class RemotePlayer implements PlaybackDirector {
 
   /// What was sent from here, for a server that names no queue. See [RemoteQueue.isWhole].
   List<BaseItemDto> _sent = const [];
+
+  /// Whether what is on was sent from here, or has followed that without a break, as the next episode does by itself.
+  bool _isFromHere = false;
   final _known = <String?, BaseItemDto>{};
   final _asked = <String>{};
 
@@ -240,6 +249,7 @@ class RemotePlayer implements PlaybackDirector {
 
   /// Nobody watches this any more.
   void close() {
+    _requests++;
     _link.close();
     _gap?.cancel();
     _silence?.cancel();
@@ -249,10 +259,13 @@ class RemotePlayer implements PlaybackDirector {
     final now = _steady();
     _gap?.cancel();
     _gap = null;
+    final playing = _told.nowPlayingItem?.id;
+    final hasBegun = _start == null || playing == _start!.id;
+    _isFromHere = playing != null && (_isFromHere && hasBegun || _sent.any((item) => item.id == playing));
     _start = null;
     _lastPlace = this.place;
     final play = _told.playState?.json ?? const <String, Object?>{};
-    if (_told.nowPlayingItem?.id != item?.id) {
+    if (playing != item?.id) {
       _wishes.clear();
       _seekUntil = null;
     }
@@ -294,7 +307,8 @@ class RemotePlayer implements PlaybackDirector {
     _awaitWord(remoteSilenceLimit);
   }
 
-  /// Returns whether the server passed it on, which is not to say that the device can play it.
+  /// Returns whether the server passed it on, which is not to say that the device can play it. It does not when the person
+  /// wants what is on there to stay.
   @override
   Future<bool> play(
     List<BaseItemDto> items, {
@@ -314,11 +328,31 @@ class RemotePlayer implements PlaybackDirector {
           )
         : takeAround(items, start, limit: remoteQueueLimit);
     final request = ++_requests;
+    final hasRoom = item == null || _isFromHere || await _makeRoom();
+    if (!hasRoom || request != _requests) {
+      return false;
+    }
+
+    return _send(part, index, from: from, tracks: tracks);
+  }
+
+  /// Whoever chooses one title after the other is asked once.
+  Future<bool> _makeRoom() async =>
+      await (_asking ??= _mayReplace?.call(session.value).whenComplete(() => _asking = null)) ?? true;
+
+  Future<bool> _send(
+    List<BaseItemDto> part,
+    int index, {
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+  }) async {
+    final request = _requests;
     _learn(part);
     final isTaken =
         await _ask(() => _link.play(part, start: index, from: from, tracks: tracks)) && request == _requests;
     if (isTaken) {
       _sent = part;
+      _isFromHere = true;
       _showStart(part[index], from);
       _onStarted();
     }
@@ -352,7 +386,11 @@ class RemotePlayer implements PlaybackDirector {
   }
 
   /// Sending everything once more is the only way to get to another place in the queue.
-  Future<void> jumpTo(int index) => play(queue.value.items, start: index);
+  Future<void> jumpTo(int index) {
+    final (part, start) = takeAround(queue.value.items, index, limit: remoteQueueLimit);
+    _requests++;
+    return _send(part, start);
+  }
 
   @override
   Future<void> unpause() => _control(PlaystateCommand.unpause, expect: {'IsPaused': false});

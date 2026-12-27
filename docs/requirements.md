@@ -1228,7 +1228,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Can be chosen from the menu of the person, from the menu of a title, and while something plays. Where there is a button for casting (CST-12), that has the place of the first and the last. Then everything someone plays goes to that device, until they choose this one again.
 - What plays here moves there with its queue, at the same place and with the same tracks. The menu of the song or book that plays does the same. "Continue here" brings it back.
-- When something plays there already and what plays here would take its place, a phone, a tablet and a computer ask first and say what is on and who watches it. A TV takes over without a question.
+- When something plays there already and what plays here would take its place, a phone, a tablet and a computer ask first and say what is on and who watches it. They ask the same for whatever is played there later, when somebody else watches something there that was not sent from here. A TV takes over without a question.
 - While a device is chosen there is a button at the top of the first screen, which leads to its controls. On phones, tablets with a touchscreen and small windows it stands at the lower edge instead, and the controls have the form of a remote (PHN-28).
 - The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.

@@ -323,6 +323,199 @@ void main() {
     });
   });
 
+  group('what somebody else watches in an app', () {
+    Map<String, Object?> watching(String? id, {String userId = 'u2', List<Object> queue = const []}) => {
+      ..._device(userId: userId, item: id == null ? null : _item(id), queue: queue),
+      'UserName': 'Mum',
+    };
+
+    /// All that was asked, each answered with a yes unless [answer] says something else.
+    List<InsteadQuestion> listen(_Context ctx, {Future<bool> Function()? answer}) {
+      final questions = <InsteadQuestion>[];
+      ctx.sut.asker = (question) async {
+        questions.add(question as InsteadQuestion);
+        return await answer?.call() ?? true;
+      };
+      return questions;
+    }
+
+    Future<void> play(_Context ctx, String id) async {
+      unawaited(ctx.player.play(BaseItemDto(_item(id))));
+      await ctx.time.settle();
+    }
+
+    Future<void> playHere(_Context ctx) async {
+      await ctx.player.play(BaseItemDto(ctx.server.answers['GET /Items/e1']! as Map<String, Object?>));
+      await ctx.time.settle();
+    }
+
+    Iterable<Object?> sent(_Context ctx) =>
+        ctx.server.to('/Sessions/s1/Playing').map((request) => request.uri.queryParameters['itemIds']);
+
+    _check('ends only after a question, and a no is no news', (ctx) async {
+      var isWanted = false;
+      final questions = listen(ctx, answer: () async => isWanted);
+      await ctx.choose(watching('b'));
+      expect(questions, isEmpty);
+
+      await play(ctx, 'a');
+      expect(sent(ctx), isEmpty);
+      final InsteadQuestion(:name, :app, :title, :person) = questions.single;
+      expect((name, app, title, person), ('Bedroom', 'Jellyfin Web', 'Film b', 'Mum'));
+      expect((ctx.remote.item!.id, ctx.starts), ('b', 0));
+      expect(ctx.notices, isEmpty);
+
+      isWanted = true;
+      await play(ctx, 'a');
+      expect(sent(ctx), ['a']);
+      expect((ctx.remote.item!.id, questions.length), ('a', 2));
+    });
+
+    _check('is a question also when it begins after the app was chosen', (ctx) async {
+      final questions = listen(ctx, answer: () async => false);
+      await ctx.choose(watching(null));
+      ctx.know([watching('b')]);
+      await ctx.time.pass(remoteLookInterval);
+
+      await play(ctx, 'a');
+
+      expect(questions, hasLength(1));
+      expect(sent(ctx), isEmpty);
+    });
+
+    _check('is asked about once when what plays here moves there', (ctx) async {
+      final questions = listen(ctx);
+      await playHere(ctx);
+
+      await ctx.choose(watching('b'));
+
+      expect(questions, hasLength(1));
+      expect(sent(ctx), hasLength(1));
+      expect(ctx.remote.item!.id, 'e1');
+    });
+
+    _check('is asked about anew when what was to move there was over by then', (ctx) async {
+      final answer = Completer<bool>();
+      final questions = listen(ctx, answer: () => answer.future);
+      await playHere(ctx);
+      unawaited(ctx.sut.choose(SessionInfoDto(watching('b'))));
+      await ctx.time.settle();
+      await ctx.player.stop();
+      answer.complete(true);
+      await ctx.time.settle();
+      expect(ctx.remote.item!.id, 'b');
+
+      await play(ctx, 'a');
+
+      expect(questions, hasLength(2));
+    });
+
+    _check('is asked about once for two films, of which the last is meant', (ctx) async {
+      final answer = Completer<bool>();
+      final questions = listen(ctx, answer: () => answer.future);
+      await ctx.choose(watching('b'));
+      await play(ctx, 'a');
+      await play(ctx, 'c');
+
+      answer.complete(true);
+      await ctx.time.settle();
+
+      expect(questions, hasLength(1));
+      expect(sent(ctx), ['c']);
+    });
+
+    _check('goes on when the app is let go of before the answer', (ctx) async {
+      final answer = Completer<bool>();
+      listen(ctx, answer: () => answer.future);
+      await ctx.choose(watching('b'));
+      await play(ctx, 'a');
+
+      ctx.sut.release();
+      answer.complete(true);
+      await ctx.time.settle();
+
+      expect(sent(ctx), isEmpty);
+    });
+
+    _check('is no question where this person watches', (ctx) async {
+      final questions = listen(ctx);
+      await ctx.choose(watching('b', userId: 'u1'));
+
+      await play(ctx, 'a');
+
+      expect(questions, isEmpty);
+      expect(sent(ctx), ['a']);
+    });
+
+    _check('is no question where they go to another title of the same queue', (ctx) async {
+      final questions = listen(ctx);
+      await ctx.choose(
+        watching(
+          'a',
+          queue: const [
+            {'Id': 'a', 'PlaylistItemId': '0'},
+            {'Id': 'b', 'PlaylistItemId': '1'},
+          ],
+        ),
+      );
+
+      unawaited(ctx.remote.jumpTo(1));
+      await ctx.time.settle();
+
+      expect(questions, isEmpty);
+      expect(ctx.sentItems!['startIndex'], ['1']);
+    });
+
+    group('after something from here', () {
+      Future<List<InsteadQuestion>> begin(_Context ctx) async {
+        final questions = listen(ctx);
+        await ctx.choose(watching(null));
+        await play(ctx, 'a');
+        ctx.know([watching('a')]);
+        await ctx.time.pass(remoteStartLimit + _second);
+        expect(ctx.remote.item!.id, 'a');
+        return questions;
+      }
+
+      _check('is no question for that, nor for what follows it by itself', (ctx) async {
+        final questions = await begin(ctx);
+        await play(ctx, 'c');
+        ctx.know([watching('c')]);
+        await ctx.time.pass(remoteStartLimit + _second);
+        ctx.know([watching('d')]);
+        await ctx.time.pass(remoteLookInterval);
+        await play(ctx, 'a');
+
+        expect(questions, isEmpty);
+        expect(sent(ctx), ['a', 'c', 'a']);
+      });
+
+      _check('is one again once that is over', (ctx) async {
+        final questions = await begin(ctx);
+        ctx.know([watching(null)]);
+        await ctx.time.pass(remoteLookInterval + remoteGapLimit);
+        ctx.know([watching('b')]);
+        await ctx.time.pass(remoteLookInterval);
+        await play(ctx, 'c');
+
+        expect(questions.single.title, 'Film b');
+      });
+    });
+
+    _check('is a question again when what was sent did not begin', (ctx) async {
+      final questions = listen(ctx);
+      ctx.know([watching('b')]);
+      await ctx.choose(watching('b'));
+      await play(ctx, 'a');
+      await ctx.time.pass(remoteStartLimit + remoteLookInterval);
+      expect(ctx.remote.item!.id, 'b');
+
+      await play(ctx, 'a');
+
+      expect(questions, hasLength(2));
+    });
+  });
+
   group('following the device', () {
     _check('subscribes again on every new line, and stops at the end', (ctx) async {
       await ctx.choose();
