@@ -2419,7 +2419,7 @@ What someone has taken along to where the server cannot be reached.
 - Everybody can open the page, as with Jellyfin's own. Whoever wants to see more than that signs in.
 - The second visit fetches only the first page anew. After an update everybody gets the new version the next time they open it, without emptying anything.
 - The page loads nothing from anywhere but the server, and no other site can show it inside its own.
-- Nothing but the web app can be fetched there: nothing else of the plugin or the server.
+- Whoever is not signed in can fetch nothing but the web app there: nothing else of the plugin or the server.
 - A server starts as quickly as without it, and needs no more memory worth naming.
 
 **Check:** `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Open the page in a browser with its tools for developers open, and load it a second time: only the first page and what has no checksum in its name is asked for, and answered with 304. Everything comes from the server.
@@ -2428,10 +2428,20 @@ What someone has taken along to where the server cannot be reached.
 
 - An administrator adds one address to Jellyfin's repositories, installs Everyfin from the list and restarts the server. It is the same with Jellyfin 10.11 and 12.4.
 - Jellyfin finds and installs newer versions by itself. They count from the next restart on, and nothing of the older one stays.
-- The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it and says which version it is. There is nothing to set.
-- Once it is taken off, the page is gone at once, also when Jellyfin cannot delete its files yet, and after a restart so is everything of it on the disk.
+- The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it, says which version it is, and has the settings of each feature. Without a feature there is nothing to set.
+- Once it is taken off, the page is gone at once, also when Jellyfin cannot delete its files yet, and after a restart so is everything of it on the disk. What it had kept is deleted at once.
 
 **Check:** `tool/test_plugin_in_jellyfin.py` does all of it with new servers. Then once by hand after [plugin/README.md](../plugin/README.md), with the release: every name in there is on the screen.
+
+### SRV-3: the features of the plugin
+
+- An app asks the plugin what it can do for whoever is signed in. Somebody who is not signed in hears nothing. An app on a server without the plugin is as it always was.
+- When something in the plugin fails, or a Jellyfin lacks a part that a feature needs, that feature is off. The page says so in place of its settings, and the log says why. The server, the web app and the other features go on.
+- Settings count as soon as they are saved, and are there after a restart, after an update of the plugin, and in a backup that Jellyfin makes. Only the server can read their file. A setting that makes no sense is not saved, and the page says what is wrong.
+- What the plugin has noted about somebody is gone within a day of their account.
+- "Delete everything" on the page asks first. Then all settings and notes of the plugin are gone, and it keeps nothing more until Jellyfin starts again.
+
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which builds features into the plugin that miss a part of Jellyfin, and uses the page in a browser. What an app hears is in [plugin.md](plugin.md).
 
 ## New versions
 

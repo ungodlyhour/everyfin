@@ -203,7 +203,7 @@ apps/client/            the app: screens, components, one platform folder each
 packages/jellyfin_api/  generated from the server's API description
 packages/core/          all rules and state, pure Dart, no Flutter
 packages/cast/          the line to Chromecasts, pure Dart, knows nothing of Jellyfin
-plugin/                 hands out the web app from a Jellyfin server, in C#
+plugin/                 hands out the web app from a Jellyfin server and does what only a server can, in C#
 conformance/            behaviour cases as JSON, shared with non-Flutter clients
 tool/                   pinned toolchain, containers, test server, device scripts
 ```
@@ -1356,13 +1356,13 @@ Dispatcharr collects about 1 MB before it lets the first viewer in. With a New C
 
 ### The plugin that hands out the web app
 
-`plugin/` is a plugin for Jellyfin, in C#. It hands out the folder that `tool/build_web.sh` makes at `<server>/everyfin/`, and does nothing else. So the app has the address of the server: no browser stops it from asking, nobody types an address, and a proxy needs no change.
+`plugin/` is a plugin for Jellyfin, in C#. It hands out the folder that `tool/build_web.sh` makes at `<server>/everyfin/`. So the app has the address of the server: no browser stops it from asking, nobody types an address, and a proxy needs no change.
 
 - **One package for Jellyfin 10.11 and 12.4.** It is built against the parts of 10.11.0, for .NET 9, and .NET 10 in Jellyfin 12.4 runs that as well. Jellyfin offers a package to every server that is as new as its `targetAbi` or newer, so a second one would only be the same again. When a later Jellyfin needs another one, the catalogue names both, each with its own `targetAbi`. `tool/test_plugin_in_jellyfin.py` finds that out.
-- **It uses as little of Jellyfin as it can**: the class that every plugin has, and the page in the menu. The rest is ASP.NET. What it does not use cannot break it.
+- **What hands out the web app uses as little of Jellyfin as it can**: the class that every plugin has, and the page in the menu. The rest is ASP.NET. What it does not use cannot break it.
 - **The names of the files say how long a browser keeps them.** A file or folder with a checksum in its name (eight or more of the digits 0 to 9 and a to f, between dots, dashes or slashes) never changes, so it is kept for ever. Everything else is asked for each time and answered with a 304 while it is the same. That is told from its content, because all files in a package have one date.
 - **Nothing is packed while somebody waits.** `main.js.br` and `main.js.gz` beside `main.js` go out as they are, to browsers that can unpack them. Browsers take brotli only over https, so at home it is gzip. What lies there without either is packed by Jellyfin, as it does with its own page.
-- **Nothing is read or kept before somebody asks.** There is no list of the files, no service and no setting.
+- **Nothing of the web app is read or kept before somebody asks.** There is no list of the files.
 - **The page may load only what comes from the server** (`Content-Security-Policy`). Scripts have to be files: one that is written into the page does not run, while styles do. Pictures, videos and workers that the page makes itself are let in, as hls.js needs them, and so is WebAssembly. No other site can put the page into a frame.
 - **The page does not know its folder**, because only the browser knows what a proxy puts before it. So `/everyfin` leads to `everyfin/` without naming the server, and the web app has to name its own files without a slash at the beginning.
 - **Jellyfin goes on asking a plugin that was taken off until it starts again**, and leaves its files there until then when it cannot delete them. So the plugin hands out nothing more from the moment Jellyfin tells it that it goes. For whoever deletes its folder by hand, it looks each time whether that is there. When Jellyfin could delete some of the files and the program is among them, it forgets the others: they stay there, and nothing uses them.
@@ -1370,7 +1370,21 @@ Dispatcharr collects about 1 MB before it lets the first viewer in. With a New C
 - **The catalogue names one version**, that of its release. `releases/latest/download/manifest.json` always leads to the newest one, which is all that Jellyfin needs for an update.
 - **The licence of the package is the GPL**, version 3, because Jellyfin's parts are under it. The source stays under the MPL, which allows that in so many words (3.3).
 
-What it costs a server, measured on a busy PC with the web app of the study in it, over eight starts with it and eight without by turns: no more time to start (3.0 s of one processor both ways with 12.4, 5.7 s with it and 6.1 s without with 10.11), and 0 to 4 MB of about 95. The first page is there after 1 ms, 1.6 MB of WebAssembly after 6 to 7 ms. Chromium 156, Firefox 128 and 157, and WebKit 27.2 on Linux drew the app under this policy, and none of them reported anything as kept away.
+#### Its features
+
+Everything else that the plugin does is a feature in a folder of its own. How one is added, what it may not do and what apps ask is in [plugin.md](plugin.md). Why it is built like that:
+
+- **Jellyfin gets one service and one filter, which need nothing.** A service that cannot be made ends the server, and a filter that cannot be made answers every request to it with 500. So features are no services. The plugin makes them itself in the background, and what one throws ends there.
+- **A feature that does not fit is found before somebody needs it.** The packages of Jellyfin are no proof: `IUserManager.Users` is in 10.11.0 and gone in 10.11.11. So every method of a feature is compiled when the server starts, and what is missing shows then.
+- **The addresses are no controllers.** One that names a missing type in a method ends the server at its start. One controller of ours takes all of them and hands them on, with what ASP.NET has for `MapGet`.
+- **One thing no guard can catch:** Jellyfin loads all types of a plugin at once, and turns the plugin off when one does not load. A field with an enum of Jellyfin's is enough, and the compiler makes such fields by itself for `await`. A test looks for them in the plugin.
+- **One class keeps everything**, in two places that Jellyfin has for it: its folder for settings, from which its backup takes every `*.json`, and its folder for data. A file is written beside the old one and then takes its place. Only the server can read either, and Jellyfin brings the settings back from a backup with the same rights.
+- **Settings that cannot be read turn off who needs them.** To begin with new ones would take a child's limits away without a word.
+- **The page is one file**, because Jellyfin asks for one. The build puts the parts of the features into it.
+
+What the web app costs a server, measured on a busy PC with the web app of the study in it, over eight starts with it and eight without by turns: no more time to start (3.0 s of one processor both ways with 12.4, 5.7 s with it and 6.1 s without with 10.11), and 0 to 4 MB of about 95. The first page is there after 1 ms, 1.6 MB of WebAssembly after 6 to 7 ms. Chromium 156, Firefox 128 and 157, and WebKit 27.2 on Linux drew the app under this policy, and none of them reported anything as kept away.
+
+The frame of the features costs nothing that could be told from chance, over five starts each by turns on 10.11.0, 10.11.11 and 12.4: 0.2 s of a processor less to 0.2 s more, and 2 MB less to 3 MB more. With one feature it was 0.4 s less to 0.7 s more, where two starts without any plugin differ by up to 1.8 s. `about` takes 0.2 to 5.4 ms longer than Jellyfin's own `/System/Info/Public`, which took 0.4 to 7 ms on that PC.
 
 ## Feature plan
 

@@ -1,0 +1,148 @@
+# The plugin for Jellyfin, for apps and for whoever works on it
+
+What it does for the people who use it, and how to install it, is in [plugin/README.md](../plugin/README.md). Everything here has an example in [plugin/examples](../plugin/examples) that the tests of the plugin and of the app read, so both sides mean the same.
+
+## What an app asks first
+
+`GET /everyfin/api/about`, signed in as with every question to Jellyfin:
+
+```json
+{"plugin": "0.5.0", "features": {"echo": {"v": [1], "on": true, "word": "Hello"}}}
+```
+
+- `features` has every feature that this plugin knows. Today there is none, and it is `{}` ([example](../plugin/examples/about/without-features.json)). `echo` is one of the tests ([example](../plugin/examples/about/with-a-feature.json)).
+- `v` are the versions that it answers. An app that knows none of them does without the feature.
+- `on` says whether it is there for the person who asks. It is `false` for whom it is not meant, when an administrator has turned it off, and when it does not work with this Jellyfin.
+- Whatever else a feature says is described with that feature.
+
+An app asks after its first page, and again when its line to the server was cut, because a plugin comes and goes only with a restart. **404 means that there is no plugin**, or the one from before it had any features. An app works without it as it always has.
+
+## Addresses
+
+`/everyfin/api/<feature>/<version>/…`, such as `/everyfin/api/echo/1/word`.
+
+- **A new field is no new version.** Both sides leave out what they do not know, and never fail because of it.
+- **What changes its meaning is a new version.** `v` then says `[1, 2]`, and version 1 stays for two years.
+- `about` and `settings` are no features. `/everyfin/api/settings` belongs to the page in the dashboard, which always comes with the plugin that it is from. No app asks it for anything.
+
+## Answers
+
+They are JSON, with names that begin small, and nothing on the way keeps them. What is empty is there as `null`.
+
+| Status | Means |
+| --- | --- |
+| 200 | It worked. How something stands is always a 200 with a word: `{"state": "waiting"}`, `unreachable`, `no_room` |
+| 400, 415 | The question makes no sense |
+| 401 | Nobody is signed in |
+| 403 | Not for this person. An API key is no person, and only gets what administrators get |
+| 404 | No such feature, version or address, or the feature is off. An app asks `about` again |
+| 409 | Not yet: a file was asked for that is still being made |
+| 424 | Something behind it failed: the other server that a feature needs, or the feature itself. Asking again later may help |
+
+**Nothing of the plugin is above 499.** The app takes a 502, 503 or 504 for a server that is away and keeps asking, and that is what a proxy says with them.
+
+Who asks is what Jellyfin says, each time. Whether they may see a title is asked of Jellyfin too, each time, and never worked out here.
+
+## The features
+
+Each has a line here and its addresses in a `README.md` in its own folder.
+
+<!-- subtitles -->
+
+<!-- downloads -->
+
+<!-- requests -->
+
+<!-- limits -->
+
+<!-- picks -->
+
+None is there yet.
+
+## Adding a feature
+
+It is a folder of its own in `plugin/Everyfin/`, and nothing anywhere names it: the plugin finds it by its attribute, and the build finds its part of the page. [The one of the tests](../plugin/Everyfin.Tests/Features/Echo) shows everything that one can do. It lies outside of the plugin altogether, and `tool/test_plugin_in_jellyfin.py` puts it into one version of it.
+
+| File | What it is |
+| --- | --- |
+| `plugin/Everyfin/<Name>/<Name>Feature.cs` | The feature, in the namespace of its folder, with whatever else it needs beside it |
+| `plugin/Everyfin/<Name>/page.html` | Its part of the page, if it has something to set |
+| `plugin/Everyfin/<Name>/README.md` | Its addresses and answers |
+| `plugin/examples/<name>/*.json` | An example of each answer |
+| `plugin/Everyfin.Tests/<Name>/` | Its tests |
+| `tool/plugin_tests/<name>.py` | What it does in real servers: a function `check(jellyfin)`, as in [echo.py](../tool/plugin_tests/echo.py) |
+| This file | One line, in place of the comment with its name above |
+
+```csharp
+namespace Jellyfin.Plugin.Everyfin.Subtitles;
+
+[Feature("subtitles", 1)]
+public sealed class SubtitlesFeature(Kept kept, ILibraryManager library) : Feature
+{
+    public override void Map(Addresses addresses) => addresses.Get("1/titles/{title}", GetState);
+```
+
+The constructor gets what Jellyfin has, and the classes of the plugin. Each of those is made once and is the same one for all features, so what two of them need goes into `Frame/` and nowhere has to be registered.
+
+| In `Feature` | For |
+| --- | --- |
+| `Describe` | What `about` says to this person |
+| `Map` | Its addresses. The methods behind them are written as for `MapGet` of ASP.NET. With `Person` as a parameter they know who asks, and `Who.Administrators` keeps everybody else out |
+| `Run` | Work in the background, until it is told to stop |
+| `Look` | Every request to Jellyfin, before Jellyfin answers it. It can refuse one, and hear how one ended |
+| `GetSettings`, `SaveSettings`, `GetState` | Its part of the page |
+
+### What a feature keeps
+
+`Kept` is the only class that writes files, except for what is too large for it.
+
+- `SetSettings`: what somebody has set, all features in `config/everyfin.json`. Jellyfin's backup has it. Only the server can read the file, and the page never shows a key, only that there is one.
+- `SetNote`: what the feature notes by itself, in `data/everyfin/`. What is about a person is noted with that person. It is deleted within a day of their account.
+- `Cache`: a folder for what is large and can be made again. The feature makes it, and ends what writes there when it is told to stop.
+- People in the settings are not deleted by themselves. `People.GetIds()` says who is still there.
+- A time of day is kept with its time zone.
+
+### Its part of the page
+
+```html
+<div data-feature="echo" style="order: 1">
+  <h2>Echo</h2>
+  <input is="emby-input" type="text" name="word" label="Word">
+</div>
+```
+
+The page fills every field with the setting of its name and sends them all when somebody presses Save: a box to tick as `true` or `false`, a number as a number, everything else as text. Below them it shows the line from `GetState`, or what is wrong. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders.
+
+What needs more has a `<script>` that gives its part a `show(settings)` and a `read()`. `everyfinPage` is the page in there, and `everyfinPage.ask('GET', 'echo/1/word')` asks the plugin. Jellyfin replaces every dollar with braces in a page by a translation, so template strings do not work.
+
+### The rules
+
+A fault of the plugin must stay in the plugin, and a fault of a feature in the feature. What stands under "Otherwise" has happened in trials, on 10.11.0, 10.11.11 and 12.4.
+
+| Rule | Otherwise | Do it like this |
+| --- | --- | --- |
+| Nothing is given to Jellyfin: no service, no filter, no controller | A service or a controller that misses a part of Jellyfin **ends the server** at its start. A filter answers every request to it with 500 | `Run`, `Look` and `Map` |
+| No type is built on one of Jellyfin's, and none has a field with an enum or a struct of Jellyfin's | Jellyfin loads all types of a plugin at once. If one does not work, it turns off the whole plugin, with the web app | Keep the number, the name or a type of your own |
+| No `await` on something that brings a type of Jellyfin's, no `await` inside a loop through a list of those, and no lambda that remembers an enum of Jellyfin's | The compiler makes hidden types with just such fields | `await task.Then(found => found.Items.Count)`. Take out what is needed before the loop |
+| No `async void`, no bare thread or timer | What they throw **ends the server** | `Run`. A handler of an event of Jellyfin's is not `async`: it puts something into a queue |
+| `Look` is quick | It stands in every request to the server | Compare the path first |
+| What Jellyfin has renamed is looked up while running | `IUserManager.Users` is in 10.11.0, and gone in 10.11.11 | As `People` does it |
+
+`RulesTests` finds the first four, except for threads and timers. Whatever else a Jellyfin lacks is found when the feature is made: every method in its folder is compiled before the first is called, and if one does not fit, the feature is off and says so. That does not see into generic methods.
+
+### What stands around it
+
+Jellyfin gets one service from us (`Features`) and one filter (`RequestFilter`), which need nothing. `Features` makes each feature in the background, while the server starts, and puts a `GuardedFeature` around it:
+
+| What throws | Then |
+| --- | --- |
+| Compiling it, its constructor, `Map` | It is off, and the page says that it does not work with this Jellyfin |
+| `Run` | It is off until the next start, and the page says that it stopped |
+| `Look` | The request goes on as if nothing had looked |
+| An answer to an address | 424, and the next one is tried as usual |
+| `Describe` | `"on": false` |
+| `SaveSettings` | The page says that nothing was saved, and why |
+
+The log names the feature each time, but a fault that repeats itself only once, and at most 50 of a feature until the next start. When settings cannot be read, features that need them are off and the page names the file: nothing is overwritten and no limit is forgotten without a word.
+
+A feature is told to stop as soon as the server begins to end, and not when services are: that is up to half a minute later while somebody watches. It has five seconds.
