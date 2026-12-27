@@ -132,6 +132,24 @@ With 3,400 titles and one number key for each letter, the wanted one is among th
 
 On an emulator with Android 16 and a library of 20,000 films, before and after by turns, nine rounds: from a letter to titles for it 569 > 17 ms, the start 396 > 385 ms, and 3 to 4 MB more memory after the first letters. The first opening of the search took 15 > 21 ms in these rounds. In twenty more, on a busy PC, it took 34.0 > 33.6 ms, and 39.5 > 38.0 ms every time after it, so what it costs is a few milliseconds at most. It asks the server six questions more, for what is new. While somebody new scrolled the home page and all names came, 2 of 1,150 pictures were late at most, as without them.
 
+### Rows from last time
+
+The home screen used to wait for two rounds of questions: which libraries there are and who this is, and then what is in each row. It now opens with what was in the rows last time (`KeptRows`), and each row turns into the new one when its answer comes.
+
+- **A fourth question goes out with the first three**: which of these titles are there for this person (`/Items?ids=`). Only those are shown, and none without an answer. It leaves out what was deleted, and what is above an age limit or has a tag that is not allowed. It does not leave out what is in a library the person does not see, not even with `parentId`, which Jellyfin ignores beside `ids`. So the file also says what decided about the person then (`PolicyFacts.limit`), and with anything else in it now, nothing of last time shows. That leaves one gap: a title that was moved to a library the person never saw. It is seen until its row has its answer, once.
+- **Only what stays the same is kept**: what was begun, what comes next, what is new in each library, and rows of the person's own. Not what is on TV, suggestions, or genres, which show others each time. A row that is not kept waits, and those below it with it, as they always did. A hundred titles at most, because one question can be about no more.
+- **The file is written while nobody waits**: five seconds after the last row has changed, never while a video plays, one title between two frames, and only when something in it is new. Its first line has the IDs alone. So the question can go out before the rest is read, beside the thread that draws.
+- **Who presses goes by what they saw.** For 0.4 seconds after a row has changed, a press is asked about there first (`FrontScreen.noteChange`), and the row from before gets it when another title is in its place now. Where whole rows have moved, a mouse or a finger does nothing in that time.
+
+**What it wins**, on this PC against a library of 12,000 films and 7,680 episodes, before and after by turns, from the first question to the first row. After it, five rows come at once, where one or two came before:
+
+| | At home | Every answer 80 ms later | 200 ms later |
+| --- | --- | --- | --- |
+| Jellyfin 12.4 | 351 > 227 ms | 568 > 342 ms | 767 > 440 ms |
+| Jellyfin 10.11 | 473 > 103 ms | 626 > 159 ms | 853 > 271 ms |
+
+It costs the server one question more. On 10.11 the tabs came some 10 ms later for it, and the last of the new rows 16 to 57 ms. 98 titles make a file of 150 KB, which is read, unpacked and written in a millisecond each. A TV of 2021 was not measured.
+
 ### A mouse, and the keys of a computer
 
 A list is one stop for the remote, and moves a highlight of its own (`RemoteArea`). The mouse moves the same one, so there is never a second.
