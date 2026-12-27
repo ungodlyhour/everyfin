@@ -358,7 +358,7 @@ After a pause of a minute or more a video goes back by 3 to 10 seconds (`pauseSt
 
 | Player | What it keeps | What going back costs from the press on |
 | --- | --- | --- |
-| Media3 | 12 seconds, so that a whole piece fits, but never more than a quarter of its memory, which stays as large as it was. A device with 1 GB keeps all of that up to 7 Mbit/s, and one with 3 GB up to 17. Nothing where it comes to less than 4 seconds, from 22 and 52 Mbit/s on: there what lies ahead is worth more, and the smallest step would not fit | 0.05 to 0.16 s instead of 0.02 to 0.05, in an emulator, the same for a file, a repackaged and a converted film. With nothing kept 0.04 to 0.11 |
+| Media3 | 12 seconds, so that a whole piece fits, but never more than a quarter of its memory, which stays as large as it was. A device with 1 GB keeps all of that up to 7 Mbit/s, and one with 3 GB up to 17. Nothing where it comes to less than 4 seconds, from 22 and 52 Mbit/s on: there what lies ahead is worth more, and the smallest step would not fit | 0.05 to 0.17 s instead of 0.02 to 0.05, in an emulator, the same for a file, a repackaged and a converted film. With nothing kept 0.04 to 0.13 |
 | libmpv | 115 MiB, which is 12 seconds of 80 Mbit/s. It was 50 | 0 to 0.15 s more, on a PC, the same for all three |
 | AVPlayer | What it likes. It says how much that is | Not measured yet |
 | Browsers | What they like, and they say how much that is | Not measured yet |
