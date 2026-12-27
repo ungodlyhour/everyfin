@@ -211,9 +211,18 @@ enum _Answer { approve, decline, details }
 /// The question about a request that waits, for whoever decides. [isOnPage] where nothing more is to be found out about
 /// [item].
 Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry, {bool isOnPage = false}) async {
+  var named = item;
+  if (item.name == null) {
+    final cards = SessionScope.of(context).requests.cards;
+    final isKnown = await _hold(context, () async => named = await cards.get(entry.request.title));
+    if (!isKnown || !context.mounted) {
+      return;
+    }
+  }
+
   final answer = await askQuestion(
     context,
-    title: [nameOutside(item), if (entry.request.is4k) t('in_4k')].join(' · '),
+    title: [nameOutside(named), if (entry.request.is4k) t('in_4k')].join(' · '),
     detail: describeWish(entry.request, today: ServicesScope.of(context).now()),
     answers: [
       (t('approve'), _Answer.approve),
@@ -229,7 +238,7 @@ Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry
     case _Answer.approve || _Answer.decline:
       await _decide(context, entry, isApproved: answer == _Answer.approve);
     case _Answer.details:
-      openItem(context, item);
+      openItem(context, named);
     case null:
       break;
   }

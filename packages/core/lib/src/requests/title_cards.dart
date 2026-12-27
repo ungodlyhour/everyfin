@@ -28,6 +28,14 @@ class TitleCards {
   /// Null until it is known. One that could not be had has no name.
   BaseItemDto? operator [](OutsideRef title) => _known[title];
 
+  /// The one of [title] for something that cannot do without its name. It has none when it cannot be had.
+  Future<BaseItemDto> get(OutsideRef title) async {
+    if (_known[title]?.name == null) {
+      await _ask(title);
+    }
+    return _known[title]!;
+  }
+
   /// Asks for [titles] in this order, instead of what [viewer] wanted before.
   void want(Object viewer, Iterable<OutsideRef> titles) {
     _wanted.remove(viewer);

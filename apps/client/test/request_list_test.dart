@@ -321,6 +321,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is only asked once there is a name to ask about', (tester) async {
+      final server = DiscoverServer([Wish(1)]);
+      final held = Completer<Object?>();
+      final ctx = await _openList(tester, server, cards: 1, answers: {'GET /api/v1/movie/1': held});
+
+      await ctx.press([select]);
+      expect(find.text('Approve'), findsNothing);
+      held.complete(server.wishes.single.title);
+      await ctx.settle();
+
+      expect(find.text('Unknown title'), findsNothing);
+      expect(find.text('Approve'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('is asked about a new season of a series that is complete', (tester) async {
       final ctx = await _openList(
         tester,
