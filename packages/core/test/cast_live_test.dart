@@ -349,7 +349,9 @@ void main() => withServer('cast-page', (find) {
   test('a film that did not come is in sight when it is chosen again', () async {
     final film = films.first;
     await keepState(film);
-    final remote = control(await cast());
+    final link = await cast();
+    final remote = control(link);
+    await link.prepare();
     final page = device.page! as PretendedJellyfinPage..takes = (_) => second * 3;
     await remote.play([film], start: 0, from: minute * 4);
     await until('it loads', () => page.isLoading);
