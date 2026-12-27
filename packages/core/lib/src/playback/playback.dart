@@ -387,9 +387,10 @@ class Playback {
   /// Where the part begins that was watched in one go up to here. Null after a jump, until the picture moves there.
   Duration? _watchedFrom;
 
-  /// See [returnTo]. What was asked for, and what came of it. With [isThere] the player waits at that place already.
+  /// See [returnTo]. What was asked for, and what came of it. With [isThere] the player waits at that place already. A null
+  /// [to] says that nothing is found yet for what was asked for last.
   _WayBack? _wayBack;
-  ({Duration to, bool isThere, Duration kept})? _return;
+  ({Duration? to, bool isThere, Duration kept})? _return;
 
   /// The jump that leads there, while it is under way.
   Future<void>? _returning;
@@ -834,10 +835,24 @@ class Playback {
       return;
     }
 
+    if (_return case (:final to, :final isThere, :final kept)) {
+      // Someone may go on before this is found out. A player that has left goes on from where it is, if it may be there.
+      final isFine = isThere && to != null && to >= earliest;
+      _return = (to: isFine ? to : null, isThere: isThere, kept: kept);
+    }
+
     final kept = await _findKept(session);
     final start = await _findReturn(wayBack, session: session, limit: pieceListLimit);
     final isOver = session != _session || wayBack != _wayBack || state.value.phase != PlaybackPhase.paused;
-    if (isOver || isSeeking.value || start == null) {
+    if (isOver || isSeeking.value) {
+      return;
+    }
+
+    if (start == null) {
+      if (_return case (to: null, isThere: true, kept: _)) {
+        _return = null;
+        await _beginReturn(position.value);
+      }
       return;
     }
 
@@ -875,30 +890,35 @@ class Playback {
       return _forgetReturn();
     }
 
+    final left = position.value;
     if (back != null && back.isThere) {
       _forgetReturn();
-      position.value = back.to;
+      final to = back.to;
+      if (to == null) {
+        return _beginReturn(left);
+      }
+
+      position.value = to;
       return _showSubtitle();
     }
 
-    final left = position.value;
     final reached = left - (back?.kept ?? await _findKept(session));
     // The file of a book is small, wherever in it.
     final isSmall = _plan?.method == PlayMethod.directPlay && (state.value.item?.isHeard ?? false);
-    bool isQuick(Duration place) => isSmall || place >= reached;
+    final first = isSmall || wayBack.earliest > reached ? wayBack.earliest : reached;
+    final latest = left - leastStepBack;
     // Nobody has asked before where the device had stopped the app during the pause, as it does with a book in a pocket.
-    final place = back?.to ?? (isQuick(wayBack.to) ? await _findReturn(wayBack, session: session) : null);
-    if (isOver() || seeks != _seeks) {
+    final nearest = (to: wayBack.to > first ? wayBack.to : first, earliest: first);
+    final place = back?.to ?? (first <= latest ? await _findReturn(nearest, session: session) : null);
+    if (isOver() || seeks != _seeks || wayBack != _wayBack) {
       return;
     }
 
     _forgetReturn();
-    if (place == null || !isQuick(place)) {
+    if (place == null) {
       return;
     }
 
-    final first = wayBack.earliest > reached ? wayBack.earliest : reached;
-    final latest = left - leastStepBack;
     // From here on it has gone on, also for someone who pauses before it is there.
     _restsSince = null;
     position.value = place;

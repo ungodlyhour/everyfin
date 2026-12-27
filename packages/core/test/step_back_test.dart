@@ -416,6 +416,35 @@ void main() {
       }
     });
 
+    test('goes back as far as the whole pause asks for where the device stopped the app in the middle of it', () async {
+      // Nothing takes no time here that the player has not kept.
+      for (final (kept, back) in [(12, 10), (7, 7), (4, 4)]) {
+        final ctx = TestContext();
+        await ctx.watch();
+        ctx.session.arrival = Arrival(kept: Duration(seconds: kept));
+        await ctx.pauseFor(const Duration(minutes: 1));
+        ctx.now = ctx.now.add(const Duration(minutes: 20));
+        ctx.session.holdArrival = Completer();
+
+        await ctx.sut.unpause().timeout(const Duration(seconds: 1));
+
+        expect(ctx.place, _before(back), reason: 'with $kept seconds kept');
+        expect(ctx.orders, ['seek ${_before(back).inSeconds}', 'play']);
+      }
+    });
+
+    test('goes on from where the player went before the device stopped the app', () async {
+      final ctx = TestContext();
+      await ctx.watch(isKept: false);
+      await ctx.pauseFor(const Duration(minutes: 1));
+      ctx.now = ctx.now.add(const Duration(minutes: 20));
+
+      await ctx.sut.unpause();
+
+      expect(ctx.orders, ['seek ${_before(3).inSeconds}', 'play']);
+      expect(ctx.place, _before(3));
+    });
+
     test('goes back in a book that goes on by itself once the app is back', () async {
       final ctx = TestContext();
       await ctx.watch(type: 'AudioBook', data: const {'MediaType': 'Audio'});
@@ -533,6 +562,23 @@ void main() {
       await pumpEventQueue();
 
       expect(ctx.session.position, _left);
+      expect(ctx.place, _left);
+    });
+
+    test('for whoever joins one right after going on, before the player has moved', () async {
+      final ctx = TestContext();
+      await ctx.watch();
+      await ctx.sut.pause();
+      ctx.now = ctx.now.add(const Duration(minutes: 5));
+      final asked = ctx.session.holdArrival = Completer();
+      final going = ctx.sut.unpause();
+      await pumpEventQueue();
+
+      ctx.sut.director = FakeDirector();
+      asked.complete();
+      await going;
+
+      expect(ctx.orders, ['play']);
       expect(ctx.place, _left);
     });
 
@@ -702,6 +748,26 @@ void main() {
       expect(ctx.sut.position.value, at(301));
     });
 
+    test('it goes back to where it was left when a programme turns out to begin in between', () async {
+      for (final (isKept, isAsked) in [(true, true), (true, false), (false, true), (false, false)]) {
+        final ctx = await watch();
+        ctx.player.current.arrival = isKept ? _kept : const Arrival();
+        await ctx.sut.returnTo(at(298), earliest: at(291));
+        expect(ctx.player.current.position, at(isKept ? 301 : 297));
+
+        // Pieces begin at 4:57 and at 5:00, and the second is too close.
+        final asking = ctx.sut.returnTo(at(299), earliest: at(298));
+        if (isAsked) {
+          await asking;
+        }
+        await ctx.sut.play();
+
+        final reason = 'kept: $isKept, asked in time: $isAsked';
+        expect(ctx.sut.position.value, at(301), reason: reason);
+        expect(ctx.player.current.position, at(301), reason: reason);
+      }
+    });
+
     test('one that has it all goes only to where one begins, also when nobody had asked before', () async {
       for (final (length, earliest, place) in [(3.0, 291, 297), (6.0, 291, 294), (6.0, 296, 301), (45.0, 291, 301)]) {
         final ctx = await watch(length: length);
@@ -771,6 +837,24 @@ void main() {
 
     expect(ctx.player.current.room!.early, Duration.zero, reason: 'nothing of the one before');
     expect(ctx.sut.position.value, before(5));
+  });
+
+  test('it learns of one only when somebody goes on', () async {
+    final ctx = playback.TestContext();
+    await ctx.sut.start(ctx.item, from: const Duration(minutes: 2));
+    await ctx.advance(const Duration(seconds: 1));
+    await ctx.advance(const Duration(minutes: 3));
+    ctx.player.current.arrival = _kept;
+    final left = ctx.sut.position.value;
+    await ctx.sut.pause();
+    Duration before(int seconds) => left - Duration(seconds: seconds);
+
+    await ctx.sut.returnTo(before(6), earliest: before(10));
+    unawaited(ctx.sut.returnTo(before(3), earliest: before(3)));
+    await ctx.sut.play();
+
+    expect(ctx.player.current.room!.early, Duration.zero, reason: 'nothing of the one before');
+    expect(ctx.sut.position.value, before(3));
   });
 
   test('the lines that are spoken at that place are there at once', () async {
