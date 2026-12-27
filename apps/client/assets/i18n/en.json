@@ -419,6 +419,7 @@
   "error_not_allowed": "Your account isn't allowed to do that",
   "error_not_trusted": "Your server's certificate isn't trusted or has expired",
   "error_refused": "This account can't be used right now. Its hours may be over.",
+  "error_server_forbids": "This server doesn't allow that",
   "error_server_unreachable": "Can't reach your server",
   "error_signed_out": "Please sign in again",
   "error_unexpected": "Something went wrong",

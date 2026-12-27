@@ -200,6 +200,8 @@ String? _explain(Object error) => switch (error) {
   SeerrUnreachable() => t('requests_away'),
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
+  // It may also be what stands in front of the server that says so.
+  RequestRejected(statusCode: 403) => t('error_server_forbids'),
   PlaybackNotAllowed() => t('player_error_not_allowed'),
   _ => null,
 };

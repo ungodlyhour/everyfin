@@ -25,13 +25,24 @@ void main() {
       expect(request.body, {'CurrentPw': 'old', 'NewPw': 'new'});
     });
 
-    test('tells a wrong password from trouble', () async {
-      final (wrong, _) = newSut({'POST $_password': 403});
-      final (broken, _) = newSut({'POST $_password': 500});
+    test('knows a wrong password by what the server says', () async {
+      final (sut, _) = newSut({'POST $_password': const ApiResponse(403, 'Invalid user or password entered.')});
 
-      expect(await wrong.changePassword(current: 'x', next: 'y'), PasswordAnswer.wrongPassword);
-      await expectLater(broken.changePassword(current: 'x', next: 'y'), throwsA(isA<RequestRejected>()));
+      expect(await sut.changePassword(current: 'x', next: 'y'), PasswordAnswer.wrongPassword);
     });
+
+    for (final (answer, meaning) in const [
+      (ApiResponse(403), 'a proxy that lets nobody do that'),
+      (ApiResponse(403, {'message': 'Forbidden'}), 'one that says so'),
+      (ApiResponse(403, 'User is not allowed to update the password.'), 'someone who may not'),
+      (ApiResponse(500, 'Error processing request.'), 'a server in trouble'),
+    ]) {
+      test('takes $meaning for no wrong password', () async {
+        final (sut, _) = newSut({'POST $_password': answer});
+
+        await expectLater(sut.changePassword(current: 'x', next: 'y'), throwsA(isA<RequestRejected>()));
+      });
+    }
   });
 
   test('setPicture sends it as the picture of this person', () async {

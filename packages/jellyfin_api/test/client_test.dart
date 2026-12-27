@@ -150,6 +150,19 @@ void main() {
       );
     });
 
+    test('passes on why the server refused, but never writes it down', () {
+      final client = newClient(transport: _FakeTransport(const ApiResponse(403, 'Not today')));
+
+      expect(
+        client.library.getItems(),
+        throwsA(
+          isA<RequestRejected>()
+              .having((error) => error.said, 'said', 'Not today')
+              .having((error) => '$error', 'written', isNot(contains('Not today'))),
+        ),
+      );
+    });
+
     // A server that is starting, or a proxy in front of one that is down, answers for it.
     for (final status in [502, 503, 504]) {
       test('throws ServerUnreachable on $status', () {

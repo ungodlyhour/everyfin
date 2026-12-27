@@ -78,8 +78,8 @@ sealed class ApiException implements Exception {
 
   /// What an answer means that is not the one asked for. Above 501 it comes from what stands in for a server that is
   /// still starting or down.
-  factory ApiException.fromStatus(int statusCode, String path) =>
-      statusCode > 501 ? ServerUnreachable('$statusCode for $path') : RequestRejected(statusCode, path);
+  factory ApiException.fromStatus(int statusCode, String path, [Object? said]) =>
+      statusCode > 501 ? ServerUnreachable('$statusCode for $path') : RequestRejected(statusCode, path, said);
 }
 
 class ServerUnreachable extends ApiException {
@@ -103,10 +103,13 @@ class CertificateNotTrusted extends ServerUnreachable {
 }
 
 class RequestRejected extends ApiException {
-  const RequestRejected(this.statusCode, this.path);
+  const RequestRejected(this.statusCode, this.path, [this.said]);
 
   final int statusCode;
   final String path;
+
+  /// Its reason, as decoded JSON. Null when it gave none, as with what only stands in front of a server.
+  final Object? said;
 
   bool get isUnauthorized => statusCode == 401;
 
@@ -188,7 +191,7 @@ class JellyfinClient {
         unawaited(_giveBack(response.body));
       }
       return response.statusCode < 200 || response.statusCode >= 300
-          ? throw ApiException.fromStatus(response.statusCode, path)
+          ? throw ApiException.fromStatus(response.statusCode, path, response.body)
           : response;
     });
     return response.body;

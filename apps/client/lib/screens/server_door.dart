@@ -97,7 +97,20 @@ String groupCode(String code) => code.replaceAllMapped(RegExp('...(?=.)'), (part
 
 /// Starts over for [name] without their password. Returns their new one, or null when it stays as it was.
 Future<String?> resetPassword(BuildContext context, SignIn signIn, String name) async {
-  final start = await holdWhile(context, signIn.forgotPassword(name));
+  final ForgotPasswordResult start;
+  try {
+    start = await holdWhile(context, signIn.forgotPassword(name));
+  } on RequestRejected catch (error) {
+    if (error.statusCode != 403) {
+      rethrow;
+    }
+
+    // Beside the lines for a password it would read as if nobody could sign in with one.
+    if (context.mounted) {
+      await tell(context, title: t('error_server_forbids'), detail: t('reset_ask'));
+    }
+    return null;
+  }
   if (!context.mounted) {
     return null;
   }

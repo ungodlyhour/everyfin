@@ -38,6 +38,9 @@ Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?>
   return ctx;
 }
 
+/// A proxy that lets nobody change a password answers with the same status, but without the reason.
+const _wrongPassword = ApiResponse(403, 'Invalid user or password entered.');
+
 void main() {
   group('the profile', () {
     testWidgets('hides what someone may not change', (tester) async {
@@ -68,7 +71,7 @@ void main() {
     });
 
     testWidgets('changes a password, and asks again for what was mistyped', (tester) async {
-      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 403});
+      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': _wrongPassword});
 
       await ctx.choose('Change password');
       await ctx.enter('odl');
@@ -134,7 +137,7 @@ void main() {
       });
 
       testWidgets('says what is wrong beside the line it is about, and keeps the rest', (tester) async {
-        final ctx = await openPasswords(tester, {'POST /Users/Password': 403});
+        final ctx = await openPasswords(tester, {'POST /Users/Password': _wrongPassword});
 
         await ctx.enter('odl');
         await ctx.enter('new');
@@ -210,6 +213,51 @@ void main() {
       expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'same', 'NewPw': 'same'});
       expect(find.text('You are signed out everywhere else'), findsOneWidget);
       await ctx.finish();
+    });
+
+    group('on a server that lets nobody change that', () {
+      const message = "This server doesn't allow that";
+      Future<TestContext> open(WidgetTester tester, {Size? window}) =>
+          _open(tester, 'Profile', {'POST /Users/Password': 403}, window: window);
+
+      for (final (row, act) in [
+        (
+          'Change password',
+          (TestContext ctx) async {
+            await ctx.enter('old');
+            await ctx.enter('new');
+            await ctx.enter('new');
+          },
+        ),
+        ('Remove password', (TestContext ctx) => ctx.press([right, select])),
+        ('Sign out on other devices', (TestContext ctx) => ctx.enter('same')),
+      ]) {
+        testWidgets('$row says so', (tester) async {
+          final ctx = await open(tester);
+
+          await ctx.choose(row);
+          await act(ctx);
+
+          expect(find.text(message), findsOneWidget);
+          expect(ctx.server.to('/Users/Password'), hasLength(1));
+          await ctx.press([select]);
+          expect(find.byType(ProfilePage), findsOneWidget);
+          await ctx.finish();
+        });
+      }
+
+      testWidgets('the page for a new password says so, and blames no line', (tester) async {
+        final ctx = await open(tester, window: const Size(1280, 800));
+
+        await ctx.choose('Change password');
+        await ctx.enter('old');
+        await ctx.enter('new');
+        await ctx.enter('new');
+
+        expect(find.text(message), findsOneWidget);
+        expect(find.textContaining("That wasn't your password"), findsNothing);
+        await ctx.finish();
+      });
     });
 
     testWidgets('says so when the server is out of reach', (tester) async {

@@ -505,6 +505,17 @@ void main() {
           await ctx.finish();
         });
       }
+
+      testWidgets('says so when the server does not allow that', (tester) async {
+        final ctx = await start(tester, {'POST /Users/ForgotPassword': 403});
+
+        expect(find.text("This server doesn't allow that"), findsOneWidget);
+        expect(find.text('Ask whoever runs the server'), findsOneWidget);
+        await ctx.press([select]);
+        expect(find.text("This server doesn't allow that"), findsNothing);
+        expect(find.text('Forgot your password?'), findsOneWidget);
+        await ctx.finish();
+      });
     });
   });
 

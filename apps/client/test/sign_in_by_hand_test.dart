@@ -551,6 +551,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says so when the server does not allow that', (tester) async {
+      final ctx = await _start(tester, answers: {'POST /Users/ForgotPassword': 403});
+      await ctx.tap('Home');
+      await ctx.tap('Zed');
+
+      await ctx.tap('Forgot your password?');
+
+      expect(find.text("This server doesn't allow that"), findsOneWidget);
+      expect(find.text('Ask whoever runs the server'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('nothing is asked before there is a name', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');
