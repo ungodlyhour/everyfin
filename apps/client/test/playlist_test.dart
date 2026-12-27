@@ -62,6 +62,17 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('plays the entry that is selected, though another has come before it elsewhere', (tester) async {
+    final films = [1, 2, 3];
+    final ctx = await _open(tester, films: films);
+    films.insert(0, 4);
+
+    await ctx.press([down, select]);
+
+    expect((ctx.server.to('/Sessions/Playing').single.body! as Map<String, Object?>)['ItemId'], 'm2');
+    await ctx.finish();
+  });
+
   testWidgets('goes back to the entry before the one that was selected', (tester) async {
     final ctx = await _open(tester);
 

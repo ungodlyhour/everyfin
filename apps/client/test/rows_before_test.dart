@@ -11,6 +11,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
+import 'music_server.dart';
 
 const _resume = 'GET /UserItems/Resume';
 const _latest = 'GET /Items/Latest';
@@ -183,6 +184,73 @@ void main() {
       await ctx.press([select]);
 
       expectOpen('Film 22');
+      await ctx.finish();
+    });
+  });
+
+  group('A song in the row of a playlist', () {
+    const playlist = <String, Object?>{'Id': 'list', 'Name': 'Sunday', 'Type': 'Playlist'};
+
+    /// Opens the app once more, after a time when the playlist had the first three songs. It has the songs [since] now,
+    /// but its row has yet to hear that.
+    Future<TestContext> open(WidgetTester tester, {required List<int> since}) async {
+      var songs = const [1, 2, 3];
+      final ctx = TestContext(tester, {
+        ...MusicServer().all(),
+        'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': <String, Object?>{}},
+        'GET /Items': _seen,
+        _latest: const <Object?>[],
+        'GET /Items/list': playlist,
+        'GET /Playlists/list/Items': (ApiRequest _) => newPage([...songs.map(newSong)]),
+      });
+      await ctx.start();
+      ctx.session.home.rows.pin(const BaseItemDto(playlist));
+      await ctx.settle();
+      await ctx.settle(keptRowsDelay);
+      await ctx.settle();
+      await ctx.finish();
+      songs = since;
+      ctx.server.answers['GET /Items/list'] = Completer<Object?>();
+      await ctx.start();
+      expect(cardsOf(tester, 'Sunday'), ['Song 1', 'Song 2', 'Song 3']);
+      return ctx;
+    }
+
+    void expectQueue(TestContext ctx, List<String> songs, {required String playing}) {
+      final QueueState(:entries, :current) = ctx.session.player.queue.state.value;
+      expect([for (final entry in entries) entry.item.id], songs);
+      expect(current?.item.id, playing);
+    }
+
+    testWidgets('starts the playlist there, though others have come before it', (tester) async {
+      final ctx = await open(tester, since: const [4, 5, 1, 2, 3]);
+
+      await ctx.press([right, select]);
+
+      expectQueue(ctx, ['s4', 's5', 's1', 's2', 's3'], playing: 's2');
+      await ctx.finish();
+    });
+
+    testWidgets('plays by itself when it has left the playlist', (tester) async {
+      final ctx = await open(tester, since: const [1, 3]);
+
+      await ctx.press([right, select]);
+
+      expectQueue(ctx, ['s2'], playing: 's2');
+      await ctx.finish();
+    });
+
+    testWidgets('starts the playlist there as well when the row changes under the press', (tester) async {
+      final ctx = await open(tester, since: const [2, 3, 5]);
+      answer(ctx, 'GET /Items/list', playlist);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(highlighted(tester), 'Song 2');
+
+      await tester.sendKeyEvent(right);
+      await ctx.press([select]);
+
+      expectQueue(ctx, ['s2', 's3', 's5'], playing: 's2');
       await ctx.finish();
     });
   });

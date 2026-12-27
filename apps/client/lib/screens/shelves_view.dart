@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -130,12 +131,13 @@ class _ShelvesViewState extends State<ShelvesView> {
     }
 
     final playlist = shelf.subject?.type == BaseItemKind.playlist ? shelf.subject : null;
-    final index = shelf.items.value?.indexOf(item) ?? -1;
-    if (playlist == null || !item.isSong || index < 0) {
+    if (playlist == null || !item.isSong) {
       return _open(item);
     }
 
-    unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(playlist.id!, index: index)));
+    final index = max(0, shelf.items.value?.indexOf(item) ?? 0);
+    final lineup = SessionScope.of(context).lineups.inPlaylist(playlist.id!, index: index, entry: item);
+    unawaited(playLineup(context, lineup));
   }
 
   /// Rows that come and go move others, and what is above them may turn to something else. In that moment select still

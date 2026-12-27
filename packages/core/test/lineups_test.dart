@@ -202,12 +202,43 @@ void main() {
       expect(server.requests.single.uri.queryParameters, containsPair('startIndex', '6'));
     });
 
-    test('has nothing to play when the entry is gone', () async {
+    test('has nothing to play where there is no entry', () async {
       final (sut, _) = newSut({
         'GET /Playlists/p1/Items': newPage([newEpisode('e1')]),
       });
 
       expect((await sut.inPlaylist('p1', index: 1)).items, isEmpty);
+    });
+
+    for (final (what, ids, start) in [
+      ('others have come before it', ['new', 'e1', 'e2', 'e3'], 2),
+      ('others before it have gone', ['e2', 'e3'], 0),
+      ('it is there twice, at the nearer one', ['e2', 'e2', 'e3'], 1),
+    ]) {
+      test('starts at the entry somebody saw when $what', () async {
+        final (sut, _) = newSut({
+          'GET /Playlists/p1/Items': newPage([
+            for (final (place, id) in ids.indexed) newEpisode(id, position: Duration(minutes: place)),
+          ]),
+        });
+
+        final lineup = await sut.inPlaylist('p1', index: 1, entry: BaseItemDto(newEpisode('e2')));
+
+        expect(idsOf(lineup), ids);
+        expect((lineup.start, lineup.from), (start, Duration(minutes: start)));
+      });
+    }
+
+    test('plays an entry that has left the playlist alone, where it was left', () async {
+      final (sut, _) = newSut({
+        'GET /Playlists/p1/Items': newPage([newEpisode('e1'), newEpisode('e3')]),
+      });
+      final gone = BaseItemDto(newEpisode('e2', position: const Duration(minutes: 5)));
+
+      final lineup = await sut.inPlaylist('p1', index: 1, entry: gone);
+
+      expect(idsOf(lineup), ['e2']);
+      expect(lineup.from, const Duration(minutes: 5));
     });
   });
 }

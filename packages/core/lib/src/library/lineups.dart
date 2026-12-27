@@ -57,12 +57,21 @@ class Lineups {
     _ => _list(item, isRandom: true),
   };
 
-  /// Starts at the entry with this [index], where it was left. Nothing when it is gone.
-  Future<Lineup> inPlaylist(String id, {int index = 0}) async {
+  /// Starts at the entry with this [index], where it was left. Whoever saw which [entry] that was gets that one, also when
+  /// others have come or gone before it since. Once it has left the playlist, it plays alone.
+  Future<Lineup> inPlaylist(String id, {int index = 0, BaseItemDto? entry}) async {
     final first = max(0, index - entriesBefore);
-    final page = await _client.playlist.getPlaylistItems(playlistId: id, startIndex: first, limit: queueLimit);
-    final chosen = page.items.elementAtOrNull(index - first);
-    return chosen == null ? const Lineup([]) : Lineup(page.items, start: index - first, from: chosen.resumePosition);
+    final items = (await _client.playlist.getPlaylistItems(playlistId: id, startIndex: first, limit: queueLimit)).items;
+    int distance(int place) => (first + place - index).abs();
+    final places = [
+      for (final (place, item) in items.indexed)
+        if (entry == null ? distance(place) == 0 : item.id == entry.id) place,
+    ]..sort((a, b) => distance(a).compareTo(distance(b)));
+    return switch ((places.firstOrNull, entry)) {
+      (final int start, _) => Lineup(items, start: start, from: items[start].resumePosition),
+      (_, final BaseItemDto gone) => Lineup([gone], from: gone.resumePosition),
+      _ => const Lineup([]),
+    };
   }
 
   Future<Lineup> _fromNextUp(BaseItemDto series) async {

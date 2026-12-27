@@ -247,7 +247,7 @@ class _PlaylistViewState extends State<_PlaylistView> with FollowsDownloads {
       notePlaylist(context, widget.playlist);
       await (_isMusic
           ? music.playFrom(widget.entries, place)
-          : playLineup(context, lineups.inPlaylist(_id, index: place)));
+          : playLineup(context, lineups.inPlaylist(_id, index: place, entry: widget.entries[place])));
     }
   }
 
