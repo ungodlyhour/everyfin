@@ -17,7 +17,7 @@ final _appWords = _words['app']! as Json;
 void checkOurs(String description, Future<void> Function(CastContext ctx) body) =>
     check(description, body, ownPage: 'ours');
 
-/// The same about nothing but our page, so it has to come out the same without any line.
+/// The same about nothing but our page, so it has to come out the same without any line, and with Google.
 void checkPage(String description, Future<void> Function(CastContext ctx) body) {
   checkOurs(description, body);
   check(
@@ -27,7 +27,17 @@ void checkPage(String description, Future<void> Function(CastContext ctx) body) 
       expect(ctx.lines, 0);
     },
     ownPage: 'ours',
-    hasLine: false,
+    path: CastPath.other,
+  );
+  check(
+    '$description, with Google',
+    (ctx) async {
+      await body(ctx);
+      final words = [for (final device in ctx.devices.values) ...device.asked.map((message) => message.words)];
+      expect(words.where((words) => words?['type'] == 'LAUNCH' && words?['appId'] == 'ours'), isEmpty);
+    },
+    ownPage: 'ours',
+    path: CastPath.google,
   );
 }
 
@@ -1224,7 +1234,7 @@ void main() {
       await ctx.play(['a']);
       await ctx.sut.rest();
       await ctx.time.pass(second);
-      expect(ctx.device.lines, 0);
+      expect(ctx.device.lines, ctx.linesAtRest);
 
       ctx.ours.endTitle();
       await ctx.time.pass(minute);
@@ -1248,7 +1258,7 @@ void main() {
       await ctx.time.pass(second * 3);
 
       expect(ctx.stops, ['a']);
-      expect((ctx.ours.phase, ctx.device.lines), ('ready', 0));
+      expect((ctx.ours.phase, ctx.device.lines), ('ready', ctx.linesAtRest));
     });
   });
 

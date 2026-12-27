@@ -19,6 +19,8 @@ import 'cast_sign_in.dart';
 import 'cast_way.dart';
 import 'everyfin_cast_link.dart';
 import 'everyfin_page.dart';
+import 'google_cast.dart';
+import 'google_stage.dart';
 import 'jellyfin_cast_link.dart';
 import 'remote_link.dart';
 import 'remote_question.dart';
@@ -159,7 +161,8 @@ class _Cast {
 class Casts {
   /// [carry] leads to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody has
   /// chosen that, and [findPage] which page the server wants to be there. Our [ownPage] comes before that on every device
-  /// that knows it, unless it is empty, and hears from [findWishes] what the person likes.
+  /// that knows it, unless it is empty, and hears from [findWishes] what the person likes. Where the app has [google], only
+  /// that leads to our page, and [carry] to all others.
   Casts({
     required this.isOn,
     required JellyfinClient client,
@@ -168,6 +171,7 @@ class Casts {
     required CastAddress address,
     required KeyValueStore store,
     required CarryCast carry,
+    GoogleCast? google,
     required Future<int?> Function() findBitrate,
     required String? Function() findPage,
     required String ownPage,
@@ -181,6 +185,7 @@ class Casts {
        _address = address,
        _store = store,
        _carry = carry,
+       _google = google,
        _findBitrate = findBitrate,
        _findPage = findPage,
        _ownPage = ownPage,
@@ -200,6 +205,7 @@ class Casts {
   final CastAddress _address;
   final KeyValueStore _store;
   final CarryCast _carry;
+  final GoogleCast? _google;
   final Future<int?> Function() _findBitrate;
   final String? Function() _findPage;
   final String _ownPage;
@@ -349,13 +355,17 @@ class Casts {
 
       await _join(link, cast) ? null : await _look(link, cast);
       return link;
-    } on CastPageAbsent {
-      return _goWithout(link, cast);
     } on Exception catch (error) {
+      if (error is CastPageAbsent || cast.page!.isOwn && _isRefusal(error)) {
+        return _goWithout(link, cast);
+      }
+
       _abandon(link, cast, error, _findTrouble(error));
       return null;
     }
   }
+
+  static bool _isRefusal(Exception error) => error is CastFailure && error.kind == CastFailureKind.refused;
 
   _Page get _theirs => (id: _findPage() ?? jellyfinCastPage, isOwn: false);
 
@@ -410,6 +420,9 @@ class Casts {
     }
   }
 
+  /// They want none of it any more, and have left what there was.
+  void quit() => unawaited(_google?.quit());
+
   /// Nobody sees or hears anything of it for a while, and the program may stand still. What is there stays, without a line.
   Future<void> rest() async => await _way?.rest();
 
@@ -453,16 +466,31 @@ class Casts {
       last!.carrier.leave();
     }
     cast.isTrusted |= _findKept(cast.device)?.isTrusted ?? false;
-    final carrier = _carry(cast.device, mayTrust: cast.isTrusted ? null : cast.askForTrust);
+    var carrier = _newCarrier(cast, isOwn: cast.page?.isOwn ?? _ownPage.isNotEmpty);
     cast.page ??= _ownPage.isEmpty ? _theirs : await _choosePage(cast.device, carrier);
     if (turn != _turns) {
       carrier.leave();
       return null;
     }
 
+    if (carrier is GoogleStage && !cast.page!.isOwn) {
+      carrier.leave();
+      carrier = _newCarrier(cast, isOwn: false);
+    }
     _cast = cast;
     return _link = _create(cast, carrier)..isPageKept = isPageKept;
   }
+
+  CastCarrier _newCarrier(_Cast cast, {required bool isOwn}) => switch (_google) {
+    final GoogleCast google when isOwn => GoogleStage(
+      cast.device,
+      google: google,
+      newLine: () => _carry(cast.device, mayTrust: null),
+      steady: _steady,
+      logger: _logger,
+    ),
+    _ => _carry(cast.device, mayTrust: cast.isTrusted ? null : cast.askForTrust),
+  };
 
   /// What plays there for this person goes on, on whichever page that is. Otherwise it is our own, where the device knows
   /// that and has a place for all that it shows.
@@ -483,7 +511,7 @@ class Casts {
       _passedOver.add(device.id);
     } on CastFailure catch (error) {
       _logger.debug('Could not ask the Chromecast for our own page: $error');
-      error.kind == CastFailureKind.unanswered ? _passedOver.add(device.id) : null;
+      error.kind == CastFailureKind.unreachable ? null : _passedOver.add(device.id);
     }
     return _theirs;
   }

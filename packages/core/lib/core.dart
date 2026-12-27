@@ -194,6 +194,7 @@ export 'src/remote/device_list.dart';
 export 'src/remote/entrance.dart';
 export 'src/remote/everyfin_cast_link.dart';
 export 'src/remote/everyfin_page.dart';
+export 'src/remote/google_cast.dart';
 export 'src/remote/jellyfin_cast_link.dart';
 export 'src/remote/media_controls.dart';
 export 'src/remote/other_controls.dart';

@@ -331,7 +331,8 @@ class _Sender {
       return;
     }
 
-    if (_device.isStuck || !greeted.contains(message.target)) {
+    // Google's code asks for the proof before it greets the device.
+    if (_device.isStuck || message.namespace != proofNamespace && !greeted.contains(message.target)) {
       return;
     }
 

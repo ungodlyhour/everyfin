@@ -15,6 +15,7 @@ import 'fake_line.dart';
 import 'fake_time.dart';
 import 'fakes.dart';
 import 'pretended_carrier.dart';
+import 'pretended_google_cast.dart';
 import 'queue_player_test.dart' as queue;
 
 const second = Duration(seconds: 1);
@@ -201,10 +202,21 @@ Json newLargeFilm(String id, {int bitrate = 26000000}) => {
   ],
 };
 
+/// How the app gets to a device.
+enum CastPath {
+  /// Over our own line.
+  line,
+
+  /// By something else that knows nothing of that.
+  other,
+
+  /// Through Google to our own page, and over our own line to any other.
+  google,
+}
+
 class CastContext {
-  /// [ownPage] is what the app takes for the one of ours, which the devices know as `ours`. It gets there over our own
-  /// line, or without [hasLine] by something else that knows nothing of that.
-  CastContext(this.time, {this.ownPage = everyfinCastPage, this.hasLine = true})
+  /// [ownPage] is what the app takes for the one of ours, which the devices know as `ours`.
+  CastContext(this.time, {this.ownPage = everyfinCastPage, this.path = CastPath.line})
     : playing = queue.TestContext(type: 'Movie') {
     server.answers.addAll({
       'GET /Users/Me': {
@@ -279,11 +291,12 @@ class CastContext {
 
   final FakeTime time;
   String ownPage;
-  final bool hasLine;
+  final CastPath path;
   final queue.TestContext playing;
   final line = FakeLine();
   final store = MemoryStore();
   late final Map<String, PretendedDevice> devices;
+  late final google = PretendedGoogleCast(devices, page: ownPage);
   late RemoteDevices sut;
   late Casts casts;
 
@@ -294,6 +307,9 @@ class CastContext {
 
   /// How often the app tried to get one to a device.
   int lines = 0;
+
+  /// How many lines a device has left once the app rests. Google's code keeps its own.
+  int get linesAtRest => path == CastPath.google ? 1 : 0;
 
   /// Those that the server lets in.
   final tokens = {'t1'};
@@ -473,17 +489,17 @@ class CastContext {
     reportTime: () => reportTime,
   );
 
-  /// The app begins anew, with what it has kept. Nothing on the devices changes.
-  void restart({String address = 'http://server', String? token = 't1'}) {
+  /// The app begins anew, with what it has kept, or somebody else takes over. Nothing on the devices changes.
+  void restart({String address = 'http://server', String? token = 't1', String userId = 'u1'}) {
     line.drop();
-    _start(address: address, token: token);
+    _start(address: address, token: token, userId: userId);
   }
 
   Duration steady() => time.now().difference(DateTime.utc(2026));
 
-  void _start({String address = 'http://server', String? token = 't1'}) {
+  void _start({String address = 'http://server', String? token = 't1', String userId = 'u1'}) {
     final client = server.client(token: token, address: address);
-    final account = newAccount().copyWith(token: () => token);
+    final account = newAccount(userId: userId).copyWith(token: () => token);
     final events = line.events(client);
     final library = Library(client: client, logger: playing.logger);
     casts = Casts(
@@ -493,8 +509,9 @@ class CastContext {
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
       address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
       store: store,
-      carry: (device, {required mayTrust}) => hasLine
-          ? CastStage(
+      carry: (device, {required mayTrust}) => path == CastPath.other
+          ? PretendedCarrier(devices[device.id]!)
+          : CastStage(
               open: () async {
                 lines++;
                 return devices[device.id]!.connect();
@@ -503,8 +520,8 @@ class CastContext {
               mayTrust: mayTrust,
               steady: steady,
               logger: playing.logger,
-            )
-          : PretendedCarrier(devices[device.id]!),
+            ),
+      google: path == CastPath.google ? google : null,
       findBitrate: () async => bitrate,
       findPage: () => wantedPage,
       ownPage: ownPage,
@@ -624,11 +641,11 @@ void check(
   String description,
   Future<void> Function(CastContext ctx) body, {
   String ownPage = everyfinCastPage,
-  bool hasLine = true,
+  CastPath path = CastPath.line,
 }) => test(description, () async {
   final time = FakeTime();
   await time.run(() async {
-    final ctx = CastContext(time, ownPage: ownPage, hasLine: hasLine);
+    final ctx = CastContext(time, ownPage: ownPage, path: path);
     ctx.newPage = ctx.makePage;
     ctx.sut.start();
     ctx.line.open();

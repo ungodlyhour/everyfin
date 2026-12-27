@@ -918,6 +918,15 @@ const everyfinCastPage = '49724585';
 /// How long a device that refuses our own page is asked for it again. Jellyfin's comes in its place after that.
 const castOwnLaunchLimit = Duration(seconds: 1);
 
+/// How long Google may take to find a device that somebody has chosen. By then the list has mostly been open for a while.
+const castFindLimit = Duration(seconds: 5);
+
+/// The same for one that somebody comes back to, for which nobody waits and Google's code only wakes up.
+const castReturnLimit = Duration(seconds: 15);
+
+/// How long Google may take to get there and have our page come up.
+const castReachLimit = Duration(seconds: 10);
+
 /// In the names of Google's screens for a table. They show Jellyfin's page for now, as ours is drawn for a television.
 const castHubModel = 'Hub';
 

@@ -166,15 +166,16 @@ class RemoteDevices {
     _stops = [
       () => unawaited(plays.cancel()),
       _syncPlay.group.listen((group) => group == null ? null : release()),
-      ?_casts?.isOn.listen((isOn) => isOn ? null : _leaveCast()),
+      ?_casts?.isOn.listen((isOn) => isOn ? null : _quitCasts()),
     ];
   }
 
   /// Also one that is on its way.
-  void _leaveCast() {
+  void _quitCasts() {
     if (casting.value != null || current.value == null) {
       release();
     }
+    _casts!.quit();
   }
 
   static bool _isPlay(ServerEvent event) =>
