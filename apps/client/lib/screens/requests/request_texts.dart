@@ -338,7 +338,7 @@ List<String> _describeCard(Requests requests, BaseItemDto item) {
 /// The same for what someone asked for, which can have an end.
 Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) => _caption(
   _nameAsked(requests, item),
-  entry.standing == Standing.there && (requests.isKept(item) ?? false)
+  requests.isRequestKept(entry) ?? false
       ? [t('not_shared')]
       : [
           ?switch (entry.standing) {

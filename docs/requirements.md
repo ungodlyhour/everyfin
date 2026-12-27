@@ -1028,7 +1028,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-14: what the server has, but not for this person
 
 - The server keeps titles from people by blocked or allowed tags, or by libraries they do not see. Seerr knows nothing of that and calls such a title "available".
-- Its page says "It's on your server, but not shared with you." It never opens the ordinary page, which is not there for them, and never says who requested it. Its card says "Not shared with you" and has a lock, in the search, in lists and among one's own requests.
+- Its page says "It's on your server, but not shared with you." It never opens the ordinary page, which is not there for them, and never says who requested it. Its card says "Not shared with you" and has a lock, in the search, in lists and among one's own requests. There it is about the version that was requested: the one in 4K can be another item on the server, in a library of its own.
 - In the search it stands in the row "Not in your library", because it is in none of the rows above.
 - What can be requested is what Seerr takes and passes on: of a series the seasons that are missing, and a film that is there in 4K only. A film that is there cannot be requested. Seerr would take that, but never passes it on.
 - As long as nobody knows whether this person sees a title, its card claims neither. No row waits for that but the one in the search, where the answer decides what is in it. What Seerr calls there without knowing the item on the server has just arrived, and whether it is shared shows once it is in the library.

@@ -217,6 +217,19 @@ void main() {
       );
       await ctx.settle();
 
+    testWidgets('says of a request for the version in 4K whether that is shared with them', (tester) async {
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer([Wish(3, askerId: 1, status: 5, is4k: true, ordinaryStatus: 5, serverId: 'kept')]),
+        answers: newSeerrAnswers(policy: withTags),
+      );
+
+      expect(find.text('Not shared with you'), findsOneWidget);
+      expect(find.byIcon(AppIcons.lock), findsOneWidget);
+      expect(find.byIcon(AppIcons.play), findsNothing);
+      await ctx.finish();
+    });
+
       expect(find.text('Arrived · 2010'), findsOneWidget);
       expect(find.text('Not shared with you'), findsOneWidget);
       expect(find.byIcon(AppIcons.lock), findsOneWidget);

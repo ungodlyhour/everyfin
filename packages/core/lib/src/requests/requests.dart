@@ -66,7 +66,7 @@ class Requests {
 
   final _reports = <String, Report>{};
 
-  /// Whether our server keeps a title from this person, of those that are there.
+  /// Whether our server keeps something from this person, by [_keptKey]. The two versions of a film can be two items there.
   final _kept = <String, bool>{};
 
   /// Goes up with every change someone makes here, so that an answer from before it can be told.
@@ -89,7 +89,20 @@ class Requests {
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
 
   /// Whether [item] is on our server, but not for this person. Null as long as nobody knows.
-  bool? isKept(BaseItemDto item) => _canBeKept && reportOf(item).isThere ? _kept[item.id] : false;
+  bool? isKept(BaseItemDto item) => _isKept(reportOf(item), item.id!);
+
+  /// The same for what was asked for, in the quality that was.
+  bool? isRequestKept(RequestEntry entry) {
+    final (:request, :report) = entry;
+    return entry.standing == Standing.there
+        ? _isKept(report, outsideId(request.title.kind, request.title.number))
+        : false;
+  }
+
+  bool? _isKept(Report report, String id) => _canBeKept && report.isThere ? _kept[_keptKey(report, id)] : false;
+
+  /// What the service does not know on our server is only known by the [id] of its card.
+  static String _keptKey(Report report, String id) => report.serverId ?? id;
 
   bool get _canBeKept => _profile.policy?.hidesAnything ?? false;
 
@@ -142,7 +155,7 @@ class Requests {
     bool isElsewhere(OutsideCard card) => kinds.contains(card.item.outside!.kind) && !ours.contains(card.item.outside);
     return _newList(
       SeerrList.search(term),
-      onCards: (cards) => _findKept(cards.where(isElsewhere)),
+      onCards: (cards) => _findKept(cards.where(isElsewhere).map((card) => card.report)),
       isWanted: (card) => isElsewhere(card) && (_isMissing(card) || isKept(card.item) != false),
     );
   }
@@ -152,7 +165,7 @@ class Requests {
   /// Without repeats, and without what the owner wants left out.
   PagedList<BaseItemDto> newList(SeerrList list) => _newList(
     list,
-    onCards: _followKept,
+    onCards: (cards) => _followKept(cards.map((card) => card.report)),
     isWanted: (card) {
       final (standing, facts) = (card.report.standing, _connection.facts);
       return !(card.item.type == BaseItemKind.person ||
@@ -219,24 +232,25 @@ class Requests {
     return answer;
   }
 
-  /// Finds out which of [cards] our server keeps from this person. For someone who sees everything nobody is asked.
-  Future<void> _findKept(Iterable<OutsideCard> cards) async {
+  /// Finds out what our server keeps from this person of what [reports] are about. For someone who sees everything nobody
+  /// is asked.
+  Future<void> _findKept(Iterable<Report> reports) async {
     final ids = {
       if (_canBeKept)
-        for (final (:item, :report) in cards)
-          if (report.isThere) item.id!: ?report.serverId,
+        for (final report in reports)
+          if (report.isThere) ?report.serverId,
     };
     if (ids.isEmpty) {
       return;
     }
 
-    final seen = await _findSeen([...ids.values]);
-    _noteKept({for (final MapEntry(:key, :value) in ids.entries) key: !seen.contains(value)});
+    final seen = await _findSeen([...ids]);
+    _noteKept({for (final id in ids) id: !seen.contains(id)});
   }
 
   /// The same for what is on the screen meanwhile.
-  void _followKept(Iterable<OutsideCard> cards) => unawaited(
-    _findKept(cards).onError<Exception>((error, _) => _logger.debug('Nobody knows what is kept from them: $error')),
+  void _followKept(Iterable<Report> reports) => unawaited(
+    _findKept(reports).onError<Exception>((error, _) => _logger.debug('Nobody knows what is kept from them: $error')),
   );
 
   Future<Set<String>> _findSeen(List<String> ids) async {
@@ -370,9 +384,9 @@ class Requests {
   /// not asked for again.
   Future<BaseItemDto?> findInLibrary(BaseItemDto item, {Map<String, Future<BaseItemDto?>> asked = const {}}) async {
     final ours = await _findOurs(item, asked: asked);
-    final Report(:isThere, :serverId) = reportOf(item);
-    if (_canBeKept && isThere && (ours != null || serverId != null)) {
-      _noteKept({item.id!: ours == null});
+    final report = reportOf(item);
+    if (_canBeKept && report.isThere && (ours != null || report.serverId != null)) {
+      _noteKept({_keptKey(report, item.id!): ours == null});
     }
     return ours;
   }
@@ -720,9 +734,8 @@ class Requests {
         limit: limit,
       ),
     );
-    final titles = _summarizeTitles(entries);
-    _learn(titles, asked: asked);
-    _followKept(titles);
+    _learn(_summarizeTitles(entries), asked: asked);
+    _followKept(entries.map((entry) => entry.report));
     return (items: entries, total: total);
   }
 

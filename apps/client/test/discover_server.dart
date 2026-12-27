@@ -54,7 +54,7 @@ class Wish {
     'mediaType': isFilm ? 'movie' : 'tv',
     'status': is4k ? ordinaryStatus : mediaStatus,
     'status4k': is4k ? mediaStatus : 1,
-    'jellyfinMediaId': serverId,
+    is4k ? 'jellyfinMediaId4k' : 'jellyfinMediaId': serverId,
   };
 
   Map<String, Object?> get _json => {

@@ -553,6 +553,29 @@ void main() {
         expect(sut.isKept(third), isTrue);
       });
 
+      test('follows for both versions of what they asked for', () async {
+        const media = {'tmdbId': 3, 'status': 5, 'status4k': 5, 'jellyfinMediaId': 'seen', 'jellyfinMediaId4k': 'kept'};
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/user/2/requests': {
+            'results': [
+              {...newRequest(1, status: 5, number: 3, is4k: true), 'media': media},
+              {...newRequest(2, status: 5, number: 3), 'media': media},
+            ],
+          },
+          'GET /Items': const {
+            'Items': [
+              {'Id': 'seen'},
+            ],
+          },
+        }, policy: withTags);
+
+        final entries = await sut.newRequestList(RequestFilter.own).take(20);
+        await pumpEventQueue();
+
+        expect(entries.map(sut.isRequestKept), [true, false]);
+        expect(sut.isKept(third), isFalse);
+      });
+
       test('is asked by nobody who sees everything', () async {
         final (:server, :sut, connection: _, logger: _) = newContext({trending: cards});
 

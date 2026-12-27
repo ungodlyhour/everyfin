@@ -42,7 +42,7 @@ class RequestMark extends StatelessWidget {
         final entry = AskedFor.find(context, item);
         final Report(:download) = entry?.report ?? requests.reportOf(item);
         final standing = entry?.standing ?? requests.reportOf(item).standing;
-        final isKept = entry == null || standing == Standing.there ? requests.isKept(item) : false;
+        final isKept = entry == null ? requests.isKept(item) : requests.isRequestKept(entry);
         final sign = isKept == null ? null : signOf(standing, isKept: isKept);
         return Stack(
           children: [
