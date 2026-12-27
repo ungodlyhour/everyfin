@@ -252,9 +252,17 @@ class PlaybackReporter {
       _leaveToServer(left);
       await _endEncoding(left.playSessionId);
     }
-    if (left == _kept!.readLeft()) {
-      _kept.strike(left);
+    if (left != _kept!.readLeft()) {
+      return;
+    }
+
+    // Before the server hears of it, or the next start might give it back once more.
+    _kept.strike(left);
+    try {
       await _reportReturned(left);
+    } on ServerUnreachable catch (error) {
+      error.wasHeard ? null : _kept.putBack(left);
+      rethrow;
     }
   }
 

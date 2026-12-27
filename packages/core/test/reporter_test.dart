@@ -698,6 +698,14 @@ void main() {
       expect(ctx.store.values, isEmpty);
     });
 
+    test('is not replaced by the one before it when the server did not hear that it goes back', () async {
+      await ctx.sut.claim(plan);
+
+      ctx.kept.putBack((liveStreamId: 'tuner0', playSessionId: 'session0', sourceId: 'source0', isConverted: true));
+
+      expect(ctx.kept.read(), open);
+    });
+
     test('is not struck out with the one before it', () async {
       await ctx.sut.claim(plan);
 
@@ -939,6 +947,50 @@ void main() {
       await ctx.returnLeft();
 
       expect(ctx.server.changes, [_end, _end, _report]);
+    });
+
+    for (final (how, method, show, changes) in <(String, PlayMethod, void Function(_Context ctx), List<String>)>[
+      ('is converted', PlayMethod.transcode, (ctx) => ctx.showSession(), [_end, _report]),
+      ('plays as it is sent', PlayMethod.directPlay, (ctx) => ctx.showSession(channel: 'tuner1'), [_report]),
+    ]) {
+      test('goes back later when the server surely did not hear that, and $how', () async {
+        await ctx.startAgain(method: method);
+        show(ctx);
+        ctx.server.answers[_report] = const ServerUnreachable('', wasHeard: false);
+        await ctx.returnLeft();
+        ctx.server.answers[_report] = 204;
+
+        await ctx.returnLeft();
+        await ctx.returnLeft();
+
+        expect(ctx.server.changes, [...changes, ...changes]);
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    for (final answer in _withoutAnswer) {
+      // A second time it would be taken away from someone else.
+      test('does not go back again when the server may have heard that: $answer', () async {
+        await ctx.startAgain();
+        ctx.showSession();
+        ctx.server.answers[_report] = answer;
+        await ctx.returnLeft();
+
+        await ctx.returnLeft();
+
+        expect(ctx.server.changes, [_end, _report]);
+      });
+    }
+
+    test('is not written down again for someone who is no longer on this device', () async {
+      await ctx.startAgain();
+      ctx.showSession();
+      ctx.server.answers[_report] = const ServerUnreachable('', wasHeard: false);
+      ctx.isKnown = false;
+
+      await ctx.returnLeft();
+
+      expect(ctx.store.values, isEmpty);
     });
 
     test('goes back before the same channel is known to be here again', () async {

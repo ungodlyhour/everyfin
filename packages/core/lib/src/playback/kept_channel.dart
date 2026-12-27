@@ -74,10 +74,13 @@ class KeptChannel {
   /// Nobody has to wait for this. An app that ends sooner is one that the next start does not know of.
   void keep(OpenChannel channel) {
     _streams.channels.add(channel);
-    if (_isKnown()) {
-      unawaited(_write(_encode(channel, isGoingBack: false)));
-    }
+    _note(channel);
   }
+
+  /// The server surely did not hear that [channel] goes back. Another one may be open by now.
+  void putBack(OpenChannel channel) => read() == null ? _note(channel) : null;
+
+  void _note(OpenChannel channel) => _isKnown() ? unawaited(_write(_encode(channel, isGoingBack: false))) : null;
 
   /// The server has [channel] back soon, with this app or without it. This is written down before the server hears of it, or
   /// the next start might give it back once more.
