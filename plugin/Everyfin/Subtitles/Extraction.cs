@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Common;
 using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.MediaEncoding;
@@ -34,11 +35,13 @@ public sealed class Extraction
     private readonly IAttachmentExtractor _fonts;
     private readonly IPathManager _places;
     private readonly Shelf _shelf;
+    private readonly Report _report;
     private readonly bool _stopsWhenTold;
 
-    public Extraction(ISubtitleEncoder subtitles, IAttachmentExtractor fonts, IPathManager places, Shelf shelf, IApplicationHost jellyfin)
+    public Extraction(ISubtitleEncoder subtitles, IAttachmentExtractor fonts, IPathManager places, Shelf shelf, Kept kept, IApplicationHost jellyfin)
     {
         (_subtitles, _fonts, _places, _shelf) = (subtitles, fonts, places, shelf);
+        _report = new(Path.Combine(kept.Cache, "ffmpeg.log"));
         _stopsWhenTold = StopsWhenTold(jellyfin.ApplicationVersion, OperatingSystem.IsLinux());
     }
 
@@ -58,6 +61,7 @@ public sealed class Extraction
         finally
         {
             Offer(tracks, tracks);
+            _report.Delete();
         }
     }
 
@@ -143,8 +147,13 @@ public sealed class Extraction
     /// <summary>Has Jellyfin take out some of the tracks that lie in one file, all of them in one reading.</summary>
     private async Task TakeTracks(Film film, MediaStream[] these, CancellationToken stop)
     {
+        var empty = film.FindEmpty(these);
+
+        // The first 10.11 takes one without anything in it for what there is.
+        Array.ForEach([.. empty.Select(film.FindPlace).Where(File.Exists)], File.Delete);
+        var times = film.WasThere.Select(File.GetLastWriteTimeUtc).ToArray();
         Offer(film.Tracks, these);
-        var taking = _subtitles.ExtractAllExtractableSubtitles(film.File, stop);
+        var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, stop));
         try
         {
             if (!_stopsWhenTold)
@@ -160,11 +169,11 @@ public sealed class Extraction
 
         // By now somebody else who has waited for them may have half of them there.
         stop.ThrowIfCancellationRequested();
-        if (!File.Exists(film.File.Path))
+        if (!(_report.IsWhole() ?? empty.Length == 0))
         {
-            // Its disk has gone in the middle of it. Jellyfin takes what it has got until then for all that there is.
-            _shelf.Delete(film.File.Id, film.WasThere);
-            throw new FileNotFoundException($"{film.File.Path} went away while it was read");
+            // Jellyfin takes what it has got until then for all that there is. What has no note, Jellyfin 12 makes anew, whoever made it before.
+            _shelf.Delete(film.File.Id, [.. film.WasThere.Where((there, at) => File.GetLastWriteTimeUtc(there) == times[at])]);
+            throw new InvalidDataException($"{these[0].Path ?? film.File.Path} was not read to its end");
         }
     }
 

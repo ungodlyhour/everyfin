@@ -19,6 +19,7 @@ Nothing. It asks Jellyfin for subtitles as it always has, and gets them sooner. 
 | `Titles` | What people are likely to watch soon, asked of Jellyfin |
 | `Preparation` | Takes one after the other, as `Work` for the `Workshop` |
 | `Extraction` | Has Jellyfin take the subtitles and fonts out of one file, ends that, and works around what goes wrong there |
+| `Report` | What ffmpeg says about how it went, so that only what was read to its end counts |
 | `Shelf` | What is ready, how much room it takes, and what goes when there is no more. It notes that in `data/everyfin/subtitles.json` |
 
 The subtitles lie in Jellyfin's own `data/subtitles`, and the fonts in `data/attachments`, where it looks for them when somebody asks.

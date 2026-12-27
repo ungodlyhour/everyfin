@@ -80,10 +80,12 @@ public sealed class ExtractionTests : IDisposable
             _jellyfin.ListFiles(film));
     }
 
-    [Fact]
-    public async Task Before_Jellyfin_12_it_has_no_note()
+    [Theory]
+    [InlineData("10.11.0")]
+    [InlineData("10.11.11")]
+    public async Task Before_Jellyfin_12_it_has_no_note(string version)
     {
-        _jellyfin.Version = new(10, 11, 11);
+        _jellyfin.Version = new(version);
         var film = _jellyfin.AddFilm("Film", Words(), Words());
         _jellyfin.Inside[2] = string.Empty;
 
@@ -94,6 +96,7 @@ public sealed class ExtractionTests : IDisposable
 
     // Jellyfin takes them out of one file after the other, and gives up at the first in which a track is empty.
     [Theory]
+    [InlineData("10.11.0")]
     [InlineData("10.11.11")]
     [InlineData("12.4.0")]
     public async Task Words_beside_the_film_come_out_also_when_a_track_inside_is_empty(string version)
@@ -164,21 +167,83 @@ public sealed class ExtractionTests : IDisposable
         Assert.Empty(_jellyfin.ListFiles(film));
     }
 
-    // Jellyfin takes the half that it has got for all that there is.
+    // Jellyfin takes the half that it has got for all that there is, and ffmpeg ends as if all was well when a disk gives it no more.
+    [Theory]
+    [InlineData(Cinema.BrokenReport)]
+    [InlineData(Cinema.FullDiskReport)]
+    [InlineData(Cinema.CutReport)]
+    [InlineData(null)]
+    public async Task What_was_not_read_to_the_end_leaves_nothing_half_done(string? report)
+    {
+        _jellyfin.Version = new(10, 11, 11);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        var earlier = NewFolder(film, "1.srt");
+        await File.WriteAllTextAsync(earlier, "earlier", Now);
+        _jellyfin.Inside[2] = "half";
+        _jellyfin.Report = report;
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Take(film, [earlier]));
+
+        Assert.Equal($"{_jellyfin.GetFile(film).Path} was not read to its end", error.Message);
+        Assert.Equal(["1.srt: earlier"], _jellyfin.ListFiles(film));
+    }
+
+    // Jellyfin 12 makes what has no note anew, such as everything that is there from before.
     [Fact]
-    public async Task A_disk_that_goes_away_in_the_middle_leaves_nothing_half_done()
+    public async Task What_was_there_and_is_only_half_there_now_goes_too()
     {
         var film = _jellyfin.AddFilm("Film", Words(), Words());
-        await File.WriteAllTextAsync(NewFolder(film, "1.srt.meta"), "earlier", Now);
-        _jellyfin.Reading = (_, _) =>
+        var (noted, other) = (NewFolder(film, "1.srt"), NewFolder(film, "2.srt"));
+        foreach (var file in new[] { noted, $"{noted}.meta", other })
         {
-            File.Delete(_jellyfin.GetFile(film).Path);
-            return Task.CompletedTask;
-        };
+            await File.WriteAllTextAsync(file, "earlier", Now);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-1));
+        }
 
-        await Assert.ThrowsAsync<FileNotFoundException>(() => Take(film, [Path.Combine(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}"), "1.srt.meta")]));
+        _jellyfin.Report = Cinema.BrokenReport;
 
-        Assert.Equal(["1.srt.meta: earlier"], _jellyfin.ListFiles(film));
+        await Assert.ThrowsAsync<InvalidDataException>(() => Take(film, [noted, $"{noted}.meta", other]));
+
+        Assert.Equal(["1.srt: earlier", "1.srt.meta: earlier"], _jellyfin.ListFiles(film));
+    }
+
+    // The first 10.11 would leave it at that, whoever has left it there.
+    [Fact]
+    public async Task An_empty_file_from_before_is_made_anew()
+    {
+        _jellyfin.Version = new(10, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words());
+        await File.WriteAllTextAsync(NewFolder(film, "1.srt"), string.Empty, Now);
+
+        await Take(film);
+
+        Assert.Equal(["1.srt: words"], _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task What_is_there_already_needs_no_word_of_ffmpeg()
+    {
+        var film = _jellyfin.AddFilm("Film", Words());
+        await Take(film);
+        _jellyfin.Report = null;
+
+        await Take(film, [.. _jellyfin.Shelf.List($"{film.Id:N}")]);
+
+        Assert.Single(_jellyfin.Read);
+    }
+
+    // Whatever Jellyfin starts later is not to write there.
+    [Fact]
+    public async Task Nothing_of_what_ffmpeg_says_is_left()
+    {
+        await Take(_jellyfin.AddFilm("Film", Words()));
+
+        lock (Report.Turn)
+        {
+            Assert.Null(Environment.GetEnvironmentVariable("FFREPORT"));
+        }
+
+        Assert.Empty(Directory.EnumerateFiles(_jellyfin.Jellyfin.At("cache"), "*", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -325,7 +390,6 @@ public sealed class ExtractionTests : IDisposable
     private (Task Opened, Task Ended) ReadSlowly(BaseItem film)
     {
         var (opened, ended) = (new TaskCompletionSource(), new TaskCompletionSource());
-        _jellyfin.Inside[2] = string.Empty;
         _jellyfin.Reading = async (places, _) =>
         {
             var place = NewFolder(film, "2.srt");
@@ -336,6 +400,7 @@ public sealed class ExtractionTests : IDisposable
             await script.WaitForExitAsync(Now);
             await ffmpeg.WaitForExitAsync(Now);
             ended.SetResult();
+            throw new InvalidOperationException("ffmpeg has failed");
         };
         return (opened.Task, ended.Task);
     }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Everyfin.Frame;
@@ -25,8 +26,29 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 
 /// <summary>A Jellyfin with films, with people who watch them, and with an ffmpeg that takes out of each film what a test has put into it.</summary>
-public sealed class Cinema : IDisposable
+public sealed partial class Cinema : IDisposable
 {
+    /// <summary>The ends of what ffmpeg 7.1 says when all went well, when the disk gives it no more, and when it is ended from outside.</summary>
+    public const string WholeReport = """
+        [in#0/matroska,webm @ 0x7f92d4a0e140] EOF while reading input
+        [out#0/srt @ 0x7f8473a77040] Terminating thread with return code 0 (success)
+        [in#0/matroska,webm @ 0x7f92d4a0e140]   Total: 598 packets (9950 bytes) demuxed
+        """;
+
+    public const string BrokenReport = """
+        [in#0/matroska,webm @ 0x7f92d4a0e140] Error during demuxing: Input/output error
+        [out#0/srt @ 0x7f8473a77040] Terminating thread with return code 0 (success)
+        [in#0/matroska,webm @ 0x7f92d4a0e140]   Total: 229 packets (3795 bytes) demuxed
+        """;
+
+    public const string FullDiskReport = """
+        [out#0/srt @ 0x7f8473a77040] Error writing trailer: No space left on device
+        [in#0/matroska,webm @ 0x7f92d4a0e140]   Total: 598 packets (9950 bytes) demuxed
+        Conversion failed!
+        """;
+
+    public const string CutReport = "size=       6KiB time=00:03:49.00 bitrate=   0.2kbits/s speed=4.1e+04x";
+
     private readonly Dictionary<Guid, MediaSourceInfo[]> _files = [];
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
@@ -102,13 +124,16 @@ public sealed class Cinema : IDisposable
 
     public Func<string, CancellationToken, Task>? ReadingFonts { get; set; }
 
+    /// <summary>What the ffmpeg says that reads a film, as the real one does. Null when it does not come to that.</summary>
+    public string? Report { get; set; } = WholeReport;
+
     internal Kept Kept { get; }
 
     internal Shelf Shelf { get; }
 
     internal IPathManager Places { get; }
 
-    internal Extraction NewExtraction() => new(_subtitles, _fonts, Places, Shelf, _host);
+    internal Extraction NewExtraction() => new(_subtitles, _fonts, Places, Shelf, Kept, _host);
 
     internal Titles NewTitles() => new(_library, _series, _users, _data, _sources, new(_users), Jellyfin.Clock);
 
@@ -218,11 +243,15 @@ public sealed class Cinema : IDisposable
     }
 
     /// <summary>Before Jellyfin 12, whatever is there is done. That one wants a note beside it, which only a whole reading without a fault leaves.</summary>
-    private bool IsDone(string place) => Version.Major >= 12 ? File.Exists($"{place}.meta") : new FileInfo(place) is { Exists: true, Length: > 0 };
+    private bool IsDone(string place) => Version.Major >= 12 ? File.Exists($"{place}.meta") : IsThere(place);
+
+    /// <summary>The first 10.11 is content with a file that has nothing in it.</summary>
+    private bool IsThere(string place) => new FileInfo(place) is { Exists: true } file && (file.Length > 0 || Version == new Version(10, 11, 0));
 
     private async Task<bool> Take(MediaSourceInfo file, string source, MediaStream[] tracks, CancellationToken stop)
     {
         Read.Enqueue($"{Path.GetFileNameWithoutExtension(source)}: {string.Join(", ", tracks.Select(track => track.Index))}");
+        WriteReport();
         var places = tracks.Select(track => GetPlace(track, file)).ToArray();
         Directory.CreateDirectory(Places.GetSubtitleFolderPath(file.Id));
         if (Reading is not null)
@@ -240,14 +269,15 @@ public sealed class Cinema : IDisposable
 
         foreach (var (track, place) in tracks.Zip(places))
         {
-            if (Inside.GetValueOrDefault(track.Index, "words") is { Length: > 0 } words && !File.Exists(place))
+            if (Version.Major >= 12 || !File.Exists(place))
             {
-                File.WriteAllText(place, words);
+                File.WriteAllText(place, Inside.GetValueOrDefault(track.Index, "words"));
             }
         }
 
-        if (!places.All(File.Exists))
+        if (!places.All(IsThere))
         {
+            Array.ForEach([.. places.Where(place => !IsThere(place))], File.Delete);
             return false;
         }
 
@@ -258,6 +288,22 @@ public sealed class Cinema : IDisposable
 
         return true;
     }
+
+    /// <summary>Jellyfin starts it before it gives the call back, and it writes where the environment says at that moment.</summary>
+    private void WriteReport()
+    {
+        if (Report is not null && Environment.GetEnvironmentVariable("FFREPORT") is { } said && Said().Match(said) is { Success: true } match)
+        {
+            File.WriteAllText(Escaped().Replace(match.Groups[1].Value, "$1").Replace("%%", "%", StringComparison.Ordinal), Report);
+        }
+    }
+
+    // As ffmpeg reads it: the level is verbose or more, without which it does not say how much it has read.
+    [GeneratedRegex(@"^file=((?:\\.|[^\\:'])+):level=40$")]
+    private static partial Regex Said();
+
+    [GeneratedRegex(@"\\(.)")]
+    private static partial Regex Escaped();
 
     private async Task TakeFonts(string id, CancellationToken stop)
     {
