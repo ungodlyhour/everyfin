@@ -86,7 +86,7 @@ internal sealed class Keeper
     public Allowance? Find(Guid person) => _allowances.GetValueOrDefault(person);
 
     /// <summary>When the day ends on which this was watched.</summary>
-    public DateTimeOffset GetEndOfDay(Allowance allowance) => _days.GetEnd(allowance.Note.Day);
+    public DateTimeOffset GetEndOfDay(Allowance allowance) => _days.GetEnd(allowance.LastDay);
 
     public void Change(LimitsSettings settings)
     {

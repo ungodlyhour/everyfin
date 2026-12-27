@@ -295,10 +295,10 @@ public sealed class AllowanceTests
     // A server without a battery begins years ago or ahead, and somebody may set another zone.
     [Theory]
     [InlineData(-1, 50)]
-    [InlineData(-2, 60)]
-    [InlineData(-3000, 60)]
+    [InlineData(-2, 50)]
+    [InlineData(-3000, 50)]
     [InlineData(3000, 60)]
-    public void A_clock_that_goes_back_a_little_gives_nobody_a_new_day(int days, int left)
+    public void A_clock_that_goes_back_gives_nobody_a_new_day(int days, int left)
     {
         Play("tv");
         Pass(10 * Minute);
@@ -307,6 +307,44 @@ public sealed class AllowanceTests
         _today = Today.AddDays(days);
         Pass(Second);
         Assert.Equal(left * Minute, _sut.Left);
+
+        _today = Today;
+        Pass(Second);
+        Assert.Equal(left * Minute, _sut.Left);
+    }
+
+    // An app says when they can go on.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(-2, -2)]
+    [InlineData(1, 1)]
+    public void What_was_watched_counts_until_another_day_begins(int days, int last)
+    {
+        _today = Today.AddDays(days);
+        Pass(Second);
+
+        Assert.Equal(Today.AddDays(last), _sut.LastDay);
+    }
+
+    // Or nobody who watched while it was years ahead would ever have another day.
+    [Fact]
+    public void The_next_day_by_such_a_clock_is_a_new_one()
+    {
+        Play("tv");
+        Pass(60 * Minute);
+        Stop("tv");
+        _today = Today.AddDays(-3000);
+        Pass(Second);
+
+        Assert.Equal((TimeSpan.Zero, 60 * Minute), (GetLeftAfterRestart(0), GetLeftAfterRestart(1)));
+
+        TimeSpan GetLeftAfterRestart(int days)
+        {
+            var sut = new Allowance(_sut.Note) { Limit = 60 * Minute };
+            sut.Count(_today.AddDays(days), Second, Second, [], [], []);
+            return sut.Left;
+        }
     }
 
     [Fact]

@@ -27,6 +27,9 @@ internal sealed class Allowance(LimitsNote note)
     private readonly Lock _turn = new();
     private LastMinutes _last = new();
     private DateOnly _day = note.Day;
+
+    // What the clock says. It is an earlier day than that after it was put back.
+    private DateOnly _today = note.Today ?? note.Day;
     private TimeSpan _used = TimeSpan.FromSeconds(note.Seconds);
     private Player[] _playing = [];
 
@@ -46,7 +49,19 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return new(_day, (_used - _last.Unconfirmed).TotalSeconds);
+                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today);
+            }
+        }
+    }
+
+    /// <summary>The last day on which what was watched counts.</summary>
+    public DateOnly LastDay
+    {
+        get
+        {
+            lock (_turn)
+            {
+                return _today.AddDays(1) == _day ? _day : _today;
             }
         }
     }
@@ -84,7 +99,7 @@ internal sealed class Allowance(LimitsNote note)
     }
 
     /// <summary>Counts what was watched since the last time, and returns what the person has to be told now.</summary>
-    /// <param name="today">A clock that goes back leaves the day as it is, or it would begin anew.</param>
+    /// <param name="today">What the clock says. It may have been put back, or have been years ahead: a new day is one that comes after another.</param>
     /// <param name="now">By the clock that only runs, as what is unreported has it.</param>
     /// <param name="passed">How long ago the last time was.</param>
     /// <param name="alive">The players that play or pause a film and have given a sign of themselves lately.</param>
@@ -94,11 +109,12 @@ internal sealed class Allowance(LimitsNote note)
     {
         lock (_turn)
         {
-            if (today != _day && today != _day.AddDays(-1))
+            if (today > _today && today != _day)
             {
                 (_day, _used, _last) = (today, TimeSpan.Zero, new());
             }
 
+            _today = today;
             // A player that has just stopped has told of that.
             var isSignOfLife = _playing.Any(before => all.Any(player => player.Id == before.Id && (player.LastSign != before.LastSign || player.Title is null)));
             if (!isSignOfLife && !_playing.Any(before => alive.Any(player => player.Id == before.Id)))

@@ -8,4 +8,5 @@ public sealed record LimitsSettings(string? Zone, IReadOnlyDictionary<Guid, Limi
 public sealed record Limit(int? Minutes);
 
 /// <summary>What is noted of somebody: how much they have watched on that day.</summary>
-public sealed record LimitsNote(DateOnly Day, double Seconds);
+/// <param name="Today">What the clock says when that is an earlier day, because it was put back.</param>
+public sealed record LimitsNote(DateOnly Day, double Seconds, DateOnly? Today = null);
