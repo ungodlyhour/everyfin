@@ -204,6 +204,8 @@ class PlaybackPlanner {
 
   bool get overshoots => _capabilities.overshoots;
 
+  bool get picksSound => _capabilities.picksSound;
+
   bool get stopsForSubtitles => _capabilities.stopsForSubtitles;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;

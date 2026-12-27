@@ -40,6 +40,33 @@ void main() {
     });
   }
 
+  test(
+    'a player with one say about sound gets no file for another, and a channel only with sound that MPEG may have',
+    () {
+      const sut = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [VideoSupport(codec: 'h264')],
+        audioCodecs: ['aac', 'eac3', 'flac'],
+        segmentFormat: SegmentFormat.fmp4,
+        segmentVideoCodecs: ['h264'],
+        segmentAudioCodecs: ['aac', 'eac3', 'flac'],
+        channelAudioCodecs: ['aac'],
+        picksSound: false,
+      );
+
+      final film = mapDeviceProfile(sut, maxBitrate: 8000000);
+      final channel = mapDeviceProfile(sut, maxBitrate: 8000000, isLive: true);
+
+      final rule = film.codecProfiles.singleWhere((rule) => rule.type == CodecType.videoAudio);
+      final about = {
+        for (final condition in rule.conditions) condition.property: (condition.condition, condition.value),
+      };
+      expect(about[ProfileConditionValue.isSecondaryAudio], (ProfileConditionType.equals, 'false'));
+      expect(film.transcodingProfiles.first.audioCodec, 'aac,eac3,flac');
+      expect(channel.transcodingProfiles.first.audioCodec, 'aac');
+    },
+  );
+
   for (final (name, choices, isPlayed, limit) in [
     ('a limit for converted sound leaves the rest alone', const ConversionChoices(maxAudioChannels: 2), true, '6'),
     (

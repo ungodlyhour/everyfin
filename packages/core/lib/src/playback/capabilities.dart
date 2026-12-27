@@ -111,6 +111,7 @@ class PlaybackCapabilities {
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
     this.fmp4VideoCodecs = const [],
+    this.channelAudioCodecs,
     this.surroundCodec,
     this.passedOn = const {},
     this.codecsIn = const {},
@@ -124,6 +125,7 @@ class PlaybackCapabilities {
     this.goesByPieces = false,
     this.landsExactly = false,
     this.overshoots = false,
+    this.picksSound = true,
     this.stopsForSubtitles = false,
     this.piecesAhead,
     this.room,
@@ -152,6 +154,9 @@ class PlaybackCapabilities {
   /// What the player takes in pieces as well, but only in fMP4 and not in the [segmentFormat]. The server converts to it when
   /// somebody asks for that.
   final List<String> fmp4VideoCodecs;
+
+  /// What sound may come in the pieces of a channel, which are MPEG. Null for the same as in all others.
+  final List<String>? channelAudioCodecs;
 
   /// What sound with more than two channels is converted to instead. From other codecs, soundbars and receivers often
   /// get no more than two of them.
@@ -195,6 +200,10 @@ class PlaybackCapabilities {
   /// Whether a jump ahead ends at the next place where the picture can start, and one back at the place before. Then the
   /// seconds in between are missed, unless the player is sent back to the same place once it is past that.
   final bool overshoots;
+
+  /// Whether somebody can choose among the sounds of a file. A player that always takes the same one gets the file
+  /// repackaged for another.
+  final bool picksSound;
 
   /// Whether the picture stands still for a moment as the player begins to hand out subtitles of its file.
   final bool stopsForSubtitles;
@@ -249,6 +258,7 @@ class PlaybackCapabilities {
           passedOn: passedOn,
           maxAudioChannels: maxAudioChannels,
           audioContainers: audioContainers,
+          picksSound: picksSound,
           maxStreams: maxStreams,
         );
 

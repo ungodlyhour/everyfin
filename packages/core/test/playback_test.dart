@@ -2335,6 +2335,39 @@ void main() {
       expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('EnableDirectPlay', false));
     });
 
+    for (final (name, marks, chosen, isRepackaged) in [
+      ('gets the file for the first one', const {}, 1, false),
+      ('gets it repackaged for another', const {}, 2, true),
+      (
+        'gets it repackaged for the first when another is marked, which it may play instead',
+        const {'IsDefault': true},
+        1,
+        true,
+      ),
+    ]) {
+      test('a player that nobody can tell which sound to play $name', () async {
+        final ctx = TestContext(
+          secondAudio: marks.cast(),
+          capabilities: const PlaybackCapabilities(
+            containers: ['mkv'],
+            video: [VideoSupport(codec: 'h264')],
+            audioCodecs: ['aac'],
+            segmentFormat: SegmentFormat.fmp4,
+            segmentVideoCodecs: ['h264'],
+            segmentAudioCodecs: ['aac'],
+            picksSound: false,
+          ),
+        );
+        await ctx.sut.start(ctx.item);
+
+        await ctx.sut.selectAudio(chosen);
+
+        expect(ctx.player.current.isConverted, isRepackaged);
+        expect([for (final session in ctx.player.sessions) ...session.log], isNot(contains(startsWith('audio'))));
+        expect(ctx.phase, PlaybackPhase.playing);
+      });
+    }
+
     test('has the server convert surround sound of the chosen track for a receiver', () async {
       const capabilities = PlaybackCapabilities(
         containers: ['mkv'],

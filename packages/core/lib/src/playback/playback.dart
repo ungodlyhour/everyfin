@@ -3473,6 +3473,12 @@ class Playback {
       return index == null;
     }
 
+    if (!_planner.picksSound) {
+      // Most take the first, and some the one that is marked in the file.
+      final marked = streams.where((stream) => stream.isDefault ?? false).firstOrNull;
+      return streams.first.index == index && (marked == null || marked.index == index);
+    }
+
     // Some players leave out what they cannot play.
     final known = streams.where(_planner.knowsSound).toList();
     return session.selectAudio((count) {

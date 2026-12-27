@@ -269,7 +269,10 @@ DeviceProfile mapDeviceProfile(
         // For channels, servers look at no other. The planner has the say about what they then send.
         container: (isLive ? SegmentFormat.ts : capabilities.segmentFormat).container,
         videoCodec: codecsToConvertTo.join(','),
-        audioCodec: preferring(soundToConvertTo, capabilities.segmentAudioCodecs).join(','),
+        audioCodec: preferring(
+          soundToConvertTo,
+          (isLive ? capabilities.channelAudioCodecs : null) ?? capabilities.segmentAudioCodecs,
+        ).join(','),
         maxAudioChannels: '$maxAudioChannels',
         breakOnNonKeyFrames: false,
         // A broadcast comes in no faster than it is watched, so waiting for three pieces takes nine seconds.
@@ -355,6 +358,8 @@ DeviceProfile mapDeviceProfile(
           codec: codecs?.join(','),
           conditions: [
             atMost(ProfileConditionValue.audioChannels, _findMaxChannelsAsIs(codecs?.first, capabilities, choices)),
+            if (!capabilities.picksSound)
+              condition(ProfileConditionType.equals, ProfileConditionValue.isSecondaryAudio, 'false'),
           ],
         ),
     ],
