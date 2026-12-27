@@ -102,7 +102,13 @@ abstract class LineMark {
     _down = isHeld ? null : direction;
   }
 
-  void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration least = Duration.zero}) {
+  void _press(
+    int direction, {
+    bool isSkip = false,
+    Duration? skip,
+    Duration? rest,
+    Duration least = Duration.zero,
+  }) {
     _forgetLast();
     if (!canSeek || isHeld) {
       return;
@@ -137,7 +143,12 @@ abstract class LineMark {
     final now = _steady();
     _repeatedAt = now;
     if (_run == null) {
-      _run = HeldRun(from: target.value ?? position, direction: direction, since: now, length: length);
+      _run = HeldRun(
+        from: target.value ?? position,
+        direction: direction,
+        since: now,
+        length: length,
+      );
       _told.clear();
       _follow();
     }
@@ -188,14 +199,22 @@ abstract class LineMark {
     _isSilent = isSilent;
     final (:place, speed: _) = run.at(now);
     _put(place, direction: run.direction);
-    _told.add((at: now, place: place));
-    if (_told.length > 1 && _told[1].at <= now - handDelay) {
-      _told.removeAt(0);
-    }
+    _note(place, at: now);
     sign.value = (direction: run.direction, pace: run.paceAt(now));
     _timer?.cancel();
     _timer = Timer(scrubTelling, _follow);
   }
+
+  void _note(Duration place, {required Duration at}) {
+    _told.add((at: at, place: place));
+    while (_told.length > 1 && _told[1].at <= at - handDelay) {
+      _told.removeAt(0);
+    }
+  }
+
+  Duration _toldAt(Duration time) => _told
+      .lastWhere((told) => told.at <= time, orElse: () => _told.first)
+      .place;
 
   /// The mark stands at what was to be seen when the hand began to let go, unless the end of the run [isExact]. At an end of
   /// the video, and at live, nobody has gone too far. Nothing goes there yet, because the press of another key that ends the
@@ -211,17 +230,20 @@ abstract class LineMark {
     final HeldRun(:from, :direction) = run;
     final (:place, :speed) = run.at(time);
     final isAtEnd = _clamp(place) != place || _isLive(place, direction);
-    final seen = isAtEnd || isExact
-        ? place
-        : _told.lastWhere((told) => told.at <= time - handDelay, orElse: () => _told.first).place;
+    final seen = isAtEnd || isExact ? place : _toldAt(time - handDelay);
     // Held only a little too long, it was a press.
     final hasRun = seen != from;
     if (hasRun) {
       _rung = _rungFor(speed);
       _way = direction;
     }
-    final found = hasRun && !isAtEnd ? _attract(seen, handScatter * speed) : seen;
-    _put((found - from) * direction < Duration.zero ? from : found, direction: direction);
+    final found = hasRun && !isAtEnd
+        ? _attract(seen, handScatter * speed)
+        : seen;
+    _put(
+      (found - from) * direction < Duration.zero ? from : found,
+      direction: direction,
+    );
     sign.value = null;
   }
 
@@ -234,7 +256,8 @@ abstract class LineMark {
   }
 
   int? _rungAfter(int direction) => switch (_rung) {
-    final int rung when direction != _way && rung < scrubSteps.length - 1 => rung + 1,
+    final int rung when direction != _way && rung < scrubSteps.length - 1 =>
+      rung + 1,
     final rung => rung,
   };
 
@@ -246,7 +269,9 @@ abstract class LineMark {
     }
 
     Aim after(int direction) {
-      final wanted = _clamp(place + scrubSteps[_rungAfter(direction)!] * direction);
+      final wanted = _clamp(
+        place + scrubSteps[_rungAfter(direction)!] * direction,
+      );
       final isLive = _isLive(wanted, direction);
       return (place: landingFor(isLive ? last : wanted), isLive: isLive);
     }
@@ -268,7 +293,9 @@ abstract class LineMark {
     final edges = this.edges;
     final before = edges.where((edge) => edge <= wanted).lastOrNull;
     final after = edges.where((edge) => edge > wanted).firstOrNull;
-    final most = before == null || after == null ? reach : (after - before) * largestPull;
+    final most = before == null || after == null
+        ? reach
+        : (after - before) * largestPull;
     final limit = most < reach ? most : reach;
     if (before != null && wanted - before <= limit) {
       return before;
@@ -281,11 +308,8 @@ abstract class LineMark {
   void hold(Aim aim) {
     _forgetLast();
     if (canSeek) {
-      _timer?.cancel();
+      _letGo();
       _down = null;
-      _run = null;
-      _rung = null;
-      sign.value = null;
       _isHeld = true;
       _tell(aim.place, isLive: aim.isLive);
     }
@@ -309,7 +333,8 @@ abstract class LineMark {
     target.value = landingFor(place);
   }
 
-  bool _isLive(Duration place, int direction) => isComingIn && direction > 0 && last - place <= liveLag;
+  bool _isLive(Duration place, int direction) =>
+      isComingIn && direction > 0 && last - place <= liveLag;
 
   /// Goes to the mark after a [rest], and while the key is down after [least] at the earliest.
   void _settle(Duration rest, {Duration least = Duration.zero}) {
@@ -350,12 +375,17 @@ abstract class LineMark {
   }
 
   void _forget() {
+    _letGo();
+    _isHeld = false;
+    target.value = null;
+  }
+
+  /// No key moves the mark any more.
+  void _letGo() {
     _timer?.cancel();
     _run = null;
     _rung = null;
-    _isHeld = false;
     sign.value = null;
-    target.value = null;
   }
 
   Duration _clamp(Duration place) {
