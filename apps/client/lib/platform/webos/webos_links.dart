@@ -29,8 +29,10 @@ class WebosLinks implements AppLinks {
       }
     }
 
-    for (final said in (await _arguments.readAsString()).split('\x00')) {
-      open(readMap(said)['parameters']);
+    for (final argument in (await _arguments.readAsString()).split('\x00')) {
+      final said = readMap(argument);
+      // The open webOS puts them beside what it says itself, and others under a name of their own.
+      open(said['parameters'] ?? said);
     }
     await _engine.invokeMethod<void>('connect', {'method': _event, 'instanceId': _listener});
     const EventChannel('webos/system/events/$_event$_listener').receiveBroadcastStream().listen(open);
