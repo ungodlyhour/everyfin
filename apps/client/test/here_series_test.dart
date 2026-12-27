@@ -66,16 +66,17 @@ void main() {
     await home.finish();
   });
 
-  testWidgets('has a picture that goes on counting without the server', (tester) async {
+  testWidgets('counts only unwatched episodes on this phone', (tester) async {
     final home = homeWith(tester, others: 1)..have(['season']);
     await leave(home);
     openHere(shellOf(home));
     await home.ctx.settle();
-    expect(pictures(tester), [('series', 3, false)]);
-    await watch(home, 'e1');
     expect(pictures(tester), [('series', 2, false)]);
-    await watch(home, 'e2');
+    await watch(home, 'e1');
     expect(pictures(tester), [('series', 1, false)]);
+    await watch(home, 'e2');
+    expect(pictures(tester), isEmpty);
+    expect(home.here.find('series')!.unplayedCount, 1);
     await home.ctx.shoot('watched-here');
     await home.finish();
   });
@@ -85,9 +86,9 @@ void main() {
     await leave(home);
     openHere(shellOf(home));
     await home.ctx.settle();
-    expect(pictures(tester), [('season', 2, false), ('series', 2, false)]);
+    expect(pictures(tester), [('season', 2, false), ('series', 1, false)]);
     await watch(home, 'e1');
-    expect(pictures(tester), [('season', 1, false), ('series', 1, false)]);
+    expect(pictures(tester), [('season', 1, false)]);
     await home.finish();
   });
 

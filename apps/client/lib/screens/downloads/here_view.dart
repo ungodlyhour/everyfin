@@ -198,11 +198,25 @@ class _HereViewState extends State<HereView> {
   Widget _drawPicture(BaseItemDto item, Size size) =>
       ItemPicture(item: item, artwork: size.aspectRatio > 1 ? item.wide : item.poster, width: size.width);
 
+  /// Counts what can be watched here. Whether the whole series is watched remains up to the server.
+  BaseItemDto _cardOf(HereGroup group) {
+    final item = group.item;
+    if (item.type != BaseItemKind.series) {
+      return item;
+    }
+
+    final left = group.titles.where((episode) => !episode.isPlayed).length;
+    return BaseItemDto({
+      ...item.json,
+      'UserData': {...?item.userData?.json, 'UnplayedItemCount': left},
+    });
+  }
+
   Section _buildGroup(HereGroup group) {
     final HereGroup(:item) = group;
     return _row(
       id: 'here-${item.id}',
-      item: item,
+      item: _cardOf(group),
       detail: _describe(group),
       onSelect: () => openItem(context, item),
       onPlay: group.item.type == BaseItemKind.series ? null : () => playWithKey(context, item),
