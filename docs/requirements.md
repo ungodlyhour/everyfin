@@ -2490,6 +2490,16 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which builds features into the plugin that miss a part of Jellyfin, and uses the page in a browser. What an app hears is in [plugin.md](plugin.md).
 
+### SRV-4: the client and the plugin
+
+- The client asks the server for the plugin by itself, once everything on the home screen is there, and holds nothing up for the answer. It asks again whenever its line to the server was cut, because a plugin comes and goes only with a restart.
+- What a person was told last goes for them on this server from the next start on, until the server says something else. Nobody else on the device has it, and it goes with the person.
+- A server without the plugin, with one from before it had features, or with something else at that address is as if there was no plugin. When nobody answers, or the server is in trouble, what is known stays.
+- A feature that comes, goes or changes does so in the client without a new start. A feature, or a version of one, that the client does not know is left out.
+- Settings, Server says to an administrator that Everyfin is on this server, in which version, and which of its features are on or off. A press opens the page in Jellyfin's dashboard where that is changed. Where nobody would use a browser, such as on a TV, it says where that page is. Everybody else sees nothing of it, and nobody does on a server without the plugin. The search in the settings finds it.
+
+**Check:** open the client on a server without the plugin and on one with it: the home screen is there equally fast, and what it asks until then is the same. Open Settings, Server as an administrator and as somebody else. Leave that page open, install the plugin and restart the server: its lines come a few seconds after the server is back. Take it off and restart the server: they go.
+
 ## New versions
 
 ### VER-1: hearing of one

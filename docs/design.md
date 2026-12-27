@@ -1404,6 +1404,17 @@ What the web app costs a server, measured on a busy PC with the web app of the s
 
 The frame of the features costs nothing that could be told from chance, over five starts each by turns on 10.11.0, 10.11.11 and 12.4: 0.2 s of a processor less to 0.2 s more, and 2 MB less to 3 MB more. With one feature it was 0.4 s less to 0.7 s more, where two starts without any plugin differ by up to 1.8 s. `about` takes 0.2 to 5.4 ms longer than Jellyfin's own `/System/Info/Public`, which took 0.4 to 7 ms on that PC.
 
+**The app asks once its home page is up** (`Home.isUp`), and not with the first questions, because it does without the plugin until then or goes by what it was told last time (`ServerPlugin`). Any answer that the plugin would not give means that there is none. Only silence, a server in trouble and a sign-in that has ended say nothing. The start costs the same, measured on a busy PC with 33 films and episodes, over 30 starts each by turns, in ms until every row was there, before and after:
+
+| | Without the plugin | With it |
+| --- | --- | --- |
+| Jellyfin 12.4 | 216 > 176 | 185 > 190 |
+| the same, every answer 80 ms later | 292 > 295 | 265 > 257 |
+| Jellyfin 10.11 | 206 > 210 | 243 > 205 |
+| the same, every answer 80 ms later | 334 > 334 | 341 > 358 |
+
+That goes up and down by chance. What does not: 13 questions until then in all of them, and the one about the plugin never before the last row. It was answered after 5 to 12 ms.
+
 ## Feature plan
 
 What is there already, compared with the official app: [parity.md](parity.md).

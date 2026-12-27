@@ -15,7 +15,7 @@ What it does for the people who use it, and how to install it, is in [plugin/REA
 - `on` says whether it is there for the person who asks. It is `false` for whom it is not meant, when an administrator has turned it off, and when it does not work with this Jellyfin.
 - Whatever else a feature says is described with that feature.
 
-An app asks after its first page, and again when its line to the server was cut, because a plugin comes and goes only with a restart. **404 means that there is no plugin**, or the one from before it had any features. An app works without it as it always has.
+An app asks after its first page, and again when its line to the server was cut, because a plugin comes and goes only with a restart. It keeps the answer for the next start. **404 means that there is no plugin**, or the one from before it had any features. So does whatever else no plugin of ours would say. An app works without it as it always has.
 
 ## Addresses
 
@@ -114,6 +114,20 @@ The constructor gets what Jellyfin has, and the classes of the plugin. Each of t
 The page fills every field with the setting of its name and sends them all when somebody presses Save: a box to tick as `true` or `false`, a number as a number, everything else as text. Below them it shows the line from `GetState`, or what is wrong. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders.
 
 What needs more has a `<script>` that gives its part a `show(settings)` and a `read()`. `everyfinPage` is the page in there, and `everyfinPage.ask('GET', 'echo/1/word')` asks the plugin. Jellyfin replaces every dollar with braces in a page by a translation, so template strings do not work.
+
+### In the app
+
+`session.plugin` knows what this person was told last, from the start on (`packages/core/lib/src/plugin/`). `offer` is null for as long as a feature does nothing for them, or only in versions that this app does not know, and changes only with that feature:
+
+```dart
+final subtitles = session.plugin.offer(PluginFeature.subtitles);
+if (subtitles.value case (version: _, :final values)) { … }
+subtitles.listen((offer) => …);
+```
+
+- A feature is one line in `PluginFeature`, with the versions that the app can talk to.
+- Whoever gets a 404 from a feature calls `session.plugin.ask()`.
+- Its name on the page Settings, Server is one line in `plugin_rows.dart`. That page shows an administrator the `on` that they are told themselves. So a feature that does something for others alone, such as a limit for children, says `true` to administrators while it is turned on.
 
 ### The rules
 
