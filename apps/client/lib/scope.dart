@@ -329,7 +329,9 @@ class Services {
 
     try {
       if (await _isRefused(account)) {
-        toasts.show(Toast(t('signed_out_by_server', {'name': account.userName}), icon: AppIcons.signOut));
+        toasts.show(
+          Toast(t('signed_out_by_server', {'name': account.userName}), icon: AppIcons.signOut, isAboutPeople: true),
+        );
         await accounts.expire(token);
       }
     } on Exception catch (error) {

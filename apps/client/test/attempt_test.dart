@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/toasts.dart';
 import 'package:client/screens/attempt.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,4 +28,20 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('what was said to someone goes with them, and what is about their sign-in stays', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await attempt(tester.element(find.byType(HomeView)), () async {}, done: 'Requested');
+    ctx.services.toasts.show(const Toast('Zed was signed out', isAboutPeople: true));
+    await tester.pump();
+    expect(find.text('Requested'), findsOneWidget);
+
+    await ctx.services.accounts.activate(null);
+    await tester.pump();
+
+    expect(find.text('Requested'), findsNothing);
+    expect(find.text('Zed was signed out'), findsOneWidget);
+    await ctx.finish();
+  });
 }

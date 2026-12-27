@@ -15,7 +15,9 @@ import '../theme.dart';
 /// Has the server of [signIn] give this device numbers, with which people are let in from another one.
 QuickConnect waitForGuests(Services services, SignIn signIn) => signIn.quickConnect(
   places: placesInCode,
-  onLate: (account) => services.toasts.show(Toast(t('guests_late', {'name': account.userName}), icon: AppIcons.check)),
+  onLate: (account) => services.toasts.show(
+    Toast(t('guests_late', {'name': account.userName}), icon: AppIcons.check, isAboutPeople: true),
+  ),
 );
 
 /// All of those numbers for the camera of a phone. The place is kept until they are there.

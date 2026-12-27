@@ -64,8 +64,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     super.initState();
     _enter();
     _stops = [
-      widget.running.session.listen((_) => setState(_enter)),
-      _services.accounts.question.listen((_) => _findSession() == _session ? null : setState(_enter)),
+      widget.running.session.listen((_) => _change()),
+      _services.accounts.question.listen((_) => _findSession() == _session ? null : _change()),
       reading.listen(_onReading),
       _services.idle.isIdle.listen((_) => _tellWayOut()),
     ];
@@ -96,6 +96,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     final session = widget.running.session.value;
     final isHidden = _services.accounts.question.value != null || (session?.isOver ?? false);
     return isHidden ? null : session;
+  }
+
+  void _change() {
+    _services.toasts.startOver();
+    setState(_enter);
   }
 
   /// Another person starts with a fresh stack of screens.

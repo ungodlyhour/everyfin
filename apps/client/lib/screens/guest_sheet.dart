@@ -58,6 +58,7 @@ Future<bool> letGuestsIn(
           ? t('guests_in_one', {...target, 'name': people.single.userName})
           : t('guests_in', {...target, 'count': people.length}),
       icon: AppIcons.check,
+      isAboutPeople: true,
     ),
   );
   return true;

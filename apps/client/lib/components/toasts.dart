@@ -11,7 +11,14 @@ import 'observe.dart';
 import 'room.dart';
 
 class Toast {
-  const Toast(this.text, {this.title, this.icon, this.subject, this.duration = noticeDuration});
+  const Toast(
+    this.text, {
+    this.title,
+    this.icon,
+    this.subject,
+    this.isAboutPeople = false,
+    this.duration = noticeDuration,
+  });
 
   final String? title;
   final String text;
@@ -19,6 +26,9 @@ class Toast {
 
   /// A newer toast about the same thing takes the place of the older one.
   final String? subject;
+
+  /// Whether it is about who can use this device. Any other is for whoever is there when it comes.
+  final bool isAboutPeople;
   final Duration duration;
 }
 
@@ -58,6 +68,9 @@ class Toasts {
     final all = [...others, toast];
     shown.value = all.sublist(max(0, all.length - _most));
   }
+
+  /// For the next person, who has nothing to do with what the one before was told.
+  void startOver() => shown.value = [...shown.value.where((toast) => toast.isAboutPeople)];
 
   void remove(Toast toast) => shown.value = [...shown.value.where((other) => other != toast)];
 }
