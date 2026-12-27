@@ -203,6 +203,19 @@ void main() {
       expect(page.similar, isEmpty);
     });
 
+    test('asks with its tracks how they were recorded, and not once more for that', () async {
+      final (sut, server) = newSut({
+        'GET /Items/al1': _album,
+        'GET /Items/al1/Similar': newPage(const []),
+        'GET /Items': newPage([_song(1)]),
+      });
+
+      await sut.getAlbum('al1');
+
+      final songs = server.to('/Items').where((request) => request.uri.queryParameters['includeItemTypes'] == 'Audio');
+      expect(songs.single.uri.queryParameters['fields'], 'MediaStreams');
+    });
+
     test('fails without its tracks', () {
       final (sut, _) = newSut({'GET /Items/al1': _album, 'GET /Items': 500, 'GET /Items/al1/Similar': 500});
 

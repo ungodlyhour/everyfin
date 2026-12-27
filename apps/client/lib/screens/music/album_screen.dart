@@ -8,8 +8,10 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/detail_text.dart';
 import '../../components/edges.dart';
+import '../../components/file_badges.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
@@ -18,6 +20,7 @@ import '../../components/spoken_heading.dart';
 import '../../components/theme_media.dart';
 import '../../components/tv_canvas.dart';
 import '../../components/whole_words.dart';
+import '../../file_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -69,6 +72,9 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
   static const _top = 80.0;
   static const _coverSize = 300.0;
   static const _leastCover = 120.0;
+
+  /// What it gives away where there is all that can stand below it.
+  static const _coverPart = 34.0;
   static const _sideWidth = 360.0;
   static const _height = 640.0;
   static const _peek = 60.0;
@@ -83,6 +89,9 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
   /// On the song that plays, if it is one of these.
   late final ValueNotifier<int> _highlight;
   late PagedList<BaseItemDto> _songs = PagedList.of(widget.page.tracks);
+
+  /// How it sounds, as far as that is so for every song.
+  late List<FileBadge> _sound = _describeSound();
   final _buttonsNode = FocusNode();
   final _tracksNode = FocusNode();
 
@@ -114,6 +123,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
     super.didUpdateWidget(old);
     if (old.page != widget.page) {
       _songs = PagedList.of(widget.page.tracks);
+      _sound = _describeSound();
     }
   }
 
@@ -161,6 +171,12 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
     ]);
   }
 
+  List<FileBadge> _describeSound() => describeSongs([
+    for (final track in _tracks) track.mediaStreams.where((stream) => stream.type == MediaStreamType.audio).firstOrNull,
+  ]);
+
+  bool get _hasBadges => _sound.isNotEmpty && SessionScope.of(context).preferences.hasFileBadges.value;
+
   void _playFrom(int index) => unawaited(_music.playAll(_tracks, start: index));
 
   void _openMenu(int index) => unawaited(showItemMenu(context, _tracks[index], pageId: _album.id));
@@ -170,7 +186,10 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
   };
 
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context) =>
+      Observe(SessionScope.of(context).preferences.hasFileBadges, builder: (context, _) => _buildPage());
+
+  Widget _buildPage() => Stack(
     children: [
       Positioned.fill(
         child: BehindEdges(child: CoverGlow(artwork: _album.poster)),
@@ -235,6 +254,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
             _buildArtist(),
             const SizedBox(height: 4),
             DetailText(_facts().join(' · '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (_hasBadges) _buildBadges(),
             if (takenNote case final String note) DetailText(note, style: TextStyles.small),
           ],
         ),
@@ -242,6 +262,8 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
       actions: ButtonRow(kind: RowKind.actions, focusNode: node, isAutofocused: isAutofocused, actions: _actions()),
     ),
   );
+
+  Widget _buildBadges() => Padding(padding: const EdgeInsets.only(top: 8), child: FileBadges(_sound));
 
   /// Leads there under a finger or a mouse. For the remote that is under More.
   Widget _buildArtist() {
@@ -338,10 +360,11 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
 
   Widget _buildSide({required bool isAutofocused}) {
     final actions = _actions();
+    final given = TvCanvas.missingHeight(context) / 2 + (_hasBadges && takenNote != null ? _coverPart : 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Cover(item: _album, size: max(_leastCover, _coverSize - TvCanvas.missingHeight(context) / 2)),
+        Cover(item: _album, size: max(_leastCover, _coverSize - given)),
         const SizedBox(height: 22),
         Text(_album.name ?? '', style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
@@ -353,6 +376,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
         ),
         const SizedBox(height: 6),
         Text(_facts().join('   '), style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (_hasBadges) _buildBadges(),
         if (takenNote case final String note) DetailText(note, style: TextStyles.small),
         const SizedBox(height: 20),
         ButtonRow(

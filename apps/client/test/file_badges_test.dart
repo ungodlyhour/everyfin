@@ -16,7 +16,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'downloads_home.dart';
 import 'harness.dart';
+import 'music_server.dart';
 import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
@@ -474,6 +476,78 @@ void main() {
         ['AAC', '44.1 kHz', '64 kbps'],
       ]);
       expect(tester.widget<FileBadges>(find.byType(FileBadges)).rows, 1);
+      await ctx.finish();
+    });
+  });
+
+  group('on the page of an album', () {
+    Future<TestContext> openAlbum(WidgetTester tester, {required List<String> codecs, Size? phone}) async {
+      final songs = [
+        for (final (index, codec) in codecs.indexed)
+          newSong(
+            index + 1,
+            extra: {
+              'MediaStreams': [
+                {'Type': 'EmbeddedImage', 'Index': 0, 'Codec': 'mjpeg'},
+                {
+                  'Type': 'Audio',
+                  'Index': 1,
+                  'Codec': codec,
+                  'BitDepth': 24,
+                  'SampleRate': 96000,
+                  'BitRate': 900000 + index * 200000,
+                },
+              ],
+            },
+          ),
+      ];
+      final ctx = TestContext(tester, {...MusicServer().all(), 'GET /Items': newPage(songs)});
+      await ctx.start(phone: phone);
+      openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), BaseItemDto(newAlbum(1)));
+      await ctx.settle();
+      return ctx;
+    }
+
+    for (final phone in [null, _phone, _tablet]) {
+      testWidgets('say what its songs have in common on ${phone ?? 'a TV'}', (tester) async {
+        final ctx = await openAlbum(tester, codecs: ['flac', 'flac'], phone: phone);
+
+        expect(_rowsOf(tester), [
+          ['FLAC', '24-bit / 96 kHz'],
+        ]);
+        ctx.session.preferences.hasFileBadges.value = false;
+        await ctx.settle();
+        expect(find.byType(FileBadges), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('leave room for what is here of it, below a name that takes two lines', (tester) async {
+      final home = DownloadsHome(tester);
+      home.items['album']!['Name'] = 'Small Rooms with Very Long Names for Quiet Evenings';
+      for (final number in [1, 2]) {
+        home.items['song$number']!['MediaStreams'] = [
+          {'Type': 'Audio', 'Index': 0, 'Codec': 'flac', 'BitDepth': 24, 'SampleRate': 96000},
+        ];
+      }
+      home.have(['album']);
+      await home.ctx.start();
+      // What is here is read once the first page is there.
+      await home.ctx.settle(const Duration(seconds: 2));
+
+      openItem(tester.element(find.byType(HomeShell)), BaseItemDto(home.items['album']!));
+      await home.ctx.settle();
+
+      expect(find.textContaining('On this'), findsOneWidget);
+      expect(_rowsOf(tester).single, contains('24-bit / 96 kHz'));
+      expect(tester.takeException(), isNull);
+      await home.finish();
+    });
+
+    testWidgets('are not there without songs', (tester) async {
+      final ctx = await openAlbum(tester, codecs: const []);
+
+      expect(find.byType(FileBadges), findsNothing);
       await ctx.finish();
     });
   });

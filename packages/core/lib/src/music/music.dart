@@ -238,7 +238,8 @@ class Music {
         order: SortOrder.ascending,
       ),
     );
-    final tracks = _getTracks(id)..ignore();
+    // The page says how they were recorded.
+    final tracks = _getTracks(id, fields: const [ItemFields.mediaStreams])..ignore();
     final album = await _library.getItem(id);
     final artist = album.mainArtist;
     final more = artist == null
@@ -389,12 +390,13 @@ class Music {
     return const [];
   }
 
-  Future<List<BaseItemDto>> _getTracks(String albumId) => _getItems(
+  Future<List<BaseItemDto>> _getTracks(String albumId, {List<ItemFields>? fields}) => _getItems(
     kind: BaseItemKind.audio,
     parentId: albumId,
     sortBy: _asOnAlbum,
     order: SortOrder.ascending,
     limit: null,
+    fields: fields,
   );
 
   Future<List<BaseItemDto>> _getSongsBy(ItemSortBy field, String viewId) => _getItems(
@@ -428,6 +430,7 @@ class Music {
     List<String>? genreIds,
     List<String>? excludeItemIds,
     List<ItemFilter>? filters,
+    List<ItemFields>? fields,
     int? limit = shelfLimit,
   }) async => (await _client.library.getItems(
     includeItemTypes: [kind],
@@ -440,6 +443,7 @@ class Music {
     genreIds: genreIds,
     excludeItemIds: excludeItemIds,
     filters: filters,
+    fields: fields,
     sortBy: sortBy,
     sortOrder: [order],
     enableImageTypes: _images,
