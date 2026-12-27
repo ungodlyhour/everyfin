@@ -416,17 +416,17 @@ class Casts {
   void wake() => _way?.wake();
 
   /// Ends what plays there for this person, and then the sign-in of the device. That has to come before their own ends:
-  /// the page tells the server where the film stopped, and has no other where the server makes none.
+  /// the page tells the server where the film stopped, and has no other where the server makes none. What somebody else has
+  /// cast plays on.
   Future<void> signOut() async {
-    final open = _link;
+    final open = (_link?.isLeft ?? true) ? null : _link;
     final kept = _readKept();
-    final link = open != null && !open.isLeft
+    // The device that is chosen need not be the one that has something of this person on.
+    final link = kept == null || open != null && _cast == _letIn
         ? open
-        : kept == null
-        ? null
         : await _rejoin(kept, patience: Duration.zero, isAsking: true);
     try {
-      await link?.control(PlaystateCommand.stop);
+      link == null || link.isTheirs ? null : await link.control(PlaystateCommand.stop);
     } on RemoteLinkFailed catch (error) {
       _logger.debug('Could not stop the Chromecast: $error');
     }

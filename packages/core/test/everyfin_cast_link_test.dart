@@ -177,6 +177,46 @@ void main() {
       expect(ctx.store.values.keys.where((key) => key.endsWith('/castDevice')), isEmpty);
     });
 
+    checkPage('plays on when somebody here signs out', (ctx) async {
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.ours.phase, ctx.device.lines), ('playing', 0));
+      expect(ctx.ours.items, ['b']);
+      expect(ctx.stops, isEmpty);
+    });
+
+    checkPage('plays on then also after a page that was there for somebody here', (ctx) async {
+      await ctx.cast();
+      expect(ctx.tokens, contains('cast-token-1'));
+      await ctx.playElsewhere(['b']);
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.ours.phase, 'playing');
+      expect(ctx.stops, isEmpty);
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    checkPage('is not what ends in place of their own film on another device when they sign out', (ctx) async {
+      await ctx.cast(kitchen);
+      await ctx.play(['a']);
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.ours.phase, 'playing');
+      expect(ctx.stops, ['a']);
+      expect(ctx.ended, ['cast-token-1']);
+      expect((ctx.devices['kitchen']!.page, ctx.refusedReports), (null, 0));
+    });
+
     checkPage('ends only after a question when something is to play or to come next', (ctx) async {
       await ctx.playElsewhere(['b']);
       await ctx.cast();

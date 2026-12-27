@@ -1332,7 +1332,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 - Each cast has a sign-in of its own at the server, where the server makes one. An administrator can take it away alone.
 - Where the server makes none, because Quick Connect is off or the person may not have another device, the Chromecast gets the sign-in of the person, as from Jellyfin's own app.
-- Either ends when somebody signs out here while the server can be reached, and with it what plays there.
+- Either ends when somebody signs out here while the server can be reached, and with it what plays there. What somebody else has cast plays on, also on the device that is chosen.
 
 **Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard. Switch Quick Connect off and do it again: the film plays without another device in the dashboard, and after signing out that of the phone is gone.
 
