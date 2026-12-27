@@ -24,8 +24,8 @@ class WebPlatform implements ClientPlatform {
       spare = BrowserFiles(logger, name: nameOfStore(Uri.base)),
       _light = ScreenLight(logger);
 
-  /// The letters of all languages, see tool/toolchain/web_letters.py.
-  static const licences = {'Noto': 'noto'};
+  /// The letters of all languages, see tool/toolchain/web_letters.py, and what hands pieces of a video to a browser.
+  static const licences = {'Noto': 'noto', 'hls.js': 'hls'};
 
   static Future<WebPlatform> load(Logger logger) async {
     watchMouseLeave();

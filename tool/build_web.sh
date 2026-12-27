@@ -5,6 +5,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 [ -d "$web_letters" ] || { echo "There are no letters in $web_letters. tool/setup.sh web fetches them"; exit 1; }
+[ -d "$hls" ] || { echo "There is no hls.js in $hls. tool/setup.sh web fetches it"; exit 1; }
 copy=$root/.toolchain/web
 copy_code "$copy"
 cd "$copy/apps/client"
@@ -13,5 +14,5 @@ cd "$copy/apps/client"
 "$flutter" build web --no-pub --release --wasm --no-web-resources-cdn --target lib/main_web.dart "$@"
 folder=$root/apps/client/build/web
 mkdir -p "$(dirname "$folder")"
-"$root/tool/pack_web.py" build/web "$web_letters" "$folder"
+"$root/tool/pack_web.py" build/web "$web_letters" "$hls" "$folder"
 du -sh --apparent-size "$folder"

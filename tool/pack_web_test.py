@@ -27,6 +27,10 @@ class PackWebTest(unittest.TestCase):
         self.write("assets/assets/fonts/Figtree.ttf", "Figtree")
         for name in ("languages", "en"):
             self.write(f"assets/assets/i18n/{name}.json", name)
+        self.hls = self.folder / "hls"
+        (self.hls / "dist").mkdir(parents=True)
+        (self.hls / "LICENSE").write_text("a licence")
+        (self.hls / "dist/hls.min.js").write_text("hls\n//# sourceMappingURL=hls.min.js.map")
         self.letters.mkdir()
         (self.letters / "noto.woff2").write_text("noto")
         (self.letters / "roboto").mkdir()
@@ -38,7 +42,7 @@ class PackWebTest(unittest.TestCase):
         path.write_text(text)
 
     def make(self):
-        return pack_web.make(self.built, self.letters, "1")
+        return pack_web.make(self.built, self.letters, self.hls, "1")
 
     def find(self, made, start):
         return next(name for name in made if name.startswith(start))
@@ -87,11 +91,16 @@ class PackWebTest(unittest.TestCase):
         made = self.make()
         start = made[self.find(made, "start.")].decode()
         known = json.loads(re.match(r"self.everyfinFiles = (.*);", start)[1])
-        for part in ("wasm", "support", "script"):
+        for part in ("wasm", "support", "script", "hls"):
             self.assertIn(known[part], made)
         for part in ("engine", "content", "letters"):
             self.assertTrue(any(name.startswith(known[part]) for name in made), part)
         self.assertNotIn("sourceMappingURL", start)
+
+    def test_the_player_for_pieces_comes_with_its_licence(self):
+        made = self.make()
+        self.assertEqual(made[self.find(made, "hls.")], b"hls")
+        self.assertEqual(next(content for name, content in made.items() if name.endswith("assets/assets/licences/hls.txt")), b"a licence")
 
     def test_the_first_three_shapes_of_the_icon_are_its_fins(self):
         """The page brings them out by their place, from the last to the first."""

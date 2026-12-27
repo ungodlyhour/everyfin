@@ -61,6 +61,15 @@ if needs web; then
   "$flutter" precache --web --no-linux --no-android --no-ios
   found=$("$root/tool/toolchain/web_letters.py" "$OFFICIAL_FLUTTER_ROOT" "$web_letters")
   [ "$found" = "$web_letters_checksum" ] || { echo "The letters in $web_letters are not those that were looked at: $found"; exit 1; }
+  if [ "$(cat "$hls/version" 2>/dev/null)" != "$hls_version" ]; then
+    rm -rf "$hls"
+    mkdir -p "$hls"
+    curl -fsSL -o "$hls/package.tgz" "https://registry.npmjs.org/hls.js/-/hls.js-$hls_version.tgz"
+    echo "$hls_checksum  $hls/package.tgz" | sha256sum --check --quiet
+    tar --extract --gzip --file "$hls/package.tgz" --directory "$hls" --strip-components=1 package/LICENSE package/dist/hls.min.js
+    rm "$hls/package.tgz"
+    echo "$hls_version" >"$hls/version"
+  fi
 fi
 if needs android; then
   "$flutter" precache --android --no-linux --no-ios --no-web

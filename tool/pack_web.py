@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the folder that a server hands out from what Flutter has built for browsers.
 
-  tool/pack_web.py <what flutter build web made> <letters> <folder>
+  tool/pack_web.py <what flutter build web made> <letters> <hls.js> <folder>
 
 Everything but index.html gets a name with a checksum of what is in it, so that a browser can keep it for ever: with anything
 new it has another name. Beside each file lie the same bytes packed, as .br and .gz."""
@@ -40,6 +40,11 @@ def name_file(name, content):
     return f"{stem}.{sign({'': content})}.{kind}"
 
 
+def strip_map(script):
+    """Nobody has the file that this names."""
+    return re.sub(rb"\n//# sourceMappingURL=.*", b"", script)
+
+
 def spare_typeface(manifest):
     families = json.loads(manifest)
     figtree = next(family for family in families if family["family"] == "Figtree")
@@ -57,7 +62,7 @@ def write_page(html, *, files, early, icon):
     return html
 
 
-def make(built, letters, revision):
+def make(built, letters, hls, revision):
     """All files of the folder, by their names."""
     more = [path.name for path in built.glob("main.dart*") if path.suffix != ".map"]
     if sorted(more) != ["main.dart.js", "main.dart.mjs", "main.dart.wasm"]:
@@ -65,6 +70,8 @@ def make(built, letters, revision):
 
     engine, content, spare = read_folder(built / "canvaskit", ENGINE), read_folder(built / "assets"), read_folder(letters)
     content["FontManifest.json"] = spare_typeface(content["FontManifest.json"])
+    # Only browsers need it, so no other copy of the app has its licence.
+    content["assets/licences/hls.txt"] = (hls / "LICENSE").read_bytes()
     spare = {name: file for name, file in spare.items() if not name.startswith(f"{SPARE.lower()}/")}
     folders = {"engine": engine, "content": {f"assets/{name}": file for name, file in content.items()}, "letters": spare}
     places = {name: f"{name}.{sign(files)}/" for name, files in folders.items()}
@@ -75,12 +82,13 @@ def make(built, letters, revision):
         return packed
 
     main = {part: add(f"main.{kind}", (built / f"main.dart.{kind}").read_bytes()) for part, kind in [("wasm", "wasm"), ("support", "mjs"), ("script", "js")]}
-    known = {**places, **main, "revision": revision}
+    player = add("hls.js", strip_map((hls / "dist/hls.min.js").read_bytes()))
+    known = {**places, **main, "hls": player, "revision": revision}
     start = f"self.everyfinFiles = {json.dumps(known)};\n".encode() + (built / "flutter.js").read_bytes() + b"\n" + (PAGE / "start.js").read_bytes()
     fonts = {font["asset"]: None for family in json.loads(content["FontManifest.json"]) for font in family["fonts"]}
     page = write_page(
         (PAGE / "index.html").read_text(),
-        files={"start.js": add("start.js", re.sub(rb"\n//# sourceMappingURL=.*", b"", start))} | {name: add(name, (PAGE / name).read_bytes()) for name in ("icon.svg", "icon.png")},
+        files={"start.js": add("start.js", strip_map(start))} | {name: add(name, (PAGE / name).read_bytes()) for name in ("icon.svg", "icon.png")},
         early=[f"{places['content']}assets/{name}" for name in [*EARLY, *fonts]],
         icon=(PAGE / "icon.svg").read_text(),
     )
@@ -107,8 +115,8 @@ def write(made, folder):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
-    built, letters, folder = map(pathlib.Path, sys.argv[1:])
+    built, letters, hls, folder = map(pathlib.Path, sys.argv[1:])
     revision = json.loads(re.search(r"buildConfig = (\{.*\});", (built / "flutter_bootstrap.js").read_text())[1])["engineRevision"]
-    write(make(built, letters, revision), folder)
+    write(make(built, letters, hls, revision), folder)

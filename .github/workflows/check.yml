@@ -125,6 +125,7 @@ jobs:
             .toolchain/flutter
             .toolchain/pub-cache
             .toolchain/letters
+            .toolchain/hls
           key: web-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends brotli ffmpeg fonts-dejavu-core
       - run: tool/setup.sh web
@@ -140,6 +141,7 @@ jobs:
             .toolchain/flutter
             .toolchain/pub-cache
             .toolchain/letters
+            .toolchain/hls
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
   # The page for Chromecasts, in the browsers of the oldest and of those of today, with a server of each kind.
