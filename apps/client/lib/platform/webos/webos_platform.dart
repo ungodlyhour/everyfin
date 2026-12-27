@@ -31,7 +31,7 @@ import 'webos_player.dart';
 import 'webos_report.dart';
 import 'webos_screen.dart';
 
-/// LG TVs with webOS 26 or later.
+/// LG TVs. Films play from webOS 26 on.
 class WebosPlatform implements ClientPlatform {
   WebosPlatform._({
     required WebosFacts facts,
@@ -52,7 +52,15 @@ class WebosPlatform implements ClientPlatform {
        _http = http;
 
   /// What only the TV's package holds, by its name, and the file with its licence.
-  static const licences = {'JSON for Modern C++': 'nlohmann_json', 'flutter-webos': 'flutter_webos'};
+  static const licences = {
+    'GCC': 'gcc_libraries',
+    'RapidJSON': 'rapidjson',
+    'Wayland': 'wayland_protocols',
+    'flutter-embedded-linux': 'flutter_embedded_linux',
+    // The way to the player of the TV is after theirs.
+    'flutter-webos': 'flutter_webos',
+    'webOS OSE (LG Electronics)': 'webos_protocols',
+  };
 
   /// [http] fetches the pictures. The program around the app says in [environment] where the app may write.
   static Future<WebosPlatform> load(Logger logger, {required HttpClient http, Map<String, String>? environment}) async {

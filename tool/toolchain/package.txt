@@ -19,12 +19,17 @@ res/flutter_assets/assets/i18n/en.json
 res/flutter_assets/assets/i18n/languages.json
 res/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 res/flutter_assets/assets/licences/figtree.txt
+res/flutter_assets/assets/licences/flutter_embedded_linux.txt
 res/flutter_assets/assets/licences/flutter_tizen.txt
 res/flutter_assets/assets/licences/flutter_tvos.txt
 res/flutter_assets/assets/licences/flutter_webos.txt
+res/flutter_assets/assets/licences/gcc_libraries.txt
 res/flutter_assets/assets/licences/material_icons.txt
 res/flutter_assets/assets/licences/nlohmann_json.txt
 res/flutter_assets/assets/licences/noto.txt
+res/flutter_assets/assets/licences/rapidjson.txt
+res/flutter_assets/assets/licences/wayland_protocols.txt
+res/flutter_assets/assets/licences/webos_protocols.txt
 res/flutter_assets/fonts/MaterialIcons-Regular.otf
 res/flutter_assets/shaders/ink_sparkle.frag
 res/flutter_assets/shaders/stretch_effect.frag

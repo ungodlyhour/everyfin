@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Tries the program around the app for LG TVs on a pretended TV, with an app that writes down what it hears
+# (apps/client/test/webos/hearing_app.dart). It takes some minutes, and needs what tool/build_webos.sh needs. PACKAGE=<file> tries one
+# that was built before. Nothing of this proves what a real TV does.
+set -uo pipefail
+source "$(dirname "$0")/env.sh"
+[ -d "$webos_engine_root/engine" ] || { echo "the program for LG TVs on a pretended TV, because tool/setup.sh webos was not run"; exit 77; }
+package=${PACKAGE:-}
+if [ -z "$package" ]; then
+  APP_SUFFIX=hearing "$root/tool/build_webos.sh" --target test/webos/hearing_app.dart || exit 1
+  package=$root/.toolchain/webos_hearing.ipk
+  cp "$root"/apps/client/build/webos/*.ipk "$package"
+fi
+out=$root/.toolchain/webos_on_pc/out
+failed=0
+
+# Does the steps on a TV that has just been switched on.
+try() {
+  echo "$1"; shift
+  "$root/tool/device/webos_on_pc.sh" "$package" wait:12 "$@" >"$root/.toolchain/webos_on_pc.log" 2>&1 || { cat "$root/.toolchain/webos_on_pc.log"; exit 1; }
+}
+# All of these lines are in the log of the app or of the TV, in this order. "never" in front of the first says that none is.
+expect() {
+  local what=$1 at=1 line found; shift
+  for line in "$@"; do
+    found=$(tail -n "+$at" "$out/both.log" | grep -nE -m 1 -- "$line" | cut -d: -f1)
+    [ "$found" ] || { echo "  FAIL $what: nobody said \"$line\""; failed=1; return; }
+    at=$((at + found))
+  done
+  echo "  ok   $what"
+}
+expect_none() {
+  if grep -qE -- "$2" "$out/both.log"; then echo "  FAIL $1: $(grep -E -m 1 -- "$2" "$out/both.log")"; failed=1; else echo "  ok   $1"; fi
+}
+both() { cat "$out/app.log" "$out/tv.log" >"$out/both.log"; }
+
+buttons=(red green yellow blue channelup channeldown guide play pause stop rewind forward up down left right ok back)
+PATIENCE=0.6 try "The remote" "${buttons[@]}" 1 9 0 293 294 289 290 291 292 303 614 614 hold:down move:"500 300" up move:"600 300" click wheel:1
+both
+for button in "${buttons[@]}" 1 9 0; do expected+=("heard: button down $button\$" "heard: button up $button\$"); done
+expect "every button of Linux" "${expected[@]}"
+expect "the buttons that only remotes of LG have" "heard: button down channelup" "heard: button up channelup" "heard: button down channeldown" \
+  "heard: button down red" "heard: button down green" "heard: button down yellow" "heard: button down blue" "heard: button down back"
+expect "an unknown button" "Nobody knows the button with the number 614"
+[ "$(grep -c "with the number 614" "$out/both.log")" = 1 ] || { echo "  FAIL an unknown button is told of more than once"; failed=1; }
+expect "a button that is held" "heard: button down down" "heard: button again down" "heard: button again down" "heard: button again down" "heard: button up down"
+expect "the pointer" "heard: pointer at 500 300" "heard: pointer at 600 300" "heard: press at 600 300" "heard: wheel [1-9]"
+expect "the arrow goes with a button, and comes with the pointer" "arrow is that of the TV" "arrow is a picture of the app" "arrow is that of the TV"
+expect_none "the TV takes every wish for the arrow" "\[tv\] refused"
+
+try "The TV" idle:5 down:left focus:0 up:left focus:1 left down:right hide up:right show right bus:'getPowerState {"returnValue":true,"state":"Active Standby"}' again \
+  bus:'getSystemSettings {"returnValue":true,"settings":{"localeInfo":{"locales":{"UI":"zh-Hant-TW"}}}}' wait:2 close wait:4
+both
+expect "it is told that the app is there" "The TV says of the app: .*registered"
+expect "its language, and another one" "heard: language de-DE" "heard: language zh-Hant-TW"
+expect "its services answer, once and again and again" "heard: answer {returnValue: true, utc" "heard: no answer null" "heard: power Active\$" \
+  "heard: power Active Standby"
+expect "a window for films" "heard: film window _Window_Id_1"
+expect "a film has its place" "shows 0,0 720x576 of 0,0 720x576 at 320,180 1280x720"
+expect "out of sight and back" "heard: state paused" "heard: state resumed"
+expect "a button counts as let go once somebody else has the buttons" "heard: button down left" "heard: button up left" "heard: button down left"
+expect "and once another app is in front" "heard: button down right" "heard: button up right" "heard: button down right"
+expect_none "and is not held for ever" "heard: button again"
+expect "it stays the same one when somebody opens it again" "\"event\":\"relaunch\""
+expect_none "and is not started anew" "starts it anew"
+expect "it ends by itself when the TV closes it" "The app ended with 0"
+looked=$(sed -nE 's/.* the app looked ([0-9]+) times .*/\1/p' "$out/both.log")
+if ((${looked:-1000} < 60)); then echo "  ok   it sleeps while nothing happens"; else echo "  FAIL it woke up ${looked:-?} times in 5 s without a reason"; failed=1; fi
+
+address='everyfin://title/s1/m1'
+PARAMETERS="{\"windowLog\":true,\"parameters\":{\"contentTarget\":\"$address\"},\"switches\":{\"enable-impeller\":true,\"dart-flags\":\"x\"}}" \
+  try "Started with parameters" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://title/s1/m2"}}' wait:14
+both
+expect "an address, and another one from before the app was ready" "heard: address $address" "heard: address everyfin://title/s1/m2"
+expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller"
+expect "the log of the window" "-> wl_compositor.*create_surface"
+expect "no other switch" "Nobody may set dart-flags"
+
+# A TV that does not know the app.
+answers=$root/.toolchain/webos_answers.txt
+sed '/registerNativeApp/d' "$root/tool/device/webos_on_pc/answers.txt" >"$answers"
+ANSWERS=$answers OLD_TV=yes try "A TV that refuses" again wait:12
+both
+expect "a refusal is written down" "The TV says of the app: .*Service does not exist"
+expect "what follows from it" "starts it anew" "heard: size"
+exit $failed

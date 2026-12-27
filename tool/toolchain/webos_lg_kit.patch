@@ -1,0 +1,190 @@
+diff --git a/apps/client/lib/platform/webos/player_window.dart b/apps/client/lib/platform/webos/player_window.dart
+--- a/apps/client/lib/platform/webos/player_window.dart
++++ b/apps/client/lib/platform/webos/player_window.dart
+@@ -5,12 +5,13 @@ import 'package:flutter/services.dart';
+ 
+ import '../../constants.dart';
+ 
+-/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the program around the app does that
+-/// (`webos_window.cc`). It stays for as long as somebody can see the app: a TV can freeze when it goes before the film in it.
++/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the engine of LG does that
++/// (`webos/exported_windows`, as LG's video_player uses it). It stays for as long as somebody can see the app: a TV can freeze
++/// when it goes before the film in it.
+ class FilmWindow {
+   FilmWindow({required Logger logger}) : _logger = logger;
+ 
+-  static const _channel = MethodChannel('everyfin/film_windows');
++  static const _channel = MethodChannel('webos/exported_windows');
+ 
+   final Logger _logger;
+   String? _name;
+@@ -34,16 +35,16 @@ class FilmWindow {
+ 
+   Future<String> _make(String? last, {required bool isFree}) async {
+     _isStale = false;
+-    final name = await _ask<String>('open', const <String, Object?>{});
++    final name = await _ask<String>('create', const <String, Object?>{});
+     if (last != null && isFree) {
+-      await _ask<void>('close', {'name': last});
++      await _ask<void>('dispose', {'windowId': last});
+     }
+     return (_name = name) ?? '';
+   }
+ 
+   /// Shows the [part] of the picture in that [place] of the app, both in pixels.
+   Future<void> show(Rect part, {required Rect place}) =>
+-      _ask('place', {'name': _name, 'part': _toList(part), 'place': _toList(place)});
++      _ask('resize', {'windowId': _name, 'srcRect': _toList(part), 'dstRect': _toList(place)});
+ 
+   static List<int> _toList(Rect rect) => [rect.left.round(), rect.top.round(), rect.width.round(), rect.height.round()];
+ 
+diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/platform/webos/tv_services.dart
+--- a/apps/client/lib/platform/webos/tv_services.dart
++++ b/apps/client/lib/platform/webos/tv_services.dart
+@@ -5,24 +5,23 @@ import 'package:flutter/services.dart';
+ 
+ typedef TvAnswer = Map<String, Object?>;
+ 
+-/// The bus of the TV, on which its services answer questions. The program around the app passes them on (`channels.cc`). What an app
+-/// may ask is in `appinfo.json`, and a TV refuses the rest.
++/// The bus of the TV, on which its services answer questions. LG's engine passes them on. What an app may ask is in
++/// `appinfo.json`, and a TV refuses the rest.
+ class TvServices {
+   TvServices(this._logger);
+ 
+   static const _limit = Duration(seconds: 2);
+-  static const _bus = 'luna://';
+-  static const _questions = MethodChannel('everyfin/bus', JSONMethodCodec());
+-  static const _answers = EventChannel('everyfin/bus/answers', JSONMethodCodec());
++  static const _requests = MethodChannel('webOS/luna-service2/request', JSONMethodCodec());
++  static const _answers = EventChannel('webOS/luna-service2/subscribe', JSONMethodCodec());
+ 
+-  final Logger _logger;
++  /// What an answer to [follow] has besides what the service said: the number of the question.
++  static const _number = '_LSCALL_ID';
+ 
+-  /// What services say to those who [follow] them, each with the number of the question.
+-  late final Stream<({int number, TvAnswer answer})> _heard = _answers.receiveBroadcastStream().map((told) {
+-    final {'number': number as int, 'answer': answer as Map<Object?, Object?>} = told as Map<Object?, Object?>;
+-    return (number: number, answer: answer.cast());
+-  });
+-  int _followed = 0;
++  final Logger _logger;
++  late final Stream<TvAnswer> _heard = _answers.receiveBroadcastStream().map(
++    (answer) => (answer as Map<Object?, Object?>).cast(),
++  );
++  int _asked = 0;
+   final _refused = <String>{};
+ 
+   /// Whether the TV has ever said no to what an app wants from there.
+@@ -31,10 +30,8 @@ class TvServices {
+   /// Null when the TV refuses, or says nothing at all.
+   Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async {
+     try {
+-      final answer = await _questions
+-          .invokeMapMethod<Object?, Object?>('ask', {'address': _bus + address, 'question': question})
+-          .timeout(_limit);
+-      return _understand(answer?.cast(), address);
++      final answer = await _send('callOneReply', address, question, number: ++_asked).timeout(_limit);
++      return _understand(answer, address);
+     } on Exception catch (error) {
+       _logger.debug('The TV did not answer $address: $error');
+       return null;
+@@ -43,9 +40,9 @@ class TvServices {
+ 
+   /// Hears now how things are, and again each time that changes, for as long as the app runs.
+   void follow(String address, TvAnswer question, {required void Function(TvAnswer answer) onAnswer}) {
+-    final number = ++_followed;
+-    _heard.where((told) => told.number == number).listen((told) {
+-      if (_understand(told.answer, address) case final TvAnswer answer) {
++    final number = ++_asked;
++    _heard.where((answer) => answer[_number] == number).listen((answer) {
++      if (_understand(answer, address) case final TvAnswer answer) {
+         onAnswer(answer);
+       }
+     });
+@@ -54,16 +51,22 @@ class TvServices {
+ 
+   Future<void> _begin(String address, TvAnswer question, {required int number}) async {
+     try {
+-      await _questions.invokeMethod<void>('follow', {
+-        'address': _bus + address,
+-        'question': {...question, 'subscribe': true},
+-        'number': number,
+-      });
++      await _send('call', address, {...question, 'subscribe': true}, number: number);
+     } on Exception catch (error) {
+       _logger.debug('The TV does not tell of $address: $error');
+     }
+   }
+ 
++  static Future<TvAnswer?> _send(String way, String address, TvAnswer question, {required int number}) async =>
++      (await _requests.invokeMapMethod<Object?, Object?>(way, {
++        'uri': 'luna://$address',
++        'payload': question,
++        // The engine tells questions apart by the first, and wants both.
++        'hashCode': number,
++        'optHashCode': number,
++        'serviceName': '',
++      }))?.cast();
++
+   TvAnswer? _understand(TvAnswer? answer, String address) {
+     if (answer == null || answer['returnValue'] != false) {
+       return answer;
+diff --git a/apps/client/lib/platform/webos/webos_links.dart b/apps/client/lib/platform/webos/webos_links.dart
+--- a/apps/client/lib/platform/webos/webos_links.dart
++++ b/apps/client/lib/platform/webos/webos_links.dart
+@@ -6,11 +6,13 @@ import '../platform.dart';
+ import '../shared/said_map.dart';
+ 
+ /// The address among the parameters that the app was started with. The TV hands a program all about its start in JSON, as one of its
+-/// [arguments]; when the app runs already, the program around it passes on what somebody starts it with (`everyfin.cc`).
++/// [arguments]; when the app runs already, LG's engine passes on what somebody starts it with.
+ class WebosLinks implements AppLinks {
+   WebosLinks({File? arguments}) : _arguments = arguments ?? File('/proc/self/cmdline');
+ 
+-  static const _starts = EventChannel('everyfin/starts');
++  static const _engine = MethodChannel('webos/system');
++  static const _event = 'sendLaunchParams';
++  static const _listener = 'links';
+ 
+   final File _arguments;
+ 
+@@ -32,6 +34,7 @@ class WebosLinks implements AppLinks {
+       // The open webOS puts them beside what it says itself, and others under a name of their own.
+       open(said['parameters'] ?? said);
+     }
+-    _starts.receiveBroadcastStream().listen(open);
++    await _engine.invokeMethod<void>('connect', {'method': _event, 'instanceId': _listener});
++    const EventChannel('webos/system/events/$_event$_listener').receiveBroadcastStream().listen(open);
+   }
+ }
+diff --git a/apps/client/lib/platform/webos/webos_platform.dart b/apps/client/lib/platform/webos/webos_platform.dart
+--- a/apps/client/lib/platform/webos/webos_platform.dart
++++ b/apps/client/lib/platform/webos/webos_platform.dart
+@@ -31,7 +31,7 @@ import 'webos_player.dart';
+ import 'webos_report.dart';
+ import 'webos_screen.dart';
+ 
+-/// LG TVs. Films play from webOS 26 on.
++/// LG TVs with webOS 26 or later.
+ class WebosPlatform implements ClientPlatform {
+   WebosPlatform._({
+     required WebosFacts facts,
+@@ -52,15 +52,7 @@ class WebosPlatform implements ClientPlatform {
+        _http = http;
+ 
+   /// What only the TV's package holds, by its name, and the file with its licence.
+-  static const licences = {
+-    'GCC': 'gcc_libraries',
+-    'RapidJSON': 'rapidjson',
+-    'Wayland': 'wayland_protocols',
+-    'flutter-embedded-linux': 'flutter_embedded_linux',
+-    // The way to the player of the TV is after theirs.
+-    'flutter-webos': 'flutter_webos',
+-    'webOS OSE (LG Electronics)': 'webos_protocols',
+-  };
++  static const licences = {'JSON for Modern C++': 'nlohmann_json', 'flutter-webos': 'flutter_webos'};
+ 
+   /// [http] fetches the pictures. The program around the app says in [environment] where the app may write.
+   static Future<WebosPlatform> load(Logger logger, {required HttpClient http, Map<String, String>? environment}) async {

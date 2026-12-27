@@ -99,6 +99,16 @@ void main() {
     expect(find.text('first'), findsOneWidget);
   });
 
+  test('brings the licences that only it needs, with LG under its own name', () {
+    final texts = {
+      for (final MapEntry(key: name, value: file) in WebosPlatform.licences.entries)
+        name: File('assets/licences/$file.txt').readAsStringSync(),
+    };
+
+    expect(texts['webOS OSE (LG Electronics)'], allOf(contains('LG Electronics, Inc.'), contains('Apache License')));
+    expect(texts['flutter-embedded-linux'], contains('Sony Corporation'));
+  });
+
   test('says in its package what the app says about itself', () {
     final info = jsonDecode(File('webos/meta/appinfo.json').readAsStringSync()) as Map<String, Object?>;
 

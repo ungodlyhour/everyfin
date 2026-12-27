@@ -74,7 +74,7 @@ if [ -x "$webos_flutter" ]; then
   fi
 else
   skipped="${skipped:+$skipped
-SKIP }analysis with the Flutter of LG TVs, which is not in $FLUTTER_WEBOS_ROOT. tool/setup.sh webos fetches it."
+SKIP }analysis with LG's Flutter, which is not in $FLUTTER_WEBOS_ROOT. WITH_LG_KIT=yes tool/setup.sh webos fetches it."
 fi
 # The one for the first TVs with webOS 26 is too old for what the packages are tested with, and only builds the client.
 older_flutter=$OLDER_FLUTTER_WEBOS_ROOT/flutter/bin/flutter
@@ -85,7 +85,7 @@ if [ -x "$older_flutter" ]; then
       '$OLDER_FLUTTER_WEBOS_ROOT/flutter/bin/cache/dart-sdk/bin/dart' analyze lib"
 else
   skipped="${skipped:+$skipped
-SKIP }analysis with LG's older Flutter, which is not in $OLDER_FLUTTER_WEBOS_ROOT. WEBOS_NDK_VERSION=11.2.0 tool/setup.sh webos fetches it."
+SKIP }analysis with LG's older Flutter, which is not in $OLDER_FLUTTER_WEBOS_ROOT. WITH_LG_KIT=yes WEBOS_NDK_VERSION=11.2.0 tool/setup.sh webos fetches it."
 fi
 run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test" "$root/tool/device"
 for package in packages/jellyfin_api packages/core packages/cast apps/client; do
@@ -105,6 +105,10 @@ run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-
 run test-players "$root/tool/test_players.sh"
 run test-web-player "$root/tool/test_web_player.sh"
 run test-swift "$root/tool/test_swift.sh"
+run test-webos-program "$root/tool/test_webos_program.sh"
+run test-webos "$root/tool/test_webos.sh"
+# Nothing else says when the code has moved on, as nobody builds this way by default.
+run webos-lg-kit patch -d "$root" -p1 --dry-run --force --input="$root/tool/toolchain/webos_lg_kit.patch"
 # Nobody's phone tells Google anything through us, and the switch for Chromecasts promises it. Android builds with nothing
 # that is not in that list. What Google has for casting there is in a module of its own, which only the switch in env.sh takes in.
 run without-google bash -c "! grep -rnE 'com\.google\.(android\.(gms|datatransport)|firebase)|GoogleCast' \

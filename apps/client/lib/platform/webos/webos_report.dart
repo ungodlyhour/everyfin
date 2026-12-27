@@ -74,8 +74,7 @@ const _traffic = ['/proc/net/dev', '/proc/net/tcp'];
 /// Whom the TV trusts. Dart goes by that alone where there is anything, and by a list of its own where there is nothing.
 const _certificates = '/etc/ssl/certs';
 
-/// Where the data of the app could go if a new version did away with the folder it is in now. That is one line in
-/// `webos/meta/flutter-conf.json`.
+/// Where the data of the app goes when it cannot stay in the folder it is installed in, see `webos/runner/data_folder.cc`.
 const _otherPlaces = ['/media/internal', '/media/developer'];
 
 /// A longer line would be cut on its way.

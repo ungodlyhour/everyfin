@@ -127,9 +127,9 @@ void main() {
     windows = [];
     var count = 0;
     makeWindow = () => 'window-${++count}';
-    messenger.setMockMethodCallHandler(const MethodChannel('webos/exported_windows'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('everyfin/film_windows'), (call) async {
       windows.add((call.method, call.arguments as Map<Object?, Object?>));
-      return call.method == 'create' ? await makeWindow() : null;
+      return call.method == 'open' ? await makeWindow() : null;
     });
     logger = _Lines();
     window = FilmWindow(logger: logger);
@@ -188,7 +188,7 @@ void main() {
     test('a film in a window of its own, and says who asks for it', () async {
       await open();
 
-      expect(windows.first.$1, 'create');
+      expect(windows.first.$1, 'open');
       expect(films.calls, [FilmCall.take, FilmCall.load]);
       expect(films.about(FilmCall.take).text, 'window-1');
       expect(films.about(FilmCall.load).text, '$uri');
@@ -355,7 +355,7 @@ void main() {
 
       await open();
       expect(films.about(FilmCall.load).place, 1);
-      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'resize'), ['create']);
+      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'place'), ['open']);
 
       films.say({'unloadCompleted': <String, Object?>{}});
       await closing;
@@ -378,14 +378,14 @@ void main() {
       made.complete('window');
       await next;
 
-      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'resize'), ['create']);
+      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'place'), ['open']);
     });
 
     test('until the app was out of sight, and then drops it only once it is free of films', () async {
       final last = await open();
       window.onHidden();
       await open();
-      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'resize'), ['create', 'create']);
+      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'place'), ['open', 'open']);
       expect(films.options['windowId'], 'window-2');
 
       await last.close();
@@ -393,8 +393,8 @@ void main() {
       await free.open(isFree: true);
       free.onHidden();
       await free.open(isFree: true);
-      expect(windows.last.$1, 'dispose');
-      expect(windows.last.$2, {'windowId': 'window-3'});
+      expect(windows.last.$1, 'close');
+      expect(windows.last.$2, {'name': 'window-3'});
     });
 
     test('and says that there is no place left when none is', () async {
@@ -446,7 +446,7 @@ void main() {
       window.onHidden();
       await open();
       expect(films.about(FilmCall.load).place, 1);
-      expect(windows.map((asked) => asked.$1), isNot(contains('dispose')));
+      expect(windows.map((asked) => asked.$1), isNot(contains('close')));
     });
 
     test('and has the place back at once where there was nothing in it', () async {
@@ -492,28 +492,28 @@ void main() {
       await open(aspectRatio: 16 / 9);
 
       expect(sut.pictureSize.value!.aspectRatio, closeTo(16 / 9, 0.01));
-      final (_, about) = windows.lastWhere((asked) => asked.$1 == 'resize');
-      expect(about['srcRect'], [0, 0, 720, 576]);
+      final (_, about) = windows.lastWhere((asked) => asked.$1 == 'place');
+      expect(about['part'], [0, 0, 720, 576]);
     });
 
     test('whole, or zoomed by leaving out what is beyond the screen', () async {
       final screen = WidgetsBinding.instance.platformDispatcher.views.first.physicalSize;
       await open();
       final height = screen.width / 2.4;
-      Map<Object?, Object?> place() => windows.lastWhere((asked) => asked.$1 == 'resize').$2;
+      Map<Object?, Object?> place() => windows.lastWhere((asked) => asked.$1 == 'place').$2;
       expect(place(), {
-        'windowId': 'window-1',
-        'srcRect': [0, 0, 1920, 800],
-        'dstRect': [0, ((screen.height - height) / 2).round(), screen.width.round(), height.round()],
+        'name': 'window-1',
+        'part': [0, 0, 1920, 800],
+        'place': [0, ((screen.height - height) / 2).round(), screen.width.round(), height.round()],
       });
 
       sut.setPictureShape(PictureShape.zoom);
 
       final width = (800 * screen.aspectRatio).round();
       expect(place(), {
-        'windowId': 'window-1',
-        'srcRect': [((1920 - width) / 2).round(), 0, width, 800],
-        'dstRect': [0, 0, screen.width.round(), screen.height.round()],
+        'name': 'window-1',
+        'part': [((1920 - width) / 2).round(), 0, width, 800],
+        'place': [0, 0, screen.width.round(), screen.height.round()],
       });
     });
 

@@ -12,12 +12,17 @@ usr/data/flutter_assets/assets/i18n/en.json
 usr/data/flutter_assets/assets/i18n/languages.json
 usr/data/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 usr/data/flutter_assets/assets/licences/figtree.txt
+usr/data/flutter_assets/assets/licences/flutter_embedded_linux.txt
 usr/data/flutter_assets/assets/licences/flutter_tizen.txt
 usr/data/flutter_assets/assets/licences/flutter_tvos.txt
 usr/data/flutter_assets/assets/licences/flutter_webos.txt
+usr/data/flutter_assets/assets/licences/gcc_libraries.txt
 usr/data/flutter_assets/assets/licences/material_icons.txt
 usr/data/flutter_assets/assets/licences/nlohmann_json.txt
 usr/data/flutter_assets/assets/licences/noto.txt
+usr/data/flutter_assets/assets/licences/rapidjson.txt
+usr/data/flutter_assets/assets/licences/wayland_protocols.txt
+usr/data/flutter_assets/assets/licences/webos_protocols.txt
 usr/data/flutter_assets/fonts/MaterialIcons-Regular.otf
 usr/data/flutter_assets/shaders/ink_sparkle.frag
 usr/data/flutter_assets/shaders/stretch_effect.frag

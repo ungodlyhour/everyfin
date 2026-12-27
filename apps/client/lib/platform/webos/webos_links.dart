@@ -6,13 +6,11 @@ import '../platform.dart';
 import '../shared/said_map.dart';
 
 /// The address among the parameters that the app was started with. The TV hands a program all about its start in JSON, as one of its
-/// [arguments]; when the app runs already, LG's engine passes on what somebody starts it with.
+/// [arguments]; when the app runs already, the program around it passes on what somebody starts it with (`everyfin.cc`).
 class WebosLinks implements AppLinks {
   WebosLinks({File? arguments}) : _arguments = arguments ?? File('/proc/self/cmdline');
 
-  static const _engine = MethodChannel('webos/system');
-  static const _event = 'sendLaunchParams';
-  static const _listener = 'links';
+  static const _starts = EventChannel('everyfin/starts');
 
   final File _arguments;
 
@@ -34,7 +32,6 @@ class WebosLinks implements AppLinks {
       // The open webOS puts them beside what it says itself, and others under a name of their own.
       open(said['parameters'] ?? said);
     }
-    await _engine.invokeMethod<void>('connect', {'method': _event, 'instanceId': _listener});
-    const EventChannel('webos/system/events/$_event$_listener').receiveBroadcastStream().listen(open);
+    _starts.receiveBroadcastStream().listen(open);
   }
 }

@@ -56,10 +56,7 @@ void main() {
     });
 
     test('gives nothing where nobody passes questions on', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(
-        'webOS/luna-service2/request',
-        null,
-      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler('everyfin/bus', null);
 
       expect(await sut.ask('com.example/read'), isNull);
     });

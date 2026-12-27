@@ -5,11 +5,14 @@
 # tool/build_macos.sh, tool/build_ios.sh or tool/build_tvos.sh does. With "browsers" it fetches the old ones that
 # tool/test_cast_page.sh is worth most with, which nothing else needs, and with "plugin" it makes the container that
 # tool/build_plugin.sh and tool/test_plugin.sh use.
-# The part for LG is not in the whole, because it needs a person who agrees to a contract, see tool/toolchain/webos_parts.sh.
+# The part for LG is not in the whole, because it takes long: Flutter's engine is built for it, see tool/toolchain/webos_engine.sh.
+# WITH_LG_KIT=yes brings LG's kit in its place, which needs a person who agrees to a contract, see tool/toolchain/webos_parts.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 part=${1:-all}
-[ "$part" != webos ] || exec "$root/tool/toolchain/webos_parts.sh"
+if [ "$part" = webos ] && [ "${WITH_LG_KIT:-}" = yes ]; then
+  exec "$root/tool/toolchain/webos_parts.sh"
+fi
 
 if [ "$part" = plugin ]; then
   exec docker build -t "$plugin_image" -f "$root/tool/toolchain/plugin.Dockerfile" "$root/plugin"
@@ -53,6 +56,7 @@ ios) exec "$flutter" --no-version-check precache --ios --no-android --no-macos -
 tvos) exec "$root/tool/toolchain/tvos_parts.sh" ;;
 esac
 "$flutter" --version
+[ "$part" != webos ] || exec "$root/tool/toolchain/webos_engine.sh"
 if needs linux; then
   "$flutter" precache --linux --no-android --no-ios --no-web
   docker build -t "$linux_image" -f "$root/tool/toolchain/linux.Dockerfile" "$root/tool/toolchain"

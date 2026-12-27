@@ -19,12 +19,17 @@ Everyfin.app/flutter_assets/assets/i18n/en.json
 Everyfin.app/flutter_assets/assets/i18n/languages.json
 Everyfin.app/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 Everyfin.app/flutter_assets/assets/licences/figtree.txt
+Everyfin.app/flutter_assets/assets/licences/flutter_embedded_linux.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_tizen.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_tvos.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_webos.txt
+Everyfin.app/flutter_assets/assets/licences/gcc_libraries.txt
 Everyfin.app/flutter_assets/assets/licences/material_icons.txt
 Everyfin.app/flutter_assets/assets/licences/nlohmann_json.txt
 Everyfin.app/flutter_assets/assets/licences/noto.txt
+Everyfin.app/flutter_assets/assets/licences/rapidjson.txt
+Everyfin.app/flutter_assets/assets/licences/wayland_protocols.txt
+Everyfin.app/flutter_assets/assets/licences/webos_protocols.txt
 Everyfin.app/flutter_assets/fonts/MaterialIcons-Regular.otf
 Everyfin.app/flutter_assets/shaders/ink_sparkle.frag
 Everyfin.app/flutter_assets/shaders/stretch_effect.frag

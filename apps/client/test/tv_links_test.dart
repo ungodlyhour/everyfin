@@ -43,15 +43,12 @@ void main() {
   });
 
   group('on a TV of LG', () {
-    const engine = MethodChannel('webos/system');
     late MockStreamHandlerEventSink starts;
 
     /// The app was started with these [words].
     Future<void> begin(List<String> words) async {
-      messenger.setMockMethodCallHandler(engine, (_) async => null);
-      addTearDown(() => messenger.setMockMethodCallHandler(engine, null));
       messenger.setMockStreamHandler(
-        const EventChannel('webos/system/events/sendLaunchParamslinks'),
+        const EventChannel('everyfin/starts'),
         MockStreamHandler.inline(onListen: (_, events) => starts = events..success('{}')),
       );
       final folder = Directory.systemTemp.createTempSync('links');

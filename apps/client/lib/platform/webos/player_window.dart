@@ -5,13 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../../constants.dart';
 
-/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the engine of LG does that
-/// (`webos/exported_windows`, as LG's video_player uses it). It stays for as long as somebody can see the app: a TV can freeze
-/// when it goes before the film in it.
+/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the program around the app does that
+/// (`webos_window.cc`). It stays for as long as somebody can see the app: a TV can freeze when it goes before the film in it.
 class FilmWindow {
   FilmWindow({required Logger logger}) : _logger = logger;
 
-  static const _channel = MethodChannel('webos/exported_windows');
+  static const _channel = MethodChannel('everyfin/film_windows');
 
   final Logger _logger;
   String? _name;
@@ -35,16 +34,16 @@ class FilmWindow {
 
   Future<String> _make(String? last, {required bool isFree}) async {
     _isStale = false;
-    final name = await _ask<String>('create', const <String, Object?>{});
+    final name = await _ask<String>('open', const <String, Object?>{});
     if (last != null && isFree) {
-      await _ask<void>('dispose', {'windowId': last});
+      await _ask<void>('close', {'name': last});
     }
     return (_name = name) ?? '';
   }
 
   /// Shows the [part] of the picture in that [place] of the app, both in pixels.
   Future<void> show(Rect part, {required Rect place}) =>
-      _ask('resize', {'windowId': _name, 'srcRect': _toList(part), 'dstRect': _toList(place)});
+      _ask('place', {'name': _name, 'part': _toList(part), 'place': _toList(place)});
 
   static List<int> _toList(Rect rect) => [rect.left.round(), rect.top.round(), rect.width.round(), rect.height.round()];
 

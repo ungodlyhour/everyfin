@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The services of an LG TV, as its engine lets an app ask them. The forms are those of a build that asked on a pretended TV.
+/// The services of an LG TV, as the program around the app passes them on (`channels.cc`).
 class TvBus {
   TvBus() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -24,8 +24,8 @@ class TvBus {
   }
 
   static const _configService = 'com.webos.service.config/getConfigs';
-  static const _requests = MethodChannel('webOS/luna-service2/request', JSONMethodCodec());
-  static const _subscriptions = EventChannel('webOS/luna-service2/subscribe', JSONMethodCodec());
+  static const _requests = MethodChannel('everyfin/bus', JSONMethodCodec());
+  static const _subscriptions = EventChannel('everyfin/bus/answers', JSONMethodCodec());
 
   /// What each service says. Without an answer here the TV refuses the question, as it does where an app lacks a permission.
   final answers = <String, Map<String, Object?>>{};
@@ -48,14 +48,14 @@ class TvBus {
 
   /// Tells everybody who follows [address].
   Future<void> say(String address, Map<String, Object?> answer) async {
-    _sink!.success({...answer, '_LSCALL_ID': _followers[address]});
+    _sink!.success({'number': _followers[address], 'answer': answer});
     await pumpEventQueue();
   }
 
   Future<Object?> _answer(MethodCall call) async {
     final asks = (call.arguments as Map<Object?, Object?>).cast<String, Object?>();
-    final address = (asks['uri']! as String).replaceFirst('luna://', '');
-    final question = (asks['payload']! as Map<Object?, Object?>).cast<String, Object?>();
+    final address = (asks['address']! as String).replaceFirst('luna://', '');
+    final question = (asks['question']! as Map<Object?, Object?>).cast<String, Object?>();
     asked.add((address: address, question: question));
     if (silent.contains(address)) {
       return Completer<Object?>().future;
@@ -64,11 +64,11 @@ class TvBus {
     final answer =
         (address == _configService ? _describe(question) : answers[address]) ??
         {'returnValue': false, 'errorCode': -1, 'errorText': 'Denied method call'};
-    if (call.method == 'callOneReply') {
+    if (call.method == 'ask') {
       return answer;
     }
 
-    _followers[address] = asks['hashCode']! as int;
+    _followers[address] = asks['number']! as int;
     scheduleMicrotask(() => say(address, answer));
     return null;
   }

@@ -28,6 +28,6 @@ Future<({DynamicLibrary tv, DynamicLibrary app})> openFilms(
 
 /// A TV that has a window for every film.
 void giveWindows(TestDefaultBinaryMessenger messenger) => messenger.setMockMethodCallHandler(
-  const MethodChannel('webos/exported_windows'),
-  (call) async => call.method == 'create' ? 'window' : null,
+  const MethodChannel('everyfin/film_windows'),
+  (call) async => call.method == 'open' ? 'window' : null,
 );
