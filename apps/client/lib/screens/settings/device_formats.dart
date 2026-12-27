@@ -19,7 +19,8 @@ void openDeviceFormats(BuildContext context) {
     children: [
       Text(t(capabilities.isReported ? 'device_formats_reported' : 'device_formats_published', {'app': appName})),
       Text(t('video'), style: TextStyles.heading),
-      for (final video in capabilities.video) _Format(video),
+      for (final video in capabilities.video) _Format(formatCodec(video.codec), describeVideoSupport(video)),
+      if (capabilities.layers case final FilmLayers layers) _Format(t('uhd_disc'), describeLayers(layers)),
       Text(t('audio'), style: TextStyles.heading),
       DetailText(
         capabilities.soundCodecs.map(formatCodec).join('  ·  '),
@@ -30,14 +31,15 @@ void openDeviceFormats(BuildContext context) {
 }
 
 class _Format extends StatelessWidget {
-  const _Format(this.video);
+  const _Format(this.name, this.words);
 
-  final VideoSupport video;
+  final String name;
+  final String words;
 
   @override
   Widget build(BuildContext context) {
-    final name = Text(formatCodec(video.codec));
-    final words = DetailText(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted));
+    final name = Text(this.name);
+    final words = DetailText(this.words, style: TextStyles.body.copyWith(color: Palette.textMuted));
     return Room.of(context).isNarrow
         ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words])
         : Row(
@@ -48,6 +50,13 @@ class _Format extends StatelessWidget {
           );
   }
 }
+
+/// What a copy of a disc in Dolby Vision looks like here.
+String describeLayers(FilmLayers layers) => switch (layers) {
+  FilmLayers.both => t('uhd_disc_both'),
+  FilmLayers.rewritten => t('uhd_disc_rewritten', {'app': appName}),
+  FilmLayers.first || FilmLayers.missing => t('uhd_disc_first'),
+};
 
 String describeVideoSupport(VideoSupport video) => [
   t('up_to', {'size': '${video.maxWidth} × ${video.maxHeight}'}),

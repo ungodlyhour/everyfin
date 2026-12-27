@@ -348,6 +348,7 @@ void main() {
           'dropped': 2,
           'screenRate': 24.0,
           'tries': 2,
+          'layers': null,
         };
         expect(await session.getPictureWork(), (
           decoder: decoder,
@@ -355,7 +356,17 @@ void main() {
           dropped: 2,
           screenRate: 24.0,
           tries: 2,
+          layers: null,
         ));
+      }
+    });
+
+    test('knows what has become of two layers of Dolby Vision', () async {
+      final session = await open();
+      for (final layers in FilmLayers.values) {
+        media3.answers['describe'] = () => {'hasPicture': true, 'isChip': true, 'layers': layers.name};
+
+        expect((await session.getPictureWork())!.layers, layers);
       }
     });
   });

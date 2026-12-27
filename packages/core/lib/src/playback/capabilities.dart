@@ -135,6 +135,7 @@ class PlaybackCapabilities {
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
     this.hdr = const [],
+    this.layers,
     this.hasScreenRates = false,
     this.isReported = false,
   });
@@ -234,6 +235,9 @@ class PlaybackCapabilities {
   /// The kinds of HDR the screen shows as they were made. Videos of another kind may play all the same, by what they
   /// have inside for screens like this one.
   final List<VideoRangeType> hdr;
+
+  /// What becomes of a copy of a disc in Dolby Vision. Null where nobody says, or where the server has to convert it.
+  final FilmLayers? layers;
 
   /// Whether the player can have the screen show more or fewer pictures a second than it does now.
   final bool hasScreenRates;

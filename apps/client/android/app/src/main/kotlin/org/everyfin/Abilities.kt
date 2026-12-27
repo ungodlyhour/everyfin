@@ -9,6 +9,7 @@ import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
@@ -44,6 +45,11 @@ fun findReceiver(app: Context) = Receiver {
 
 /** The largest first. */
 private val SIZES = listOf(7680 to 4320, 4096 to 2160, 3840 to 2160, 1920 to 1080, 1280 to 720, 720 to 576)
+
+/** What a disc has: 4K in Dolby Vision 7. */
+@OptIn(UnstableApi::class)
+private val DISC = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION).setCodecs("dvhe.07.06")
+    .setWidth(3840).setHeight(2160).setFrameRate(24f).build()
 
 /**
  * Asks Android what this device decodes, what it hands on to a receiver and what its screen shows, and says so again when any
@@ -107,15 +113,21 @@ class Abilities(
 
     private fun describe(): Map<String, Any?> {
         val outputs = app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val hdr = front.screen.findHdr()
         return mapOf(
             "video" to VIDEO.flatMap { type -> decodersOf(type).map(::describe) },
             "sound" to SOUND.filter { decodersOf(it).isNotEmpty() },
             "passedOn" to receiver.findTaken(),
             "hasCable" to outputs.any { isCable(it.type, it.encodings) },
-            "hdr" to front.screen.findHdr(),
+            "hdr" to hdr,
+            "layers" to (if (DOLBY_VISION in hdr) chooseLayers() else Layers.FIRST).name.lowercase(),
             "hasScreenRates" to (!isInHand && front.screen.run { mode.toScreenMode().hasOthers(findModes()) }),
         )
     }
+
+    /** What becomes of a film from a disc. The start would wait for the library that rewrites it, so that is taken to be there. */
+    private fun chooseLayers() =
+        DecoderChoice(blind).chooseLayers(DISC, canRewrite = { true }) { decoder, shown -> decoder.plays(app, shown, null) }
 
     private fun decodersOf(type: String) =
         MediaCodecUtil.getDecoderInfos(type, false, false).filter { it !in blind }

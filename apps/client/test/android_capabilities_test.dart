@@ -162,6 +162,15 @@ void main() {
     expect(videoOf({...newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
   });
 
+  test('says what becomes of copies of discs, where the server does not have to convert them', () {
+    FilmLayers? layersOf(List<VideoRangeType> hdr) =>
+        readCapabilities({...newPhilips(), 'hdr': hdr, 'layers': 'rewritten'}).layers;
+
+    expect(layersOf([_dolbyVision, _hdr10]), FilmLayers.rewritten);
+    expect(layersOf([]), isNull);
+    expect(readCapabilities(newPhilips()).layers, isNull);
+  });
+
   test('takes videos that stand on their side where the decoder does', () {
     bool isShown({required bool byDecoder}) => videoOf({
       ...newPhilips(),

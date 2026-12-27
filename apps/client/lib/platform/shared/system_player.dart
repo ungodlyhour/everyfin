@@ -264,6 +264,7 @@ class SystemPlayerSession implements PlayerSession {
       dropped: facts['dropped'] as int?,
       screenRate: facts['screenRate'] as double?,
       tries: facts['tries'] as int?,
+      layers: FilmLayers.values.asNameMap()[facts['layers']],
     ),
     _ => null,
   };

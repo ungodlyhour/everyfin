@@ -51,10 +51,34 @@ typedef ShownRange = ({VideoRangeType range, bool isConverted});
 /// What makes pictures of a video. The processor can do so too, but takes more power, and may be too slow for large ones.
 enum PictureDecoder { graphicsChip, processor }
 
+/// What becomes of a film with two layers of Dolby Vision (profile 7), as discs have them: a whole film in HDR10, and a second
+/// layer that adds to it.
+enum FilmLayers {
+  /// The device puts them together.
+  both,
+
+  /// The first is shown in Dolby Vision, because what Dolby says about each picture was rewritten for that one alone.
+  rewritten,
+
+  /// The first is shown as the HDR10 that it is.
+  first,
+
+  /// The same, because the file only says that it has a second one.
+  missing,
+}
+
 /// How the pictures of a video get on the screen. The [name] of what decodes them tells more to people who know it.
 /// [dropped] is how many came too late to be shown, and [screenRate] how many the screen shows a second. [tries] is how
-/// often the player began until the first of them came. Null for what the device does not say.
-typedef PictureWork = ({PictureDecoder? decoder, String? name, int? dropped, double? screenRate, int? tries});
+/// often the player began until the first of them came. Null for what the device does not say, and the [layers] also for a
+/// video that never had two.
+typedef PictureWork = ({
+  PictureDecoder? decoder,
+  String? name,
+  int? dropped,
+  double? screenRate,
+  int? tries,
+  FilmLayers? layers,
+});
 
 /// The sound that comes out of a video. The server looks at a channel once and keeps what it saw, so this can be another
 /// than it says. The [codec] goes by the name that servers have for it. Null for what the device does not say.

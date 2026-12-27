@@ -123,7 +123,7 @@ const _hlg = [VideoRangeType.hlg];
 
 /// The same with Dolby Vision, for as long as the file is left as it is. Media3 only goes by the list of a repackaged one to
 /// know that it is in there, and nobody has seen that work yet. So the server takes it out. Of a video with a second layer
-/// the first one plays where nothing decodes both, see `FirstLayer.kt`.
+/// the first one plays where nothing decodes both, see `FirstLayer.kt`, which also has it in Dolby Vision where that works.
 const _dolbyVisionOnHdr10 = [
   VideoRangeType.doviWithHDR10,
   VideoRangeType.doviWithHDR10Plus,
@@ -222,6 +222,9 @@ PlaybackCapabilities readCapabilities(Map<Object?, Object?> facts) {
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: [if (hasDepth) ...screen],
+    layers: video.any((support) => support.rangesInFiles.contains(VideoRangeType.doviWithEL))
+        ? FilmLayers.values.asNameMap()[facts['layers']]
+        : null,
     hasScreenRates: facts['hasScreenRates']! as bool,
     isReported: true,
   );

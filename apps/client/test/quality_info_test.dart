@@ -88,6 +88,39 @@ void main() {
     });
   }
 
+  for (final (layers, shown, picture, screen) in const [
+    (FilmLayers.both, VideoRangeType.dovi, 'Dolby Vision (HDR10)  ·  two layers, as on a disc', 'Dolby Vision'),
+    (
+      FilmLayers.rewritten,
+      VideoRangeType.dovi,
+      'Dolby Vision (HDR10)  ·  two layers, as on a disc',
+      'Dolby Vision  ·  rewritten by Everyfin for this device',
+    ),
+    // The decoder for Dolby Vision could not be opened, and Media3 has taken one for the first layer.
+    (FilmLayers.rewritten, VideoRangeType.hdr10, 'Dolby Vision (HDR10)  ·  two layers, as on a disc', 'HDR10'),
+    (FilmLayers.first, VideoRangeType.hdr10, 'Dolby Vision (HDR10)  ·  two layers, as on a disc', 'HDR10'),
+    (FilmLayers.missing, VideoRangeType.hdr10, 'Dolby Vision (HDR10)  ·  the second layer is missing', 'HDR10'),
+    (null, VideoRangeType.hdr10, 'Dolby Vision (HDR10)', 'HDR10'),
+  ]) {
+    test('has what became of two layers: ${layers?.name}, seen in ${shown.value}', () {
+      final film = MediaSourceInfo.of(
+        mediaStreams: [MediaStream.of(type: MediaStreamType.video, videoRangeType: VideoRangeType.doviWithEL)],
+      );
+      final work = (
+        decoder: PictureDecoder.graphicsChip,
+        name: null,
+        dropped: null,
+        screenRate: null,
+        tries: 1,
+        layers: layers,
+      );
+
+      final rows = describePlayback(PlaybackState(source: film), null, (range: shown, isConverted: false), work: work);
+
+      expect(rows, containsAll([('Picture', picture), ('On screen', screen)]));
+    });
+  }
+
   test('has nothing about it for whoever has none', () {
     final rows = describePlayback(const PlaybackState(maxBitrate: 4000000), made, null);
     expect([for (final (label, _) in rows) label], isNot(contains('Quality')));

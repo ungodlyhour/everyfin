@@ -520,6 +520,7 @@ class WebSession implements PlayerSession {
             dropped: _video.getVideoPlaybackQuality().droppedVideoFrames,
             screenRate: null,
             tries: null,
+            layers: null,
           ),
   );
 

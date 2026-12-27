@@ -417,6 +417,7 @@ class Video(
         "decoder" to renderers.pictureDecoder?.name,
         "isChip" to renderers.pictureDecoder?.hardwareAccelerated,
         "isDolbyVision" to (renderers.pictureDecoder?.isForDolbyVision == true),
+        "layers" to player.videoFormat?.layers?.name?.lowercase(),
         "dropped" to dropped + (counters?.droppedBufferCount ?: 0),
         "tries" to tries,
         "colours" to when (player.videoFormat?.colorInfo?.colorTransfer) {

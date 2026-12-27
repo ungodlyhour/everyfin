@@ -196,6 +196,13 @@ void main() {
         rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)],
       );
       expect(describeVideoSupport(hevc), 'Up to 3840 × 2160  ·  60 fps  ·  10 bits  ·  HDR');
+      for (final (layers, words) in [
+        (FilmLayers.both, 'Dolby Vision, with both layers'),
+        (FilmLayers.rewritten, 'Dolby Vision, rewritten by Everyfin from two layers to one'),
+        (FilmLayers.first, 'HDR10, from the first of two layers of Dolby Vision'),
+      ]) {
+        expect(describeLayers(layers), words);
+      }
       for (final (shown, words) in const [
         ((range: VideoRangeType.hdr10, isConverted: false), 'HDR10'),
         ((range: VideoRangeType.dovi, isConverted: false), 'Dolby Vision'),
@@ -208,7 +215,7 @@ void main() {
         (PictureDecoder.graphicsChip, 'The graphics chip'),
         (PictureDecoder.processor, 'The processor'),
       ]) {
-        final work = (decoder: decoder, name: null, dropped: null, screenRate: null, tries: 1);
+        final work = (decoder: decoder, name: null, dropped: null, screenRate: null, tries: 1, layers: null);
         expect(describePlayback(const PlaybackState(), null, null, work: work), [('Decoded by', words)]);
       }
       expect(
@@ -216,7 +223,7 @@ void main() {
           const PlaybackState(),
           null,
           (range: VideoRangeType.sdr, isConverted: false),
-          work: (decoder: null, name: null, dropped: 2, screenRate: null, tries: null),
+          work: (decoder: null, name: null, dropped: 2, screenRate: null, tries: null, layers: null),
         ),
         [('On screen', 'SDR  ·  2\u00a0dropped')],
         reason: 'a browser does not say what decodes',
@@ -227,6 +234,7 @@ void main() {
         dropped: 3,
         screenRate: 23.976024,
         tries: 2,
+        layers: null,
       );
       expect(
         describePlayback(const PlaybackState(), null, (range: VideoRangeType.hdr10, isConverted: false), work: work),

@@ -270,6 +270,8 @@ List<(String label, String value)> describePlayback(
         if (video?.codec case final String codec) formatCodec(codec),
         _describeSize(video?.width, video?.height),
         formatRange(video?.videoRangeType) ?? video?.videoRange?.value,
+        if (work?.layers case final FilmLayers layers)
+          t(layers == FilmLayers.missing ? 'info_layers_missing' : 'info_layers'),
         if (video?.realFrameRate ?? video?.averageFrameRate case final double rate) _describeRate(rate),
         if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
@@ -279,6 +281,8 @@ List<(String label, String value)> describePlayback(
       [
         formatRange(shown?.range),
         if (shown?.isConverted ?? false) t('no_hdr'),
+        if (work?.layers == FilmLayers.rewritten && shown?.range == VideoRangeType.dovi)
+          t('info_layers_rewritten', {'app': appName}),
         if (work?.screenRate case final double rate) '${formatShort(rate, decimals: 3)} Hz',
         if (!isDecoderKnown) dropped,
       ],
