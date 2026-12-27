@@ -24,7 +24,10 @@ public abstract class Work
     /// <summary>Does it. When it is told to stop, it ends within a moment, leaves nothing half done and throws as everything does that was stopped.</summary>
     public abstract Task Do(Job job, CancellationToken stop);
 
-    /// <summary>Deletes what is half done, because the server was ended in the middle of it.</summary>
+    /// <summary>
+    /// Deletes what is half done, because the job has failed or the server was ended in the middle of it. It is called again until it works,
+    /// and before that the job does not come again.
+    /// </summary>
     public abstract void CleanUp(Job job);
 }
 

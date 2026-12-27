@@ -5,7 +5,7 @@ namespace Jellyfin.Plugin.Everyfin.Frame;
 
 /// <summary>
 /// Does what takes long, for all features: one job at a time, only while the server is quiet, and stopped at once when it no longer is. Each
-/// job is noted before it begins, so what the end of the server has left half done is deleted at the next start.
+/// job is noted before it begins, and stays so until nothing is left half done, also when the server was ended in the middle.
 /// </summary>
 public sealed class Workshop : IDisposable
 {
@@ -13,9 +13,6 @@ public sealed class Workshop : IDisposable
 
     /// <summary>What was tried so often in vain is left alone. That goes for a job that ended the server, too.</summary>
     private const int MostTries = 2;
-
-    /// <summary>Whatever is wrong with the server or its disk may take a while.</summary>
-    private static readonly TimeSpan RestAfterFault = TimeSpan.FromMinutes(10);
 
     private readonly Quiet _quiet;
     private readonly Watching _watching;
@@ -30,22 +27,40 @@ public sealed class Workshop : IDisposable
     {
         (_quiet, _watching, _kept, _logger) = (quiet, watching, kept, logger);
         _note = kept.GetNote<WorkNote>(NoteName) ?? new();
+        if (_note.Open is { } open)
+        {
+            // The server was ended in the middle of it.
+            (_note.Open, _note.Left) = (null, [.. _note.Left, open]);
+        }
+
         watching.Began += Wake;
     }
 
     /// <summary>So often it looks whether something waits, and while it works, whether the server is still quiet.</summary>
     internal TimeSpan Pace { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Whatever is wrong with the server or its disk may take a while.</summary>
+    internal TimeSpan Rest { get; set; } = TimeSpan.FromMinutes(10);
+
     /// <summary>Does this work whenever there is time for it, until it is told to stop.</summary>
     public async Task Run(Work work, CancellationToken stop)
     {
-        await CleanUp(work, stop);
+        await _turn.WaitAsync(stop);
+        try
+        {
+            CleanUp(work);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+
         ImmutableInterlocked.Update(ref _all, all => all.Add(work));
         try
         {
             while (true)
             {
-                await Task.Delay(await DoWhatWaits(work, stop) ? Pace : RestAfterFault, stop);
+                await Task.Delay(await DoWhatWaits(work, stop) ? Pace : Rest, stop);
             }
         }
         finally
@@ -63,29 +78,27 @@ public sealed class Workshop : IDisposable
 
     private static string GetKey(Work work, Job job) => $"{work.Name}/{job.Id}";
 
-    /// <summary>Deletes what the last end of the server has left half done.</summary>
-    private async Task CleanUp(Work work, CancellationToken stop)
+    /// <summary>Deletes what was left half done. What cannot be deleted stays noted, and nothing else is done for its title until it can.</summary>
+    private void CleanUp(Work work)
     {
-        await _turn.WaitAsync(stop);
-        try
+        foreach (var left in _note.Left.Where(left => left.Work == work.Name))
         {
-            if (_note.Open is { } open && open.Work == work.Name)
+            try
             {
-                work.CleanUp(open.Job);
-                Close();
+                work.CleanUp(left.Job);
+                _note.Left = _note.Left.Remove(left);
+                Save();
             }
-        }
-        catch (Exception e)
-        {
-            _logger.LogWarning(e, "Everyfin cannot delete what is half done of {Work}", work.Name);
-        }
-        finally
-        {
-            _turn.Release();
+            catch (Exception e)
+            {
+                _logger.LogWarning(e, "Everyfin cannot delete what is half done of {Work} for {Job}", work.Name, left.Job.Id);
+            }
         }
     }
 
-    /// <summary>Returns false when something is wrong that is not the fault of one job.</summary>
+    private bool HasLeft(Work work) => _note.Left.Any(left => left.Work == work.Name);
+
+    /// <summary>Returns false when something is wrong that may take a while.</summary>
     private async Task<bool> DoWhatWaits(Work work, CancellationToken stop)
     {
         try
@@ -95,11 +108,11 @@ public sealed class Workshop : IDisposable
                 // Whatever goes before it has its turn in between.
             }
 
-            return true;
+            return !HasLeft(work);
         }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
-            _logger.LogWarning(e, "Everyfin goes on with {Work} in {Minutes} minutes", work.Name, RestAfterFault.TotalMinutes);
+            _logger.LogWarning(e, "Everyfin goes on with {Work} in {Minutes} minutes", work.Name, Rest.TotalMinutes);
             return false;
         }
     }
@@ -107,7 +120,7 @@ public sealed class Workshop : IDisposable
     /// <summary>Returns whether to go on with the next one at once.</summary>
     private async Task<bool> DoNext(Work work, CancellationToken stop)
     {
-        if (!work.IsWaiting || !await _turn.WaitAsync(0, stop))
+        if ((!work.IsWaiting && !HasLeft(work)) || !await _turn.WaitAsync(0, stop))
         {
             return false;
         }
@@ -155,7 +168,8 @@ public sealed class Workshop : IDisposable
     {
         try
         {
-            if (work.FindNext(job => IsLeftAlone(work, job), stop) is not { } job)
+            CleanUp(work);
+            if (!work.IsWaiting || work.FindNext(job => IsLeftAlone(work, job), stop) is not { } job)
             {
                 return false;
             }
@@ -189,22 +203,18 @@ public sealed class Workshop : IDisposable
         catch (Exception e)
         {
             _logger.LogWarning(e, "{Work} of Everyfin has failed for {Job}, {Times} of {Most} times", work.Name, job.Id, before + 1, MostTries);
+            _note.Left = _note.Left.Add(_note.Open);
         }
         finally
         {
-            Close();
+            _note.Open = null;
+            Save();
         }
     }
 
     private int GetTries(Work work, Job job) => _note.Failed.TryGetValue(GetKey(work, job), out var failed) && failed.Of == job.Of ? failed.Times : 0;
 
-    private bool IsLeftAlone(Work work, Job job) => GetTries(work, job) >= MostTries;
-
-    private void Close()
-    {
-        _note.Open = null;
-        Save();
-    }
+    private bool IsLeftAlone(Work work, Job job) => GetTries(work, job) >= MostTries || _note.Left.Any(left => left.Work == work.Name && left.Job.Id == job.Id);
 
     private void Save() => _kept.SetNote(NoteName, _note);
 
@@ -216,10 +226,12 @@ public sealed class Workshop : IDisposable
         }
     }
 
-    /// <summary>What is being done, and what has failed, by the name of the work and the ID of the job.</summary>
+    /// <summary>What is being done, what was left half done, and what has failed, by the name of the work and the ID of the job.</summary>
     private sealed class WorkNote
     {
         public OpenJob? Open { get; set; }
+
+        public ImmutableList<OpenJob> Left { get; set; } = [];
 
         public Dictionary<string, Failure> Failed { get; init; } = [];
     }

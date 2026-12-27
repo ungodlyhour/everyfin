@@ -199,11 +199,76 @@ public sealed class WorkshopTests : IDisposable
         await End(running);
     }
 
+    // The next job has its place in the note, and Jellyfin 10.11 would take the half for the whole.
+    [Fact]
+    public async Task What_cannot_be_deleted_after_a_crash_stays_noted_and_holds_up_only_its_own_job()
+    {
+        Directory.CreateDirectory(_jellyfin.At("data/everyfin"));
+        await File.WriteAllTextAsync(
+            _jellyfin.At("data/everyfin/work.json"),
+            """{"open":{"work":"films","job":{"id":"a","of":"1","wasThere":["earlier"]}},"failed":{}}""",
+            TestContext.Current.CancellationToken);
+        var work = new Fake("films", "a", "b") { CannotCleanUp = true };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Done.Count == 1);
+        await End(running);
+        Assert.Equal(["b"], work.Done);
+        Assert.Contains("Everyfin cannot delete what is half done of films for a: The disk is away", _log.Lines);
+
+        // It is still known after another start, and done as soon as there is nothing half of it any more.
+        work = new("films", "a") { CannotCleanUp = true };
+        using var later = new CancellationTokenSource();
+        running = Start(NewSut(), work, stop: later.Token);
+        await work.Until(() => work.Cleaned.Count > 2);
+        Assert.Empty(work.Done);
+        work.CannotCleanUp = false;
+        work.Ask("a");
+        await work.Until(() => work.Done.Count == 1);
+
+        Assert.All(work.Cleaned, cleaned => Assert.Equal("a: earlier", cleaned));
+        Assert.Contains("\"left\": []", ReadNote(), StringComparison.Ordinal);
+        await later.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+    }
+
+    [Fact]
+    public async Task What_a_job_leaves_behind_that_has_failed_is_deleted_before_the_next_one()
+    {
+        var work = new Fake("films", "a", "b") { Fails = "a" };
+        var order = new ConcurrentQueue<string>();
+        (work.OnDone, work.OnCleaned) = (id => order.Enqueue($"done {id}"), id => order.Enqueue($"cleaned {id}"));
+
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Done.Count == 1);
+
+        Assert.Equal(["cleaned a", "done b"], order);
+        await End(running);
+    }
+
+    // Somebody who watches may have the same files made for them by then.
+    [Fact]
+    public async Task What_could_not_be_deleted_when_somebody_pressed_play_goes_once_they_are_done()
+    {
+        var work = new Fake("films", "a") { IsSlow = true, LeavesHalf = true };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Now == "a");
+
+        var session = _jellyfin.Play();
+        await work.Until(() => work.Stopped.Count == 1);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Empty(work.Cleaned);
+
+        (session.NowPlayingItem, work.IsWanted) = (null, false);
+        await work.Until(() => work.Cleaned.Count == 1);
+        await End(running);
+        Assert.Contains("\"left\": []", ReadNote(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task What_goes_wrong_beside_a_job_ends_nothing_but_has_it_rest()
     {
         var work = new Fake("films", "a") { CannotLook = true };
-        var running = Start(NewSut(), work);
+        var running = Start(NewSut(rest: TimeSpan.FromMinutes(10)), work);
 
         await work.Until(() => work.Looks == 1);
         await Task.Delay(200, TestContext.Current.CancellationToken);
@@ -226,13 +291,13 @@ public sealed class WorkshopTests : IDisposable
         Assert.False(Directory.Exists(_jellyfin.At("data/everyfin")));
     }
 
-    private Workshop NewSut(TimeSpan? pace = null)
+    private Workshop NewSut(TimeSpan? pace = null, TimeSpan? rest = null)
     {
         var library = JellyfinStub.Create<ILibraryManager>(("get_IsScanRunning", _ => false));
         var quiet = new Quiet(_jellyfin.Paths, library, _jellyfin.TaskManager, _jellyfin.Tv, _jellyfin.Clock) { Head = TimeSpan.Zero };
         _watching = new(_jellyfin.SessionManager, _jellyfin.Clock);
         var logger = LoggerFactory.Create(builder => builder.AddProvider(_log)).CreateLogger<Workshop>();
-        var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger) { Pace = pace ?? TimeSpan.FromMilliseconds(20) };
+        var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger) { Pace = pace ?? TimeSpan.FromMilliseconds(20), Rest = rest ?? TimeSpan.FromMilliseconds(20) };
         _made.Add(sut);
         return sut;
     }
@@ -278,6 +343,11 @@ public sealed class WorkshopTests : IDisposable
 
         public bool CannotLook { get; init; }
 
+        /// <summary>Whether it cannot delete what it has begun, when it is told to stop.</summary>
+        public bool LeavesHalf { get; init; }
+
+        public bool CannotCleanUp { get; set; }
+
         /// <summary>Whether it wants to look for jobs although there are none.</summary>
         public bool HasNews { get; init; }
 
@@ -290,6 +360,8 @@ public sealed class WorkshopTests : IDisposable
         public string? Fails { get; set; }
 
         public Action<string>? OnDone { get; set; }
+
+        public Action<string>? OnCleaned { get; set; }
 
         public override string Name => name;
 
@@ -345,6 +417,11 @@ public sealed class WorkshopTests : IDisposable
             catch (OperationCanceledException)
             {
                 Stopped.Enqueue(job.Id);
+                if (LeavesHalf)
+                {
+                    throw new IOException("The disk is away");
+                }
+
                 throw;
             }
             finally
@@ -354,7 +431,16 @@ public sealed class WorkshopTests : IDisposable
             }
         }
 
-        public override void CleanUp(Job job) => Cleaned.Enqueue($"{job.Id}: {string.Join(", ", job.WasThere)}");
+        public override void CleanUp(Job job)
+        {
+            Cleaned.Enqueue($"{job.Id}: {string.Join(", ", job.WasThere)}");
+            if (CannotCleanUp)
+            {
+                throw new IOException("The disk is away");
+            }
+
+            OnCleaned?.Invoke(job.Id);
+        }
 
         public void Finish(string id)
         {
