@@ -392,6 +392,22 @@ void main() {
       expect(find.byType(NowPlayingScreen), findsOneWidget);
       await ctx.finish();
     });
+
+    testWidgets('leaves the song where it is with Back, which leaves the page only after that', (tester) async {
+      final ctx = await _listen(tester, window: _window);
+      final mouse = TestMouse(ctx);
+
+      final hand = await mouse.hold(placeAt(tester, 0.5));
+      await ctx.back();
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await hand.moveTo(placeAt(tester, 0.7));
+      await hand.release();
+      expect(jumps(ctx), isEmpty);
+
+      await ctx.back();
+      expect(find.byType(NowPlayingScreen), findsNothing);
+      await ctx.finish();
+    });
   });
 
   group('an audiobook', () {

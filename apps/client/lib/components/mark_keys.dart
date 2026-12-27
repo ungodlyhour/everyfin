@@ -6,7 +6,7 @@ import 'observe.dart';
 import 'way_back.dart';
 
 /// Lets the keys go along a line. Left and right move its mark, OK sends what plays there at once, and Back leaves that
-/// where it is.
+/// where it is, also while a hand holds the mark.
 class MarkKeys extends StatelessWidget {
   const MarkKeys({
     super.key,
@@ -74,7 +74,7 @@ class MarkKeys extends StatelessWidget {
     onFocusChange: _onFocusChange,
     child: ObserveWhat(
       [mark.target],
-      read: () => mark.target.value != null && !mark.isHeld,
+      read: () => mark.target.value != null,
       builder: (_, isMoved) => BackForKeys(isKept: false, isBegun: isMoved, onBack: mark.cancel, child: child),
     ),
   );

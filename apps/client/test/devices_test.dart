@@ -369,6 +369,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('stay when Back ends a drag, and the device plays on where it was', (tester) async {
+      final ctx = await newContext(tester, window: const Size(1280, 800));
+      await control(ctx);
+      final line = tester.getRect(find.byType(LineMouse));
+
+      final hand = await TestMouse(ctx).hold(line.center);
+      await ctx.back();
+      expect(find.byType(ControlScreen), findsOneWidget);
+      await hand.moveTo(line.centerRight);
+      await hand.release();
+      expect(ordersTo(ctx), isEmpty);
+
+      await ctx.back();
+      expect(find.byType(ControlScreen), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('leave the line alone where the device cannot jump', (tester) async {
       final ctx = await newContext(tester, window: const Size(1280, 800));
       await control(ctx);

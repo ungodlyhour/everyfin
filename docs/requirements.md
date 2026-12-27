@@ -1599,7 +1599,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - A double click on a title opens one page.
 - A picture with a play sign (PHN-10) plays at once when it is clicked, and the name beside or below it opens the page. OK and Enter open the page, as on a TV.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
-- The lines of music and audiobooks, of a book, and of another device that is being controlled take the mouse as the one over a video does (DSK-10): pointing says what is there, a click goes there, a drag goes there once it ends, and Escape in between leaves everything as it was. A drag gets finer away from the line as well, except in a book of pages.
+- The lines of music and audiobooks, of a book, and of another device that is being controlled take the mouse as the one over a video does (DSK-10): pointing says what is there, a click goes there, a drag goes there once it ends, and Escape or Back in between leaves everything as it was, and the page open. A drag gets finer away from the line as well, except in a book of pages.
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote. One whose own remote points does more (LGT-2).
 
