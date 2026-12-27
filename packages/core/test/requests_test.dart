@@ -561,6 +561,20 @@ void main() {
       expect(server.to('/Items').first.uri.queryParameters['includeItemTypes'], 'Movie');
     });
 
+    test('comes with what someone may do by now, when they could not ask for it before', () async {
+      final (:server, :sut, :connection, logger: _) = newContext({'GET /api/v1/movie/9': newTitle(9)}, permissions: 0);
+      await connection.refreshPerson();
+      server.me = {...server.me, 'permissions': 32};
+      expect(sut.canAsk(newOutside(9)), isFalse);
+
+      await sut.getTitle(newOutside(9));
+      expect(sut.canAsk(newOutside(9)), isTrue);
+
+      server.requests.clear();
+      await sut.getTitle(newOutside(9));
+      expect(server.asked, ['GET /movie/9']);
+    });
+
     test('is looked for in the library while the service is asked about it', () async {
       final held = Completer<Object?>();
       final (:server, :sut, connection: _, logger: _) = newContext({

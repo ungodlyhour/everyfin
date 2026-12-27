@@ -98,7 +98,7 @@ class Discover {
       unawaited(_waiting!.shelf.ensure());
     }
     final rows = _openRows();
-    await Future.wait([rows, _connection.refreshPerson(), _requests.countWaiting(), _askForOwn()]);
+    await Future.wait([rows, _connection.refresh(), _requests.countWaiting(), _askForOwn()]);
     if (couldDecide != null && couldDecide != _connection.person?.canDecide) {
       await _requests.countWaiting();
     }

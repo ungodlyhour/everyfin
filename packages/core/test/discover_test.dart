@@ -108,6 +108,7 @@ void main() {
       await pumpEventQueue();
       expect(server.asked.toSet(), {
         'GET /auth/me',
+        'GET /settings/public',
         'GET /settings/discover',
         'GET /request/count',
         'GET /user/2/requests',

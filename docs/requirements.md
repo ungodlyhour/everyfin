@@ -959,7 +959,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - At most one question, and only when there is something to choose or the request cannot be taken back because nobody has to approve it. 4K is only offered where both the server and the person can.
 - For a film that is in the library, the menu of its page offers it in 4K under the same rules, and there it can be taken back as well.
 - Limits are shown before someone presses. With none left there is no button, but the day the next one is possible.
-- Every refusal has its reason. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
+- Every refusal has its reason. When it is a missing right, the button goes, and whoever is given the right finds it on the next title they open. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
 - The highlight stays. One's own request can be taken back as long as it waits.
 - On a phone, what one probably wants is the white button over the whole line: requesting it, or a yes to it for whoever decides. Taking a request back never is.
 
@@ -1004,7 +1004,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Everything the page needs that does not depend on another answer is asked for together, and what waits as well once it is known that something does. A row of titles loads when someone gets near it. The rows of requests are there as soon as the requests are, and the names of their titles follow.
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. Those kept from this person have another sign (REQ-14). When Seerr is set to hide them, or what is requested, they are left out.
-- Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
+- Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used. What Seerr can do and hides is asked for again then as well.
 - Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at.
 
 **Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once. Delay every answer of Seerr by 200 ms: the first cards come after three of them, not after one for each row.

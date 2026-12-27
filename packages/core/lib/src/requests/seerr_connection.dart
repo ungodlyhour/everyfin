@@ -218,6 +218,9 @@ class SeerrConnection {
     try {
       return await call(service);
     } on SeerrRefused catch (error) {
+      if (error.reason == Refusal.notAllowed) {
+        await _followRights(service);
+      }
       if (error.reason != Refusal.unclear) {
         rethrow;
       }
@@ -233,6 +236,21 @@ class SeerrConnection {
 
   /// Asks again what this person may do.
   Future<void> refreshPerson() => runWithoutPictures((service) async => _person = await service.getMe());
+
+  /// The same, and what the service can. Its owner can change that at any time.
+  Future<void> refresh() => Future.wait([
+    refreshPerson(),
+    runWithoutPictures((service) async => _facts = await _askForFacts(service.baseUrl)),
+  ]);
+
+  /// A right was taken away since the last time, so whatever offers it has to go.
+  Future<void> _followRights(SeerrClient service) async {
+    try {
+      _person = await service.getMe();
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows what they may do now: $error');
+    }
+  }
 
   /// For [run] first, so that it is known which way they come. What is on screen keeps its pictures when someone is signed
   /// out. Null when nobody ever was signed in.

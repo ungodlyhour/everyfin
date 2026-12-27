@@ -299,6 +299,33 @@ void main() {
 
       expect(sut.person!.canDecide, isTrue);
     });
+
+    test('hears again what it can do', () async {
+      final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: beside, cookie: 'one');
+      sut.start();
+      await sut.refresh();
+      expect(sut.facts!.hidesThere, isFalse);
+      server.answers['GET /api/v1/settings/public'] = {...recordedBody('settings-public'), 'hideAvailable': true};
+      server.me = {...server.me, 'permissions': 2};
+
+      await sut.refresh();
+
+      expect((sut.facts!.hidesThere, sut.person!.canDecide), (true, true));
+    });
+
+    test('hears what they may do now when it says that they may not', () async {
+      final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: beside, cookie: 'one');
+      sut.start();
+      await sut.refreshPerson();
+      server.me = {...server.me, 'permissions': 0};
+
+      await expectLater(
+        sut.run((_) async => throw const SeerrRefused(Refusal.notAllowed)),
+        refuses(Refusal.notAllowed),
+      );
+
+      expect(sut.person!.canAsk(OutsideKind.film), isFalse);
+    });
   });
 
   group('a session that has ended', () {

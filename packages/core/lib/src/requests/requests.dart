@@ -274,9 +274,17 @@ class Requests {
   /// With our own item for it, which Seerr may not know. A card has the name already, so our server is asked beside it.
   Future<OutsideTitle> getTitle(BaseItemDto item) async {
     final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
+    final rights = _connection.person == null || canAsk(item) ? null : _askForRights();
     final title = await _getTitle(item.outside!);
-    return title.foundAs(await findInLibrary(title.item, asked: asked), canBeKept: _canBeKept);
+    final ours = await findInLibrary(title.item, asked: asked);
+    await rights;
+    return title.foundAs(ours, canBeKept: _canBeKept);
   }
+
+  /// Who could not ask for anything may have been given the right since.
+  Future<void> _askForRights() => _connection.refreshPerson().onError<Exception>(
+    (error, _) => _logger.debug('Nobody knows what they may do now: $error'),
+  );
 
   Future<OutsideTitle> _getTitle(OutsideRef title) {
     final question = (title, _turn);
