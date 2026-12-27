@@ -662,6 +662,7 @@
   "info_range": "Dynamic range",
   "info_reason": "Because",
   "info_reason_asked": "This app asked for it",
+  "info_reason_layers": "This device has no decoder for two layers of Dolby Vision",
   "info_repackaged": "Repackaged by your server",
   "info_resolution": "Resolution",
   "info_sample_rate": "Sample rate",

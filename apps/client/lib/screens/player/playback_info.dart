@@ -134,6 +134,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         conversion,
         _shown,
         hasSoundOutput: platform.hasSoundOutput?.value ?? true,
+        hdr: platform.capabilities.hdr,
         work: _work,
         sound: _sound,
         measuredBitrate: _measuredBitrate,
@@ -223,6 +224,7 @@ List<(String label, String value)> describePlayback(
   TranscodingInfo? conversion,
   ShownRange? shown, {
   bool hasSoundOutput = true,
+  List<VideoRangeType> hdr = const [],
   PictureWork? work,
   PlayedSound? sound,
   int? measuredBitrate,
@@ -329,7 +331,7 @@ List<(String label, String value)> describePlayback(
       t('info_reason'),
       [
         if (isCodecSkipped) t('info_codec_slow', {'codec': formatCodec(state.custom!.codec!)}),
-        ...?conversion?.transcodeReasons.map(_describeReason),
+        ...?conversion?.transcodeReasons.map((reason) => _describeReason(reason, video?.videoRangeType, hdr)),
       ],
     ),
     (t('info_done'), [if (conversion != null && percentConverted != null) '${percentConverted.round()} %']),
@@ -368,7 +370,14 @@ String? _describeSize(int? width, int? height) => width == null || height == nul
 String _describeRate(double rate) => '${formatShort(rate, decimals: 3)} fps';
 
 /// `ContainerNotSupported` as `Container not supported`. The server has no texts of its own for these. It speaks of an
-/// error whenever the original file was not asked for, whatever the reason was.
-String _describeReason(TranscodeReason reason) => reason == TranscodeReason.directPlayError
-    ? t('info_reason_asked')
-    : reason.value.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');
+/// error whenever the original file was not asked for, whatever the reason was. Where the screen shows HDR10, two layers of
+/// Dolby Vision would come out as that, if only something decoded them.
+String _describeReason(TranscodeReason reason, VideoRangeType? range, List<VideoRangeType> hdr) => switch (reason) {
+  TranscodeReason.directPlayError => t('info_reason_asked'),
+  TranscodeReason.videoRangeTypeNotSupported when _twoLayers.contains(range) && hdr.contains(VideoRangeType.hdr10) => t(
+    'info_reason_layers',
+  ),
+  _ => reason.value.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}'),
+};
+
+const _twoLayers = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus];

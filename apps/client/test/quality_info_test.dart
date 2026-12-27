@@ -48,6 +48,46 @@ void main() {
     ]);
   });
 
+  for (final (what, range, hdr, reason) in [
+    (
+      'that nothing decodes two layers of Dolby Vision',
+      VideoRangeType.doviWithEL,
+      [VideoRangeType.hdr10],
+      'This device has no decoder for two layers of Dolby Vision',
+    ),
+    (
+      'the same with HDR10+ in there',
+      VideoRangeType.doviWithELHDR10Plus,
+      [VideoRangeType.hdr10],
+      'This device has no decoder for two layers of Dolby Vision',
+    ),
+    (
+      'the colours where the screen has no HDR',
+      VideoRangeType.doviWithEL,
+      const <VideoRangeType>[],
+      'Video range type not supported',
+    ),
+    ('the colours of any other film', VideoRangeType.dovi, [VideoRangeType.hdr10], 'Video range type not supported'),
+  ]) {
+    test('has $what as the reason', () {
+      final film = MediaSourceInfo.of(
+        mediaStreams: [MediaStream.of(type: MediaStreamType.video, videoRangeType: range)],
+      );
+      const converted = TranscodingInfo({
+        'TranscodeReasons': ['VideoRangeTypeNotSupported'],
+      });
+
+      final rows = describePlayback(
+        PlaybackState(source: film, method: PlayMethod.transcode),
+        converted,
+        null,
+        hdr: hdr,
+      );
+
+      expect(rows.last, ('Because', reason));
+    });
+  }
+
   test('has nothing about it for whoever has none', () {
     final rows = describePlayback(const PlaybackState(maxBitrate: 4000000), made, null);
     expect([for (final (label, _) in rows) label], isNot(contains('Quality')));
