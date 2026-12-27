@@ -271,6 +271,26 @@ void main() {
       expect(installer.log, ['keep 200', 'install']);
     });
 
+    // Android has only one name for both, and puts either over the other.
+    for (final (own, other) in [('.apk', '-car.apk'), ('-car.apk', '.apk')]) {
+      withTime(
+        'only from everyfin-0.2.0$own where this is one of these, and never from everyfin-0.2.0$other',
+        () async {
+          way = VersionInstalled(FakeInstaller(ending: own));
+          page.newest = newRelease('0.2.0', endings: [other]);
+          final sut = start();
+          await sut.look();
+          expect(sut.state.value.newer, isNull);
+
+          page.newest = newRelease('0.2.0', endings: [other, own]);
+          await sut.look();
+          await sut.install();
+          expect(page.opened, ['everyfin-0.2.0$own']);
+          expect(sut.step.value, isA<VersionReady>());
+        },
+      );
+    }
+
     withTime('once, however often somebody presses', () async {
       final sut = await startOffered();
 

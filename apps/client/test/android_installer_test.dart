@@ -19,7 +19,7 @@ void main() {
     asked.clear();
     folder = Directory.systemTemp.createTempSync('everyfin');
     addTearDown(() => folder.deleteSync(recursive: true));
-    answers = {'findFile': findFile().path};
+    answers = {'findFile': findFile().path, 'isForCarScreen': false};
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       ..setMockMethodCallHandler(channel, (call) async {
         asked.add(call.method);
@@ -36,6 +36,17 @@ void main() {
     expect(await AndroidInstaller.findWay(), isNull);
   });
 
+  for (final (isForCarScreen, ending) in [(false, '.apk'), (true, '-car.apk')]) {
+    test(
+      'takes only files that end in $ending, where it is ${isForCarScreen ? '' : 'not '}for the screen of a car',
+      () async {
+        answers['isForCarScreen'] = isForCarScreen;
+
+        expect((await find()).ending, ending);
+      },
+    );
+  }
+
   test('keeps one file, and throws it away with what the system was handed', () async {
     final sut = await find();
     await sut.keep(Stream.fromIterable([List.filled(300, 1)]));
@@ -51,7 +62,7 @@ void main() {
     await sut.clear();
     await sut.clear();
     expect(findFile().existsSync(), isFalse);
-    expect(asked, ['findFile', 'callBack', 'callBack']);
+    expect(asked, ['findFile', 'isForCarScreen', 'callBack', 'callBack']);
   });
 
   test('says so when the file stops coming', () async {

@@ -131,7 +131,8 @@ void main() {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
     expect(gradle, contains('wish("CAR_SCREEN") == "yes"'));
     expect(gradle, matches(r'if \(isForCarScreen\) \{\s+sourceSets[^\n]+src/carScreen/AndroidManifest[.]xml'));
-    expect(read('kotlin/org/everyfin/Installer.kt'), contains('!isForCarScreen()'), reason: 'an update would lose it');
+    final installer = read('kotlin/org/everyfin/Installer.kt').split('fun isForCarScreen()')[1].split('\n    }\n')[0];
+    expect(installer, contains('"android.intent.category.CAR_LAUNCHER"'), reason: 'an update would lose it');
   });
 
   test('cannot install new versions of itself in the file for shops, which take none that can', () {

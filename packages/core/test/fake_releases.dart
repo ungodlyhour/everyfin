@@ -41,7 +41,7 @@ class FakeReleases implements ReleasePage {
 
 class FakeInstaller implements AppInstaller {
   /// The version is what is in the file that it keeps.
-  FakeInstaller({String version = '0.2.0'})
+  FakeInstaller({String version = '0.2.0', this.ending = '.apk'})
     : facts = PackageFacts(sha256: _sum, version: version, isThisApp: true, hasOwnKey: true, fitsSystem: true);
 
   final log = <String>[];
@@ -54,7 +54,7 @@ class FakeInstaller implements AppInstaller {
   Completer<InstallProblem> answer = Completer();
 
   @override
-  String get ending => '.apk';
+  final String ending;
 
   @override
   Future<bool> isPermitted() async => isOwnerWilling;

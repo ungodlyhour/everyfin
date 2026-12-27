@@ -8,7 +8,7 @@
 # can install the next one over it. In it is key.properties, with storeFile (its name in that folder), storePassword, keyAlias
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
 # CAR_SCREEN=yes makes a file for people who install it by hand: Android Auto has the pages of the app on the screen of a car as
-# well then, while that is parked. It says that it is a game, so it is nothing for everybody, and offers no new versions. See docs/car.md.
+# well then, while that is parked. It says that it is a game, so it is nothing for everybody. See docs/car.md.
 # FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
 # cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
