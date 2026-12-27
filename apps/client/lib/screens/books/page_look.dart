@@ -161,9 +161,6 @@ class PageLook {
         fontWeight: block.heading > 0 ? FontWeight.w700 : null,
       );
 
-  double lineHeightOf(TextBlock block) =>
-      fontSize * _headingScale(block) * (block.heading > 0 ? _headingLineHeight : _lineHeight);
-
   double gapBefore(TextBlock block) => block.heading > 0 ? lineHeight : paragraphGap;
 
   double indentOf(TextBlock block) => min(block.indent, _deepestIndent) * fontSize * 1.3;

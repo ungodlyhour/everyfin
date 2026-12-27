@@ -66,6 +66,10 @@ class PageLayout {
 
   final _pages = <BookPage>[];
   final _sizes = <PictureBlock, PictureSize?>{};
+
+  /// For each size of the letters and the room around them, which small headings have less of than the text. Lines are
+  /// laid out in whole pixels, so it is not quite what was asked for.
+  final _lineHeights = <(double?, double?), double>{};
   var _pieces = <PagePiece>[];
 
   /// Null until there is something on the page.
@@ -148,7 +152,7 @@ class PageLayout {
       TextSpan(style: style, children: [for (final run in block.runs) _spanOf(run, style)]),
       placement: block.placement,
     )..layout(minWidth: width, maxWidth: width);
-    final lineHeight = look.lineHeightOf(block);
+    final lineHeight = _lineHeights[(style.fontSize, style.height)] ??= painter.preferredLineHeight;
     final lines = (painter.height / lineHeight).round();
     if (!block.isContinued && !_isAtTop) {
       _y += look.gapBefore(block);
