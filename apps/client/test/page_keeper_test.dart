@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
@@ -76,9 +78,11 @@ void main() {
     final (ctx, page) = await open(tester);
     await openFilm(ctx, 1);
 
-    await tester.runAsync(page.goBack);
-    expect(page.addresses, [''], reason: 'the browser goes by this as soon as it is told that it is done');
+    var left = <String>[];
+    unawaited(page.goBack().then((_) => left = page.addresses));
+    await ctx.settleMessages();
     await ctx.settle();
+    expect(left, [''], reason: 'the browser goes by this as soon as it is told that it is done');
 
     expect(find.byType(DetailsScreen), findsNothing);
     await ctx.finish();

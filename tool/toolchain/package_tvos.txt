@@ -24,6 +24,7 @@ Everyfin.app/flutter_assets/assets/licences/flutter_tvos.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_webos.txt
 Everyfin.app/flutter_assets/assets/licences/material_icons.txt
 Everyfin.app/flutter_assets/assets/licences/nlohmann_json.txt
+Everyfin.app/flutter_assets/assets/licences/noto.txt
 Everyfin.app/flutter_assets/fonts/MaterialIcons-Regular.otf
 Everyfin.app/flutter_assets/shaders/ink_sparkle.frag
 Everyfin.app/flutter_assets/shaders/stretch_effect.frag

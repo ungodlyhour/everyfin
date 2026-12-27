@@ -238,6 +238,7 @@
   "connect_error_unreachable": "Nothing answered at that address",
   "connect_found": "Found on your network",
   "connect_none_found": "No servers found on your network",
+  "connect_none_found_on_page": "A browser can't look for servers on your network",
   "connect_refused": "This {device} keeps {app} from your home network",
   "connect_searching": "Looking for servers on your network",
   "connect_title": "Choose your server",

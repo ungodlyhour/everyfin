@@ -47,6 +47,8 @@ class PageKeeper {
   void begin() => _browser.begin(
     goBack: () async {
       await goBackAndWait();
+      // A page lets go of the next one only once it is drawn without what this one was for.
+      await WidgetsBinding.instance.endOfFrame;
       _tell();
     },
     open: _open,

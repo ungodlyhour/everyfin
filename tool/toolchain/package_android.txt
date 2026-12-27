@@ -31,6 +31,7 @@ assets/flutter_assets/assets/licences/flutter_tvos.txt
 assets/flutter_assets/assets/licences/flutter_webos.txt
 assets/flutter_assets/assets/licences/material_icons.txt
 assets/flutter_assets/assets/licences/nlohmann_json.txt
+assets/flutter_assets/assets/licences/noto.txt
 assets/flutter_assets/fonts/MaterialIcons-Regular.otf
 assets/flutter_assets/shaders/ink_sparkle.frag
 assets/flutter_assets/shaders/stretch_effect.frag
