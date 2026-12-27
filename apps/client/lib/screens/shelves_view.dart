@@ -12,6 +12,7 @@ import '../components/load_view.dart';
 import '../components/message_panel.dart';
 import '../components/observe.dart';
 import '../components/pull_to_load.dart';
+import '../components/request_mark.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
 import '../components/section_column.dart';
@@ -347,10 +348,11 @@ class _ShelfViewState extends State<_ShelfView> {
     builder: (context, items) => Observe(
       widget.shelf.failure,
       builder: (context, failure) => switch (widget.shelf) {
-        Shelf(whole: _?) || Shelf(kind: ShelfKind.waitingRequests || ShelfKind.ownRequests) => Observe(
+        Shelf(kind: ShelfKind.waitingRequests || ShelfKind.ownRequests) => Observe(
           _requests.revision,
-          builder: (_, _) => _row(items, failure),
+          builder: (_, _) => AskedFor(entryOf: _entryOf, child: _row(items, failure)),
         ),
+        Shelf(whole: _?) => Observe(_requests.revision, builder: (_, _) => _row(items, failure)),
         // The cards show how far it is.
         Shelf(isOnAir: true) => EveryMinute(builder: (_, _) => _row(items, failure)),
         _ => _row(items, failure),
@@ -383,13 +385,16 @@ class _ShelfViewState extends State<_ShelfView> {
     },
   );
 
-  Caption _caption(BaseItemDto item) {
+  Caption _caption(BaseItemDto item) => switch (widget.shelf.kind) {
+    ShelfKind.waitingRequests => captionWaiting(_requests, item, _entryOf(item)!),
+    ShelfKind.ownRequests => captionOwn(_requests, item, _entryOf(item)!),
+    _ => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
+  };
+
+  /// What stands behind a card in a row of requests.
+  RequestEntry? _entryOf(BaseItemDto item) {
     final discover = SessionScope.of(context).discover;
-    return switch (widget.shelf.kind) {
-      ShelfKind.waitingRequests => captionWaiting(_requests, item, discover.waitingFor(item)!),
-      ShelfKind.ownRequests => captionOwn(_requests, item, discover.ownFor(item)!),
-      _ => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
-    };
+    return widget.shelf.kind == ShelfKind.waitingRequests ? discover.waitingFor(item) : discover.ownFor(item);
   }
 
   /// Where there is always more to see than in the row.

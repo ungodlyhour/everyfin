@@ -9,6 +9,20 @@ import '../theme.dart';
 import 'item_card.dart';
 import 'observe.dart';
 
+/// Around cards that each stand for a request, so that their signs are about that. A film can be there while someone still
+/// waits for it in 4K, and a series on its way of which their season is not.
+class AskedFor extends InheritedWidget {
+  const AskedFor({super.key, required this.entryOf, required super.child});
+
+  final RequestEntry? Function(BaseItemDto item) entryOf;
+
+  static RequestEntry? find(BuildContext context, BaseItemDto item) =>
+      context.dependOnInheritedWidgetOfExactType<AskedFor>()?.entryOf(item);
+
+  @override
+  bool updateShouldNotify(AskedFor old) => true;
+}
+
 /// The sign on the picture of something outside our library: how it stands with it, and how far a download is.
 /// Follows [Requests.revision] by itself.
 class RequestMark extends StatelessWidget {
@@ -25,8 +39,10 @@ class RequestMark extends StatelessWidget {
     return Observe(
       requests.revision,
       builder: (_, _) {
-        final Report(:standing, :download) = requests.reportOf(item);
-        final isKept = requests.isKept(item);
+        final entry = AskedFor.find(context, item);
+        final Report(:download) = entry?.report ?? requests.reportOf(item);
+        final standing = entry?.standing ?? requests.reportOf(item).standing;
+        final isKept = entry == null || standing == Standing.there ? requests.isKept(item) : false;
         final sign = isKept == null ? null : signOf(standing, isKept: isKept);
         return Stack(
           children: [

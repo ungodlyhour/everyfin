@@ -17,6 +17,7 @@ class Wish {
     String? askerName,
     this.seasons = const [],
     this.is4k = false,
+    this.ordinaryStatus = 1,
     int? mediaStatus,
     this.serverId,
   }) : askerName = askerName ?? (askerId == 1 ? 'Zed' : 'Ann $askerId'),
@@ -31,6 +32,9 @@ class Wish {
   final String askerName;
   final List<int> seasons;
   final bool is4k;
+
+  /// How it stands with the ordinary version, for a wish for the one in 4K.
+  final int ordinaryStatus;
 
   /// On our own server.
   final String? serverId;
@@ -48,7 +52,7 @@ class Wish {
   Map<String, Object?> get _media => {
     'tmdbId': number,
     'mediaType': isFilm ? 'movie' : 'tv',
-    'status': is4k ? 1 : mediaStatus,
+    'status': is4k ? ordinaryStatus : mediaStatus,
     'status4k': is4k ? mediaStatus : 1,
     'jellyfinMediaId': serverId,
   };

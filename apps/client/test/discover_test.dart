@@ -181,6 +181,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has the sign for what was asked for, and not for the rest of the title', (tester) async {
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer([Wish(1, askerId: 1, is4k: true, ordinaryStatus: 5)], permissions: 32, rows: const []),
+      );
+
+      expect(find.text('Requested · In 4K'), findsOneWidget);
+      expect(find.byIcon(AppIcons.schedule), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('In your library')), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('says of what they asked for whether it is shared with them, once that is known', (tester) async {
       final held = Completer<Object?>();
       final ctx = await openDiscover(
