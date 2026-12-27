@@ -121,7 +121,7 @@ class Loaded(unittest.TestCase):
         def record(kind, body):
             return struct.pack(">BII", kind, 0, len(body)) + body
 
-        names = {7: "a0", 8: "org.everyfin.MainActivity", 9: "androidx.mediarouter.media.MediaRouter"}
+        names = {7: "a0", 8: "org.everyfin.cast.Reports", 9: "androidx.mediarouter.media.MediaRouter"}
         heap = b"JAVA PROFILE 1.0.3\0" + struct.pack(">IQ", 4, 0)
         heap += b"".join(record(1, struct.pack(">I", number) + name.encode()) for number, name in names.items())
         heap += record(12, b"what is in it")

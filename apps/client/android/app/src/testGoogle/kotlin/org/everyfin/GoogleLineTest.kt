@@ -20,8 +20,10 @@ class GoogleLineTest {
 
     private fun newReports() = Reports(read = { parts[it] ?: AS_IN_MANIFEST }, write = parts::set)
 
-    private fun ask(what: String) =
-        GoogleLine(ContextWrapper(null), Silence, ::newReports).onMethodCall(MethodCall(what, null), Answer())
+    private fun newLine(isThere: Boolean = true) =
+        GoogleLine(ContextWrapper(null), Silence, ::newReports, isThere = { isThere }, beside = { it() })
+
+    private fun ask(what: String) = newLine().onMethodCall(MethodCall(what, null), Answer())
 
     @Test
     fun `switching casting off in an app that has not cast since its start takes back what the last one has allowed`() {
@@ -32,6 +34,17 @@ class GoogleLineTest {
 
         assertEquals(listOf(AS_IN_MANIFEST, AS_IN_MANIFEST, AS_IN_MANIFEST), parts.values.toList())
         assertEquals(listOf(null), answers)
+    }
+
+    @Test
+    fun `a phone that has lost its Play services since the last cast tells nothing of that any more`() {
+        newReports().allow()
+
+        newLine()
+        assertEquals(listOf(ON, ON, ON), parts.values.toList())
+
+        newLine(isThere = false)
+        assertEquals(listOf(AS_IN_MANIFEST, AS_IN_MANIFEST, AS_IN_MANIFEST), parts.values.toList())
     }
 
     @Test

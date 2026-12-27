@@ -6,6 +6,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
 import org.everyfin.cast.Begun
 import org.everyfin.cast.Google
 import org.everyfin.cast.Loudness
@@ -29,6 +30,8 @@ class GoogleLine(
     private val app: Context,
     messenger: BinaryMessenger,
     newReports: () -> Reports = { Reports(app) },
+    isThere: () -> Boolean = { hasGoogleCast(app) },
+    beside: (() -> Unit) -> Unit = { thread(block = it) },
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private val channel = MethodChannel(messenger, "client/google_cast").also { it.setMethodCallHandler(this) }
     private val reports by lazy(newReports)
@@ -37,6 +40,13 @@ class GoogleLine(
 
     init {
         EventChannel(messenger, "client/google_cast_search").setStreamHandler(this)
+        // Somebody may have switched Play services off since the last cast. Then nobody asks for any of this again, not even to
+        // end what tells Google of that cast.
+        beside {
+            if (!isThere()) {
+                reports.forbid()
+            }
+        }
     }
 
     private fun wake(page: Any?): Google = google ?: page.let {

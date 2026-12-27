@@ -14,7 +14,8 @@ import xml.etree.ElementTree as xml
 SPACE = "https://schema.gradle.org/dependency-verification"
 COMPONENTS, ARTIFACT = f"{{{SPACE}}}components", f"{{{SPACE}}}artifact"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-GOOGLES = re.compile(r"com\.google\.(android\.(gms|datatransport)|firebase)\.|androidx\.mediarouter\.|org\.everyfin\.cast\.")
+# Reports.kt speaks with Android alone, also where Google's code is of no use.
+GOOGLES = re.compile(r"com\.google\.(android\.(gms|datatransport)|firebase)\.|androidx\.mediarouter\.|org\.everyfin\.cast\.(?!Reports)")
 HEAD = """Google Cast SDK for Android
 
 Copyright Google LLC. This is Google's software and not open source. What Google allows is at
