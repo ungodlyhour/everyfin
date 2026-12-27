@@ -12,6 +12,7 @@ import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'button_tiles.dart';
 import 'highlight.dart';
+import 'observe.dart';
 import 'option_menu.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -204,6 +205,10 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Whether the mouse or a finger brought the highlight to where it is. The row stays in its place for that, and
   /// nothing opens.
   bool _isPointed = false;
+
+  /// Whether the highlight is not seen although it is here: the mouse that brought it has left the window. A name without a
+  /// ground is lit for whoever points at it, and for the keys.
+  bool _isUnlit = false;
 
   /// Whether the highlight has moved since the last frame.
   bool _isMoving = false;
@@ -426,8 +431,16 @@ class _ButtonRowState extends State<ButtonRow> {
         _revealAfterLayout();
       }
     },
-    child: _hasLines ? _buildLines() : _buildLine(),
+    child: switch (widget.isQuiet ? Hands.near(context) : null) {
+      final Hands hands => Observe(hands.isAway, builder: (_, isAway) => _build(isMouseAway: isAway)),
+      null => _build(),
+    },
   );
+
+  Widget _build({bool isMouseAway = false}) {
+    _isUnlit = _isPointed && isMouseAway;
+    return _hasLines ? _buildLines() : _buildLine();
+  }
 
   /// Whether there may be more than one line of them.
   bool get _hasLines => switch (widget.kind) {
@@ -577,7 +590,7 @@ class _ButtonRowState extends State<ButtonRow> {
     final isMore = places.isMore(index);
     final isMain = widget.kind == RowKind.choices ? index == 0 : action.isMain;
     // Whoever goes over the others with the keys sees one white button and not two.
-    final isFocused = _hasFocus ? places.standIn(_index) == index : isMain;
+    final isFocused = _hasFocus ? !_isUnlit && places.standIn(_index) == index : isMain;
     final label = isMore ? t('more') : (widget.kind == RowKind.choices ? action._words : action._fewWords);
     final icon = isMore ? const Icon(AppIcons.more) : action._sign;
     final isStep = widget.kind == RowKind.steps;
@@ -679,7 +692,7 @@ class _ButtonRowState extends State<ButtonRow> {
   Widget _button(int index, {_Name name = _Name.whole}) {
     final action = widget.actions[index];
     // A finger has no highlight, and so the one thing that most people want stands out by itself.
-    final isFocused = _hasFocus ? index == _index : action.isMain && Hands.areFingers(context);
+    final isFocused = _hasFocus ? !_isUnlit && index == _index : action.isMain && Hands.areFingers(context);
     // Each is by itself for a screen reader. Those that never scroll would else be as wide as the whole line.
     return Semantics(
       container: true,

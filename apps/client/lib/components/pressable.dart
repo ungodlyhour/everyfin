@@ -39,6 +39,7 @@ class Pressable extends StatelessWidget {
       return;
     }
 
+    Hands.of(context)!.isAway.value = false;
     onHighlight(isPointed: true);
     final area = Focus.maybeOf(context, createDependency: false);
     if (area != null && !area.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {

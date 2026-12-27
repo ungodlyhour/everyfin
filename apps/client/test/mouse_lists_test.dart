@@ -178,4 +178,62 @@ void main() {
     expect(ctx.server.to('/Genres'), isNotEmpty);
     await ctx.finish();
   });
+
+  group('a name at the top that the mouse pointed at', () {
+    for (final (where, name, leave) in <(String, String, Future<void> Function(TestMouse))>[
+      ('of the app', 'Films', (mouse) => mouse.leave()),
+      ('of a library', 'Genres', (mouse) => mouse.leave()),
+      // A browser only says that it is somewhere else now.
+      ('in a browser', 'Films', (mouse) => mouse.moveTo(const Offset(640, -1))),
+    ]) {
+      testWidgets('is dark once the mouse has left the window, until something is pointed at: $where', (tester) async {
+        final ctx = await _openFilms(tester);
+        final mouse = TestMouse(ctx);
+        await mouse.pointAt(find.text(name));
+        expect(ctx.isHighlighted(name), isTrue);
+
+        await mouse.moveTo(const Offset(1270, 790));
+        expect(ctx.isHighlighted(name), isTrue, reason: 'the mouse on nothing leaves the highlight where it was');
+        await leave(mouse);
+        expect(ctx.isHighlighted(name), isFalse);
+
+        await mouse.moveTo(const Offset(1270, 790));
+        expect(ctx.isHighlighted(name), isFalse);
+        await mouse.pointAt(find.text(name));
+        expect(ctx.isHighlighted(name), isTrue);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('is where the keys go on from, and lit for them', (tester) async {
+      final ctx = await _openFilms(tester);
+      final mouse = TestMouse(ctx);
+      await mouse.pointAt(find.text('Genres'));
+      await mouse.leave();
+      await ctx.press([left]);
+      expect(ctx.isHighlighted('Genres'), isFalse);
+      expect(ctx.isHighlighted('Collections'), isTrue);
+
+      await mouse.enter(Offset.zero);
+      await mouse.pointAt(find.text('Genres'));
+      await mouse.leave();
+      await ctx.press([down]);
+      expect(ctx.server.to('/Genres'), isNotEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the place of the keys when the mouse leaves them alone', (tester) async {
+      final ctx = await _openFilms(tester);
+      final mouse = TestMouse(ctx);
+      await mouse.moveTo(const Offset(1270, 790));
+      await ctx.press([up, up, up]);
+      await mouse.leave();
+
+      expect(
+        tester.widgetList<Text>(find.byType(Text)).where((text) => text.style?.color == Palette.onFocus),
+        hasLength(1),
+      );
+      await ctx.finish();
+    });
+  });
 }

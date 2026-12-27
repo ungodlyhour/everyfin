@@ -30,6 +30,18 @@ class TestMouse {
     await ctx.settle();
   }
 
+  /// Leaves the window, as computers tell of it.
+  Future<void> leave() async {
+    await _tester.sendEventToBinding(_pointer.removePointer());
+    await ctx.settle();
+  }
+
+  /// Comes back there.
+  Future<void> enter(Offset place) async {
+    await _tester.sendEventToBinding(_pointer.addPointer(location: place));
+    await ctx.settle();
+  }
+
   Future<void> pointAt(Finder what) => moveTo(_tester.getCenter(what.first));
 
   /// Clicks where it is, twice for a double click.

@@ -47,6 +47,10 @@ class Hands {
   bool get isScrolling => _isScrolling;
   bool _isScrolling = false;
 
+  /// Whether the mouse has left the window, and has pointed at nothing since. Until a key is used nothing need be lit then
+  /// that is only lit while something points at it.
+  final isAway = Observable(false);
+
   /// Where in the window the last press was, and null when that was a key. For [FrontScreen.notePress].
   Offset? pressed;
 
@@ -89,12 +93,14 @@ class Hands {
 
   void useFinger() {
     endScroll();
+    isAway.value = false;
     inUse.value = Hand.finger;
     uses.add(null);
   }
 
   void useKeys() {
     endScroll();
+    isAway.value = false;
     inUse.value = Hand.keys;
   }
 
@@ -253,6 +259,7 @@ class _HandsHostState extends State<HandsHost> {
               hands.inUse,
               builder: (context, hand) => MouseRegion(
                 cursor: hand == Hand.keys ? SystemMouseCursors.none : MouseCursor.defer,
+                onExit: (_) => hands.isAway.value = hands.hasMouse,
                 opaque: false,
                 hitTestBehavior: HitTestBehavior.translucent,
               ),
