@@ -8,8 +8,7 @@ import 'i18n.dart';
 String describeTrack(TrackName name) {
   final words = [
     if (name.isLanguageMissing) t('language_unknown'),
-    ?name.language,
-    ?name.title,
+    if (name.called.isNotEmpty) name.called,
     ?describeLayout(name.layout, name.channels),
     if (name.isForced) t('track_forced'),
     if (name.isForHardOfHearing) t('track_hard_of_hearing'),

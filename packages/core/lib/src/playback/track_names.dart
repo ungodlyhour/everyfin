@@ -22,6 +22,10 @@ class TrackName {
   /// What whoever made the file wrote, such as `Commentary`. Null where that says no more than all the rest.
   final String? title;
 
+  /// The two of them as they are read. A server may give one track a language and leave the next with its title, and both
+  /// say `German`.
+  String get called => [?language, ?title].join(', ');
+
   /// Such as `5.1` or `stereo`. Only sound has one, and null where only the [channels] are known.
   final String? layout;
   final int? channels;
@@ -47,7 +51,7 @@ class TrackName {
     number: number,
   );
 
-  Object get _key => (language, title, layout ?? channels, isForced, isForHardOfHearing);
+  Object get _key => (called.toLowerCase(), layout ?? channels, isForced, isForHardOfHearing);
 }
 
 /// Of two tracks, the one that is listed first: what is in the file comes before what lies beside it, then what is forced,

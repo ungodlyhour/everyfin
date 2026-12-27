@@ -125,6 +125,28 @@ void main() {
       });
     });
 
+    // The language of the first stands in a field of its own, and in the title of the second.
+    for (final (what, first, second, names) in [
+      (
+        'a language',
+        const {'Language': 'ger', 'DisplayTitle': 'German - SUBRIP'},
+        const {'Language': 'ger', 'Title': 'German', 'DisplayTitle': 'German - SUBRIP - External'},
+        ['German, #1', 'German, #2'],
+      ),
+      (
+        'a language and a title',
+        const {..._english, 'Title': 'Commentary'},
+        const {..._english, 'Title': 'English, commentary'},
+        ['English, Commentary, #1', 'English, commentary, #2'],
+      ),
+      ('a title in small letters', const {'Title': 'Signs'}, const {'Title': 'signs'}, ['Signs, #1', 'signs, #2']),
+    ]) {
+      test('counts two that say $what in different ways', () {
+        final tracks = [_newSubtitle(first), _newSubtitle(second, index: 2)];
+        expect(nameTracks(tracks).values.map(_say), names);
+      });
+    }
+
     test('tells sounds apart by where they come from', () {
       final names = nameTracks([
         _newSound(_english),

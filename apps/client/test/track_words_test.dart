@@ -84,6 +84,26 @@ void main() {
     expect(describeTrackAt(null, tracks), isNull);
   });
 
+  testWidgets('two that say the same in different ways are told apart by how they are made', (tester) async {
+    final ctx = await TestContext.onPageOf(tester, _newFilmWith([_newTrack(1, 'Audio')]), const {});
+    // As Jellyfin 10.11 has them.
+    final tracks = [
+      for (final (index, facts) in const [
+        {'DisplayTitle': 'German - SUBRIP'},
+        {'Title': 'German', 'DisplayTitle': 'German - SUBRIP - External', 'IsExternal': true},
+      ].indexed)
+        MediaStream(_newTrack(index + 2, 'Subtitle', {'Language': 'ger', 'LocalizedLanguage': null, ...facts})),
+    ];
+
+    final options = trackOptions(ctx.session, tracks, selected: null, isElsewhere: true);
+
+    expect(options.map((option) => (option.label, option.detail)), [
+      ('German', 'SRT'),
+      ('German (2)', 'SRT · In a file of its own'),
+    ]);
+    await ctx.finish();
+  });
+
   testWidgets('a track keeps its name where only some of the file can be chosen', (tester) async {
     final ctx = await TestContext.onPageOf(tester, _newFilmWith([_newTrack(1, 'Audio')]), const {});
     final tracks = [
