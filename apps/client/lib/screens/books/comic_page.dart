@@ -54,20 +54,22 @@ class ComicSpread extends StatelessWidget {
           Expanded(
             child: _Loaded(
               page: page,
-              builder: (_) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  for (final picture in [page.picture, ?page.closer])
-                    BookImage(
-                      picture: picture,
-                      paints: _paints,
-                      isGapless: true,
-                      // Two pages meet in the middle, as in print.
-                      alignment: pages.length == 1
-                          ? Alignment.center
-                          : AlignmentDirectional(index == 0 ? 1 : -1, 0).resolve(direction),
-                    ),
-                ],
+              // Two pages meet in the middle, as in print, and neither may reach over the other.
+              builder: (_) => ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final picture in [page.picture, ?page.closer])
+                      BookImage(
+                        picture: picture,
+                        paints: _paints,
+                        isGapless: true,
+                        alignment: pages.length == 1
+                            ? Alignment.center
+                            : AlignmentDirectional(index == 0 ? 1 : -1, 0).resolve(direction),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

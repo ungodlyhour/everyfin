@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:client/screens/books/book_image.dart';
+import 'package:client/screens/books/comic_page.dart';
 import 'package:client/screens/books/page_look.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
@@ -10,7 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../packages/core/test/archives.dart';
-import 'books_test.dart' show newBook, openBookOf;
+import 'books_test.dart' show newBook, openBookOf, shownPages;
 import 'harness.dart';
 
 /// A line from one corner to the other with nothing around it, 48 by 32.
@@ -34,6 +35,7 @@ const _photo =
     'iVBORw0KGgoAAAANSUhEUgAAADAAAAAgAQMAAABuGmlfAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURQAAgErCvvoAAAAHdElNRQfqDBsPGwsMW/r0AAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEyLTI3VDE1OjI3OjExKzAwOjAwFjaSgAAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMi0yN1QxNToyNzoxMSswMDowMGdrKjwAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMjdUMTU6Mjc6MTErMDA6MDAwfgvjAAAADElEQVQI12NgGN4AAADgAAGGIOGuAAAAAElFTkSuQmCC';
 
 const _blue = Color(0xFF000080);
+const _grey = Color(0xFF808080);
 
 Future<List<int>> _draw(int width, int height, void Function(Canvas canvas) paint) async {
   final recorder = ui.PictureRecorder();
@@ -144,6 +146,40 @@ void main() {
     expect(await ctx.brightestIn(Rect.fromLTWH(beside - 10, screen.center.dy, 3, 3)), Palette.black);
     await ctx.finish();
   });
+
+  for (final (way, manga) in [('left to right', 'No'), ('right to left', 'YesAndRightToLeft')]) {
+    for (final (name, isFirst) in [('first', true), ('second', false)]) {
+      testWidgets('the ground of the $name of two pages stops where they meet, from $way', (tester) async {
+        // The other one needs none, and lets through what lies behind its edges.
+        final [drawn, other] = (await tester.runAsync(
+          () => Future.wait([
+            _drawThin(400, 600),
+            _draw(400, 600, (canvas) => canvas.drawRect(const Rect.fromLTRB(20, 20, 380, 580), Paint()..color = _grey)),
+          ]),
+        ))!;
+        final ctx = await openBookOf(
+          tester,
+          item: newBook('c1', extension: 'cbz', ticks: pageTicks(1)),
+          file: newZip({
+            '1.png': other,
+            '2.png': isFirst ? drawn : other,
+            '3.png': isFirst ? other : drawn,
+            'ComicInfo.xml': utf8.encode('<ComicInfo><Manga>$manga</Manga></ComicInfo>'),
+          }),
+          phone: const Size(1024, 768),
+        );
+        await ctx.settlePictures();
+
+        expect(shownPages(tester), [1, 2]);
+        final middle = tester.getRect(find.byType(ComicSpread)).center;
+        final left = await ctx.brightestIn(Rect.fromLTRB(middle.dx - 7, middle.dy, middle.dx - 1, middle.dy + 3));
+        final right = await ctx.brightestIn(Rect.fromLTRB(middle.dx + 1, middle.dy, middle.dx + 7, middle.dy + 3));
+        final ink = paintsOf(PageColours.dark).ink;
+        expect((left, right), isFirst == (manga == 'No') ? (ink, Palette.black) : (Palette.black, ink));
+        await ctx.finish();
+      });
+    }
+  }
 
   testWidgets('a photo has no ground, however dark it is', (tester) async {
     final round = (await tester.runAsync(_drawRound))!;
