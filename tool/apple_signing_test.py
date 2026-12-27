@@ -9,6 +9,7 @@ sys.path.insert(0, str(HERE / "toolchain"))
 import try_apple_keys as keys
 
 SIGN = HERE / "toolchain/sign_apple.sh"
+WORKFLOWS = HERE.parent / ".github/workflows"
 # Both of Apple's tools are this one. It writes down what it was asked, and where the keychains of whoever asked are.
 PRETENDED = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
@@ -254,15 +255,30 @@ class SigningForMac(Signing):
 
 class Page(unittest.TestCase):
     def test_names_every_key_that_github_needs(self):
-        asked = set(re.findall(r"secrets\.(\w+)", (HERE.parent / ".github/workflows/testflight.yml").read_text()))
+        asked = {name for file in ("testflight", "release") for name in re.findall(r"secrets\.(APPLE_\w+)", (WORKFLOWS / f"{file}.yml").read_text())}
         lines = (HERE.parent / "docs/apple.md").read_text().splitlines()
         self.assertEqual({name for line in lines if line.endswith("| yes |") for name in re.findall(r"`(APPLE_\w+)`", line)}, asked)
 
 
+def read_jobs(name):
+    return re.split(r"^  (?=[\w-]+:$)", (WORKFLOWS / f"{name}.yml").read_text().partition("\njobs:\n")[2], flags=re.M)[1:]
+
+
 class Workflow(unittest.TestCase):
+    def test_no_stranger_gets_near_a_key(self):
+        """GitHub gives the secrets of an environment only to jobs that ask for it, and lets only main and version tags have this one."""
+        for file in WORKFLOWS.iterdir():
+            with self.subTest(file.name):
+                content = file.read_text()
+                self.assertEqual("secrets." in content, file.name in ("release.yml", "testflight.yml"))
+                if "secrets." in content:
+                    self.assertNotIn("pull_request", content)
+                for job in read_jobs(file.stem):
+                    self.assertLessEqual("secrets." in job, "\n    environment: release\n" in job, job.partition(":")[0])
+
     def test_only_the_owner_sends(self):
         """GitHub lets everybody who may write in the repository start a job by hand, and any part of a finished one again."""
-        jobs = re.split(r"^  (?=\w+:$)", (HERE.parent / ".github/workflows/testflight.yml").read_text().partition("\njobs:\n")[2], flags=re.M)[1:]
+        jobs = read_jobs("testflight")
         self.assertEqual([job.partition(":")[0] for job in jobs], ["keys", "send"])
         for job in jobs:
             self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", job)

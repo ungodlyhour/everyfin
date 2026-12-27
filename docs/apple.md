@@ -1,6 +1,6 @@
 # The keys of Apple
 
-What it takes for Everyfin to get to TestFlight, and later to Apple's shop, for iPhone, iPad and Apple TV. The first two parts are for the owner of the account at Apple, the rest is for whoever makes the builds. Until all of it is there, everything else goes on as before: the file for iPhones on GitHub has no signature, and a build never asks for a key.
+What it takes for Everyfin to get to TestFlight, and later to Apple's shop, for iPhone, iPad and Apple TV, and for a Mac to open it without a warning. The first two parts are for the owner of the account at Apple, the rest is for whoever makes the builds. Until all of it is there, everything else goes on as before: the file for iPhones on GitHub has no signature, macOS warns about the one for Macs, and a build never asks for a key.
 
 ## What only you can do
 
@@ -13,12 +13,19 @@ Everything is at [App Store Connect](https://appstoreconnect.apple.com), once Ap
    | Name | Access | For |
    | --- | --- | --- |
    | `setup` | Admin | Making the certificate, and handing a build to people who test it. It can do nearly everything, so it is never on GitHub |
-   | `github` | Developer | Sending builds. It can hand none to others and put none into the shop |
+   | `github` | Developer | Sending builds, and having Apple look through the image for Macs. It can hand none to others and put none into the shop |
 
    Then say that the keys are there. We make the rest with `setup`.
 4. **Make the app**, once we say that its ID is registered. No key can do this. **Apps**, the **+**, **New App**: tick iOS and tvOS, name `Everyfin`, language English, bundle ID `org.everyfin`, SKU `everyfin`, Full Access. If the name is taken, it says so here.
 
    **Not in France at first,** as decided on 27 December 2026, because France alone [wants a declaration about encryption](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/). So when the app is offered in the shop: the app, **Pricing and Availability**, **App Availability**, [**Set Up Availability**](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/), **Specific Countries or Regions**, and tick all of them but France. Both `Info.plist` files say that Apple needs no papers about encryption, and that is only right without France. TestFlight needs nothing for this: Apple wants that paper only from an app that is on the App Store in France.
+
+5. **Make the certificate for Macs**, once we send you a file called `Everyfin.certSigningRequest`. No key can do this either. It is no secret, and neither is what you get for it, so both may go through a chat or a mail.
+   1. Open [the page for new certificates](https://developer.apple.com/account/resources/certificates/add). Under **Software** choose **Developer ID Application**, not Installer, and press **Continue**.
+   2. Where it asks for an intermediary, take **G2 Sub-CA (Xcode 11.4.1 or later)**. The other one ends on 1 February 2027. Press **Choose File**, take our file, and press **Continue**.
+   3. Press **Download**, and give us the file, which ends with `.cer`.
+
+   **Your name is in it,** as Apple knows it. Whoever downloads the app can look it up in the signature. macOS does not show it by itself.
 
 You have nothing to do on GitHub.
 
@@ -72,6 +79,67 @@ Once, and again every year, because the certificate and what comes with it end a
    | `APPLE_UPLOAD_KEY`, `APPLE_UPLOAD_KEY_ID`, `APPLE_ISSUER_ID` | As above | yes |
    | `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` | As above | **no** |
 4. Delete the folder. The key of the certificate was made in there, and is now only in Infisical and on GitHub.
+
+## The certificate for Macs
+
+This is what the image for Macs in a release is signed with. It ends after a year as well, and is made in two runs with the same empty folder outside of this repository. No Mac is needed for it, and no key of Apple's API.
+
+1. Make the key and the request:
+
+   ```sh
+   tool/toolchain/make_mac_certificate.py <folder>
+   ```
+
+   It says in three lines what the owner of the account does with `Everyfin.certSigningRequest`, as [above](#what-only-you-can-do).
+2. Put the file from Apple into the folder, and run the same again. It finds out when that is of another kind, or was made with another request.
+3. Put two more secrets into Infisical, and into the environment `release` on GitHub:
+
+   | Secret | What goes in | On GitHub |
+   | --- | --- | --- |
+   | `APPLE_MAC_CERTIFICATE` | `distribution.p12` in base64 | yes |
+   | `APPLE_MAC_CERTIFICATE_PASSWORD` | `password` | yes |
+
+   `APPLE_UPLOAD_KEY` with its two IDs is there already. A release hands the image to Apple with it.
+4. Delete the folder.
+
+- **Never revoke this certificate because its key is lost.** That is not as with the other one: no Mac [installs or opens](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) an app any more that was signed with it. Make another one instead, as an account can have five. Only when somebody else may have the key does it have to go, and then a new release has to be there first.
+- **When it ends, nothing happens to what is out already.** The next release stops, and says that it needs a new one.
+
+### Trying it before a release
+
+On GitHub: **Actions**, **release**, **Run workflow**, from `main`. It builds everything and makes no draft. The job **mac** says what Apple thinks of the image, which is among the files of the run. Do that some days before the first release: others report that Apple takes many hours for the first files of a new account.
+
+To build it on a Mac of one's own:
+
+```sh
+APPLE_KEYS=<folder> tool/build_macos.sh
+KEY_ID=<ID> ISSUER=<ID> API_PRIVATE_KEYS_DIR=<folder with AuthKey_<ID>.p8> tool/toolchain/notarise.py apps/client/build/macos/everyfin-*.dmg
+```
+
+The first line can be tried without an account:
+
+```sh
+tool/toolchain/try_apple_keys.py <new folder> macos
+TRY_SIGNING=yes APPLE_KEYS=<new folder> tool/build_macos.sh
+```
+
+What comes of that runs on that Mac. macOS warns about it as soon as it was downloaded.
+
+### Seeing that it worked
+
+On a Mac with Xcode, with the image downloaded by a browser, so that macOS has marked it. `xattr -p com.apple.quarantine everyfin.dmg` shows that mark, and a file that came another way gets one with `xattr -w com.apple.quarantine '0083;0;Safari;' everyfin.dmg`.
+
+| Command | What it says |
+| --- | --- |
+| `xcrun stapler validate everyfin.dmg` | `The validate action worked!` |
+| `spctl -a -vv -t open --context context:primary-signature everyfin.dmg` | `accepted`, `source=Notarized Developer ID` |
+| Open the image, drag the app into Applications, then `spctl -a -vv /Applications/Everyfin.app` | `accepted`, `source=Notarized Developer ID` |
+| `codesign --verify --deep --strict --verbose=2 /Applications/Everyfin.app` | `valid on disk`, `satisfies its Designated Requirement` |
+| `codesign -dvv /Applications/Everyfin.app` | `flags=0x10000(runtime)`, a `Timestamp`, and the team at `TeamIdentifier` |
+| `codesign -d --entitlements - /Applications/Everyfin.app` | `com.apple.security.device.audio-input` and nothing else |
+| `codesign -dr - /Applications/Everyfin.app` | It ends with the team, and names no `cdhash`. By this macOS knows the next version again |
+
+Then open the app. macOS asks once whether you are sure, and says that Apple checked it. Play a film, which loads all libraries, and look for something with the microphone in the search: macOS asks whether it may listen, and then the words appear.
 
 ## Sending a build
 

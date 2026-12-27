@@ -53,19 +53,55 @@ jobs:
 
   mac:
     runs-on: macos-26
-    timeout-minutes: 60
+    # Half an hour of it is for Apple.
+    timeout-minutes: 100
+    # Has the certificate for Macs, see docs/apple.md, and lets in nothing but main and version tags.
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: tool/setup.sh macos
+      - name: Take out the certificate
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_MAC_CERTIFICATE }}
+          PASSWORD: ${{ secrets.APPLE_MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          if [[ -z $CERTIFICATE ]]; then
+            echo "::warning::The environment \"release\" has no APPLE_MAC_CERTIFICATE. So the image is as it was before there was one: nobody has signed it, and macOS warns about it. See docs/apple.md."
+            exit
+          fi
+          umask 077
+          mkdir "$RUNNER_TEMP/keys"
+          base64 -d <<<"$CERTIFICATE" >"$RUNNER_TEMP/keys/distribution.p12"
+          printf '%s\n' "$PASSWORD" >"$RUNNER_TEMP/keys/password"
+          echo "APPLE_KEYS=$RUNNER_TEMP/keys" >>"$GITHUB_ENV"
       - run: tool/build_macos.sh
+      - name: Take the certificate away
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
       - run: tool/test_mac_mouse.sh
+      # When Apple is away or slow, it says so and the release goes on.
+      - name: Have Apple look through the image
+        if: env.APPLE_KEYS
+        env:
+          KEY: ${{ secrets.APPLE_UPLOAD_KEY }}
+          KEY_ID: ${{ secrets.APPLE_UPLOAD_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/notary
+        run: |
+          umask 077
+          trap 'rm -rf "$API_PRIVATE_KEYS_DIR"' EXIT
+          mkdir "$API_PRIVATE_KEYS_DIR"
+          printf '%s\n' "$KEY" >"$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_ID.p8"
+          tool/toolchain/notarise.py apps/client/build/macos/everyfin-*.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
           path: apps/client/build/macos/everyfin-*.dmg
           if-no-files-found: error
+          # Whoever runs this job again wants the new one.
+          overwrite: true
 
   iphone-and-ipad:
     runs-on: macos-26
