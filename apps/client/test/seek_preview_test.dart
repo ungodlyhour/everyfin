@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/seek_preview.dart';
+import 'package:client/screens/player/timeline.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -64,9 +65,10 @@ Uint8List _drawSheet() {
 void main() {
   const right = LogicalKeyboardKey.arrowRight;
   const left = LogicalKeyboardKey.arrowLeft;
+  const select = LogicalKeyboardKey.select;
   late PictureServer pictures;
 
-  Future<TestContext> play(WidgetTester tester) async {
+  Future<TestContext> play(WidgetTester tester, {Duration from = Duration.zero}) async {
     expect(_length.inTicks, _film['RunTimeTicks']);
     final ctx = TestContext(tester, {
       for (final id in ['night', 'day'])
@@ -75,7 +77,7 @@ void main() {
     });
     pictures = ctx.servePictures()..picture = _drawSheet();
     await ctx.start();
-    await ctx.play(_film);
+    await ctx.play(_film, from: from);
     return ctx;
   }
 
@@ -202,6 +204,63 @@ void main() {
     expect(widths.nonNulls.toSet(), [320, 640]);
     expect(sheets(), ['0.jpg'], reason: 'both are read from the same');
     await ctx.finish();
+  });
+
+  group('before anybody needs it', () {
+    /// Is at 5:00 on the third sheet, with that much waiting in the player, and without controls.
+    Future<TestContext> watch(WidgetTester tester, {required int buffered, int seconds = 8}) async {
+      final ctx = await play(tester, from: const Duration(minutes: 5));
+      ctx.platform.player.sessions.last.arrival = Arrival(received: 1000000, buffered: Duration(seconds: buffered));
+      await ctx.settle(Duration(seconds: seconds));
+      return ctx;
+    }
+
+    testWidgets('the sheet of this place is fetched as the controls come, and so the first press has its picture', (
+      tester,
+    ) async {
+      final ctx = await watch(tester, buffered: 20);
+      expect(find.byType(SeekBubble), findsNothing);
+      expect(sheets(), isEmpty);
+
+      await ctx.press([select]);
+      await ctx.settlePictures();
+      expect(sheets(), ['2.jpg']);
+      await tester.sendKeyEvent(right);
+      await tester.pump();
+
+      expect(shown(tester), (2, 320));
+      await ctx.finish();
+    });
+
+    testWidgets('nothing is fetched for a pause on a line that hardly carries the video', (tester) async {
+      final ctx = await watch(tester, buffered: 4);
+
+      await ctx.press([LogicalKeyboardKey.mediaPause]);
+      await ctx.settle(const Duration(seconds: 5));
+      expect(sheets(), isEmpty);
+
+      await move(ctx, right);
+      expect(sheets(), contains('2.jpg'), reason: 'now somebody looks');
+      await ctx.finish();
+    });
+
+    testWidgets('nothing is fetched while a video begins', (tester) async {
+      final ctx = await watch(tester, buffered: 20, seconds: 2);
+      expect(find.byType(Timeline), findsOneWidget);
+
+      expect(sheets(), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('no more than that sheet is fetched, however long the controls stay', (tester) async {
+      final ctx = await watch(tester, buffered: 20);
+
+      await ctx.press([LogicalKeyboardKey.mediaPause]);
+      await ctx.settle(const Duration(seconds: 20));
+
+      expect(sheets(), ['2.jpg']);
+      await ctx.finish();
+    });
   });
 
   group('while a key is held', () {

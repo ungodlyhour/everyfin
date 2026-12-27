@@ -740,6 +740,12 @@ const pieceEntryBits = 850 * 8;
 /// With less than this left, the picture stops before the next look.
 const nearlyDry = Duration(seconds: 1);
 
+/// With this much waiting to be shown, something small may come in between that is not needed yet. Of a large file a player
+/// holds less than that, and is [nearlyFull] then. A video that began less than [settledAfter] ago still has all to itself.
+const plenty = Duration(seconds: 10);
+const nearlyFull = 0.75;
+const settledAfter = Duration(seconds: 5);
+
 /// How much has to wait to be shown, and for how long, before a video may take more of the line. What the line has shown
 /// to carry is taken over [shownSpan].
 const roomLimit = Duration(seconds: 15);

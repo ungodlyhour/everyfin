@@ -20,6 +20,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import 'preview_sheets.dart';
 import 'seek_bubble.dart';
 import 'seek_preview.dart';
 import 'video_stage.dart';
@@ -79,6 +80,48 @@ class _TimelineState extends State<Timeline> {
   Playback get _playback => widget.player.playback;
 
   Scrubber get _scrubber => widget.scrubber;
+
+  /// The sheet of small pictures that was asked for before anybody needs it.
+  Uri? _prepared;
+  late final VoidCallback _stop;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = _playback.position.listen((_) => _prepare());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  /// While the line is there somebody may go along it, and else the first press would show an empty picture. Only the sheet
+  /// of where the video is, and only while that has enough: most people just pause.
+  void _prepare() {
+    if (!mounted || !_playback.canSpare || _scrubber.target.value != null) {
+      return;
+    }
+
+    final previews = previewsOf(context, widget.player, width: _bubbleWidth);
+    if (previews == null) {
+      return;
+    }
+
+    final sheet = previews.sheetUri(SessionScope.of(context).client, previews.at(_playback.position.value).sheet);
+    if (sheet == _prepared) {
+      return;
+    }
+
+    _prepared = sheet;
+    final logger = ServicesScope.of(context).logger;
+    PreviewSheets.of(context)
+        .prepare(sheet, width: previews.halfWidth)
+        .onError((error, _) => logger.debug('No previews beforehand: $error'))
+        .ignore();
+  }
 
   @override
   void didUpdateWidget(Timeline old) {

@@ -58,7 +58,7 @@ class SeekBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final previews = _previewsOf(context, player, width: _width);
+    final previews = previewsOf(context, player, width: _width);
     final picture = previews == null
         ? _pictureOf(_chapterAt(player, place))
         : SeekPreviewImage(previews: previews, position: place, rest: rest, isRunning: isRunning, width: _width);
@@ -173,7 +173,7 @@ class SeekStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The same ones as those of the mark.
-    final previews = _previewsOf(context, player, width: SeekPreviewImage.usualWidth);
+    final previews = previewsOf(context, player, width: SeekPreviewImage.usualWidth);
     final (:place, :isLive) = aim;
     final hasPicture = previews != null && previews.at(place) != previews.at(from);
     final time = isLive ? t('live') : _timeAt(context, player, place, programme);
@@ -194,7 +194,7 @@ class SeekStep extends StatelessWidget {
 }
 
 /// Null when the server has made none.
-SeekPreviews? _previewsOf(BuildContext context, QueuePlayer player, {required double width}) =>
+SeekPreviews? previewsOf(BuildContext context, QueuePlayer player, {required double width}) =>
     switch (player.playback.state.value) {
       PlaybackState(:final BaseItemDto item, :final MediaSourceInfo source) => SeekPreviews.of(
         item,

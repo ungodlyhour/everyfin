@@ -153,6 +153,14 @@ class LiveStats {
     }
   }
 
+  /// Whether the player has [plenty] to show, or nearly as much as it has room for.
+  bool get hasPlenty {
+    final least = samples.value.lastOrNull?.least;
+    final (room, bitrate) = (_room, _find().finished?.bitrate);
+    final most = room == null || bitrate == null ? plenty : room.holds(bitrate) * nearlyFull;
+    return least != null && least >= (most < plenty ? most : plenty);
+  }
+
   /// Takes a look at a video that has an end, unless there just was one. Asks the server for nothing, and never throws.
   /// Where the quality [isJudged] by it, that is sooner after the last one when nobody knows any more how much there is.
   Future<void> keepUp({bool isJudged = false}) async {

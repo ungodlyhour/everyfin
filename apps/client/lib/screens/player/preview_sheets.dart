@@ -60,6 +60,10 @@ class PreviewSheetsState extends State<PreviewSheets> {
   Future<ui.Image?> load(Uri uri, {required int width, required bool Function() isWanted}) =>
       _load(uri, width: width, isWanted: isWanted, keep: _keep);
 
+  /// Has it here for the first press of somebody who may look for a place soon.
+  Future<void> prepare(Uri uri, {required int width}) async =>
+      (await load(uri, width: width, isWanted: () => mounted))?.dispose();
+
   /// Has it here unpacked beside the last one, for when the mark has run over that.
   Future<void> loadNext(Uri uri, {required int width, required bool Function() isWanted}) async {
     final image = await _load(uri, width: width, isWanted: isWanted, keep: _keepNext);

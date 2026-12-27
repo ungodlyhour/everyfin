@@ -998,6 +998,10 @@ class Playback {
     _ => position.value,
   };
 
+  /// Whether the line and the device have time for what may be of use later: the video began a while ago, and enough of it
+  /// is there.
+  bool get canSpare => _isStarted && _now().difference(_startedAt!) >= settledAfter && liveStats.hasPlenty;
+
   bool get _isPauseWanted => isPaused.value && !isInterrupted;
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
