@@ -307,6 +307,7 @@ void _openBiography(BuildContext context, BaseItemDto person) {
       if (life.isNotEmpty) Text(life.join('\n'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
       if (person.overview case final String overview) Text(overview, style: TextStyles.body),
     ],
+    isOutside: person.isOutside,
   );
 }
 

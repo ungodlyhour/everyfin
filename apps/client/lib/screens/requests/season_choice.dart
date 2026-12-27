@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_tiles.dart';
 import '../../components/option_menu.dart';
+import '../../components/outside_gate.dart';
 import '../../components/panel.dart';
 import '../../components/pressable.dart';
 import '../../components/question.dart';
@@ -40,7 +41,9 @@ Future<SeasonAnswer?> chooseSeasons(
   required bool canAsk4k,
 }) => showOver(
   context,
-  (_) => _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, is4k: is4k, canAsk4k: canAsk4k),
+  (_) => OutsideGate(
+    child: _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, is4k: is4k, canAsk4k: canAsk4k),
+  ),
 );
 
 enum _Answer { request, in4k, cancel }

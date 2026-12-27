@@ -932,9 +932,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Seerr knows nothing of the limits of Jellyfin. Whoever has a highest rating, or for whom titles without a rating are blocked, gets no page, no row and no button. The settings say why, and no other place does.
 - Blocked and allowed tags are no age limit. Many servers use them to keep apart what each person asked for, so whoever has them can request like everyone else. What the server has but keeps from them is in REQ-14.
 - Until the limits of a person are known, nothing from outside the library is shown.
-- A limit that is set later counts at once: the page goes, and what is open from outside the library closes.
+- A limit that is set later counts at once: the page goes, and what is open from outside the library closes, with every menu and question about it. What was still being looked up for one of them does not open any more.
 
-**Check:** sign in as someone with a limit, search for a film the library does not have, and open the settings. Give someone who is connected a limit, and see the page go. Give them a blocked and an allowed tag instead, and see it come back.
+**Check:** sign in as someone with a limit, search for a film the library does not have, and open the settings. Give someone who is connected a limit while they choose the seasons of a series, and see the choice and the page go. Give them a blocked and an allowed tag instead, and see it come back.
 
 ### REQ-5: the library first
 

@@ -793,6 +793,56 @@ void main() {
     });
   });
 
+  group('an age limit that comes meanwhile closes', () {
+    for (final (name, server, item, keys, text) in [
+      ('the page', OutsideServer(), newOutsideFilm(), const <LogicalKeyboardKey>[], 'Low Tide'),
+      ('its story', OutsideServer(), newOutsideFilm(), [up, select], 'The sea goes out and does not come back.'),
+      (
+        'the story of someone in it',
+        OutsideServer(),
+        BaseItemDto.of(id: outsideId(OutsideKind.person, 21), type: BaseItemKind.person, name: 'Ida Berg'),
+        [select],
+        'She lives by the sea.',
+      ),
+      (
+        'the question about a film',
+        OutsideServer(settings: has4k, permissions: with4k),
+        newOutsideFilm(),
+        [select],
+        'Request Low Tide?',
+      ),
+      ('the choice of seasons', OutsideServer(), newOutsideSeries(), [select], 'Which seasons?'),
+      (
+        'the question about a series that is only taken as a whole',
+        OutsideServer(settings: const {'partialRequestsEnabled': false}),
+        newOutsideSeries(),
+        [select],
+        'Request Seasons 1–3 of Harbour Lights?',
+      ),
+      ('which series it is', OutsideServer(number: null), newOutsideSeries(), [select], 'Which series is it?'),
+      (
+        'taking something back',
+        OutsideServer(film: newMedia(2, requests: [newRequestAnswer(1)])),
+        newOutsideFilm(),
+        [select],
+        'Take back your request for Low Tide?',
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ctx = await openOutside(tester, server, item: item);
+        await ctx.press(keys);
+        expect(find.text(text), findsWidgets);
+
+        ctx.limit();
+        await ctx.settle();
+
+        expect(find.text(text, skipOffstage: false), findsNothing);
+        expect(find.byType(OutsideScreen, skipOffstage: false), findsNothing);
+        await ctx.finish();
+      });
+    }
+  });
+
   testWidgets('what is in the library has its own page', (tester) async {
     final ctx = await openOutside(tester, OutsideServer()..library = [ours]);
 

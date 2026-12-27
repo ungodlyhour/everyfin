@@ -11,6 +11,7 @@ import 'avatar.dart';
 import 'edges.dart';
 import 'highlight.dart';
 import 'highlight_scroll.dart';
+import 'outside_gate.dart';
 import 'panel.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -44,10 +45,12 @@ Future<Option<T>?> showOptions<T>(
   T? selected,
   double rowHeight = OptionList.defaultRowHeight,
   WidgetBuilder? foot,
+  bool isOutside = false,
 }) => showPanel(
   context,
   title: title,
   foot: foot,
+  isOutside: isOutside,
   builder: (context) => FutureBuilder(
     future: update,
     initialData: options,
@@ -62,21 +65,23 @@ Future<Option<T>?> showOptions<T>(
 );
 
 /// Opens a [Panel] over what is there. The [foot] stays in sight below everything that scrolls. Without [title] it says
-/// itself what it is.
+/// itself what it is. One about something that [isOutside] our library goes as soon as this person may not see that any
+/// more.
 Future<T?> showPanel<T>(
   BuildContext context, {
   required String? title,
   required WidgetBuilder builder,
   WidgetBuilder? foot,
+  bool isOutside = false,
 }) => Navigator.of(context).push(
-  OverRoute(
-    (context) => Panel(
+  OverRoute((context) {
+    final panel = Panel(
       title: title,
       foot: foot == null ? null : Builder(builder: foot),
       child: Builder(builder: builder),
-    ),
-    from: context,
-  ),
+    );
+    return isOutside ? OutsideGate(child: panel) : panel;
+  }, from: context),
 );
 
 /// Choices under each other, as one stop for the remote.

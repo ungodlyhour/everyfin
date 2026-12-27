@@ -15,6 +15,7 @@ import 'live_tv_server.dart' as live;
 import 'music_server.dart';
 import 'outside.dart';
 import 'photos_test.dart' as photos;
+import 'seerr_server.dart';
 import 'test_mouse.dart';
 
 const _window = Size(1280, 800);
@@ -34,7 +35,8 @@ Future<TestContext> _openSongs(WidgetTester tester) async {
 }
 
 Future<TestContext> _openSeasons(WidgetTester tester) async {
-  final ctx = TestContext(tester, const {});
+  final ctx = TestContext(tester, newSeerrAnswers());
+  await ctx.connectSeerr();
   await ctx.start(window: _window);
   chooseSeasons(
     tester.element(find.byType(HomeShell)),

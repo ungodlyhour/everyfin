@@ -16,6 +16,7 @@ void openAbout(BuildContext context, BaseItemDto item) => openReadingPage(
   context,
   title: item.name ?? '',
   children: _tell(item, hasRatings: RoomText.isLarge(context)),
+  isOutside: item.isOutside,
 );
 
 /// With large texts it [hasRatings], which are on the page of the item otherwise.

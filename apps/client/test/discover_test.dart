@@ -39,12 +39,6 @@ extension on TestContext {
       await settle(time ~/ 4);
     }
   }
-
-  void limit() => session.profile.user.value = UserDto.of(
-    id: 'u1',
-    name: 'Zed',
-    policy: const UserPolicy({'MaxParentalRating': 9}),
-  );
 }
 
 void main() {

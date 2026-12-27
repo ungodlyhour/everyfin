@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
 
-/// Around every page of what is not in our library. Takes the page away when this person may no longer see it.
+/// Around every page of what is not in our library, and every menu and question about it. Takes that away when this person
+/// may no longer see it.
 class OutsideGate extends StatefulWidget {
   const OutsideGate({super.key, required this.child, this.openIn = const {SeerrState.on, SeerrState.signedOut}});
 

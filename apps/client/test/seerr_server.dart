@@ -38,6 +38,13 @@ extension Seerr on TestContext {
     await services.requestsStore.setCookie('s1/u1', 'session', url: Uri.parse(seerrAddress));
   }
 
+  /// Gives Zed an age limit.
+  void limit() => session.profile.user.value = UserDto.of(
+    id: 'u1',
+    name: 'Zed',
+    policy: const UserPolicy({'MaxParentalRating': 9}),
+  );
+
   /// What went to the service, as `METHOD /path`.
   List<String> get askedSeerr => [
     for (final ApiRequest(:method, :uri) in server.requests)

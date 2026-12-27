@@ -464,12 +464,14 @@ Future<void> showItemMenu(
   );
 }
 
-/// Opens at once with [actions]. When all of them take a request, what [complete] brings replaces them.
+/// Opens at once with [actions]. When all of them take a request, what [complete] brings replaces them. See [showPanel]
+/// for [isOutside].
 Future<void> showActionMenu(
   BuildContext context, {
   required String title,
   required List<ItemAction> actions,
   Future<List<ItemAction>> Function()? complete,
+  bool isOutside = false,
 }) async {
   final logger = ServicesScope.of(context).logger;
   List<Option<ItemAction>> list(List<ItemAction> actions) => [
@@ -490,6 +492,7 @@ Future<void> showActionMenu(
     title: title,
     options: list(actions),
     update: complete == null ? null : update(complete),
+    isOutside: isOutside,
   );
   if (context.mounted) {
     await _run(context, choice?.value);

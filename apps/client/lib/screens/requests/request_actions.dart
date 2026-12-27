@@ -231,6 +231,7 @@ Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry
       (t('decline'), _Answer.decline),
       if (!isOnPage) (t('open_details'), _Answer.details),
     ],
+    isOutside: true,
   );
   if (!context.mounted) {
     return;
@@ -342,6 +343,7 @@ Future<SeriesMatch?> _askMatch(BuildContext context, OutsideTitle title) async {
           detail: match.year == null ? match.overview : [match.year, ?match.overview].join(' · '),
         ),
     ],
+    isOutside: true,
   );
   return chosen?.value;
 }
@@ -429,6 +431,7 @@ Future<SeasonAnswer?> _confirm(
     // Where that depends on the quality, only the message afterwards can tell.
     detail: areAtOnce.length == 1 ? t(areAtOnce.single ? 'request_right_away' : 'request_needs_approval') : null,
     answers: [for (final is4k in choices) (t(is4k ? 'request_in_4k' : 'request'), is4k), (t('cancel'), null)],
+    isOutside: true,
   );
   return is4k == null ? null : (seasons: seasons, is4k: is4k);
 }
@@ -452,6 +455,7 @@ Future<SeasonAnswer?> _confirmWhole(
             'left': formatNumber(allowance.left!),
           }),
     answers: [if (isAllowed) (t(is4k ? 'request_in_4k' : 'request'), true), (t('cancel'), false)],
+    isOutside: true,
   );
   return isSure ?? false ? (seasons: seasons, is4k: is4k) : null;
 }
@@ -462,6 +466,7 @@ Future<void> takeBack(BuildContext context, BaseItemDto item, TitleRequest reque
     title: t('request_take_back_question', {'name': item.name ?? ''}),
     detail: request.seasons.isEmpty ? null : describeSeasons(request.seasons),
     answers: [(t('keep'), false), (t('take_back'), true)],
+    isOutside: true,
   );
   if ((isSure ?? false) && context.mounted) {
     final requests = SessionScope.of(context).requests;
@@ -497,6 +502,7 @@ Future<void> _showMenu(BuildContext context, BaseItemDto item) {
     context,
     title: nameOutside(item),
     actions: [details],
+    isOutside: true,
     complete: item.type == BaseItemKind.person
         ? null
         : () async {

@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'button_row.dart';
 import 'edges.dart';
 import 'markable.dart';
+import 'outside_gate.dart';
 import 'panel.dart';
 import 'room.dart';
 import 'room_text.dart';
@@ -13,8 +14,8 @@ import 'sheet.dart';
 import 'way_back.dart';
 
 /// Asks something over whatever is on screen. Returns null when dismissed. With [onBack], Back is an answer too,
-/// and null means that the app itself took the question away, such as when [until] completes. The remote starts on the
-/// first answer.
+/// and null means that the app itself took the question away, such as when [until] completes. One about something that
+/// [isOutside] our library goes as soon as this person may not see that any more. The remote starts on the first answer.
 Future<T?> askQuestion<T>(
   BuildContext context, {
   required String title,
@@ -22,10 +23,9 @@ Future<T?> askQuestion<T>(
   String? detail,
   T? onBack,
   Future<void>? until,
-}) => showOver<T>(
-  context,
-  until: until,
-  (context) => PopScope(
+  bool isOutside = false,
+}) => showOver<T>(context, until: until, (context) {
+  final question = PopScope(
     canPop: onBack == null,
     onPopInvokedWithResult: (didPop, _) => didPop ? null : Navigator.of(context).pop(onBack),
     child: QuestionPanel(
@@ -40,8 +40,9 @@ Future<T?> askQuestion<T>(
         ],
       ),
     ),
-  ),
-);
+  );
+  return isOutside ? OutsideGate(child: question) : question;
+});
 
 /// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it or [until] completes.
 Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel, {Future<void>? until}) {

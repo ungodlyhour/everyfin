@@ -10,12 +10,20 @@ import '../theme.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'markable.dart';
+import 'outside_gate.dart';
 import 'room.dart';
 import 'stay_awake.dart';
 
-void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) {
+/// One about something that [isOutside] our library goes as soon as this person may not see that any more.
+void openReadingPage(
+  BuildContext context, {
+  required String title,
+  required List<Widget> children,
+  bool isOutside = false,
+}) {
   final text = children.isEmpty ? [Text(t('library_empty'), style: TextStyles.body)] : children;
-  unawaited(Navigator.of(context).push(settingsRoute<void>(ReadingPage(title: title, children: text))));
+  final page = ReadingPage(title: title, children: text);
+  unawaited(Navigator.of(context).push(settingsRoute<void>(isOutside ? OutsideGate(child: page) : page)));
 }
 
 /// More text than fits on the screen, moved with up and down. It can be as long as a book, because

@@ -427,11 +427,7 @@ void main() {
   testWidgets('goes with an age limit', (tester) async {
     final ctx = await _openList(tester, DiscoverServer([Wish(1)]), cards: 1);
 
-    ctx.session.profile.user.value = UserDto.of(
-      id: 'u1',
-      name: 'Zed',
-      policy: const UserPolicy({'MaxParentalRating': 9}),
-    );
+    ctx.limit();
     await ctx.settle();
 
     expect(find.byType(RequestListScreen), findsNothing);

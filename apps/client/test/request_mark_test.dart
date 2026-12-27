@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/item_card.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/requests/outside_screen.dart';
+import 'package:client/screens/requests/request_actions.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +166,58 @@ void main() {
       await ctx.finish();
     });
   }
+
+  group('an age limit that comes meanwhile', () {
+    testWidgets('closes the menu', (tester) async {
+      final ctx = await openRow(tester, OutsideServer());
+      await ctx.hold(select);
+      expect(ctx.choices, contains('Details'));
+
+      ctx.limit();
+      await ctx.settle();
+
+      expect(find.text('Details'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('closes the question about what someone requested', (tester) async {
+      final server = OutsideServer(film: newMedia(2, requests: [newRequestAnswer(1, askerId: 2)]), permissions: 2);
+      final ctx = await openRow(tester, server);
+      final entry = (await ctx.session.requests.getTitle(newOutsideFilm())).normal;
+      unawaited(
+        decideOn(tester.element(find.byType(ItemPicture)), newOutsideFilm(), (
+          request: entry.requests.single,
+          report: entry,
+        )),
+      );
+      await ctx.settle();
+      expect(find.text('Approve'), findsOneWidget);
+
+      ctx.limit();
+      await ctx.settle();
+
+      expect(find.text('Approve'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves out which series it is, when that is only known by then', (tester) async {
+      final found = Completer<Object?>();
+      final server = OutsideServer(number: null);
+      final ctx = await openRow(tester, server, item: newOutsideSeries());
+      final matches = server.answers['GET /api/v1/service/sonarr/lookup/12'];
+      ctx.server.answers['GET /api/v1/service/sonarr/lookup/12'] = found;
+      await ctx.hold(select);
+      await ctx.press([down, select]);
+
+      ctx.limit();
+      found.complete(matches);
+      await ctx.settle();
+
+      expect(ctx.askedSeerr, contains('GET /service/sonarr/lookup/12'));
+      expect(find.text('Which series is it?'), findsNothing);
+      await ctx.finish();
+    });
+  });
 
   testWidgets('without the service the menu still leads to the page', (tester) async {
     final ctx = await openRow(tester, OutsideServer());

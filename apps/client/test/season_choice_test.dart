@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fingers.dart';
 import 'harness.dart';
 import 'outside.dart';
+import 'seerr_server.dart';
 
 /// Nobody has to approve what they ask for, except in 4K.
 const _trusted = SeerrPerson(id: 1, serverUserId: 'u1', permissions: 32 + 128);
@@ -32,7 +33,8 @@ class _Window {
     Size? screen,
     Size? phone,
   }) async {
-    final ctx = TestContext(tester, const {});
+    final ctx = TestContext(tester, newSeerrAnswers());
+    await ctx.connectSeerr();
     await ctx.start(window: screen, phone: phone);
     if (phone != null) {
       ctx.services.hands!.useFinger();
