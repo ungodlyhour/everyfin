@@ -7,6 +7,9 @@ Goes through the given files and whatever of ours they import, by default all th
 - none of the libraries that only devices have, such as dart:io. Each platform brings what stands on them.
 - no whole number that JavaScript cannot hold: there one is exact up to 53 bits, shifts and masks keep 32 of them, and what
   reads or writes 64 at once throws. packages/core/lib/src/wide_numbers.dart has what to use instead.
+- no method of an extension or extension type whose named parameters are in another order than that of the alphabet. The
+  compiler for WebAssembly (Dart 3.14.4) mixes them up as soon as somebody holds such a method as a value: with
+  `final get = api.getArtists`, `get(parentId: ...)` arrives as another parameter, or ends the page.
 """
 import re
 import sys
@@ -56,6 +59,65 @@ def faults_of(code):
     return found
 
 
+extension = re.compile(r"^extension\b(?:\s+type)?(?:\s+const)?\s*(\w*)[^{]*\{", re.M)
+
+
+def end_of(code, at):
+    """The place of what closes the bracket at [at]."""
+    depth = 0
+    for place in range(at, len(code)):
+        depth += (code[place] in "({[") - (code[place] in ")}]")
+        if depth == 0:
+            return place
+    return len(code)
+
+
+def parts_of(text, ends):
+    """[text] cut at each of [ends] that is in no bracket, as pairs of a place and what stands from there on."""
+    at = start = 0
+    while at < len(text):
+        if text[at] in "({[":
+            at = end_of(text, at)
+        elif text[at] in ends:
+            yield start, text[start:at]
+            start = at + 1
+        at += 1
+    yield start, text[start:]
+
+
+def members_of(code):
+    """What the extensions in [code] have, each with its place. One with a body in brackets begins the next one."""
+    for start in extension.finditer(code):
+        first = start.end()
+        for at, member in parts_of(code[first : end_of(code, first - 1)], ";"):
+            while member:
+                opened = re.match(r"[^({=]*\(", member)
+                body = member.find("{", end_of(member, opened.end() - 1)) if opened else member.find("{")
+                arrow = member.find("=", end_of(member, opened.end() - 1)) if opened else member.find("=")
+                size = end_of(member, body) + 1 if body >= 0 and not 0 <= arrow < body else len(member)
+                yield start[1], first + at, member[:size]
+                at, member = at + size, member[size:]
+
+
+def mixed_up(code):
+    """The methods whose named parameters WebAssembly may mix up, with their lines. Those of a type itself are safe."""
+    code, found = without_words(code), []
+    for whose, at, member in members_of(code):
+        opened = re.match(r"[^({=]*?([\w.]+)\s*(?:<[^(){}]*>)?\s*\(", member)
+        if not opened or opened[1].split(".")[0] in ("Function", whose) or re.match(r"\s*(?:static|factory)\b", member):
+            continue
+        parameters = member[opened.end() : end_of(member, opened.end() - 1)]
+        while parameters != (plain := re.sub(r"<[^<>=;]*>", "", parameters)):
+            parameters = plain
+        brackets = [part for _, part in parts_of(parameters, ",") if part.lstrip().startswith("{")]
+        parts = [part for _, part in parts_of(brackets[0].strip()[1:-1], ",") if part.strip()] if brackets else []
+        names = [re.match(r".*?(\w+)\s*(?:=.*)?$", part, re.S)[1] for part in parts]
+        if names != sorted(names):
+            line = code.count("\n", 0, at + opened.start(1)) + 1
+            found.append((line, f"{opened[1]} has named parameters in another order than that of the alphabet"))
+    return found
+
+
 def imports_of(code, file):
     """The files and libraries that a browser gets with [file]."""
     for target, others in directive.findall(code):
@@ -78,7 +140,7 @@ def check(files):
             continue
         seen.add(file)
         code = file.read_text()
-        faults += [(file, line, reason) for line, reason in faults_of(code)] if not file.name.endswith(".g.dart") else []
+        faults += [(file, line, reason) for line, reason in ([] if file.name.endswith(".g.dart") else faults_of(code)) + mixed_up(code)]
         for target in imports_of(code, file):
             if isinstance(target, Path):
                 waiting.append((target, file))

@@ -55,20 +55,20 @@ extension JellyfinOperations on JellyfinClient {
 
 extension type const SystemApi(JellyfinClient _client) {
   Future<ActivityLogEntryQueryResult> getLogEntries({
-    int? startIndex,
-    int? limit,
-    DateTime? minDate,
-    DateTime? maxDate,
     bool? hasUserId,
+    String? itemId,
+    int? limit,
+    DateTime? maxDate,
+    DateTime? minDate,
     String? name,
     String? overview,
-    String? shortOverview,
-    String? type,
-    String? itemId,
-    String? username,
     LogLevel? severity,
+    String? shortOverview,
     List<ActivityLogSortBy>? sortBy,
     List<SortOrder>? sortOrder,
+    int? startIndex,
+    String? type,
+    String? username,
   }) async {
     final response = await _client.send(
       'GET',
@@ -113,7 +113,7 @@ extension type const SystemApi(JellyfinClient _client) {
   /// The address of this application/json resource. Fetch it with the player or image loader.
   Uri getNamedConfigurationUri({required String key}) =>
       _client.resolve('/System/Configuration/${Uri.encodeComponent('$key')}', {});
-  Future<void> updateNamedConfiguration({required String key, required Map<String, Object?> body}) =>
+  Future<void> updateNamedConfiguration({required Map<String, Object?> body, required String key}) =>
       _client.send('POST', '/System/Configuration/${Uri.encodeComponent('$key')}', query: {}, body: body);
   Future<void> updateBrandingConfiguration({required BrandingOptionsDto body}) =>
       _client.send('POST', '/System/Configuration/Branding', query: {}, body: body.json);
@@ -231,38 +231,38 @@ extension type const AuthenticationApi(JellyfinClient _client) {
 
 extension type const ArtistApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getArtists({
-    double? minCommunityRating,
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    List<ItemFilter>? filters,
-    bool? isFavorite,
-    List<MediaType>? mediaTypes,
-    List<String>? genres,
-    List<String>? genreIds,
-    List<String>? officialRatings,
-    List<String>? tags,
-    List<int>? years,
-    bool? enableUserData,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    List<String>? genreIds,
+    List<String>? genres,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    bool? isFavorite,
+    int? limit,
+    List<MediaType>? mediaTypes,
+    double? minCommunityRating,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
+    List<String>? officialRatings,
+    String? parentId,
     String? person,
     List<String>? personIds,
     List<String>? personTypes,
-    List<String>? studios,
-    List<String>? studioIds,
-    String? userId,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
+    String? searchTerm,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
-    bool? enableImages,
-    bool? enableTotalRecordCount,
+    int? startIndex,
+    List<String>? studioIds,
+    List<String>? studios,
+    List<String>? tags,
+    String? userId,
+    List<int>? years,
   }) async {
     final response = await _client.send(
       'GET',
@@ -313,38 +313,38 @@ extension type const ArtistApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getAlbumArtists({
-    double? minCommunityRating,
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    List<ItemFilter>? filters,
-    bool? isFavorite,
-    List<MediaType>? mediaTypes,
-    List<String>? genres,
-    List<String>? genreIds,
-    List<String>? officialRatings,
-    List<String>? tags,
-    List<int>? years,
-    bool? enableUserData,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    List<String>? genreIds,
+    List<String>? genres,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    bool? isFavorite,
+    int? limit,
+    List<MediaType>? mediaTypes,
+    double? minCommunityRating,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
+    List<String>? officialRatings,
+    String? parentId,
     String? person,
     List<String>? personIds,
     List<String>? personTypes,
-    List<String>? studios,
-    List<String>? studioIds,
-    String? userId,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
+    String? searchTerm,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
-    bool? enableImages,
-    bool? enableTotalRecordCount,
+    int? startIndex,
+    List<String>? studioIds,
+    List<String>? studios,
+    List<String>? tags,
+    String? userId,
+    List<int>? years,
   }) async {
     final response = await _client.send(
       'GET',
@@ -393,55 +393,55 @@ extension type const ArtistApi(JellyfinClient _client) {
 extension type const AudioApi(JellyfinClient _client) {
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri getAudioStreamUri({
-    required String itemId,
-    String? container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    String? container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/stream', {
     'container': container,
     'static': static,
@@ -495,55 +495,55 @@ extension type const AudioApi(JellyfinClient _client) {
 
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri headAudioStreamUri({
-    required String itemId,
-    String? container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    String? container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/stream', {
     'container': container,
     'static': static,
@@ -597,55 +597,55 @@ extension type const AudioApi(JellyfinClient _client) {
 
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri getAudioStreamByContainerUri({
-    required String itemId,
-    required String container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    required String container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/stream.${Uri.encodeComponent('$container')}', {
     'static': static,
     'params': params,
@@ -698,55 +698,55 @@ extension type const AudioApi(JellyfinClient _client) {
 
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri headAudioStreamByContainerUri({
-    required String itemId,
-    required String container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    required String container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/stream.${Uri.encodeComponent('$container')}', {
     'static': static,
     'params': params,
@@ -799,24 +799,24 @@ extension type const AudioApi(JellyfinClient _client) {
 
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri getUniversalAudioStreamUri({
-    required String itemId,
-    List<String>? container,
-    String? mediaSourceId,
-    String? deviceId,
-    String? userId,
-    String? audioCodec,
-    int? maxAudioChannels,
-    int? transcodingAudioChannels,
-    int? maxStreamingBitrate,
     int? audioBitRate,
-    int? startTimeTicks,
-    String? transcodingContainer,
-    MediaStreamProtocol? transcodingProtocol,
-    int? maxAudioSampleRate,
-    int? maxAudioBitDepth,
-    bool? enableRemoteMedia,
+    String? audioCodec,
+    List<String>? container,
+    String? deviceId,
     bool? enableAudioVbrEncoding,
     bool? enableRedirection,
+    bool? enableRemoteMedia,
+    required String itemId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    int? maxAudioSampleRate,
+    int? maxStreamingBitrate,
+    String? mediaSourceId,
+    int? startTimeTicks,
+    int? transcodingAudioChannels,
+    String? transcodingContainer,
+    MediaStreamProtocol? transcodingProtocol,
+    String? userId,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/universal', {
     'container': container,
     'mediaSourceId': mediaSourceId,
@@ -839,24 +839,24 @@ extension type const AudioApi(JellyfinClient _client) {
 
   /// The address of this audio/* resource. Fetch it with the player or image loader.
   Uri headUniversalAudioStreamUri({
-    required String itemId,
-    List<String>? container,
-    String? mediaSourceId,
-    String? deviceId,
-    String? userId,
-    String? audioCodec,
-    int? maxAudioChannels,
-    int? transcodingAudioChannels,
-    int? maxStreamingBitrate,
     int? audioBitRate,
-    int? startTimeTicks,
-    String? transcodingContainer,
-    MediaStreamProtocol? transcodingProtocol,
-    int? maxAudioSampleRate,
-    int? maxAudioBitDepth,
-    bool? enableRemoteMedia,
+    String? audioCodec,
+    List<String>? container,
+    String? deviceId,
     bool? enableAudioVbrEncoding,
     bool? enableRedirection,
+    bool? enableRemoteMedia,
+    required String itemId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    int? maxAudioSampleRate,
+    int? maxStreamingBitrate,
+    String? mediaSourceId,
+    int? startTimeTicks,
+    int? transcodingAudioChannels,
+    String? transcodingContainer,
+    MediaStreamProtocol? transcodingProtocol,
+    String? userId,
   }) => _client.resolve('/Audio/${Uri.encodeComponent('$itemId')}/universal', {
     'container': container,
     'mediaSourceId': mediaSourceId,
@@ -917,12 +917,12 @@ extension type const BrandingApi(JellyfinClient _client) {
 
 extension type const ChannelApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getChannels({
-    String? userId,
-    int? startIndex,
+    bool? isFavorite,
     int? limit,
+    int? startIndex,
     bool? supportsLatestItems,
     bool? supportsMediaDeletion,
-    bool? isFavorite,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -948,14 +948,14 @@ extension type const ChannelApi(JellyfinClient _client) {
 
   Future<BaseItemDtoQueryResult> getChannelItems({
     required String channelId,
-    String? folderId,
-    String? userId,
-    int? startIndex,
-    int? limit,
-    List<SortOrder>? sortOrder,
-    List<ItemFilter>? filters,
-    List<ItemSortBy>? sortBy,
     List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    String? folderId,
+    int? limit,
+    List<ItemSortBy>? sortBy,
+    List<SortOrder>? sortOrder,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -982,12 +982,12 @@ extension type const ChannelApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getLatestChannelItems({
-    String? userId,
-    int? startIndex,
-    int? limit,
-    List<ItemFilter>? filters,
-    List<ItemFields>? fields,
     List<String>? channelIds,
+    List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    int? limit,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1009,10 +1009,10 @@ extension type const ChannelApi(JellyfinClient _client) {
 
 extension type const CollectionApi(JellyfinClient _client) {
   Future<CollectionCreationResult> createCollection({
-    String? name,
     List<String>? ids,
-    String? parentId,
     bool? isLocked,
+    String? name,
+    String? parentId,
   }) async {
     final response = await _client.send(
       'POST',
@@ -1050,7 +1050,7 @@ extension type const PluginApi(JellyfinClient _client) {
     return readList<PackageInfo>(response, (item) => readObject<PackageInfo>(item, PackageInfo.new));
   }
 
-  Future<PackageInfo> getPackageInfo({required String name, String? assemblyGuid}) async {
+  Future<PackageInfo> getPackageInfo({String? assemblyGuid, required String name}) async {
     final response = await _client.send(
       'GET',
       '/Packages/${Uri.encodeComponent('$name')}',
@@ -1059,7 +1059,7 @@ extension type const PluginApi(JellyfinClient _client) {
     return requireBody<PackageInfo>(readObject<PackageInfo>(response, PackageInfo.new));
   }
 
-  Future<void> installPackage({required String name, String? assemblyGuid, String? version, String? repositoryUrl}) =>
+  Future<void> installPackage({String? assemblyGuid, required String name, String? repositoryUrl, String? version}) =>
       _client.send(
         'POST',
         '/Packages/Installed/${Uri.encodeComponent('$name')}',
@@ -1132,15 +1132,15 @@ extension type const DeviceApi(JellyfinClient _client) {
     return requireBody<DeviceOptionsDto>(readObject<DeviceOptionsDto>(response, DeviceOptionsDto.new));
   }
 
-  Future<void> updateDeviceOptions({String? id, required DeviceOptionsDto body}) =>
+  Future<void> updateDeviceOptions({required DeviceOptionsDto body, String? id}) =>
       _client.send('POST', '/Devices/Options', query: {'id': id}, body: body.json);
 }
 
 extension type const DisplayPreferenceApi(JellyfinClient _client) {
   Future<DisplayPreferencesDto> getDisplayPreferences({
+    String? client,
     required String displayPreferencesId,
     String? userId,
-    String? client,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1151,10 +1151,10 @@ extension type const DisplayPreferenceApi(JellyfinClient _client) {
   }
 
   Future<void> updateDisplayPreferences({
+    required DisplayPreferencesDto body,
+    String? client,
     required String displayPreferencesId,
     String? userId,
-    String? client,
-    required DisplayPreferencesDto body,
   }) => _client.send(
     'POST',
     '/DisplayPreferences/${Uri.encodeComponent('$displayPreferencesId')}',
@@ -1172,9 +1172,9 @@ extension type const EnvironmentApi(JellyfinClient _client) {
   }
 
   Future<List<FileSystemEntryInfo>> getDirectoryContents({
-    String? path,
-    bool? includeFiles,
     bool? includeDirectories,
+    bool? includeFiles,
+    String? path,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1206,10 +1206,10 @@ extension type const EnvironmentApi(JellyfinClient _client) {
 
 extension type const FilterApi(JellyfinClient _client) {
   Future<QueryFiltersLegacy> getQueryFiltersLegacy({
-    String? userId,
-    String? parentId,
     List<BaseItemKind>? includeItemTypes,
     List<MediaType>? mediaTypes,
+    String? parentId,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1225,16 +1225,16 @@ extension type const FilterApi(JellyfinClient _client) {
   }
 
   Future<QueryFilters> getQueryFilters({
-    String? userId,
-    String? parentId,
     List<BaseItemKind>? includeItemTypes,
     bool? isAiring,
-    bool? isMovie,
-    bool? isSports,
     bool? isKids,
+    bool? isMovie,
     bool? isNews,
     bool? isSeries,
+    bool? isSports,
+    String? parentId,
     bool? recursive,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1258,24 +1258,24 @@ extension type const FilterApi(JellyfinClient _client) {
 
 extension type const GenreApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getGenres({
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    bool? isFavorite,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    String? userId,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
-    List<ItemSortBy>? sortBy,
-    List<SortOrder>? sortOrder,
     bool? enableImages,
     bool? enableTotalRecordCount,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    bool? isFavorite,
+    int? limit,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
+    String? parentId,
+    String? searchTerm,
+    List<ItemSortBy>? sortBy,
+    List<SortOrder>? sortOrder,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -1319,23 +1319,23 @@ extension type const GenreApi(JellyfinClient _client) {
 extension type const ImageApi(JellyfinClient _client) {
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getArtistImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    required int imageIndex,
   }) => _client.resolve(
     '/Artists/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1358,23 +1358,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headArtistImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    required int imageIndex,
   }) => _client.resolve(
     '/Artists/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1396,7 +1396,7 @@ extension type const ImageApi(JellyfinClient _client) {
   );
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
-  Uri getSplashscreenUri({String? tag, ImageFormat? format}) =>
+  Uri getSplashscreenUri({ImageFormat? format, String? tag}) =>
       _client.resolve('/Branding/Splashscreen', {'tag': tag, 'format': format == null ? null : format.value});
   Future<void> uploadCustomSplashscreen({required Object body}) =>
       _client.send('POST', '/Branding/Splashscreen', query: {}, body: body);
@@ -1404,23 +1404,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getGenreImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) => _client.resolve('/Genres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
     'tag': tag,
     'format': format == null ? null : format.value,
@@ -1441,23 +1441,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headGenreImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) => _client.resolve('/Genres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
     'tag': tag,
     'format': format == null ? null : format.value,
@@ -1478,23 +1478,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getGenreImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Genres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1517,23 +1517,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headGenreImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Genres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1558,12 +1558,12 @@ extension type const ImageApi(JellyfinClient _client) {
     return readList<ImageInfo>(response, (item) => readObject<ImageInfo>(item, ImageInfo.new));
   }
 
-  Future<void> deleteItemImage({required String itemId, required ImageType imageType, int? imageIndex}) => _client.send(
+  Future<void> deleteItemImage({int? imageIndex, required ImageType imageType, required String itemId}) => _client.send(
     'DELETE',
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}',
     query: {'imageIndex': imageIndex},
   );
-  Future<void> setItemImage({required String itemId, required ImageType imageType, required Object body}) =>
+  Future<void> setItemImage({required Object body, required ImageType imageType, required String itemId}) =>
       _client.send(
         'POST',
         '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}',
@@ -1573,23 +1573,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getItemImageUri({
-    required String itemId,
-    required ImageType imageType,
-    int? maxWidth,
-    int? maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    String? tag,
-    ImageFormat? format,
-    double? percentPlayed,
-    int? unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    ImageFormat? format,
+    int? height,
     int? imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    int? maxHeight,
+    int? maxWidth,
+    double? percentPlayed,
+    int? quality,
+    String? tag,
+    int? unplayedCount,
+    int? width,
   }) =>
       _client.resolve('/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'maxWidth': maxWidth,
@@ -1611,23 +1611,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headItemImageUri({
-    required String itemId,
-    required ImageType imageType,
-    int? maxWidth,
-    int? maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    String? tag,
-    ImageFormat? format,
-    double? percentPlayed,
-    int? unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    ImageFormat? format,
+    int? height,
     int? imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    int? maxHeight,
+    int? maxWidth,
+    double? percentPlayed,
+    int? quality,
+    String? tag,
+    int? unplayedCount,
+    int? width,
   }) =>
       _client.resolve('/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'maxWidth': maxWidth,
@@ -1647,19 +1647,19 @@ extension type const ImageApi(JellyfinClient _client) {
         'imageIndex': imageIndex,
       });
   Future<void> deleteItemImageByIndex({
-    required String itemId,
-    required ImageType imageType,
     required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
   }) => _client.send(
     'DELETE',
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     query: {},
   );
   Future<void> setItemImageByIndex({
-    required String itemId,
-    required ImageType imageType,
-    required int imageIndex,
     required Object body,
+    required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
   }) => _client.send(
     'POST',
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
@@ -1669,23 +1669,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getItemImageByIndexUri({
-    required String itemId,
-    required ImageType imageType,
-    required int imageIndex,
-    int? maxWidth,
-    int? maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    String? tag,
-    ImageFormat? format,
-    double? percentPlayed,
-    int? unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    ImageFormat? format,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    int? maxHeight,
+    int? maxWidth,
+    double? percentPlayed,
+    int? quality,
+    String? tag,
+    int? unplayedCount,
+    int? width,
   }) => _client.resolve(
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1708,23 +1708,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headItemImageByIndexUri({
-    required String itemId,
-    required ImageType imageType,
-    required int imageIndex,
-    int? maxWidth,
-    int? maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    String? tag,
-    ImageFormat? format,
-    double? percentPlayed,
-    int? unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    ImageFormat? format,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    int? maxHeight,
+    int? maxWidth,
+    double? percentPlayed,
+    int? quality,
+    String? tag,
+    int? unplayedCount,
+    int? width,
   }) => _client.resolve(
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1747,23 +1747,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getItemImage2Uri({
-    required String itemId,
-    required ImageType imageType,
-    required int maxWidth,
-    required int maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    required String tag,
-    required ImageFormat format,
-    required double percentPlayed,
-    required int unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    required ImageFormat format,
+    int? height,
     required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    required int maxHeight,
+    required int maxWidth,
+    required double percentPlayed,
+    int? quality,
+    required String tag,
+    required int unplayedCount,
+    int? width,
   }) => _client.resolve(
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}/${Uri.encodeComponent('$tag')}/${Uri.encodeComponent('${format.value}')}/${Uri.encodeComponent('$maxWidth')}/${Uri.encodeComponent('$maxHeight')}/${Uri.encodeComponent('$percentPlayed')}/${Uri.encodeComponent('$unplayedCount')}',
     {
@@ -1780,23 +1780,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headItemImage2Uri({
-    required String itemId,
-    required ImageType imageType,
-    required int maxWidth,
-    required int maxHeight,
-    int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    required String tag,
-    required ImageFormat format,
-    required double percentPlayed,
-    required int unplayedCount,
-    int? blur,
     String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
     String? foregroundLayer,
+    required ImageFormat format,
+    int? height,
     required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
+    required int maxHeight,
+    required int maxWidth,
+    required double percentPlayed,
+    int? quality,
+    required String tag,
+    required int unplayedCount,
+    int? width,
   }) => _client.resolve(
     '/Items/${Uri.encodeComponent('$itemId')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}/${Uri.encodeComponent('$tag')}/${Uri.encodeComponent('${format.value}')}/${Uri.encodeComponent('$maxWidth')}/${Uri.encodeComponent('$maxHeight')}/${Uri.encodeComponent('$percentPlayed')}/${Uri.encodeComponent('$unplayedCount')}',
     {
@@ -1811,9 +1811,9 @@ extension type const ImageApi(JellyfinClient _client) {
     },
   );
   Future<void> updateItemImageIndex({
-    required String itemId,
-    required ImageType imageType,
     required int imageIndex,
+    required ImageType imageType,
+    required String itemId,
     int? newIndex,
   }) => _client.send(
     'POST',
@@ -1823,23 +1823,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getMusicGenreImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) => _client
       .resolve('/MusicGenres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -1861,23 +1861,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headMusicGenreImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) => _client
       .resolve('/MusicGenres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -1899,23 +1899,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getMusicGenreImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/MusicGenres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1938,23 +1938,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headMusicGenreImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/MusicGenres/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -1977,23 +1977,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getPersonImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) =>
       _client.resolve('/Persons/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -2015,23 +2015,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headPersonImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) =>
       _client.resolve('/Persons/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -2053,23 +2053,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getPersonImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Persons/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -2092,23 +2092,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headPersonImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Persons/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -2131,23 +2131,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getStudioImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) =>
       _client.resolve('/Studios/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -2169,23 +2169,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headStudioImageUri({
-    required String name,
-    required ImageType imageType,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    int? imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
-    int? imageIndex,
   }) =>
       _client.resolve('/Studios/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}', {
         'tag': tag,
@@ -2207,23 +2207,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getStudioImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Studios/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -2246,23 +2246,23 @@ extension type const ImageApi(JellyfinClient _client) {
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri headStudioImageByIndexUri({
-    required String name,
-    required ImageType imageType,
-    required int imageIndex,
-    String? tag,
+    String? backgroundColor,
+    int? blur,
+    int? fillHeight,
+    int? fillWidth,
+    String? foregroundLayer,
     ImageFormat? format,
-    int? maxWidth,
+    int? height,
+    required int imageIndex,
+    required ImageType imageType,
     int? maxHeight,
+    int? maxWidth,
+    required String name,
     double? percentPlayed,
+    int? quality,
+    String? tag,
     int? unplayedCount,
     int? width,
-    int? height,
-    int? quality,
-    int? fillWidth,
-    int? fillHeight,
-    int? blur,
-    String? backgroundColor,
-    String? foregroundLayer,
   }) => _client.resolve(
     '/Studios/${Uri.encodeComponent('$name')}/Images/${Uri.encodeComponent('${imageType.value}')}/${Uri.encodeComponent('$imageIndex')}',
     {
@@ -2282,29 +2282,29 @@ extension type const ImageApi(JellyfinClient _client) {
       'foregroundLayer': foregroundLayer,
     },
   );
-  Future<void> postUserImage({String? userId, required Object body}) =>
+  Future<void> postUserImage({required Object body, String? userId}) =>
       _client.send('POST', '/UserImage', query: {'userId': userId}, body: body);
   Future<void> deleteUserImage({String? userId}) => _client.send('DELETE', '/UserImage', query: {'userId': userId});
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
-  Uri getUserImageUri({String? userId, String? tag, ImageFormat? format}) =>
+  Uri getUserImageUri({ImageFormat? format, String? tag, String? userId}) =>
       _client.resolve('/UserImage', {'userId': userId, 'tag': tag, 'format': format == null ? null : format.value});
 
   /// The address of this image/* resource. Fetch it with the player or image loader.
-  Uri headUserImageUri({String? userId, String? tag, ImageFormat? format}) =>
+  Uri headUserImageUri({ImageFormat? format, String? tag, String? userId}) =>
       _client.resolve('/UserImage', {'userId': userId, 'tag': tag, 'format': format == null ? null : format.value});
 }
 
 extension type const InstantMixApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getInstantMixFromAlbum({
-    required String itemId,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2325,14 +2325,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromArtists({
-    required String itemId,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2353,14 +2353,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromItem({
-    required String itemId,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2381,14 +2381,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromMusicGenreByName({
-    required String name,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    int? limit,
+    required String name,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2409,14 +2409,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromMusicGenreById({
-    String? id,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
+    String? id,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2438,14 +2438,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromPlaylist({
-    required String itemId,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2466,14 +2466,14 @@ extension type const InstantMixApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getInstantMixFromSong({
-    required String itemId,
-    String? userId,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2501,9 +2501,9 @@ extension type const ItemLookupApi(JellyfinClient _client) {
   }
 
   Future<void> applySearchCriteria({
+    required RemoteSearchResult body,
     required String itemId,
     bool? replaceAllImages,
-    required RemoteSearchResult body,
   }) => _client.send(
     'POST',
     '/Items/RemoteSearch/Apply/${Uri.encodeComponent('$itemId')}',
@@ -2591,12 +2591,12 @@ extension type const ItemLookupApi(JellyfinClient _client) {
 
 extension type const LibraryApi(JellyfinClient _client) {
   Future<void> refreshItem({
+    MetadataRefreshMode? imageRefreshMode,
     required String itemId,
     MetadataRefreshMode? metadataRefreshMode,
-    MetadataRefreshMode? imageRefreshMode,
-    bool? replaceAllMetadata,
-    bool? replaceAllImages,
     bool? regenerateTrickplay,
+    bool? replaceAllImages,
+    bool? replaceAllMetadata,
   }) => _client.send(
     'POST',
     '/Items/${Uri.encodeComponent('$itemId')}/Refresh',
@@ -2609,94 +2609,94 @@ extension type const LibraryApi(JellyfinClient _client) {
     },
   );
   Future<BaseItemDtoQueryResult> getItems({
-    String? userId,
-    String? maxOfficialRating,
+    String? adjacentTo,
+    List<String>? albumArtistIds,
+    List<String>? albumIds,
+    List<String>? albums,
+    List<String>? artistIds,
+    List<String>? artists,
+    List<String>? audioLanguages,
+    bool? collapseBoxSetItems,
+    List<String>? contributingArtistIds,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<String>? excludeArtistIds,
+    List<String>? excludeItemIds,
+    List<BaseItemKind>? excludeItemTypes,
+    List<LocationType>? excludeLocationTypes,
+    List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    List<String>? genreIds,
+    List<String>? genres,
+    bool? hasImdbId,
+    bool? hasOfficialRating,
+    bool? hasOverview,
+    bool? hasParentalRating,
+    bool? hasSpecialFeature,
+    bool? hasSubtitles,
     bool? hasThemeSong,
     bool? hasThemeVideo,
-    bool? hasSubtitles,
-    bool? hasSpecialFeature,
+    bool? hasTmdbId,
     bool? hasTrailer,
-    String? adjacentTo,
+    bool? hasTvdbId,
+    List<String>? ids,
+    int? imageTypeLimit,
+    List<ImageType>? imageTypes,
+    List<BaseItemKind>? includeItemTypes,
     int? indexNumber,
-    int? parentIndexNumber,
-    bool? hasParentalRating,
-    bool? isHd,
+    bool? is3D,
     bool? is4K,
-    List<LocationType>? locationTypes,
-    List<LocationType>? excludeLocationTypes,
+    bool? isFavorite,
+    bool? isHd,
+    bool? isKids,
+    bool? isLocked,
     bool? isMissing,
+    bool? isMovie,
+    bool? isNews,
+    bool? isPlaceHolder,
+    bool? isPlayed,
+    bool? isSeries,
+    bool? isSports,
     bool? isUnaired,
+    int? limit,
+    List<LocationType>? locationTypes,
+    int? maxHeight,
+    String? maxOfficialRating,
+    DateTime? maxPremiereDate,
+    int? maxWidth,
+    List<MediaType>? mediaTypes,
     double? minCommunityRating,
     double? minCriticRating,
-    DateTime? minPremiereDate,
     DateTime? minDateLastSaved,
     DateTime? minDateLastSavedForUser,
-    DateTime? maxPremiereDate,
-    bool? hasOverview,
-    bool? hasImdbId,
-    bool? hasTmdbId,
-    bool? hasTvdbId,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isNews,
-    bool? isKids,
-    bool? isSports,
-    List<String>? excludeItemIds,
-    int? startIndex,
-    int? limit,
-    bool? recursive,
-    String? searchTerm,
-    List<SortOrder>? sortOrder,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    List<ItemFilter>? filters,
-    bool? isFavorite,
-    List<MediaType>? mediaTypes,
-    List<ImageType>? imageTypes,
-    List<ItemSortBy>? sortBy,
-    bool? isPlayed,
-    List<String>? genres,
+    int? minHeight,
+    String? minOfficialRating,
+    DateTime? minPremiereDate,
+    int? minWidth,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
     List<String>? officialRatings,
-    List<String>? tags,
-    List<int>? years,
-    bool? enableUserData,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    String? parentId,
+    int? parentIndexNumber,
     String? person,
     List<String>? personIds,
     List<String>? personTypes,
-    List<String>? studios,
-    List<String>? artists,
-    List<String>? excludeArtistIds,
-    List<String>? artistIds,
-    List<String>? albumArtistIds,
-    List<String>? contributingArtistIds,
-    List<String>? albums,
-    List<String>? albumIds,
-    List<String>? ids,
-    List<VideoType>? videoTypes,
-    String? minOfficialRating,
-    bool? isLocked,
-    bool? isPlaceHolder,
-    bool? hasOfficialRating,
-    bool? collapseBoxSetItems,
-    int? minWidth,
-    int? minHeight,
-    int? maxWidth,
-    int? maxHeight,
-    bool? is3D,
+    bool? recursive,
+    String? searchTerm,
     List<SeriesStatus>? seriesStatus,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
+    List<ItemSortBy>? sortBy,
+    List<SortOrder>? sortOrder,
+    int? startIndex,
     List<String>? studioIds,
-    List<String>? genreIds,
-    List<String>? audioLanguages,
+    List<String>? studios,
     List<String>? subtitleLanguages,
-    bool? enableTotalRecordCount,
-    bool? enableImages,
+    List<String>? tags,
+    String? userId,
+    List<VideoType>? videoTypes,
+    List<int>? years,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2803,21 +2803,21 @@ extension type const LibraryApi(JellyfinClient _client) {
 
   Future<void> deleteItems({List<String>? ids}) => _client.send('DELETE', '/Items', query: {'ids': ids});
   Future<BaseItemDtoQueryResult> getResumeItems({
-    String? userId,
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<MediaType>? mediaTypes,
-    bool? enableUserData,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    bool? enableTotalRecordCount,
     bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
     bool? excludeActiveSessions,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    int? limit,
+    List<MediaType>? mediaTypes,
+    String? parentId,
+    String? searchTerm,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2847,17 +2847,17 @@ extension type const LibraryApi(JellyfinClient _client) {
 
   Future<void> deleteItem({required String itemId}) =>
       _client.send('DELETE', '/Items/${Uri.encodeComponent('$itemId')}', query: {});
-  Future<BaseItemDto> getItem({String? userId, required String itemId}) async {
+  Future<BaseItemDto> getItem({required String itemId, String? userId}) async {
     final response = await _client.send('GET', '/Items/${Uri.encodeComponent('$itemId')}', query: {'userId': userId});
     return requireBody<BaseItemDto>(readObject<BaseItemDto>(response, BaseItemDto.new));
   }
 
   Future<BaseItemDtoQueryResult> getSimilarAlbums({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2875,11 +2875,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getSimilarArtists({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2906,11 +2906,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getItemCollections({
-    required String itemId,
-    String? userId,
-    int? startIndex,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2934,11 +2934,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   /// The address of this video/* resource. Fetch it with the player or image loader.
   Uri getFileUri({required String itemId}) => _client.resolve('/Items/${Uri.encodeComponent('$itemId')}/File', {});
   Future<BaseItemDtoQueryResult> getSimilarItems({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2956,11 +2956,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<AllThemeMediaResult> getThemeMedia({
-    required String itemId,
-    String? userId,
     bool? inheritFromParent,
+    required String itemId,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2976,11 +2976,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<ThemeMediaResult> getThemeSongs({
-    required String itemId,
-    String? userId,
     bool? inheritFromParent,
+    required String itemId,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -2996,11 +2996,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<ThemeMediaResult> getThemeVideos({
-    required String itemId,
-    String? userId,
     bool? inheritFromParent,
+    required String itemId,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3015,14 +3015,14 @@ extension type const LibraryApi(JellyfinClient _client) {
     return requireBody<ThemeMediaResult>(readObject<ThemeMediaResult>(response, ThemeMediaResult.new));
   }
 
-  Future<ItemCounts> getItemCounts({String? userId, bool? isFavorite}) async {
+  Future<ItemCounts> getItemCounts({bool? isFavorite, String? userId}) async {
     final response = await _client.send('GET', '/Items/Counts', query: {'userId': userId, 'isFavorite': isFavorite});
     return requireBody<ItemCounts>(readObject<ItemCounts>(response, ItemCounts.new));
   }
 
   Future<LibraryOptionsResultDto> getLibraryOptionsInfo({
-    CollectionType? libraryContentType,
     bool? isNewLibrary,
+    CollectionType? libraryContentType,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3046,9 +3046,9 @@ extension type const LibraryApi(JellyfinClient _client) {
     );
   }
 
-  Future<void> postAddedMovies({String? tmdbId, String? imdbId}) =>
+  Future<void> postAddedMovies({String? imdbId, String? tmdbId}) =>
       _client.send('POST', '/Library/Movies/Added', query: {'tmdbId': tmdbId, 'imdbId': imdbId});
-  Future<void> postUpdatedMovies({String? tmdbId, String? imdbId}) =>
+  Future<void> postUpdatedMovies({String? imdbId, String? tmdbId}) =>
       _client.send('POST', '/Library/Movies/Updated', query: {'tmdbId': tmdbId, 'imdbId': imdbId});
   Future<List<String>> getPhysicalPaths() async {
     final response = await _client.send('GET', '/Library/PhysicalPaths', query: {});
@@ -3061,11 +3061,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   Future<void> postUpdatedSeries({String? tvdbId}) =>
       _client.send('POST', '/Library/Series/Updated', query: {'tvdbId': tvdbId});
   Future<BaseItemDtoQueryResult> getSimilarMovies({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3083,11 +3083,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getSimilarShows({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3105,11 +3105,11 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getSimilarTrailers({
-    required String itemId,
     List<String>? excludeArtistIds,
-    String? userId,
-    int? limit,
     List<ItemFields>? fields,
+    required String itemId,
+    int? limit,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3126,7 +3126,7 @@ extension type const LibraryApi(JellyfinClient _client) {
     );
   }
 
-  Future<BaseItemDtoQueryResult> getIntros({String? userId, required String itemId}) async {
+  Future<BaseItemDtoQueryResult> getIntros({required String itemId, String? userId}) async {
     final response = await _client.send(
       'GET',
       '/Items/${Uri.encodeComponent('$itemId')}/Intros',
@@ -3137,7 +3137,7 @@ extension type const LibraryApi(JellyfinClient _client) {
     );
   }
 
-  Future<List<BaseItemDto>> getLocalTrailers({String? userId, required String itemId}) async {
+  Future<List<BaseItemDto>> getLocalTrailers({required String itemId, String? userId}) async {
     final response = await _client.send(
       'GET',
       '/Items/${Uri.encodeComponent('$itemId')}/LocalTrailers',
@@ -3146,7 +3146,7 @@ extension type const LibraryApi(JellyfinClient _client) {
     return readList<BaseItemDto>(response, (item) => readObject<BaseItemDto>(item, BaseItemDto.new));
   }
 
-  Future<List<BaseItemDto>> getSpecialFeatures({String? userId, required String itemId}) async {
+  Future<List<BaseItemDto>> getSpecialFeatures({required String itemId, String? userId}) async {
     final response = await _client.send(
       'GET',
       '/Items/${Uri.encodeComponent('$itemId')}/SpecialFeatures',
@@ -3156,17 +3156,17 @@ extension type const LibraryApi(JellyfinClient _client) {
   }
 
   Future<List<BaseItemDto>> getLatestMedia({
-    String? userId,
-    String? parentId,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableUserData,
     List<ItemFields>? fields,
+    bool? groupItems,
+    int? imageTypeLimit,
     List<BaseItemKind>? includeItemTypes,
     bool? isPlayed,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    bool? enableUserData,
     int? limit,
-    bool? groupItems,
+    String? parentId,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3195,7 +3195,7 @@ extension type const LibraryApi(JellyfinClient _client) {
 }
 
 extension type const UserDataApi(JellyfinClient _client) {
-  Future<UserItemDataDto> getItemUserData({String? userId, required String itemId}) async {
+  Future<UserItemDataDto> getItemUserData({required String itemId, String? userId}) async {
     final response = await _client.send(
       'GET',
       '/UserItems/${Uri.encodeComponent('$itemId')}/UserData',
@@ -3205,9 +3205,9 @@ extension type const UserDataApi(JellyfinClient _client) {
   }
 
   Future<UserItemDataDto> updateItemUserData({
-    String? userId,
-    required String itemId,
     required UpdateUserItemDataDto body,
+    required String itemId,
+    String? userId,
   }) async {
     final response = await _client.send(
       'POST',
@@ -3218,7 +3218,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> markPlayedItem({String? userId, required String itemId, DateTime? datePlayed}) async {
+  Future<UserItemDataDto> markPlayedItem({DateTime? datePlayed, required String itemId, String? userId}) async {
     final response = await _client.send(
       'POST',
       '/UserPlayedItems/${Uri.encodeComponent('$itemId')}',
@@ -3227,7 +3227,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> markUnplayedItem({String? userId, required String itemId}) async {
+  Future<UserItemDataDto> markUnplayedItem({required String itemId, String? userId}) async {
     final response = await _client.send(
       'DELETE',
       '/UserPlayedItems/${Uri.encodeComponent('$itemId')}',
@@ -3236,7 +3236,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> markFavoriteItem({String? userId, required String itemId}) async {
+  Future<UserItemDataDto> markFavoriteItem({required String itemId, String? userId}) async {
     final response = await _client.send(
       'POST',
       '/UserFavoriteItems/${Uri.encodeComponent('$itemId')}',
@@ -3245,7 +3245,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> unmarkFavoriteItem({String? userId, required String itemId}) async {
+  Future<UserItemDataDto> unmarkFavoriteItem({required String itemId, String? userId}) async {
     final response = await _client.send(
       'DELETE',
       '/UserFavoriteItems/${Uri.encodeComponent('$itemId')}',
@@ -3254,7 +3254,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> deleteUserItemRating({String? userId, required String itemId}) async {
+  Future<UserItemDataDto> deleteUserItemRating({required String itemId, String? userId}) async {
     final response = await _client.send(
       'DELETE',
       '/UserItems/${Uri.encodeComponent('$itemId')}/Rating',
@@ -3263,7 +3263,7 @@ extension type const UserDataApi(JellyfinClient _client) {
     return requireBody<UserItemDataDto>(readObject<UserItemDataDto>(response, UserItemDataDto.new));
   }
 
-  Future<UserItemDataDto> updateUserItemRating({String? userId, required String itemId, bool? likes}) async {
+  Future<UserItemDataDto> updateUserItemRating({required String itemId, bool? likes, String? userId}) async {
     final response = await _client.send(
       'POST',
       '/UserItems/${Uri.encodeComponent('$itemId')}/Rating',
@@ -3274,9 +3274,9 @@ extension type const UserDataApi(JellyfinClient _client) {
 }
 
 extension type const ItemUpdateApi(JellyfinClient _client) {
-  Future<void> updateItem({required String itemId, required BaseItemDto body}) =>
+  Future<void> updateItem({required BaseItemDto body, required String itemId}) =>
       _client.send('POST', '/Items/${Uri.encodeComponent('$itemId')}', query: {}, body: body.json);
-  Future<void> updateItemContentType({required String itemId, String? contentType}) =>
+  Future<void> updateItemContentType({String? contentType, required String itemId}) =>
       _client.send('POST', '/Items/${Uri.encodeComponent('$itemId')}/ContentType', query: {'contentType': contentType});
   Future<MetadataEditorInfo> getMetadataEditorInfo({required String itemId}) async {
     final response = await _client.send('GET', '/Items/${Uri.encodeComponent('$itemId')}/MetadataEditor', query: {});
@@ -3291,11 +3291,11 @@ extension type const LibraryStructureApi(JellyfinClient _client) {
   }
 
   Future<void> addVirtualFolder({
-    String? name,
+    required AddVirtualFolderDto body,
     CollectionTypeOptions? collectionType,
+    String? name,
     List<String>? paths,
     bool? refreshLibrary,
-    required AddVirtualFolderDto body,
   }) => _client.send(
     'POST',
     '/Library/VirtualFolders',
@@ -3316,7 +3316,7 @@ extension type const LibraryStructureApi(JellyfinClient _client) {
     '/Library/VirtualFolders/Name',
     query: {'name': name, 'newName': newName, 'refreshLibrary': refreshLibrary},
   );
-  Future<void> addMediaPath({bool? refreshLibrary, required MediaPathDto body}) =>
+  Future<void> addMediaPath({required MediaPathDto body, bool? refreshLibrary}) =>
       _client.send('POST', '/Library/VirtualFolders/Paths', query: {'refreshLibrary': refreshLibrary}, body: body.json);
   Future<void> removeMediaPath({String? name, String? path, bool? refreshLibrary}) => _client.send(
     'DELETE',
@@ -3341,27 +3341,27 @@ extension type const LiveTvApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getLiveTvChannels({
-    ChannelType? type,
-    String? userId,
-    int? startIndex,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isNews,
+    bool? addCurrentProgram,
+    bool? enableFavoriteSorting,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    bool? isDisliked,
+    bool? isFavorite,
     bool? isKids,
+    bool? isLiked,
+    bool? isMovie,
+    bool? isNews,
+    bool? isSeries,
     bool? isSports,
     int? limit,
-    bool? isFavorite,
-    bool? isLiked,
-    bool? isDisliked,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    List<ItemFields>? fields,
-    bool? enableUserData,
     List<ItemSortBy>? sortBy,
     SortOrder? sortOrder,
-    bool? enableFavoriteSorting,
-    bool? addCurrentProgram,
+    int? startIndex,
+    ChannelType? type,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3415,10 +3415,10 @@ extension type const LiveTvApi(JellyfinClient _client) {
   }
 
   Future<ListingsProviderInfo> addListingProvider({
+    required ListingsProviderInfo body,
     String? pw,
     bool? validateListings,
     bool? validateLogin,
-    required ListingsProviderInfo body,
   }) async {
     final response = await _client.send(
       'POST',
@@ -3436,7 +3436,7 @@ extension type const LiveTvApi(JellyfinClient _client) {
     return requireBody<ListingsProviderInfo>(readObject<ListingsProviderInfo>(response, ListingsProviderInfo.new));
   }
 
-  Future<List<NameIdPair>> getLineups({String? id, String? type, String? location, String? country}) async {
+  Future<List<NameIdPair>> getLineups({String? country, String? id, String? location, String? type}) async {
     final response = await _client.send(
       'GET',
       '/LiveTv/ListingProviders/Lineups',
@@ -3453,38 +3453,38 @@ extension type const LiveTvApi(JellyfinClient _client) {
       _client.resolve('/LiveTv/LiveRecordings/${Uri.encodeComponent('$recordingId')}/stream', {});
 
   /// The address of this video/* resource. Fetch it with the player or image loader.
-  Uri getLiveStreamFileUri({required String streamId, required String container}) => _client.resolve(
+  Uri getLiveStreamFileUri({required String container, required String streamId}) => _client.resolve(
     '/LiveTv/LiveStreamFiles/${Uri.encodeComponent('$streamId')}/stream.${Uri.encodeComponent('$container')}',
     {},
   );
   Future<BaseItemDtoQueryResult> getLiveTvPrograms({
     List<String>? channelIds,
-    String? userId,
-    DateTime? minStartDate,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    List<String>? genreIds,
+    List<String>? genres,
     bool? hasAired,
+    int? imageTypeLimit,
     bool? isAiring,
+    bool? isKids,
+    bool? isMovie,
+    bool? isNews,
+    bool? isSeries,
+    bool? isSports,
+    String? librarySeriesId,
+    int? limit,
+    DateTime? maxEndDate,
     DateTime? maxStartDate,
     DateTime? minEndDate,
-    DateTime? maxEndDate,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isNews,
-    bool? isKids,
-    bool? isSports,
-    int? startIndex,
-    int? limit,
+    DateTime? minStartDate,
+    String? seriesTimerId,
     List<ItemSortBy>? sortBy,
     List<SortOrder>? sortOrder,
-    List<String>? genres,
-    List<String>? genreIds,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    bool? enableUserData,
-    String? seriesTimerId,
-    String? librarySeriesId,
-    List<ItemFields>? fields,
-    bool? enableTotalRecordCount,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3541,23 +3541,23 @@ extension type const LiveTvApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getRecommendedPrograms({
-    String? userId,
-    int? startIndex,
-    int? limit,
-    bool? isAiring,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    List<String>? genreIds,
     bool? hasAired,
-    bool? isSeries,
+    int? imageTypeLimit,
+    bool? isAiring,
+    bool? isKids,
     bool? isMovie,
     bool? isNews,
-    bool? isKids,
+    bool? isSeries,
     bool? isSports,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    List<String>? genreIds,
-    List<ItemFields>? fields,
-    bool? enableUserData,
-    bool? enableTotalRecordCount,
+    int? limit,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3589,24 +3589,24 @@ extension type const LiveTvApi(JellyfinClient _client) {
 
   Future<BaseItemDtoQueryResult> getRecordings({
     String? channelId,
-    String? userId,
-    int? startIndex,
-    int? limit,
-    RecordingStatus? status,
-    bool? isInProgress,
-    String? seriesTimerId,
-    bool? enableImages,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    List<ItemFields>? fields,
-    bool? enableUserData,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isKids,
-    bool? isSports,
-    bool? isNews,
-    bool? isLibraryItem,
+    bool? enableImages,
     bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    bool? isInProgress,
+    bool? isKids,
+    bool? isLibraryItem,
+    bool? isMovie,
+    bool? isNews,
+    bool? isSeries,
+    bool? isSports,
+    int? limit,
+    String? seriesTimerId,
+    int? startIndex,
+    RecordingStatus? status,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3676,13 +3676,13 @@ extension type const LiveTvApi(JellyfinClient _client) {
 
   Future<void> cancelSeriesTimer({required String timerId}) =>
       _client.send('DELETE', '/LiveTv/SeriesTimers/${Uri.encodeComponent('$timerId')}', query: {});
-  Future<void> updateSeriesTimer({required String timerId, required SeriesTimerInfoDto body}) =>
+  Future<void> updateSeriesTimer({required SeriesTimerInfoDto body, required String timerId}) =>
       _client.send('POST', '/LiveTv/SeriesTimers/${Uri.encodeComponent('$timerId')}', query: {}, body: body.json);
   Future<TimerInfoDtoQueryResult> getTimers({
     String? channelId,
-    String? seriesTimerId,
     bool? isActive,
     bool? isScheduled,
+    String? seriesTimerId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3703,7 +3703,7 @@ extension type const LiveTvApi(JellyfinClient _client) {
 
   Future<void> cancelTimer({required String timerId}) =>
       _client.send('DELETE', '/LiveTv/Timers/${Uri.encodeComponent('$timerId')}', query: {});
-  Future<void> updateTimer({required String timerId, required TimerInfoDto body}) =>
+  Future<void> updateTimer({required TimerInfoDto body, required String timerId}) =>
       _client.send('POST', '/LiveTv/Timers/${Uri.encodeComponent('$timerId')}', query: {}, body: body.json);
   Future<SeriesTimerInfoDto> getDefaultTimer({String? programId}) async {
     final response = await _client.send('GET', '/LiveTv/Timers/Defaults', query: {'programId': programId});
@@ -3765,7 +3765,7 @@ extension type const LyricApi(JellyfinClient _client) {
     return requireBody<LyricDto>(readObject<LyricDto>(response, LyricDto.new));
   }
 
-  Future<LyricDto> uploadLyrics({required String itemId, String? fileName, required PlainText body}) async {
+  Future<LyricDto> uploadLyrics({required PlainText body, String? fileName, required String itemId}) async {
     final response = await _client.send(
       'POST',
       '/Audio/${Uri.encodeComponent('$itemId')}/Lyrics',
@@ -3815,22 +3815,22 @@ extension type const MediaInfoApi(JellyfinClient _client) {
   }
 
   Future<PlaybackInfoResponse> getPostedPlaybackInfo({
-    required String itemId,
-    String? userId,
-    int? maxStreamingBitrate,
-    int? startTimeTicks,
+    bool? allowAudioStreamCopy,
+    bool? allowVideoStreamCopy,
     int? audioStreamIndex,
-    int? subtitleStreamIndex,
-    int? maxAudioChannels,
-    String? mediaSourceId,
-    String? liveStreamId,
     bool? autoOpenLiveStream,
+    required PlaybackInfoDto body,
     bool? enableDirectPlay,
     bool? enableDirectStream,
     bool? enableTranscoding,
-    bool? allowVideoStreamCopy,
-    bool? allowAudioStreamCopy,
-    required PlaybackInfoDto body,
+    required String itemId,
+    String? liveStreamId,
+    int? maxAudioChannels,
+    int? maxStreamingBitrate,
+    String? mediaSourceId,
+    int? startTimeTicks,
+    int? subtitleStreamIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'POST',
@@ -3859,19 +3859,19 @@ extension type const MediaInfoApi(JellyfinClient _client) {
   Future<void> closeLiveStream({String? liveStreamId}) =>
       _client.send('POST', '/LiveStreams/Close', query: {'liveStreamId': liveStreamId});
   Future<LiveStreamResponse> openLiveStream({
-    String? openToken,
-    String? userId,
-    String? playSessionId,
-    int? maxStreamingBitrate,
-    int? startTimeTicks,
+    bool? alwaysBurnInSubtitleWhenTranscoding,
     int? audioStreamIndex,
-    int? subtitleStreamIndex,
-    int? maxAudioChannels,
-    String? itemId,
+    required OpenLiveStreamDto body,
     bool? enableDirectPlay,
     bool? enableDirectStream,
-    bool? alwaysBurnInSubtitleWhenTranscoding,
-    required OpenLiveStreamDto body,
+    String? itemId,
+    int? maxAudioChannels,
+    int? maxStreamingBitrate,
+    String? openToken,
+    String? playSessionId,
+    int? startTimeTicks,
+    int? subtitleStreamIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'POST',
@@ -3901,8 +3901,8 @@ extension type const MediaInfoApi(JellyfinClient _client) {
 
 extension type const MediaSegmentApi(JellyfinClient _client) {
   Future<MediaSegmentDtoQueryResult> getItemSegments({
-    required String itemId,
     List<MediaSegmentType>? includeSegmentTypes,
+    required String itemId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3921,11 +3921,11 @@ extension type const MediaSegmentApi(JellyfinClient _client) {
 
 extension type const MovieApi(JellyfinClient _client) {
   Future<List<RecommendationDto>> getMovieRecommendations({
-    String? userId,
-    String? parentId,
-    List<ItemFields>? fields,
     int? categoryLimit,
+    List<ItemFields>? fields,
     int? itemLimit,
+    String? parentId,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -3955,24 +3955,24 @@ extension type const MusicGenreApi(JellyfinClient _client) {
 
 extension type const PersonApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getPersons({
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? nameStartsWith,
-    String? nameLessThan,
-    String? nameStartsWithOrGreater,
+    String? appearsInItemId,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableUserData,
+    List<String>? excludePersonTypes,
     List<ItemFields>? fields,
     List<ItemFilter>? filters,
-    bool? isFavorite,
-    bool? enableUserData,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    List<String>? excludePersonTypes,
-    List<String>? personTypes,
+    bool? isFavorite,
+    int? limit,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
     String? parentId,
-    String? appearsInItemId,
+    List<String>? personTypes,
+    String? searchTerm,
+    int? startIndex,
     String? userId,
-    bool? enableImages,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4011,11 +4011,11 @@ extension type const PersonApi(JellyfinClient _client) {
 
 extension type const PlaylistApi(JellyfinClient _client) {
   Future<PlaylistCreationResult> createPlaylist({
-    String? name,
-    List<String>? ids,
-    String? userId,
-    MediaType? mediaType,
     required CreatePlaylistDto body,
+    List<String>? ids,
+    MediaType? mediaType,
+    String? name,
+    String? userId,
   }) async {
     final response = await _client.send(
       'POST',
@@ -4028,31 +4028,31 @@ extension type const PlaylistApi(JellyfinClient _client) {
     );
   }
 
-  Future<void> updatePlaylist({required String playlistId, required UpdatePlaylistDto body}) =>
+  Future<void> updatePlaylist({required UpdatePlaylistDto body, required String playlistId}) =>
       _client.send('POST', '/Playlists/${Uri.encodeComponent('$playlistId')}', query: {}, body: body.json);
   Future<PlaylistDto> getPlaylist({required String playlistId}) async {
     final response = await _client.send('GET', '/Playlists/${Uri.encodeComponent('$playlistId')}', query: {});
     return requireBody<PlaylistDto>(readObject<PlaylistDto>(response, PlaylistDto.new));
   }
 
-  Future<void> addItemToPlaylist({required String playlistId, List<String>? ids, int? position, String? userId}) =>
+  Future<void> addItemToPlaylist({List<String>? ids, required String playlistId, int? position, String? userId}) =>
       _client.send(
         'POST',
         '/Playlists/${Uri.encodeComponent('$playlistId')}/Items',
         query: {'ids': ids, 'position': position, 'userId': userId},
       );
-  Future<void> removeItemFromPlaylist({required String playlistId, List<String>? entryIds}) =>
+  Future<void> removeItemFromPlaylist({List<String>? entryIds, required String playlistId}) =>
       _client.send('DELETE', '/Playlists/${Uri.encodeComponent('$playlistId')}/Items', query: {'entryIds': entryIds});
   Future<BaseItemDtoQueryResult> getPlaylistItems({
-    required String playlistId,
-    String? userId,
-    int? startIndex,
-    int? limit,
-    List<ItemFields>? fields,
+    List<ImageType>? enableImageTypes,
     bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
     int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    int? limit,
+    required String playlistId,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4073,7 +4073,7 @@ extension type const PlaylistApi(JellyfinClient _client) {
     );
   }
 
-  Future<void> moveItem({required String playlistId, required String itemId, required int newIndex}) => _client.send(
+  Future<void> moveItem({required String itemId, required int newIndex, required String playlistId}) => _client.send(
     'POST',
     '/Playlists/${Uri.encodeComponent('$playlistId')}/Items/${Uri.encodeComponent('$itemId')}/Move/${Uri.encodeComponent('$newIndex')}',
     query: {},
@@ -4098,9 +4098,9 @@ extension type const PlaylistApi(JellyfinClient _client) {
   }
 
   Future<void> updatePlaylistUser({
+    required UpdatePlaylistUserDto body,
     required String playlistId,
     required String userId,
-    required UpdatePlaylistUserDto body,
   }) => _client.send(
     'POST',
     '/Playlists/${Uri.encodeComponent('$playlistId')}/Users/${Uri.encodeComponent('$userId')}',
@@ -4124,9 +4124,9 @@ extension type const SessionApi(JellyfinClient _client) {
   Future<void> reportPlaybackStopped({required PlaybackStopInfo body}) =>
       _client.send('POST', '/Sessions/Playing/Stopped', query: {}, body: body.json);
   Future<List<SessionInfoDto>> getSessions({
+    int? activeWithinSeconds,
     String? controllableByUserId,
     String? deviceId,
-    int? activeWithinSeconds,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4140,24 +4140,24 @@ extension type const SessionApi(JellyfinClient _client) {
     return readList<SessionInfoDto>(response, (item) => readObject<SessionInfoDto>(item, SessionInfoDto.new));
   }
 
-  Future<void> sendFullGeneralCommand({required String sessionId, required GeneralCommand body}) =>
+  Future<void> sendFullGeneralCommand({required GeneralCommand body, required String sessionId}) =>
       _client.send('POST', '/Sessions/${Uri.encodeComponent('$sessionId')}/Command', query: {}, body: body.json);
-  Future<void> sendGeneralCommand({required String sessionId, required GeneralCommandType command}) => _client.send(
+  Future<void> sendGeneralCommand({required GeneralCommandType command, required String sessionId}) => _client.send(
     'POST',
     '/Sessions/${Uri.encodeComponent('$sessionId')}/Command/${Uri.encodeComponent('${command.value}')}',
     query: {},
   );
-  Future<void> sendMessageCommand({required String sessionId, required MessageCommand body}) =>
+  Future<void> sendMessageCommand({required MessageCommand body, required String sessionId}) =>
       _client.send('POST', '/Sessions/${Uri.encodeComponent('$sessionId')}/Message', query: {}, body: body.json);
   Future<void> play({
-    required String sessionId,
-    PlayCommand? playCommand,
-    List<String>? itemIds,
-    int? startPositionTicks,
-    String? mediaSourceId,
     int? audioStreamIndex,
-    int? subtitleStreamIndex,
+    List<String>? itemIds,
+    String? mediaSourceId,
+    PlayCommand? playCommand,
+    required String sessionId,
     int? startIndex,
+    int? startPositionTicks,
+    int? subtitleStreamIndex,
   }) => _client.send(
     'POST',
     '/Sessions/${Uri.encodeComponent('$sessionId')}/Playing',
@@ -4172,16 +4172,16 @@ extension type const SessionApi(JellyfinClient _client) {
     },
   );
   Future<void> sendPlaystateCommand({
-    required String sessionId,
     required PlaystateCommand command,
-    int? seekPositionTicks,
     String? controllingUserId,
+    int? seekPositionTicks,
+    required String sessionId,
   }) => _client.send(
     'POST',
     '/Sessions/${Uri.encodeComponent('$sessionId')}/Playing/${Uri.encodeComponent('${command.value}')}',
     query: {'seekPositionTicks': seekPositionTicks, 'controllingUserId': controllingUserId},
   );
-  Future<void> sendSystemCommand({required String sessionId, required GeneralCommandType command}) => _client.send(
+  Future<void> sendSystemCommand({required GeneralCommandType command, required String sessionId}) => _client.send(
     'POST',
     '/Sessions/${Uri.encodeComponent('$sessionId')}/System/${Uri.encodeComponent('${command.value}')}',
     query: {},
@@ -4196,7 +4196,7 @@ extension type const SessionApi(JellyfinClient _client) {
     '/Sessions/${Uri.encodeComponent('$sessionId')}/User/${Uri.encodeComponent('$userId')}',
     query: {},
   );
-  Future<void> displayContent({required String sessionId, BaseItemKind? itemType, String? itemId, String? itemName}) =>
+  Future<void> displayContent({String? itemId, String? itemName, BaseItemKind? itemType, required String sessionId}) =>
       _client.send(
         'POST',
         '/Sessions/${Uri.encodeComponent('$sessionId')}/Viewing',
@@ -4219,21 +4219,21 @@ extension type const SessionApi(JellyfinClient _client) {
       'supportsPersistentIdentifier': supportsPersistentIdentifier,
     },
   );
-  Future<void> postFullCapabilities({String? id, required ClientCapabilitiesDto body}) =>
+  Future<void> postFullCapabilities({required ClientCapabilitiesDto body, String? id}) =>
       _client.send('POST', '/Sessions/Capabilities/Full', query: {'id': id}, body: body.json);
   Future<void> reportSessionEnded() => _client.send('POST', '/Sessions/Logout', query: {});
-  Future<void> reportViewing({String? sessionId, String? itemId}) =>
+  Future<void> reportViewing({String? itemId, String? sessionId}) =>
       _client.send('POST', '/Sessions/Viewing', query: {'sessionId': sessionId, 'itemId': itemId});
 }
 
 extension type const RemoteImageApi(JellyfinClient _client) {
   Future<RemoteImageResult> getRemoteImages({
+    bool? includeAllLanguages,
     required String itemId,
-    ImageType? type,
-    int? startIndex,
     int? limit,
     String? providerName,
-    bool? includeAllLanguages,
+    int? startIndex,
+    ImageType? type,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4249,7 +4249,7 @@ extension type const RemoteImageApi(JellyfinClient _client) {
     return requireBody<RemoteImageResult>(readObject<RemoteImageResult>(response, RemoteImageResult.new));
   }
 
-  Future<void> downloadRemoteImage({required String itemId, ImageType? type, String? imageUrl}) => _client.send(
+  Future<void> downloadRemoteImage({String? imageUrl, required String itemId, ImageType? type}) => _client.send(
     'POST',
     '/Items/${Uri.encodeComponent('$itemId')}/RemoteImages/Download',
     query: {'type': type == null ? null : type.value, 'imageUrl': imageUrl},
@@ -4265,7 +4265,7 @@ extension type const RemoteImageApi(JellyfinClient _client) {
 }
 
 extension type const ScheduledTaskApi(JellyfinClient _client) {
-  Future<List<TaskInfo>> getTasks({bool? isHidden, bool? isEnabled}) async {
+  Future<List<TaskInfo>> getTasks({bool? isEnabled, bool? isHidden}) async {
     final response = await _client.send(
       'GET',
       '/ScheduledTasks',
@@ -4279,7 +4279,7 @@ extension type const ScheduledTaskApi(JellyfinClient _client) {
     return requireBody<TaskInfo>(readObject<TaskInfo>(response, TaskInfo.new));
   }
 
-  Future<void> updateTask({required String taskId, required List<TaskTriggerInfo> body}) => _client.send(
+  Future<void> updateTask({required List<TaskTriggerInfo> body, required String taskId}) => _client.send(
     'POST',
     '/ScheduledTasks/${Uri.encodeComponent('$taskId')}/Triggers',
     query: {},
@@ -4293,24 +4293,24 @@ extension type const ScheduledTaskApi(JellyfinClient _client) {
 
 extension type const SearchApi(JellyfinClient _client) {
   Future<SearchHintResult> getSearchHints({
-    int? startIndex,
-    int? limit,
-    String? userId,
-    String? searchTerm,
-    List<BaseItemKind>? includeItemTypes,
     List<BaseItemKind>? excludeItemTypes,
+    bool? includeArtists,
+    bool? includeGenres,
+    List<BaseItemKind>? includeItemTypes,
+    bool? includeMedia,
+    bool? includePeople,
+    bool? includeStudios,
+    bool? isKids,
+    bool? isMovie,
+    bool? isNews,
+    bool? isSeries,
+    bool? isSports,
+    int? limit,
     List<MediaType>? mediaTypes,
     String? parentId,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isNews,
-    bool? isKids,
-    bool? isSports,
-    bool? includePeople,
-    bool? includeMedia,
-    bool? includeGenres,
-    bool? includeStudios,
-    bool? includeArtists,
+    String? searchTerm,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4369,23 +4369,23 @@ extension type const StartupApi(JellyfinClient _client) {
 
 extension type const StudioApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getStudios({
-    int? startIndex,
-    int? limit,
-    String? searchTerm,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    bool? isFavorite,
-    bool? enableUserData,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    String? userId,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
     bool? enableImages,
     bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    bool? isFavorite,
+    int? limit,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
+    String? parentId,
+    String? searchTerm,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4431,9 +4431,9 @@ extension type const SubtitleApi(JellyfinClient _client) {
   Uri getFallbackFontUri({required String name}) =>
       _client.resolve('/FallbackFont/Fonts/${Uri.encodeComponent('$name')}', {});
   Future<List<RemoteSubtitleInfo>> searchRemoteSubtitles({
+    bool? isPerfectMatch,
     required String itemId,
     required String language,
-    bool? isPerfectMatch,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4458,17 +4458,17 @@ extension type const SubtitleApi(JellyfinClient _client) {
 
   /// The address of this application/x-mpegURL resource. Fetch it with the player or image loader.
   Uri getSubtitlePlaylistUri({
-    required String itemId,
     required int index,
+    required String itemId,
     required String mediaSourceId,
     int? segmentLength,
   }) => _client.resolve(
     '/Videos/${Uri.encodeComponent('$itemId')}/${Uri.encodeComponent('$mediaSourceId')}/Subtitles/${Uri.encodeComponent('$index')}/subtitles.m3u8',
     {'segmentLength': segmentLength},
   );
-  Future<void> uploadSubtitle({required String itemId, required UploadSubtitleDto body}) =>
+  Future<void> uploadSubtitle({required UploadSubtitleDto body, required String itemId}) =>
       _client.send('POST', '/Videos/${Uri.encodeComponent('$itemId')}/Subtitles', query: {}, body: body.json);
-  Future<void> deleteSubtitle({required String itemId, required int index}) => _client.send(
+  Future<void> deleteSubtitle({required int index, required String itemId}) => _client.send(
     'DELETE',
     '/Videos/${Uri.encodeComponent('$itemId')}/Subtitles/${Uri.encodeComponent('$index')}',
     query: {},
@@ -4476,19 +4476,19 @@ extension type const SubtitleApi(JellyfinClient _client) {
 
   /// The address of this text/* resource. Fetch it with the player or image loader.
   Uri getSubtitleWithTicksUri({
-    required String routeItemId,
-    required String routeMediaSourceId,
-    required int routeIndex,
-    required int routeStartPositionTicks,
-    required String routeFormat,
+    bool? addVttTimeMap,
+    bool? copyTimestamps,
+    int? endPositionTicks,
+    String? format,
+    int? index,
     String? itemId,
     String? mediaSourceId,
-    int? index,
+    required String routeFormat,
+    required int routeIndex,
+    required String routeItemId,
+    required String routeMediaSourceId,
+    required int routeStartPositionTicks,
     int? startPositionTicks,
-    String? format,
-    int? endPositionTicks,
-    bool? copyTimestamps,
-    bool? addVttTimeMap,
   }) => _client.resolve(
     '/Videos/${Uri.encodeComponent('$routeItemId')}/${Uri.encodeComponent('$routeMediaSourceId')}/Subtitles/${Uri.encodeComponent('$routeIndex')}/${Uri.encodeComponent('$routeStartPositionTicks')}/Stream.${Uri.encodeComponent('$routeFormat')}',
     {
@@ -4505,17 +4505,17 @@ extension type const SubtitleApi(JellyfinClient _client) {
 
   /// The address of this text/* resource. Fetch it with the player or image loader.
   Uri getSubtitleUri({
-    required String routeItemId,
-    required String routeMediaSourceId,
-    required int routeIndex,
-    required String routeFormat,
+    bool? addVttTimeMap,
+    bool? copyTimestamps,
+    int? endPositionTicks,
+    String? format,
+    int? index,
     String? itemId,
     String? mediaSourceId,
-    int? index,
-    String? format,
-    int? endPositionTicks,
-    bool? copyTimestamps,
-    bool? addVttTimeMap,
+    required String routeFormat,
+    required int routeIndex,
+    required String routeItemId,
+    required String routeMediaSourceId,
     int? startPositionTicks,
   }) => _client.resolve(
     '/Videos/${Uri.encodeComponent('$routeItemId')}/${Uri.encodeComponent('$routeMediaSourceId')}/Subtitles/${Uri.encodeComponent('$routeIndex')}/Stream.${Uri.encodeComponent('$routeFormat')}',
@@ -4534,12 +4534,12 @@ extension type const SubtitleApi(JellyfinClient _client) {
 
 extension type const SuggestionApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getSuggestions({
-    String? userId,
-    List<MediaType>? mediaType,
-    List<BaseItemKind>? type,
-    int? startIndex,
-    int? limit,
     bool? enableTotalRecordCount,
+    int? limit,
+    List<MediaType>? mediaType,
+    int? startIndex,
+    List<BaseItemKind>? type,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4613,92 +4613,92 @@ extension type const SyncPlayApi(JellyfinClient _client) {
 
 extension type const TrailerApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getTrailers({
-    String? userId,
-    String? maxOfficialRating,
+    String? adjacentTo,
+    List<String>? albumArtistIds,
+    List<String>? albumIds,
+    List<String>? albums,
+    List<String>? artistIds,
+    List<String>? artists,
+    List<String>? audioLanguages,
+    bool? collapseBoxSetItems,
+    List<String>? contributingArtistIds,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<String>? excludeArtistIds,
+    List<String>? excludeItemIds,
+    List<BaseItemKind>? excludeItemTypes,
+    List<LocationType>? excludeLocationTypes,
+    List<ItemFields>? fields,
+    List<ItemFilter>? filters,
+    List<String>? genreIds,
+    List<String>? genres,
+    bool? hasImdbId,
+    bool? hasOfficialRating,
+    bool? hasOverview,
+    bool? hasParentalRating,
+    bool? hasSpecialFeature,
+    bool? hasSubtitles,
     bool? hasThemeSong,
     bool? hasThemeVideo,
-    bool? hasSubtitles,
-    bool? hasSpecialFeature,
+    bool? hasTmdbId,
     bool? hasTrailer,
-    String? adjacentTo,
-    int? parentIndexNumber,
-    bool? hasParentalRating,
-    bool? isHd,
+    bool? hasTvdbId,
+    List<String>? ids,
+    int? imageTypeLimit,
+    List<ImageType>? imageTypes,
+    bool? is3D,
     bool? is4K,
-    List<LocationType>? locationTypes,
-    List<LocationType>? excludeLocationTypes,
+    bool? isFavorite,
+    bool? isHd,
+    bool? isKids,
+    bool? isLocked,
     bool? isMissing,
+    bool? isMovie,
+    bool? isNews,
+    bool? isPlaceHolder,
+    bool? isPlayed,
+    bool? isSeries,
+    bool? isSports,
     bool? isUnaired,
+    int? limit,
+    List<LocationType>? locationTypes,
+    int? maxHeight,
+    String? maxOfficialRating,
+    DateTime? maxPremiereDate,
+    int? maxWidth,
+    List<MediaType>? mediaTypes,
     double? minCommunityRating,
     double? minCriticRating,
-    DateTime? minPremiereDate,
     DateTime? minDateLastSaved,
     DateTime? minDateLastSavedForUser,
-    DateTime? maxPremiereDate,
-    bool? hasOverview,
-    bool? hasImdbId,
-    bool? hasTmdbId,
-    bool? hasTvdbId,
-    bool? isMovie,
-    bool? isSeries,
-    bool? isNews,
-    bool? isKids,
-    bool? isSports,
-    List<String>? excludeItemIds,
-    int? startIndex,
-    int? limit,
-    bool? recursive,
-    String? searchTerm,
-    List<SortOrder>? sortOrder,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<ItemFilter>? filters,
-    bool? isFavorite,
-    List<MediaType>? mediaTypes,
-    List<ImageType>? imageTypes,
-    List<ItemSortBy>? sortBy,
-    bool? isPlayed,
-    List<String>? genres,
+    int? minHeight,
+    String? minOfficialRating,
+    DateTime? minPremiereDate,
+    int? minWidth,
+    String? nameLessThan,
+    String? nameStartsWith,
+    String? nameStartsWithOrGreater,
     List<String>? officialRatings,
-    List<String>? tags,
-    List<int>? years,
-    bool? enableUserData,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
+    String? parentId,
+    int? parentIndexNumber,
     String? person,
     List<String>? personIds,
     List<String>? personTypes,
-    List<String>? studios,
-    List<String>? artists,
-    List<String>? excludeArtistIds,
-    List<String>? artistIds,
-    List<String>? albumArtistIds,
-    List<String>? contributingArtistIds,
-    List<String>? albums,
-    List<String>? albumIds,
-    List<String>? ids,
-    List<VideoType>? videoTypes,
-    String? minOfficialRating,
-    bool? isLocked,
-    bool? isPlaceHolder,
-    bool? hasOfficialRating,
-    bool? collapseBoxSetItems,
-    int? minWidth,
-    int? minHeight,
-    int? maxWidth,
-    int? maxHeight,
-    bool? is3D,
+    bool? recursive,
+    String? searchTerm,
     List<SeriesStatus>? seriesStatus,
-    String? nameStartsWithOrGreater,
-    String? nameStartsWith,
-    String? nameLessThan,
+    List<ItemSortBy>? sortBy,
+    List<SortOrder>? sortOrder,
+    int? startIndex,
     List<String>? studioIds,
-    List<String>? genreIds,
-    List<String>? audioLanguages,
+    List<String>? studios,
     List<String>? subtitleLanguages,
-    bool? enableTotalRecordCount,
-    bool? enableImages,
+    List<String>? tags,
+    String? userId,
+    List<VideoType>? videoTypes,
+    List<int>? years,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4805,17 +4805,17 @@ extension type const TrailerApi(JellyfinClient _client) {
 extension type const TrickPlayApi(JellyfinClient _client) {
   /// The address of this image/* resource. Fetch it with the player or image loader.
   Uri getTrickplayTileImageUri({
-    required String itemId,
-    required int width,
     required int index,
+    required String itemId,
     String? mediaSourceId,
+    required int width,
   }) => _client.resolve(
     '/Videos/${Uri.encodeComponent('$itemId')}/Trickplay/${Uri.encodeComponent('$width')}/${Uri.encodeComponent('$index')}.jpg',
     {'mediaSourceId': mediaSourceId},
   );
 
   /// The address of this application/x-mpegURL resource. Fetch it with the player or image loader.
-  Uri getTrickplayHlsPlaylistUri({required String itemId, required int width, String? mediaSourceId}) =>
+  Uri getTrickplayHlsPlaylistUri({required String itemId, String? mediaSourceId, required int width}) =>
       _client.resolve(
         '/Videos/${Uri.encodeComponent('$itemId')}/Trickplay/${Uri.encodeComponent('$width')}/tiles.m3u8',
         {'mediaSourceId': mediaSourceId},
@@ -4824,21 +4824,21 @@ extension type const TrickPlayApi(JellyfinClient _client) {
 
 extension type const ShowApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getEpisodes({
-    required String seriesId,
-    String? userId,
+    String? adjacentTo,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableUserData,
     List<ItemFields>? fields,
+    int? imageTypeLimit,
+    bool? isMissing,
+    int? limit,
     int? season,
     String? seasonId,
-    bool? isMissing,
-    String? adjacentTo,
-    String? startItemId,
-    int? startIndex,
-    int? limit,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    bool? enableUserData,
+    required String seriesId,
     ItemSortBy? sortBy,
+    int? startIndex,
+    String? startItemId,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4866,16 +4866,16 @@ extension type const ShowApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getSeasons({
+    String? adjacentTo,
+    List<ImageType>? enableImageTypes,
+    bool? enableImages,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    bool? isMissing,
+    bool? isSpecialSeason,
     required String seriesId,
     String? userId,
-    List<ItemFields>? fields,
-    bool? isSpecialSeason,
-    bool? isMissing,
-    String? adjacentTo,
-    bool? enableImages,
-    int? imageTypeLimit,
-    List<ImageType>? enableImageTypes,
-    bool? enableUserData,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4898,20 +4898,20 @@ extension type const ShowApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getNextUp({
-    String? userId,
-    int? startIndex,
-    int? limit,
-    List<ItemFields>? fields,
-    String? seriesId,
-    String? parentId,
-    bool? enableImages,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    bool? enableUserData,
-    DateTime? nextUpDateCutoff,
-    bool? enableTotalRecordCount,
+    bool? enableImages,
     bool? enableResumable,
     bool? enableRewatching,
+    bool? enableTotalRecordCount,
+    bool? enableUserData,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    int? limit,
+    DateTime? nextUpDateCutoff,
+    String? parentId,
+    String? seriesId,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4939,15 +4939,15 @@ extension type const ShowApi(JellyfinClient _client) {
   }
 
   Future<BaseItemDtoQueryResult> getUpcomingEpisodes({
-    String? userId,
-    int? startIndex,
-    int? limit,
-    List<ItemFields>? fields,
-    String? parentId,
-    bool? enableImages,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
+    bool? enableImages,
     bool? enableUserData,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    int? limit,
+    String? parentId,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -4971,12 +4971,12 @@ extension type const ShowApi(JellyfinClient _client) {
 }
 
 extension type const UserApi(JellyfinClient _client) {
-  Future<List<UserDto>> getUsers({bool? isHidden, bool? isDisabled}) async {
+  Future<List<UserDto>> getUsers({bool? isDisabled, bool? isHidden}) async {
     final response = await _client.send('GET', '/Users', query: {'isHidden': isHidden, 'isDisabled': isDisabled});
     return readList<UserDto>(response, (item) => readObject<UserDto>(item, UserDto.new));
   }
 
-  Future<void> updateUser({String? userId, required UserDto body}) =>
+  Future<void> updateUser({required UserDto body, String? userId}) =>
       _client.send('POST', '/Users', query: {'userId': userId}, body: body.json);
   Future<UserDto> getUserById({required String userId}) async {
     final response = await _client.send('GET', '/Users/${Uri.encodeComponent('$userId')}', query: {});
@@ -4985,9 +4985,9 @@ extension type const UserApi(JellyfinClient _client) {
 
   Future<void> deleteUser({required String userId}) =>
       _client.send('DELETE', '/Users/${Uri.encodeComponent('$userId')}', query: {});
-  Future<void> updateUserPolicy({required String userId, required UserPolicy body}) =>
+  Future<void> updateUserPolicy({required UserPolicy body, required String userId}) =>
       _client.send('POST', '/Users/${Uri.encodeComponent('$userId')}/Policy', query: {}, body: body.json);
-  Future<void> updateUserConfiguration({String? userId, required UserConfiguration body}) =>
+  Future<void> updateUserConfiguration({required UserConfiguration body, String? userId}) =>
       _client.send('POST', '/Users/Configuration', query: {'userId': userId}, body: body.json);
   Future<UserDto> getCurrentUser() async {
     final response = await _client.send('GET', '/Users/Me', query: {});
@@ -4999,7 +4999,7 @@ extension type const UserApi(JellyfinClient _client) {
     return requireBody<UserDto>(readObject<UserDto>(response, UserDto.new));
   }
 
-  Future<void> updateUserPassword({String? userId, required UpdateUserPassword body}) =>
+  Future<void> updateUserPassword({required UpdateUserPassword body, String? userId}) =>
       _client.send('POST', '/Users/Password', query: {'userId': userId}, body: body.json);
   Future<List<UserDto>> getPublicUsers() async {
     final response = await _client.send('GET', '/Users/Public', query: {});
@@ -5009,10 +5009,10 @@ extension type const UserApi(JellyfinClient _client) {
 
 extension type const UserViewApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getUserViews({
-    String? userId,
     bool? includeExternalContent,
-    List<CollectionType>? presetViews,
     bool? includeHidden,
+    List<CollectionType>? presetViews,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -5040,7 +5040,7 @@ extension type const UserViewApi(JellyfinClient _client) {
 
 extension type const VideoApi(JellyfinClient _client) {
   /// The address of this application/octet-stream resource. Fetch it with the player or image loader.
-  Uri getAttachmentUri({required String videoId, required String mediaSourceId, required int index}) => _client.resolve(
+  Uri getAttachmentUri({required int index, required String mediaSourceId, required String videoId}) => _client.resolve(
     '/Videos/${Uri.encodeComponent('$videoId')}/${Uri.encodeComponent('$mediaSourceId')}/Attachments/${Uri.encodeComponent('$index')}',
     {},
   );
@@ -5060,57 +5060,57 @@ extension type const VideoApi(JellyfinClient _client) {
 
   /// The address of this video/* resource. Fetch it with the player or image loader.
   Uri getVideoStreamUri({
-    required String itemId,
-    String? container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    String? container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? maxWidth,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxHeight,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    int? maxWidth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Videos/${Uri.encodeComponent('$itemId')}/stream', {
     'container': container,
     'static': static,
@@ -5166,57 +5166,57 @@ extension type const VideoApi(JellyfinClient _client) {
 
   /// The address of this video/* resource. Fetch it with the player or image loader.
   Uri headVideoStreamUri({
-    required String itemId,
-    String? container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    String? container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? maxWidth,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxHeight,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    int? maxWidth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Videos/${Uri.encodeComponent('$itemId')}/stream', {
     'container': container,
     'static': static,
@@ -5272,57 +5272,57 @@ extension type const VideoApi(JellyfinClient _client) {
 
   /// The address of this video/* resource. Fetch it with the player or image loader.
   Uri getVideoStreamByContainerUri({
-    required String itemId,
-    required String container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    required String container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? maxWidth,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxHeight,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    int? maxWidth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Videos/${Uri.encodeComponent('$itemId')}/stream.${Uri.encodeComponent('$container')}', {
     'static': static,
     'params': params,
@@ -5377,57 +5377,57 @@ extension type const VideoApi(JellyfinClient _client) {
 
   /// The address of this video/* resource. Fetch it with the player or image loader.
   Uri headVideoStreamByContainerUri({
-    required String itemId,
-    required String container,
-    bool? static,
-    String? params,
-    String? tag,
-    String? deviceProfileId,
-    String? playSessionId,
-    String? segmentContainer,
-    int? segmentLength,
-    int? minSegments,
-    String? mediaSourceId,
-    String? deviceId,
-    String? audioCodec,
-    bool? enableAutoStreamCopy,
-    bool? allowVideoStreamCopy,
     bool? allowAudioStreamCopy,
-    int? audioSampleRate,
-    int? maxAudioBitDepth,
+    bool? allowVideoStreamCopy,
     int? audioBitRate,
     int? audioChannels,
-    int? maxAudioChannels,
-    String? profile,
-    String? level,
-    double? framerate,
-    double? maxFramerate,
+    String? audioCodec,
+    int? audioSampleRate,
+    int? audioStreamIndex,
+    required String container,
+    EncodingContext? context,
     bool? copyTimestamps,
-    int? startTimeTicks,
-    int? width,
+    int? cpuCoreLimit,
+    bool? deInterlace,
+    String? deviceId,
+    String? deviceProfileId,
+    bool? enableAudioVbrEncoding,
+    bool? enableAutoStreamCopy,
+    bool? enableMpegtsM2TsMode,
+    double? framerate,
     int? height,
-    int? maxWidth,
+    required String itemId,
+    String? level,
+    String? liveStreamId,
+    int? maxAudioBitDepth,
+    int? maxAudioChannels,
+    double? maxFramerate,
     int? maxHeight,
-    int? videoBitRate,
-    int? subtitleStreamIndex,
-    SubtitleDeliveryMethod? subtitleMethod,
     int? maxRefFrames,
     int? maxVideoBitDepth,
+    int? maxWidth,
+    String? mediaSourceId,
+    int? minSegments,
+    String? params,
+    String? playSessionId,
+    String? profile,
     bool? requireAvc,
-    bool? deInterlace,
     bool? requireNonAnamorphic,
-    int? transcodingMaxAudioChannels,
-    int? cpuCoreLimit,
-    String? liveStreamId,
-    bool? enableMpegtsM2TsMode,
-    String? videoCodec,
-    String? subtitleCodec,
-    String? transcodeReasons,
-    int? audioStreamIndex,
-    int? videoStreamIndex,
-    EncodingContext? context,
+    String? segmentContainer,
+    int? segmentLength,
+    int? startTimeTicks,
+    bool? static,
     Map<String, Object?>? streamOptions,
-    bool? enableAudioVbrEncoding,
+    String? subtitleCodec,
+    SubtitleDeliveryMethod? subtitleMethod,
+    int? subtitleStreamIndex,
+    String? tag,
+    String? transcodeReasons,
+    int? transcodingMaxAudioChannels,
+    int? videoBitRate,
+    String? videoCodec,
+    int? videoStreamIndex,
+    int? width,
   }) => _client.resolve('/Videos/${Uri.encodeComponent('$itemId')}/stream.${Uri.encodeComponent('$container')}', {
     'static': static,
     'params': params,
@@ -5484,21 +5484,21 @@ extension type const VideoApi(JellyfinClient _client) {
 
 extension type const YearApi(JellyfinClient _client) {
   Future<BaseItemDtoQueryResult> getYears({
-    int? startIndex,
-    int? limit,
-    List<SortOrder>? sortOrder,
-    String? parentId,
-    List<ItemFields>? fields,
-    List<BaseItemKind>? excludeItemTypes,
-    List<BaseItemKind>? includeItemTypes,
-    List<MediaType>? mediaTypes,
-    List<ItemSortBy>? sortBy,
-    bool? enableUserData,
-    int? imageTypeLimit,
     List<ImageType>? enableImageTypes,
-    String? userId,
-    bool? recursive,
     bool? enableImages,
+    bool? enableUserData,
+    List<BaseItemKind>? excludeItemTypes,
+    List<ItemFields>? fields,
+    int? imageTypeLimit,
+    List<BaseItemKind>? includeItemTypes,
+    int? limit,
+    List<MediaType>? mediaTypes,
+    String? parentId,
+    bool? recursive,
+    List<ItemSortBy>? sortBy,
+    List<SortOrder>? sortOrder,
+    int? startIndex,
+    String? userId,
   }) async {
     final response = await _client.send(
       'GET',
@@ -5526,7 +5526,7 @@ extension type const YearApi(JellyfinClient _client) {
     );
   }
 
-  Future<BaseItemDto> getYear({required int year, String? userId}) async {
+  Future<BaseItemDto> getYear({String? userId, required int year}) async {
     final response = await _client.send('GET', '/Years/${Uri.encodeComponent('$year')}', query: {'userId': userId});
     return requireBody<BaseItemDto>(readObject<BaseItemDto>(response, BaseItemDto.new));
   }

@@ -40,6 +40,26 @@ class Faults(unittest.TestCase):
                 self.assertEqual(web_code.faults_of(line), [])
 
 
+class Orders(unittest.TestCase):
+    def test_finds_what_webassembly_mixes_up(self):
+        for code in [
+            "extension type const Api(Client _client) {\n  Future<List<A>> get({int? limit, List<Map<String, int>>? fields}) async {\n    return f(b: 1, a: 2);\n  }\n}",
+            "extension on Page {\n  void open(String name, {required void Function({int b, int a})? onEnd, bool isOn = f(1, 2)}) => 1;\n}",
+            "extension Listing<T> on List<T> {\n  R pick<R>({\n    int from = 0,\n    int? at,\n  }) {}\n}",
+        ]:
+            with self.subTest(code):
+                self.assertEqual([at for at, _ in web_code.mixed_up(code)], [2])
+
+    def test_leaves_what_cannot_be_mixed_up(self):
+        for code in [
+            "class Api {\n  void get({int? limit, int? fields}) {}\n}",
+            "extension on Page {\n  void open({Map<String, List<int>>? a, void Function({int b, int a})? b, int? c}) => f(d: 1, c: () { g({2, 1}); });\n  A get e => A(b: 1, a: {'b': 1});\n}",
+            "extension type A(int b) {\n  A.made({int? b, int? a}) : this(f(c: {1: 2}));\n  factory A.found({int? b, int? a}) => A(1);\n  static int kept({int? b, int? a}) => 1;\n  void one({int? b}) {}\n  void none() {\n    void inner({int? b, int? a}) {}\n  }\n}",
+        ]:
+            with self.subTest(code):
+                self.assertEqual(web_code.mixed_up(code), [])
+
+
 class Imports(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

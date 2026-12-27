@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -183,13 +184,12 @@ String _operation(String id, String method, String path, Json operation, Json sc
       '\${Uri.encodeComponent(\'\$${value == parameter.name ? value : '{$value}'}\')}',
     );
   }
-  final arguments = [
+  // The compiler for WebAssembly mixes them up in any other order than that of the alphabet, see tool/web_code.py.
+  final arguments = SplayTreeMap.of({
     for (final parameter in parameters)
-      parameter.isPath
-          ? 'required ${parameter.type.name} ${parameter.name},'
-          : '${parameter.type.name}? ${parameter.name},',
-    if (body != null) 'required ${body.name} body,',
-  ].join();
+      parameter.name: parameter.isPath ? 'required ${parameter.type.name}' : '${parameter.type.name}?',
+    if (body != null) 'body': 'required ${body.name}',
+  }).entries.map((argument) => '${argument.value} ${argument.key},').join();
   final query = [
     for (final parameter in parameters.where((parameter) => !parameter.isPath))
       "'${parameter.key}': ${parameter.type.write(parameter.name) == parameter.name ? parameter.name : '${parameter.name} == null ? null : ${parameter.type.write(parameter.name)}'},",
