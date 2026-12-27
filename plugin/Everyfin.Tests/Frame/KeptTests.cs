@@ -74,6 +74,31 @@ public sealed class KeptTests : IAsyncLifetime
         Assert.Equal([_server.At("data/everyfin/a.json")], Directory.EnumerateFiles(_server.At("data"), "*", SearchOption.AllDirectories));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void What_lies_in_the_way_of_a_file_is_not_written_into(bool isLink)
+    {
+        var other = _server.At("cache/other");
+        File.WriteAllText(other, "not ours");
+        File.SetUnixFileMode(other, OnlyTheServer | UnixFileMode.OtherRead);
+        if (isLink)
+        {
+            File.CreateSymbolicLink($"{SettingsFile}.new", other);
+        }
+        else
+        {
+            File.Move(other, $"{SettingsFile}.new");
+        }
+
+        NewKept().SetSettings("a", new Thing("new"));
+
+        Assert.Equal(new("new"), NewKept().GetSettings<Thing>("a"));
+        Assert.Null(new FileInfo(SettingsFile).LinkTarget);
+        Assert.Equal(OnlyTheServer, File.GetUnixFileMode(SettingsFile));
+        Assert.Equal(isLink ? "not ours" : null, File.Exists(other) ? File.ReadAllText(other) : null);
+    }
+
     [Fact]
     public void Settings_that_cannot_be_saved_do_not_count()
     {

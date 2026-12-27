@@ -167,12 +167,14 @@ public sealed class Kept(IApplicationPaths paths)
 
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var beside = GetBeside(file);
-        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
         {
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         }
 
+        // What lies there would keep its own rights, and a link leads elsewhere.
+        File.Delete(beside);
         try
         {
             using (var stream = new FileStream(beside, options))
