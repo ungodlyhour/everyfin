@@ -1071,10 +1071,12 @@ class Playback {
 
   bool get _isPictureWanted => !_isSoundAlone && state.value.source?.videoStream != null;
 
-  /// Where to tell the player to begin for [place]. Sent there only once it is open, it would load twice. One that only
-  /// gets there with the list of the pieces has as much time for that as the server takes.
-  Future<Duration> _findBeginning(Duration place) =>
-      _findStart(place, limit: _isListCut ? wholeListLimit : pieceListLimit);
+  /// Where to tell the player to begin for [place], unless that is known to be [from]. Sent there only once it is open, it
+  /// would load twice. One that only gets there with the list of the pieces has as much time for that as the server takes,
+  /// and needs the list all the same.
+  Future<Duration> _findBeginning(Duration place, {Duration? from}) async => from == null || _isListCut
+      ? _findStart(from ?? place, limit: _isListCut ? wholeListLimit : pieceListLimit)
+      : from;
 
   /// Whether the player gets a list that begins where the video goes on, because it would first load the beginning of any
   /// other.
@@ -2180,7 +2182,7 @@ class Playback {
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
       final place = position.value;
-      final start = place == wanted && from != null ? from : await _findBeginning(place);
+      final start = await _findBeginning(place, from: place == wanted ? from : null);
       if (isStale()) {
         return;
       }
@@ -2238,7 +2240,7 @@ class Playback {
       }
 
       final isStillWanted = position.value == wanted;
-      final beginning = _begin(session, isStale, told: told, from: isStillWanted ? from : null);
+      final beginning = _begin(session, isStale, told: told, from: isStillWanted && from != null ? _openedAt : null);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
       final hasBegun = await (isPatient ? beginning.then((_) => true) : _isInTime(beginning, session));

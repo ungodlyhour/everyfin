@@ -1594,6 +1594,39 @@ void main() {
         expect(ctx.notices, isEmpty);
       });
 
+      test('begin at the piece of a jump back that got stuck, and not at the beginning', () async {
+        final relay = beginInPieces();
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.advance(_minute ~/ 2);
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(const Duration(seconds: 76)));
+        await ctx.settle();
+
+        await ctx.advance(convertedSeekLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(await firstOf(relay), 'x25.ts');
+        expect(ctx.player.current.log, ['prepare', 'play']);
+        expect(ctx.sut.position.value, const Duration(seconds: 75));
+      });
+
+      test('begin there as well when the server says only by then where the pieces are', () async {
+        final relay = beginInPieces()..isDown = true;
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.advance(_minute ~/ 2);
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(const Duration(seconds: 76)));
+        await ctx.settle();
+
+        relay.isDown = false;
+        await ctx.advance(convertedSeekLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(await firstOf(relay), 'x25.ts');
+        expect(ctx.player.current.log, ['prepare', 'play']);
+        expect(ctx.sut.position.value, const Duration(seconds: 75));
+      });
+
       test('begin where someone jumped to while the server still said where the pieces are', () async {
         final relay = beginInPieces();
         final hold = relay.holdReads = Completer();
