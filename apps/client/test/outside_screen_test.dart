@@ -11,6 +11,7 @@ import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -800,7 +801,23 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('a title of which only the name is known has a page as well', (tester) async {
+  testWidgets('a long name goes around who is watching on a phone that lies', (tester) async {
+    final name = List.filled(60, 'Sea').join(' ');
+    final ctx = await openOutside(
+      tester,
+      OutsideServer(),
+      phone: const Size(844, 390),
+      answers: {
+        'GET /api/v1/movie/11': {'id': 11, 'title': name},
+      },
+    );
+
+    final corner = tester.getRect(find.byKey(const ValueKey('corner')).last);
+    expect(tester.getRect(find.text(name)).overlaps(corner), isFalse);
+    await ctx.finish();
+  });
+
+  testWidgets('a title of which only the name is known has a page as well, with a way out', (tester) async {
     final ctx = await openOutside(
       tester,
       OutsideServer(),

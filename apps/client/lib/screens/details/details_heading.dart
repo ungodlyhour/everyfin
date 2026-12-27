@@ -197,7 +197,13 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 6,
                       children: [
-                        UnderSky(child: MarkableLine(child: _title())),
+                        UnderSky(
+                          child: Padding(
+                            // Beside who is watching, where that has no line of its own above this.
+                            padding: EdgeInsetsDirectional.only(end: room.hasColumn ? Sizes.corner : 0),
+                            child: MarkableLine(child: _title()),
+                          ),
+                        ),
                         for (final line in about) MarkableLine(child: line),
                       ],
                     ),
