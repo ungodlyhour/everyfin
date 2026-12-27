@@ -132,6 +132,9 @@ class Home {
   /// Changes when there may be other libraries, or in another order.
   final viewsRevision = Observable(0);
 
+  /// Whether every row has had its first answer. Whatever can wait is in nobody's way from then on.
+  final isUp = Observable(false);
+
   /// What each row holds, from the top.
   late final List<Observable<String>> slots = [
     for (final (index, section) in HomeSection.defaults.indexed)
@@ -245,7 +248,9 @@ class Home {
     _isSuggesting = false;
     if (isChanged) {
       _arrange();
+      await shelves.ensure();
     }
+    isUp.value = true;
   }
 
   void _onChange() {

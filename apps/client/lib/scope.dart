@@ -447,6 +447,16 @@ class Session {
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 
+  /// What our plugin on the server does for this person.
+  late final plugin = ServerPlugin(
+    client: client,
+    events: events,
+    store: _services.platform.store,
+    accountId: account.id,
+    isKnown: _isKnown,
+    logger: _services.logger,
+  );
+
   late final languages = Languages(client);
 
   late final connection = Connection(
@@ -487,7 +497,7 @@ class Session {
     liveTv: liveTv,
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
     keptRows: keptRows,
-  );
+  )..isUp.listen((_) => plugin.start());
 
   /// What stood there last time. From the server itself, because only that knows what they may see.
   late final keptRows = KeptRows(

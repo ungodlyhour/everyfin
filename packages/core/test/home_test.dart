@@ -112,6 +112,24 @@ void main() {
     expect(server.to('/LiveTv/Recordings').single.uri.queryParameters['isInProgress'], 'true');
   });
 
+  for (final (how, last) in [('answered', newPage(const [])), ('failed', const RequestRejected(500, ''))]) {
+    test('is up once the last of its rows has $how', () async {
+      final held = Completer<Object?>();
+      final (:sut, server: _, library: _, profile: _, preferences: _) = newContext(
+        sections: const {'homesection0': 'resume', 'homesection1': 'nextup'},
+        answers: {'GET /Shows/NextUp': held},
+      );
+      await sut.show(const [films]);
+      await pumpEventQueue();
+      expect(sut.isUp.value, isFalse);
+
+      last is Exception ? held.completeError(last) : held.complete(last);
+      await pumpEventQueue();
+
+      expect(sut.isUp.value, isTrue);
+    });
+  }
+
   test('has the recording of a film that was recorded before, which the server leaves out', () async {
     final context = newContext(
       sections: const {'homesection0': 'activerecordings'},
@@ -419,6 +437,20 @@ void main() {
       expect(row.name, 'Glass Forest');
       expect(row.items.value!.map((item) => item.id), ['a', 'b', 'c']);
       expect(context.server.to('/Shows/NextUp'), hasLength(1));
+    });
+
+    test('is up only once they have their titles, too', () async {
+      final titles = Completer<Object?>();
+      final context = newContext(sections: sections, answers: {...answers, 'GET /Items': titles});
+      context.preferences.hasSuggestions.value = true;
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+      expect(context.sut.isUp.value, isFalse);
+
+      titles.complete(newPage(const []));
+      await pumpEventQueue();
+
+      expect(context.sut.isUp.value, isTrue);
     });
 
     test('has none until someone wants them, and none when they no longer do', () async {
