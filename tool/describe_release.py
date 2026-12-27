@@ -12,7 +12,7 @@ import hashlib, json, pathlib, re, sys
 NEWS = pathlib.Path(__file__).resolve().parent.parent / "docs" / "news.md"
 CAR = (
     "`everyfin-car.apk` is only for films on the screen of a parked car with Android Auto: you install it by hand, Google does not "
-    "support it, and everybody else takes `everyfin.apk`. "
+    "support it, it has not worked in a real car yet, and everybody else takes `everyfin.apk`. "
     "[How that goes](https://github.com/zackpollard/everyfin/blob/main/docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone)"
 )
 LONGEST = 280  # More than that is no longer read on a TV, and the app cuts it off.

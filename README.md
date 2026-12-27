@@ -59,7 +59,7 @@ The app says when a new version is there. Press Install, and it fetches and inst
 
 On a phone with Android, music, audiobooks and the sound of films, series and channels also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
 
-Films on the screen of a parked car are for people who like to try things. They take a file of their own, [`everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk), which is in every release after 0.2.0 and goes over the usual one. Google does not support this, and nobody has tried it in a real car yet. [How that goes](docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone). Everybody else takes `everyfin.apk`.
+Films on the screen of a parked car are for people who like to try things. They take a file of their own, [`everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk), which is in every release after 0.2.0 and goes over the usual one. Google does not support this, and it has not shown up in the one real car where somebody tried it. [How that goes](docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone). Everybody else takes `everyfin.apk`.
 
 ## Trying it on a Mac
 
