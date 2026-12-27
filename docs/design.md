@@ -1685,6 +1685,46 @@ Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and fiv
 
 So waiting costs nothing that can be told from chance. A disk of 150 MB a second needs 80 seconds for the same film. On 10.11 the long ones are an ffmpeg that has only begun and not opened its files yet. A film that goes out costs 1.3 to 1.6 s of a processor for each GB with the plugin and 1.1 to 1.3 without. For one of 80 Mbit/s that is 0.3 % of a processor more.
 
+#### Downloads beforehand
+
+A smaller film for a phone is made by the server while the phone loads it, and nothing of that is left when the line breaks off. The plugin has it made in quiet hours instead ([Downloads](../plugin/Everyfin/Downloads/README.md)).
+
+- **Jellyfin says what comes of a film, and how.** Its own `EncodingHelper` works out the size and the bits, and writes the line for ffmpeg with the graphics, the tone mapping and all else that is set there. So a film made at night is the one that somebody gets who has it converted at once. An order holds numbers and names from a list, and nothing in it is a part of a command.
+- **The picture is made in pieces of a minute.** Whoever presses play has ffmpeg killed at once, and a minute is lost at most. A piece counts when ffmpeg has listed it and the file is there to its end, box by box.
+- **ffmpeg ends with 0 when a disk is full**, and says nothing (tried with 7.1 and 8.1): it leaves pieces that are cut off or empty. Nor does its end tell of a disk that gives only part of a film, only its log does. So the pieces are looked at, the log is read, and what came of it has to be as long as the film. Otherwise all of it is made anew, twice at most.
+- **Pieces of several tries fit together** because each says by itself when it is shown (`frag_discont`), and has no picture that belongs to the one before (`cgop`). A try that goes on reads from ten seconds earlier and leaves out what is there already, because a recording is only opened somewhere near. What is left out ends half a picture before the piece, as many a time is rounded. Without all of that one to four pictures were missing at each such place, and in a recording as many as lie between two key frames.
+- **The sound follows at the end, in one go**, while everything is put into one file. AAC that was put together would click where it was broken off.
+- **What was begun goes on only with the same line, file and ffmpeg.** Somebody who sets other graphics in between would get a film of two halves that do not fit.
+- **What is whole moves into a new folder whenever a film goes on.** An ffmpeg that has survived a crash of the server writes on into its own, also when that gets another name.
+- **Orders belong to a person and a device**, films to nobody. So two people can share one without hearing of each other, and a phone can say that it has it while the tablet has not.
+- **There has to be room for twice the film**, because the pieces and the whole file are there together at the end.
+
+Tried on Jellyfin 12.4 with five films of 200 seconds, in which the picture flashes whenever there is a beep: 23.976 and 59.94 pictures a second, pictures of uneven length, sound that begins before the picture, and a recording with half pictures. All of them were made without graphics, four with Quick Sync and two with VA-API, in two or three of the codecs. A film that was broken off twice had as many pictures at the same times as one that was made in one go, and picture and sound were as far apart as in the original, or half a picture more.
+
+An hour of 1080p (H.264, 4 Mbit/s) in 3 Mbit/s, on Jellyfin 12.4 and a PC that had other work as well (Core Ultra 9 285HX, 24 processors):
+
+| | H.264 | HEVC | AV1 |
+| --- | --- | --- | --- |
+| Quick Sync, 1080p | 77 s | 77 s | 89 s |
+| Quick Sync, 720p | 90 s | 78 s | 79 s |
+| Without graphics, 1080p | 3.8 min | 19 min | 1.5 min |
+| Without graphics, 720p | 1.3 min | 11.4 min | 1.4 min |
+
+With Quick Sync that costs 43 to 60 s of a processor, and without graphics 13 to 42 minutes of one: H.264 18, HEVC 42 and AV1 19 for 1080p. On four of them, H.264 took 3.6 minutes in both sizes. With Quick Sync, 12.5 minutes of 4K in HDR became 1080p without HDR in 1.7 minutes, and their sound stayed in 5.1.
+
+ffmpeg had ended 60 to 175 ms after somebody pressed play (eight times).
+
+While no order waits the plugin costs nothing that can be told from chance. In five minutes with nothing to do, twice each:
+
+| | Jellyfin 12.4 | 10.11.11 |
+| --- | --- | --- |
+| Without the plugin | 0.86 and 0.86 s of a processor | 0.75 and 0.86 s |
+| Turned off | 0.83 and 0.93 s | 0.77 and 0.77 s |
+| Turned on | 0.98 and 1.00 s | 0.79 and 0.85 s |
+| With an order that waits for its hours | 0.89 and 0.92 s | 0.79 and 0.77 s |
+
+Not tried: graphics of NVIDIA, AMD, Apple and Rockchip, which come from the same lines of Jellyfin's, a server on Windows or macOS, a slow disk, and a real phone.
+
 #### Limits of time
 
 An administrator sets how long somebody may watch in a day, and the server sees to it, so that it holds in every app ([Limits](../plugin/Everyfin/Limits/README.md)).

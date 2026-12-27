@@ -2713,6 +2713,19 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, where ten people watch at once on one address, as a file, in pieces and live TV, with apps that obey and apps that do not. Then once with real ones: set two minutes for somebody, and have them watch a film on a TV, live TV on a phone and something in Jellyfin's own page. Watch the same channel yourself meanwhile: yours goes on.
 
+### SRV-8: smaller films ready for the journey
+
+- With the plugin, the server makes a smaller film before a phone or a tablet loads it. Then that is a file like any other: it comes as fast as the line is, and goes on where it was after a break. Without the plugin the server makes it while the phone waits.
+- An app says what the film is to become: the version, the codec, how large the picture is, the bits a second and the sound, with a quality of one's own as well. What comes of that is what Jellyfin makes of it at once. An app never says how it is made.
+- It is off until an administrator says how many GB there are for it, and in which hours the server may work. No app orders anything so far, and the page says so.
+- It needs the rights that a smaller download needs today: to download, to have files repackaged, to have video converted, and that for sound when the sound changes. Whoever has a limit of time has no downloads (SRV-7). The server looks at them, and at the film, when it is ordered, when it is made and when it is loaded. Whoever may not see a title hears that there is none.
+- Two people share a film only when they want the same version with the same sound in the same quality, and neither hears of the other. Otherwise they take turns, with a film each.
+- The server works only while nobody watches, nothing is scanned or recorded, and there is room. Whoever presses play has it for themselves within three seconds. What it had done by then it does not do again, also after it was killed: a minute of the film is lost at most.
+- Nothing half done is ever handed out: not after a crash, not when a disk was full or gave only part of a film, and not when the film was replaced in the middle. At the places where it was broken off no picture is missing or there twice, and the sound does not click.
+- It never takes more room than it was given, and leaves 5 GB free. A film goes when every device that ordered it has it, when nobody has fetched it for 14 days, and when the original is deleted or replaced. When it is turned off, all of them go.
+
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which orders, makes and loads films in real servers, kills them in the middle, begins to watch, takes each right away at each of the three moments, fills a disk, and deletes and replaces a film whose order waits. Then once with a real library: order a film of two hours for the night with the graphics set in Jellyfin, watch something in between, and play the film to its end in the morning: picture and sound are together at the beginning and at the end.
+
 ### SRV-9: picking for several people
 
 - People who sit in front of one device can have the server find a film or a series for them. Each of them comes in with their own sign-in, and nobody can bring in somebody else.
