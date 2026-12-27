@@ -115,6 +115,7 @@ class PlaybackCapabilities {
     this.surroundCodec,
     this.passedOn = const {},
     this.codecsIn = const {},
+    this.soundsIn = const {},
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.isGapless = false,
@@ -141,6 +142,9 @@ class PlaybackCapabilities {
 
   /// Kinds of file that only play with some of the codecs.
   final Map<String, List<String>> codecsIn;
+
+  /// Kinds of file, also among [containers], in which only some of the sounds play.
+  final Map<String, List<String>> soundsIn;
   final List<VideoSupport> video;
 
   /// What the device decodes by itself.
@@ -248,6 +252,7 @@ class PlaybackCapabilities {
       : PlaybackCapabilities(
           containers: containers,
           codecsIn: codecsIn,
+          soundsIn: soundsIn,
           video: video,
           audioCodecs: audioCodecs,
           segmentFormat: SegmentFormat.fmp4,

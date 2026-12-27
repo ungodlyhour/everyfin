@@ -67,6 +67,63 @@ void main() {
     },
   );
 
+  test('a file is only played with a sound that the player finds in that kind of file', () {
+    const sut = PlaybackCapabilities(
+      containers: ['mp4', 'mkv'],
+      codecsIn: {
+        'webm': ['vp9'],
+      },
+      soundsIn: {
+        'mkv': ['aac'],
+        'webm': ['opus'],
+      },
+      video: [
+        VideoSupport(codec: 'h264'),
+        VideoSupport(codec: 'vp9'),
+      ],
+      audioCodecs: ['aac', 'flac', 'opus'],
+      segmentFormat: SegmentFormat.fmp4,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+    );
+    MediaSourceInfo newFile(String container, {required String sound}) => MediaSourceInfo.of(
+      container: container,
+      mediaStreams: [
+        MediaStream.of(type: MediaStreamType.video, codec: 'vp9'),
+        _sound(codec: sound),
+      ],
+    );
+
+    final profile = mapDeviceProfile(sut, maxBitrate: 8000000);
+
+    expect(
+      [
+        for (final DirectPlayProfile(:type, :container, :videoCodec, :audioCodec) in profile.directPlayProfiles)
+          if (type == DlnaProfileType.video) (container, videoCodec, audioCodec),
+      ],
+      [('mp4', 'h264,vp9', 'aac,flac,opus'), ('mkv', 'h264,vp9', 'aac'), ('webm', 'vp9', 'opus')],
+    );
+    expect(canPlayFile(newFile('mp4', sound: 'flac'), sut), isTrue);
+    expect(canPlayFile(newFile('mkv', sound: 'flac'), sut), isFalse);
+    expect(canPlayFile(newFile('mkv', sound: 'aac'), sut), isTrue);
+    expect(canPlayFile(newFile('webm', sound: 'aac'), sut), isFalse);
+  });
+
+  test('a player for no kind of file at all is not taken for one that plays them all', () {
+    const sut = PlaybackCapabilities(
+      containers: [],
+      video: [],
+      audioCodecs: [],
+      segmentFormat: SegmentFormat.fmp4,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+    );
+
+    final profile = mapDeviceProfile(sut, maxBitrate: 8000000);
+
+    expect(profile.directPlayProfiles.where((profile) => profile.type == DlnaProfileType.video), isEmpty);
+  });
+
   for (final (name, choices, isPlayed, limit) in [
     ('a limit for converted sound leaves the rest alone', const ConversionChoices(maxAudioChannels: 2), true, '6'),
     (

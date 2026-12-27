@@ -197,9 +197,13 @@ bool canPlayFile(
             (capabilities.containers.contains(container) ||
                 (capabilities.codecsIn[container]?.contains(video.codec?.toLowerCase()) ?? false));
   final sound = file.audioStreams;
-  return containers.any(isKnown) &&
+  bool isHeard(String container, MediaStream track) =>
+      (capabilities.soundsIn[container]?.contains(track.codec?.toLowerCase()) ?? true) &&
+      canPlaySound(track, capabilities, choices: choices);
+  return containers.any(
+        (container) => isKnown(container) && (sound.isEmpty || sound.any((track) => isHeard(container, track))),
+      ) &&
       canPlayPicture(file, capabilities, choices: choices) &&
-      (sound.isEmpty || sound.any((track) => canPlaySound(track, capabilities, choices: choices))) &&
       file.mediaStreams.length <= (capabilities.maxStreams ?? file.mediaStreams.length);
 }
 
@@ -229,6 +233,9 @@ DeviceProfile mapDeviceProfile(
   final maxForAll = choices.isWidthForAll ? maxWidth : null;
   final isTall = (video?.height ?? 0) > (video?.width ?? 0);
   final drawnIn = areSubtitlesDrawnIn ? DrawnInSubtitles.all : choices.drawnIn;
+  final soundsIn = capabilities.soundsIn;
+  final anySound = [...capabilities.containers.where((container) => !soundsIn.containsKey(container))];
+  final codecs = capabilities.video.map((video) => video.codec).join(',');
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
   final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > stereoChannels;
   final soundToConvertTo = _findSoundToConvertTo(capabilities, choices, isSurround: isSurround);
@@ -242,18 +249,27 @@ DeviceProfile mapDeviceProfile(
     maxStreamingBitrate: maxBitrate,
     maxStaticBitrate: maxBitrate,
     directPlayProfiles: [
-      DirectPlayProfile.of(
-        type: DlnaProfileType.video,
-        container: capabilities.containers.join(','),
-        videoCodec: capabilities.video.map((video) => video.codec).join(','),
-        audioCodec: capabilities.soundCodecs.join(','),
-      ),
+      // An empty list would be all kinds of file to a server.
+      if (anySound.isNotEmpty)
+        DirectPlayProfile.of(
+          type: DlnaProfileType.video,
+          container: anySound.join(','),
+          videoCodec: codecs,
+          audioCodec: capabilities.soundCodecs.join(','),
+        ),
+      for (final container in capabilities.containers.where(soundsIn.containsKey))
+        DirectPlayProfile.of(
+          type: DlnaProfileType.video,
+          container: container,
+          videoCodec: codecs,
+          audioCodec: soundsIn[container]!.join(','),
+        ),
       for (final MapEntry(key: container, value: codecs) in capabilities.codecsIn.entries)
         DirectPlayProfile.of(
           type: DlnaProfileType.video,
           container: container,
           videoCodec: codecs.join(','),
-          audioCodec: capabilities.soundCodecs.join(','),
+          audioCodec: (soundsIn[container] ?? capabilities.soundCodecs).join(','),
         ),
       DirectPlayProfile.of(
         type: DlnaProfileType.audio,
