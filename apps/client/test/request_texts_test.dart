@@ -93,7 +93,7 @@ void main() {
         standingAt(Standing.failed),
         "Approved, but it couldn't be passed on. Whoever runs your server can try again.",
       ),
-      ('approved', standingAt(Standing.approved), 'Approved. It comes as soon as it can be found.'),
+      ('approved', standingAt(Standing.approved), 'Approved. Whoever runs your server takes care of it.'),
       (
         'approved, and not out yet',
         standingAt(Standing.approved, item: later),
@@ -182,7 +182,7 @@ void main() {
           asked([1], by: 2),
           asked([2], status: RequestStatus.approved),
         ],
-        'Season 2 is approved. It comes as soon as it can be found. '
+        'Season 2 is approved. Whoever runs your server takes care of it. '
             'Someone else has already requested Season 1. Waiting for approval.',
       ),
       (
@@ -203,7 +203,7 @@ void main() {
         [
           asked([1, 2], by: 2, status: RequestStatus.approved),
         ],
-        'Seasons 1–2 are approved. They come as soon as they can be found.',
+        'Seasons 1–2 are approved. Whoever runs your server takes care of them.',
       ),
       (
         'that were not passed on',
@@ -219,7 +219,7 @@ void main() {
         me,
         {1: approved},
         <TitleRequest>[],
-        'Season 1 is approved. It comes as soon as it can be found.',
+        'Season 1 is approved. Whoever runs your server takes care of it.',
       ),
     ]) {
       test('for seasons $name', () {
@@ -281,7 +281,7 @@ void main() {
         describe(wasLoading: true),
         "The download has ended. If all went well, it'll be in your library in a few minutes.",
       );
-      expect(describe(wasLoading: false), 'Approved. It comes as soon as it can be found.');
+      expect(describe(wasLoading: false), 'Approved. Whoever runs your server takes care of it.');
     });
 
     for (final (name, allowance, item, canAsk, sentence) in [

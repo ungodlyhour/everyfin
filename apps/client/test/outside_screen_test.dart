@@ -106,7 +106,7 @@ void main() {
           settings: has4k,
           film: newMedia(3, requests: [newRequestAnswer(2)]),
         ),
-        'Approved. It comes as soon as it can be found.',
+        'Approved. Whoever runs your server takes care of it.',
         ['Request in 4K'],
       ),
       (
@@ -124,7 +124,7 @@ void main() {
       (
         'approved',
         OutsideServer(film: newMedia(3, requests: [newRequestAnswer(2)])),
-        'Approved. It comes as soon as it can be found.',
+        'Approved. Whoever runs your server takes care of it.',
         null,
       ),
       (
@@ -510,7 +510,7 @@ void main() {
     await ctx.press([select]);
 
     expect(ctx.askedSeerr, contains('POST /request/7/retry'));
-    expect(find.text('Approved. It comes as soon as it can be found.'), findsOneWidget);
+    expect(find.text('Approved. Whoever runs your server takes care of it.'), findsOneWidget);
     await ctx.finish();
   });
 

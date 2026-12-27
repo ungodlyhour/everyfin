@@ -963,6 +963,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-6: how it stands, in plain words
 
 - Cards everywhere use the same words: Requested, On its way, Partly there, Arrived, Declined, Not passed on. "On its way" is only said of something that is being downloaded, not of what was approved. The list of requests has more room: there it is "Waiting for approval" or "Approved" instead of "Requested", and a download has its percentage.
+- An approved title says that whoever runs the server takes care of it, because the client itself neither looks for titles nor fetches them.
 - A small sign on the card says the same. What a request changed shows on every card of that title, also on pages further back.
 - In a row of requests both are about what was requested, and not about the rest of that title: a film that is there and requested in 4K still waits.
 - How it stands with a request for seasons is about those seasons. A series can be complete, and its specials or a season that was requested since still wait.

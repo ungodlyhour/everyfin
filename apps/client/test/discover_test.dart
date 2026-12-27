@@ -536,7 +536,7 @@ void main() {
 
       await ctx.press([select]);
       expect(ctx.askedSeerr, contains('POST /request/99/approve'));
-      expect(find.text('Approved. It comes as soon as it can be found.'), findsOneWidget);
+      expect(find.text('Approved. Whoever runs your server takes care of it.'), findsOneWidget);
       expect(ctx.isHighlighted('More about this'), isTrue);
 
       await ctx.back();
