@@ -449,6 +449,25 @@ void main() {
       expect(kindsOf(sut), [ShelfKind.trending, ShelfKind.popularFilms]);
     });
 
+    test('shows an approval the title page heard about without loading the list again', () async {
+      final (:server, :sut, :requests, connection: _) = newDiscover({
+        _own: newEntries([newRequest(4)]),
+        'GET /api/v1/movie/9': newTitle(9, status: 2, requests: [newRequest(4)]),
+      });
+      await sut.load();
+      final row = rowOf(sut, ShelfKind.ownRequests);
+      await row.ensure();
+      await pumpEventQueue();
+      final card = row.items.value!.single;
+      expect(sut.ownFor(card)!.standing, Standing.waiting);
+
+      server.answers['GET /api/v1/movie/9'] = newTitle(9, status: 3, requests: [newRequest(4, status: 2)]);
+      await requests.getTitle(card);
+
+      expect(sut.ownFor(card)!.standing, Standing.approved);
+      expect(server.asked.where((call) => call == 'GET /user/2/requests'), hasLength(1));
+    });
+
     test('tells when only the standing of a request changed, which is not in its card', () async {
       final (:server, :sut, requests: _, connection: _) = newDiscover({
         _own: newEntries([newRequest(4)]),

@@ -33,7 +33,7 @@ void main() {
     final cases = [
       ('something free', null, null, '2019'),
       ('something that waits', newMedia(2), AppIcons.schedule, 'Requested · 2019'),
-      ('something approved', newMedia(3), AppIcons.schedule, 'Requested · 2019'),
+      ('something approved', newMedia(3), AppIcons.schedule, 'Approved · 2019'),
       ('a download', newMedia(3, downloads: [halfThere]), AppIcons.onItsWay, 'On its way · 2019'),
       ('something partly there', newMedia(4), AppIcons.partlyThere, 'Partly there · 2019'),
       ('something there', newMedia(5), AppIcons.play, '2019'),

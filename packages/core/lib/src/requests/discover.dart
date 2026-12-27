@@ -217,8 +217,19 @@ class Discover {
   /// What stands behind a card of the row that waits.
   RequestEntry? waitingFor(BaseItemDto item) => _waiting?.entries[item.id];
 
-  /// What stands behind a card of what they asked for.
-  RequestEntry? ownFor(BaseItemDto item) => _own?.entries[item.id];
+  /// The title page may have heard of an approval since the list came.
+  RequestEntry? ownFor(BaseItemDto item) {
+    final entry = _own?.entries[item.id];
+    if (entry != null && entry.standing == Standing.waiting) {
+      final report = _requests.reportOf(item);
+      for (final request in report.requests) {
+        if (request.id == entry.request.id && request.status == RequestStatus.approved) {
+          return (request: request, report: report);
+        }
+      }
+    }
+    return entry;
+  }
 }
 
 /// A row of titles that were asked for. One of which there are several requests is one card, about the first. It is

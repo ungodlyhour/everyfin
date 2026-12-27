@@ -307,7 +307,8 @@ String nameSeason(BaseItemDto season) {
 
 /// What a card says about it. Null where there is nothing to say.
 String? describeProgress(Standing standing) => switch (standing) {
-  Standing.waiting || Standing.approved => t('requested'),
+  Standing.waiting => t('requested'),
+  Standing.approved => t('requests_approved'),
   Standing.loading => t('on_its_way'),
   Standing.partlyThere => t('partly_there'),
   _ => null,

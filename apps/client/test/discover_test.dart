@@ -162,7 +162,7 @@ void main() {
       expect(find.text('Ann 3 · 2 seasons'), findsOneWidget);
       expect(find.text('Arrived · 2010'), findsOneWidget);
       expect(find.text('Declined · 2010'), findsOneWidget);
-      expect(find.text('Requested · In 4K'), findsOneWidget);
+      expect(find.text('Approved · In 4K'), findsOneWidget);
       await ctx.shoot('discover');
 
       await ctx.press([down, down]);
@@ -444,6 +444,32 @@ void main() {
   });
 
   group('deciding', () {
+    testWidgets('the card in Trending follows an approval without reloading the row', (tester) async {
+      final wish = Wish(1);
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer([wish, Wish(2)]),
+        answers: {
+          'GET /api/v1/discover/trending': {
+            'results': [
+              {...wish.title, 'mediaType': 'movie'},
+            ],
+          },
+        },
+      );
+      expect(find.text('Requested · 2010'), findsOneWidget);
+
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /api/v1/movie/1'] = held;
+      await ctx.press([select, select]);
+      held.complete(wish.title);
+      await ctx.settle();
+
+      expect(find.text('Approved · 2010'), findsOneWidget);
+      expect(ctx.askedSeerr.where((path) => path == 'GET /discover/trending'), hasLength(1));
+      await ctx.finish();
+    });
+
     testWidgets('takes two presses, says who would like what, and goes on to the next', (tester) async {
       final server = DiscoverServer([
         Wish(1),

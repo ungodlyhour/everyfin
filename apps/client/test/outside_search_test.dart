@@ -233,7 +233,7 @@ void main() {
     await ctx.settle();
 
     expect(find.text('Action'), findsOneWidget);
-    expect(find.text('Requested · 2026'), findsOneWidget);
+    expect(find.text('Approved · 2026'), findsOneWidget);
     await ctx.finish();
   });
 
