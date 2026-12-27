@@ -95,6 +95,7 @@ class NowPlaying {
     this.awaitsSound = false,
     this.queue = const [],
     this.isElsewhere = false,
+    this.endsThere = false,
     this.loudness,
   });
 
@@ -143,6 +144,9 @@ class NowPlaying {
   /// Whether another device plays it, see [MediaControls.showsOthers]. There is no sound here to look after then.
   final bool isElsewhere;
 
+  /// Whether [ControlButton.letGo] ends it on that device.
+  final bool endsThere;
+
   /// Of the other device, which the keys for loudness of this one are for then. Null where it cannot be changed from here.
   final OtherLoudness? loudness;
 
@@ -151,7 +155,7 @@ class NowPlaying {
 
   Object get _facts => (
     (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
-    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue, isElsewhere, loudness),
+    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue, isElsewhere, endsThere, loudness),
   );
 }
 
@@ -176,6 +180,9 @@ enum ControlButton {
 
   /// Repeats the queue, then the song, then nothing.
   repeat,
+
+  /// Lets go of the other device that plays it, see [NowPlaying.isElsewhere].
+  letGo,
 }
 
 class ControlPress extends ControlRequest {

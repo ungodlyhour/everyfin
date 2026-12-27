@@ -13,8 +13,9 @@ private const val REPEAT = "repeat"
 private const val EARLIER = "earlier"
 private const val LATER = "later"
 private const val FASTER = "faster"
+private const val LET_GO = "letGo"
 
-val OUR_BUTTONS = listOf(FAVORITE, SHUFFLE, REPEAT, EARLIER, LATER, FASTER)
+val OUR_BUTTONS = listOf(FAVORITE, SHUFFLE, REPEAT, EARLIER, LATER, FASTER, LET_GO)
 
 /**
  * What there is beside what every player has, the most useful first: a phone has room for two of them, and a car for more. In a book
@@ -28,16 +29,24 @@ fun findButtons(playing: Playing) = playing.spoken?.let {
         newButton(FASTER, it.speed, findSpeedSign(playing.speed)),
     )
 } ?: listOfNotNull(
+    playing.letGo?.let { newButton(LET_GO, it) { setCustomIconResId(R.drawable.sign_close) } },
     playing.shuffle?.let { newButton(SHUFFLE, it.label, if (it.isOn) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF) },
     playing.favorite?.let { newButton(FAVORITE, it.label, if (it.isOn) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED) },
     playing.repeat?.let { newButton(REPEAT, it.label, findRepeatSign(it.mode)) },
 )
 
 @OptIn(UnstableApi::class)
-private fun newButton(name: String, label: String, sign: Int, slot: Int = CommandButton.SLOT_OVERFLOW) = CommandButton.Builder(sign)
+private fun newButton(
+    name: String,
+    label: String,
+    sign: Int = CommandButton.ICON_UNDEFINED,
+    slot: Int = CommandButton.SLOT_OVERFLOW,
+    more: CommandButton.Builder.() -> Unit = {},
+) = CommandButton.Builder(sign)
     .setSessionCommand(SessionCommand(name, Bundle.EMPTY))
     .setDisplayName(label)
     .setSlots(slot)
+    .apply(more)
     .build()
 
 /** The signs have one digit behind the dot. */

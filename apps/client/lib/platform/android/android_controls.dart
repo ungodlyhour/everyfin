@@ -61,6 +61,7 @@ class AndroidControls implements MediaControls {
   Map<String, Object?> _describeRest(NowPlaying playing, {required NowPlaying? before}) => {
     'awaitsSound': playing.awaitsSound,
     'isElsewhere': playing.isElsewhere,
+    if (playing.isElsewhere) 'letGo': t(playing.endsThere ? 'cast_stop' : 'disconnect'),
     if (playing.loudness case (:final level, :final isMuted)) 'loudness': {'level': level, 'isMuted': isMuted},
     if (playing.repeat case final RepeatMode mode) 'repeat': {'mode': mode.value, 'label': _nameRepeat(mode)},
     if (!playing.title.isVideo && playing.speeds.length > 1)

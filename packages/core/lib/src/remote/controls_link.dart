@@ -216,6 +216,7 @@ class ControlsLink {
       isShuffled: remote.isShuffled,
       repeat: remote.repeat,
       isElsewhere: true,
+      endsThere: _devices.endsThere,
       loudness: remote.loudness,
     );
   }
@@ -323,19 +324,23 @@ class ControlsLink {
       ControlPress(button: ControlButton.favorite) => shown.isFavorite != null,
       ControlPress(button: ControlButton.shuffle) => shown.isShuffled != null,
       ControlPress(button: ControlButton.repeat) => shown.repeat != null,
+      ControlPress(button: ControlButton.letGo) => shown.isElsewhere,
       ControlPress() => true,
       ControlSkip() || ControlSeek() => shown.canSeek,
       ControlSpeed() => shown.speeds.length > 1,
       ControlEntry(:final id) => shown.queue.any((title) => title.id == id),
       ControlVolume() || ControlVolumeStep() || ControlMute() => !shown.isElsewhere || shown.loudness != null,
     };
-    if (isOffered && shown.isElsewhere) {
-      unawaited(_other?.answer(request) ?? _callOff(request));
-    } else if (isOffered) {
-      unawaited(
-        _entrance.press(request is ControlSpeed ? ControlSpeed(_findNearest(request.speed, shown.speeds)) : request),
-      );
+    if (!isOffered) {
+      return;
     }
+
+    unawaited(switch (request) {
+      ControlPress(button: ControlButton.letGo) => _devices.letGo(),
+      _ when shown.isElsewhere => _other?.answer(request) ?? _callOff(request),
+      ControlSpeed(:final speed) => _entrance.press(ControlSpeed(_findNearest(speed, shown.speeds))),
+      _ => _entrance.press(request),
+    });
   }
 
   /// What is only on its way there cannot do more than stay away.

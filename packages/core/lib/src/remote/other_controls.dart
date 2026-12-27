@@ -46,7 +46,7 @@ extension OtherControls on RemotePlayer {
       ControlButton.previous => hasPrevious ? previous() : null,
       ControlButton.shuffle => setOrder(isShuffled! ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle),
       ControlButton.repeat => setRepeat(repeat!.after),
-      ControlButton.favorite => null,
+      ControlButton.favorite || ControlButton.letGo => null,
     },
     ControlSkip(:final by) => canSeek ? seekBy(by) : null,
     ControlSeek(:final to) => canSeek ? seekTo(to) : null,

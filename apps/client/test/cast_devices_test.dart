@@ -970,6 +970,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('its X ends the film, and the notice goes', (tester) async {
+      final ctx = await playShown(tester);
+      hideApp(tester);
+      await ctx.leave();
+      expect(controlsOf(ctx).shown!.endsThere, isTrue);
+
+      controlsOf(ctx).press(const ControlPress(ControlButton.letGo));
+      await ctx.settle(connected);
+
+      expect(controlsOf(ctx).shown, isNull);
+      expect(ctx.session.devices.current.value, isNull);
+      expect(ctx.device.page, isNull);
+      await ctx.finish();
+    });
+
     testWidgets('it goes once the film is over, and the line with it', (tester) async {
       final ctx = await playShown(tester);
       hideApp(tester);

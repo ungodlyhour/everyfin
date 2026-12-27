@@ -25,6 +25,7 @@ NowPlaying _newPlaying({
   List<QueuedTitle> queue = const [],
   bool awaitsSound = false,
   bool isElsewhere = false,
+  bool endsThere = false,
   OtherLoudness? loudness,
 }) => NowPlaying(
   title: title,
@@ -42,6 +43,7 @@ NowPlaying _newPlaying({
   queue: queue,
   awaitsSound: awaitsSound,
   isElsewhere: isElsewhere,
+  endsThere: endsThere,
   loudness: loudness,
 );
 
@@ -149,6 +151,19 @@ void main() {
     expect(loud['isElsewhere'], isTrue);
     expect(loud['loudness'], {'level': 40, 'isMuted': true});
     expect((silent['isElsewhere'], silent['loudness']), (true, null));
+  });
+
+  test('says what letting go of another device does there', () async {
+    await loadStrings();
+
+    await sut.show(_newPlaying(isElsewhere: true, endsThere: true));
+    expect(last()['letGo'], 'Stop casting');
+
+    await sut.show(_newPlaying(isElsewhere: true));
+    expect(last()['letGo'], 'Disconnect');
+
+    await sut.show(_newPlaying());
+    expect(last(), isNot(contains('letGo')));
   });
 
   test('hands the queue over again only when it is another one', () async {

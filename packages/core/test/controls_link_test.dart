@@ -918,6 +918,17 @@ void main() {
       expect(ctx.controls.shown, isNull);
     });
 
+    test('is let go of, and plays on there', () async {
+      final ctx = await choose();
+      await tell(ctx, _newDen(item: _film));
+      expect(ctx.shown.endsThere, isFalse);
+
+      await ctx.press(const ControlPress(ControlButton.letGo));
+
+      expect((ctx.devices.current.value, ctx.controls.shown), (null, null));
+      expect(toldTo(ctx), isEmpty);
+    });
+
     test('is not asked for what it does not know', () async {
       final ctx = await choose(commands: const []);
       await tell(ctx, _newDen(item: _song, commands: const [], play: {'CanSeek': false}));

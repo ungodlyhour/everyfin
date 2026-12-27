@@ -1380,7 +1380,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### CST-11: letting go
 
-- "Stop casting" ends what this person has cast and lets go of the device. It does the same wherever it stands: at the foot of the list, on the remote and as the X of the strip.
+- "Stop casting" ends what this person has cast and lets go of the device. It does the same wherever it stands: at the foot of the list, on the remote, as the X of the strip and as the X of Android's notice (PHN-36).
 - An app on a TV, and what somebody else has cast, plays on. There it is called "Disconnect".
 - Whoever chooses the device in their hand in the list plays here again, and what they had cast plays on there.
 - With one in use, the foot of the list also has how loud it is.
@@ -2220,6 +2220,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-36: another device from the lock screen, on Android
 
 - What plays on a device that was chosen (DEV-2), a Chromecast or a TV with this app, is on the lock screen and among the notices like music (PHN-30): its title and picture, the name of the device, its line, pause, and the titles before and after. It stays there while the phone is in a pocket, also when the app was swiped away, and says what is on when an episode follows by itself.
+- An X there lets go of the device (CST-11). TalkBack reads what that does: "Stop casting" ends what this person has cast, and "Disconnect" leaves the rest as it is.
 - The keys at the side of the phone make that device louder and quieter, whatever is on the screen, and with the screen off. Android shows a slider of its own for it.
 - A phone that is put away while a Chromecast is still on its way shows at once what is to play there. It goes there all the same, and pause calls it off. When the device does not answer, the notice goes.
 - An episode may take its time to begin, because the server converts it first. The one before it is shown until then, for three quarters of a minute at most.

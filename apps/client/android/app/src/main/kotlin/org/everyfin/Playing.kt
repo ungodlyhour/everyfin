@@ -55,6 +55,8 @@ data class Playing(
     val queue: List<Queued>,
     /** Whether another device plays it, so that nothing is heard here. */
     val isElsewhere: Boolean,
+    /** What letting go of that device does there. Null where it plays on this phone. */
+    val letGo: String?,
     /** Of that device, which the keys of the phone are for then. Null where it cannot be changed from here. */
     val loudness: Loudness?,
 ) {
@@ -122,6 +124,7 @@ data class Playing(
                 },
                 queue = (said["queue"] as List<*>?)?.map { readQueued(it as Map<*, *>) } ?: before?.queue.orEmpty(),
                 isElsewhere = said["isElsewhere"] == true,
+                letGo = said["letGo"] as String?,
                 loudness = (said["loudness"] as Map<*, *>?)?.let {
                     Loudness(level = (it["level"] as Number).toInt(), isMuted = it["isMuted"] == true)
                 },

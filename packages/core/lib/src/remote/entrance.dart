@@ -94,6 +94,7 @@ class Entrance {
           ControlButton.favorite => _music.toggleFavorite(),
           ControlButton.shuffle => _toggleShuffle(),
           ControlButton.repeat => _changeRepeat(),
+          ControlButton.letGo => null,
         };
       case ControlSkip(:final by):
         await _player.seekBy(by);

@@ -45,6 +45,12 @@ class PlayingTest {
     }
 
     @Test
+    fun `knows how to let go of another device`() {
+        assertEquals("Stop casting", read("isElsewhere" to true, "letGo" to "Stop casting").letGo)
+        assertNull(read().letGo)
+    }
+
+    @Test
     fun `knows how much is repeated, and the buttons of a book`() {
         assertEquals(Repeat("RepeatAll", "Repeat everything"), read("repeat" to mapOf("mode" to "RepeatAll", "label" to "Repeat everything")).repeat)
         val spoken = mapOf("back" to "Skip back", "forward" to "Skip forward", "speed" to "Speed 1.25×")
