@@ -167,6 +167,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
         context,
         title: name == null ? t('sign_in_title', {'server': widget.server.name}) : t('password', {'name': name}),
         detail: _message ?? '',
+        username: name,
         lines: [
           if (name == null)
             FormLine(label: t('username'), initial: _typedName, autofillHints: const [AutofillHints.username]),

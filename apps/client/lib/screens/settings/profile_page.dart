@@ -141,6 +141,7 @@ Future<void> _changePasswordOnOnePage(BuildContext context) async {
   final typed = await fillIn(
     context,
     title: t('password_change'),
+    username: SessionScope.of(context).account.userName,
     lines: [
       FormLine(
         label: t('password_current'),

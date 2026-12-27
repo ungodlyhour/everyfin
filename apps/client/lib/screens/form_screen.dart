@@ -6,6 +6,7 @@ import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
 import '../components/desk_text.dart';
+import '../components/known_name.dart';
 import '../components/markable.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
@@ -101,17 +102,18 @@ class FormProblem {
 
 /// Asks for all [lines] on one page, which takes a real keyboard. Returns them in the same order, or null when left
 /// with Back. The page only goes once [check] finds nothing wrong with them. In a hand it says what its button is for,
-/// which is [done].
+/// which is [done]. A password manager keeps what is typed under [username], where the page does not ask for that.
 Future<List<String>?> fillIn(
   BuildContext context, {
   required String title,
   String detail = '',
   String? done,
+  String? username,
   required List<FormLine> lines,
   Future<FormProblem?> Function(List<String> texts)? check,
 }) => Navigator.of(context).push(
   screenRoute(
-    _FormScreen(title: title, detail: detail, done: done ?? t('done'), lines: lines, check: check),
+    _FormScreen(title: title, detail: detail, done: done ?? t('done'), username: username, lines: lines, check: check),
     hasPerson: false,
   ),
 );
@@ -121,6 +123,7 @@ class _FormScreen extends StatefulWidget {
     required this.title,
     required this.detail,
     required this.done,
+    required this.username,
     required this.lines,
     required this.check,
   });
@@ -130,6 +133,7 @@ class _FormScreen extends StatefulWidget {
   /// A word of help under the title. Empty for none.
   final String detail;
   final String done;
+  final String? username;
   final List<FormLine> lines;
   final Future<FormProblem?> Function(List<String> texts)? check;
 
@@ -190,6 +194,13 @@ class _FormScreenState extends State<_FormScreen> {
   @override
   Widget build(BuildContext context) => StepPage.suits(context) ? _buildStep() : _buildAtDesk();
 
+  Widget _buildGroup({required Widget child}) => AutofillGroup(
+    child: switch (widget.username) {
+      final String name => KnownName(name, child: child),
+      null => child,
+    },
+  );
+
   Widget _buildStep() => StepPage(
     title: widget.title,
     belowTitle: widget.detail.isEmpty
@@ -200,7 +211,7 @@ class _FormScreenState extends State<_FormScreen> {
     hasFields: true,
     // They are beside each other there, and each needs some room.
     width: Room.of(context).isLow && widget.lines.length > 2 ? _width : StepPage.usualWidth,
-    child: AutofillGroup(
+    child: _buildGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 20,
@@ -230,7 +241,7 @@ class _FormScreenState extends State<_FormScreen> {
       child: WholeColumn(
         child: SizedBox(
           width: _width,
-          child: AutofillGroup(
+          child: _buildGroup(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
