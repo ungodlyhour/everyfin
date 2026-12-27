@@ -111,7 +111,7 @@ class App:
             return answer.status, json.loads(said) if said and "json" in kind else said
 
     def listen(self):
-        line = socket.create_connection((self.host, 8096))
+        self.line = line = socket.create_connection((self.host, 8096))
         key = base64.b64encode(os.urandom(16)).decode()
         line.sendall(f"GET {self.jellyfin.base}/socket?deviceId={self.device} HTTP/1.1\r\nHost: {self.host}\r\nAuthorization: {self.identity}\r\nUpgrade: websocket\r\n"
                      f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
@@ -136,6 +136,10 @@ class App:
 
     def hear(self, said):
         now, content = time.time(), said.get("Data")
+        if said["MessageType"] == "ForceKeepAlive":
+            # Whoever does not answer for a minute hears nothing more.
+            answer = json.dumps({"MessageType": "KeepAlive"}).encode()
+            self.line.sendall(bytes([129, 128 | len(answer), 0, 0, 0, 0]) + answer)
         if said["MessageType"] == "Playstate":
             self.orders.append((now, content["Command"]))
             if self.obeys and content["Command"] == "Stop":
