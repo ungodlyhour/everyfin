@@ -33,6 +33,13 @@ jobs:
       - run: tool/setup.sh ${{ matrix.system }}
       - run: tool/build_${{ matrix.system }}.sh
       # With Apple's own tools, as tool/check.sh only has pretended ones.
+      - name: Sign it for a download, with a certificate that is thrown away
+        if: matrix.system == 'macos'
+        run: |
+          tool/toolchain/try_apple_keys.py "$RUNNER_TEMP/keys" macos
+          for signed in apps/client/build/macos/{Everyfin.app,everyfin-*.dmg}; do
+            TRY_SIGNING=yes APPLE_KEYS="$RUNNER_TEMP/keys" tool/toolchain/sign_apple.sh "$signed" macos
+          done
       - name: Sign it for the shop, with a certificate that is thrown away
         if: matrix.system != 'macos'
         env:

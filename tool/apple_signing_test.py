@@ -22,9 +22,14 @@ if words[0] == "create-keychain":
 elif words[0] == "delete-keychain":
     pathlib.Path(words[-1]).unlink()
 elif words[0] == "-dvv":
-    print("Authority=Apple Distribution: Nobody", file=sys.stderr)
-sys.exit((here / "fails").exists() and (here / "fails").read_text() in words)
+    print("Authority=Nobody", file=sys.stderr)
+elif "--entitlements" in words:
+    (here / "rights.plist").write_bytes(pathlib.Path(words[words.index("--entitlements") + 1]).read_bytes())
+if (here / "fails").exists() and (here / "fails").read_text() in words:
+    print((here / "says").read_text() if (here / "says").exists() else "", file=sys.stderr)
+    sys.exit(1)
 '''
+CLOCK_AWAY = "Everyfin.app: The timestamp service is not available."
 
 
 class Signing(unittest.TestCase):
@@ -33,7 +38,7 @@ class Signing(unittest.TestCase):
         self.tools, self.rest, self.keys, self.app = (self.folder / name for name in ("tools", "rest", "keys", "Everyfin.app"))
         for folder in (self.tools, self.rest, self.keys):
             folder.mkdir()
-        for tool in ("security", "codesign"):
+        for tool in ("security", "codesign", "sleep"):
             (self.tools / tool).write_text(PRETENDED)
             (self.tools / tool).chmod(0o755)
         for part in ("App", "Flutter"):
@@ -93,6 +98,25 @@ class Signing(unittest.TestCase):
         self.assertEqual(len(homes), 1)
         self.assertNotIn(str(self.folder), homes)
 
+    def test_waits_for_the_clock_of_apple_but_not_for_ever(self):
+        (self.tools / "fails").write_text("--timestamp")
+        (self.tools / "says").write_text(CLOCK_AWAY)
+
+        code, said = self.sign()
+
+        self.assertEqual((code, len(self.read_asked("sleep"))), (75, 9))
+        self.assertIn(CLOCK_AWAY, said)
+        self.assertEqual(list(self.rest.iterdir()), [])
+
+    def test_does_not_wait_for_what_is_wrong(self):
+        (self.tools / "fails").write_text("--timestamp")
+        (self.tools / "says").write_text("resource fork, Finder information, or similar detritus not allowed")
+
+        code, said = self.sign()
+
+        self.assertEqual((code, self.read_asked("sleep")), (1, []))
+        self.assertIn("detritus", said)
+
     def test_takes_no_profile_that_the_shop_would_not(self):
         yesterday = datetime.datetime.now() - datetime.timedelta(days=1)
         for changes, reason in (
@@ -137,6 +161,95 @@ class Signing(unittest.TestCase):
 
         self.assertEqual((code, self.read_asked("codesign")), (1, []))
         self.assertIn('of another kind than "Apple Distribution"', said)
+
+
+class SigningForMac(Signing):
+    """Of what is above, everything that does not need a profile."""
+
+    test_signs_from_the_inside_out = test_takes_no_profile_that_the_shop_would_not = test_says_what_is_missing_or_wrong = None
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.app)
+        libraries, program = self.app / "Contents/Frameworks", self.app / "Contents/MacOS/Everyfin"
+        for part in ("App", "FlutterMacOS"):
+            (libraries / f"{part}.framework").mkdir(parents=True)
+        program.parent.mkdir()
+        for file in (program, libraries / "libavcodec.dylib", libraries / "libmpv.dylib", libraries / "App.framework/App"):
+            file.write_bytes(bytes.fromhex("cffaedfe0c000001"))
+        (self.app / "Contents/Info.plist").write_text("no program")
+        keys.write_certificate(self.keys, kind=keys.DOWNLOAD)
+
+    def sign(self, system="macos", **names):
+        return super().sign(system, **names)
+
+    def read_rights(self):
+        return plistlib.loads((self.tools / "rights.plist").read_bytes())
+
+    def test_signs_every_library_and_then_the_app(self):
+        code, said = self.sign()
+
+        self.assertEqual(code, 0, said)
+        signed = [words for _, words in self.read_asked("codesign") if "--sign" in words]
+        self.assertEqual([pathlib.Path(words[-1]).name for words in signed],
+                         ["libavcodec.dylib", "libmpv.dylib", "App.framework", "FlutterMacOS.framework", "Everyfin.app"])
+        self.assertTrue(all("--timestamp" in words and words[words.index("--options") + 1] == "runtime" for words in signed))
+        self.assertEqual(["--entitlements" in words for words in signed], [False] * 4 + [True])
+        self.assertEqual(self.read_rights(), {"com.apple.security.device.audio-input": True})
+        # That of the kind, and not only one of Apple.
+        self.assertTrue(any("certificate leaf[field.1.2.840.113635.100.6.1.13]" in word for _, words in self.read_asked("codesign") for word in words))
+
+    def test_a_try_may_load_what_no_team_has_signed(self):
+        self.sign(TRY_SIGNING="yes")
+
+        self.assertEqual(self.read_rights(), {"com.apple.security.cs.disable-library-validation": True, "com.apple.security.device.audio-input": True})
+
+    def test_overlooks_no_program(self):
+        """macOS would end the app when it needs one that somebody else has signed."""
+        overlooked = self.app / "Contents/Resources/helper"
+        overlooked.parent.mkdir()
+        overlooked.write_bytes(bytes.fromhex("cafebabe00000002"))
+        (self.tools / "fails").write_text(str(overlooked))
+
+        code, said = self.sign()
+
+        self.assertEqual(code, 1)
+        self.assertIn("Resources/helper has another signature", said)
+
+    def test_signs_the_image_as_a_file(self):
+        image = self.folder / "everyfin-1.0.0.dmg"
+        image.write_bytes(b"image")
+        self.app = image
+
+        code, said = self.sign()
+
+        self.assertEqual(code, 0, said)
+        [signed] = [words for _, words in self.read_asked("codesign") if "--sign" in words]
+        self.assertEqual(signed[-3:], ["--identifier", "org.everyfin.image", str(image)])
+        self.assertIn("--timestamp", signed)
+        self.assertNotIn("--options", signed)
+
+    def test_takes_no_certificate_that_is_over(self):
+        keys.write_certificate(self.keys, kind=keys.DOWNLOAD, days=1)
+
+        code, said = self.sign()
+
+        self.assertEqual((code, self.read_asked("codesign")), (1, []))
+        self.assertIn("The certificate is over", said)
+
+    def test_takes_no_certificate_of_another_kind(self):
+        keys.write_certificate(self.keys)
+
+        code, said = self.sign()
+
+        self.assertEqual((code, self.read_asked("codesign")), (1, []))
+        self.assertIn(f'of another kind than "{keys.DOWNLOAD}"', said)
+
+    def test_asks_apple_nothing_for_a_try(self):
+        code, said = self.sign(TRY_SIGNING="yes")
+
+        self.assertEqual(code, 0, said)
+        self.assertFalse(any("--timestamp" in words or "anchor apple" in word for _, words in self.read_asked("codesign") for word in words))
 
 
 class Page(unittest.TestCase):

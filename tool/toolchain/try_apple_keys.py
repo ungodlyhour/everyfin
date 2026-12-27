@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""try_apple_keys.py <folder>   Makes a folder for APPLE_KEYS with a certificate and two profiles that look like those of Apple. They
-are good for trying tool/toolchain/sign_apple.sh with TRY_SIGNING=yes and for nothing else: Apple and its devices know none of them."""
+"""try_apple_keys.py <folder> [macos]   Makes a folder for APPLE_KEYS with a certificate and two profiles that look like those of Apple,
+or for a Mac with the kind of certificate that needs no profile. They are good for trying tool/toolchain/sign_apple.sh with
+TRY_SIGNING=yes and for nothing else: Apple and its devices know none of them."""
 import datetime, pathlib, plistlib, subprocess, sys
 
 TEAM = "TRY4567890"
 NAME = "org.everyfin"
 PASSWORD = "only for trying"
+SHOP, DOWNLOAD = "Apple Distribution", "Developer ID Application"
 PLATFORMS = {"ios": ["iOS", "xrOS", "visionOS"], "tvos": ["tvOS"]}
 
 
@@ -13,10 +15,10 @@ def openssl(*words, given=None):
     return subprocess.run(["openssl", *map(str, words)], input=given, check=True, capture_output=True).stdout
 
 
-def write_certificate(folder, kind="Apple Distribution"):
+def write_certificate(folder, kind=SHOP, days=2):
     key, certificate = folder / "key.pem", folder / "certificate.pem"
     (folder / "request.cnf").write_text("[req]\ndistinguished_name=who\n[who]\n[ways]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n")
-    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", 2, "-config", folder / "request.cnf", "-extensions", "ways",
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", days, "-config", folder / "request.cnf", "-extensions", "ways",
             "-subj", f"/UID={TEAM}/CN={kind}: Nobody ({TEAM})/OU={TEAM}/O=Nobody/C=GB", "-keyout", key, "-out", certificate)
     (folder / "password").write_text(f"{PASSWORD}\n")
     openssl("pkcs12", "-export", "-inkey", key, "-in", certificate, "-passout", f"pass:{PASSWORD}", "-out", folder / "distribution.p12")
@@ -44,6 +46,9 @@ def write_profile(folder, system, rights={}, **changes):
 if __name__ == "__main__":
     folder = pathlib.Path(sys.argv[1])
     folder.mkdir(mode=0o700)
-    write_certificate(folder)
-    for system in PLATFORMS:
-        write_profile(folder, system)
+    if sys.argv[2:] == ["macos"]:
+        write_certificate(folder, DOWNLOAD)
+    else:
+        write_certificate(folder)
+        for system in PLATFORMS:
+            write_profile(folder, system)
