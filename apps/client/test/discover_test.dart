@@ -211,6 +211,12 @@ void main() {
       );
       await ctx.settle();
 
+      expect(find.text('Arrived · 2010'), findsOneWidget);
+      expect(find.text('Not shared with you'), findsOneWidget);
+      expect(find.byIcon(AppIcons.lock), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says of a request for the version in 4K whether that is shared with them', (tester) async {
       final ctx = await openDiscover(
         tester,
@@ -221,12 +227,6 @@ void main() {
       expect(find.text('Not shared with you'), findsOneWidget);
       expect(find.byIcon(AppIcons.lock), findsOneWidget);
       expect(find.byIcon(AppIcons.play), findsNothing);
-      await ctx.finish();
-    });
-
-      expect(find.text('Arrived · 2010'), findsOneWidget);
-      expect(find.text('Not shared with you'), findsOneWidget);
-      expect(find.byIcon(AppIcons.lock), findsOneWidget);
       await ctx.finish();
     });
 
@@ -335,7 +335,7 @@ void main() {
     testWidgets('says that there is nothing, and still lets the remote out', (tester) async {
       final ctx = await openDiscover(tester, DiscoverServer(const [], rows: const []));
       final message = tester.widget<Text>(find.text('Nothing here yet. Search for a film or series to request it.'));
-      expect(message.style?.color, Palette.text, reason: 'It shows that the remote is there');
+      expect(message.style?.color, Palette.textMuted, reason: 'The remote is on the button below it');
       await ctx.shoot('discover-empty');
 
       await ctx.press([up, left, select]);
@@ -343,6 +343,39 @@ void main() {
       expect(find.text('100 items'), findsNothing);
       expect(find.byType(DiscoverView), findsNothing);
       await ctx.finish();
+    });
+
+    group('without any row leads to what was requested before', () {
+      DiscoverServer newServer() =>
+          DiscoverServer([Wish(1, askerId: 1, status: 5)..askedLongAgo()], permissions: 32, rows: const []);
+
+      testWidgets('on a TV', (tester) async {
+        final ctx = await openDiscover(tester, newServer());
+        expect(find.textContaining('Nothing here yet.'), findsOneWidget);
+        await ctx.shoot('discover-only-lists');
+
+        await ctx.press([select]);
+
+        expect(find.byType(RequestListScreen), findsOneWidget);
+        expect(find.text('Wish 1'), findsOneWidget);
+        await ctx.finish();
+      });
+
+      testWidgets('on a phone', (tester) async {
+        final ctx = await startWith(tester, newServer(), phone: const Size(390, 844));
+        await ctx.openPlace('Libraries');
+        ctx.services.hands!.useFinger();
+        await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
+        await ctx.settle();
+        expect(find.textContaining('Nothing here yet.'), findsOneWidget);
+        await ctx.shoot('discover-only-lists-phone');
+
+        await ctx.fingers.tap(tester.getCenter(find.text('Show all')));
+        await ctx.settle();
+
+        expect(find.byType(RequestListScreen), findsOneWidget);
+        await ctx.finish();
+      });
     });
 
     testWidgets('says that the service is away, and comes by itself once it is back', (tester) async {

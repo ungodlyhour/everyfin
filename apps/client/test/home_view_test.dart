@@ -8,6 +8,7 @@ import 'package:client/components/places_bar.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/constants.dart';
+import 'package:client/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,7 +129,8 @@ void main() {
   testWidgets('says so when there is nothing, and still lets the remote out', (tester) async {
     final ctx = TestContext(tester, {_settings: newSections(const [])});
     await ctx.start();
-    expect(find.text('Nothing here yet'), findsOneWidget);
+    final message = tester.widget<Text>(find.text('Nothing here yet'));
+    expect(message.style?.color, Palette.text, reason: 'It shows that the remote is there');
 
     await ctx.press([up, right, select]);
 

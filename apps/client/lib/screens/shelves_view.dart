@@ -9,6 +9,7 @@ import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/item_card.dart';
 import '../components/load_view.dart';
+import '../components/markable.dart';
 import '../components/message_panel.dart';
 import '../components/observe.dart';
 import '../components/pull_to_load.dart';
@@ -24,6 +25,7 @@ import '../i18n.dart';
 import '../input/front_screen.dart';
 import '../input/remote.dart';
 import '../scope.dart';
+import '../theme.dart';
 import 'item_menu.dart';
 import 'live_tv/live_tv_lists.dart';
 import 'live_tv/live_tv_texts.dart';
@@ -77,7 +79,7 @@ class ShelvesView extends StatefulWidget {
   /// Loads that again, for whoever pulls the page down.
   final Future<void> Function()? renewAbove;
 
-  /// What stands below the rows, once there are some.
+  /// What stands below the rows once they are known, also when there are none.
   final List<Section> below;
 
   /// What is told of up there, so that its row begins with the second.
@@ -188,6 +190,9 @@ class _ShelvesViewState extends State<ShelvesView> {
   Widget _build(BuildContext context, List<Shelf>? visible) {
     final rows = [..._shown(visible ?? const [])];
     _noteChange(rows);
+    final hasBelow =
+        widget.below.isNotEmpty && visible != null && (visible.isNotEmpty || widget.shelves.failure == null);
+    final isEmpty = hasBelow && visible.isEmpty;
     return Stack(
       children: [
         Positioned.fill(
@@ -201,12 +206,13 @@ class _ShelvesViewState extends State<ShelvesView> {
               sections: [
                 ...widget.above,
                 for (final shelf in rows) _section(shelf),
-                if (visible?.isNotEmpty ?? false) ...widget.below,
+                if (isEmpty) _emptySection(),
+                if (hasBelow) ...widget.below,
               ],
             ),
           ),
         ),
-        if (widget.above.isEmpty && (visible == null || visible.isEmpty))
+        if (widget.above.isEmpty && !hasBelow && (visible == null || visible.isEmpty))
           Positioned.fill(
             child: visible == null
                 ? const Center(child: Spinner())
@@ -216,10 +222,24 @@ class _ShelvesViewState extends State<ShelvesView> {
     );
   }
 
+  /// The same message where something else has the remote.
+  Section _emptySection() => Section.flowing(
+    id: 'empty',
+    canFocus: false,
+    builder: (_, {required isAutofocused}) => Padding(
+      padding: Room.marginsOf(context) + const EdgeInsetsDirectional.only(bottom: 24),
+      child: Markable(
+        child: Text(_emptyMessage, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
+      ),
+    ),
+  );
+
+  String get _emptyMessage => widget.emptyMessage ?? t('library_empty');
+
   Widget _message(BuildContext context, bool hasFocus, Widget? _) {
     final failure = widget.shelves.failure;
     return failure == null
-        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'), isFocused: hasFocus)
+        ? MessagePanel(message: _emptyMessage, isFocused: hasFocus)
         : ListFailure(failure, isFocused: hasFocus);
   }
 
