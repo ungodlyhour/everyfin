@@ -946,6 +946,8 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **Keys.** Flutter listens to the whole window before anybody else, and takes a key from the browser as soon as the app has a use for it. So `start.js` listens before Flutter does, and keeps from it what belongs to the browser. The rest of the browser's keys pass, because the app has no use for them.
 
+**A mouse that leaves the page** is somewhere in the middle of it for the browser, namely where it was seen last. Flutter takes that for a mouse at rest. So the page says itself that it has gone (`watchMouseLeave`), as every computer does.
+
 **Pictures and questions.** Pictures come by way of the browser, which keeps them as the server says. Chromium drops every line when a network comes or goes on the PC, and rows of the first page were missing after that. So a question that only reads is asked once more, after 300 ms.
 
 **Files in parts**, such as books, need to know how long the file is. A page from another address is not told by Jellyfin's answers to that: `Content-Range` is there, and the browser hides it. It does not hide the length of a whole answer. So the file is asked for once without a part, and that ends as soon as its length is there (`BrowserFileReader`).

@@ -47,6 +47,32 @@ for (const file of WEB_SERVERS.split(':')) {
       });
     }
 
+    test('puts out what the mouse pointed at once that has left the page', async () => {
+      const { page, see, signIn } = await open();
+      await signIn();
+      await see('Films');
+      const [x, y, width] = await page.run(`(() => {
+        const { x, y, width, height } = ${find('Films')}.getBoundingClientRect();
+        return [x + width / 2, y + height / 2, width];
+      })()`);
+      const point = async () => {
+        for (const step of [0, 1]) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + step, y });
+      };
+      /** One dot of its ground, beside the name. */
+      const look = async () => {
+        await sleep(500);
+        const clip = { x: x - width / 2 + 8, y, width: 1, height: 1, scale: 1 };
+        return (await page.send('Page.captureScreenshot', { format: 'png', clip })).data;
+      };
+      await point();
+      const lit = await look();
+      // Many a browser says that it left from there.
+      await page.run(`document.documentElement.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', clientX: ${x}, clientY: ${y} }))`);
+      assert.notEqual(await look(), lit);
+      await point();
+      assert.equal(await look(), lit);
+    });
+
     test('says so when it cannot start', async () => {
       const { page, wait } = await open({ missing: /^main\./ });
       await wait('A word about it', () => page.run(`document.querySelector('#start.failed button')?.textContent === 'Try again'`));

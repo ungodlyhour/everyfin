@@ -27,6 +27,7 @@ class WebPlatform implements ClientPlatform {
   static const licences = {'Noto': 'noto'};
 
   static Future<WebPlatform> load(Logger logger) async {
+    watchMouseLeave();
     final store = BrowserStore(logger, name: nameOfStore(Uri.base));
     final (page, abilities) = await (
       ServerPage.open(store, connector: ServerConnector(WebTransport(), logger)),

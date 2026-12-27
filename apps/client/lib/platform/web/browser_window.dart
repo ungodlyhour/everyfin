@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:web/web.dart' as web;
 
 import '../../i18n.dart';
@@ -37,6 +38,32 @@ Observable<AtHand> watchHands() {
   final hands = Observable(look());
   web.window.matchMedia(finePointer).hear('change', () => hands.value = look());
   return hands;
+}
+
+/// Tells Flutter that the mouse has left the page. A browser says where it was last, which can be anywhere on it, and Flutter
+/// takes that for a mouse that rests there.
+void watchMouseLeave() {
+  PointerHoverEvent? last;
+  GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+    if (event is PointerHoverEvent && event.kind == PointerDeviceKind.mouse) {
+      last = event;
+    }
+  });
+  void onLeave(web.PointerEvent event) {
+    // A drag goes on out there.
+    if (last case PointerHoverEvent(
+      :final device,
+      :final kind,
+      :final viewId,
+      :final position,
+    ) when event.pointerType == 'mouse' && event.buttons == 0) {
+      GestureBinding.instance.handlePointerEvent(
+        PointerRemovedEvent(device: device, kind: kind, viewId: viewId, position: position),
+      );
+    }
+  }
+
+  web.document.documentElement!.addEventListener('pointerleave', onLeave.toJS);
 }
 
 /// Takes away what the page shows until the app has something to show.
