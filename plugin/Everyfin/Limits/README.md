@@ -64,5 +64,5 @@ Whose a film is that goes out without a sign-in is found out by `Viewers` in [Fr
 | `Allowance` | The rules for one person: what is left, what may finish, and what they are told. It knows nothing of Jellyfin and is given the time |
 | `LastMinutes` | When they have watched lately, so that no moment costs twice, and what is given back when a player was switched off |
 | `Days` | When a day begins |
-| `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched |
+| `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched for certain |
 | `Children` | Who can have a limit |

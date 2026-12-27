@@ -331,6 +331,16 @@ public sealed class AllowanceTests
         Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left);
     }
 
+    [Fact]
+    public void A_television_that_was_switched_off_before_a_restart_costs_nothing_more()
+    {
+        Play("tv");
+        Pass(10 * Minute);
+        Pass(3 * Minute, isSilent: true);
+
+        Assert.Equal((47 * Minute, 50 * Minute), (_sut.Left, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left));
+    }
+
     private static Loaded ForLater(TimeSpan length) => new(length, new());
 
     /// <summary>In minutes: what is for later, and from when to when the rest was watched.</summary>

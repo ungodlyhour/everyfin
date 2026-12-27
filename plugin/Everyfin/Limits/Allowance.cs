@@ -39,13 +39,14 @@ internal sealed class Allowance(LimitsNote note)
 
     public TimeSpan Limit { get; set; }
 
+    /// <summary>What is known for certain. After a restart nobody could say any more that a player was switched off before it.</summary>
     public LimitsNote Note
     {
         get
         {
             lock (_turn)
             {
-                return new(_day, _used.TotalSeconds);
+                return new(_day, (_used - _last.Unconfirmed).TotalSeconds);
             }
         }
     }
