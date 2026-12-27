@@ -1,0 +1,10 @@
+{
+  "asked": "POST /everyfin/api/picks/1/4c1d0f7a5be2489f93a6d8e07b1c25f4/play",
+  "with": {
+    "title": "97a05e4d2c1b4f3a8d6e7f8091a2b3c4"
+  },
+  "status": 200,
+  "says": {
+    "state": "not_for_you"
+  }
+}

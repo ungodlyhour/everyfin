@@ -1,0 +1,33 @@
+{
+  "asked": "GET /everyfin/api/picks/1/4c1d0f7a5be2489f93a6d8e07b1c25f4/titles?kind=film&minutes=120",
+  "status": 200,
+  "says": {
+    "state": "ready",
+    "titles": [
+      {
+        "id": "97a05e4d2c1b4f3a8d6e7f8091a2b3c4",
+        "start": "97a05e4d2c1b4f3a8d6e7f8091a2b3c4",
+        "versions": [
+          "97a05e4d2c1b4f3a8d6e7f8091a2b3c4",
+          "b41c7d2e5f604a1b9c8d7e6f50413223"
+        ],
+        "why": {
+          "genre": "Crime",
+          "rating": 8.1
+        }
+      },
+      {
+        "id": "0d9e8f7a6b5c4d3e8f1a2b3c4d5e6f70",
+        "start": "0d9e8f7a6b5c4d3e8f1a2b3c4d5e6f70",
+        "versions": [
+          "0d9e8f7a6b5c4d3e8f1a2b3c4d5e6f70"
+        ],
+        "why": {
+          "genre": null,
+          "rating": null
+        }
+      }
+    ],
+    "next": null
+  }
+}

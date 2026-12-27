@@ -1,0 +1,7 @@
+{
+  "asked": "GET /everyfin/api/picks/1/00000000000000000000000000000000/titles?kind=film",
+  "status": 200,
+  "says": {
+    "state": "gone"
+  }
+}

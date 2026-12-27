@@ -1599,6 +1599,33 @@ Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and fiv
 
 So waiting costs nothing that can be told from chance. A disk of 150 MB a second needs 80 seconds for the same film. On 10.11 the long ones are an ffmpeg that has only begun and not opened its files yet. A film that goes out costs 1.3 to 1.6 s of a processor for each GB with the plugin and 1.1 to 1.3 without. For one of 80 Mbit/s that is 0.3 % of a processor more.
 
+#### Picking for several people
+
+People who sit together get a film or a series that suits all of them ([Pick for us](../plugin/Everyfin/Picks/README.md)). No single account can ask Jellyfin for that, because it answers for one person at a time.
+
+- **Everybody comes in with their own sign-in**, and Jellyfin says each time who that is. So nobody can look up what somebody else may see or has seen, and nothing decides that but the people themselves.
+- **What all of them have in common is worked out from lists of IDs**, one for each person with what they may see and have not seen, and not from 300 titles by chance that one of them may see. That costs about the same (110 to 170 ms for one person and 30,000 films on 10.11, and 125 to 175), and "nothing suits all of you" is true when it is said. Of what they have in common, 300 are looked at closely.
+- **Every title is asked about again when it goes out**, for each person, with `IsVisibleStandalone`. `IsVisible` sounds like it, but knows nothing of libraries. Lists are made once for a round, and people see and hide things meanwhile.
+- **Jellyfin 10.11 is never asked for series that somebody has not seen.** That took it 9 seconds for one person. It is asked which series they have begun, by the question behind "Next up" (`GetNextUpSeriesKeys`), and that takes 2 to 8 ms.
+- **A series is known by its key**, and an episode finds its series by that. The key is no ID, because Jellyfin puts the folders of one series together unless somebody has turned that off.
+- **Versions of a film differ between the servers.** 10.11 lists each one as a film, and notes for each by itself who has seen it. 12 hides all but the first, also from whoever asks for one by its ID in a list. So the versions come one by one, and any of them counts. Which of them all may see goes to the app, because 10.11 names some to people who may not see them.
+- **10.11.0 does not say of a title that it holds in its memory who has seen it since.** So titles come from its database each time.
+- **Watched for all** is the same mark that somebody sets by hand (`MarkPlayed`), for each of the others, once Jellyfin says that the one who plays it has seen it to the end. `AdditionalUsers` of Jellyfin's session would do that too, but those people could then control the session, and everything else that is played there would count for them.
+- **Jellyfin tells of the start and the end of a film on different threads.** The next title may be heard of before the end of this one, so what is over counts for ten seconds more.
+
+Measured on a busy PC with a server that has four processors, for three people of whom one has an age limit and a blocked tag, six times each. The larger library is the smaller one a hundred times over, with other lengths and ratings, put into Jellyfin's database by a script. Of its films they have seen 3,000, 1,500 and 300.
+
+| | Jellyfin 12.4 | 10.11.11 | 10.11.0 |
+| --- | --- | --- | --- |
+| Ten of 300 films, new people | 0.10 to 0.13 s | 0.14 to 0.17 s | 0.05 to 0.07 s |
+| Ten of 30,000 films, new people | 1.2 to 2.9 s | 1.8 to 3.8 s | 0.9 to 2.0 s |
+| The same, the first time after a start | 4.3 to 4.8 s | 2.4 to 2.7 s | 1.4 to 2.0 s |
+| Ten of 720 series, new people | 0.2 s | 0.2 to 0.7 s, once 3.6 | 0.2 to 0.3 s |
+| The next ten | 20 to 80 ms | 20 to 100 ms, once 270 | 15 to 105 ms |
+| "Play" | 10 to 60 ms | 10 to 60 ms, once 270 | 3 to 40 ms |
+
+Nearly all of the time for new people is the list of each one, which is kept for the round. An app can ask as soon as somebody is ticked, so that only the last one is waited for.
+
 ## Feature plan
 
 What is there already, compared with the official app: [parity.md](parity.md).

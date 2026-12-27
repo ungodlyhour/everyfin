@@ -1,0 +1,14 @@
+{
+  "asked": "POST /everyfin/api/picks/1/4c1d0f7a5be2489f93a6d8e07b1c25f4/play",
+  "with": {
+    "title": "5e6f708192a34b5c8d7e6f5a4b3c2d1e"
+  },
+  "status": 200,
+  "says": {
+    "state": "ready",
+    "start": "c2d3e4f5a6b74c8d9e0f1a2b3c4d5e6f",
+    "versions": [
+      "c2d3e4f5a6b74c8d9e0f1a2b3c4d5e6f"
+    ]
+  }
+}

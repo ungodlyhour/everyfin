@@ -47,6 +47,12 @@ With [Seerr](https://seerr.dev), people ask for films and series that your serve
 - The key can do everything in Seerr. It stays on your server, and no app gets it.
 - Pictures of these titles come through your server from TMDB, so that TMDB does not learn who looks at what.
 
+## Pick for us
+
+Two people have searched for a film for longer than it takes. With this, everybody who sits there comes in with their own account, and the server finds films and series that suit all of them: what each of them may see, by their age, tags and libraries, what nobody has begun, and what is not too long. What was watched to its end then counts as watched for all of them.
+
+**Nothing uses it yet.** It comes with one of the next versions of the app. There is nothing to set.
+
 ## New versions
 
 Jellyfin looks for one when it starts and once a day, and installs it by itself. It counts from the next restart on. Whoever has Everyfin open at that moment has to load the page again.

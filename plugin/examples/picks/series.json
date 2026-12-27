@@ -1,0 +1,21 @@
+{
+  "asked": "GET /everyfin/api/picks/1/4c1d0f7a5be2489f93a6d8e07b1c25f4/titles?kind=series",
+  "status": 200,
+  "says": {
+    "state": "ready",
+    "titles": [
+      {
+        "id": "5e6f708192a34b5c8d7e6f5a4b3c2d1e",
+        "start": "c2d3e4f5a6b74c8d9e0f1a2b3c4d5e6f",
+        "versions": [
+          "c2d3e4f5a6b74c8d9e0f1a2b3c4d5e6f"
+        ],
+        "why": {
+          "genre": null,
+          "rating": 7
+        }
+      }
+    ],
+    "next": null
+  }
+}

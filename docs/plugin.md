@@ -55,7 +55,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 <!-- limits -->
 
-<!-- picks -->
+- [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. No app uses it yet.
 
 ## Adding a feature
 
@@ -122,6 +122,12 @@ public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
 - **What fails twice is left alone** until its file is another one. When something is wrong that is no fault of one job, it rests for ten minutes. Somebody who wants to watch is no failure.
 
 `Watching` sees every request, as soon as one feature has it in its constructor. It knows films by the names of the methods in Jellyfin's controllers, which are the same in 10.11.0, 10.11.11 and 12.4.
+
+### Whoever watches together
+
+Several people can watch what one of them plays, and Jellyfin hears nothing of them. `Together` knows it as soon as "Pick for us" has begun something: `together.FindOthers(device, player, title)` names everybody but the player, and nobody for everything else that is played. Whatever counts for whoever watches, such as their time, counts for these people as well.
+
+`TimeLeft` is the other way round. What limits the time of people sets `Of` in its constructor, to how long something may be that this person begins now, or `null` without a limit. "Pick for us" proposes nothing longer.
 
 ### Its part of the page
 

@@ -1,0 +1,9 @@
+{
+  "asked": "POST /everyfin/api/picks/1",
+  "status": 200,
+  "says": {
+    "state": "ready",
+    "id": "4c1d0f7a5be2489f93a6d8e07b1c25f4",
+    "people": 1
+  }
+}
