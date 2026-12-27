@@ -249,7 +249,7 @@ void main() {
   testWidgets('pause is white for a finger, and where the keys are for those', (tester) async {
     final ctx = await _listen(tester);
     Color? ground() {
-      final circle = find.ancestor(of: find.byIcon(AppIcons.pause), matching: find.byType(DecoratedBox)).first;
+      final circle = find.descendant(of: _button('pause'), matching: find.byType(DecoratedBox)).first;
       return (tester.widget<DecoratedBox>(circle).decoration as BoxDecoration).color;
     }
 

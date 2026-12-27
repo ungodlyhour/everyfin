@@ -522,23 +522,21 @@ class _RoundButton extends StatelessWidget {
       final color when button.isFaint => color.withValues(alpha: 0.35),
       final color => color,
     };
+    final icon = Icon(button.icon, size: iconSize, color: color);
     return SizedBox.square(
       dimension: size,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: isLit ? Palette.focus : (button.isMain ? const Color(0x33FFFFFF) : Palette.clear),
-              shape: BoxShape.circle,
-            ),
-            child: switch (button.sign) {
-              null => Icon(button.icon, size: iconSize, color: color),
-              final sign => ExcludeSemantics(child: sign(color)),
-            },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isLit ? Palette.focus : (button.isMain ? const Color(0x33FFFFFF) : Palette.clear),
+          shape: BoxShape.circle,
+        ),
+        child: switch (button.sign) {
+          null when button.isBusy => Center(
+            child: Spinner(size: iconSize, color: isLit ? color : null, meanwhile: icon),
           ),
-          if (button.isBusy) Spinner(size: size),
-        ],
+          null => icon,
+          final sign => ExcludeSemantics(child: sign(color)),
+        },
       ),
     );
   }

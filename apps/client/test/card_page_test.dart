@@ -253,14 +253,14 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('something turns while the server takes long, and back leads away', (tester) async {
+  testWidgets('the fins light up while the server takes long, and back leads away', (tester) async {
     for (final card in [_film, _season, _person, _collection]) {
       final ctx = await _open(tester, card, {
         'GET /Items/x': Completer<Object?>(),
         'GET /Shows/series/Episodes': Completer<Object?>(),
       });
       expect(find.byType(Spinner), findsOneWidget);
-      expect(find.descendant(of: find.byType(Spinner), matching: find.byType(RotationTransition)), findsOneWidget);
+      expect(find.descendant(of: find.byType(Spinner), matching: find.byType(CustomPaint)), findsOneWidget);
 
       await ctx.back();
 

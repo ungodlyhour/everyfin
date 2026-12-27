@@ -482,6 +482,8 @@ For somebody with nothing on the phone nothing changed, before and after in turn
 
 Shared code asks a small port, `IconChoice`, which is null where the icon is part of what is installed. Whether the choice lasts is one of its facts, because the page says so. The page itself is the grid that also shows people (`FaceGrid`).
 
+The fins alone say that something takes its time (`Spinner`), in the colours of Sunset or in the one colour of a button. They ask for no picture before the wait is long enough for them to appear.
+
 - **Android** has a door to the same page for each icon, an [`activity-alias`](https://developer.android.com/guide/topics/manifest/activity-alias-element), and one of them is open. The system keeps which one, by its name, also through an update, so the app keeps nothing itself. It also means that no door may ever go or be renamed: whoever had chosen it would find no app at all.
   - **Android takes the page away together with the door that it came by**, although the program goes on (read in `ActivityManagerService`, and tried). So the host opens the page anew by the new door before it closes the old one. Flutter's engine belongs to the program and not to the page, so everything is where it was, and music goes on. For half a second the page slides in.
   - Links, the car and the media buttons lead to the page or the service and not to a door, so they do not notice. The new copy after an update opens by the door too. Otherwise the system would take that for another page than the one from the home screen.
