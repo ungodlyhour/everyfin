@@ -146,7 +146,8 @@ for name in $(printf '%s\n' "${!jobs[@]}" | sort); do
   case $? in
     0) echo "ok   $name" ;;
     77) echo "SKIP $(tail -1 "$logs/$name")" ;;
-    *) echo "FAIL $name"; tail -40 "$logs/$name"; failed=1 ;;
+    # On GitHub thousands of tests may have passed after the one that did not.
+    *) echo "FAIL $name"; sed -n '/^::group::❌/,/^::endgroup::/p' "$logs/$name" | head -200; tail -40 "$logs/$name"; failed=1 ;;
   esac
 done
 [ -z "$skipped" ] || echo "SKIP $skipped"
