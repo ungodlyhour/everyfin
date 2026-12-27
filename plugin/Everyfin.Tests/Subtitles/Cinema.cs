@@ -20,6 +20,7 @@ using MediaBrowser.Model.MediaInfo;
 using MediaBrowser.Model.Querying;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 
@@ -65,6 +66,8 @@ public sealed class Cinema : IDisposable
 
     public Inside Jellyfin { get; } = new();
 
+    public ServerLog Log { get; } = new();
+
     public Version Version { get; set; } = new(12, 4, 0);
 
     /// <summary>Why nothing works in it.</summary>
@@ -109,7 +112,7 @@ public sealed class Cinema : IDisposable
 
     internal Titles NewTitles() => new(_library, _series, _users, _data, _sources, new(_users), Jellyfin.Clock);
 
-    internal Preparation NewPreparation() => new(NewTitles(), NewExtraction(), Shelf, _library, _data, Jellyfin.Clock) { IsOn = true };
+    internal Preparation NewPreparation() => new(NewTitles(), NewExtraction(), Shelf, _library, _data, Jellyfin.Clock, NewLogger<Preparation>()) { IsOn = true };
 
     internal Quiet NewQuiet() => new(Jellyfin.Paths, _library, Jellyfin.TaskManager, Jellyfin.Tv, Jellyfin.Clock);
 
@@ -157,6 +160,8 @@ public sealed class Cinema : IDisposable
     }
 
     public void Dispose() => Jellyfin.Dispose();
+
+    private ILogger<T> NewLogger<T>() => LoggerFactory.Create(builder => builder.AddProvider(Log)).CreateLogger<T>();
 
     private T Add<T>(T item, MediaStream[] tracks)
         where T : BaseItem

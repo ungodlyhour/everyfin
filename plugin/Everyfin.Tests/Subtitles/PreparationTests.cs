@@ -161,6 +161,33 @@ public sealed class PreparationTests : IDisposable
         Assert.False(_sut.IsWaiting);
     }
 
+    // Such as a folder that belongs to somebody else, since the server has run as another user.
+    [Fact]
+    public async Task A_title_whose_folder_cannot_be_read_holds_up_nobody_and_comes_again()
+    {
+        var closed = Directory.CreateDirectory(_jellyfin.Jellyfin.At($"data/subtitles/{AddNew("A").Id:N}")).FullName;
+        AddNew("B");
+        File.SetUnixFileMode(closed, UnixFileMode.None);
+        try
+        {
+            await DoAll();
+            PassTen();
+            _jellyfin.TellNews();
+            await DoAll();
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.Equal(["B: 1"], _jellyfin.Read);
+        Assert.Equal([$"Everyfin has to leave out the subtitles of {Path.GetFileName(closed)}: Access to the path '{closed}' is denied."], _jellyfin.Log.Lines);
+        PassTen();
+        _jellyfin.TellNews();
+        await DoAll();
+        Assert.Equal(["B: 1", "A: 1"], _jellyfin.Read);
+    }
+
     // It would count as a failure for good otherwise.
     [Fact]
     public async Task A_film_on_a_disk_that_is_away_is_made_ready_once_it_is_back()

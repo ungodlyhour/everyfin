@@ -2,6 +2,7 @@ using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Dto;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Everyfin.Subtitles;
 
@@ -12,7 +13,9 @@ public sealed class Preparation : Work
     private readonly Extraction _extraction;
     private readonly Shelf _shelf;
     private readonly TimeProvider _clock;
+    private readonly ILogger<Preparation> _logger;
     private readonly Queue<Title> _next = [];
+    private readonly HashSet<string> _leftOut = [];
     private HashSet<string> _wanted = [];
 
     /// <summary>That of the job.</summary>
@@ -20,9 +23,10 @@ public sealed class Preparation : Work
     private long? _looked;
     private volatile bool _hasNews = true;
 
-    public Preparation(Titles titles, Extraction extraction, Shelf shelf, ILibraryManager library, IUserDataManager data, TimeProvider clock)
+    public Preparation(
+        Titles titles, Extraction extraction, Shelf shelf, ILibraryManager library, IUserDataManager data, TimeProvider clock, ILogger<Preparation> logger)
     {
-        (_titles, _extraction, _shelf, _clock) = (titles, extraction, shelf, clock);
+        (_titles, _extraction, _shelf, _clock, _logger) = (titles, extraction, shelf, clock, logger);
         library.ItemAdded += (_, _) => _hasNews = true;
         library.ItemUpdated += (_, changed) => HandleChange(changed.Item);
         data.UserDataSaved += (_, _) => _hasNews = true;
@@ -51,13 +55,10 @@ public sealed class Preparation : Work
 
         while (_next.TryPeek(out var title))
         {
-            _shelf.DeleteOld(title);
-            var job = new Job(title.Id, title.Of, _shelf.List(title.Id));
-            if (!_shelf.Has(title) && !isLeftAlone(job) && _titles.FindFile(title) is { } file)
+            if (FindJob(title, isLeftAlone) is { } job)
             {
                 if (_shelf.MakeRoom(_wanted))
                 {
-                    _file = file;
                     return job;
                 }
 
@@ -106,6 +107,27 @@ public sealed class Preparation : Work
         foreach (var title in _titles.GetTitles(item))
         {
             _shelf.DeleteOld(title);
+        }
+    }
+
+    /// <summary>Returns null when there is nothing to do for a title, or when that cannot be found out. Then it comes again when there is news.</summary>
+    private Job? FindJob(Title title, Func<Job, bool> isLeftAlone)
+    {
+        try
+        {
+            _shelf.DeleteOld(title);
+            var job = new Job(title.Id, title.Of, _shelf.List(title.Id));
+            _file = _shelf.Has(title) || isLeftAlone(job) ? null : _titles.FindFile(title);
+            return _file is null ? null : job;
+        }
+        catch (Exception e)
+        {
+            if (_leftOut.Add(title.Id))
+            {
+                _logger.LogWarning(e, "Everyfin has to leave out the subtitles of {Title}", title.Id);
+            }
+
+            return null;
         }
     }
 
