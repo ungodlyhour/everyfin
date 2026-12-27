@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -85,6 +86,9 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   'ProviderIds': {'Tmdb': '$number'},
 };
 
+/// Whether our server asks the service. Everything else holds just the same, see requests_through_server_test.dart.
+bool isUpToServer = false;
+
 /// For someone who is signed in there, unless told otherwise.
 ({SeerrServer server, Requests sut, SeerrConnection connection, MemoryLogger logger}) newContext(
   Map<String, Object?> answers, {
@@ -103,6 +107,23 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   final kept = MemoryStore();
   if (isConnected) {
     server.sessions.add('one');
+  }
+  if (isConnected && isUpToServer) {
+    const requests = {
+      'v': [1],
+      'on': true,
+      'state': 'on',
+    };
+    unawaited(
+      kept.write(
+        '${newAccount().id}/plugin',
+        jsonEncode({
+          'plugin': '1',
+          'features': {'requests': requests},
+        }),
+      ),
+    );
+  } else if (isConnected) {
     unawaited(RequestsStore(kept).setAddress('s1', beside));
     unawaited(RequestsStore(kept).setCookie(newAccount().id, 'one', url: beside));
   }
@@ -110,6 +131,7 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   final logger = MemoryLogger();
   final profile = Profile(client: client, logger: logger);
   final connection = SeerrConnection(
+    plugin: newPlugin(client, store: kept),
     transport: server,
     store: RequestsStore(kept),
     account: newAccount(),

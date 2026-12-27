@@ -130,7 +130,10 @@ void main() {
 
     await ctx.press([select]);
 
-    expect(find.text("You don't have an account there yet. Whoever runs your server can add you"), findsOneWidget);
+    expect(
+      find.text("You don't have an account for requests yet. Whoever runs your server can add you"),
+      findsOneWidget,
+    );
     expect(ctx.isHighlighted('Seerr'), isTrue);
     expect(ctx.session.seerr.state.value, SeerrState.off);
     await ctx.finish();

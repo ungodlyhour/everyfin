@@ -1,0 +1,306 @@
+import 'dart:convert';
+
+import 'package:client/components/artwork_image.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/components/stored_picture.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/requests/discover_view.dart';
+import 'package:client/screens/settings/requests_page.dart';
+import 'package:client/screens/settings/settings_page.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+import 'seerr_server.dart';
+import 'settings_in_hand.dart';
+
+const _about = 'GET /everyfin/api/about';
+const _me = 'GET $throughServer/api/v1/auth/me';
+const _where = "You'll find it as Discover among your libraries, and at the end of every search.";
+const _noAccount = "You don't have an account for requests yet. Whoever runs your server can add you";
+const _unknown = ApiResponse(403, {'state': 'unknown_there'});
+const _away = ApiResponse(424, {'state': 'unreachable'});
+
+extension on TestContext {
+  /// What the page says above its lines.
+  String? get text => tester.widget<SettingsPage>(find.byType(SettingsPage)).text;
+
+  List<String> get lines => [
+    for (final option in tester.widget<OptionList<int>>(find.byType(OptionList<int>).last).options)
+      [option.label, ?option.detail].join(': '),
+  ];
+
+  Future<void> open() async {
+    openRequestsPage(tester.element(find.byType(HomeShell)));
+    await settle();
+  }
+
+  Future<void> openTab() async {
+    session.places.add(Place.discover);
+    await settle();
+  }
+}
+
+void main() {
+  testWidgets('a new person on a server that does it finds Discover, and connects nothing', (tester) async {
+    final ctx = TestContext(tester, newServerAnswers());
+    await ctx.start();
+    expect(find.text('Discover'), findsOneWidget);
+
+    await ctx.openTab();
+    expect(find.byType(DiscoverView), findsOneWidget);
+    expect(find.text('Nothing here yet. Search for a film or series to request it.'), findsOneWidget);
+    await ctx.open();
+
+    expect(ctx.text, 'Set up by your server.\n$_where');
+    expect(ctx.lines, ['Discover and requests: On', 'Open Discover', 'Your requests']);
+    expect(ctx.askedSeerr, isEmpty);
+    expect(ctx.server.requests.where((request) => request.uri.port == seerrPort), isEmpty);
+    await ctx.shoot('requests-by-server');
+    await ctx.finish();
+  });
+
+  testWidgets('who does not want it turns it off, and on again', (tester) async {
+    final ctx = TestContext(tester, newServerAnswers());
+    await ctx.tellRequests();
+    await ctx.start();
+    await ctx.open();
+    expect(ctx.isHighlighted('Discover and requests'), isTrue);
+
+    await ctx.press([select]);
+
+    expect(ctx.text, "Set up by your server. Turn it on to ask for films and series it doesn't have.");
+    expect(ctx.lines, ['Discover and requests: Off']);
+    expect(ctx.session.seerr.state.value, SeerrState.off);
+    await ctx.back();
+    expect(find.text('Discover'), findsNothing);
+    await ctx.openSettings('Requests');
+    expect(ctx.isHighlighted('Discover and requests'), isTrue);
+
+    await ctx.press([select]);
+
+    expect(ctx.lines.first, 'Discover and requests: On');
+    expect(ctx.isHighlighted('Discover and requests'), isTrue);
+    await ctx.back();
+    expect(find.text('Discover'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('who is connected already hears nothing of it', (tester) async {
+    final ctx = TestContext(tester, {...newSeerrAnswers(), ...newServerAnswers()});
+    await ctx.connectSeerr();
+    await ctx.start();
+
+    expect(ctx.session.seerr.isUpToServer.value, isTrue);
+    expect(ctx.askedSeerr.last, 'POST /auth/logout');
+    expect(ctx.platform.store.read('s1/u1/requests'), isNull);
+    expect(ctx.services.toasts.shown.value, isEmpty);
+    expect(find.text('Discover'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('the page follows when the server takes over', (tester) async {
+    final ctx = TestContext(tester, {...newSeerrAnswers(), ...newServerAnswers(), _about: 404});
+    await ctx.connectSeerr();
+    await ctx.start();
+    await ctx.open();
+    expect(ctx.text, startsWith('Connected as Zed'));
+
+    ctx.server.answers[_about] = sayRequests();
+    await ctx.session.plugin.ask();
+    await ctx.settle();
+
+    expect(ctx.text, startsWith('Set up by your server.'));
+    await ctx.finish();
+  });
+
+  group('every state of the server has its words:', () {
+    testWidgets('away', (tester) async {
+      final ctx = TestContext(tester, {...newServerAnswers(), _me: _away});
+      await ctx.tellRequests();
+      await ctx.start();
+      await ctx.openTab();
+      expect(find.text("Can't reach the service for requests"), findsOneWidget);
+      await ctx.shoot('requests-away');
+
+      await ctx.open();
+      expect(ctx.text, "Set up by your server.\nCan't reach the service for requests.");
+      expect(ctx.lines, ['Discover and requests: On', 'Try again']);
+
+      ctx.server.answers.addAll(newServerAnswers());
+      await ctx.choose('Try again');
+      expect(ctx.lines, contains('Open Discover'));
+      await ctx.finish();
+    });
+
+    testWidgets('unknown there', (tester) async {
+      final ctx = TestContext(tester, {...newServerAnswers(), _me: _unknown});
+      await ctx.tellRequests();
+      await ctx.start();
+      expect(ctx.session.seerr.state.value, SeerrState.noAccount);
+
+      await ctx.openTab();
+      expect(find.text(_noAccount), findsOneWidget);
+      await ctx.shoot('requests-unknown');
+      await ctx.open();
+      expect(ctx.text, 'Set up by your server.\n$_noAccount.');
+      expect(ctx.lines, ['Discover and requests: On', 'Try again']);
+      await ctx.back();
+
+      ctx.server.answers.addAll(newServerAnswers());
+      await ctx.press([down, select]);
+      expect(find.text(_noAccount), findsNothing);
+      expect(find.text('Nothing here yet. Search for a film or series to request it.'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    for (final (who, policy, title, detail) in [
+      (
+        'not for you',
+        const <String, Object?>{},
+        'Not for your account',
+        "Whoever runs your server decides who can ask for films and series it doesn't have.",
+      ),
+      (
+        'not for a child',
+        const {'MaxParentalRating': 9},
+        'Not for people with an age limit',
+        'It lists every film and series there is, for any age, and knows nothing of the limit your account has.',
+      ),
+    ]) {
+      testWidgets(who, (tester) async {
+        final says = sayRequests(isOn: false, state: 'not_for_you');
+        final ctx = TestContext(tester, newServerAnswers(says: says, policy: policy));
+        await ctx.tellRequests(says);
+        await ctx.start();
+        expect(find.text('Discover'), findsNothing);
+        await ctx.openSettings('Requests');
+
+        expect(find.text(title), findsWidgets);
+        expect(find.text(detail), findsOneWidget);
+        expect(find.byType(RequestsPage), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    for (final (isAdministrator, text) in [
+      (false, ''),
+      (true, '\nIn the Dashboard, under Everyfin, you can connect it once for everybody.'),
+    ]) {
+      testWidgets('off, for ${isAdministrator ? 'an administrator' : 'everybody else'}', (tester) async {
+        final says = sayRequests(isOn: false, state: 'off');
+        final ctx = TestContext(tester, {
+          ...newSeerrAnswers(policy: {'IsAdministrator': isAdministrator}),
+          _about: says,
+        });
+        await ctx.start();
+        await ctx.open();
+
+        expect(
+          ctx.text,
+          "Ask for films and series your server doesn't have. "
+          'They come from Seerr, which whoever runs your server sets up.$text',
+        );
+        expect(ctx.lines.first, 'Seerr: server:5055');
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('no longer there', (tester) async {
+      final ctx = TestContext(tester, newServerAnswers());
+      await ctx.tellRequests();
+      await ctx.start();
+      await ctx.openTab();
+      await ctx.open();
+
+      ctx.server.answers[_about] = 404;
+      await ctx.session.plugin.ask();
+      await ctx.settle();
+
+      // The same as for somebody new without the plugin.
+      expect(ctx.text, startsWith('Ask for films and series'));
+      expect(ctx.lines.last, startsWith('Enter an address'));
+      await ctx.back();
+      expect(find.text('Discover'), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('a page that the server hands out', () {
+    Future<TestContext> open(WidgetTester tester, Map<String, Object?> says) async {
+      final ctx = TestContext(tester, newServerAnswers(says: says));
+      ctx.platform.page = FakeBrowserPage(
+        server: ServerInfo(id: 's1', name: 'Home', version: '12.4.0', baseUrl: Uri.parse('http://server')),
+      );
+      ctx.platform.wayOut = Observable(false);
+      await ctx.tellRequests(says);
+      await ctx.start(window: const Size(1280, 720));
+      return ctx;
+    }
+
+    testWidgets('has it where the server does', (tester) async {
+      final ctx = await open(tester, sayRequests());
+
+      expect(find.text('Discover'), findsWidgets);
+      ctx.session.places.add(Place.settings);
+      await ctx.settle();
+      expect(ctx.lines, contains('Requests: Set up by your server'));
+      expect(ctx.server.requests.where((request) => request.uri.host != 'server'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('says nothing of it where nobody can connect it', (tester) async {
+      final ctx = await open(tester, sayRequests(isOn: false, state: 'off'));
+      ctx.session.places.add(Place.settings);
+      await ctx.settle();
+      expect(ctx.lines.where((row) => row.startsWith('Requests')), isEmpty);
+
+      ctx.server.answers[_about] = sayRequests();
+      await ctx.session.plugin.ask();
+      await ctx.settle();
+
+      expect(ctx.lines, contains('Requests: Set up by your server'));
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('pictures come from the server, with a sign-in', (tester) async {
+    final ctx = TestContext(tester, newServerAnswers());
+    await ctx.tellRequests();
+    await ctx.start();
+    final context = tester.element(find.byType(HomeShell));
+    StoredPicture pictureOf(String itemId) =>
+        artworkProvider(context, Artwork(itemId: itemId, type: ImageType.primary, tag: 'a.jpg'), 200) as StoredPicture;
+
+    final (outside, ours) = (pictureOf('tmdb-film-603'), pictureOf('m1'));
+
+    expect('${outside.uri}', 'http://server$throughServer/picture/w342/a.jpg');
+    // They move with the server, as its own do.
+    expect((outside.isOutside, ours.isOutside), (false, false));
+    expect(outside.authorization, contains('Token="t1"'));
+    expect(ours.authorization, isNull);
+    expect('$outside', isNot(contains('t1')));
+    await ctx.finish();
+  });
+
+  testWidgets('a phone has the switch and the words as well', (tester) async {
+    final ctx = TestContext(tester, newServerAnswers());
+    await ctx.tellRequests();
+    await ctx.start(phone: phoneSize, edges: phoneEdges);
+    ctx.session.places.add(Place.settings);
+    await ctx.settle();
+    await ctx.shoot('requests-row-phone');
+
+    await ctx.tapRow('Requests');
+    await ctx.shoot('requests-by-server-phone');
+    expect(ctx.text, startsWith('Set up by your server.'));
+    await ctx.tapRow('Discover and requests');
+
+    expect(ctx.lines, ['Discover and requests: Off']);
+    await ctx.shoot('requests-off-phone');
+    expect(jsonDecode(ctx.platform.store.read('s1/u1/requests')!), {'isOff': true});
+    await ctx.finish();
+  });
+}

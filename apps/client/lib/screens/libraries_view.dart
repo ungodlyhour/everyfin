@@ -160,7 +160,7 @@ class _LibrariesViewState extends State<LibrariesView> {
               icon: AppIcons.favorite,
               onSelect: () => _openPlace(t('favorites'), (node) => FavoritesView(focusNode: node)),
             ),
-            if (SeerrState.connected.contains(_session.seerr.state.value))
+            if (SeerrState.withPage.contains(_session.seerr.state.value))
               _link(
                 t('discover'),
                 icon: AppIcons.requests,

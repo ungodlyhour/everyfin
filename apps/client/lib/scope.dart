@@ -450,6 +450,7 @@ class Session {
 
   /// Where this person asks for what the library does not have.
   late final seerr = SeerrConnection(
+    plugin: plugin,
     transport: _services.requestsTransport,
     store: _services.requestsStore,
     account: account,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
@@ -31,7 +33,44 @@ Map<String, Object?> newSeerrAnswers({int permissions = 32, Map<String, Object?>
   'GET /imageproxy/tmdb/t/p/w185/a.jpg': const ApiResponse(200, null, null, {}, 'image/jpeg'),
 };
 
+const throughServer = '/everyfin/api/requests/1';
+
+/// What the plugin on our server says of requests.
+Map<String, Object?> sayRequests({bool isOn = true, String state = 'on'}) => {
+  'plugin': '0.5.0',
+  'features': {
+    'requests': {
+      'v': [1],
+      'on': isOn,
+      'state': state,
+    },
+  },
+};
+
+/// The same through our server, for whom the plugin [says] it is there. Nobody can get to the service itself.
+Map<String, Object?> newServerAnswers({
+  Map<String, Object?>? says,
+  int permissions = 32,
+  Map<String, Object?> policy = const {},
+}) => {
+  'GET /everyfin/api/about': says ?? sayRequests(),
+  'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': policy},
+  'GET $throughServer/api/v1/settings/public': const {
+    'applicationTitle': 'Seerr',
+    'initialized': true,
+    'mediaServerType': 2,
+  },
+  'GET $throughServer/api/v1/auth/me': newSeerrPerson(permissions: permissions),
+  'GET $throughServer/api/v1/settings/discover': const <Object?>[],
+  'GET $throughServer/api/v1/user/1/requests': const {'results': <Object?>[]},
+  'GET $throughServer/api/v1/user/1/quota': const {'movie': <String, Object?>{}, 'tv': <String, Object?>{}},
+};
+
 extension Seerr on TestContext {
+  /// Has the plugin told Zed so before the app starts.
+  Future<void> tellRequests([Map<String, Object?>? says]) =>
+      platform.store.write('s1/u1/plugin', jsonEncode(says ?? sayRequests()));
+
   /// Has Zed signed in there before the app starts.
   Future<void> connectSeerr() async {
     await services.requestsStore.setAddress('s1', Uri.parse(seerrAddress));

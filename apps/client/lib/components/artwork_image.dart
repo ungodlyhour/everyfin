@@ -67,24 +67,44 @@ ImageProvider artworkProvider(BuildContext context, Artwork artwork, double widt
   final pixels = width * MediaQuery.devicePixelRatioOf(context);
   final rounded = (pixels * _close / _widthStep).ceil() * _widthStep;
   final session = SessionScope.of(context);
-  final isOutside = readOutsideId(artwork.itemId) != null;
-  final uri = isOutside
-      // Without an address it fails like any other picture that cannot be had.
-      ? session.seerr.pictureUri(artwork.tag, width: rounded) ?? Uri()
-      : artwork.uri(session.client, width: rounded);
-  return pictureAt(context, uri, width: rounded, isOutside: isOutside, isKept: isKept);
+  if (readOutsideId(artwork.itemId) == null) {
+    return pictureAt(
+      context,
+      artwork.uri(session.client, width: rounded),
+      width: rounded,
+      isKept: isKept,
+    );
+  }
+
+  final isOnServer = session.seerr.hasPicturesOnServer;
+  return pictureAt(
+    context,
+    // Without an address it fails like any other picture that cannot be had.
+    session.seerr.pictureUri(artwork.tag, width: rounded) ?? Uri(),
+    width: rounded,
+    authorization: isOnServer ? session.client.authorization : null,
+    isOutside: !isOnServer,
+    isKept: isKept,
+  );
 }
 
-/// Of the server of whoever is watching. For [width], see [StoredPicture.width].
-ImageProvider pictureAt(BuildContext context, Uri uri, {int? width, bool isOutside = false, bool isKept = true}) =>
-    StoredPicture(
-      uri,
-      serverId: SessionScope.of(context).account.serverId,
-      width: width,
-      isOutside: isOutside,
-      isKept: isKept,
-      store: ServicesScope.of(context).pictures,
-    );
+/// Of the server of whoever is watching. For [width] and [authorization], see [StoredPicture].
+ImageProvider pictureAt(
+  BuildContext context,
+  Uri uri, {
+  int? width,
+  String? authorization,
+  bool isOutside = false,
+  bool isKept = true,
+}) => StoredPicture(
+  uri,
+  serverId: SessionScope.of(context).account.serverId,
+  width: width,
+  authorization: authorization,
+  isOutside: isOutside,
+  isKept: isKept,
+  store: ServicesScope.of(context).pictures,
+);
 
 class _Fallback extends StatelessWidget {
   const _Fallback({required this.width, this.name, this.icon});

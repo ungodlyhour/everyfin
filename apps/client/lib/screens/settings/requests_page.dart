@@ -10,6 +10,7 @@ import '../../components/load_view.dart';
 import '../../components/outside_gate.dart';
 import '../../components/question.dart';
 import '../../components/setting_list.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -23,11 +24,11 @@ import 'settings_page.dart';
 
 /// Connecting to the service for requests, or why that is not for this person. From anywhere that finds someone signed
 /// out.
-void openRequestsPage(BuildContext context) => unawaited(
-  SessionScope.of(context).seerr.state.value == SeerrState.ageLimited
-      ? tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail'))
-      : Navigator.of(context).push(settingsRoute<void>(const RequestsPage())),
-);
+void openRequestsPage(BuildContext context) => unawaited(switch (SessionScope.of(context).seerr.state.value) {
+  SeerrState.ageLimited => tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail')),
+  SeerrState.leftOut => tell(context, title: t('requests_left_out'), detail: t('requests_left_out_detail')),
+  _ => Navigator.of(context).push(settingsRoute<void>(const RequestsPage())),
+});
 
 /// Stands where something from outside could not be loaded. Whoever was signed out has the way back beside it, and need
 /// not be told of it.
@@ -48,7 +49,8 @@ typedef _Content = ({String? detail, String text, List<SettingRow> rows});
 
 enum _Leaver { nobody, oneself, everyone }
 
-/// The service for requests: finding it, signing in there, and leaving it.
+/// The service for requests: finding it, signing in there, and leaving it. Where our server asks it for everybody there is
+/// nothing to connect, and this only has a switch for whoever does not want it.
 class RequestsPage extends StatefulWidget {
   const RequestsPage({super.key});
 
@@ -59,7 +61,7 @@ class RequestsPage extends StatefulWidget {
 class _RequestsPageState extends State<RequestsPage> {
   late final Session _session = SessionScope.of(context);
   late final SeerrConnection _seerr = _session.seerr;
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
   String? _typed;
 
   /// Goes up whenever the page has something else to say.
@@ -68,12 +70,14 @@ class _RequestsPageState extends State<RequestsPage> {
   @override
   void initState() {
     super.initState();
-    _stop = _seerr.state.listen((_) => _renew());
+    _stops = [_seerr.state.listen((_) => _renew()), _seerr.isUpToServer.listen((_) => _renew())];
   }
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     super.dispose();
   }
 
@@ -81,11 +85,28 @@ class _RequestsPageState extends State<RequestsPage> {
 
   String get _name => _session.profile.user.value?.name ?? _session.account.userName;
 
+  /// What it is. Whoever runs the server hears that it can be there for everybody.
+  String get _about => [
+    t('requests_about'),
+    if (_session.profile.isAdministrator && _session.plugin.answer.value?.isOn(PluginFeature.requests) == false)
+      t('requests_for_everybody', {'app': appName}),
+  ].join('\n');
+
   Future<_Content> _load() async => switch ((_seerr.state.value, _seerr.address)) {
-    (SeerrState.on, final url?) => await _describeConnection(url),
+    (SeerrState.off, _) when _seerr.isUpToServer.value => (
+      detail: null,
+      text: t('requests_by_server_off'),
+      rows: [_switchRow],
+    ),
+    _ when _seerr.isUpToServer.value => await _describeConnection('${t('requests_by_server')}.', before: [_switchRow]),
+    (SeerrState.on, final url?) => await _describeConnection(
+      t('requests_connected', {'name': _name, 'address': _describeAddress(url)}),
+      whileAway: [_addressRow],
+      after: [_leaveRow],
+    ),
     (SeerrState.signedOut, final url?) => (
       detail: null,
-      text: t('requests_about'),
+      text: _about,
       rows: [
         _connectRow(url, label: t('sign_in_again')),
         _addressRow,
@@ -94,7 +115,7 @@ class _RequestsPageState extends State<RequestsPage> {
     ),
     (_, final url?) => (
       detail: null,
-      text: t('requests_about'),
+      text: _about,
       rows: [
         _connectRow(url, label: t('connect_as', {'name': _name})),
         _addressRow,
@@ -107,7 +128,7 @@ class _RequestsPageState extends State<RequestsPage> {
     final found = await _seerr.find();
     return (
       detail: found == null ? t('requests_none_found') : null,
-      text: t('requests_about'),
+      text: _about,
       rows: [
         if (found != null) _connectRow(found.baseUrl, label: found.name),
         _addressRow,
@@ -115,23 +136,29 @@ class _RequestsPageState extends State<RequestsPage> {
     );
   }
 
-  Future<_Content> _describeConnection(Uri url) async {
+  /// For someone who is [connected], in the words of that. The other rows are those of the way there.
+  Future<_Content> _describeConnection(
+    String connected, {
+    List<SettingRow> before = const [],
+    List<SettingRow> whileAway = const [],
+    List<SettingRow> after = const [],
+  }) async {
     // Whoever asked may have left by the time it does not answer.
     final logger = ServicesScope.of(context).logger;
-    final connected = t('requests_connected', {'name': _name, 'address': _describeAddress(url)});
     try {
       await _seerr.refreshPerson();
       return (
         detail: null,
         text: [connected, t('requests_where'), ...await _describeRights()].join('\n'),
         rows: [
+          ...before,
           SettingRow(label: t('open_discover'), icon: AppIcons.look, onSelect: (_) => _openDiscover()),
           SettingRow(
             label: t('your_requests'),
             icon: AppIcons.requests,
             onSelect: (_) => openRequests(context, filter: RequestFilter.own),
           ),
-          _leaveRow,
+          ...after,
         ],
       );
     } on Exception catch (error) {
@@ -140,9 +167,10 @@ class _RequestsPageState extends State<RequestsPage> {
         detail: null,
         text: '$connected\n${describeError(error)}.',
         rows: [
+          ...before,
           SettingRow(label: t('try_again'), icon: AppIcons.refresh, onSelect: (_) => _renew()),
-          _addressRow,
-          _leaveRow,
+          ...whileAway,
+          ...after,
         ],
       );
     }
@@ -182,6 +210,18 @@ class _RequestsPageState extends State<RequestsPage> {
     icon: AppIcons.requests,
     onSelect: (_) => _connect(url),
   );
+
+  /// First on the page, so that the highlight stays on it when it is pressed.
+  SettingRow get _switchRow {
+    bool isOn() => _seerr.state.value != SeerrState.off;
+    return SettingRow(
+      label: t('discover_and_requests'),
+      detail: () => SettingRow.describeFlag(isOn: isOn()),
+      icon: AppIcons.requests,
+      setting: _seerr.state,
+      onSelect: (_) => isOn() ? _seerr.disconnect() : _seerr.resume(),
+    );
+  }
 
   SettingRow get _addressRow => SettingRow(
     label: t('connect_enter_address'),
@@ -278,7 +318,7 @@ class _RequestsPageState extends State<RequestsPage> {
 
   @override
   Widget build(BuildContext context) => OutsideGate(
-    openIn: const {SeerrState.off, SeerrState.signedOut, SeerrState.on},
+    openIn: const {SeerrState.off, ...SeerrState.withPage},
     child: ColoredBox(
       color: Palette.background,
       child: LoadView(

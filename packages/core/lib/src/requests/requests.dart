@@ -601,7 +601,7 @@ class Requests {
     } on Exception catch (error) {
       final refusal = switch (error) {
         SeerrRefused(reason: Refusal.taken) => Refusal.taken,
-        SeerrUnreachable() => Refusal.silent,
+        ServerUnreachable(wasHeard: true) => Refusal.silent,
         _ => null,
       };
       if (refusal == null) {

@@ -9,6 +9,8 @@ import '../accounts/server_address.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../once.dart';
+import '../plugin/plugin_answer.dart';
+import '../plugin/server_plugin.dart';
 import '../ports.dart';
 import 'requests_store.dart';
 import 'seerr_client.dart';
@@ -72,19 +74,28 @@ enum SeerrState {
   /// Not for people with an age limit.
   ageLimited,
 
+  /// Whoever runs the server keeps it from this person.
+  leftOut,
+
   /// Was connected, and only the person can sign in again.
   signedOut,
+
+  /// Our server asks for them, but the service does not know them and does not let them in.
+  noAccount,
 
   /// Connected, also while the service is away.
   on;
 
-  /// Whoever is in one of these has chosen it, and gets to see it.
   static const connected = {on, signedOut};
+
+  /// Whoever is in one of these has a page for it, which says what is wrong.
+  static const withPage = {...connected, noAccount};
 }
 
-/// The service for requests, for one person.
+/// The service for requests, for one person. Our server asks it for them if it can. Only otherwise do they sign in there.
 class SeerrConnection {
   SeerrConnection({
+    required ServerPlugin plugin,
     required ApiTransport transport,
     required RequestsStore store,
     required Account account,
@@ -93,7 +104,8 @@ class SeerrConnection {
     required Profile profile,
     required bool Function() isKnown,
     required Logger logger,
-  }) : _transport = transport,
+  }) : _plugin = plugin,
+       _transport = transport,
        _store = store,
        _account = account,
        _client = client,
@@ -102,6 +114,7 @@ class SeerrConnection {
        _isKnown = isKnown,
        _logger = logger;
 
+  final ServerPlugin _plugin;
   final ApiTransport _transport;
   final RequestsStore _store;
   final Account _account;
@@ -114,6 +127,14 @@ class SeerrConnection {
   final Logger _logger;
 
   final state = Observable(SeerrState.off);
+
+  /// Whether our server does it for this person or keeps it from them, and nobody connects anything here.
+  final isUpToServer = Observable(false);
+
+  /// What our server answers when it asks for them. Null while it does not.
+  int? _version;
+  bool _isLeftOut = false;
+  Future<void>? _asking;
   SeerrClient? _service;
   SeerrClient? _pictures;
   SeerrFacts? _facts;
@@ -145,16 +166,71 @@ class SeerrConnection {
   /// Where it is, also when this person has not connected.
   Uri? get address => _store.addressOf(_account.serverId);
 
+  /// Whether [pictureUri] is on our server, which wants to know who asks.
+  bool get hasPicturesOnServer => _pictures?.isThroughServer ?? false;
+
   /// Follows what the server says about this person. Asks nobody anything unless there is an address.
   void start() {
-    if (address case final url?) {
+    _followServer(_plugin.answer.value);
+    if (address case final url? when !isUpToServer.value) {
       if (_store.cookieOf(_account.id, url: url) case final cookie?) {
         _service = _newService(url, cookie);
         state.value = SeerrState.on;
       }
     }
+    _plugin.answer.listen(_followServer);
     _profile.user.listen((_) => _followLimits());
     _followLimits();
+  }
+
+  /// What the plugin was told last goes for it from the start on.
+  void _followServer(PluginAnswer? answer) {
+    final isLeftOut = answer?.stateOf(PluginFeature.requests) == 'not_for_you';
+    final version = isLeftOut ? null : answer?.offer(PluginFeature.requests)?.version;
+    if (version == _version && isLeftOut == _isLeftOut) {
+      return;
+    }
+
+    _version = version;
+    _isLeftOut = isLeftOut;
+    isUpToServer.value = version != null || isLeftOut;
+    _begin();
+  }
+
+  /// Nobody has a session of their own beside what our server does.
+  void _begin() {
+    if (isUpToServer.value) {
+      _hasEntered = false;
+      _forgetSession();
+    }
+    if (state.value == SeerrState.ageLimited) {
+      return;
+    }
+
+    final version = _version;
+    if (version == null || _store.isOff(_account.id)) {
+      _drop(_isLeftOut ? SeerrState.leftOut : SeerrState.off);
+      unawaited(_enter());
+      return;
+    }
+
+    // It is the same account there. So whoever was connected keeps what is on the screen, and hears nothing of it.
+    _leaveService();
+    _service = _pictures = SeerrClient.throughServer(_client, version: version);
+    state.value = SeerrState.on;
+  }
+
+  void _forgetSession() {
+    if (_store.hasSession(_account.id)) {
+      _endSession(_account);
+      unawaited(_store.forget(_account.id));
+    }
+  }
+
+  /// Takes back [disconnect] where our server does it.
+  Future<void> resume() async {
+    await _store.forget(_account.id);
+    _begin();
   }
 
   /// Looks on the hosts of the Jellyfin server. Null when it is not there.
@@ -229,6 +305,7 @@ class SeerrConnection {
       _leaveHelper(service);
       rethrow;
     } on SeerrRefused catch (error) {
+      _followRefusal(error.reason, of: service);
       if (error.reason == Refusal.notAllowed) {
         await _followRights(service);
       }
@@ -249,10 +326,8 @@ class SeerrConnection {
   Future<void> refreshPerson() => runWithoutPictures((service) async => _person = await service.getMe());
 
   /// The same, and what the service can. Its owner can change that at any time.
-  Future<void> refresh() => Future.wait([
-    refreshPerson(),
-    runWithoutPictures((service) async => _facts = await _askForFacts(service.baseUrl)),
-  ]);
+  Future<void> refresh() =>
+      Future.wait([refreshPerson(), runWithoutPictures((service) async => _facts = await _askForFacts(service))]);
 
   /// A right was taken away since the last time, so whatever offers it has to go.
   Future<void> _followRights(SeerrClient service) async {
@@ -265,17 +340,44 @@ class SeerrConnection {
 
   /// For [run] first, so that it is known which way they come. What is on screen keeps its pictures when someone is signed
   /// out. Null when nobody ever was signed in.
-  Uri? pictureUri(String file, {required int width}) => _pictures?.pictureUri(file, width: width, way: _pictureWay);
+  Uri? pictureUri(String file, {required int width}) {
+    final uri = _pictures?.pictureUri(file, width: width, way: _pictureWay);
+    return uri != null && hasPicturesOnServer ? _client.resolve(uri.path) : uri;
+  }
 
   Future<SeerrClient> _ready() async {
     await _limits.get();
-    _connected;
-    await _arrival.get();
-    return _connected;
+    final service = _connected;
+    try {
+      await _arrival.get();
+    } on Exception catch (error) {
+      if (identical(service, _service)) {
+        if (error is SeerrRefused) {
+          _followRefusal(error.reason, of: service);
+        }
+        rethrow;
+      }
+    }
+    // There may be another way by now, which has to arrive as well.
+    return identical(service, _service) ? service : _ready();
+  }
+
+  /// What our server says about the person rather than about the question.
+  void _followRefusal(Refusal reason, {required SeerrClient of}) {
+    if (!of.isThroughServer || !identical(of, _service)) {
+      return;
+    }
+
+    if (reason == Refusal.noAccount) {
+      _arrival = Once(_arrive);
+      state.value = SeerrState.noAccount;
+    } else if (reason == Refusal.notOffered) {
+      unawaited(_asking ??= _plugin.ask().whenComplete(() => _asking = null));
+    }
   }
 
   SeerrClient get _connected => switch (_service) {
-    final service? when state.value == SeerrState.on => service,
+    final service? when const {SeerrState.on, SeerrState.noAccount}.contains(state.value) => service,
     _ => throw SeerrRefused(state.value == SeerrState.signedOut ? Refusal.signedOut : Refusal.notAllowed),
   };
 
@@ -296,20 +398,20 @@ class SeerrConnection {
       return;
     }
 
-    if (!hasLimit) {
-      if (state.value == SeerrState.ageLimited) {
-        state.value = SeerrState.off;
+    if (hasLimit) {
+      _hasEntered = false;
+      _forgetSession();
+      _drop(SeerrState.ageLimited);
+    } else if (state.value == SeerrState.ageLimited) {
+      state.value = SeerrState.off;
+      _begin();
+      if (isUpToServer.value) {
+        // It may have said so because of the limit.
+        unawaited(_plugin.ask());
       }
+    } else {
       unawaited(_enter());
-      return;
     }
-
-    _hasEntered = false;
-    if (_store.hasSession(_account.id)) {
-      _endSession(_account);
-      unawaited(_store.forget(_account.id));
-    }
-    _drop(SeerrState.ageLimited);
   }
 
   /// Others on the device are signed in without being asked, where that gives nobody anything.
@@ -343,10 +445,18 @@ class SeerrConnection {
   /// address here. Then the session waits until the service has answered.
   Future<void> _arrive() async {
     final service = _connected;
+    if (service.isThroughServer) {
+      return _arriveThroughServer(service);
+    }
+
     final SeerrClient(:baseUrl) = service;
     final isSure = baseUrl.isScheme('https') || baseUrl.host == _client.baseUrl.host;
     final me = isSure ? (service.getMe()..ignore()) : null;
     final facts = await _findFacts(service);
+    if (!identical(service, _service)) {
+      return;
+    }
+
     if (facts.baseUrl != service.baseUrl) {
       await _follow(facts.baseUrl);
     } else {
@@ -355,9 +465,26 @@ class SeerrConnection {
     _facts = facts;
   }
 
+  Future<void> _arriveThroughServer(SeerrClient service) async {
+    final facts = service.getFacts()..ignore();
+    final me = await service.getMe();
+    final about = await facts;
+    if (!identical(service, _service)) {
+      return;
+    }
+
+    _person = me;
+    _facts = about;
+    state.value = SeerrState.on;
+  }
+
   /// Without an answer they come the usual way. Only a service that was away is asked again.
   Future<void> _findPictureWay() async {
     final service = await _ready();
+    if (service.isThroughServer) {
+      return;
+    }
+
     try {
       _pictureWay = await service.findPictureWay();
     } on Exception catch (error) {
@@ -370,13 +497,14 @@ class SeerrConnection {
     _pictureSearch = Once(_findPictureWay);
   }
 
-  /// Without a session, because anybody may ask.
-  Future<SeerrFacts> _askForFacts(Uri url) => SeerrClient(transport: _transport, baseUrl: url).getFacts();
+  /// Without a session, because anybody may ask. Only our server wants to know who does.
+  Future<SeerrFacts> _askForFacts(SeerrClient service) =>
+      (service.isThroughServer ? service : SeerrClient(transport: _transport, baseUrl: service.baseUrl)).getFacts();
 
   /// It may have moved with the server. Anywhere else someone has to say so.
   Future<SeerrFacts> _findFacts(SeerrClient service) async {
     try {
-      return await _askForFacts(service.baseUrl);
+      return await _askForFacts(service);
     } on Exception catch (error) {
       final isGone = error is SeerrUnreachable || (error is SeerrRefused && error.reason == Refusal.notSeerr);
       if (!isGone) {
@@ -428,21 +556,25 @@ class SeerrConnection {
       _person = await me;
       return false;
     } on SeerrRefused catch (error) {
-      if (error.reason != Refusal.unclear) {
+      if (error.reason != Refusal.unclear || service.isThroughServer) {
         rethrow;
       }
     }
 
-    await _signInAgain(service.baseUrl);
+    // Our server may do it by now, or somebody has left.
+    if (identical(service, _service)) {
+      await _signInAgain(service.baseUrl);
+    }
     return true;
   }
 
   Future<void> _signInAgain(Uri url) async {
+    final turn = _turn;
     try {
       await _signIn(url);
     } on SeerrRefused catch (error) {
       // That passes. Everything else needs the person.
-      if (error.reason == Refusal.noJellyfin || state.value != SeerrState.on) {
+      if (error.reason == Refusal.noJellyfin || state.value != SeerrState.on || turn != _turn) {
         rethrow;
       }
 
@@ -516,15 +648,20 @@ class SeerrConnection {
   void _endSession(Account account) => endSeerrSession(account, transport: _transport, store: _store, logger: _logger);
 
   void _drop(SeerrState next) {
+    _leaveService();
+    _service = null;
+    _person = null;
+    state.value = next;
+  }
+
+  /// Nothing that is still on its way comes back to it.
+  void _leaveService() {
     _turn++;
     if (_service case final service? when service.baseUrl == _helper) {
       unawaited(service.signOut().onError<Exception>((error, _) => _logger.debug('A session stays open: $error')));
     }
     _helper = null;
-    _service = null;
-    _person = null;
     _startOver();
-    state.value = next;
   }
 
   /// What the server calls itself on its own network.

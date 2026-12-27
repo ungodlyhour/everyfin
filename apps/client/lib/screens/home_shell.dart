@@ -274,7 +274,7 @@ class _TabsState extends State<_Tabs> {
         builder: (node) => widget.isAway ? _buildAway(view.name ?? '', node) : _once(node, () => tabFor(view, node)),
       ),
     // It also stays while the service is away, because one that comes and goes would move the others.
-    if (SeerrState.connected.contains(_session.seerr.state.value))
+    if (SeerrState.withPage.contains(_session.seerr.state.value))
       _Tab(
         id: _discoverId,
         label: t('discover'),

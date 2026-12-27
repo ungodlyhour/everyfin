@@ -41,6 +41,12 @@ class PluginAnswer {
     _ => null,
   };
 
+  /// How a feature stands for this person in its own word, also while it is not there for them. Null where it has none.
+  String? stateOf(PluginFeature feature) => switch (_features[feature.name]) {
+    {'state': final String state} => state,
+    _ => null,
+  };
+
   /// Null for a feature that is not there for this person, or only in versions that this app does not know.
   FeatureOffer? offer(PluginFeature feature) {
     if (_features[feature.name]

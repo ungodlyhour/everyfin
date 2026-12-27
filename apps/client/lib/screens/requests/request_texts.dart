@@ -32,6 +32,7 @@ String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.accountFailed => t('requests_error_account'),
   Refusal.needsRestart => t('requests_error_restart'),
   Refusal.signedOut => t('requests_error_signed_out'),
+  Refusal.notOffered => t('requests_error_not_offered'),
   Refusal.notAllowed || Refusal.unclear => t('error_not_allowed'),
   Refusal.limitUsed => t('request_error_limit'),
   Refusal.blocked => t('request_blocked'),

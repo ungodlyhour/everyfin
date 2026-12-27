@@ -50,6 +50,7 @@ void main() {
     final client = server.client(address: serverAddress, route: route);
     final profile = Profile(client: client, logger: MemoryLogger());
     final sut = SeerrConnection(
+      plugin: newPlugin(client, store: kept),
       transport: server,
       store: store,
       account: person,

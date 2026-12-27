@@ -8,6 +8,7 @@ import '../language/language.dart';
 import '../library/shelf.dart';
 import 'outside_item.dart';
 import 'seerr_answers.dart';
+import 'seerr_through_server.dart';
 import 'standing.dart';
 
 /// Every no, from looking for the service to asking for a title.
@@ -35,6 +36,9 @@ enum Refusal {
 
   // Asking and deciding.
   signedOut,
+
+  /// Our server no longer asks the service for this person.
+  notOffered,
   notAllowed,
 
   /// Signed out or not allowed: the service says the same for both.
@@ -208,11 +212,22 @@ String _pathOf(OutsideRef title) => switch (title.kind) {
 /// What it throws names no address and nothing anybody searched for, because that ends up in reports.
 class SeerrClient {
   SeerrClient({required ApiTransport transport, required this.baseUrl, this.cookie, this.onCookie})
-    : _transport = transport;
+    : _transport = transport,
+      isThroughServer = false;
+
+  /// Asks our server, which needs nothing to sign in with there.
+  SeerrClient.throughServer(JellyfinClient client, {required int version})
+    : _transport = SeerrThroughServer(client),
+      isThroughServer = true,
+      baseUrl = Uri(path: '/everyfin/api/requests/$version'),
+      onCookie = null;
 
   static const _factsPath = '/settings/public';
 
   final ApiTransport _transport;
+  final bool isThroughServer;
+
+  /// On our server when it [isThroughServer], wherever that is by now.
   final Uri baseUrl;
 
   /// The session, written the way it came.
@@ -512,9 +527,14 @@ class SeerrClient {
     return PictureWay.internet;
   }
 
-  /// The first that is not smaller than [width]. Each has a size of its own on the way through the web page.
+  /// The first that is not smaller than [width]. Each has a size of its own on the way through the web page. Our server
+  /// has them itself, whatever the [way].
   Uri pictureUri(String file, {required int width, required PictureWay way}) {
     final (size, scaled) = _pictureSizes.firstWhere((size) => size.$1 >= width, orElse: () => _pictureSizes.last);
+    if (isThroughServer) {
+      return Uri.parse('$baseUrl/picture/w$size/${Uri.encodeComponent(file)}');
+    }
+
     final original = 't/p/w$size/${Uri.encodeComponent(file)}';
     const internet = 'https://image.tmdb.org';
     return Uri.parse(switch (way) {
@@ -596,6 +616,8 @@ class SeerrClient {
     (403, {'message': final String message}) => switch (message) {
       _ when message.endsWith('Quota exceeded.') => Refusal.limitUsed,
       _ when message.endsWith('blocklisted.') || message.endsWith('blacklisted.') => Refusal.blocked,
+      // Comes as a 401 from the service, of which our server makes a 403.
+      'You do not have permission to delete this request.' => Refusal.decided,
       _ when message.startsWith('You do not have permission') => Refusal.notAllowed,
       _ => null,
     },
@@ -646,8 +668,10 @@ class SeerrClient {
       return await _transport.send(request).timeout(timeout);
     } on CertificateNotTrusted {
       rethrow;
-    } on ServerUnreachable {
-      throw SeerrUnreachable('No answer for $path');
+    } on ServerUnreachable catch (error) {
+      throw isThroughServer && error is! SeerrUnreachable
+          ? ServerUnreachable('No answer for $path', wasHeard: error.wasHeard)
+          : SeerrUnreachable('No answer for $path');
     } on TimeoutException {
       throw SeerrUnreachable('No answer in time for $path');
     }

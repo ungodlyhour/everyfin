@@ -183,7 +183,7 @@ class Discover {
       _RequestRow(ShelfKind.ownRequests, ask: () async => _ownEntries, requests: _requests, logger: _logger);
 
   void _onState(SeerrState state) {
-    if (SeerrState.connected.contains(state)) {
+    if (SeerrState.withPage.contains(state)) {
       return;
     }
 

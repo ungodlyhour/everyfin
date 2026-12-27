@@ -56,9 +56,17 @@ class _SettingsViewState extends State<SettingsView> {
 
   final _typed = TextEditingController();
   final _field = FocusNode();
+  late final void Function() _stop;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = SessionScope.of(context).seerr.isUpToServer.listen((_) => setState(() {}));
+  }
 
   @override
   void dispose() {
+    _stop();
     _typed.dispose();
     _field.dispose();
     super.dispose();
@@ -69,7 +77,8 @@ class _SettingsViewState extends State<SettingsView> {
   List<_Subject> _listSubjects() {
     final services = ServicesScope.of(context);
     final session = SessionScope.of(context);
-    // A page that a server hands out can ask nobody else, so neither another address nor a service for requests.
+    // A page that a server hands out can ask nobody else, so neither another address nor a service for requests. For those
+    // the server can ask itself.
     final isServerChosen = services.platform.page?.server == null;
     return [
       (
@@ -112,7 +121,7 @@ class _SettingsViewState extends State<SettingsView> {
           page: _pageRow('screensaver', AppIcons.screensaver, const ScreensaverPage()),
           rows: (context, _) => ScreensaverPage.rowsIn(context),
         ),
-      if (isServerChosen) (page: _requestsRow(session), rows: null),
+      if (isServerChosen || session.seerr.isUpToServer.value) (page: _requestsRow(session), rows: null),
       (
         page: SettingRow(
           label: t('server'),
@@ -151,14 +160,17 @@ class _SettingsViewState extends State<SettingsView> {
       (context) => Navigator.of(context).push(settingsRoute<void>(page));
 
   static SettingRow _requestsRow(Session session) {
-    final state = session.seerr.state;
+    final SeerrConnection(:state, :isUpToServer) = session.seerr;
     return SettingRow(
       label: t('requests'),
       detail: () => switch (state.value) {
-        SeerrState.off => t('requests_detail'),
+        SeerrState.off => isUpToServer.value ? t('off') : t('requests_detail'),
         SeerrState.ageLimited => t('requests_age_limit'),
+        SeerrState.leftOut => t('requests_left_out'),
         SeerrState.signedOut => t('sign_in_again'),
-        SeerrState.on => t('on_as', {'name': session.profile.user.value?.name ?? session.account.userName}),
+        SeerrState.on || SeerrState.noAccount when isUpToServer.value => t('requests_by_server'),
+        SeerrState.on ||
+        SeerrState.noAccount => t('on_as', {'name': session.profile.user.value?.name ?? session.account.userName}),
       },
       icon: AppIcons.requests,
       setting: state,
