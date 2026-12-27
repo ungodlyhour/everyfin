@@ -55,7 +55,7 @@ The address for downloads (`/Items/<id>/Download` and `/File`) is a 403 for film
 
 Whose a film is that goes out without a sign-in is found out by `Viewers` in [Frame](../Frame/Viewers.cs). It is refused only when everybody it could be is out of time.
 
-**Not covered:** somebody without a limit who has the same internet address, when a film is opened by its bare address in another player. Behind a proxy that Jellyfin does not know, everybody has the same one. A film that somebody loads as one converted file without telling of it costs only as long as that takes. What goes out as a file when somebody gets their first limit is not cut, only told to stop.
+**Not covered:** somebody without a limit who has the same internet address, when a film is opened by its bare address in another player. Behind a proxy that Jellyfin does not know, everybody has the same one. A film that somebody loads as one converted file without telling of it costs only as long as that takes. What goes out as a file when somebody gets their first limit is not cut, only told to stop. For as long as an episode may finish, an app that does not say which device it is can have that episode by its address, too. A channel that is cut keeps its tuner until the app closes it (`/LiveStreams/Close`), as without a limit. Jellyfin only counts how many have it open, so closing it for an app that then does so itself would take it from somebody else.
 
 ## Its files
 
