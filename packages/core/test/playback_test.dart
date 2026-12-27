@@ -260,7 +260,7 @@ class TestContext {
     this.isDirect = true,
     bool canConvert = true,
     int? bitrate = 20000000,
-    Duration length = _length,
+    Duration? length = _length,
     Object? playbackInfo,
     PlayerTurns? turns,
     OpenStreams? streams,
@@ -284,7 +284,7 @@ class TestContext {
     final source = {
       'Id': 'source1',
       'Container': container,
-      'RunTimeTicks': length.inTicks,
+      'RunTimeTicks': length?.inTicks,
       'Bitrate': bitrate,
       'DefaultAudioStreamIndex': 1,
       'DefaultSubtitleStreamIndex': -1,
@@ -423,6 +423,28 @@ void main() {
           containsPair('SubtitleStreamIndex', -1),
         ),
       );
+    });
+
+    test('offers no other quality of a video whose pieces the server cannot all list yet', () async {
+      final ctx = TestContext(
+        isDirect: false,
+        length: null,
+        relay: FakeRelay()..seconds = List.filled(40, 3),
+        capabilities: const PlaybackCapabilities(
+          containers: ['mkv'],
+          video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+          audioCodecs: ['aac'],
+          segmentFormat: SegmentFormat.ts,
+          segmentVideoCodecs: ['h264'],
+          segmentAudioCodecs: ['aac'],
+          hasQualities: true,
+        ),
+      );
+
+      await ctx.sut.start(ctx.item, maxBitrate: 8000000, automaticBitrate: 8000000);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.uri.host, 'server');
     });
 
     test('tells the player which shape the picture is meant to have, and how many there are a second', () async {
@@ -1469,12 +1491,14 @@ void main() {
         bool goesByPieces = false,
         int stuckSeeks = 0,
         String? refusal,
+        Duration? length = _length,
       }) {
         final relay = FakeRelay()..seconds = seconds ?? List.filled(40, 3);
         ctx = TestContext(
           isDirect: false,
           relay: relay,
           container: container,
+          length: length,
           capabilities: PlaybackCapabilities(
             containers: const ['mkv'],
             video: const [VideoSupport(codec: 'h264', maxLevel: 51)],
@@ -1625,6 +1649,33 @@ void main() {
         expect(await firstOf(relay), 'x25.ts');
         expect(ctx.player.current.log, ['prepare', 'play']);
         expect(ctx.sut.position.value, const Duration(seconds: 75));
+      });
+
+      group('when the server knows no length of the video, and only lists what it has made so far,', () {
+        test('leave the player to follow that list', () async {
+          final relay = beginInPieces(length: null);
+
+          await ctx.sut.start(ctx.item, from: _minute);
+
+          expect(ctx.player.sessions, hasLength(1));
+          expect(ctx.player.current.uri.host, 'server');
+          expect(ctx.player.current.log, contains('seek 60'));
+          expect(relay.reads, isEmpty);
+        });
+
+        test('do so after a jump that got stuck as well', () async {
+          beginInPieces(length: null);
+          await ctx.sut.start(ctx.item, from: _minute);
+          ctx.player.current.holdSeek = Completer();
+          unawaited(ctx.sut.seekTo(_minute ~/ 2));
+          await ctx.settle();
+
+          await ctx.advance(convertedSeekLimit, isMoving: false);
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.uri.host, 'server');
+          expect(ctx.player.current.log, contains('seek 30'));
+        });
       });
 
       test('begin where someone jumped to while the server still said where the pieces are', () async {

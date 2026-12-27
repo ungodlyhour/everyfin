@@ -1085,13 +1085,17 @@ class Playback {
   /// The pieces that the server makes of a finished video. None for a file, or when nobody knows.
   Future<List<VideoPiece>> _findPieces(PlaybackPlan? plan) async => (await _findList(plan))?.pieces ?? const [];
 
+  /// Whether the server lists all the pieces at once. Of a video whose length it does not know, it lists those it has made
+  /// so far, just as of one that has no end yet.
+  bool _isListedWhole(PlaybackPlan plan) => !state.value.isGrowing && plan.source.runTimeTicks != null;
+
   Future<WholeList?> _findList(PlaybackPlan? plan) async {
     final relay = _relay;
     if (plan == null ||
         relay == null ||
         plan.method == PlayMethod.directPlay ||
         plan.isOneWay ||
-        state.value.isGrowing) {
+        !_isListedWhole(plan)) {
       return null;
     }
 
@@ -2482,7 +2486,7 @@ class Playback {
   /// choice.
   Future<Uri?> _offerQualities(PlaybackPlan plan) async {
     final (relay, most, source) = (_relay, _automaticBitrate, state.value.source);
-    final isMade = plan.method == PlayMethod.transcode && source?.videoStream != null && !state.value.isGrowing;
+    final isMade = plan.method == PlayMethod.transcode && source?.videoStream != null && _isListedWhole(plan);
     if (relay == null || most == null || !isMade || _isSoundAlone || !_planner.hasQualities) {
       return null;
     }
