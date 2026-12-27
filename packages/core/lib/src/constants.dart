@@ -1011,11 +1011,12 @@ const controlsPictureWidth = 600;
 const seerrPort = 5055;
 
 /// How long to wait for it: when nobody knows whether it is there, for a search, for most things, and for what makes it
-/// ask others first. What changes something is only given up on when it surely got lost.
+/// ask others first. That can be Sonarr and then Radarr, each of which it waits ten seconds for. What changes something is
+/// only given up on when it surely got lost.
 const seerrLookTimeout = Duration(seconds: 3);
 const seerrSearchTimeout = Duration(seconds: 8);
 const seerrTimeout = Duration(seconds: 10);
-const seerrSlowTimeout = Duration(seconds: 20);
+const seerrSlowTimeout = Duration(seconds: 30);
 const seerrActTimeout = Duration(seconds: 20);
 
 /// How many of its pages to ask for before a list ends that has little left once everything is left out that should be.

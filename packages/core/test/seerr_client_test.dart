@@ -399,6 +399,22 @@ void main() {
     }
   });
 
+  test('waits for what waits until Radarr and Sonarr were given up on', () async {
+    // It asks one after the other, and gives each ten seconds unless its owner changed that.
+    const answers = Duration(milliseconds: 20150);
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final answer = Completer<Object?>();
+      final (server: _, :sut, cookies: _) = newClient({'GET /request': answer});
+      final asked = sut.getRequests(start: 0, limit: 20);
+
+      expect(timers.delays.single, greaterThan(answers));
+      answer.complete(recordedBody('requests-own'));
+
+      expect((await asked).entries, isNotEmpty);
+    });
+  });
+
   test('waits no longer than it should', () async {
     final timers = HeldTimers();
     await timers.run(() async {
