@@ -70,6 +70,9 @@ abstract class LineMark {
   bool get isHeld => _isHeld && target.value != null;
   bool _isHeld = false;
 
+  /// Whether a key looks for a place: it runs along the line, or has done so, and presses come closer now. A skip is less.
+  bool get isSought => target.value != null && (_run != null || _rung != null);
+
   /// The way of the key that is down. A key does nothing more after OK and Back until it is pressed again.
   int? _down;
 

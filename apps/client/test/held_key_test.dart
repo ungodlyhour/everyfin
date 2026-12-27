@@ -39,7 +39,7 @@ void main() {
       .toPlainText();
 
   /// Two hours long, and at 20:00.
-  Future<TestContext> play(WidgetTester tester) async {
+  Future<TestContext> play(WidgetTester tester, {Size? phone}) async {
     final ticks = const Duration(hours: 2).inTicks;
     final sources = [
       {...(newFilm(500)['MediaSources']! as List<Object?>).first! as Map<String, Object?>, 'RunTimeTicks': ticks},
@@ -47,7 +47,7 @@ void main() {
     final ctx = TestContext(tester, {
       'POST /Items/m500/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': sources},
     });
-    await ctx.start();
+    await ctx.start(phone: phone);
     await ctx.play({
       ...newFilm(500),
       'RunTimeTicks': ticks,
@@ -265,6 +265,41 @@ void main() {
       expect(times(tester), hasLength(1));
       await ctx.finish();
     });
+  });
+
+  group('with a keyboard on a phone', () {
+    for (final (name, phone, stepCount) in [('lying', const Size(844, 390), 2), ('upright', const Size(390, 844), 0)]) {
+      testWidgets('$name, the same is to be seen, and a skip needs none of it', (tester) async {
+        final ctx = await play(tester, phone: phone);
+        // The first key after a finger only says where someone is.
+        await sendKey(tester, right);
+        await ctx.settle();
+        expect(jumps(ctx), isEmpty);
+
+        await tester.sendKeyDownEvent(right);
+        await tester.sendKeyUpEvent(right);
+        await tester.pump();
+        expect(target(tester), isNotNull);
+        expect(find.byType(SeekBubble), findsNothing);
+
+        await holdDown(ctx, right, const Duration(seconds: 2));
+        expect(told(tester), endsWith('›'));
+        await tester.sendKeyUpEvent(right);
+        await tester.pump();
+        expect(told(tester), startsWith(formatted(target(tester)!)));
+        expect(find.byType(SeekStep), findsNWidgets(stepCount));
+        for (final part in find.byType(SeekStep).evaluate()) {
+          final place = tester.getRect(find.byWidget(part.widget));
+          expect(place.left, greaterThanOrEqualTo(0));
+          expect(place.right, lessThanOrEqualTo(phone.width));
+        }
+
+        await ctx.settle(heldScrubDelay);
+        expect(find.byType(SeekBubble), findsNothing);
+        expect(jumps(ctx), hasLength(1));
+        await ctx.finish();
+      });
+    }
   });
 
   testWidgets('on a channel a held key ends at live, and goes there', (tester) async {

@@ -127,7 +127,7 @@ void main() {
     test('is still one skip when the key was held a little too long', () {
       inTime(() {
         hold(1, 640);
-        expect((seconds(), sut.steps), (from + 30, null));
+        expect((seconds(), sut.steps, sut.isSought), (from + 30, null, false));
         rest(fileScrubDelay.inMilliseconds);
         expect(sut.jumps, [from + 30]);
       });
@@ -147,7 +147,7 @@ void main() {
         hold(1, 2500);
         final before = seconds()!;
         sut.move(-1);
-        expect((seconds(), sut.steps), (before - 10, null));
+        expect((seconds(), sut.steps, sut.isSought), (before - 10, null, false));
         rest(fileScrubDelay.inMilliseconds);
         expect(sut.jumps, hasLength(1));
       });
@@ -454,10 +454,12 @@ void main() {
     test('says nothing of that while the key is held, or a hand has the mark', () {
       inTime(() {
         hold(1, 3000, isLetGo: false);
-        expect(sut.steps, isNull);
+        expect((sut.steps, sut.isSought), (null, true));
         sut.release(1);
+        expect(sut.steps, isNotNull);
+        expect(sut.isSought, isTrue);
         sut.hold((place: Duration.zero, isLive: false));
-        expect(sut.steps, isNull);
+        expect((sut.steps, sut.isSought), (null, false));
       });
     });
 
@@ -470,7 +472,7 @@ void main() {
         expect(sut.jumps, isEmpty);
         rest(1);
         expect(sut.jumps, hasLength(1));
-        expect(sut.steps, isNull);
+        expect((sut.steps, sut.isSought), (null, false));
         key.press(1);
         expect(sut.target.value, sut.position + defaultSkipForward);
       });

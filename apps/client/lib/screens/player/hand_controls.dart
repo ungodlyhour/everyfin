@@ -402,10 +402,10 @@ class _Over extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ObserveWhat(
-    [controls.scrubber.target],
-    read: () => controls.scrubber.isHeld,
+    [controls.scrubber.target, controls.scrubber.sign],
+    read: () => controls.scrubber.isHeld || controls.scrubber.isSought,
     // Whoever looks for a place sees that, and where the line leads.
-    builder: (context, isHeld) => _buildAll(context, isLooking: isHeld || controls.cover != null),
+    builder: (context, isLooking) => _buildAll(context, isLooking: isLooking || controls.cover != null),
   );
 
   Widget _buildAll(BuildContext context, {required bool isLooking}) {

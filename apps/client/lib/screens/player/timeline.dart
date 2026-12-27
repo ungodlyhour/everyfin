@@ -61,6 +61,7 @@ class _TimelineState extends State<Timeline> {
 
   /// Room beside the line, which its times have.
   static const _besideLine = (before: 136.0, after: 100.0);
+  static const _besideNothing = (before: 0.0, after: 0.0);
 
   /// Across the room the line is only for where someone is.
   late final bool _isNear = ServicesScope.of(context).platform.isNear;
@@ -158,7 +159,7 @@ class _TimelineState extends State<Timeline> {
                   : AboveMark(
                       share: mark,
                       beside: _buildSteps(target),
-                      beyond: _besideLine,
+                      beyond: _isForFingers ? _besideNothing : _besideLine,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: _bubbleWidth),
                         child: _buildBubble(
@@ -256,11 +257,11 @@ class _TimelineState extends State<Timeline> {
   }
 
   /// The hand on the line brings its own. Under a finger there is only one while something is held, such as the picture,
-  /// and where the controls are below that it is there.
+  /// and where the controls are below that it is there. Somebody may also have a keyboard with that screen.
   bool get _hasBubble => switch (widget.form) {
     ControlsForm.bar => !_scrubber.isHeld,
-    ControlsForm.over => _scrubber.isHeld && !_isHeld,
-    ControlsForm.below => false,
+    ControlsForm.over => _scrubber.isHeld && !_isHeld || _scrubber.isSought,
+    ControlsForm.below => _scrubber.isSought,
   };
 
   double get _bubbleWidth => _isForFingers ? SeekBubble.width : SeekPreviewImage.usualWidth;
@@ -277,12 +278,12 @@ class _TimelineState extends State<Timeline> {
   BoxConstraints _widthOf(double width) =>
       _isNear ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
 
-  /// Where the next press leads, once there is more to a press than a skip.
+  /// Where the next press leads, once there is more to a press than a skip. A screen that is upright has no room for it.
   ({Widget before, Widget after})? _buildSteps(Duration target) {
     Widget step(Aim aim) => SeekStep(player: widget.player, aim: aim, from: target, programme: _programme);
     return switch (_scrubber.steps) {
-      (:final back, :final on) => (before: step(back), after: step(on)),
-      null => null,
+      (:final back, :final on) when widget.form != ControlsForm.below => (before: step(back), after: step(on)),
+      _ => null,
     };
   }
 

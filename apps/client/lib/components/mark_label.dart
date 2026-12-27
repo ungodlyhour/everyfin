@@ -29,7 +29,7 @@ class MarkLabel extends StatelessWidget {
     final target = mark.target.value;
     final sign = mark.sign.value;
     final steps = mark.steps;
-    if (target == null || sign == null && steps == null) {
+    if (target == null || !mark.isSought) {
       return const SizedBox.shrink();
     }
 
