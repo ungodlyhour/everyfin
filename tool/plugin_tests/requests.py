@@ -156,6 +156,16 @@ def check_with(jellyfin, seerr):
     time.sleep(16)
     expect("ben, once it does", say("ben", ""), (200, {"state": "on"}))
 
+    # Seerr asks Jellyfin about whoever is new, with a key that somebody may delete there.
+    add("nora")
+    jellyfin.call("DELETE", f"/Auth/Keys/{seerr.call('GET', 'settings/jellyfin')['apiKey']}")
+    expect("nora, while Seerr cannot ask Jellyfin", (say("nora", ""), say("nora", "/api/v1/auth/me")), ((200, {"state": "unreachable"}), (424, {"state": "unreachable"})))
+    expect("ben meanwhile, and the page", (say("ben", ""), on_page()["state"]), ((200, {"state": "on"}), "Seerr could not add somebody who is new there. Its log says why."))
+    jellyfin.call("POST", "/Auth/Keys", app="Seerr")
+    keys = [key["AccessToken"] for key in jellyfin.call("GET", "/Auth/Keys")["Items"] if key["AppName"] == "Seerr"]
+    seerr.call("POST", "settings/jellyfin", {"apiKey": keys[-1]})
+    expect("saving again", (save(key=""), on_page()["state"], say("nora", "")), (None, "Connected.", (200, {"state": "on"})))
+
     # What they hear and what they may do.
     status, made = request("ben", METROPOLIS, userId=1)
     expect("a request", (status, made["requestedBy"]["displayName"], made["media"]["tmdbId"]), (201, "ben", METROPOLIS))

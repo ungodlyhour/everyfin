@@ -19,7 +19,7 @@ In [`about`](../../examples/about/with-requests.json), without asking Seerr:
 | --- | --- |
 | `on`, `off`, `not_for_you` | As above |
 | `unknown_there` | Seerr does not know them and does not let them in. An administrator adds them there |
-| `unreachable` | Seerr does not answer, or not as it should. The page says why |
+| `unreachable` | Seerr does not answer, or not as it should, or it could not add this person. The page says why |
 
 ## What can be asked
 

@@ -28,6 +28,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     // An app gives up on the slowest answers after 30 seconds.
     private static readonly TimeSpan LongPatience = TimeSpan.FromSeconds(35);
 
+    private const string CannotAdd = "Seerr could not add somebody who is new there. Its log says why.";
     private const string Facts = "settings/public";
     private const string ProofCookie = "_csrf";
     private const string ProofHeaderCookie = "XSRF-TOKEN";
@@ -36,7 +37,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private readonly ConcurrentDictionary<Guid, SeerrPerson> _people = new();
-    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _unknown = new();
+    private readonly ConcurrentDictionary<Guid, NotAdded> _notAdded = new();
     private readonly ConcurrentDictionary<Guid, Lazy<Task<SeerrPerson?>>> _adding = new();
     private volatile Absence? _absence;
     private volatile Proof? _proof;
@@ -44,7 +45,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private volatile bool _hasEnded;
 
     /// <summary>How it stands, in a sentence. Null as long as nobody has asked anything.</summary>
-    public string? State => _absence?.Why ?? (_hasAnswered ? "Connected." : null);
+    public string? State => _absence?.Why ?? (_notAdded.Values.Any(one => one.HasFailed) ? CannotAdd : _hasAnswered ? "Connected." : null);
 
     private string NoSeerr => $"There is no Seerr at {address}.";
 
@@ -57,7 +58,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     public async Task<string?> Check(CancellationToken stop)
     {
         _absence = null;
-        _unknown.Clear();
+        _notAdded.Clear();
         try
         {
             await GetFacts(stop);
@@ -114,9 +115,13 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
 
         // It is somebody else's word. What is not exactly as expected counts for nothing.
         var isTheirs = status == (int)HttpStatusCode.OK && Guid.TryParse(Read<string>(says, "jellyfinUserId"), out var id) && id == person;
-        return isTheirs && Read<int>(says, "id") is > 0 and var number
-            ? _people[person] = new(number, Read<int>(says, "permissions"))
-            : throw IsAway(NoSeerr);
+        if (!isTheirs || Read<int>(says, "id") is not (> 0 and var number))
+        {
+            throw IsAway(NoSeerr);
+        }
+
+        _notAdded.TryRemove(person, out _);
+        return _people[person] = new(number, Read<int>(says, "permissions"));
     }
 
     /// <summary>Whoever asks for several things at once waits for the same answer, or Seerr would add them several times.</summary>
@@ -132,25 +137,28 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
                 return found;
             }
 
-            if (_unknown.TryGetValue(person, out var until) && clock.GetUtcNow() < until)
+            if (_notAdded.TryGetValue(person, out var before) && clock.GetUtcNow() < before.Until)
             {
-                return null;
+                return before.HasFailed ? throw new SeerrIsAwayException(CannotAdd) : null;
             }
 
+            var hasFailed = false;
             // Only whom it would let sign in by themselves.
             var facts = await GetFacts(CancellationToken.None);
             if (Read<bool>(facts, "mediaServerLogin") && Read<bool>(facts, "newPlexLogin"))
             {
                 var people = new { JellyfinUserIds = new[] { person.ToString("N") } };
-                await SendAsAdministrator(HttpMethod.Post, "user/import-from-jellyfin", people, LongPatience, CancellationToken.None);
+                var (status, _) = await SendAsAdministrator(HttpMethod.Post, "user/import-from-jellyfin", people, LongPatience, CancellationToken.None);
                 if (await Look(person, CancellationToken.None) is { } added)
                 {
                     return added;
                 }
+
+                hasFailed = status >= (int)HttpStatusCode.BadRequest;
             }
 
-            _unknown[person] = clock.GetUtcNow() + Pause;
-            return null;
+            _notAdded[person] = new(hasFailed, clock.GetUtcNow() + Pause);
+            return hasFailed ? throw new SeerrIsAwayException(CannotAdd) : null;
         }
         finally
         {
@@ -303,6 +311,9 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
 
     /// <summary>Why nobody asks it for a while.</summary>
     private sealed record Absence(string Why, DateTimeOffset Until);
+
+    /// <summary>Whether Seerr failed to add somebody or does not let them in, and until when neither is tried again.</summary>
+    private sealed record NotAdded(bool HasFailed, DateTimeOffset Until);
 
     /// <summary>Two halves that belong together.</summary>
     private sealed record Proof(string Cookie, string Header);

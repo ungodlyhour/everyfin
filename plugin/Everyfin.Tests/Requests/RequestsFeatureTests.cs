@@ -536,6 +536,67 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         Assert.Single(_seerr.All, one => one.What.StartsWith("POST user/import", StringComparison.Ordinal));
     }
 
+    // It says so when it cannot reach Jellyfin, or when somebody of that name is there already.
+    [Fact]
+    public async Task Whom_Seerr_fails_to_add_is_not_turned_away()
+    {
+        var nora = _sut.AddAccount("nora");
+        await Save();
+        _seerr.Forget();
+        _seerr.Answers["POST user/import-from-jellyfin"] = (500, """{"message":"INVALID_AUTH_TOKEN"}""");
+
+        Assert.Equal((HttpStatusCode.OK, "unreachable"), await GetState(nora));
+        Assert.Equal((HttpStatusCode.FailedDependency, "unreachable"), await AskForState(nora, "movie/19"));
+
+        // It is not tried each time, and says nothing about the others.
+        Assert.Single(_seerr.All, asked => asked.What.StartsWith("POST", StringComparison.Ordinal));
+        Assert.Equal((HttpStatusCode.OK, Film), await Ask(_anna, "movie/19"));
+        Assert.Equal("Seerr could not add somebody who is new there. Its log says why.", await GetLine());
+
+        _seerr.Answers.Remove("POST user/import-from-jellyfin");
+        _sut.Clock.Pass(TimeSpan.FromSeconds(15));
+        Assert.Equal((HttpStatusCode.OK, "on"), await GetState(nora));
+        Assert.Equal("Connected.", await GetLine());
+    }
+
+    [Fact]
+    public async Task Whoever_is_there_by_now_was_added_whatever_Seerr_said()
+    {
+        var nora = _sut.AddAccount("nora");
+        await Save();
+        _seerr.Answers["POST user/import-from-jellyfin"] = (500, "{}");
+        _seerr.Wait = what =>
+        {
+            if (what.StartsWith("POST", StringComparison.Ordinal))
+            {
+                _seerr.People[nora] = (9, 32);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal((HttpStatusCode.OK, "on"), await GetState(nora));
+        Assert.Equal("Connected.", await GetLine());
+    }
+
+    [Fact]
+    public async Task Saving_asks_Seerr_anew()
+    {
+        var nora = _sut.AddAccount("nora");
+        await Save();
+        _seerr.Answers["POST user/import-from-jellyfin"] = (500, "{}");
+        await GetState(nora);
+        _seerr.Answers["GET settings/public"] = (503, "");
+        Assert.Null(await Save(key: ""));
+        Assert.Equal($"Nobody answers at {_seerr.Address}.", await GetLine());
+        _seerr.Answers.Clear();
+
+        Assert.Null(await Save(key: ""));
+
+        Assert.Equal("Connected.", await GetLine());
+        Assert.Equal((HttpStatusCode.OK, "on"), await GetState(nora));
+    }
+
     [Fact]
     public async Task While_Seerr_is_away_everybody_hears_that_at_once()
     {
@@ -768,8 +829,12 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         return (string?)says!["problem"];
     }
 
-    private async Task<JsonNode> GetSettings() =>
-        (await _sut.AskAs("administrator", "/everyfin/api/settings")).Says!["features"]!["requests"]!["settings"]!;
+    private async Task<JsonNode> GetSettings() => (await GetPage())["settings"]!;
+
+    /// <summary>What the page says about how it stands.</summary>
+    private async Task<string?> GetLine() => (string?)(await GetPage())["state"];
+
+    private async Task<JsonNode> GetPage() => (await _sut.AskAs("administrator", "/everyfin/api/settings")).Says!["features"]!["requests"]!;
 
     private async Task<string> Describe(string who) => (await _sut.AskAs(who, "/everyfin/api/about")).Says!["features"]!["requests"]!.ToJsonString();
 
