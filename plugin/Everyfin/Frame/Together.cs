@@ -30,7 +30,8 @@ public sealed class Together
     }
 
     /// <summary>Somebody is about to play one of these files of a title there, and the others watch it with them.</summary>
-    public void Add(string device, Guid player, IReadOnlyCollection<Guid> files, IReadOnlyCollection<Guid> others)
+    /// <param name="round">What they have chosen it in, by which they can <see cref="Leave"/>.</param>
+    public void Add(string round, string device, Guid player, IReadOnlyCollection<Guid> files, IReadOnlyCollection<Guid> others)
     {
         lock (_turn)
         {
@@ -39,7 +40,19 @@ public sealed class Together
                 _shows.Remove(old);
             }
 
-            _shows[device] = new(player, files, others, _clock.GetTimestamp());
+            _shows[device] = new(round, player, files, _clock.GetTimestamp()) { Others = others };
+        }
+    }
+
+    /// <summary>Somebody does not watch any more what was chosen there. Without the one who plays it, nobody does.</summary>
+    public void Leave(string round, Guid person)
+    {
+        lock (_turn)
+        {
+            foreach (var show in _shows.Values.Where(show => show.Round == round))
+            {
+                show.Others = show.Player == person ? [] : [.. show.Others.Where(other => other != person)];
+            }
         }
     }
 
@@ -87,8 +100,10 @@ public sealed class Together
 
     private bool IsOver(Show show) => _clock.GetElapsedTime(show.Noted) >= AtMost || (show.Ended is { } ended && _clock.GetElapsedTime(ended) >= Afterwards);
 
-    private sealed record Show(Guid Player, IReadOnlyCollection<Guid> Files, IReadOnlyCollection<Guid> Others, long Noted)
+    private sealed record Show(string Round, Guid Player, IReadOnlyCollection<Guid> Files, long Noted)
     {
+        public required IReadOnlyCollection<Guid> Others { get; set; }
+
         public bool HasBegun { get; set; }
 
         public long? Ended { get; set; }

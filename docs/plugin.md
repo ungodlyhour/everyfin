@@ -125,7 +125,7 @@ public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
 
 ### Whoever watches together
 
-Several people can watch what one of them plays, and Jellyfin hears nothing of them. `Together` knows it as soon as "Pick for us" has begun something: `together.FindOthers(device, player, title)` names everybody but the player, and nobody for everything else that is played. Whatever counts for whoever watches, such as their time, counts for these people as well.
+Several people can watch what one of them plays, and Jellyfin hears nothing of them. `Together` knows it as soon as "Pick for us" has begun something: `together.FindOthers(device, player, title)` names everybody but the player, and nobody for everything else that is played. Whatever counts for whoever watches, such as their time, counts for these people as well. Ask each time, because somebody can leave in the middle.
 
 `TimeLeft` is the other way round. What limits the time of people sets `Of` in its constructor, to how long something may be that this person begins now, or `null` without a limit. "Pick for us" proposes nothing longer.
 

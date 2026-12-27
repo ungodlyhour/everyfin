@@ -2706,7 +2706,7 @@ What someone has taken along to where the server cannot be reached.
 - For a series it says which episode begins: the first one that is there, specials aside. A series of which somebody may not see that one is not proposed.
 - It says why, with a genre that all of them watch, and the rating. It never says who has seen something, who may not see it or whose limit counts, also when nothing is left.
 - Not every evening begins with the same title. The next ten and the ten before come at once, also from 30,000 films.
-- Once the title was seen to its end, it counts as watched for all of them, in every app. Whoever may not see it any more by then is left out. Nothing else that is played there counts for the others, and Jellyfin shows only the one who plays it.
+- Once the title was seen to its end, it counts as watched for all of them, in every app. Whoever may not see it any more by then is left out, and so is whoever has left, at any time until then. Nothing else that is played there counts for the others, and Jellyfin shows only the one who plays it.
 - It is over with another title, and nothing of it is kept but what counts as watched.
 - The client does not use it yet, and the page of the plugin says so.
 

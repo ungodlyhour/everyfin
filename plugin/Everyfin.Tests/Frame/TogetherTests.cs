@@ -21,7 +21,7 @@ public sealed class TogetherTests : IDisposable
     public TogetherTests()
     {
         _sut = new(_jellyfin.SessionManager, _jellyfin.Clock);
-        _sut.Add(Tv, Anna, [Film.Id, Longer.Id], [Ben, Kim]);
+        _sut.Add("round", Tv, Anna, [Film.Id, Longer.Id], [Ben, Kim]);
     }
 
     public void Dispose() => _jellyfin.Dispose();
@@ -103,6 +103,27 @@ public sealed class TogetherTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_leaves_does_not_watch_it_any_more()
+    {
+        _sut.Add("round", "phone", Kim, [Other.Id], [Anna, Ben]);
+        _sut.Add("another round", "computer", Kim, [Other.Id], [Ben]);
+
+        _sut.Leave("round", Ben);
+
+        Assert.Equal([Kim], Find(Film));
+        Assert.Equal([Anna], _sut.FindOthers("phone", Kim, Other.Id));
+        Assert.Equal([Ben], _sut.FindOthers("computer", Kim, Other.Id));
+    }
+
+    [Fact]
+    public void Without_the_one_who_plays_it_nobody_watches_it_together()
+    {
+        _sut.Leave("round", Anna);
+
+        Assert.Empty(Find(Film));
+    }
+
+    [Fact]
     public void Whoever_never_began_it_and_takes_something_else_has_ended_it()
     {
         Pass(TimeSpan.FromMinutes(10));
@@ -136,8 +157,8 @@ public sealed class TogetherTests : IDisposable
     [Fact]
     public void What_is_chosen_next_takes_its_place()
     {
-        _sut.Add(Tv, Anna, [Other.Id], [Ben]);
-        _sut.Add("phone", Kim, [Film.Id], [Ben]);
+        _sut.Add("round", Tv, Anna, [Other.Id], [Ben]);
+        _sut.Add("round", "phone", Kim, [Film.Id], [Ben]);
 
         Assert.Equal([], Find(Film));
         Assert.Equal([Ben], Find(Other));

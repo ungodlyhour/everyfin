@@ -36,7 +36,7 @@ internal sealed class PicksFeature(
     {
         addresses.Post("1", (Person person) => Say(rounds.Open(person.Id)));
         addresses.Post("1/{round}/people", (string round, Person person) => Change(round, found => found.Add(person.Id)));
-        addresses.Delete("1/{round}/people", (string round, Person person) => Change(round, found => found.Remove(person.Id)));
+        addresses.Delete("1/{round}/people", Leave);
         addresses.Get("1/{round}/titles", GetTitles);
         addresses.Post("1/{round}/play", Play);
     }
@@ -83,6 +83,15 @@ internal sealed class PicksFeature(
         return Say(round);
     }
 
+    private IResult Leave(string round, Person person)
+    {
+        var said = Change(round, found => found.Remove(person.Id));
+
+        // A film goes on for longer than the round that it was chosen in.
+        together.Leave(round, person.Id);
+        return said;
+    }
+
     private async Task<IResult> GetTitles(string round, string kind, int? minutes, int? from, Person person, CancellationToken stop)
     {
         if (ReadKind(kind) is not { } what || minutes < 1 || from < 0)
@@ -90,7 +99,7 @@ internal sealed class PicksFeature(
             return Results.BadRequest();
         }
 
-        if (FindFor(person, round) is not { } found)
+        if (rounds.Find(round) is not { } found)
         {
             return SayGone();
         }
@@ -98,7 +107,8 @@ internal sealed class PicksFeature(
         await Turn.WaitAsync(stop);
         try
         {
-            return FindGroup(found, what, minutes) is { } group ? Say(Choose(found, group, minutes, from ?? 0, stop)) : SayGone();
+            // Not before it is their turn, because without this person the others may be shown more than they may see.
+            return FindPeople(found, person) is { } people && FindGroup(people, what, minutes) is { } group ? Say(Choose(found, group, minutes, from ?? 0, stop)) : SayGone();
         }
         finally
         {
@@ -150,18 +160,24 @@ internal sealed class PicksFeature(
             return Results.BadRequest();
         }
 
-        if (FindFor(person, round) is not { } found)
+        if (rounds.Find(round) is not { } found || FindPeople(found, person) is not { } people)
         {
             return SayGone();
         }
 
-        if (found.FindShown(title) is not var (kind, minutes) || FindGroup(found, kind, minutes) is not { } group || titles.Check(title, group) is not { } offer)
+        if (found.FindShown(title) is not var (kind, minutes) || FindGroup(people, kind, minutes) is not { } group || titles.Check(title, group) is not { } offer)
         {
             return Say(new { state = NotForYou });
         }
 
-        Guid[] others = [.. group.People.Select(one => one.Id).Where(one => one != person.Id)];
-        together.Add(device, person.Id, offer.Versions, others);
+        together.Add(round, device, person.Id, offer.Versions, [.. people.Where(one => one != person.Id)]);
+
+        // Whoever left while that was looked up was not in it yet, so nothing has taken them out.
+        foreach (var gone in people.Except(found.People))
+        {
+            together.Leave(round, gone);
+        }
+
         return Say(new { state = Ready, start = Write(offer.Start), versions = offer.Versions.Select(Write) });
     }
 
@@ -189,13 +205,12 @@ internal sealed class PicksFeature(
         }
     }
 
-    // Whoever is not in there hears the same as for one that never was.
-    private Round? FindFor(Person person, string id) => rounds.Find(id) is { } round && round.People.Contains(person.Id) ? round : null;
+    /// <summary>Everybody in a round at this moment. Null for whoever is not among them, who hears the same as for a round that never was.</summary>
+    private static Guid[]? FindPeople(Round round, Person person) => round.People is var people && people.Contains(person.Id) ? people : null;
 
-    /// <summary>Everybody in a round as they are now. Null when one of them has no account any more.</summary>
-    private Group? FindGroup(Round round, Kind kind, int? minutes)
+    /// <summary>The same people as they are now. Null when one of them has no account any more.</summary>
+    private Group? FindGroup(Guid[] ids, Kind kind, int? minutes)
     {
-        var ids = round.People;
         User[] people = [.. ids.Select(users.GetUserById).OfType<User>()];
         if (people.Length == 0 || people.Length < ids.Length)
         {

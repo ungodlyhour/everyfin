@@ -80,15 +80,29 @@ public sealed class Inside : IDisposable
     public void Stop(Guid title, string device = "phone", string? playback = null) =>
         _stopped?.Invoke(this, new() { Item = new Movie { Id = title }, DeviceId = device, PlaySessionId = playback });
 
-    /// <summary>Somebody begins a title there, as the player says.</summary>
-    public void Begin(Guid person, BaseItem title, string device = WebServer.Device) =>
-        _started?.Invoke(this, new() { Item = title, DeviceId = device, Session = NewSession(person) });
+    /// <summary>Somebody begins a title there, as the player says, in this version of it.</summary>
+    public void Begin(Guid person, BaseItem title, string device = WebServer.Device, BaseItem? version = null) =>
+        _started?.Invoke(this, new() { Item = title, MediaSourceId = Write(version ?? title), DeviceId = device, Session = NewSession(person) });
 
-    /// <summary>Somebody ends a title there, and has seen it to its end or not.</summary>
-    public void End(Guid person, BaseItem title, bool isSeen = true, string device = WebServer.Device) =>
-        _stopped?.Invoke(this, new() { Item = title, DeviceId = device, Session = NewSession(person), PlayedToCompletion = isSeen });
+    /// <summary>Somebody ends a title there, at its end or halfway through.</summary>
+    public void End(Guid person, BaseItem title, bool isSeen = true, string device = WebServer.Device, BaseItem? version = null) =>
+        EndAt((version ?? title).RunTimeTicks / (isSeen ? 1 : 2), person, title, isSeen, device, version);
+
+    /// <summary>The same at any place or at none, with what Jellyfin makes of it.</summary>
+    public void EndAt(long? place, Guid person, BaseItem title, bool isSeen = true, string device = WebServer.Device, BaseItem? version = null, string? source = null) =>
+        _stopped?.Invoke(this, new()
+        {
+            Item = title,
+            MediaSourceId = source ?? Write(version ?? title),
+            DeviceId = device,
+            Session = NewSession(person),
+            PlaybackPositionTicks = place,
+            PlayedToCompletion = isSeen,
+        });
 
     public void Dispose() => _folder.Delete(recursive: true);
+
+    private static string Write(BaseItem version) => $"{version.Id:N}";
 
     private SessionInfo NewSession(Guid person) => new(SessionManager, NullLogger.Instance) { UserId = person };
 

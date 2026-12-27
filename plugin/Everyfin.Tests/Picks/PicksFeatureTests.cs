@@ -87,6 +87,35 @@ public sealed class PicksFeatureTests : IAsyncLifetime
         Assert.Equal(Gone, await Say(_ben, $"/{round}/play", HttpMethod.Post, new { title = film.Id }));
     }
 
+    // Questions wait for each other, and that may take seconds.
+    [Fact(Timeout = 20_000)]
+    public async Task Whoever_leaves_while_their_question_waits_does_not_hear_what_suits_the_others()
+    {
+        _jellyfin.Hide(_jellyfin.AddFilm("not for Kim"), _kim);
+        var (busy, round) = (await Open(_ben), await Open(_anna, _kim));
+        Task<string>? waits = null;
+
+        await Interrupt(
+            () => Say(_ben, $"/{busy}/titles?kind=film"),
+            async () =>
+            {
+                var found = LimitedFeature.Rounds!.Find(round)!;
+                var before = found.LastUsed;
+                Pass(TimeSpan.FromSeconds(1));
+                waits = Say(_kim, $"/{round}/titles?kind=film");
+                while (found.LastUsed == before)
+                {
+                    await Task.Delay(1, TestContext.Current.CancellationToken);
+                }
+
+                await Say(_kim, $"/{round}/people", HttpMethod.Delete);
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(Gone, await waits!);
+        Assert.Equal(["not for Kim"], await Choose(round));
+    }
+
     [Fact]
     public async Task Nobody_hears_more_of_a_round_that_is_not_theirs_than_of_none()
     {
@@ -493,6 +522,45 @@ public sealed class PicksFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Whoever_leaves_has_no_part_in_what_is_playing()
+    {
+        var film = _jellyfin.AddFilm("chosen");
+        var round = await Play(film, _anna, _ben, _kim);
+        _jellyfin.Jellyfin.Begin(Guid.Parse(_anna), film);
+
+        await Say(_ben, $"/{round}/people", HttpMethod.Delete);
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film);
+
+        Assert.Equal((0, 1), (_jellyfin.CountSeen(_ben, film), _jellyfin.CountSeen(_kim, film)));
+    }
+
+    [Fact]
+    public async Task Nor_when_the_round_is_over_before_the_film()
+    {
+        var film = _jellyfin.AddFilm("chosen");
+        var round = await Play(film, _anna, _ben, _kim);
+        Pass(TimeSpan.FromMinutes(40));
+
+        Assert.Equal(Gone, await Say(_ben, $"/{round}/people", HttpMethod.Delete));
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film);
+
+        Assert.Equal((0, 1), (_jellyfin.CountSeen(_ben, film), _jellyfin.CountSeen(_kim, film)));
+    }
+
+    [Fact(Timeout = 20_000)]
+    public async Task Nor_when_they_leave_at_the_same_moment_as_somebody_presses_play()
+    {
+        var film = _jellyfin.AddFilm("chosen");
+        var round = await Open(_anna, _ben, _kim);
+        await Choose(round);
+
+        await Interrupt(() => Say(_anna, $"/{round}/play", HttpMethod.Post, new { title = film.Id }), () => Say(_ben, $"/{round}/people", HttpMethod.Delete), TestContext.Current.CancellationToken);
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film);
+
+        Assert.Equal((0, 1), (_jellyfin.CountSeen(_ben, film), _jellyfin.CountSeen(_kim, film)));
+    }
+
+    [Fact]
     public async Task Whoever_it_cannot_be_noted_for_holds_up_nobody()
     {
         var film = _jellyfin.AddFilm("chosen");
@@ -586,11 +654,33 @@ public sealed class PicksFeatureTests : IAsyncLifetime
         return round;
     }
 
-    private async Task Play(BaseItem title, string first, params string[] others)
+    private Task<string> Play(BaseItem title, string first, params string[] others) => PlayAs(title is Folder ? "kind=series" : "kind=film", title, first, others);
+
+    /// <summary>They are proposed a title for what they have asked, and the first of them presses play.</summary>
+    private async Task<string> PlayAs(string question, BaseItem title, string first, params string[] others)
     {
         var round = await Open(first, others);
-        await Choose(round, title is Folder ? "kind=series" : "kind=film", first);
+        await Choose(round, question, first);
         Assert.Equal("ready", (string?)(await Ask(first, $"/{round}/play", HttpMethod.Post, new { title = title.Id }))["state"]);
+        return round;
+    }
+
+    /// <summary>Asks something, and does something else before the server has looked it up.</summary>
+    private async Task Interrupt(Func<Task> ask, Func<Task> meanwhile, CancellationToken stop)
+    {
+        using ManualResetEventSlim goesOn = new();
+        TaskCompletionSource looks = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _jellyfin.Asking = () =>
+        {
+            looks.TrySetResult();
+            goesOn.Wait(stop);
+        };
+        var asked = ask();
+        await looks.Task.WaitAsync(stop);
+        await meanwhile();
+        goesOn.Set();
+        await asked;
+        _jellyfin.Asking = null;
     }
 
     private async Task<string[]> Choose(string round, string question = "kind=film", string? who = null) =>

@@ -12,14 +12,14 @@ No app uses it yet.
 | --- | --- | --- |
 | `POST` (nothing behind the 1) | The first one | `{"state": "ready", "id": "4c1d…", "people": 1}`: a round, with this person in it |
 | `POST {id}/people` | Everybody who joins | The same, with `people` counted anew |
-| `DELETE {id}/people` | Whoever leaves | The same |
+| `DELETE {id}/people` | Whoever leaves | The same. What was begun with them does not count for them any more |
 | `GET {id}/titles?kind=film&minutes=120&from=0` | Anybody in it | Up to ten titles, and `next` |
 | `POST {id}/play` with `{"title": "97a0…"}` | Whoever is signed in where it plays | What begins, and from then on it is played for all of them |
 
 - `kind` is `film` or `series`. `minutes` is how long it may take at most, for a series its first episode. Without it any length will do.
 - `next` is the `from` of the next question, and `null` when there is nothing more. The order stays as long as the people, `kind` and `minutes` do, so an app can fetch the next ten early, or ask for the same ones again. With other people or another length it begins at 0.
 - **`titles` can be empty while `next` is not `null`.** Then 900 titles of a large library were looked at and nothing suited. An app can ask again.
-- `gone`: there is no such round, or this person is not in it. A round ends half an hour after the last question, with the server, and with the account of anybody in it. An app opens another one with the people it has.
+- `gone`: there is no such round, or this person is not in it any more. A round ends half an hour after the last question, with the server, and with the account of anybody in it. An app opens another one with the people it has.
 
 A title is
 
@@ -47,6 +47,7 @@ Among 300 of these, by chance, the best come first: by their rating, and by how 
 Once the title was seen to its end on the device that has asked for `play`, it counts as watched for the others, too. Jellyfin notes it for the one who plays it, as always. Nobody joins their session in Jellyfin, so nobody else can control it, and nothing else that is played there counts for them.
 
 - Whoever stops in the middle can go on with it later. It still counts for all until twelve hours after `play`.
+- Whoever leaves the round is not counted any more, also when the round itself is over by then and the answer is `gone`. When the one who plays it leaves, it counts for nobody else.
 - It is over once another title begins there, once somebody else plays there, and once it was seen. What comes before the film, such as a trailer, does not end it. The next episode is another title: an app that wants it to count for all needs another round.
 - What an app keeps to itself ("Don't note what I watch") counts for nobody.
 - Whoever has a limit of time has it counted (`Together` in [Frame](../Frame/Together.cs)).
