@@ -186,9 +186,7 @@ class Video(
     private var isEndTold = false
     private var isPassedOn = false
 
-    /** Whether a second layer is worth another try. The thread that reads the file asks. */
-    @Volatile
-    private var mayPlayBoth = true
+    private val firstLayer = FirstLayer(::playsBoth)
 
     /** Left out by the decoders that this video had before. */
     private var dropped = 0
@@ -257,7 +255,7 @@ class Video(
                 .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
             // What somebody has taken along is a file of this device.
             val source = if (wish.uri.scheme == "file") FileDataSource.Factory().setListener(received) else http
-            return ProgressiveMediaSource.Factory(source, FirstLayer(::playsBoth).outOf(subtitles.listenTo(files)))
+            return ProgressiveMediaSource.Factory(source, firstLayer.outOf(subtitles.listenTo(files)))
                 .setLoadErrorHandlingPolicy(if (wish.isGrowing) OneWay() else DefaultLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(wish.uri))
         }
@@ -287,7 +285,7 @@ class Video(
 
     /** A decoder for Dolby Vision is of use only where the screen shows that, and makes ordinary colours elsewhere. */
     private fun playsBoth(film: Format) =
-        mayPlayBoth && showsDolbyVision() && choice.hasForTwoLayers { it.isFormatSupported(context, film) }
+        showsDolbyVision() && choice.hasForTwoLayers { it.isFormatSupported(context, film) }
 
     fun prepare(fromMs: Long, answer: Answer) {
         preparing = answer
@@ -555,12 +553,12 @@ class Video(
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
         renderers.giveUp()
+        firstLayer.takeOver()
         takeNext()
     }
 
-    /** Begins anew at this place, without the decoders that have failed. Of two layers only the first plays from then on. */
+    /** Begins anew at this place, without the decoders that have failed. */
     private fun takeNext() {
-        mayPlayBoth = false
         val place = player.currentPosition
         watch.reset()
         hasShown = false
@@ -608,7 +606,7 @@ class Video(
             }
 
             // Media3 goes on to the next decoder by itself, but knows of none for the first layer alone.
-            if (video?.hasTwoLayers == true) {
+            if (firstLayer.takeOver()) {
                 return takeNext()
             }
         }

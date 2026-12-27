@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -46,7 +47,7 @@ private val PQ = ColorInfo.Builder()
 
 private fun newUnit(kind: Int, size: Int = 5_000) = ByteArray(size) { it.toByte() }.also { it[0] = (kind shl 1).toByte() }
 
-private fun newFilm(codecs: String = "dvhe.07.06", colours: ColorInfo? = PQ, type: String = MimeTypes.VIDEO_DOLBY_VISION) =
+fun newFilm(codecs: String = "dvhe.07.06", colours: ColorInfo? = PQ, type: String = MimeTypes.VIDEO_DOLBY_VISION) =
     Format.Builder().setSampleMimeType(type).setCodecs(codecs).setColorInfo(colours)
         .setInitializationData(listOf(PARAMETERS)).build()
 
@@ -143,9 +144,11 @@ class FirstLayerTest {
     @Before
     fun readStrictly() = ParsableByteArray.setShouldEnforceLimitOnLegacyMethods(true)
 
+    private val sut = FirstLayer { isBothPlayed }
+
     private fun open(film: Format, into: TrackOutput = queue, file: File = this.file): Extractor {
-        val sut = FirstLayer { isBothPlayed }.outOf(file)
-        sut.init(object : ExtractorOutput {
+        val opened = sut.outOf(file)
+        opened.init(object : ExtractorOutput {
             override fun track(id: Int, type: Int) = into
 
             override fun endTracks() = Unit
@@ -153,7 +156,7 @@ class FirstLayerTest {
             override fun seekMap(map: SeekMap) = Unit
         })
         file.track.format(film)
-        return sut
+        return opened
     }
 
     @Test
@@ -217,11 +220,11 @@ class FirstLayerTest {
 
     @Test
     fun `begins anew after a jump in the middle of a picture`() {
-        val sut = open(newFilm())
+        val opened = open(newFilm())
         file.begin(newUnit(SECOND_LAYER))
         file.track.sampleData(ParsableByteArray(MARK), MARK.size)
 
-        sut.seek(0, 0)
+        opened.seek(0, 0)
         file.send(*both)
 
         assertArrayEquals(wholeOf(first), queue.pictures.single())
@@ -253,6 +256,35 @@ class FirstLayerTest {
             assertArrayEquals(wholeOf(*begins), queue.pictures.removeAt(0))
             assertArrayEquals(wholeOf(first), queue.pictures.removeAt(0))
         }
+    }
+
+    @Test
+    fun `takes over once from a decoder for both, and then has nothing more to offer`() {
+        isBothPlayed = true
+        open(newFilm())
+        file.send(*both)
+
+        assertTrue(sut.takeOver())
+        open(newFilm())
+        file.send(*both)
+
+        assertEquals(MimeTypes.VIDEO_H265, queue.format!!.sampleMimeType)
+        assertFalse(sut.takeOver())
+    }
+
+    @Test
+    fun `cannot take over in what never came through here, such as the pieces of a list`() {
+        assertFalse(sut.takeOver())
+    }
+
+    @Test
+    fun `cannot take over where it plays already`() {
+        isBothPlayed = true
+        open(newFilm())
+
+        file.send(first)
+
+        assertFalse(sut.takeOver())
     }
 
     @Test

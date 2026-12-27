@@ -61,6 +61,23 @@ fun Format.toFirstLayer(): Format {
  */
 @OptIn(UnstableApi::class)
 class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
+    /** Whether the second layer is worth another try. The thread that reads the file asks. */
+    @Volatile
+    private var mayPlayBoth = true
+
+    @Volatile
+    private var hasGivenBoth = false
+
+    /**
+     * From the next time on that the file is read, the first layer plays alone. Returns false where that is nothing new, so that
+     * nobody tries the same again without end: where it did already, and in a list, whose pieces do not come through here.
+     */
+    fun takeOver(): Boolean {
+        val isNew = mayPlayBoth && hasGivenBoth
+        mayPlayBoth = false
+        return isNew
+    }
+
     /** Has everything that [files] find come through here. */
     fun outOf(files: ExtractorsFactory) = object : ExtractorsFactory {
         override fun createExtractors() = files.createExtractors().map(::outOf).toTypedArray()
@@ -123,7 +140,7 @@ class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
 
         override fun format(format: Format) {
             isSorted = format.hasTwoLayers
-            isCut = isSorted && !isBothPlayed(format)
+            isCut = isSorted && !(mayPlayBoth && isBothPlayed(format))
             undecided = format.takeIf { isSorted && !isCut }
             if (undecided == null) {
                 track.format(if (isCut) format.toFirstLayer() else format)
@@ -209,6 +226,7 @@ class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
             val kept = if (isCut) flags and C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA.inv() else flags
             undecided?.let {
                 isCut = !isBoth
+                hasGivenBoth = isBoth
                 track.format(if (isBoth) it else it.toFirstLayer())
             }
             undecided = null
