@@ -21,7 +21,12 @@
     #start svg { width: min(132px, 32vmin); height: auto; }
     #start.failed svg { opacity: .5; }
     #start p { margin: 0; max-width: 34em; }
-    #start button { font: inherit; padding: 10px 26px; border: 0; border-radius: 10px; background: #f4f4f6; color: #111; }
+    #start button, #late a { font: inherit; padding: 10px 26px; border: 0; border-radius: 10px; background: #f4f4f6; color: #111; }
+    #late { position: absolute; top: calc(50% + 100px); left: 24px; right: 24px; animation: come 15s step-end; }
+    #late p { margin: 0 auto; }
+    #late a { display: inline-block; margin-top: 28px; text-decoration: none; }
+    .begun #late { display: none; }
+    @keyframes come { from { visibility: hidden; } }
     @keyframes small { 18%, 24% { opacity: .12; } 38% { opacity: 1; } }
     @keyframes middle { 18%, 40% { opacity: .12; } 54% { opacity: 1; } }
     @keyframes large { 18%, 56% { opacity: .12; } 70% { opacity: 1; } }
@@ -33,11 +38,14 @@
       #start path:nth-of-type(1) { --fin: large; }
     }
   </style>
+  <noscript><style>#late { display: none; }</style></noscript>
 </head>
 <body>
   <!-- Lies over the app until that has something to show, see start.js. -->
   <div id="start">
     <!-- ICON -->
+    <!-- Comes after a while when there still is no start.js, because then nothing else can say so. -->
+    <div id="late"><p>This takes longer than it should.</p><a href="">Try again</a></div>
     <noscript><p>Everyfin needs JavaScript, which this browser does not run.</p></noscript>
   </div>
 </body>

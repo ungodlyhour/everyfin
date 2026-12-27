@@ -20,7 +20,12 @@ async function open(browser, { search = '', isBroken = false } = {}) {
     everyfinFiles: files,
     navigator: { platform: 'MacIntel', ...browser },
     location: { search },
-    document: { getElementById: () => null, createElement: () => ({}), head: { append: ({ href }) => fetched.push(href) } },
+    document: {
+      documentElement: {},
+      getElementById: () => null,
+      createElement: () => ({}),
+      head: { append: ({ href }) => fetched.push(href) },
+    },
     addEventListener: () => {},
     URLSearchParams,
     _flutter: {

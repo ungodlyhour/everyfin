@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const files = self.everyfinFiles;
+  // The page may not be there yet, but it knows then that this is.
+  document.documentElement.className = 'begun';
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   // What belongs to the browser stays with it, so the app never hears of these: the size of the page, going back and forward,

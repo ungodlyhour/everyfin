@@ -69,6 +69,7 @@ export async function openRig({ browser, account, files, folders, missing, start
     key,
     type,
     isTyping,
+    leave,
     reload: () => leave(() => page.send('Page.reload')),
     goTo: (url) => leave(() => page.send('Page.navigate', { url })),
     getAddress: () => page.run('location.hash'),

@@ -2439,7 +2439,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 ### WEB-1: the start
 
 - The page shows the logo as soon as it is there, on the background of the app, and goes over into the app without an empty moment. That needs nothing but the page itself.
-- When the app cannot start, the page says so in words and has a button to try again.
+- When the app cannot start, the page says so in words and has a button to try again. Where nothing has come but the page itself, that takes 15 seconds.
 - Everything comes from the place that the page itself comes from: the drawing engine, the typefaces, and the letters for all languages. Those for Chinese, Thai or Hebrew and the like are fetched once a text needs them.
 - It runs as WebAssembly in Chrome, Edge and their relatives, and as JavaScript elsewhere, also when the first does not come. The measure is how evenly a library moves: at least 60 pictures a second on a laptop's own screen, in each of the browsers. With `?js` behind the address it is always JavaScript.
 - The next visit fetches the page itself anew, and of the rest only what has changed.

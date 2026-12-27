@@ -52,6 +52,20 @@ for (const file of WEB_SERVERS.split(':')) {
       await wait('A word about it', () => page.run(`document.querySelector('#start.failed button')?.textContent === 'Try again'`));
     });
 
+    test('says so when not even what would say so comes', async () => {
+      const { page, site, wait, see, leave } = await open({ missing: /^start\./ });
+      await wait('The page', () => page.run(`!!document.querySelector('#late a')`));
+      const findAgain = () => page.run(`(() => {
+        const again = document.querySelector('#late a');
+        return again.checkVisibility({ visibilityProperty: true }) && again.textContent;
+      })()`);
+      assert.equal(await findAgain(), false, 'it may still come');
+      assert.equal(await wait('A word about it', findAgain), 'Try again');
+      site.missing = /^$/;
+      await leave(() => page.run(`document.querySelector('#late a').click()`));
+      await see(account.username);
+    });
+
     test('lets nobody past a PIN by loading the page anew', async () => {
       const { page, reload, press, see, signIn, wait } = await open();
       const findPage = () => wait('A page', async () => (await page.run(isThere('Home'))) ? 'in' : (await page.run(isThere("Who's watching?"))) && 'asked');
