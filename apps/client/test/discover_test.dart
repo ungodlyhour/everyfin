@@ -230,6 +230,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('describes a title of the next row when the first one has failed', (tester) async {
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer(const []),
+        answers: {'GET /api/v1/discover/trending': const RequestRejected(500, '')},
+      );
+
+      expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, startsWith('Outside '));
+      await ctx.finish();
+    });
+
     testWidgets('describes the first title before the remote gets there', (tester) async {
       final ctx = await startWith(tester, DiscoverServer([Wish(1)]));
 
@@ -241,14 +252,16 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('describes no title while the remote is on genres, and lights up what they are', (tester) async {
+    testWidgets('goes on describing the last title while the remote is on genres, and lights up what they are', (
+      tester,
+    ) async {
       Color? colourOf(String title) => tester.widget<Text>(find.text(title)).style?.color;
       final ctx = await openDiscover(tester, DiscoverServer(const []));
       expect(colourOf('Film genres'), Palette.textMuted);
 
       await ctx.press([down]);
       expect(ctx.isHighlighted('Action'), isTrue);
-      expect(find.byType(ItemHeading), findsNothing);
+      expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Outside 500');
       expect(colourOf('Film genres'), Palette.text);
 
       await ctx.press([up]);

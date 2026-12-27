@@ -67,8 +67,8 @@ class ShelvesView extends StatefulWidget {
   /// Picks another picture for wide cards.
   final ArtworkPicker? wideArtwork;
 
-  /// Null for a row of buttons, which are about nothing in particular.
-  final ValueChanged<BaseItemDto?>? onHighlight;
+  /// Not called for a row of buttons, which are about nothing in particular.
+  final ValueChanged<BaseItemDto>? onHighlight;
 
   /// Called when something is opened from here. Without it when that is all of a row.
   final ValueChanged<BaseItemDto?>? onOpen;
@@ -87,6 +87,16 @@ class ShelvesView extends StatefulWidget {
 
   /// See [SectionColumn.peek].
   final double peek;
+
+  /// Whether a row has buttons instead of cards.
+  static bool isStrip(Shelf shelf) => switch (shelf.kind) {
+    ShelfKind.libraryButtons ||
+    ShelfKind.filmGenres ||
+    ShelfKind.studios ||
+    ShelfKind.seriesGenres ||
+    ShelfKind.networks => true,
+    _ => false,
+  };
 
   @override
   State<ShelvesView> createState() => _ShelvesViewState();
@@ -243,21 +253,11 @@ class _ShelvesViewState extends State<ShelvesView> {
         : ListFailure(failure, isFocused: hasFocus);
   }
 
-  static bool _isStrip(ShelfKind kind) => switch (kind) {
-    ShelfKind.libraryButtons ||
-    ShelfKind.filmGenres ||
-    ShelfKind.studios ||
-    ShelfKind.seriesGenres ||
-    ShelfKind.networks => true,
-    _ => false,
-  };
-
-  Section _section(Shelf shelf) => _isStrip(shelf.kind)
+  Section _section(Shelf shelf) => ShelvesView.isStrip(shelf)
       ? buttonSection(
           context,
           id: shelf.id,
           title: describeShelf(shelf, today: _today),
-          onReach: () => widget.onHighlight?.call(null),
           actions: [
             for (final item in shelf.items.value!)
               RowAction(
@@ -446,18 +446,17 @@ class _ShelfViewState extends State<_ShelfView> {
   }
 }
 
-/// A titled row of buttons. Calls [onReach] when the remote gets there.
+/// A titled row of buttons.
 Section buttonSection(
   BuildContext context, {
   required Object id,
   required String title,
   required List<RowAction> actions,
-  VoidCallback? onReach,
 }) => Section(
   id: id,
   height: 116 * RoomText.growthOf(context),
   builder: (node, {required isAutofocused}) =>
-      _ButtonStrip(title: title, actions: actions, focusNode: node, isAutofocused: isAutofocused, onReach: onReach),
+      _ButtonStrip(title: title, actions: actions, focusNode: node, isAutofocused: isAutofocused),
 );
 
 class _ButtonStrip extends StatefulWidget {
@@ -466,14 +465,12 @@ class _ButtonStrip extends StatefulWidget {
     required this.actions,
     required this.focusNode,
     required this.isAutofocused,
-    required this.onReach,
   });
 
   final String title;
   final List<RowAction> actions;
   final FocusNode focusNode;
   final bool isAutofocused;
-  final VoidCallback? onReach;
 
   @override
   State<_ButtonStrip> createState() => _ButtonStripState();
@@ -482,18 +479,11 @@ class _ButtonStrip extends StatefulWidget {
 class _ButtonStripState extends State<_ButtonStrip> {
   bool _hasFocus = false;
 
-  void _onFocus(bool hasFocus) {
-    setState(() => _hasFocus = hasFocus);
-    if (hasFocus) {
-      widget.onReach?.call();
-    }
-  }
-
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: (_) => false,
-    onFocusChange: _onFocus,
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1021,7 +1021,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. Those kept from this person have another sign (REQ-14). When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used. What Seerr can do and hides is asked for again then as well.
-- Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at. For the same reason nothing is described there while the remote is on the names of genres, studios or networks.
+- Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at.
 
 **Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once. Delay every answer of Seerr by 200 ms: the first cards come after three of them, not after one for each row.
 
@@ -2001,9 +2001,9 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The row that it comes from begins with the second. Its picture goes up with the page.
 - It says the same however far someone scrolls and whatever is highlighted. All of the page is one list, which can be pulled down from anywhere to load it again. While it is still on its way, its place is kept free, so that nothing moves when it comes.
 - On a phone on its side there are only the rows. Whoever turns it stays at the row they were on.
-- With a remote, or a keyboard and a mouse in a large window, what is highlighted is described above the rows, as ever.
+- With a remote, or a keyboard and a mouse in a large window, the title that had the highlight last is described above the rows. It stays while the highlight is on buttons, such as those of the libraries, or in the line at the top, and while the mouse is on nothing. Before any title had it, and once that one has gone from the rows, the first title of the first row stands there, so the room for it is never empty. Discover does the same.
 
-**Check:** on a phone, watch part of a film, close the app and open it: one press on "Resume" goes on with it. Scroll down and up: the head is the same. Turn the phone: the rows alone, and the same one in sight, also after turning it back. Watch all that was begun to its end: the next episode stands there. Do it on a tablet, held both ways, and in a small window of a computer with the keys: the first press on OK plays. On a TV nothing has changed.
+**Check:** on a phone, watch part of a film, close the app and open it: one press on "Resume" goes on with it. Scroll down and up: the head is the same. Turn the phone: the rows alone, and the same one in sight, also after turning it back. Watch all that was begun to its end: the next episode stands there. Do it on a tablet, held both ways, and in a small window of a computer with the keys: the first press on OK plays. On a TV, and in a large window with a mouse, put the buttons of the libraries first and open the app: the first title is described. Highlight another, go back up to the buttons, and take the mouse off everything: it is still that one.
 
 ### PHN-14: the places of the app
 

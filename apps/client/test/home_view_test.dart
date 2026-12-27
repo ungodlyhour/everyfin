@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 String? highlighted(WidgetTester tester) => tester
     .widgetList<ItemCard>(find.byType(ItemCard))
@@ -108,6 +109,60 @@ void main() {
         await ctx.finish();
       });
     }
+
+    group('stays described', () {
+      String? described(WidgetTester tester) =>
+          tester.widgetList<ItemHeading>(find.byType(ItemHeading)).firstOrNull?.item.name;
+
+      Future<TestContext> open(WidgetTester tester) async {
+        final ctx = TestContext(tester, {
+          _settings: newSections(const ['librarybuttons', 'resume']),
+          'GET /UserItems/Resume': newPage([newFilm(1), newFilm(2)]),
+        });
+        await ctx.start(window: const Size(1280, 800));
+        return ctx;
+      }
+
+      testWidgets('on the buttons of the libraries, which begin with the first title', (tester) async {
+        final ctx = await open(tester);
+        expect((highlighted(tester), described(tester)), (null, 'Film 1'));
+
+        await ctx.press([down, right]);
+        expect((highlighted(tester), described(tester)), ('Film 2', 'Film 2'));
+
+        await ctx.press([up]);
+        expect((highlighted(tester), described(tester)), (null, 'Film 2'));
+        await ctx.finish();
+      });
+
+      testWidgets('when the mouse goes to the line at the top, or to nothing', (tester) async {
+        final ctx = await open(tester);
+        final mouse = TestMouse(ctx);
+        await mouse.pointAt(find.text('Film 2'));
+
+        for (final place in [tester.getCenter(find.text('Home')), const Offset(640, 200), const Offset(4, 790)]) {
+          await mouse.moveTo(place);
+          expect(described(tester), 'Film 2', reason: '$place');
+        }
+        await ctx.finish();
+      });
+
+      testWidgets('until it goes from the rows', (tester) async {
+        final ctx = await open(tester);
+        await ctx.press([down, right, up]);
+
+        ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(3), newFilm(2)]);
+        ctx.socket.emit(SessionMessageType.userDataChanged, {'UserDataList': <Object>[]});
+        await ctx.settle(refreshDelay);
+        expect(described(tester), 'Film 2');
+
+        ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(3)]);
+        ctx.socket.emit(SessionMessageType.userDataChanged, {'UserDataList': <Object>[]});
+        await ctx.settle(refreshDelay);
+        expect(described(tester), 'Film 3');
+        await ctx.finish();
+      });
+    });
 
     for (final window in const [Size(844, 390), Size(853, 480), Size(568, 320)]) {
       testWidgets('leaves the room to the rows in $window', (tester) async {

@@ -29,8 +29,8 @@ double _shelvesTop(BuildContext context) {
   return hasHeading ? top : headingTop;
 }
 
-/// Rows with the highlighted item described above them, or the first one where fingers highlight nothing. Above buttons
-/// nothing is described. Only the rows near the screen are built.
+/// Rows with a title described above them: the one that had the highlight last, or the first one where nothing had it yet
+/// or fingers highlight nothing. Only the rows near the screen are built.
 class ShelvesWithHeading extends StatefulWidget {
   const ShelvesWithHeading({
     super.key,
@@ -58,30 +58,35 @@ class ShelvesWithHeading extends StatefulWidget {
 }
 
 class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
-  /// Null until the remote has been somewhere.
-  final _highlighted = ValueNotifier<({BaseItemDto? item})?>(null);
+  /// Null until some title had it. It stays while the highlight is on buttons, so that the room for it is never empty.
+  final _lastHighlighted = ValueNotifier<BaseItemDto?>(null);
 
   @override
   void dispose() {
-    _highlighted.dispose();
+    _lastHighlighted.dispose();
     super.dispose();
   }
+
+  Iterable<Shelf> get _rows => (widget.shelves.visible.value ?? const []).where((row) => !ShelvesView.isStrip(row));
+
+  /// Waits for a row that still loads, so that no other title stands there first, but not for one that has failed.
+  BaseItemDto? get _first =>
+      _rows.where((row) => row.items.value != null || row.failure.value == null).firstOrNull?.items.value?.firstOrNull;
+
+  /// As it is in the rows now. Null once it is in none of them.
+  BaseItemDto? _find(BaseItemDto? last) => last == null
+      ? null
+      : _rows.expand((row) => row.items.value ?? const <BaseItemDto>[]).where((item) => item.id == last.id).firstOrNull;
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
       Positioned.fill(
-        child: Observe(
-          widget.shelves.visible,
-          builder: (context, shelves) => ValueListenableBuilder(
-            valueListenable: _highlighted,
-            builder: (context, highlighted, _) => switch (shelves?.firstOrNull) {
-              final Shelf first when highlighted == null || Hands.areFingers(context) => Observe(
-                first.items,
-                builder: (context, items) => _Highlight(item: items?.firstOrNull),
-              ),
-              _ => _Highlight(item: highlighted?.item),
-            },
+        child: ValueListenableBuilder(
+          valueListenable: _lastHighlighted,
+          builder: (context, last, _) => Observe(
+            widget.shelves.revision,
+            builder: (context, _) => _Highlight(item: _find(Hands.areFingers(context) ? null : last) ?? _first),
           ),
         ),
       ),
@@ -97,7 +102,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           emptyMessage: widget.emptyMessage,
           below: widget.below,
           isLazy: true,
-          onHighlight: (item) => _highlighted.value = (item: item),
+          onHighlight: (item) => _lastHighlighted.value = item,
         ),
       ),
     ],
