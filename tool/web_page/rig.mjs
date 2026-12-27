@@ -32,7 +32,7 @@ const early = `{
 }`;
 /** What the browser's own line calls a key that is held along with one. */
 const CONTROL = 2;
-const KEYS = { Enter: 13, ArrowUp: 38, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
+const KEYS = { Enter: 13, ArrowUp: 38, Digit2: 50, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
 
 /**
  * [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address.
@@ -78,7 +78,22 @@ export async function openRig({ browser, account, files, folders, missing, start
       const film = document.querySelector('video');
       if (!film) return null;
       const { currentTime: at, paused: isPaused, videoWidth: width, src, seeking: isJumping } = film;
-      return { at, isPaused, width, isInPieces: src.startsWith('blob:'), isJumping };
+      return { at, isPaused, width, src, isInPieces: src.startsWith('blob:'), isJumping };
+    })()`);
+  /** Whether the app has drawn something into this part of the window, which goes from 0 to 1 both ways. */
+  const isDrawn = ({ left, top, right, bottom }) =>
+    page.run(`(() => {
+      const canvases = [];
+      for (const places = [document]; places.length; ) {
+        for (const it of places.pop().querySelectorAll('*')) {
+          if (it.shadowRoot) places.push(it.shadowRoot);
+          if (it instanceof HTMLCanvasElement && it.width > 100) canvases.push(it);
+        }
+      }
+      const paper = Object.assign(document.createElement('canvas'), { width: 400, height: 200 }).getContext('2d');
+      for (const it of canvases) paper.drawImage(it, 0, 0, 400, 200);
+      const { data } = paper.getImageData(${left * 400}, ${top * 200}, ${(right - left) * 400}, ${(bottom - top) * 200});
+      return data.some((value, at) => at % 4 === 3 && value > 100);
     })()`);
   /** Asks the server itself, as the one who signs in here. */
   const ask = async (path) => {
@@ -94,6 +109,12 @@ export async function openRig({ browser, account, files, folders, missing, start
     const [{ Id }, item] = await Promise.all([ask('/System/Info/Public'), findItem(name, kind)]);
     return `#title/${Id}/${item.Id}`;
   };
+  /** Until a film has played for a second that was not on before. */
+  const watch = (what, before) =>
+    wait(what, async () => {
+      const film = await look();
+      return film?.at > 1 && film.src !== before && film;
+    });
   /** Opens the page of the title [name] and has it played from its start, until it has for a second. */
   const play = async (name, kind) => {
     const { UserData } = await findItem(name, kind);
@@ -101,19 +122,19 @@ export async function openRig({ browser, account, files, folders, missing, start
     // The page before it can have a button of the same name.
     await see('Favourite');
     await press(UserData.PlaybackPositionTicks ? 'Play from the start' : 'Play');
-    return wait(name, async () => {
-      const film = await look();
-      return film?.at > 1 && film;
-    });
+    return watch(name);
   };
   return {
     page,
     site,
     wait,
     look,
+    isDrawn,
+    ask,
     findItem,
     findTitle,
     play,
+    watch,
     see,
     press,
     key,

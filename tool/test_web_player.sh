@@ -8,6 +8,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 kind=${KIND:-mp4} videos=$root/.toolchain/test-videos-${KIND:-mp4} query="?kind=${KIND:-mp4}${1:+&$1}"
+[ -e "$hls/dist/hls.min.js" ] || { echo "the player of a browser, as hls.js is missing. tool/setup.sh web fetches it."; exit 77; }
 browser=${BROWSER:-$(command -v chromium google-chrome chromium-browser | head -1 || true)}
 [ "$browser" ] || { echo "the player of a browser, as there is no Chromium. BROWSER has its path."; exit 77; }
 

@@ -235,6 +235,63 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await isTaken('KeyF', { withControl: true, key: 'f' }), true);
     });
 
+    test('plays what the server has to convert, and goes where somebody wants', async () => {
+      const { page, site, look, play, signIn, wait } = await open();
+      await signIn();
+      const { isInPieces } = await play('Paper Satellites');
+      assert.equal(isInPieces, true);
+      for (const to of [150, 90, 150, 60, 150, 30]) {
+        await page.run(`self.offered.seekto({ action: 'seekto', seekTime: ${to} })`);
+        // What is put right later counts as well.
+        await sleep(1500);
+        const { at, isJumping } = await look();
+        assert.ok(!isJumping && at > to && at < to + 2, `${at} is not ${to}`);
+      }
+      await page.run('history.back()');
+      await wait('The end of the conversion', () => site.asked.includes('DELETE /Videos/ActiveEncodings'));
+    });
+
+    for (const [kind, name, place] of [
+      ['words', 'The Glass Harbour', { left: 0.4, top: 0.86, right: 0.6, bottom: 0.95 }],
+      ['styled ones', 'Painted Voices', { left: 0.1, top: 0.08, right: 0.6, bottom: 0.3 }],
+      ['pictures', 'Printed Captions', { left: 0.4, top: 0.86, right: 0.6, bottom: 0.95 }],
+    ]) {
+      test(`draws subtitles over the picture: ${kind}`, async () => {
+        const { key, isDrawn, play, press, signIn, wait } = await open();
+        await signIn();
+        await play(name);
+        await key('ArrowUp');
+        await press('Subtitles');
+        await press('English');
+        if (kind !== 'styled ones') await wait('The controls gone, and nothing said', async () => !(await isDrawn(place)));
+        await wait('A subtitle', () => isDrawn(place));
+      });
+    }
+
+    test('goes from channel to channel by number, and gives each back', async (t) => {
+      const { page, key, ask, look, press, signIn, wait, watch } = await open();
+      const { Items: channels } = await ask('/LiveTv/Channels?limit=100&addCurrentProgram=false');
+      if (!channels.length) return t.skip('no channels, see tool/test_server/live_tv.py');
+      const find = (number) => channels.find((it) => it.ChannelNumber === number);
+      // Others may watch something as well.
+      const isHere = ({ DeviceId }) => page.asked.some((url) => url.includes(DeviceId));
+      const getPlaying = async () => (await ask('/Sessions')).find((it) => it.NowPlayingItem && isHere(it))?.NowPlayingItem.Name;
+      const isOn = (name) => wait(name || 'Nothing', async () => (await getPlaying()) === name);
+      const { Id } = await ask('/System/Info/Public');
+      await signIn();
+      await page.run(`location.hash = '#title/${Id}/${find('1').Id}'`);
+      await press('Watch');
+      await watch('A channel');
+      await isOn(find('1').Name);
+      const { src } = await look();
+      await key('Digit2', { key: '2' });
+      await key('Enter');
+      await watch('Another channel', src);
+      await isOn(find('2').Name);
+      await page.send('Page.navigate', { url: 'about:blank' });
+      await isOn(undefined);
+    });
+
     test('goes along with the buttons of the browser, and with media keys', async () => {
       const { page, key, look, play, signIn, wait } = await open();
       const ask = (action, more) => page.run(`self.offered.${action}(${JSON.stringify({ action, ...more })})`);

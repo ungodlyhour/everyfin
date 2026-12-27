@@ -129,10 +129,19 @@ jobs:
           key: web-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends brotli ffmpeg fonts-dejavu-core
       - run: tool/setup.sh web
+      # What the player has to do, in both forms of the app.
+      - run: tool/test_web_player.sh
+      - run: tool/test_web_player.sh js
       - run: tool/build_web.sh
       - run: tool/test_server/start.py .test-server
+      # Channels for the servers. It goes on until the job is over.
+      - run: |
+          nohup tool/test_server/live_tv.py serve >.test-server/live_tv.txt 2>&1 &
+          curl --silent --output /dev/null --retry 20 --retry-connrefused --retry-delay 1 http://172.17.0.1:18190/live_tv.py/channels.m3u
+      - run: tool/test_server/live_tv.py configure .test-server
       - run: tool/test_web.sh .test-server/server.json
       - run: tool/test_server/start.py .test-server --version 10.11 --port 18097
+      - run: tool/test_server/live_tv.py configure .test-server
       - run: tool/test_web.sh .test-server/server.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'

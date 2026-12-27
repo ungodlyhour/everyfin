@@ -103,6 +103,7 @@ done
 # a cache half written by another can take all memory.
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller --dart-define=TEST_CACHE=impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"
+run test-web-player "$root/tool/test_web_player.sh"
 run test-swift "$root/tool/test_swift.sh"
 # Nobody's phone tells Google anything through us, and the switch for Chromecasts promises it. Android builds with nothing
 # that is not in that list. What Google has for casting there is in a module of its own, which only the switch in env.sh takes in.
