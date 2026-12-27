@@ -12,6 +12,10 @@ const _close = 'POST /LiveStreams/Close';
 const _claim = 'POST /Sessions/Playing/Progress';
 const _withoutAnswer = <Object?>[401, 404, 500, ServerUnreachable('')];
 
+/// What the server shows of a conversion that runs, and of one that has ended or just begun.
+const _running = {'Bitrate': 1000000, 'Framerate': 25};
+const _still = {'Bitrate': 1000000};
+
 const _film = MediaSourceInfo({'Id': 'source1'});
 const _channel = MediaSourceInfo({
   'Id': 'source1',
@@ -49,6 +53,7 @@ class _Context {
     _end: 204,
     _report: 204,
     _close: 204,
+    'GET /LiveTv/Timers': {'Items': <Object?>[]},
     'GET /Items/item1': {
       'Id': 'item1',
       'UserData': {'Played': true},
@@ -56,11 +61,28 @@ class _Context {
     'DELETE /UserPlayedItems/item1': <String, Object?>{},
   });
   final changes = <LibraryChange>[];
+  final store = MemoryStore();
+  OpenStreams streams = OpenStreams();
+  bool isKnown = true;
   Duration now = Duration.zero;
-  late final sut = PlaybackReporter(
+  late KeptChannel kept = _startKept();
+  late PlaybackReporter sut = _start();
+
+  KeptChannel _startKept() => KeptChannel(
+    store: store,
+    accountId: 'server1/user1',
+    userId: 'user1',
+    streams: streams,
+    isKnown: () => isKnown,
+    logger: MemoryLogger(),
+  );
+
+  PlaybackReporter _start() => PlaybackReporter(
     client: server.client(),
     logger: MemoryLogger(),
     queue: PlayQueue(),
+    streams: streams,
+    kept: kept,
     onStopped: changes.add,
     now: () => DateTime(2026).add(now),
   );
@@ -73,6 +95,52 @@ class _Context {
     server.requests.clear();
     return snapshot;
   }
+
+  /// The app has ended after a channel was opened, and starts again.
+  Future<void> startAgain({PlayMethod method = PlayMethod.transcode}) async {
+    await sut.claim(_newSnapshot(source: _channel, method: method).plan);
+    server.requests.clear();
+    streams = OpenStreams();
+    kept = _startKept();
+    sut = _start();
+  }
+
+  Future<void> returnLeft({bool Function() isIdle = _isIdle}) => sut.returnLeft(isIdle: isIdle);
+
+  static bool _isIdle() => true;
+
+  /// What the server says is on here. Of a conversion it shows [before], and [after] somebody ended one.
+  void showSession({
+    String? channel,
+    String user = 'user1',
+    String client = 'test',
+    String? playing = 'source1',
+    bool isPaused = false,
+    List<Map<String, Object?>?> before = const [_running],
+    List<Map<String, Object?>?> after = const [_still],
+  }) {
+    final first = [...before];
+    final next = [...after];
+    server.answers['GET /Sessions'] = () {
+      final shown = server.to('/Videos/ActiveEncodings').isEmpty ? first : next;
+      final conversion = shown.length > 1 ? shown.removeAt(0) : shown.single;
+      return [
+        {
+          'UserId': user,
+          'Client': client,
+          'PlayState': {'LiveStreamId': ?channel, 'MediaSourceId': ?playing, 'IsPaused': isPaused},
+          'NowPlayingItem': ?playing == null ? null : const {'Id': 'item1'},
+          'TranscodingInfo': ?conversion,
+        },
+      ];
+    };
+  }
+
+  /// The server has seen the app go, and knows this device only since the new start.
+  void showNewSession({
+    List<Map<String, Object?>?> before = const [_running],
+    List<Map<String, Object?>?> after = const [_still],
+  }) => showSession(playing: null, before: before, after: after);
 
   /// What the server is told to be on here, by each report until its end.
   Iterable<Object?> get liveStreams => server.requests
@@ -276,6 +344,8 @@ void main() {
           for (final report in ctx.reports) {
             expect(report, allOf(isNot(contains('LiveStreamId')), isNot(contains('PlaySessionId'))));
           }
+          expect(ctx.streams.isLeftToServer('tuner1'), isTrue, reason: 'it is not said to be here again before');
+          ctx.streams.settle('tuner1');
         });
       }
 
@@ -505,6 +575,432 @@ void main() {
       await ctx.sut.handOver(snapshot.plan);
 
       expect(ctx.server.requests, isEmpty);
+    });
+  });
+
+  group('a channel that is open here', () {
+    const open = (liveStreamId: 'tuner1', playSessionId: 'session1', sourceId: 'source1', isConverted: true);
+    final plan = _newSnapshot(source: _channel).plan;
+
+    test('is written down without waiting for the server, and struck out once that has it back', () async {
+      final knowing = ctx.server.answers[_claim] = Completer<Object?>();
+      unawaited(ctx.sut.claim(plan));
+      await pumpEventQueue();
+      expect(ctx.kept.read(), open);
+      knowing.complete();
+
+      await ctx.sut.stop(_newSnapshot(source: _channel));
+
+      expect(ctx.store.values, isEmpty);
+    });
+
+    test('is struck out as well when it never started', () async {
+      await ctx.sut.claim(plan);
+
+      await ctx.sut.abandon(plan);
+
+      expect(ctx.store.values, isEmpty);
+    });
+
+    test('stays written down when the server does not hear of its end', () async {
+      await ctx.sut.claim(plan);
+      ctx.server.answers[_report] = const ServerUnreachable('');
+
+      await ctx.sut.abandon(plan);
+
+      expect(ctx.kept.read(), isNotNull);
+    });
+
+    test('is not written down for someone who is no longer on this device', () async {
+      ctx.isKnown = false;
+
+      await ctx.sut.claim(plan);
+
+      expect(ctx.store.values, isEmpty);
+    });
+
+    test('is not struck out with the one before it', () async {
+      await ctx.sut.claim(plan);
+
+      ctx.kept.strike((liveStreamId: 'tuner1', playSessionId: 'session0', sourceId: 'source1', isConverted: true));
+
+      expect(ctx.kept.read(), isNotNull);
+    });
+  });
+
+  group('what the last start has left open', () {
+    for (final (how, method, show, changes) in <(String, PlayMethod, void Function(_Context ctx), List<String>)>[
+      // Its conversion first, or the end of that would give the channel back a second time.
+      ('it converts it', PlayMethod.transcode, (ctx) => ctx.showSession(), [_end, _report]),
+      ('it plays as it is sent', PlayMethod.directPlay, (ctx) => ctx.showSession(channel: 'tuner1'), [_report]),
+      (
+        'it plays as it is sent, and is paused',
+        PlayMethod.directPlay,
+        (ctx) => ctx.showSession(channel: 'tuner1', isPaused: true),
+        [_report],
+      ),
+      (
+        'nothing was converted yet',
+        PlayMethod.transcode,
+        (ctx) => ctx.showSession(channel: 'tuner1', playing: null, before: const [null]),
+        [_end, _report],
+      ),
+    ]) {
+      test('goes back once when the server has not noticed the end, and $how', () async {
+        await ctx.startAgain(method: method);
+        show(ctx);
+
+        await ctx.returnLeft();
+        await ctx.returnLeft();
+
+        expect(ctx.server.changes, changes);
+        expect(ctx.report, {'LiveStreamId': 'tuner1', 'Failed': true});
+        expect(ctx.server.to('/Sessions').single.uri.queryParameters, {'deviceId': 'test'});
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    for (final (how, show) in <(String, void Function(_Context ctx))>[
+      ('runs', (ctx) => ctx.showNewSession()),
+      ('has only just begun', (ctx) => ctx.showNewSession(before: const [null, _still, _running])),
+      ('takes a moment to end', (ctx) => ctx.showNewSession(after: const [_running, _running, _still])),
+      ('runs although it was paused', (ctx) => ctx.showSession(isPaused: true)),
+      ('runs beside something else', (ctx) => ctx.showSession(playing: 'source2')),
+    ]) {
+      test('goes back when its conversion $how', () async {
+        final timers = HeldTimers();
+        await ctx.startAgain();
+        show(ctx);
+
+        unawaited(timers.run(ctx.returnLeft));
+        for (var look = 0; look < endedConversionLooks; look++) {
+          await timers.elapse(conversionPause);
+        }
+
+        expect(ctx.server.changes, [_end, _report]);
+        expect(ctx.server.to('/Videos/ActiveEncodings').single.uri.queryParameters, {
+          'deviceId': 'test',
+          'playSessionId': 'session1',
+        });
+        expect(ctx.report, {'LiveStreamId': 'tuner1', 'Failed': true});
+        expect(ctx.store.values, isEmpty);
+        expect(timers.delays, isEmpty);
+      });
+    }
+
+    for (final (reason, show) in <(String, void Function(_Context ctx))>[
+      ('nothing is converted here', (ctx) => ctx.showNewSession(before: const [null])),
+      // Told to end now, one that has just begun does so only after seconds, and then nobody gives the channel back.
+      ('a conversion has ended or just begun', (ctx) => ctx.showNewSession(before: const [_still])),
+      (
+        'something is being recorded, which may be this very channel',
+        (ctx) => (ctx..showNewSession()).server.answers['GET /LiveTv/Timers'] = {
+          'Items': [
+            {'Id': 'timer1'},
+          ],
+        },
+      ),
+    ]) {
+      test('is left to the server when that says that $reason', () async {
+        final timers = HeldTimers();
+        await ctx.startAgain();
+        show(ctx);
+
+        unawaited(timers.run(ctx.returnLeft));
+        for (var look = 0; look < runningConversionLooks; look++) {
+          await timers.elapse(conversionPause);
+        }
+
+        expect(ctx.server.changes, isEmpty);
+        expect(ctx.kept.readLeft(), isNotNull, reason: 'in case the app ends once more');
+        expect(timers.delays, hasLength(1), reason: 'nobody asks any more');
+        await timers.elapse(leftConversionLimit);
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    test('keeps no channel waiting while the server does not say whether it converts it', () async {
+      final timers = HeldTimers();
+      await ctx.startAgain();
+      ctx.showNewSession(before: const [null]);
+      unawaited(timers.run(ctx.returnLeft));
+      await timers.elapse(conversionPause);
+
+      const other = MediaSourceInfo({'Id': 'source2', 'LiveStreamId': 'tuner2'});
+      unawaited(timers.run(() => ctx.sut.claim(_newSnapshot(source: other).plan)));
+      await timers.elapse(conversionPause);
+
+      expect(ctx.server.changes, [_claim]);
+      expect(ctx.liveStreams, ['tuner2']);
+    });
+
+    for (final (reason, show) in <(String, void Function(_Context ctx))>[
+      ('it knows nothing of this device', (ctx) => ctx.server.answers['GET /Sessions'] = <Object?>[]),
+      ('nothing is open here', (ctx) => ctx.showSession(playing: null)),
+      ('another one is open here', (ctx) => ctx.showSession(channel: 'tuner2', isPaused: true)),
+      ('it is open for someone else on this device', (ctx) => ctx.showSession(channel: 'tuner1', user: 'user2')),
+      ('it is open in another app', (ctx) => ctx.showSession(channel: 'tuner1', client: 'other')),
+    ]) {
+      test(
+        'has gone back with the last start, when it was played as it is sent and the server says that $reason',
+        () async {
+          await ctx.startAgain(method: PlayMethod.directPlay);
+          show(ctx);
+
+          await ctx.returnLeft();
+
+          expect(ctx.server.changes, isEmpty);
+          expect(ctx.store.values, isEmpty);
+        },
+      );
+    }
+
+    test('is left to the server when something may have begun here since', () async {
+      await ctx.startAgain();
+      ctx.showNewSession();
+
+      await ctx.returnLeft(isIdle: () => false);
+
+      expect(ctx.server.changes, isEmpty);
+    });
+
+    test('goes back later when it was not sure at first', () async {
+      await ctx.startAgain();
+      ctx.showNewSession();
+      await ctx.returnLeft(isIdle: () => false);
+
+      await ctx.returnLeft();
+
+      expect(ctx.server.changes, [_end, _report]);
+      expect(ctx.streams.isLeftToServer('tuner1'), isFalse);
+    });
+
+    for (final (what, hasBegun) in [('goes back', false), ('may be back, and stays', true)]) {
+      test(
+        '$what when its conversion takes long to end and ${hasBegun ? 'one has' : 'none has'} begun since',
+        () async {
+          final timers = HeldTimers();
+          await ctx.startAgain();
+          ctx.showNewSession();
+          final ending = ctx.server.answers[_end] = Completer<Object?>();
+          var isClear = false;
+          var isIdle = true;
+
+          unawaited(timers.run(() => ctx.returnLeft(isIdle: () => isIdle)));
+          await pumpEventQueue();
+          unawaited(ctx.streams.isLeftClear.then((_) => isClear = true));
+          await pumpEventQueue();
+          expect(isClear, isFalse);
+          await timers.elapse(endedConversionLimit);
+          expect(isClear, isTrue, reason: 'nobody waits any longer');
+          isIdle = !hasBegun;
+          ending.complete();
+          await timers.elapse(Duration.zero);
+
+          expect(ctx.reports, hasLength(hasBegun ? 0 : 1));
+        },
+      );
+    }
+
+    test('keeps a player waiting until it is clear for everyone on this device', () async {
+      final [first, second] = [Completer<void>(), Completer<void>()];
+      var isClear = false;
+      ctx.streams.waitFor(first.future);
+      ctx.streams.waitFor(second.future);
+      unawaited(ctx.streams.isLeftClear.then((_) => isClear = true));
+
+      second.complete();
+      await pumpEventQueue();
+      expect(isClear, isFalse);
+      first.complete();
+      await pumpEventQueue();
+
+      expect(isClear, isTrue);
+    });
+
+    for (final (reason, before, after) in [
+      ('does not say that it ended', _running, null),
+      ('was over, and another one runs', _running, _running),
+    ]) {
+      test('may be back when its conversion $reason', () async {
+        final timers = HeldTimers();
+        await ctx.startAgain();
+        ctx.showNewSession(before: [before], after: [after]);
+
+        unawaited(timers.run(ctx.returnLeft));
+        for (var look = 0; look < endedConversionLooks; look++) {
+          await timers.elapse(conversionPause);
+        }
+
+        expect(ctx.server.changes, [_end]);
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    test('is asked for again when the server was away', () async {
+      await ctx.startAgain();
+      ctx.server.answers['GET /Sessions'] = const ServerUnreachable('');
+      await ctx.returnLeft();
+      expect(ctx.kept.read(), isNotNull);
+
+      ctx.showSession();
+      await ctx.returnLeft();
+
+      expect(ctx.server.changes, [_end, _report]);
+    });
+
+    test('is asked for again when the server did not end its conversion', () async {
+      await ctx.startAgain();
+      ctx.showSession();
+      ctx.server.answers[_end] = 500;
+      await ctx.returnLeft();
+      expect(ctx.server.changes, [_end]);
+
+      ctx.server.answers[_end] = 204;
+      await ctx.returnLeft();
+
+      expect(ctx.server.changes, [_end, _end, _report]);
+    });
+
+    test('goes back before the same channel is known to be here again', () async {
+      await ctx.startAgain();
+      ctx.showSession();
+
+      await ctx.sut.claim(_newSnapshot(source: _channel).plan);
+
+      expect(ctx.server.changes, [_end, _report, _claim]);
+      expect(ctx.kept.read(), isNotNull);
+    });
+
+    test('keeps only the same channel from being known when the server does not answer', () async {
+      const other = MediaSourceInfo({'Id': 'source2', 'LiveStreamId': 'tuner2'});
+      await ctx.startAgain();
+      ctx.server.answers['GET /Sessions'] = const ServerUnreachable('');
+
+      await ctx.sut.claim(_newSnapshot(source: _channel).plan);
+      expect(ctx.server.changes, isEmpty);
+      await ctx.sut.claim(_newSnapshot(source: other).plan);
+
+      expect(ctx.liveStreams, ['tuner2']);
+    });
+
+    test('goes back once when somebody goes to another person and comes back meanwhile', () async {
+      await ctx.startAgain();
+      ctx.showSession();
+      final again = ctx._start();
+
+      await Future.wait([ctx.returnLeft(), again.returnLeft(isIdle: () => true)]);
+
+      expect(ctx.report, {'LiveStreamId': 'tuner1', 'Failed': true});
+    });
+
+    test('is not what this start has opened itself, whoever asks', () async {
+      ctx.showSession();
+      await ctx.sut.claim(_newSnapshot(source: _channel).plan);
+
+      // As it happens each time the line to the server is back, and after going to another person and back.
+      await ctx.returnLeft();
+      await ctx._start().returnLeft(isIdle: () => true);
+
+      expect(ctx.server.changes, [_claim]);
+      expect(ctx.server.to('/Sessions'), isEmpty);
+      expect(ctx.kept.read(), isNotNull);
+    });
+
+    for (final text in ['', '[]', '{"liveStreamId": 1}', '{"liveStreamId": "tuner1", "playSessionId": "session1"}']) {
+      test('is nothing when what was written down makes no sense: $text', () async {
+        ctx.store.values['server1/user1/open_channel'] = text;
+
+        await ctx.returnLeft();
+
+        expect(ctx.server.requests, isEmpty);
+      });
+    }
+
+    test('costs nothing when that is nothing', () async {
+      await ctx.returnLeft();
+
+      expect(ctx.server.requests, isEmpty);
+    });
+  });
+
+  group('while the server is still to take back the same channel of the last start', () {
+    late HeldTimers timers;
+    setUp(() async {
+      timers = HeldTimers();
+      await ctx.startAgain();
+      ctx.showNewSession();
+      await timers.run(() => ctx.returnLeft(isIdle: () => false));
+      ctx.server.requests.clear();
+    });
+
+    for (final method in [PlayMethod.transcode, PlayMethod.directPlay]) {
+      final snapshot = _newSnapshot(source: _channel, method: method);
+
+      // The server would forget the one before, and never take it back.
+      test('it is not known to be here again: ${method.value}', () async {
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+        await ctx.sut.handOver(snapshot.plan);
+        await ctx.sut.start(snapshot);
+        await timers.elapse(leftConversionLimit - const Duration(seconds: 1));
+        await ctx.sut.progress(snapshot);
+
+        expect(ctx.server.changes, ['POST /Sessions/Playing', _claim]);
+        expect(ctx.liveStreams, everyElement(isNull));
+        expect(ctx.kept.read(), snapshot.plan.channel, reason: 'in case the app ends once more');
+      });
+
+      test('it is known to be here afterwards: ${method.value}', () async {
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+        await ctx.sut.start(snapshot);
+        ctx.server.requests.clear();
+
+        await timers.elapse(leftConversionLimit);
+        await ctx.sut.progress(snapshot);
+
+        final isConverted = method == PlayMethod.transcode;
+        expect(ctx.liveStreams, isConverted ? ['tuner1', null, null] : ['tuner1', 'tuner1']);
+      });
+
+      test('it goes back by its number, which does not count for the one before: ${method.value}', () async {
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+        await ctx.sut.start(snapshot);
+
+        await ctx.sut.stop(snapshot);
+
+        expect(ctx.report, isNot(contains('LiveStreamId')));
+        expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    test('it is not known to be here again for whoever comes back to this device either', () async {
+      final again = ctx._start();
+
+      await timers.run(() => again.claim(_newSnapshot(source: _channel).plan));
+
+      expect(ctx.server.changes, isEmpty);
+    });
+
+    test('it is not known to be here again where nothing is kept either', () async {
+      final sut = PlaybackReporter(
+        client: ctx.server.client(),
+        logger: MemoryLogger(),
+        queue: PlayQueue(),
+        streams: ctx.streams,
+      );
+
+      await sut.claim(_newSnapshot(source: _channel).plan);
+
+      expect(ctx.server.changes, isEmpty);
+    });
+
+    test('another channel is known to be here at once', () async {
+      const other = MediaSourceInfo({'Id': 'source2', 'LiveStreamId': 'tuner2'});
+
+      await timers.run(() => ctx.sut.claim(_newSnapshot(source: other).plan));
+
+      expect(ctx.liveStreams, ['tuner2']);
     });
   });
 

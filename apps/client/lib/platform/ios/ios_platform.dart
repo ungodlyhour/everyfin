@@ -90,6 +90,9 @@ class IosPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
+  bool get isAlone => true;
+
+  @override
   final DeviceClock clock = AppleClock();
 
   /// iOS has other apps go on the moment they may.

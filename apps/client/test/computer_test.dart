@@ -101,9 +101,10 @@ void main() {
     final sut = Computer(MemoryLogger());
 
     test('keeps what it knows in the folders of the system, closed to other people', () async {
-      final (:store, :cache) = await sut.openFolders();
+      final (:store, :cache, :isAlone) = await sut.openFolders();
       await store.write('token', 'secret');
 
+      expect(isAlone, isTrue);
       final settings = File('${computer.home.path}/data/app/settings.json');
       expect(jsonDecode(settings.readAsStringSync()), {'token': 'secret'});
       expect([settings, settings.parent, cache].map((it) => it.statSync().modeString()), [
@@ -133,7 +134,7 @@ void main() {
         ..writeAsStringSync('{"token": "old secret');
       final logger = MemoryLogger();
 
-      final (:store, cache: _) = await Computer(logger, close: (_) => true).openFolders();
+      final (:store, cache: _, isAlone: _) = await Computer(logger, close: (_) => true).openFolders();
       await store.write('token', 'secret');
 
       expect(logger.errors, [allOf(contains('cannot be read'), isNot(contains('secret')))]);

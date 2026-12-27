@@ -134,6 +134,9 @@ class TizenPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
+  bool get isAlone => true;
+
+  @override
   final DeviceClock clock = LinuxClock();
 
   @override

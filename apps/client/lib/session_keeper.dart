@@ -208,6 +208,7 @@ class SessionKeeper {
   }
 
   void _onConnected() {
+    _player.playback.returnLeft();
     if (_isWaking) {
       _isWaking = false;
       unawaited(_player.showAgain());

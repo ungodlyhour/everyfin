@@ -964,6 +964,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   final MemoryStore store = MemoryStore();
 
   @override
+  bool isAlone = true;
+
+  @override
   String get deviceName => 'Test TV';
 
   @override

@@ -47,6 +47,10 @@ class WebPlatform implements ClientPlatform {
   @override
   final BrowserStore store;
 
+  /// Every tab has the same one.
+  @override
+  bool get isAlone => false;
+
   @override
   final ServerPage page;
 

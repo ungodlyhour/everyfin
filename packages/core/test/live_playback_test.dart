@@ -428,6 +428,118 @@ void main() {
     expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
   });
 
+  test('waits for the only tuner when the last start of the app has left it open', () async {
+    final store = MemoryStore();
+    KeptChannel remember() => KeptChannel(
+      store: store,
+      accountId: 'account',
+      userId: 'user1',
+      streams: OpenStreams(),
+      isKnown: () => true,
+      logger: MemoryLogger(),
+    );
+    remember().keep((liveStreamId: 'tuner0', playSessionId: 'session0', sourceId: 'live0', isConverted: true));
+    final kept = remember();
+    final ctx = TestContext(playbackInfo: Sequence([500, _opened]), kept: kept);
+    final knowing = ctx.server.answers['GET /Sessions'] = Completer<Object?>();
+    ctx.sut.returnLeft();
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+    expect([ctx.phase, ...ctx.returned], [PlaybackPhase.loading]);
+
+    knowing.complete([
+      {
+        'UserId': 'user1',
+        'Client': 'test',
+        'PlayState': {'MediaSourceId': 'live0', 'IsPaused': false},
+        'NowPlayingItem': _channel.json,
+      },
+    ]);
+    await ctx.settle();
+
+    expect([ctx.phase, ...ctx.returned], [PlaybackPhase.playing, 'tuner0']);
+    expect(kept.read()!.liveStreamId, 'tuner1');
+  });
+
+  for (final isFirst in [true, false]) {
+    test('${isFirst ? 'takes' : 'does not take'} a conversion for the last start\'s '
+        '${isFirst ? 'before' : 'after'} anything was converted here', () async {
+      final store = MemoryStore();
+      KeptChannel remember(OpenStreams streams) => KeptChannel(
+        store: store,
+        accountId: 'account',
+        userId: 'user1',
+        streams: streams,
+        isKnown: () => true,
+        logger: MemoryLogger(),
+      );
+      remember(
+        OpenStreams(),
+      ).keep((liveStreamId: 'tuner0', playSessionId: 'session0', sourceId: 'live0', isConverted: true));
+      final streams = OpenStreams();
+      final ctx = TestContext(isDirect: false, streams: streams, kept: remember(streams));
+      ctx.server.answers['GET /LiveTv/Timers'] = {'Items': <Object?>[]};
+      ctx.server.answers['GET /Sessions'] = () => [
+        {
+          'UserId': 'user1',
+          'Client': 'test',
+          'TranscodingInfo': {
+            'Bitrate': 1000000,
+            'Framerate': ?ctx.server.to('/Videos/ActiveEncodings').isEmpty ? 25 : null,
+          },
+        },
+      ];
+      if (!isFirst) {
+        await ctx.sut.start(ctx.item);
+      }
+
+      ctx.sut.returnLeft();
+      await ctx.settle();
+
+      expect(ctx.returned, isFirst ? ['tuner0'] : isEmpty);
+    });
+  }
+
+  test('converts nothing until it is clear whether the last start has left a conversion', () async {
+    final store = MemoryStore();
+    KeptChannel remember(OpenStreams streams) => KeptChannel(
+      store: store,
+      accountId: 'account',
+      userId: 'user1',
+      streams: streams,
+      isKnown: () => true,
+      logger: MemoryLogger(),
+    );
+    remember(
+      OpenStreams(),
+    ).keep((liveStreamId: 'tuner0', playSessionId: 'session0', sourceId: 'live0', isConverted: true));
+    final streams = OpenStreams();
+    final ctx = TestContext(playbackInfo: _opened, streams: streams, kept: remember(streams));
+    ctx.server.answers['GET /LiveTv/Timers'] = {'Items': <Object?>[]};
+    ctx.server.answers['GET /Sessions'] = () => [
+      {
+        'UserId': 'user1',
+        'Client': 'test',
+        'TranscodingInfo': {
+          'Bitrate': 1000000,
+          'Framerate': ?ctx.server.to('/Videos/ActiveEncodings').isEmpty ? 25 : null,
+        },
+      },
+    ];
+    final ending = ctx.server.answers['DELETE /Videos/ActiveEncodings'] = Completer<Object?>();
+    ctx.sut.returnLeft();
+    await ctx.settle();
+
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+    expect([ctx.phase, ...ctx.returned], [PlaybackPhase.loading]);
+    expect(ctx.player.sessions, isEmpty);
+    ending.complete();
+    await ctx.settle();
+
+    expect([ctx.phase, ...ctx.returned], [PlaybackPhase.playing, 'tuner0']);
+  });
+
   group('while the server is still busy with a channel that was left', () {
     late HeldTimers timers;
     late TestContext ctx;

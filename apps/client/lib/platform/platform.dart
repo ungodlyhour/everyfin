@@ -516,6 +516,9 @@ abstract interface class ClientPlatform {
 
   KeyValueStore get store;
 
+  /// Whether no other copy of the app can have the same [store] open meanwhile.
+  bool get isAlone;
+
   DeviceClock get clock;
 
   /// Goes by [now], because the device may not know the time. [addressesOf] says where the

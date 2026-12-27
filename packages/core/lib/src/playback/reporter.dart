@@ -7,6 +7,8 @@ import '../library/item_facts.dart';
 import '../library/library_change.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'kept_channel.dart';
+import 'open_streams.dart';
 import 'planner.dart';
 import 'play_queue.dart';
 import 'player.dart';
@@ -71,17 +73,26 @@ class PlaybackReporter {
     required JellyfinClient client,
     required Logger logger,
     required PlayQueue queue,
+    OpenStreams? streams,
+    KeptChannel? kept,
     void Function(LibraryChange change)? onStopped,
     DateTime Function() now = DateTime.now,
   }) : _client = client,
        _logger = logger,
        _queue = queue,
+       _streams = streams ?? OpenStreams(),
+       _kept = kept,
        _onStopped = onStopped,
        _now = now;
 
   final JellyfinClient _client;
   final Logger _logger;
   final PlayQueue _queue;
+
+  final OpenStreams _streams;
+
+  /// Null where nothing outlives the app.
+  final KeptChannel? _kept;
 
   /// Goes on while the device sleeps.
   final DateTime Function() _now;
@@ -110,6 +121,9 @@ class PlaybackReporter {
   /// Whether the server heard nothing for so long that it may have ended the conversion.
   bool _wasSilent = false;
 
+  /// Whether a channel waits for what the last start has left.
+  bool _isClaiming = false;
+
   /// The queue can be long, so it is sent only when it has changed.
   List<QueueEntry>? _sentEntries;
   Future<void> _last = Future.value();
@@ -120,18 +134,34 @@ class PlaybackReporter {
   /// Says whose channel this is as soon as it is open, and names no title. From then on the server takes it back by itself
   /// when it no longer hears of this app. Before, it keeps the channel open for whoever ends without a word.
   Future<void> claim(PlaybackPlan plan) async {
-    if (plan.isChannel) {
-      await _add(() => _claim(plan));
+    if (plan.channel case final OpenChannel channel) {
+      _isClaiming = true;
+      // The server would take what is left of the same channel for this one.
+      unawaited(returnLeft(isIdle: () => false));
+      await _add(() {
+        _isClaiming = false;
+        // The server did not say what became of it.
+        if (_kept?.readLeft() case final OpenChannel left when left.isConverted) {
+          _leaveToServer(left);
+        }
+        _kept?.keep(channel);
+        return _claim(plan);
+      });
     }
   }
 
   Future<void> _claim(PlaybackPlan plan) async {
+    final channel = plan.channel!;
+    if (_streams.isLeftToServer(channel.liveStreamId)) {
+      return;
+    }
+
     _claimed = plan;
     _isInSession = true;
     _heardAt = null;
     _wasSilent = false;
     try {
-      await _reportOpen(plan.channel);
+      await _reportOpen(channel);
     } on ServerUnreachable catch (error) {
       // Otherwise the server may know, and must not be told in another way that the channel is free.
       _claimed = error.wasHeard ? plan : null;
@@ -167,6 +197,120 @@ class PlaybackReporter {
       isPaused: true,
     ),
   );
+
+  /// Gives back the channel that was open here when the app last ended without a word. The server does that by itself when
+  /// it notices the end, but not when this app has the same channel open again before: then it takes the two for one.
+  ///
+  /// Given back once more than it was opened, the channel is taken away from someone else. So this happens only when the
+  /// server is sure to count this device still. It [isIdle] while this run of the app has nothing converted.
+  Future<void> returnLeft({required bool Function() isIdle}) => _add(() async {
+    if (_kept?.readLeft() == null) {
+      return;
+    }
+
+    final session = await _findSession();
+    // Whoever comes second finds nothing any more.
+    final left = _kept!.readLeft();
+    if (left == null) {
+      return;
+    }
+
+    if (_isStillOpen(left, session)) {
+      return _returnOpen(left);
+    }
+    // The end of the session has given back what was played as it was sent.
+    if (!left.isConverted) {
+      return _kept.strike(left);
+    }
+
+    _leaveToServer(left);
+    bool isFree() => isIdle() && !_isClaiming;
+    if (await _isRecording() || !await _isConverting(session, isFree: isFree) || left != _kept.readLeft()) {
+      return;
+    }
+
+    final hasEnded = _hasJustEnded(left);
+    final isInTime = hasEnded.then((_) => true).timeout(endedConversionLimit, onTimeout: () => false);
+    _streams.waitFor(isInTime);
+    if (await hasEnded && (await isInTime || isIdle())) {
+      await _reportReturned(left);
+    }
+  });
+
+  Future<void> _returnOpen(OpenChannel left) async {
+    if (left.isConverted) {
+      _leaveToServer(left);
+      await _endEncoding(left.playSessionId);
+    }
+    if (left == _kept!.readLeft()) {
+      _kept.strike(left);
+      await _reportReturned(left);
+    }
+  }
+
+  Future<void> _reportReturned(OpenChannel left) async {
+    await _reportEnd(left);
+    _streams.settle(left.liveStreamId);
+  }
+
+  void _leaveToServer(OpenChannel channel) =>
+      _streams.leaveToServer(channel.liveStreamId, onOver: () => _kept?.strike(channel));
+
+  /// What the server knows of this person on this device.
+  Future<SessionInfoDto?> _findSession() async {
+    final sessions = await _client.session.getSessions(deviceId: _client.identity.deviceId);
+    return sessions
+        .where((session) => session.client == _client.identity.client && session.userId == _kept!.userId)
+        .firstOrNull;
+  }
+
+  /// Whether the server has not noticed yet that the app had ended, and took the new start for the old one. Then it has not
+  /// given [left] back with the session. Nor with a conversion: either there was none yet, or the server itself keeps it
+  /// going for as long as it believes that the channel plays.
+  static bool _isStillOpen(OpenChannel left, SessionInfoDto? session) {
+    final state = session?.playState;
+    final hasNoConversion = !left.isConverted || session?.transcodingInfo == null;
+    final isPlaying =
+        session?.nowPlayingItem != null && state?.isPaused == false && state?.mediaSourceId == left.sourceId;
+    return isPlaying || (hasNoConversion && state?.liveStreamId == left.liveStreamId);
+  }
+
+  /// Whether the server shows that it converts something for this device. One that has only just begun takes a few seconds for
+  /// that, and would not end before when it is told to. Only while nothing can begin here is it that of the last start.
+  Future<bool> _isConverting(SessionInfoDto? session, {required bool Function() isFree}) async {
+    var shown = session;
+    for (var looks = 0; isFree(); looks++) {
+      if (shown?.transcodingInfo?.framerate != null) {
+        return true;
+      }
+      if (looks == runningConversionLooks) {
+        return false;
+      }
+
+      await Future<void>.delayed(conversionPause);
+      shown = await _findSession();
+    }
+    return false;
+  }
+
+  /// Ends the conversion of what is [left]. Returns whether it was still running until now, so that its end has not given
+  /// the channel back. The server does not say so, but shows a conversion without its pace when it has ended, and when it has
+  /// just begun. So nothing may begin here meanwhile.
+  Future<bool> _hasJustEnded(OpenChannel left) async {
+    // Nobody can give it back later: the next look would find a conversion that was over.
+    _kept!.strike(left);
+    await _endEncoding(left.playSessionId);
+    for (var looks = 0; looks < endedConversionLooks; looks++) {
+      if (await _findSession() case SessionInfoDto(transcodingInfo: TranscodingInfo(framerate: null))) {
+        return true;
+      }
+      await Future<void>.delayed(conversionPause);
+    }
+    return false;
+  }
+
+  /// A recording is the only one that watches without ever telling the server.
+  Future<bool> _isRecording() async => (await _client.liveTv.getTimers(isActive: true)).items.isNotEmpty;
 
   Future<void> start(PlaybackSnapshot snapshot) => _tell(snapshot);
 
@@ -209,6 +353,7 @@ class PlaybackReporter {
         if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
           await _closeUnclaimed(channel);
         }
+        _strike(plan);
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
@@ -409,6 +554,7 @@ class PlaybackReporter {
       case _WayBack.conversion:
         break;
     }
+    _strike(plan);
   }
 
   /// Ends the conversion of a channel before that goes back, because it hangs once nothing comes any more. Nobody gives the
@@ -438,6 +584,12 @@ class PlaybackReporter {
     }
   }
 
+  void _strike(PlaybackPlan plan) {
+    if (plan.channel case final OpenChannel channel) {
+      _kept?.strike(channel);
+    }
+  }
+
   _WayBack _drop(PlaybackPlan plan) {
     if (plan != _claimed) {
       return _WayBack.number;
@@ -449,6 +601,7 @@ class PlaybackReporter {
       return _WayBack.report;
     }
 
+    _leaveToServer(channel);
     return _WayBack.conversion;
   }
 

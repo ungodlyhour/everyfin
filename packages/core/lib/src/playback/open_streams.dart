@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
+import 'planner.dart';
+
 typedef _OpenStream = ({JellyfinClient client, Future<void> isBack});
 
 /// What servers keep open for this app, such as the tuner of a channel, or are still busy opening. Everyone who uses
@@ -11,6 +14,38 @@ class OpenStreams {
 
   /// Without those that take so long that nobody should wait for them any more.
   final _awaited = <_OpenStream>{};
+
+  /// The channels that this run of the app has opened. What an earlier one has left open is not among them.
+  final channels = <OpenChannel>{};
+
+  /// The live streams that a server is still to take back by itself, each with the time it has for that.
+  final _leftToServer = <String, Timer>{};
+
+  /// Completes when it is clear whether a conversion of an earlier run was still running, or cannot be found out in time.
+  /// One that begins meanwhile would look the same.
+  Future<void> isLeftClear = Future.value();
+
+  /// Whether no player has asked a server to convert anything since the app began.
+  bool isUntouched = true;
+
+  /// The server takes a live stream back by itself, but only for as long as this device does not say that it has the same one
+  /// again. [onOver] hears when that time is over.
+  void leaveToServer(String liveStreamId, {void Function()? onOver}) {
+    _leftToServer[liveStreamId]?.cancel();
+    _leftToServer[liveStreamId] = Timer(leftConversionLimit, () {
+      settle(liveStreamId);
+      onOver?.call();
+    });
+  }
+
+  /// The server has a live stream back sooner.
+  void settle(String liveStreamId) => _leftToServer.remove(liveStreamId)?.cancel();
+
+  bool isLeftToServer(String liveStreamId) => _leftToServer.containsKey(liveStreamId);
+
+  /// Has every player wait until [isClear] completes before it asks for a conversion.
+  void waitFor(Future<void> isClear) =>
+      isLeftClear = Future.wait([isLeftClear, isClear]).then<void>((_) {}, onError: (_) {});
 
   /// [end] completes when the server has it back, or has failed to open it. Nobody waits for it any longer than for
   /// [awaited].

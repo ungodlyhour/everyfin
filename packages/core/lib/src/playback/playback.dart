@@ -1988,6 +1988,10 @@ class Playback {
   /// Completes when the server knows all there is to tell so far.
   Future<void> get reported => _reporter.isDone;
 
+  /// Gives back the channel that was open here when the app last ended without a word. Where the server has no other
+  /// tuner, the next channel waits for it.
+  void returnLeft() => _streams.add(_client, _reporter.returnLeft(isIdle: () => _streams.isUntouched));
+
   /// Whether the server is to note nothing of what plays.
   Observable<bool> get isUnnoted => _reporter.isUnnoted;
 
@@ -2804,6 +2808,10 @@ class Playback {
   }) async {
     _openedAt = start;
     _isOpenForSound = _isSoundAlone;
+    if (plan.method != PlayMethod.directPlay) {
+      _streams.isUntouched = false;
+      await _streams.isLeftClear;
+    }
     if (plan.isOneWay) {
       return SoundSession(uri: plan.uri, player: _player);
     }

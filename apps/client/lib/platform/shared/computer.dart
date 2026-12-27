@@ -9,7 +9,7 @@ import 'file_store.dart';
 import 'folder_lock.dart';
 
 /// What the app keeps on a computer.
-typedef KeptFiles = ({KeyValueStore store, Directory cache});
+typedef KeptFiles = ({KeyValueStore store, Directory cache, bool isAlone});
 
 /// The computer, reached through the program around the app: `device.cc` on Linux and Windows, `Device.swift` on a Mac.
 /// An iPhone or iPad does a part of the same.
@@ -47,12 +47,12 @@ class Computer implements OtherApps {
     final folders = (await channel.invokeMapMethod<String, String>('folders'))!;
     final data = await Directory(folders['data']!).create(recursive: true);
     // Before anything is read, because a copy that is just closing may still write.
-    await lockFolder(data);
+    final isAlone = await lockFolder(data);
     final store = await FileStore.open(data, protect: protect, writing: writing, onUnreadable: setAside);
     // The pictures tell what someone looks at.
     final cache = await Directory(folders['cache']!).create(recursive: true);
     protect(cache);
-    return (store: store, cache: cache);
+    return (store: store, cache: cache, isAlone: isAlone);
   }
 
   Future<void> keepScreenOn({required bool isOn}) async {

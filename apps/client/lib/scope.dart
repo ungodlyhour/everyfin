@@ -899,6 +899,17 @@ class Session {
           logger: _services.logger,
           queue: queue,
           now: _services.clock.steadyNow,
+          streams: _services.openStreams,
+          kept: _services.platform.isAlone
+              ? KeptChannel(
+                  store: _services.platform.store,
+                  accountId: account.id,
+                  userId: account.userId,
+                  streams: _services.openStreams,
+                  isKnown: _isSignedIn,
+                  logger: _services.logger,
+                )
+              : null,
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),

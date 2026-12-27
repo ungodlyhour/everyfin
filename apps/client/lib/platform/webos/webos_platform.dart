@@ -109,6 +109,9 @@ class WebosPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
+  bool get isAlone => true;
+
+  @override
   final DeviceClock clock;
 
   @override

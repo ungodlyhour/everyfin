@@ -28,6 +28,7 @@ abstract class ComputerPlatform implements ClientPlatform {
     required KeptFiles files,
     required HttpClient http,
   }) : store = files.store,
+       isAlone = files.isAlone,
        _cache = files.cache,
        _http = http {
     fullScreen = WindowFullScreen(hasWindow: hasWindow);
@@ -51,6 +52,9 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   final KeyValueStore store;
+
+  @override
+  final bool isAlone;
 
   @override
   final PlaylistRelay relay = LoopbackRelay();

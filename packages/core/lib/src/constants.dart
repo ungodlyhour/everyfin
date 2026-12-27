@@ -162,12 +162,24 @@ const minimumResumePosition = Duration(seconds: 10);
 const minimumResumeRuntime = Duration(minutes: 5);
 const progressReportInterval = Duration(seconds: 10);
 
+/// The server shows within a moment that a conversion has ended, and within a few seconds that one has begun.
+const conversionPause = Duration(milliseconds: 250);
+const endedConversionLooks = 4;
+const runningConversionLooks = 20;
+
+/// A player waits no longer than this for what the last start of the app has left, and as a rule not at all.
+const endedConversionLimit = Duration(seconds: 2);
+
 /// The server ends no conversion that it has heard of within a minute. This is a little less, for the way there.
 const heardConversionLimit = Duration(seconds: 50);
 
 /// How long a session has a channel that is being left. An app that is hidden hangs up [lastReportLimit] later at the
 /// latest, and must not give the channel back with that as well.
 const sessionLoanLimit = Duration(seconds: 2);
+
+/// How long the server goes on at most with a conversion that nobody fetches any more: it looks once a minute whether the
+/// last minute was silent, and then deletes the files.
+const leftConversionLimit = Duration(seconds: 130);
 
 /// How much louder or quieter one press makes it, in percent.
 const volumeStep = 5;

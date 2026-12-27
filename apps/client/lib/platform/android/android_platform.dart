@@ -100,6 +100,9 @@ class AndroidPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
+  bool get isAlone => true;
+
+  @override
   final DeviceClock clock = LinuxClock();
 
   @override
