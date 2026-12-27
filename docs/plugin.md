@@ -96,7 +96,7 @@ The constructor gets what Jellyfin has, and the classes of the plugin. Each of t
 
 `Kept` is the only class that writes files, except for what is too large for it.
 
-- `SetSettings`: what somebody has set, all features in `config/everyfin.json`. Jellyfin's backup has it. Only the server can read the file, and the page never shows a key, only that there is one.
+- `SetSettings`: what somebody has set, all features in `config/everyfin.json`. Jellyfin's backup has it. Only the server can read the file, and the page never shows a key, only that there is one. Fields that this version does not know, because somebody went back from a newer one, stay in the file, except inside of lists.
 - `SetNote`: what the feature notes by itself, in `data/everyfin/`. What is about a person is noted with that person. It is deleted within a day of their account.
 - `Cache`: a folder for what is large and can be made again. The feature makes it, and ends what writes there when it is told to stop.
 - People in the settings are not deleted by themselves. `People.GetIds()` says who is still there.

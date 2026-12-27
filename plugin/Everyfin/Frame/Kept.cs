@@ -42,13 +42,17 @@ public sealed class Kept(IApplicationPaths paths)
         }
     }
 
+    /// <summary>What a newer version of the plugin has added to them stays in the file, except inside of lists.</summary>
     public void SetSettings<T>(string feature, T settings)
         where T : class
     {
         lock (_turn)
         {
+            var known = JsonSerializer.SerializeToNode(GetSettings<T>(feature), Json);
             var changed = (JsonObject)Load().DeepClone();
-            changed[feature] = JsonSerializer.SerializeToNode(settings, Json);
+            var added = JsonSerializer.SerializeToNode(settings, Json);
+            KeepUnknown(changed[feature], known, added);
+            changed[feature] = added;
             Write(_settingsFile, changed);
             _settings = changed;
         }
@@ -135,6 +139,26 @@ public sealed class Kept(IApplicationPaths paths)
         if (Directory.Exists(folder))
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void KeepUnknown(JsonNode? before, JsonNode? known, JsonNode? after)
+    {
+        if ((before, known, after) is not (JsonObject from, JsonObject read, JsonObject to))
+        {
+            return;
+        }
+
+        foreach (var (name, value) in from)
+        {
+            if (read.ContainsKey(name))
+            {
+                KeepUnknown(value, read[name], to[name]);
+            }
+            else
+            {
+                to[name] = value?.DeepClone();
+            }
         }
     }
 

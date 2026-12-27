@@ -2448,7 +2448,7 @@ What someone has taken along to where the server cannot be reached.
 
 - An app asks the plugin what it can do for whoever is signed in. Somebody who is not signed in hears nothing. An app on a server without the plugin is as it always was.
 - When something in the plugin fails, or a Jellyfin lacks a part that a feature needs, that feature is off. The page says so in place of its settings, and the log says why. The server, the web app and the other features go on.
-- Settings count as soon as they are saved, and are there after a restart, after an update of the plugin, and in a backup that Jellyfin makes. Only the server can read their file. A setting that makes no sense is not saved, and the page says what is wrong.
+- Settings count as soon as they are saved, and are there after a restart, after an update of the plugin, and in a backup that Jellyfin makes. Whoever goes back to an older version and saves there loses nothing that the newer one had set. Only the server can read their file. A setting that makes no sense is not saved, and the page says what is wrong.
 - What the plugin has noted about somebody is gone within a day of their account.
 - "Delete everything" on the page asks first. Then all settings and notes of the plugin are gone, and it keeps nothing more until Jellyfin starts again.
 

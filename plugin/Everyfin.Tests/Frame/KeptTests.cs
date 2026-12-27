@@ -113,6 +113,22 @@ public sealed class KeptTests : IAsyncLifetime
     }
 
     [Fact]
+    public void What_a_newer_version_has_set_stays_when_an_older_one_saves()
+    {
+        File.WriteAllText(
+            SettingsFile,
+            """
+            {"a":{"Word":"old","newer":[1],"people":{"kim":{"word":"old","newer":true},"dad":{"word":"old","newer":true}}},"b":{"newer":null}}
+            """);
+
+        NewKept().SetSettings("a", new Things("new", new() { ["kim"] = new("new") }));
+
+        Assert.Equal(
+            """{"a":{"word":"new","people":{"kim":{"word":"new","newer":true}},"newer":[1]},"b":{"newer":null}}""",
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!.ToJsonString());
+    }
+
+    [Fact]
     public void Each_person_has_notes_of_their_own()
     {
         var sut = NewKept();
@@ -227,6 +243,8 @@ public sealed class KeptTests : IAsyncLifetime
     private Kept NewKept() => new(_server.Paths);
 
     private sealed record Thing(string Word);
+
+    private sealed record Things(string Word, Dictionary<string, Thing> People);
 
     private sealed class Endless
     {
