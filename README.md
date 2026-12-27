@@ -180,6 +180,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |
+| Try the player of the web app with them, in a browser | `tool/test_web_player.sh`, and with `js` as JavaScript |
 | Try the player for LG TVs with them, on such a TV | `tool/test_webos_player.sh`, which explains itself |
 | Click in the app that was built for a Mac, on that Mac | `tool/test_mac_mouse.sh` |
 | Run the app for LG TVs on this PC, with a pretended TV around it | `tool/device/webos_on_pc.sh`, which explains itself |

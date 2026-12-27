@@ -361,7 +361,7 @@ After a pause of a minute or more a video goes back by 3 to 10 seconds (`pauseSt
 | Media3 | 12 seconds, so that a whole piece fits, but never more than a quarter of its memory, which stays as large as it was. A device with 1 GB keeps all of that up to 7 Mbit/s, and one with 3 GB up to 17. Nothing where it comes to less than 4 seconds, from 22 and 52 Mbit/s on: there what lies ahead is worth more, and the smallest step would not fit | 0.05 to 0.17 s instead of 0.02 to 0.05, in an emulator, the same for a file, a repackaged and a converted film. With nothing kept 0.04 to 0.13 |
 | libmpv | 115 MiB, which is 12 seconds of 80 Mbit/s. It was 50 | 0 to 0.15 s more, on a PC, the same for all three |
 | AVPlayer | What it likes. It says how much that is | Not measured yet |
-| Browsers | What they like, and they say how much that is | Not measured yet |
+| Browsers | Of a file what they like, and 30 seconds of a film in pieces. They say how much that is | 0.01 to 0.14 s in Chromium and Firefox, on a PC |
 | Samsung's, LG's | Nothing, and nobody can ask for it | Nothing, because it has happened before. The jump itself takes about a second |
 
 ### When the device takes the sound away
@@ -976,7 +976,7 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **Files in parts**, such as books, need to know how long the file is. A page from another address is not told by Jellyfin's answers to that: `Content-Range` is there, and the browser hides it. It does not hide the length of a whole answer. So the file is asked for once without a part, and that ends as soon as its length is there (`BrowserFileReader`).
 
-**What it plays** is asked with `MediaCapabilities`, `canPlayType` and `MediaSource`, before anything plays (`browser_capabilities.dart`), and tried with the recorded answers of three browsers. The video lies behind the page, which leaves a hole for it (`VideoHole`), as on a Mac.
+**What it plays** has a part of its own, [The player in a browser](#the-player-in-a-browser).
 
 **Screen readers.** Flutter draws, so a page tells nothing until somebody asks for it. Then each text field is a real one, and it is locked unless it says that it is ready. Flutter's own fields do, and `DeskText` has to.
 
@@ -1005,6 +1005,50 @@ Films, channels and music play through libmpv. What it does for Linux it can do 
 - While the app is developed without that build, it plays with the mpv of the PC.
 - What it says goes to our log, up to 30 lines for each video and without the keys in addresses.
 - `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`). On Windows that is `flutter test --run-skipped test/players` in `apps/client`, with the videos in `TEST_VIDEOS`, `libmpv-2.dll` in `MPV_LIBRARY` and its folder in `PATH`.
+
+### The player in a browser
+
+Films, channels and music play in the browser's own video element (`WebPlayer`). It lies behind the page, which leaves a hole for it (`VideoHole`), as on a Mac.
+
+- **A browser is asked before anything plays** with `MediaCapabilities`, `canPlayType` and `MediaSource` (`browser_capabilities.dart`). Its answers for three browsers are recorded in `test/browsers.json`. Two things about them cost time to find. The same sound can play in one kind of file and not in another, such as FLAC in an MP4 and not in an MKV in Firefox, so each kind is asked about by itself (`soundsIn`). And a browser takes a file with two sounds and says nothing of the second: only Safari lets a page choose. For all others the server repackages the film as soon as the first sound is not the one that is wanted (`picksSound`).
+- **Files play as they are, and everything else through hls.js**, which fetches the pieces and hands them to the browser. It is fetched when the browser has nothing better to do, so nobody waits for it. It is one version with its checksum (`tool/env.sh`).
+- **hls.js believes the list about where a piece begins, and the server's list is wrong** for a picture that it leaves as it is: it can only cut where a whole picture is. The clock was seconds away from the picture. The times in the pieces are right, so `PieceStream` has hls.js go by them, as it does by itself with a list that still grows. That uses names from inside of hls.js, so another version has to pass `tool/test_web_player.sh` first. A picture that the server makes anew is cut every three seconds, just as the list says, and there the usual way is the right one.
+- **Channels come in pieces of two seconds** instead of three (`channelPieceSeconds`). The server listens for up to three seconds before it begins, and one of two seconds is ready then. The picture came 2.5 to 3.2 seconds after the server had tuned in instead of 3.4 to 4.1, and stood still less often in the first minute: once in two tries instead of seven times. Pieces of one second were no quicker. The list has 92 bytes for each piece and is read again for each new one, so after three hours that is 2 Mbit/s.
+- **Films that begin with sound alone** are skipped to where both are (`findHoleEnd`). Recordings are often like that. Chromium begins with the sound, and Firefox and WebKit waited a minute for what never came. The rule needs what hls.js knows of its pieces: what a browser can play of one ends up to 0.15 seconds before the piece does, and that is no hole.
+- **Nothing comes any more** is what a browser never says of a file. So it is looked at once a second whether the picture moves or the buffer grows, and ten seconds without either count as a broken line. In the same way it is noticed when the sound goes on after a jump and the picture does not. Firefox before 160 did that with HEVC in an MKV.
+- **HDR on a screen without it** is grey and faint in some browsers and right in others, and none of them says so. So once after the start the page has it play a film of one picture, 64 pixels wide and 1 kB large, out of sight, and looks at the colour that comes out (`hdr_trial.dart`). Firefox and WebKit on Linux failed that, and get such films converted.
+- **Songs without a gap** need two elements, of which the second has the next song ready. It takes up to 0.15 seconds until a browser is heard after it was told to play, so each start is timed and the next song told that much before the end. In 24 changes with four kinds of files the next one was between 31 ms too early and 23 ms too late.
+- **One press of a media key can come twice**, as a key of the page and by way of `mediaSession`. Whichever is first counts, and the other one is dropped within half a second (`web/start.js`, `browser_controls.dart`).
+- **A page that goes tells what it has to in one go** (`PageEnd`). What it still asks for is sent (`keepalive`), but no answer reaches it, and the place in a film and the end of its conversion are two questions. So from that moment on everything that was sent counts as heard, and what was to follow goes out at once. Firefox drops what a page asks for while it hears `pagehide` of a tab that is closed, and sends what comes right after that. *What is left:* for the server two tabs of a browser are one device. With the same channel in both, it only gives that back once, and has it open until it is started again.
+
+What each browser does with a kind of file, on 27 December 2026 with Jellyfin 12.4.0 and 10.11.11. *File* is the file as it is, *repackaged* has the same picture and sound in pieces, and the others say what the server made anew. The rest of such a film stays as it is.
+
+| Film | Chromium 156 | Firefox 157 and 160 | WebKit 27.2 |
+| --- | --- | --- | --- |
+| H.264 and AAC, MP4 or MKV | File | File | File |
+| H.264 and FLAC, MKV | File | Repackaged | File |
+| H.264 with 10 bits, MKV | File | Picture | File |
+| H.264 with Dolby Digital, MP4 or MKV | Sound | Sound | File |
+| H.264 with Dolby Digital Plus, MKV | Sound | Sound | File |
+| H.264 with DTS, MKV | Sound | Sound | Sound |
+| H.264 with Dolby Digital, TS | Sound | Sound | Repackaged |
+| HEVC and AAC, MP4 or MKV | Picture | File | File |
+| HEVC and Dolby Digital Plus, MKV | Both | Sound | File |
+| HEVC in HDR10 and AAC, MKV | Picture | Picture | Picture |
+| AV1 and Opus, WebM | File | File | File |
+| AV1 and AAC, MP4 | File | File | File |
+| VP9 and Opus, WebM | File | File | File |
+| VP9 and FLAC, MKV | File | Repackaged | File |
+| MPEG-2 and MP2, TS | Both | Both | Both |
+| Another sound than the first, MP4 or MKV | Repackaged | Repackaged | File |
+| Channels in H.264 and AAC | Repackaged | Repackaged | Repackaged |
+| Channels in MPEG-2, or with pictures that come in halves | Both | Both | Both |
+
+All three ran on Linux without a graphics chip and without a screen for HDR, and every one goes by what the browser says there. The same browser can say something else on another computer: whether Chrome has HEVC depends on the graphics chip, and what a screen with HDR gets is not in the table. WebKit is a build for tests on Linux, with other decoders than Safari has. It also shows each change of the app one picture late, so a line of subtitles comes when it should go, and it stops at the beginning of some MKV files. Nobody has seen either in Safari yet.
+
+How long it takes was measured in Chromium on a busy PC, from the press on play to the first picture: about 0.1 seconds for a file, 0.35 when the server makes the sound anew, and 0.5 with the picture as well. In a film of 90 minutes that comes in pieces, a jump took 0.3 seconds as a rule and 0.6 at most, and in a file 0.03. A channel is there 4 to 6 seconds after somebody has gone on to it, of which the server takes 1.4 to 2.7 to tune in. A film of 90 minutes, shown at eight times its speed, left the memory as it was.
+
+`tool/test_web_player.sh` has a browser keep the promises of a player, as `tool/test_players.sh` does with mpv.
 
 ### The player on Android TV
 
