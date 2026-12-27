@@ -377,6 +377,19 @@ void main() {
       expect(ctx.of().wishes.single.quality, Quality.best);
     });
 
+    test('leaves how many of the series are left as it is', () async {
+      addEpisodes(2);
+      await ctx.take('s1e1', quality: _small);
+      await settle();
+      final client = ctx.clientOf();
+      await ctx.run(() => client.userData.markPlayedItem(itemId: 's1e1'));
+      expect(ctx.of().find('series')?.unplayedCount, 3);
+
+      await replace({'s1e1'});
+      expect(titles(), [('s1e1', Quality.best)]);
+      expect(ctx.of().find('series')?.unplayedCount, 3);
+    });
+
     test('is wanted for as long as it is on its way, while the copy plays', () async {
       addEpisodes(5);
       await ctx.take('series', kind: DownloadKind.next, quality: _small);

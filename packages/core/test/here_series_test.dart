@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -201,6 +203,156 @@ void main() {
       home.isAway = false;
       await ctx.run(ctx.of().refresh);
       expect((look('series'), look('season1'), look('season2')), ((3, false), (1, false), (2, false)));
+    });
+  });
+
+  group('how many are left stays right', () {
+    setUp(() async {
+      home.addSeries(episodes: 3);
+      await leaveWith(['s1e1', 's1e2']);
+    });
+
+    test('when the server only heard of it, and is gone again', () async {
+      await watch('s1e1');
+      home.isAway = false;
+      expect(await ctx.run(ctx.of().tell), isTrue);
+      home.isAway = true;
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+      await ctx.restart();
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('when it was watched with the server there, and more of the series comes', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      await watch('s1e1');
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+      await ctx.take('s2e1');
+      expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+      await ctx.take('season1', kind: DownloadKind.whole);
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+
+      home.isAway = true;
+      await ctx.run(sut.look);
+      await watch('s2e1');
+      expect((look('series'), look('season1'), look('season2')), ((4, false), (2, false), (2, false)));
+    });
+
+    for (final (name, remove) in [
+      ('is taken away', (PersonDownloads here) => here.removeTitles({'s1e1'})),
+      ('goes with what was chosen', (PersonDownloads here) => here.remove(here.wishes.first)),
+    ]) {
+      test('when one that was watched $name', () async {
+        await watch('s1e1');
+        await ctx.run(() => remove(ctx.of()));
+        expect([for (final title in ctx.of().titles) title.id], ['s1e2']);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+        await ctx.restart();
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+
+        home.isAway = false;
+        await ctx.run(ctx.of().refresh);
+        expect(home.marks['ann/s1e1'], containsPair('Played', true));
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+      });
+    }
+
+    test('when more of the series is wanted by what was asked before the last comparison', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      final person = ctx.of();
+      final offer = await ctx.run(() => person.look(BaseItemDto(home.items['s2e1']!), DownloadKind.title));
+      home.mark('s1e1', {'Played': true});
+      await ctx.run(person.compare);
+      await ctx.run(() => person.add(offer));
+      expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+    });
+
+    test('when more of the series is wanted by what was asked before the server heard of one', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      final person = ctx.of();
+      final offer = await ctx.run(() => person.look(BaseItemDto(home.items['s2e1']!), DownloadKind.title));
+      home.isAway = true;
+      await ctx.run(sut.look);
+      await watch('s1e1');
+      home.isAway = false;
+      await ctx.run(person.tell);
+      await ctx.run(() => person.add(offer));
+      expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+    });
+
+    test('when one is watched here that was watched elsewhere before more of the series came', () async {
+      home
+        ..isAway = false
+        ..mark('s1e1', {'Played': true});
+      await ctx.take('s2e1');
+      expect(look('series'), (5, false));
+      home.isAway = true;
+      await ctx.run(sut.look);
+      await watch('s1e1');
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('when one is taken away while the server hears of it', () async {
+      await watch('s1e1');
+      home.isAway = false;
+      final person = ctx.of();
+      await ctx.run(
+        () => Future.wait([
+          person.tell(),
+          person.removeTitles({'s1e1'}),
+        ]),
+      );
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('when one was taken away of which the server has not heard yet', () async {
+      await watch('s1e1');
+      await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
+      home.isAway = false;
+      await ctx.run(ctx.of().refreshAgain);
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('when another is watched elsewhere while the app compares', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      final person = ctx.of();
+      home.requests.clear();
+      var isWatched = false;
+      home.hold = (request) {
+        // By then the marks are here.
+        if (!isWatched && request.uri.path == '/Users/Me') {
+          isWatched = true;
+          home.mark('s2e1', {'Played': true});
+          unawaited(person.refreshAgain());
+        }
+        return null;
+      };
+      await ctx.run(person.compare);
+      expect((isWatched, look('series')), (true, (5, false)));
+      expect(home.to('GET /Users/Me'), hasLength(2));
+    });
+
+    test('when another is watched while the app looks for the next ones', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      await ctx.take('series', kind: DownloadKind.next);
+      var isWatched = false;
+      home.hold = (request) {
+        if (isWatched || request.uri.path != '/Shows/NextUp') {
+          return null;
+        }
+
+        isWatched = true;
+        return library().setPlayed('s1e2', isPlayed: true);
+      };
+      await watch('s1e1');
+      await ctx.time.settle();
+      expect(isWatched, isTrue);
+      expect([for (final title in ctx.of().titles) title.id], contains('s2e1'));
+      expect((look('series'), look('season1')), ((4, false), (1, false)));
     });
   });
 

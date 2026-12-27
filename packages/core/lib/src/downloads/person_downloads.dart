@@ -45,6 +45,7 @@ class DownloadOffer {
     this.holder,
     this.parents = const [],
     this.quality = Quality.best,
+    this.round = 0,
   });
 
   /// Several, to be shown as one before each is added by itself. A title that is in two of them counts once.
@@ -75,6 +76,9 @@ class DownloadOffer {
   /// What somebody chose. What comes of it is a matter of each file, see [TitleFile.forecast].
   final Quality quality;
 
+  /// How often the server had said how it stands with what is here when this was asked for. Someone may take a while to choose.
+  final int round;
+
   /// See [DownloadWish.key]. Null when there is nothing.
   String? get key => switch (holder ?? titles.firstOrNull?.item) {
     final BaseItemDto item => DownloadWish.keyOf(kind, item),
@@ -98,6 +102,9 @@ class DownloadOffer {
 
   /// Where what comes is not what somebody chose, for any of the titles that can come.
   Set<QualityGap> get gaps => {for (final title in titles) ...?chooseFile(title.files)?.gaps};
+
+  /// All that the server has told of for it: the titles, and what they belong to.
+  Iterable<BaseItemDto> get _items => [for (final title in titles) title.item, ?holder, ...parents];
 
   /// How many titles come as a copy that the server makes for this device. Then [size] is only a guess.
   int get copyCount => titles.where((title) => chooseFile(title.files)?.copy != null).length;
@@ -195,6 +202,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final _changes = StreamController<LibraryChange>.broadcast(sync: true);
   Future<bool>? _telling;
   Future<bool>? _comparing;
+  Future<void>? _refreshingNext;
+
+  /// How often the server has said how it stands with what is here.
+  int _round = 0;
+
+  /// One word of the server is written down at a time, because each says how many more were watched since the last one.
+  Future<void> _marking = Future.value();
 
   /// Everything known by its ID, for as long as [Downloads.revision] stays the same.
   ({int revision, _Known known})? _index;
@@ -372,6 +386,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Asks the server what there is to take, and what it would make of that in this [quality]. Throws [ApiException] and
   /// [PlaceGone].
   Future<DownloadOffer> look(BaseItemDto item, DownloadKind kind, {Quality quality = Quality.best}) async {
+    final round = _round;
     final finder = _newFinder();
     final titles = await finder.getTitles(item, kind);
     final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
@@ -382,6 +397,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       holder: holder,
       parents: await finder.getParents(titles, holder: holder),
       quality: quality,
+      round: round,
     );
   }
 
@@ -398,6 +414,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     holder: offer.holder,
     parents: offer.parents,
     quality: quality,
+    round: offer.round,
   );
 
   /// Which codecs there are to choose from for what the server makes for this device, the simplest first.
@@ -500,6 +517,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// a copy of one. [audioIndex] is the track that a copy is to have. [mayCost] is what somebody chose for this alone, see
   /// [DownloadWish.mayCost]. Throws [NoRoomLeft] when there is not even room to write that down, and [ApiException].
   Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, int? audioIndex, bool? mayCost}) async {
+    final isAll = await _takeOffers([offer]);
     final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex);
     if (titles.isEmpty && offer.kind != DownloadKind.next) {
       return;
@@ -518,6 +536,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       ),
       outdated: _listOutdated(titles),
     );
+    if (!isAll) {
+      unawaited(refreshAgain());
+    }
   }
 
   /// Has what is in [offers] brought here in the place of these [copies], wherever this person wanted those. All else that
@@ -530,6 +551,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     int? audioIndex,
     bool? mayCost,
   }) async {
+    final isAll = await _takeOffers(offers);
     final offered = {
       for (final offer in offers)
         for (final title in offer.titles) title.item.id: title,
@@ -550,6 +572,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         (wish) => _replaceIn(wish, others, mayCost: mayCost),
         outdated: outdated,
       );
+    }
+    if (!isAll) {
+      unawaited(refreshAgain());
     }
   }
 
@@ -682,6 +707,11 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<void> removeAll() => _drop({for (final wish in wishes) wish.key});
 
   Future<void> _drop(Set<String> keys) async {
+    await _writeNotesOf({
+      for (final wish in wishes)
+        if (keys.contains(wish.key))
+          for (final title in wish.titles) title.id!,
+    });
     await _downloads.drop(_account.id, keys);
     await _forgetOthers();
   }
@@ -723,6 +753,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       DownloadKind.whole => leave(wish).isEmpty,
       DownloadKind.next => false,
     };
+    await _writeNotesOf(ids);
     await _downloads.drop(_account.id, {
       for (final wish in wishes)
         if (isOver(wish)) wish.key,
@@ -773,6 +804,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
   }).whenComplete(() => _comparing = null);
 
+  /// The same as [refresh] for what has changed there just now. A comparison that runs already may have asked before that.
+  Future<void> refreshAgain() => _refreshingNext ??= Future<void>.value(_comparing).then((_) {
+    _refreshingNext = null;
+    return refresh();
+  });
+
   /// Returns whether the server was there for [work].
   Future<bool> _ask(Future<void> Function() work) async {
     if (_newClient()?.token == null) {
@@ -819,19 +856,61 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       return;
     }
 
+    _round++;
     await _setMarks({for (final MapEntry(key: id, value: marks) in told.entries) id: ?marks});
     await _notes.forget({for (final id in told.keys) id: untold[id]!});
     _downloads.recountUntold();
     _changes.add(LibraryChange.marked({...told.keys}));
   }
 
-  /// Writes down what the server knows of each title, where that is news.
-  Future<void> _setMarks(Map<String, UserItemDataDto> marks) => _change((title) {
-    final own = marks[title.id];
-    return own == null || isSameJson(own.json, title.userData?.json)
-        ? title
-        : BaseItemDto({...title.json, 'UserData': own.json});
-  });
+  /// Writes down what the server knows of each title, where that is news. Of a series or a season without [marks] of its own
+  /// it is news how many are left, when some of its titles were watched.
+  Future<void> _setMarks(Map<String, UserItemDataDto> marks) {
+    final done = _marking.then((_) => _writeMarks(marks));
+    _marking = done.onError((_, _) {});
+    return done;
+  }
+
+  Future<void> _writeMarks(Map<String, UserItemDataDto> marks) {
+    final watched = {
+      for (final id in _known.others.keys)
+        if (!marks.containsKey(id)) id: _countWatched(id, (title) => marks[title]?.played),
+    };
+    return _change(
+      (item) => switch (marks[item.id]) {
+        null => countLeft(item, watched: watched[item.id] ?? 0),
+        final UserItemDataDto own when isSameJson(own.json, item.userData?.json) => item,
+        final UserItemDataDto own => BaseItemDto({...item.json, 'UserData': own.json}),
+      },
+    );
+  }
+
+  /// The marks of [fresh] items hold for all that is known of these. The server has counted in them what it was told by then,
+  /// so that is written down first, or it would count twice.
+  Future<void> _takeOver(Iterable<BaseItemDto> fresh) =>
+      _setMarks({..._readNotes((id) => !isUntold(id)), for (final item in fresh) item.id!: ?item.userData});
+
+  /// The same for what [offers] have brought along. Returns false when there is more to ask: they are older than what is
+  /// known here, or the server counts otherwise, because something was watched elsewhere.
+  Future<bool> _takeOffers(List<DownloadOffer> offers) async {
+    if (offers.any((offer) => offer.round != _round)) {
+      return false;
+    }
+
+    final fresh = [for (final offer in offers) ...offer._items];
+    final isCounted = fresh.every((item) => (find(item.id!) ?? item).unplayedCount == item.unplayedCount);
+    await _takeOver(fresh);
+    return isCounted;
+  }
+
+  /// Titles with these [ids] are about to go. What was watched of a series stays so without them.
+  Future<void> _writeNotesOf(Set<String> ids) => _setMarks(_readNotes(ids.contains));
+
+  /// How it stands with those titles that [isMeant], where something was noted of them.
+  Map<String, UserItemDataDto> _readNotes(bool Function(String id) isMeant) => {
+    for (final MapEntry(key: id, value: title) in _known.titles.entries)
+      if (_notes[id] != null && isMeant(id)) id: _withNote(title).userData!,
+  };
 
   Future<void> _change(BaseItemDto Function(BaseItemDto title) change, {Set<String> outdated = const {}}) async {
     for (final wish in wishes) {
@@ -890,6 +969,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final found = {
       for (final item in await finder.getMarks({...titles.keys, ...others.keys})) item.id!: item,
     };
+    _round++;
     await _removeForbidden(titles, found);
     await _setMarks({for (final MapEntry(key: id, value: item) in found.entries) id: ?item.userData});
     await _notes.forget({
@@ -1015,6 +1095,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       }
 
       final parents = await finder.getParents([...wish.titles.where(isWanted), ...added], holder: wish.holder);
+      await _takeOver(parents);
       await _downloads.change(_account.id, wish.key, (current) {
         // Somebody has taken them anew meanwhile, maybe in another quality. What comes next was looked up for that.
         if (current.addedAt != wish.addedAt) {
