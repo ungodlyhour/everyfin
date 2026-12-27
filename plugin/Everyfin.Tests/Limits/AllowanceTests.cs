@@ -74,8 +74,7 @@ public sealed class AllowanceTests
 
         Pass(6 * Minute, isSilent: true);
 
-        // The second of its last word is given back, too.
-        Assert.Equal((50 * Minute) + Second, _sut.Left);
+        Assert.Equal(50 * Minute, _sut.Left);
     }
 
     [Fact]
@@ -106,11 +105,48 @@ public sealed class AllowanceTests
     [Fact]
     public void What_no_player_tells_of_costs_as_much_as_it_lasts()
     {
-        Pass(Second, unreported: 90 * Second);
+        Pass(Second, unreported: ForLater(90 * Second));
         Play("tv");
-        Pass(Second, unreported: 30 * Second);
+        Pass(Second, unreported: ForLater(30 * Second));
 
         Assert.Equal((60 * Minute) - (121 * Second), _sut.Left);
+    }
+
+    // Three minutes have passed, and in the last two of them somebody watched a film that no player tells of.
+    [Theory]
+    [InlineData(true, 0, 57)]
+    [InlineData(true, 1, 56)]
+    [InlineData(false, 0, 58)]
+    public void What_was_loaded_while_another_device_played_costs_nothing_more(bool isPlaying, int later, int left)
+    {
+        if (isPlaying)
+        {
+            Play("tv");
+        }
+
+        Pass(3 * Minute - Second);
+        // On a third device in one of them, too.
+        Pass(Second, unreported: [Loaded(later, 1, 3), Loaded(0, 1, 2)]);
+
+        Assert.Equal(left * Minute, _sut.Left);
+    }
+
+    // The television says nothing any more, and the film went to the phone.
+    [Fact]
+    public void Only_what_no_other_device_had_is_given_back()
+    {
+        Play("tv");
+        Pass(Minute);
+        Pass(4 * Minute, isSilent: true);
+        Pass(Second, isSilent: true, unreported: Loaded(0, 2, 4));
+        Assert.Equal((55 * Minute) - Second, _sut.Left);
+
+        Pass(Minute, isSilent: true);
+
+        // The minute before its last word, and two that the phone had.
+        Assert.Equal(57 * Minute, _sut.Left);
+        Pass(Second, isSilent: true, unreported: Loaded(0, 4, 5));
+        Assert.Equal(56 * Minute, _sut.Left);
     }
 
     [Fact]
@@ -137,7 +173,7 @@ public sealed class AllowanceTests
     [Fact]
     public void Nobody_is_told_who_does_not_watch()
     {
-        Pass(Second, unreported: 55 * Minute);
+        Pass(Second, unreported: ForLater(55 * Minute));
         Assert.Equal([Word.FewMinutes], _said);
         Pass(Minute);
         Play("tv", isPaused: true);
@@ -145,8 +181,8 @@ public sealed class AllowanceTests
         Assert.Equal([Word.FewMinutes], _said);
 
         var sut = NewSut(minutes: 5);
-        Assert.Null(sut.Count(Today, Second, [], [], TimeSpan.Zero));
-        Assert.Equal(Word.FewMinutes, sut.Count(Today, Second, [], [], Second));
+        Assert.Null(sut.Count(Today, Second, Second, [], [], []));
+        Assert.Equal(Word.FewMinutes, sut.Count(Today, 2 * Second, Second, [], [], [ForLater(Second)]));
     }
 
     [Theory]
@@ -270,8 +306,19 @@ public sealed class AllowanceTests
 
         _today = Today.AddDays(days);
         Pass(Second);
-
         Assert.Equal(left * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void Nothing_of_yesterday_is_given_back_today()
+    {
+        Play("tv");
+        Pass(Minute);
+        Pass(2 * Minute, isSilent: true);
+        _today = Today.AddDays(1);
+        Pass(6 * Minute, isSilent: true);
+
+        Assert.Equal(60 * Minute, _sut.Left);
     }
 
     [Fact]
@@ -282,6 +329,16 @@ public sealed class AllowanceTests
 
         Assert.Equal(new(Today, 1200), _sut.Note);
         Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left);
+    }
+
+    private static Loaded ForLater(TimeSpan length) => new(length, new());
+
+    /// <summary>In minutes: what is for later, and from when to when the rest was watched.</summary>
+    private static Loaded Loaded(int later, int from, int to)
+    {
+        var watched = new Times();
+        watched.Add(from * Minute, to * Minute);
+        return new(later * Minute, watched);
     }
 
     private static Allowance NewSut(int minutes) => new(new(Today, 0)) { Limit = minutes * Minute };
@@ -295,7 +352,7 @@ public sealed class AllowanceTests
     private void Stop(string app) => _players[app] = _players[app] with { Title = null };
 
     /// <summary>Lets it pass second by second, in which every app tells of what it does.</summary>
-    private void Pass(TimeSpan time, bool isSilent = false, TimeSpan unreported = default)
+    private void Pass(TimeSpan time, bool isSilent = false, params Loaded[] unreported)
     {
         for (var end = _now + time; _now < end;)
         {
@@ -310,12 +367,12 @@ public sealed class AllowanceTests
 
             Player[] all = [.. _players.Values];
             var alive = all.Where(player => player.Title is not null && _now - player.LastSign < Patience).ToArray();
-            if (_sut.Count(_today, Second, alive, all, unreported) is { } word)
+            if (_sut.Count(_today, _now - Noon, Second, alive, all, unreported) is { } word)
             {
                 _said.Add(word);
             }
 
-            unreported = TimeSpan.Zero;
+            unreported = [];
         }
     }
 }

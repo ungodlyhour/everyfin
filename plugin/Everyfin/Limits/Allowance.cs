@@ -25,11 +25,9 @@ internal sealed class Allowance(LimitsNote note)
     private static readonly (TimeSpan Left, Word Word)[] Warnings = [(TimeSpan.FromMinutes(1), Word.LastMinute), (TimeSpan.FromMinutes(10), Word.FewMinutes)];
 
     private readonly Lock _turn = new();
+    private LastMinutes _last = new();
     private DateOnly _day = note.Day;
     private TimeSpan _used = TimeSpan.FromSeconds(note.Seconds);
-
-    // What was counted since the last sign of a player. It is given back when there never comes another one.
-    private TimeSpan _unconfirmed;
     private Player[] _playing = [];
 
     // What may finish and where, up to when, and for how long nobody has watched it.
@@ -86,43 +84,40 @@ internal sealed class Allowance(LimitsNote note)
 
     /// <summary>Counts what was watched since the last time, and returns what the person has to be told now.</summary>
     /// <param name="today">A clock that goes back leaves the day as it is, or it would begin anew.</param>
+    /// <param name="now">By the clock that only runs, as what is unreported has it.</param>
     /// <param name="passed">How long ago the last time was.</param>
     /// <param name="alive">The players that play or pause a film and have given a sign of themselves lately.</param>
     /// <param name="all">Every app of this person, by which it tells one that has stopped from one that was switched off.</param>
-    /// <param name="unreported">How long the films are that went out and that no player has told of.</param>
-    public Word? Count(DateOnly today, TimeSpan passed, IReadOnlyList<Player> alive, IReadOnlyList<Player> all, TimeSpan unreported)
+    /// <param name="unreported">What went out and no player has told of.</param>
+    public Word? Count(DateOnly today, TimeSpan now, TimeSpan passed, IReadOnlyList<Player> alive, IReadOnlyList<Player> all, IReadOnlyList<Loaded> unreported)
     {
         lock (_turn)
         {
             if (today != _day && today != _day.AddDays(-1))
             {
-                (_day, _used, _unconfirmed) = (today, TimeSpan.Zero, TimeSpan.Zero);
+                (_day, _used, _last) = (today, TimeSpan.Zero, new());
             }
 
-            Confirm(alive, all);
-            // Two at once cost no more than one.
-            _playing = [.. alive.Where(player => !player.IsPaused)];
-            if (_playing.Length > 0)
+            // A player that has just stopped has told of that.
+            var isSignOfLife = _playing.Any(before => all.Any(player => player.Id == before.Id && (player.LastSign != before.LastSign || player.Title is null)));
+            if (!isSignOfLife && !_playing.Any(before => alive.Any(player => player.Id == before.Id)))
             {
-                _used += passed;
-                _unconfirmed += passed;
+                _used -= _last.TakeBack();
             }
 
-            _used += unreported;
-            return _used < Limit ? Warn(isWatching: _playing.Length > 0 || unreported > TimeSpan.Zero) : End(passed, alive);
-        }
-    }
+            _playing = [.. alive.Where(player => !player.IsPaused)];
+            _used += _last.Pass(now, passed, isPlaying: _playing.Length > 0);
+            if (isSignOfLife)
+            {
+                _last.Confirm();
+            }
 
-    private void Confirm(IReadOnlyList<Player> alive, IReadOnlyList<Player> all)
-    {
-        if (_playing.Any(before => all.Any(now => now.Id == before.Id && (now.LastSign != before.LastSign || now.Title is null))))
-        {
-            _unconfirmed = TimeSpan.Zero;
-        }
-        else if (!_playing.Any(before => alive.Any(now => now.Id == before.Id)))
-        {
-            _used -= _unconfirmed;
-            _unconfirmed = TimeSpan.Zero;
+            foreach (var loaded in unreported)
+            {
+                _used += _last.Load(loaded);
+            }
+
+            return _used < Limit ? Warn(isWatching: _playing.Length > 0 || unreported.Count > 0) : End(passed, alive);
         }
     }
 

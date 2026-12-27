@@ -11,10 +11,11 @@ internal sealed class HurryFeature : Feature
     private readonly Watching _watching;
     private readonly Shelf _shelf;
     private readonly Keeper _keeper;
+    private readonly TimeProvider _clock;
 
-    public HurryFeature(Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, Shelf shelf, Keeper keeper)
+    public HurryFeature(Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, Shelf shelf, Keeper keeper, TimeProvider clock)
     {
-        (_watching, _shelf, _keeper) = (watching, shelf, keeper);
+        (_watching, _shelf, _keeper, _clock) = (watching, shelf, keeper, clock);
         quiet.Head = TimeSpan.Zero;
         watching.Patience = TimeSpan.FromSeconds(3);
         workshop.Pace = TimeSpan.FromSeconds(1);
@@ -39,7 +40,8 @@ internal sealed class HurryFeature : Feature
     private object SetLeft(HurryLeft left)
     {
         var allowance = _keeper.Find(left.Person)!;
-        allowance.Count(allowance.Note.Day, TimeSpan.Zero, [], [], allowance.Left - TimeSpan.FromSeconds(left.Seconds));
+        var loaded = new Loaded(allowance.Left - TimeSpan.FromSeconds(left.Seconds), new());
+        allowance.Count(allowance.Note.Day, _clock.GetElapsedTime(0), TimeSpan.Zero, [], [], [loaded]);
         return new { state = "set" };
     }
 }

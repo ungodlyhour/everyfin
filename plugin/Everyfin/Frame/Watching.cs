@@ -99,10 +99,10 @@ public sealed class Watching
     internal IReadOnlyList<Player> FindPlayers(Guid person) =>
         [.. _sessions.Sessions.Where(session => session.UserId == person || IsWatchedBy(person, session)).Select(session => Describe(session, person))];
 
-    /// <summary>How much of films went out to somebody that no player has told of.</summary>
-    internal TimeSpan TakeUnreported(Guid person, IReadOnlyList<Player> players)
+    /// <summary>What went out of films to somebody since the last time, and no player has told of it.</summary>
+    internal IReadOnlyList<Loaded> TakeUnreported(Guid person, IReadOnlyList<Player> players)
     {
-        var taken = TimeSpan.Zero;
+        var taken = new List<Loaded>();
         foreach (var showing in _showings.Values.Where(showing => IsFor(showing, person)))
         {
             // What a player loads ahead is of the next title.
@@ -110,9 +110,9 @@ public sealed class Watching
             {
                 showing.Forget();
             }
-            else
+            else if (showing.Take(TimeToTell) is { } loaded)
             {
-                taken += showing.Take(TimeToTell);
+                taken.Add(loaded);
             }
         }
 

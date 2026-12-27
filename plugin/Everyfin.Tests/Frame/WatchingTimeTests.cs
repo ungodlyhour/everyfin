@@ -102,6 +102,43 @@ public sealed class WatchingTimeTests : IDisposable
         Assert.Equal(57 * Second, Take(People.Kim));
     }
 
+    // Pieces of six seconds, which come now sooner and now later.
+    [Theory]
+    [InlineData(new[] { 6, 6, 6, 6, 6, 6 }, 6, 36)]
+    [InlineData(new[] { 4, 8, 4, 8, 4, 8 }, 8, 34)]
+    [InlineData(new[] { 0, 0, 0, 0, 0, 40 }, 36, 6)]
+    [InlineData(new[] { 60, 1, 1, 1, 1, 1 }, 31, 11)]
+    public async Task What_is_loaded_for_later_is_told_from_what_can_have_been_watched_by_then(int[] pauses, int later, int watched)
+    {
+        foreach (var pause in pauses.Prepend(0))
+        {
+            _jellyfin.Clock.Pass(pause * Second);
+            await Look(People.Kim, "DynamicHls", "GetHlsVideoSegment", "?actualSegmentLengthTicks=60000000").Send(1);
+        }
+
+        var loaded = Assert.Single(_sut.TakeUnreported(People.Kim, []));
+
+        Assert.Equal((later * Second, watched * Second), (loaded.Later, loaded.Watched.Length));
+    }
+
+    // Half of the film came at once, which says nothing of the whole hour after that.
+    [Fact]
+    public async Task What_was_loaded_long_ago_is_no_reason_to_have_watched_since()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream", "?static=true");
+        await film.Send(Size / 2);
+        _jellyfin.Clock.Pass(Length / 2);
+        for (var minutes = 0; minutes < 12; minutes += 2)
+        {
+            await film.Send(Size / 50);
+            _jellyfin.Clock.Pass(Second);
+        }
+
+        var loaded = Assert.Single(_sut.TakeUnreported(People.Kim, []));
+
+        Assert.Equal((TimeSpan.FromMinutes(62), TimeSpan.FromMinutes(10) + (5 * Second)), (loaded.Length, loaded.Watched.Length));
+    }
+
     [Fact]
     public async Task What_a_player_tells_of_is_not_counted_a_second_time()
     {
@@ -386,7 +423,7 @@ public sealed class WatchingTimeTests : IDisposable
         Assert.Equal("phone", Assert.Single(_sut.FindPlayers(People.Kim)).Id);
     }
 
-    private TimeSpan Take(Guid person) => _sut.TakeUnreported(person, _sut.FindPlayers(person));
+    private TimeSpan Take(Guid person) => TimeSpan.FromTicks(_sut.TakeUnreported(person, _sut.FindPlayers(person)).Sum(loaded => loaded.Length.Ticks));
 
     private Microsoft.AspNetCore.Mvc.Filters.ResourceExecutingContext Look(Guid? person, string controller, string action, string query = "", string? device = null)
     {

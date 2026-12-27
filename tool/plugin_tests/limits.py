@@ -287,7 +287,7 @@ def check(jellyfin):
     ways = {"file": (film, AS_IT_IS), "pieces": (film, IN_PIECES), "channel": (channel, IN_PIECES)}
     obeying, defying = ([f"{way}-{how}" for way in ways] for how in ("obeys", "defies"))
     silent = ["silent-file", "silent-pieces", "silent-channel"]
-    names = [*obeying, *defying, *silent, "nearly", "warned", "paused", "tv", "parent"]
+    names = [*obeying, *defying, *silent, "nearly", "warned", "paused", "both", "tv", "parent"]
     ids = {name: str(uuid.UUID(jellyfin.call("POST", "/Users/New", {"Name": name, "Password": PASSWORD})["Id"])) for name in names}
 
     def set_limits(**minutes):
@@ -329,9 +329,10 @@ def check(jellyfin):
     apps["nearly"].play(episode, AS_IT_IS, start=EPISODE_SECONDS - 30)
     for way, name in zip(ways.values(), silent):
         apps[name].play(*way, tells=False)
-    # A television has a film paused and says so, and a phone of the same person plays it without a word.
-    phones = {name: App(jellyfin, name, device=f"phone-of-{name}") for name in ("paused",)}
+    # A television tells of its film, and a phone of the same person has one of which nobody tells.
+    phones = {name: App(jellyfin, name, device=f"phone-of-{name}") for name in ("paused", "both")}
     apps["paused"].hold(film)
+    apps["both"].play(episode, AS_IT_IS)
     for phone in phones.values():
         phone.play(film, AS_IT_IS, tells=False)
     for app, way in zip(parents, ways.values()):

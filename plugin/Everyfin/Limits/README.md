@@ -49,6 +49,7 @@ The address for downloads (`/Items/<id>/Download` and `/File`) is a 403 for film
 - Films, series, recordings and live TV, from one word of the player to the next. A pause costs nothing, two devices at once cost no more than one, and a player that says nothing for five minutes costs nothing since its last word.
 - Whoever watches with somebody else after "Pick for us" pays for that, too, until they leave. Nothing longer is proposed than what everybody has left. When their time is over all the same, the film goes on, because it is that of whoever plays it.
 - What no player tells of costs as much as the film in it lasts, however quickly it was loaded: a quarter of a file is a quarter of its film, and a converted piece says how long it is. Channels, and films that are converted into one file, cost the time in which they go out. The server waits 30 seconds for a player to say something first. So a film that is closed before its player has said a word costs what was loaded of it.
+- That shares its time with other devices, too, as far as it can have been watched by then. What was loaded for later costs its time in any case.
 - What a player tells of hides only what goes to the same device, or to one that nobody knows.
 - Music, audiobooks and books cost nothing, and go on when the time is over.
 
@@ -61,6 +62,7 @@ Whose a film is that goes out without a sign-in is found out by `Viewers` in [Fr
 | | |
 | --- | --- |
 | `Allowance` | The rules for one person: what is left, what may finish, and what they are told. It knows nothing of Jellyfin and is given the time |
+| `LastMinutes` | When they have watched lately, so that no moment costs twice, and what is given back when a player was switched off |
 | `Days` | When a day begins |
 | `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched |
 | `Children` | Who can have a limit |

@@ -254,6 +254,28 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.NotNull(Ask(_kim, app: "tv").Result);
     }
 
+    [Fact]
+    public async Task Two_devices_at_once_cost_no_more_when_one_says_nothing()
+    {
+        await Save((_kim, 60));
+        var tv = _jellyfin.Open(_kim, "tv", title: Guid.NewGuid());
+        var film = NewRequest(_kim, "Videos", "GetVideoStream", "?static=true", device: "phone");
+        _watching.Look(film);
+        for (var at = 0; at < 100; at++)
+        {
+            // As much as somebody watches.
+            await film.Send(1);
+            for (var second = 0; second < 6; second++)
+            {
+                _jellyfin.Report(tv);
+                Look(Second);
+            }
+        }
+
+        // The first part lay ahead.
+        Assert.Equal((50 * Minute) - (6 * Second), _keeper.Find(_kim)!.Left);
+    }
+
     // Only once, because from then on it may play music, of which the server hears no more either.
     [Fact]
     public async Task Whoever_watches_without_a_word_is_told_everywhere_and_that_app_to_stop()
@@ -435,8 +457,7 @@ public sealed class LimitsFeatureTests : IDisposable
         _jellyfin.Open(_kim, "phone");
         _together.Add("evening", "tv", _dad, new Dictionary<Guid, TimeSpan?> { [Title] = null }, [_kim]);
         Watch(_dad, 30 * Second, app: "tv");
-        // Once it has ended there, nothing says any more that it was for them. So what came after its last word is given back.
-        Assert.Equal(31 * Second, _keeper.Find(_kim)!.Left);
+        Assert.Equal(30 * Second, _keeper.Find(_kim)!.Left);
 
         _jellyfin.Sent.Clear();
         Watch(_dad, 40 * Second, app: "tv");

@@ -52,8 +52,8 @@ internal sealed class Keeper
     private readonly ConcurrentDictionary<string, bool> _faults = new();
     private volatile ImmutableDictionary<Guid, Allowance> _allowances = ImmutableDictionary<Guid, Allowance>.Empty;
     private Days _days = new(TimeZoneInfo.Local);
-    private long _lastLook;
-    private long _lastNote;
+    private TimeSpan _lastLook;
+    private TimeSpan _lastNote;
 
     public Keeper(
         Kept kept,
@@ -66,7 +66,7 @@ internal sealed class Keeper
         ILogger<Keeper> logger)
     {
         (_kept, _watching, _children, _sessions, _library, _clock, _logger) = (kept, watching, children, sessions, library, clock, logger);
-        (_lastLook, _lastNote) = (clock.GetTimestamp(), clock.GetTimestamp());
+        _lastLook = _lastNote = clock.GetElapsedTime(0);
         Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
         watching.MayHave = MayHave;
         time.Of = person => Find(person)?.Left;
@@ -119,13 +119,14 @@ internal sealed class Keeper
     /// <summary>Counts what has passed since the last time, and does what follows from that.</summary>
     internal void Look()
     {
-        var passed = _clock.GetElapsedTime(_lastLook);
-        _lastLook = _clock.GetTimestamp();
+        var now = _clock.GetElapsedTime(0);
+        var passed = now - _lastLook;
+        _lastLook = now;
         var today = _days.Find(_clock.GetUtcNow());
         foreach (var (person, allowance) in _allowances)
         {
             // What goes wrong with one of them is the same for nobody else, and may go well in a second.
-            Guard(() => Look(person, allowance, today, passed < LongestTick ? passed : Pace));
+            Guard(() => Look(person, allowance, today, now, passed < LongestTick ? passed : Pace));
         }
 
         if (IsNeeded)
@@ -133,9 +134,9 @@ internal sealed class Keeper
             Guard(_watching.CutWhatIsOver);
         }
 
-        if (_clock.GetElapsedTime(_lastNote) >= BetweenNotes)
+        if (now - _lastNote >= BetweenNotes)
         {
-            _lastNote = _lastLook;
+            _lastNote = now;
             NoteAll();
             Guard(Refresh);
         }
@@ -204,11 +205,11 @@ internal sealed class Keeper
         }
     }
 
-    private void Look(Guid person, Allowance allowance, DateOnly today, TimeSpan passed)
+    private void Look(Guid person, Allowance allowance, DateOnly today, TimeSpan now, TimeSpan passed)
     {
         var all = _watching.FindPlayers(person);
         var alive = all.Where(_watching.IsAlive).ToArray();
-        var word = allowance.Count(today, passed, alive, all, _watching.TakeUnreported(person, all));
+        var word = allowance.Count(today, now, passed, alive, all, _watching.TakeUnreported(person, all));
         // What somebody else plays for them as well goes on, and tells them nothing on that screen.
         var theirs = all.Where(player => player.IsTheirs).ToArray();
         if (word is { } said)

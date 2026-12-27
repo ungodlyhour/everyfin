@@ -4,7 +4,7 @@ namespace Jellyfin.Plugin.Everyfin.Frame;
 
 /// <summary>
 /// A film that goes out to somebody whose time is counted, over all the requests that it takes. It adds up how much of the film that is, for as
-/// long as no player tells of it.
+/// long as no player tells of it, and when that can have been watched: as soon as it is there, one thing after the other.
 /// </summary>
 internal sealed class Showing(Film film, IReadOnlyCollection<Guid> who, TimeProvider clock)
 {
@@ -14,12 +14,22 @@ internal sealed class Showing(Film film, IReadOnlyCollection<Guid> who, TimeProv
     /// <summary>What comes so soon after a word of the player was still for what it told of, also when that was its last one.</summary>
     private static readonly TimeSpan LastingWord = TimeSpan.FromSeconds(5);
 
+    /// <summary>Few load more than that at once. Whoever did so an hour ago has not watched all of that hour because of it.</summary>
+    private static readonly TimeSpan MostAtOnce = TimeSpan.FromMinutes(10);
+
     private readonly Lock _turn = new();
     private readonly List<HttpContext> _open = [];
-    private TimeSpan _length;
+
+    // What no player has told of.
+    private TimeSpan _later;
+    private Times _watched = new();
+
+    // How much lies ahead now, and how much that was at most.
+    private TimeSpan _ahead;
+    private TimeSpan _mostAhead;
     private long _silentSince = clock.GetTimestamp();
     private bool _wasReported;
-    private long _last = clock.GetTimestamp();
+    private TimeSpan _last = clock.GetElapsedTime(0);
     private DateTimeOffset _lastAt = clock.GetUtcNow();
     private long? _overSince;
 
@@ -65,11 +75,14 @@ internal sealed class Showing(Film film, IReadOnlyCollection<Guid> who, TimeProv
     {
         lock (_turn)
         {
-            var passed = clock.GetElapsedTime(_last);
-            var isReported = _wasReported && clock.GetElapsedTime(_silentSince) < LastingWord;
-            _length += isReported ? TimeSpan.Zero : length ?? (passed < LongestPause ? passed : TimeSpan.Zero);
-            _last = clock.GetTimestamp();
-            _lastAt = clock.GetUtcNow();
+            var now = clock.GetElapsedTime(0);
+            var passed = now - _last;
+            (_last, _lastAt) = (now, clock.GetUtcNow());
+            _ahead = _ahead > passed ? _ahead - passed : TimeSpan.Zero;
+            if (!_wasReported || clock.GetElapsedTime(_silentSince) >= LastingWord)
+            {
+                Note(now, length ?? (passed < LongestPause ? passed : TimeSpan.Zero));
+            }
         }
     }
 
@@ -78,22 +91,22 @@ internal sealed class Showing(Film film, IReadOnlyCollection<Guid> who, TimeProv
     {
         lock (_turn)
         {
-            (_length, _silentSince, _wasReported) = (TimeSpan.Zero, clock.GetTimestamp(), true);
+            (_later, _watched, _silentSince, _wasReported) = (TimeSpan.Zero, new(), clock.GetTimestamp(), true);
         }
     }
 
-    /// <summary>How much went out that no player has told of, once it has had the time to do so.</summary>
-    public TimeSpan Take(TimeSpan patience)
+    /// <summary>What went out since the last time that no player has told of, once it has had the time to do so. Null when nothing did.</summary>
+    public Loaded? Take(TimeSpan patience)
     {
         lock (_turn)
         {
-            if (clock.GetElapsedTime(_silentSince) < patience)
+            var taken = new Loaded(_later, _watched);
+            if (taken.Length == TimeSpan.Zero || clock.GetElapsedTime(_silentSince) < patience)
             {
-                return TimeSpan.Zero;
+                return null;
             }
 
-            var taken = _length;
-            _length = TimeSpan.Zero;
+            (_later, _watched) = (TimeSpan.Zero, new());
             return taken;
         }
     }
@@ -118,7 +131,21 @@ internal sealed class Showing(Film film, IReadOnlyCollection<Guid> who, TimeProv
     {
         lock (_turn)
         {
-            return _open.Count == 0 && clock.GetElapsedTime(_last) >= patience;
+            return _open.Count == 0 && clock.GetElapsedTime(0) - _last >= patience;
         }
+    }
+
+    // A player that loads five minutes ahead does so again when they are over, and that is for the five minutes in between. Only what goes beyond
+    // the most that ever lay ahead is for later.
+    private void Note(TimeSpan now, TimeSpan length)
+    {
+        _mostAhead = _mostAhead - _ahead < MostAtOnce ? _mostAhead : _ahead + MostAtOnce;
+        var missing = _mostAhead - _ahead;
+        var watched = length < missing ? length : missing;
+        var later = length - watched;
+        // Nobody takes it when it could be for several people.
+        _watched.ForgetBefore(now - (2 * MostAtOnce));
+        _watched.Add(now - missing, now - missing + watched);
+        (_later, _ahead, _mostAhead) = (_later + later, _ahead + length, _mostAhead + later);
     }
 }
