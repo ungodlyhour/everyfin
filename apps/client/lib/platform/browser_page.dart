@@ -35,4 +35,10 @@ abstract interface class BrowserPage {
 
   /// What is open now, from the first page to the one in front. Never nothing.
   void show(List<OpenPage> pages);
+
+  /// Whether another page comes from its address by now, as after an update. The files of this one are gone then.
+  Future<bool> isOld();
+
+  /// Loads it anew, and comes back to where somebody is.
+  void loadAnew();
 }

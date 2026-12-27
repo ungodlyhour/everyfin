@@ -73,6 +73,23 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await look(), lit);
     });
 
+    test('loads itself anew once the server has another page, and stays where it was', async () => {
+      const { page, site, signIn, findTitle, see, wait, leave, getAddress } = await open();
+      await signIn();
+      const address = await findTitle('Curtain Wall');
+      await page.run(`location.hash = '${address}'`);
+      await see('Favourite');
+      const isAskedFor = () => page.asked.filter((url) => url === site.addresses[0]).length;
+      const [before] = [isAskedFor(), await page.run('self.isSame = true')];
+      site.cut();
+      await wait('A look at the page', () => isAskedFor() > before);
+      assert.equal(await page.run('self.isSame'), true, 'nothing is new');
+      site.isUpdated = true;
+      await leave(() => site.cut());
+      await see('Favourite');
+      assert.equal(await getAddress(), address);
+    });
+
     test("leads to Jellyfin's own pages in the folder of the server", async () => {
       const { page, site, signIn, press } = await open({ folders: ['/some/where'] });
       await signIn();

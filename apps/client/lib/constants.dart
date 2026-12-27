@@ -102,6 +102,9 @@ const titleRefresh = Duration(seconds: 30);
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
+/// How long ago the page of a browser may have come to count as the newest one that there is.
+const newPageLimit = Duration(minutes: 1);
+
 /// How long a search for Chromecasts goes on before it says that there are none. It goes on after that.
 const castSearchPatience = Duration(seconds: 8);
 

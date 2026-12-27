@@ -104,7 +104,7 @@ Two people have searched for a film for longer than it takes. With this, everybo
 
 ## New versions
 
-Jellyfin looks for one when it starts and once a day, and installs it by itself. It counts from the next restart on. Whoever has Everyfin open at that moment has to load the page again.
+Jellyfin looks for one when it starts and once a day, and installs it by itself. It counts from the next restart on. Whoever has Everyfin open in a browser at that moment gets the new version by themselves: the page loads itself anew once the server is back, or once their film or song is over.
 
 For this, your server asks GitHub for the address from step 2. GitHub sees the internet address of your server, as with every download. The plugin itself asks for nothing on the internet but the pictures for requests, once you have connected Seerr.
 

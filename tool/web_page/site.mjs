@@ -1,5 +1,5 @@
 // Hands out the built app as the plugin does, with the plugin's own rules, and the server behind it at all other addresses.
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, request as ask } from 'node:http';
 import { extname, join } from 'node:path';
 
@@ -26,11 +26,18 @@ export async function openSite({ files, server, folders = [''] }) {
   const folderOf = (path) => folders.find((folder) => path.startsWith(`${folder}/`));
   const pass = ({ method, url, headers }) =>
     ask({ hostname, port, method, path: url.slice(folderOf(url).length), headers });
+  // An update changes the name of the start, and the old files are gone.
+  const [oldStart, newStart] = [readdirSync(files).find((name) => /^start\..*\.js$/.test(name)), 'start.0123456789abcdef.js'];
+  const lines = new Set();
   const site = {
     /** What the server was asked for. */
     asked: [],
     /** Files that do not come. */
     missing: /^$/,
+    /** Whether the server has another page by now than the one it was opened with. */
+    isUpdated: false,
+    /** Ends the lines to the server, as it does when it starts again. */
+    cut: () => lines.forEach((line) => line.destroy()),
     close: () => door.closeAllConnections() || door.close(),
   };
   const door = createServer((request, response) => {
@@ -45,7 +52,12 @@ export async function openSite({ files, server, folders = [''] }) {
       response.on('close', () => passed.destroy());
       return request.pipe(passed);
     }
-    const name = decodeURIComponent(pathname.slice(start.length)) || 'index.html';
+    let name = decodeURIComponent(pathname.slice(start.length)) || 'index.html';
+    if (site.isUpdated && name === 'index.html') {
+      return response.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache' }).end(readFileSync(join(files, name), 'utf8').replaceAll(oldStart, newStart));
+    }
+    if (site.isUpdated && name === oldStart) return response.writeHead(404).end();
+    if (site.isUpdated && name === newStart) name = oldStart;
     const file = join(files, name);
     if (site.missing.test(name) || !existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
     // A browser takes brotli only from https and from this very PC, which it is here.
@@ -60,6 +72,8 @@ export async function openSite({ files, server, folders = [''] }) {
     return createReadStream(isPacked ? `${file}.br` : file).pipe(response);
   });
   door.on('upgrade', (request, socket) => {
+    lines.add(socket);
+    socket.on('close', () => lines.delete(socket));
     const passed = pass(request);
     // A browser may go before the server has answered, and nothing would end the line to that then.
     socket.on('error', () => {}).on('close', () => passed.destroy());

@@ -93,6 +93,24 @@ class ServerPage implements BrowserPage {
 
   @override
   void show(List<OpenPage> pages) => _trail.show(pages);
+
+  /// Its start has a checksum of everything in its name, see tool/pack_web.py.
+  static final _start = RegExp(r'src="(start\.[^"]+)"');
+
+  /// What is no page of ours says nothing: the plugin may be gone, or only a proxy answers.
+  @override
+  Future<bool> isOld() async {
+    try {
+      final answer = await web.window.fetch('./'.toJS, web.RequestInit(cache: 'no-cache')).toDart;
+      final now = _start.firstMatch((await answer.text().toDart).toDart)?[1];
+      return now != null && web.document.querySelector('script[src="$now"]') == null;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  void loadAnew() => web.window.location.reload();
 }
 
 extension type _Entry._(JSObject _) implements JSObject {

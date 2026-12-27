@@ -4,6 +4,8 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'constants.dart';
+import 'page_renewal.dart';
+import 'platform/browser_page.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
 
@@ -67,6 +69,7 @@ class SessionKeeper {
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
+      if (_platform.page case final BrowserPage page) ...keepPageNew(page, _session, clock: _services.clock),
     ];
     _session.events.open();
     _session.controls?.start();

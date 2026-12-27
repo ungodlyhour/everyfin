@@ -2549,8 +2549,9 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Everything comes from the place that the page itself comes from: the drawing engine, the typefaces, and the letters for all languages. Those for Chinese, Thai or Hebrew and the like are fetched once a text needs them.
 - It runs as WebAssembly in Chrome, Edge and their relatives, and as JavaScript elsewhere, also when the first does not come. The measure is how evenly a library moves: at least 60 pictures a second on a laptop's own screen, in each of the browsers. With `?js` behind the address it is always JavaScript.
 - The next visit fetches the page itself anew, and of the rest only what has changed.
+- A tab that stays open while the server gets another version goes on with that by itself. It loads itself anew once the server is back, or once whatever is in the player has been closed, and is in the same place with the same person.
 
-**Check:** `tool/test_web.sh` with a server of each kind. Then once with a line of 20 Mbit/s and 40 ms, which the browser's tools for developers can pretend: something is on the screen within half a second.
+**Check:** `tool/test_web.sh` with a server of each kind, which also changes the page behind an open tab. Then once with a line of 20 Mbit/s and 40 ms, which the browser's tools for developers can pretend: something is on the screen within half a second. Open a film's page and play a song in another tab, update the plugin and restart the server: the first tab loads itself anew, and the other one when the song is closed.
 
 ### WEB-2: the server around the page
 
@@ -2558,8 +2559,8 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Several servers can share an address, each in a folder of its own. Each has its own people there, and none knows of the others.
 - A page from elsewhere asks for the address of a server, and says that a browser cannot look for one.
 - It works with plain http in one's own network. What browsers allow only with https is left out there without a word, such as keeping the screen on.
-
 - Settings, Server leads everybody to Jellyfin's own page, and whoever looks after the server to its dashboard as well (PHN-35). Both open in a new tab, because the app and what it plays go on meanwhile. That page has a sign-in of its own, and both lines say so before anybody goes. Whoever is signed in there already is not asked.
+
 **Check:** `tool/test_web.sh` opens it at the root, in folders of a proxy, and from elsewhere, and presses both lines. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
 
 ### WEB-3: signing in, and several people
