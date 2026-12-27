@@ -1,6 +1,9 @@
 package org.everyfin
 
+import dalvik.system.BaseDexClassLoader
 import java.nio.ByteBuffer
+
+private const val LIBRARY = "disc_dolby_vision"
 
 /**
  * An untouched copy of a UHD disc has Dolby Vision in two layers (profile 7), and hardly any device has a decoder for that. The
@@ -20,10 +23,13 @@ object DiscDolbyVision {
     const val NO_ROOM = -3
 
     /**
-     * Whether this copy of the app can do it. One that was built without `tool/build_android.sh` lacks the library. That is
-     * loaded when somebody asks for the first time, so no start waits for it.
+     * Whether this copy of the app has the library. One that was built without `tool/build_android.sh` lacks it. This only looks
+     * for it, as Android does before it loads one, so that a start can ask.
      */
-    val isThere by lazy { load("disc_dolby_vision") }
+    val isIncluded get() = (javaClass.classLoader as? BaseDexClassLoader)?.findLibrary(LIBRARY) != null
+
+    /** Whether it can be used. It is loaded when somebody asks for the first time, so no start waits for it. */
+    val isThere by lazy { load(LIBRARY) }
 
     internal fun load(library: String) = runCatching { System.loadLibrary(library) }.isSuccess
 

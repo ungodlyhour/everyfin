@@ -125,9 +125,9 @@ class Abilities(
         )
     }
 
-    /** What becomes of a film from a disc. The start would wait for the library that rewrites it, so that is taken to be there. */
+    /** What becomes of a film from a disc. The start would wait for the library that rewrites it, so nobody loads that here. */
     private fun chooseLayers() =
-        DecoderChoice(blind).chooseLayers(DISC, canRewrite = { true }) { decoder, shown -> decoder.plays(app, shown, null) }
+        DecoderChoice(blind).chooseLayers(DISC, DiscDolbyVision::isIncluded) { decoder, shown -> decoder.plays(app, shown, null) }
 
     private fun decodersOf(type: String) =
         MediaCodecUtil.getDecoderInfos(type, false, false).filter { it !in blind }
