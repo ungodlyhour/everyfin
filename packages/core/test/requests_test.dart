@@ -725,6 +725,23 @@ void main() {
       });
     }
 
+    test('that is found there while its page is open keeps what is on it', () async {
+      final series = newOutside(2, kind: OutsideKind.series);
+      final (:server, :sut, connection: _, logger: _) = newContext({'GET /api/v1/tv/2': newTitle(2, status: 3)});
+      final shown = await sut.getTitle(series);
+      server.answers.addAll({
+        'GET /api/v1/tv/2': const ServerUnreachable(''),
+        'GET /Items': {
+          'Items': [newOurs('b', 2, type: 'Series')],
+        },
+      });
+
+      final title = await sut.getTitle(series, shown: shown);
+
+      expect((title.inLibrary?.id, title.normal.standing), ('b', Standing.approved));
+      expect((title.item, title.seasons), (shown.item, shown.seasons));
+    });
+
     test('that the library does not have either cannot be shown while the service is away', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/movie/2': const ServerUnreachable(''),

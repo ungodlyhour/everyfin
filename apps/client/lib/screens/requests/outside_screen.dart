@@ -113,7 +113,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
     _isAsking = true;
     final OutsideFacts facts;
     try {
-      facts = await loadOutside(context, widget.item);
+      facts = await loadOutside(context, widget.item, shown: shown?.title);
     } finally {
       if (question == _question) {
         _isAsking = false;

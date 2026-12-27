@@ -773,6 +773,24 @@ void main() {
       expect(find.byType(DetailsScreen), findsNothing);
       await ctx.finish();
     });
+
+    testWidgets('what arrives while the service is away is offered as well, and asked about once', (tester) async {
+      final server = OutsideServer(
+        film: newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]),
+      );
+      final ctx = await openOutside(tester, server);
+      final first = asked(ctx);
+
+      ctx.server.answers['GET /api/v1/movie/11'] = const ServerUnreachable('away');
+      server.library = [ours];
+      await ctx.settle(titleRefresh);
+
+      expect(asked(ctx), first + 1);
+      expect(find.text("It's in your library now."), findsOneWidget);
+      expect(find.text('Ida Berg'), findsOneWidget);
+      expect(ctx.buttons, ['Open']);
+      await ctx.finish();
+    });
   });
 
   testWidgets('what is in the library has its own page', (tester) async {

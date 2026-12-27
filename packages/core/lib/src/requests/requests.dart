@@ -329,8 +329,8 @@ class Requests {
   }
 
   /// With our own item for it, which Seerr may not know. A card has the name already, so our server is asked beside it,
-  /// and what is in the library is found without Seerr as well.
-  Future<OutsideTitle> getTitle(BaseItemDto item) async {
+  /// and what is in the library is found without Seerr as well. A page that has [shown] it already keeps what is on it then.
+  Future<OutsideTitle> getTitle(BaseItemDto item, {OutsideTitle? shown}) async {
     final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
     if (_connection.person != null && !canAsk(item)) {
       _followRights();
@@ -344,7 +344,12 @@ class Requests {
         rethrow;
       }
 
-      return OutsideTitle(item: item, inLibrary: ours);
+      return OutsideTitle(
+        item: shown?.item ?? item,
+        normal: reportOf(item),
+        seasons: shown?.seasons ?? const [],
+        inLibrary: ours,
+      );
     }
 
     return title.foundAs(await findInLibrary(title.item, asked: asked), canBeKept: _canBeKept);

@@ -25,10 +25,11 @@ const _openStandings = {Standing.free, Standing.declined};
 /// What there is to say about a film or series outside to someone, and how much more of its kind they may ask for.
 typedef OutsideFacts = ({OutsideTitle title, SeerrPerson me, Allowance allowance});
 
-Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item) async {
+/// See [Requests.getTitle] for what is [shown].
+Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item, {OutsideTitle? shown}) async {
   final session = SessionScope.of(context);
   final asked = session.requests.getAllowance(item.outside!.kind);
-  final title = await session.requests.getTitle(item);
+  final title = await session.requests.getTitle(item, shown: shown);
   return _complete(session, title, await asked);
 }
 
