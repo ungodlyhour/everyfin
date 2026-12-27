@@ -8,8 +8,8 @@ enum CodeAnswer { approved, unknownCode }
 class OwnAccount {
   const OwnAccount({required JellyfinClient client, required String userId}) : _client = client, _userId = userId;
 
-  /// What the server says to somebody who may not change theirs, whatever they typed.
-  static const _notTheirs = 'User is not allowed to update the password.';
+  /// The reason it has when the current one is wrong. Every other refusal is the same whatever somebody types.
+  static const _wrongPassword = 'Invalid user or password entered.';
 
   final JellyfinClient _client;
   final String _userId;
@@ -23,8 +23,7 @@ class OwnAccount {
       );
       return PasswordAnswer.accepted;
     } on RequestRejected catch (error) {
-      // The server gives a reason with this. A proxy in front of it that lets nobody change a password gives none.
-      if (error case RequestRejected(statusCode: 403, said: final String reason) when reason != _notTheirs) {
+      if (error case RequestRejected(statusCode: 403, said: _wrongPassword)) {
         return PasswordAnswer.wrongPassword;
       }
 

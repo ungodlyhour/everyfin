@@ -34,6 +34,7 @@ void main() {
     for (final (answer, meaning) in const [
       (ApiResponse(403), 'a proxy that lets nobody do that'),
       (ApiResponse(403, {'message': 'Forbidden'}), 'one that says so'),
+      (ApiResponse(403, 'Forbidden'), 'one that says so in a word'),
       (ApiResponse(403, 'User is not allowed to update the password.'), 'someone who may not'),
       (ApiResponse(500, 'Error processing request.'), 'a server in trouble'),
     ]) {
