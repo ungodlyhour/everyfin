@@ -348,6 +348,12 @@ void main() {
       playback = live.queuePlayer.playback;
     }
 
+    /// Lets a jump there be over.
+    Future<void> arrive() async {
+      live.now = live.now.add(growingSeekRest);
+      await timers.elapse(growingSeekRest);
+    }
+
     FakeRelay newRelay() => FakeRelay()..seconds = List.filled(100, 3);
 
     test('stops as close to what is broadcast now as a jump gets, and says so', () async {
@@ -391,6 +397,33 @@ void main() {
         expect(playback.position.value, const Duration(minutes: 4, seconds: 48));
       });
     });
+
+    for (final (behind, hasToJump) in [
+      (const Duration(seconds: 12), false),
+      (liveLag, false),
+      (liveLag + const Duration(seconds: 1), true),
+      (const Duration(minutes: 1), true),
+    ]) {
+      test('a thumb at live and OK play on after a pause, ${behind.inSeconds} s behind', () async {
+        await timers.run(() async {
+          await tuneIn(behind: behind, relay: newRelay());
+          final from = playback.position.value;
+          await live.queuePlayer.pause();
+          live.player.current.log.clear();
+          for (var i = 0; !sut.isAtLive && i < 9; i++) {
+            ThumbRecording.fast.play(sut, pass: timers.pass);
+          }
+          expect(sut.isAtLive, isTrue);
+
+          sut.confirm();
+          await arrive();
+
+          expect(playback.position.value > from, hasToJump);
+          expect(live.player.current.log.last, 'play');
+          expect((playback.isPaused.value, playback.isAtLive), (false, true));
+        });
+      });
+    }
 
     test('lets a mouse point only at what is there, with live at the end', () async {
       await timers.run(() async {

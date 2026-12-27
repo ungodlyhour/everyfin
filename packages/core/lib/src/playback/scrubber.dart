@@ -62,9 +62,8 @@ class Scrubber extends LineMark {
   Duration landingFor(Duration place) => _playback.landingFor(place);
 
   @override
-  void jumpTo(Duration place) => unawaited(_jumpTo(place, hasToPlay: isByThumb && _playback.isPaused.value));
+  void jumpTo(Duration place) => unawaited(_jumpTo(place, hasToPlay: _hasToPlay));
 
-  /// Whoever sent it there with a thumb and OK wants to watch it.
   Future<void> _jumpTo(Duration place, {required bool hasToPlay}) async {
     await _player.seekTo(place);
     if (hasToPlay) {
@@ -73,7 +72,16 @@ class Scrubber extends LineMark {
   }
 
   @override
-  void jumpToLive() => _playback.isBehind ? unawaited(_player.catchUp()) : null;
+  void jumpToLive() {
+    if (_playback.isBehind) {
+      unawaited(_player.catchUp());
+    } else if (_hasToPlay) {
+      unawaited(_player.unpause());
+    }
+  }
+
+  /// Whoever sent it there with a thumb and OK wants to watch it.
+  bool get _hasToPlay => isByThumb && _playback.isPaused.value;
 
   /// Goes to where the next chapter starts, or with -1 this one, and then the one before.
   void moveToChapter(int direction) {
