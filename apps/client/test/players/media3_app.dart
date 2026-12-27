@@ -22,7 +22,7 @@ Future<void> main() async {
 
   // An emulator has no decoder for it, and many devices have none either.
   final decodesEac3 = abilities.capabilities.audioCodecs.contains('eac3');
-  describePlayer(() async => sut, videos: videos, decodesEac3: decodesEac3, handsOutSubtitles: true);
+  describePlayer(() async => sut, videos: videos, decodesEac3: decodesEac3, handsOutSubtitles: true, keepsPlayed: true);
 
   group('Media3', () {
     late VideoServer server;
@@ -33,7 +33,7 @@ Future<void> main() async {
       final session = await sut.open(
         server.find(name),
         isGrowing: isGrowing,
-        picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
         hasSound: hasSound,
       );
       addTearDown(session.close);

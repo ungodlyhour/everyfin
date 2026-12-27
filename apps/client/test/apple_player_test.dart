@@ -71,7 +71,7 @@ void main() {
   test('leaves it to iOS where the picture lies, and says what shape it has and which part of the screen', () async {
     final session = await sut.open(
       Uri.parse('http://server/a.mp4'),
-      picture: (aspectRatio: 16 / 9, frameRate: null, mayScreenFollow: true),
+      picture: (aspectRatio: 16 / 9, frameRate: null, bitrate: null, mayScreenFollow: true),
     );
     await session.prepare();
     await messenger.handlePlatformMessage(

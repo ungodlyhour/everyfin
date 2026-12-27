@@ -33,6 +33,9 @@ class FakeSession implements PlayerSession {
   Duration position = Duration.zero;
   Arrival arrival = const Arrival();
   Completer<void>? holdSeek;
+
+  /// How far from the place the last jump might have ended.
+  ({Duration early, Duration late})? room;
   Completer<Duration>? holdPosition;
   Completer<void>? holdClose;
   bool canSeek = true;
@@ -90,8 +93,9 @@ class FakeSession implements PlayerSession {
   Future<void> pause() async => log.add('pause');
 
   @override
-  Future<void> seek(Duration target) async {
+  Future<void> seek(Duration target, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     log.add('seek ${target.inSeconds}');
+    room = (early: early, late: late);
     onSeek?.call();
     await holdSeek?.future;
     if (!canSeek) {
@@ -454,7 +458,7 @@ void main() {
 
       await ctx.sut.start(ctx.item);
 
-      expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976, mayScreenFollow: true));
+      expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976, bitrate: 20000000, mayScreenFollow: true));
     });
 
     test('leaves the screen as it is for whoever switched that off, from the next film on', () async {
@@ -466,7 +470,7 @@ void main() {
       isScreenFollowing.value = false;
       await ctx.sut.start(ctx.item);
 
-      expect(ctx.player.picture, (aspectRatio: null, frameRate: 24, mayScreenFollow: false));
+      expect(ctx.player.picture, (aspectRatio: null, frameRate: 24, bitrate: 20000000, mayScreenFollow: false));
     });
 
     for (final (what, isDirect, sound, hasSound) in [
@@ -1335,7 +1339,7 @@ void main() {
     test('going on asks the device, which may say no again', () async {
       final ctx = await given();
 
-      await ctx.sut.togglePause();
+      await ctx.sut.play();
       expect(ctx.phase, PlaybackPhase.playing);
       expect(ctx.player.current.log, ['play']);
       ctx.player.current.emit(const PlayerInterrupted());

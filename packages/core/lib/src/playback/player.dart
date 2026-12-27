@@ -93,7 +93,7 @@ class PlaybackVolume {
 
 /// How a video comes in, as far as the device can say.
 class Arrival {
-  const Arrival({this.received, this.waiting, this.busy, this.buffered});
+  const Arrival({this.received, this.waiting, this.busy, this.buffered, this.kept});
 
   /// Counts the bytes that came in over the network, from anywhere on, and only grows.
   final int? received;
@@ -106,6 +106,9 @@ class Arrival {
 
   /// How much video waits to be shown.
   final Duration? buffered;
+
+  /// How much of what was shown last is still there, so that going back that far waits for nothing.
+  final Duration? kept;
 }
 
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail, but for [getShownRange],
@@ -123,7 +126,10 @@ abstract interface class PlayerSession {
 
   /// Completes when the picture is there. Throws [PlayerException] rather than wait forever, or be somewhere else. Of a
   /// video that is still being made a player may not know everything yet that the server has.
-  Future<void> seek(Duration position);
+  ///
+  /// It may end up to [early] before that, or up to [late] after it, where a picture is whole that needs no other. A player
+  /// for which that is no quicker goes to the very place.
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero});
 
   /// Picks an audio track. [find] hears how many the player lists, which can be fewer than there are in the file, and
   /// says which of them it is. Returns false when that is none, or when the player cannot.
@@ -176,9 +182,10 @@ enum PictureShape {
 }
 
 /// What the server knows of the picture in a video, which players cannot always tell. The [aspectRatio] is its width over
-/// its height, as it is meant to look, and the [frameRate] how many pictures a second there are. Null leaves either to the
-/// player. The screen changes to suit the rate only where it [mayScreenFollow], because some go black for that.
-typedef ExpectedPicture = ({double? aspectRatio, double? frameRate, bool mayScreenFollow});
+/// its height, as it is meant to look, and the [frameRate] how many pictures a second there are. The [bitrate] is that of
+/// picture and sound together. Null leaves any of them to the player. The screen changes to suit the rate only where it
+/// [mayScreenFollow], because some go black for that.
+typedef ExpectedPicture = ({double? aspectRatio, double? frameRate, int? bitrate, bool mayScreenFollow});
 
 /// A song that will be opened at this address, once the one before is over. See [PlayerSession.setVolume].
 typedef NextSong = ({Uri uri, double volume});

@@ -110,7 +110,7 @@ void main() {
     final session = await sut.open(
       Uri.http('127.0.0.1:${server.port}', name),
       isGrowing: isGrowing,
-      picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+      picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
     );
     addTearDown(session.close);
     await session.prepare(start: start);
@@ -262,7 +262,7 @@ void main() {
       final session = await sut.open(
         Uri.http('127.0.0.1:${server.port}', '$channel.m3u8'),
         isGrowing: true,
-        picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
       );
       final opening = session.prepare().then((_) => session.play()).then((_) {}, onError: (_) {});
       await wait(channel * 15);

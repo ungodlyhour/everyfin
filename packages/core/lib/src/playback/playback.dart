@@ -2550,11 +2550,16 @@ class Playback {
 
   ExpectedPicture? _expectPicture(MediaSourceInfo source) {
     final video = source.videoStream;
+    final whole = source.bitrate;
+    // A player that is offered several qualities may go over to a better one.
+    final isOffered = _plan?.method == PlayMethod.transcode && _planner.hasQualities;
+    final most = isOffered ? _automaticBitrate ?? 0 : 0;
     return video == null
         ? null
         : (
             aspectRatio: source.aspectRatio,
             frameRate: video.referenceFrameRate,
+            bitrate: whole == null ? null : min(whole, max(_neededRate, most)).round(),
             mayScreenFollow: _isScreenFollowing?.value ?? true,
           );
   }

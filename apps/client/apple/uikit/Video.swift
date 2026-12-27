@@ -114,7 +114,7 @@ final class Video {
 
   func prepare(from milliseconds: Int, _ answer: @escaping Answer) {
     preparing = answer
-    place = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+    place = Self.time(milliseconds)
     observe()
     // Left alone, AVPlayer begins near the end of what is still growing. Told so before it has anything, it never shows
     // another place.
@@ -201,20 +201,25 @@ final class Video {
     askForPicture()
   }
 
-  func seek(to milliseconds: Int, _ answer: @escaping Answer) {
+  private static func time(_ milliseconds: Int) -> CMTime {
+    CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+  }
+
+  /// It may end up to `early` before that or `late` after it, at a whole picture, which is there sooner.
+  func seek(to milliseconds: Int, early: Int, late: Int, _ answer: @escaping Answer) {
     guard item.status == .readyToPlay else { return answer(Failure("It has failed before")) }
 
     jumps.append(answer)
     jumpCount += 1
     isEndTold = false
     let number = jumpCount
-    place = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
-    player.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] isThere in
+    place = Self.time(milliseconds)
+    player.seek(to: place, toleranceBefore: Self.time(early), toleranceAfter: Self.time(late)) { [weak self] isThere in
       // The last of several answers for all of them.
       guard let self, number == jumpCount else { return }
 
       // It gives up at once on a place far beyond what its list has. That list it reads again every few seconds.
-      if !isThere {
+      if !isThere || early + late > 0 {
         place = item.currentTime()
       }
       takeJumps().forEach { $0(isThere ? nil : Failure("AVPlayer did not go there")) }
@@ -285,7 +290,7 @@ final class Video {
 
   func describe() -> [String: Any?] {
     let picture = format
-    let end = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }?.end
+    let loaded = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }
     return [
       "hasPicture": layer?.isReadyForDisplay == true,
       "isChip": picture.map { Abilities.isOnChip($0.codec) },
@@ -295,7 +300,8 @@ final class Video {
       "sound": findTracks(.audio).first(where: \.isEnabled)?.assetTrack?.describeSound(),
       "received": received,
       "busy": busy,
-      "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
+      "buffered": loaded.map { Int(($0.end - item.currentTime()).seconds * 1000) } ?? 0,
+      "kept": loaded.map { Int((item.currentTime() - $0.start).seconds * 1000) } ?? 0,
     ]
   }
 

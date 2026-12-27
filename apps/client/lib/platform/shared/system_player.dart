@@ -71,6 +71,7 @@ abstract class SystemPlayer implements VideoPlayer {
       'hasSound': hasSound,
       'isSoundAlone': isSoundAlone,
       'frameRate': picture?.frameRate,
+      'bitrate': picture?.bitrate,
       'mayScreenFollow': picture?.mayScreenFollow ?? false,
     });
     return session;
@@ -175,11 +176,12 @@ class SystemPlayerSession implements PlayerSession {
   Future<void> pause() => _ask('pause');
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     final isThere = _start == position && (!_hasPlayed || (isGrowing && await getPosition() - position < _beginning));
     _start = null;
     if (!isThere) {
-      await _ask<void>('seek', {'to': position.inMilliseconds}, _seekTimeout);
+      final about = {'to': position.inMilliseconds, 'early': early.inMilliseconds, 'late': late.inMilliseconds};
+      await _ask<void>('seek', about, _seekTimeout);
     }
   }
 
@@ -285,6 +287,10 @@ class SystemPlayerSession implements PlayerSession {
         _ => null,
       },
       buffered: Duration(milliseconds: buffered),
+      kept: switch (facts['kept']) {
+        final int kept => Duration(milliseconds: kept),
+        _ => null,
+      },
     ),
     _ => const Arrival(),
   };

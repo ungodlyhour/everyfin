@@ -44,7 +44,7 @@ void _try() {
     for (var time = 0; time < 20; time++) {
       final session = await sut.open(
         server.find('film.mkv'),
-        picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
       );
       await session.prepare();
       await session.play();

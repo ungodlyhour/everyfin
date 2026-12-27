@@ -129,4 +129,17 @@ class PlayerRulesTest {
         assertEquals("a box with 3 GB", 100, megabytes(device = 3_072, app = 256))
         assertEquals("the least", 16, megabytes(device = 512, app = 16))
     }
+
+    @Test
+    fun `keeps a little of what was played, unless that takes too much from what lies ahead`() {
+        fun seconds(megabytes: Int, megabits: Int?) = chooseKeptMs(megabytes shl 20, megabits?.times(1_000_000)) / 1_000.0
+
+        assertEquals("a film on a box", 12.0, seconds(100, megabits = 10), 0.1)
+        assertEquals("a large one there", 5.2, seconds(100, megabits = 40), 0.1)
+        assertEquals("one too large for that", 0.0, seconds(100, megabits = 80), 0.0)
+        assertEquals("a film on a stick", 8.8, seconds(42, megabits = 10), 0.1)
+        assertEquals("a large one there", 0.0, seconds(42, megabits = 40), 0.0)
+        assertEquals("a channel", 4.4, seconds(42, megabits = null), 0.1)
+        assertEquals("a file that says nonsense", 4.4, seconds(42, megabits = 0), 0.1)
+    }
 }

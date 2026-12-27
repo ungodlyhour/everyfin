@@ -43,7 +43,8 @@ const mpvOptions = {
   'deinterlace': 'auto',
   'cache': 'yes',
   'demuxer-max-bytes': '150MiB',
-  'demuxer-max-back-bytes': '50MiB',
+  // Twelve seconds of 80 Mbit/s: a little more than the app goes back by itself after a long pause.
+  'demuxer-max-back-bytes': '115MiB',
   // One way of fetching, whichever mpv this is.
   'curl-enabled': 'no',
   'network-timeout': '60',

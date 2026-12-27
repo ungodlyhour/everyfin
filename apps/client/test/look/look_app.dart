@@ -342,7 +342,7 @@ class _ClockSession extends FakeSession {
   Future<void> pause() async => _clock.stop();
 
   @override
-  Future<void> seek(Duration target) async {
+  Future<void> seek(Duration target, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     position = _loaded = target;
     _askedAt = _clock.elapsed;
     while (_isLoading && _closing != null && _loaded == target) {

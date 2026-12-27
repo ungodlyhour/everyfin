@@ -72,7 +72,7 @@ final class Videos {
         suitScreen(video.look) { finish(nil) }
       }
     case "seek":
-      video.seek(to: about["to"] as! Int, finish)
+      video.seek(to: about["to"] as! Int, early: about["early"] as! Int, late: about["late"] as! Int, finish)
     case "play":
       video.play()
       result(nil)

@@ -115,7 +115,7 @@ class Videos(
         val video = videos[id] ?: return result.error("closed", "This video is closed", null)
         when (call.method) {
             "prepare" -> video.prepare(call.long("start"), result.asAnswer())
-            "seek" -> video.seek(call.long("to"), result.asAnswer())
+            "seek" -> video.seek(call.long("to"), call.long("early"), call.long("late"), result.asAnswer())
             "play" -> result.success(video.play().let { null })
             "pause" -> result.success(video.pause().let { null })
             "getPosition" -> result.success(video.positionMs)
@@ -150,6 +150,7 @@ class Videos(
             hasSound = call.argument("hasSound")!!,
             isSoundAlone = call.argument("isSoundAlone")!!,
             frameRate = call.argument("frameRate"),
+            bitrate = call.argument("bitrate"),
         )
         videos.values.forEach { it.setSurface(null) }
         videos[id] = Video(

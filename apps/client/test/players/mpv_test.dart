@@ -50,6 +50,7 @@ void main() {
     () async => MpvPlayer(await open(), screen: NoScreen(), logger: MemoryLogger()),
     videos: videos,
     handsOutSubtitles: true,
+    keepsPlayed: true,
   );
 
   group('mpv in a film that comes in pieces and goes on in the middle', () {

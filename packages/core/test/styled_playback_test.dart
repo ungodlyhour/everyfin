@@ -366,7 +366,7 @@ void main() {
 
     expect(ctx.sut.clock.position, _minute + const Duration(milliseconds: 200));
 
-    await ctx.sut.togglePause();
+    await ctx.sut.pause();
     await ctx.settle();
     ctx.now = ctx.now.add(const Duration(milliseconds: 200));
     expect(ctx.sut.clock.pace, 0);

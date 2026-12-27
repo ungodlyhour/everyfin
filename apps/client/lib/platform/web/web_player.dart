@@ -147,7 +147,7 @@ class _WebSession implements PlayerSession {
   Future<void> pause() async => _video.pause();
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     final landed = _landed = Completer();
     _video.currentTime = position.inMicroseconds / Duration.microsecondsPerSecond;
     await _wait(landed);
@@ -190,7 +190,7 @@ class _WebSession implements PlayerSession {
     final ranges = _video.buffered;
     for (var at = 0; at < ranges.length; at++) {
       if (ranges.start(at) <= now && now <= ranges.end(at)) {
-        return Arrival(buffered: _toDuration(ranges.end(at) - now));
+        return Arrival(buffered: _toDuration(ranges.end(at) - now), kept: _toDuration(now - ranges.start(at)));
       }
     }
     return const Arrival(buffered: Duration.zero);

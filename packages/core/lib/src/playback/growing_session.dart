@@ -272,7 +272,7 @@ class GrowingSession implements PlayerSession {
   }
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     if (_start != null) {
       final last = farthest;
       _start = last != null && position > last ? last : position;

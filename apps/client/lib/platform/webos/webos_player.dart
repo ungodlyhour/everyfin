@@ -265,7 +265,7 @@ class WebosPlayerSession implements PlayerSession {
   }
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     final isFirst = _start == position && !_hasPlayed;
     _start = null;
     if (isFirst && ((await getPosition()) - position).abs() < _nearStart) {

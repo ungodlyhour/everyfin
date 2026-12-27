@@ -175,7 +175,7 @@ class TizenPlayerSession implements PlayerSession {
   }
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     if (_isNew && position == Duration.zero) {
       return;
     }

@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
@@ -51,6 +52,9 @@ private const val ANSWER_MS = 60_000
 private const val START_MS = 1_000
 private const val RESTART_MS = 2_000
 private const val AHEAD_MS = 50_000
+
+/** More than any song takes that is not converted. */
+private const val SOUND_BITRATE = 10_000_000
 
 /** Where a list begins. Media3 takes 0 as "wherever that is best", which is near the end of one that grows. */
 private const val LIST_BEGINNING_MS = 1L
@@ -86,6 +90,8 @@ class Wish(
     /** Nobody sees the picture. Without anything to draw on, its first one would be waited for without end. */
     val isSoundAlone: Boolean,
     val frameRate: Double?,
+    /** Of picture and sound together. */
+    val bitrate: Int?,
 )
 
 /** Media3 only hears that a receiver takes sound again once it has played some, so a film that waits for it has to ask. */
@@ -138,6 +144,7 @@ class Video(
 
     /** Media3 takes a moment to find the picture again. */
     private var isComingBack = false
+    private var keptMs = 0
     private var player = newPlayer()
 
     /** The thread that decodes looks at this one too. */
@@ -192,9 +199,13 @@ class Video(
         trackChoice = TrackChoice(context, qualities ?: AdaptiveTrackSelection.Factory())
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem
+        val bytes = chooseBufferBytes(device, memory.memoryClass.toLong() shl 20)
+        keptMs = chooseKeptMs(bytes, if (wish.hasPicture) wish.bitrate else SOUND_BITRATE)
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(AHEAD_MS, AHEAD_MS, START_MS, RESTART_MS)
-            .setTargetBufferBytes(chooseBufferBytes(device, memory.memoryClass.toLong() shl 20))
+            .setTargetBufferBytes(bytes)
+            // From a whole picture on, because without one nothing after it can be shown.
+            .setBackBuffer(keptMs, keptMs > 0)
             .build()
         // The app draws the subtitles. And what a receiver takes may change while the screen changes its rate.
         trackChoice.setParameters(
@@ -291,7 +302,8 @@ class Video(
 
     fun pause() = player.pause()
 
-    fun seek(toMs: Long, answer: Answer) {
+    /** It may end up to [earlyMs] before that or [lateMs] after it, at a whole picture, which is shown at once. */
+    fun seek(toMs: Long, earlyMs: Long, lateMs: Long, answer: Answer) {
         if (player.playbackState == Player.STATE_IDLE) {
             return answer.fail("It has failed before")
         }
@@ -309,6 +321,7 @@ class Video(
         val last = if (wish.isGrowing && length != C.TIME_UNSET) maxOf(length - OFF_THE_END_MS, 0) else toMs
         jumps += answer
         isEndTold = false
+        player.setSeekParameters(SeekParameters(earlyMs * 1_000, lateMs * 1_000))
         // Media3 is ready again after the last of several, also when it was there already.
         player.seekTo(minOf(toMs, last))
     }
@@ -405,6 +418,7 @@ class Video(
         "received" to received.bytes,
         "busy" to received.busyMs,
         "buffered" to player.totalBufferedDuration,
+        "kept" to keptMs,
     )
 
     /** Of what has come out by now, whoever decoded it. */

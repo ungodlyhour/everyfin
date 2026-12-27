@@ -179,7 +179,8 @@ class _ClaimingSession implements PlayerSession {
   Future<void> prepare({Duration? start}) => _session.prepare(start: start);
 
   @override
-  Future<void> seek(Duration position) => _session.seek(position);
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) =>
+      _session.seek(position, early: early, late: late);
 
   @override
   Future<List<InnerTrack>> listSubtitles() => _session.listSubtitles();

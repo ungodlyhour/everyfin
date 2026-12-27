@@ -282,7 +282,7 @@ class MpvSession implements PlayerSession {
   Future<void> pause() => _run(() => _mpv.set('pause', 'yes'));
 
   @override
-  Future<void> seek(Duration position) async {
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     final isThere = _start == position && (!_hasPlayed || (isGrowing && await getPosition() - position < _beginning));
     _start = null;
     if (isThere) {
@@ -407,8 +407,24 @@ class MpvSession implements PlayerSession {
 
   @override
   Future<Arrival> getArrival() async {
-    final buffered = _readDuration(await _ask('demuxer-cache-duration'));
-    return Arrival(received: _received.round(), buffered: buffered);
+    final [ahead, cache, place] = await ['demuxer-cache-duration', 'demuxer-cache-state', 'time-pos'].map(_ask).wait;
+    return Arrival(received: _received.round(), buffered: _readDuration(ahead), kept: _findKept(cache, place));
+  }
+
+  /// mpv says which parts of the video it still has, in seconds.
+  static Duration? _findKept(String? cache, String? place) {
+    final at = double.tryParse(place ?? '');
+    if (at == null) {
+      return null;
+    }
+
+    final known = jsonDecode(cache ?? '{}');
+    for (final range in known is Map ? known['seekable-ranges'] as List<Object?>? ?? const [] : const []) {
+      if (range case {'start': final num start, 'end': final num end} when start <= at && at <= end) {
+        return Duration(milliseconds: ((at - start) * 1000).round());
+      }
+    }
+    return null;
   }
 
   /// mpv says how fast it comes in, and not how much that is.

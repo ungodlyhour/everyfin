@@ -58,7 +58,7 @@ void main() {
     final session = await sut.open(
       uri,
       isGrowing: isGrowing,
-      picture: (aspectRatio: aspectRatio, frameRate: null, mayScreenFollow: true),
+      picture: (aspectRatio: aspectRatio, frameRate: null, bitrate: null, mayScreenFollow: true),
     );
     await session.prepare(start: start);
     return session;
@@ -74,7 +74,11 @@ void main() {
     const place = Duration(minutes: 3);
 
     test('a film, and says that it has to have a picture and sound, and how many pictures a second', () async {
-      await sut.open(uri, picture: (aspectRatio: null, frameRate: 23.976, mayScreenFollow: true), hasSound: true);
+      await sut.open(
+        uri,
+        picture: (aspectRatio: null, frameRate: 23.976, bitrate: 8000000, mayScreenFollow: true),
+        hasSound: true,
+      );
       expect(media3.about('open'), {
         'id': 1,
         'uri': '$uri',
@@ -84,6 +88,7 @@ void main() {
         'hasSound': true,
         'isSoundAlone': false,
         'frameRate': 23.976,
+        'bitrate': 8000000,
         'mayScreenFollow': true,
       });
 
@@ -105,7 +110,7 @@ void main() {
     });
 
     test('a film for which the screen stays as it is, and still says how many pictures to wait for', () async {
-      await sut.open(uri, picture: (aspectRatio: null, frameRate: 0.5, mayScreenFollow: false));
+      await sut.open(uri, picture: (aspectRatio: null, frameRate: 0.5, bitrate: null, mayScreenFollow: false));
 
       expect(media3.about('open'), allOf(containsPair('frameRate', 0.5), containsPair('mayScreenFollow', false)));
     });
@@ -118,7 +123,11 @@ void main() {
       expect(media3.asked, isNot(contains('seek')));
 
       await session.seek(place);
-      expect(media3.about('seek')['to'], place.inMilliseconds);
+      expect(media3.about('seek'), containsPair('to', place.inMilliseconds));
+      expect(media3.about('seek'), allOf(containsPair('early', 0), containsPair('late', 0)));
+
+      await session.seek(place, early: const Duration(seconds: 4), late: const Duration(seconds: 1));
+      expect(media3.about('seek'), allOf(containsPair('early', 4000), containsPair('late', 1000)));
     });
 
     test('what is still being made at its beginning, where it is told to go once it plays', () async {
@@ -296,6 +305,10 @@ void main() {
       final arrival = await session.getArrival();
       expect((arrival.received, arrival.buffered), (5000, const Duration(milliseconds: 1200)));
       expect(arrival.busy, const Duration(milliseconds: 300));
+      expect(arrival.kept, isNull);
+
+      media3.answers['describe'] = () => {'received': 5000, 'buffered': 1200, 'kept': 12000};
+      expect((await session.getArrival()).kept, const Duration(seconds: 12));
     });
 
     test('has nothing to tell once it is closed', () async {

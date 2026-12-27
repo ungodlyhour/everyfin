@@ -343,6 +343,7 @@ void main() {
     expect(ctx.player.picture, (
       aspectRatio: null,
       frameRate: null,
+      bitrate: null,
       mayScreenFollow: false,
     ), reason: 'It stays as it is');
     expect(ctx.sut.hasPicture.value, isTrue);

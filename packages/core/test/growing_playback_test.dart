@@ -97,7 +97,7 @@ void main() {
 
     await ctx.sut.start(_channel);
 
-    expect(ctx.player.picture, (aspectRatio: 4 / 3, frameRate: 50, mayScreenFollow: true));
+    expect(ctx.player.picture, (aspectRatio: 4 / 3, frameRate: 50, bitrate: null, mayScreenFollow: true));
     expect(ctx.player.hasSound, isTrue);
   });
 

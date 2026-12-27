@@ -13,7 +13,8 @@ import 'video_server.dart';
 ///
 /// Some players leave something to the device: whether it says what the screen shows of an ordinary film ([knowsSdr]) and
 /// of one in HDR ([knowsHdr]), whether it counts what comes from the device itself ([countsOwn]), and whether it decodes
-/// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]).
+/// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]), or can be told to keep
+/// some of what they have played ([keepsPlayed]).
 void describePlayer(
   Future<VideoPlayer> Function() create, {
   required Directory videos,
@@ -23,6 +24,7 @@ void describePlayer(
   bool countsOwn = true,
   bool decodesEac3 = true,
   bool handsOutSubtitles = false,
+  bool keepsPlayed = false,
 }) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
@@ -43,7 +45,7 @@ void describePlayer(
     String name, {
     Duration? start,
     bool isGrowing = false,
-    ExpectedPicture? picture = (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+    ExpectedPicture? picture = (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
   }) async {
     final session = await sut.open(server.find(name), isGrowing: isGrowing, picture: picture);
     addTearDown(session.close);
@@ -187,6 +189,35 @@ void describePlayer(
         expect(await session.getPosition(), isNear(place));
       }
     });
+
+    if (keepsPlayed) {
+      test(
+        'goes back a little without asking for anything again, also between two pictures that stand alone',
+        () async {
+          final session = await open('film.$kind');
+          await session.play();
+          await waitUntil(() async => await session.getPosition() > const Duration(seconds: 6));
+          await session.pause();
+          final place = await session.getPosition();
+          final kept = (await session.getArrival()).kept;
+          expect(kept, greaterThan(const Duration(seconds: 4)));
+
+          server.isEmpty = true;
+          const room = Duration(seconds: 1);
+          for (final (back, isRough) in const [(Duration(seconds: 3), false), (Duration(seconds: 4), true)]) {
+            final asked = server.asked.length;
+            final to = place - back;
+            await (isRough ? session.seek(to, early: room, late: room) : session.seek(to)).timeout(limit);
+
+            expect(await session.getPosition(), isNear(to, by: isRough ? room + near : near));
+            expect(server.asked.length, asked);
+          }
+
+          await session.play();
+          expect(await measure(session), greaterThan(const Duration(milliseconds: 500)));
+        },
+      );
+    }
 
     test('ends up at the last of several jumps', () async {
       final session = await open('film.$kind');

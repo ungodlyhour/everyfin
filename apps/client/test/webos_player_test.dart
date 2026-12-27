@@ -160,7 +160,7 @@ void main() {
     final session = await sut.open(
       at ?? uri,
       isGrowing: isGrowing,
-      picture: isSong ? null : (aspectRatio: aspectRatio, frameRate: null, mayScreenFollow: false),
+      picture: isSong ? null : (aspectRatio: aspectRatio, frameRate: null, bitrate: null, mayScreenFollow: false),
       hasSound: hasSound,
     );
     await session.prepare(start: start);
@@ -364,7 +364,10 @@ void main() {
     test('and has only one made, however fast somebody goes on to the next film', () async {
       final made = Completer<String>();
       makeWindow = () => made.future;
-      final first = await sut.open(uri, picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false));
+      final first = await sut.open(
+        uri,
+        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
+      );
       final failing = expectLater(first.prepare(), throwsA(isA<PlayerException>()));
       await settle();
       await first.close();
@@ -464,7 +467,10 @@ void main() {
 
   group('shows the picture', () {
     test('in its own shape once it is open, and no longer once it is closed', () async {
-      final session = await sut.open(uri, picture: (aspectRatio: 2.4, frameRate: null, mayScreenFollow: false));
+      final session = await sut.open(
+        uri,
+        picture: (aspectRatio: 2.4, frameRate: null, bitrate: null, mayScreenFollow: false),
+      );
       expect(sut.pictureSize.value, isNull);
 
       await session.prepare();

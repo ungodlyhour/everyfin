@@ -13,6 +13,18 @@ private const val DEVICE_SHARE = 24
 private const val APP_SHARE = 2
 private val BUFFER_BYTES = (16L shl 20)..(100L shl 20)
 
+/** Of what was played so much stays, a little more than the app goes back by itself after a long pause (`pauseStepBacks`). */
+private const val KEPT_MS = 12_000L
+
+/** And never more than this share of the buffer, because what lies ahead is what carries a film over a slow moment. */
+private const val KEPT_SHARE = 4
+
+/** The app never goes back by less than 3 seconds, so less than this would only take room away from what lies ahead. */
+private const val LEAST_KEPT_MS = 4_000L
+
+/** Of a channel, whose server does not say. */
+private const val USUAL_BITRATE = 20_000_000L
+
 /** The places in the reasons of Media3 at which it says that it has no use for the file, however often it is tried. */
 private val REFUSALS = setOf(
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
@@ -41,6 +53,15 @@ private val TAKEN = setOf(
 /** By itself Media3 takes 140 MB. A TV with 1 GB closes apps that have more than twice that in all. */
 fun chooseBufferBytes(device: Long, app: Long) =
     minOf(device / DEVICE_SHARE, app / APP_SHARE).coerceIn(BUFFER_BYTES).toInt()
+
+/**
+ * How much of what was played stays in a buffer of so many [bytes]. It is there again without the line, and without the server
+ * making it anew. The [bitrate] is that of picture and sound together.
+ */
+fun chooseKeptMs(bytes: Int, bitrate: Int?): Int {
+    val room = bytes.toLong() / KEPT_SHARE * 8_000 / (bitrate?.takeIf { it > 0 }?.toLong() ?: USUAL_BITRATE)
+    return if (room < LEAST_KEPT_MS) 0 else minOf(KEPT_MS, room).toInt()
+}
 
 /** The picture or the sound of a file: whether the server has found it, whether Media3 has, and whether it plays. */
 data class Part(val isExpected: Boolean, val isThere: Boolean, val isPlaying: Boolean)

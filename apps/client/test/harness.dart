@@ -188,7 +188,7 @@ class FakeSession implements PlayerSession {
   Future<void> pause() async => log.add('pause');
 
   @override
-  Future<void> seek(Duration target) async {
+  Future<void> seek(Duration target, {Duration early = Duration.zero, Duration late = Duration.zero}) async {
     log.add('seek ${target.inSeconds}');
     position = target;
   }

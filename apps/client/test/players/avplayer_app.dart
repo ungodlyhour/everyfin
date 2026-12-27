@@ -35,7 +35,7 @@ Future<void> _try() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, videos: videos, kind: 'mp4');
+  describePlayer(() async => sut, videos: videos, kind: 'mp4', keepsPlayed: true);
 
   group('AVPlayer', () {
     late VideoServer server;
@@ -52,7 +52,7 @@ Future<void> _try() async {
       final session = await sut.open(
         server.find(name),
         isGrowing: isGrowing,
-        picture: hasPicture ? (aspectRatio: null, frameRate: null, mayScreenFollow: false) : null,
+        picture: hasPicture ? (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false) : null,
         hasSound: hasSound,
       );
       addTearDown(session.close);

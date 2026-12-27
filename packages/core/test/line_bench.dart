@@ -384,7 +384,7 @@ class _Session implements PlayerSession {
 
   /// One that says itself how much it has shows a picture with little.
   @override
-  Future<void> seek(Duration position) => _go(
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) => _go(
     position.inMilliseconds / 1000,
     enough: bench.player.room == null ? bench.player.toStart : bench.player.toGoOn,
   );
