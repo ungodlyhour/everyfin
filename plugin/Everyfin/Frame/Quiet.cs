@@ -12,7 +12,7 @@ public sealed class Quiet(IApplicationPaths paths, ILibraryManager library, ITas
     /// <summary>With less than 2 GB, Jellyfin does not start.</summary>
     public const int LeastRoomInGigabytes = 5;
 
-    private const long LeastRoom = LeastRoomInGigabytes * 1_000_000_000L;
+    internal const long LeastRoom = LeastRoomInGigabytes * 1_000_000_000L;
 
     private static readonly TimeSpan TimeToAnswer = TimeSpan.FromSeconds(30);
 
@@ -53,7 +53,7 @@ public sealed class Quiet(IApplicationPaths paths, ILibraryManager library, ITas
         }
     }
 
-    private static long GetFree(string place)
+    internal static long GetFree(string place)
     {
         // Jellyfin makes some of them only when it needs them.
         while (!Directory.Exists(place))

@@ -1,0 +1,1 @@
+{"plugin": "0.5.0", "features": {"downloads": {"on": true, "state": "on", "from": "01:00", "to": "07:00", "zone": "Europe/Berlin", "codecs": ["h264", "hevc", "av1"], "v": [1]}}}

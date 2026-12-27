@@ -1,0 +1,49 @@
+<div data-feature="downloads" style="order: 2">
+  <h2>Downloads made overnight</h2>
+  <div class="checkboxContainer checkboxContainer-withDescription">
+    <label>
+      <input is="emby-checkbox" type="checkbox" name="isOn">
+      <span>Make smaller films for phones beforehand</span>
+    </label>
+    <div class="fieldDescription checkboxFieldDescription">While nobody watches, and in these hours. A film stays until its phone has it, but 14 days at most. Turning this off deletes them. No app orders any yet: that comes with one of the next versions.</div>
+  </div>
+  <div class="inputContainer">
+    <input is="emby-input" type="number" name="room" label="At most, in GB" min="1" step="1" placeholder="50">
+  </div>
+  <div class="inputContainer">
+    <input is="emby-input" type="time" name="from" label="From">
+  </div>
+  <div class="inputContainer">
+    <input is="emby-input" type="time" name="to" label="To">
+    <div class="fieldDescription">By the clock of <span class="everyfin-zone"></span>.</div>
+  </div>
+  <script>
+    {
+      const part = everyfinPage.querySelector('[data-feature=downloads]');
+      const [isOn, room, from, to, zone] = ['[name=isOn]', '[name=room]', '[name=from]', '[name=to]', '.everyfin-zone'].map((what) => part.querySelector(what));
+      const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      let before = {};
+
+      part.show = (settings) => {
+        before = settings;
+        isOn.checked = settings.isOn;
+        room.value = settings.room ?? '';
+        from.value = settings.from;
+        to.value = settings.to;
+        zone.textContent = settings.isOn ? settings.zone : here;
+      };
+
+      // Whoever turns it on or changes the hours means the own clock. That of a container is often another one.
+      part.read = () => {
+        const isSame = before.isOn && before.from === from.value && before.to === to.value;
+        return {
+          isOn: isOn.checked,
+          room: room.value === '' ? null : Number(room.value),
+          from: from.value,
+          to: to.value,
+          zone: isSame ? before.zone : here,
+        };
+      };
+    }
+  </script>
+</div>

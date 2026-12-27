@@ -1,0 +1,11 @@
+{
+ "off": {"GET orders": 404, "POST orders": 404, "POST forecast": 404, "DELETE orders/{order}": 404, "GET orders/{order}/file": 404},
+ "not_for_you": {"GET orders": 200, "POST orders": 403, "POST forecast": 403, "GET orders/{order}/file": 403},
+ "gone": {"GET orders": 200, "POST orders": 403, "POST forecast": 403, "GET orders/{order}/file": 403},
+ "changed": {"GET orders": 200, "GET orders/{order}/file": 409},
+ "impossible": {"POST orders": 400, "POST forecast": 400},
+ "too_many": {"POST orders": 403},
+ "unknown": {"GET orders/{order}/file": 404},
+ "no_room": {"GET orders": 200, "POST orders": 200, "POST forecast": 200, "GET orders/{order}/file": 409},
+ "failed": {"GET orders": 200, "GET orders/{order}/file": 409}
+}

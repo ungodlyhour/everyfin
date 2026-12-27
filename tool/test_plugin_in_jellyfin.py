@@ -238,7 +238,7 @@ def check_features(jellyfin):
     page = jellyfin.ask("web/ConfigurationPage?name=Everyfin")[2].decode()
     expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo", *OWN_PARTS])
     settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
-    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | dict.fromkeys(["echo", "hurry", "slow", *OWN_FEATURES]))
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | dict.fromkeys(["echo", "hurry", "hurry-nights", "slow", *OWN_FEATURES]))
     for headers in ({}, {"X-Clumsy-Later": "yes"}):
         expect("Jellyfin's own page", jellyfin.ask("web/index.html", **headers)[0], 200)
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)

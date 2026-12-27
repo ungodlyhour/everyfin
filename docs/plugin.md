@@ -49,7 +49,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [subtitles](../plugin/Everyfin/Subtitles/README.md): what people are likely to watch soon has its subtitles ready before anybody asks for them. An app gets them from Jellyfin as always, only sooner.
 
-<!-- downloads -->
+- [downloads](../plugin/Everyfin/Downloads/README.md): phones order films in a smaller quality, which the server makes in quiet hours. An app gets a file then that it can load in pieces, also while the phone sleeps.
 
 - [requests](../plugin/Everyfin/Requests/README.md): people request films and series from Seerr through the server, which an administrator connects once.
 

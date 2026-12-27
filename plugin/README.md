@@ -32,6 +32,24 @@ It is on from the start. The page of the plugin has a switch, and says how many 
 
 It needs Jellyfin 12, or Jellyfin 10.11 on Linux or in a container.
 
+## Downloads made overnight
+
+Somebody who takes a film along on a phone often wants a smaller one. Jellyfin makes that while the phone loads it, which takes long, and the phone has to stay awake. With this plugin the server can make it beforehand, in hours when nobody watches. Then it is ready to be loaded, and a load that breaks off goes on where it was.
+
+**No app uses this yet.** Everyfin gets it with one of its next versions, so there is no need to turn it on before that.
+
+It is off until you say how much room it may take:
+
+1. Open the page of Everyfin in the Dashboard, and tick "Make smaller films for phones beforehand".
+2. Enter how many GB there are for that. 50 GB are about 25 films of two hours in a good quality. While one is made it needs twice its size.
+3. Say from when to when. That goes by the clock of your browser, also when the server runs in another time zone.
+
+- It uses the graphics and all else that is set in Jellyfin under Playback, Transcoding, as if somebody watched a film that has to be converted.
+- It stops as soon as somebody presses play, and goes on from there afterwards. It waits while Jellyfin does something else, and while less than 5 GB are free.
+- Whoever orders a film needs the rights in Jellyfin to download, to have files repackaged, and to have video converted, and that for audio when the sound changes. They are looked at again when the film is made and when it is loaded.
+- Two people who want the same film in the same quality share one, and neither hears of the other. Otherwise they take turns.
+- A film goes once every phone that ordered it has it, when the original is deleted or replaced, and after 14 days. Turning this off deletes all of them.
+
 ## Requests with Seerr
 
 With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. Whoever had connected Seerr in the app by themselves has nothing to do. An app older than this plugin goes on with its own connection.
