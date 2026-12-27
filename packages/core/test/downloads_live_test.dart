@@ -205,6 +205,14 @@ void main() => withServer('downloads', (find) {
     }
   }
 
+  HereClient newHere() => HereClient(
+    client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
+    here: downloads.of(account),
+    downloads: downloads,
+    logger: find().logger,
+    now: DateTime.now,
+  );
+
   /// Runs [body], and leaves the server knowing of [ids] what it did before.
   Future<void> keepingMarks(Iterable<String> ids, Future<void> Function() body) async {
     final LiveContext(:client) = find();
@@ -290,13 +298,7 @@ void main() => withServer('downloads', (find) {
     await own.close();
 
     await keepingMarks([film.id!], () async {
-      final sut = HereClient(
-        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
-        here: downloads.of(account),
-        downloads: downloads,
-        logger: find().logger,
-        now: DateTime.now,
-      );
+      final sut = newHere();
       line.isAway = true;
       expect(await sut.look(), isFalse);
       final device = FakePlayer();
@@ -339,13 +341,7 @@ void main() => withServer('downloads', (find) {
     final person = downloads.of(account);
     await person.add(await person.look(film, DownloadKind.title));
     await untilHere(() => person.wishes.single);
-    final sut = HereClient(
-      client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
-      here: person,
-      downloads: downloads,
-      logger: find().logger,
-      now: DateTime.now,
-    );
+    final sut = newHere();
 
     await keepingMarks([film.id!], () async {
       final watchedAt = DateTime.utc(2026);
@@ -428,13 +424,7 @@ void main() => withServer('downloads', (find) {
     expect(episodes, isNotEmpty);
 
     await keepingMarks([for (final episode in episodes) episode.id!], () async {
-      final sut = HereClient(
-        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
-        here: person,
-        downloads: downloads,
-        logger: find().logger,
-        now: DateTime.now,
-      );
+      final sut = newHere();
       line.isAway = true;
       await sut.look();
       final library = Library(client: sut, logger: find().logger);
@@ -449,6 +439,58 @@ void main() => withServer('downloads', (find) {
       expect((await client.userData.getItemUserData(itemId: listed.first.id!)).played, isTrue);
       expect((await client.userData.getItemUserData(itemId: listed.last.id!)).isFavorite, isTrue);
     });
+  });
+
+  test('a series says the same without the server as with it', () async {
+    final series = await list(BaseItemKind.series);
+    if (series.isEmpty) {
+      return markTestSkipped('No series on this server');
+    }
+
+    for (final BaseItemDto(:id, :name) in series.take(2)) {
+      final person = downloads.of(account);
+      for (final season in await find().library.getSeasons(id!)) {
+        await person.add(await person.look(season, DownloadKind.whole));
+        await untilHere(() => person.wishes.last);
+      }
+      final episodes = [for (final title in person.titles) title.id!];
+      Future<(String?, int, bool)> describe(Library library) async {
+        final item = await library.getItem(id);
+        return ((await library.getSeriesNextUp(id))?.id, item.unplayedCount, item.isPlayed);
+      }
+
+      await keepingMarks(episodes, () async {
+        await Future.wait([for (final episode in episodes) find().library.setPlayed(episode, isPlayed: false)]);
+        await downloads.refresh();
+        final sut = newHere();
+        final library = Library(client: sut, logger: find().logger);
+        Future<void> compare(String state, Future<void> Function() change) async {
+          line.isAway = true;
+          await sut.look();
+          await change();
+          final without = await describe(library);
+          line.isAway = false;
+          await downloads.refresh();
+          expect(without, await describe(find().library), reason: '$name, $state');
+        }
+
+        await compare('unseen', () async {});
+        await compare(
+          'begun near its end',
+          () => sut.session.reportPlaybackStopped(
+            body: PlaybackStopInfo.of(
+              itemId: episodes.last,
+              positionTicks: person.find(episodes.last)!.runTimeTicks! ~/ 2,
+            ),
+          ),
+        );
+        for (final episode in [...episodes.skip(1).take(2), ...episodes.reversed]) {
+          await compare('after $episode', () => library.setPlayed(episode, isPlayed: true));
+        }
+        await compare('one of them to see again', () => library.setPlayed(episodes.first, isPlayed: false));
+      });
+      await person.removeAll();
+    }
   });
 
   test('an album comes as a whole, and its songs play from here', () async {
@@ -467,13 +509,7 @@ void main() => withServer('downloads', (find) {
     expect((await person.getTitles()).single.id, album.id);
 
     await keepingMarks([for (final song in songs) song.id!], () async {
-      final sut = HereClient(
-        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
-        here: person,
-        downloads: downloads,
-        logger: find().logger,
-        now: DateTime.now,
-      );
+      final sut = newHere();
       line.isAway = true;
       await sut.look();
       final device = FakePlayer();
