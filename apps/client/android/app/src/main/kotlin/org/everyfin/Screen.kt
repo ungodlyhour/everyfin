@@ -3,9 +3,11 @@ package org.everyfin
 import android.os.Build
 import android.view.Display
 
+const val DOLBY_VISION = "DOVI"
+
 /** The kinds of HDR by the names that Jellyfin has for them. */
 private val HDR_NAMES = mapOf(
-    Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION to "DOVI",
+    Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION to DOLBY_VISION,
     Display.HdrCapabilities.HDR_TYPE_HDR10 to "HDR10",
     Display.HdrCapabilities.HDR_TYPE_HLG to "HLG",
     Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS to "HDR10Plus",

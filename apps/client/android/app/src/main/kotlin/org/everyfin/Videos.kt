@@ -160,6 +160,7 @@ class Videos(
             blind,
             receiver,
             chip,
+            showsDolbyVision = { DOLBY_VISION in front.screen.findHdr() },
             isUnseen,
             onFirstPicture = { main.post(rate::onFirstPicture) },
             tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },

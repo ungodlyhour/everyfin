@@ -9,6 +9,9 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import java.util.concurrent.ConcurrentHashMap
 
+/** Follows the name of a decoder that is only blind for films with two layers. */
+private const val TWO_LAYERS = " with two layers"
+
 /** Whether it was asked for because of Dolby Vision. The chip itself can call that something else. */
 @get:OptIn(UnstableApi::class)
 val MediaCodecInfo.isForDolbyVision get() = mimeType == MimeTypes.VIDEO_DOLBY_VISION
@@ -26,10 +29,14 @@ class BlindDecoders(private val kept: SharedPreferences) {
     /** Some chips have one decoder for everything, and it is only blind for this. */
     operator fun contains(decoder: MediaCodecInfo) = decoder.isForDolbyVision && decoder.name in names
 
+    /** Two layers are more work than one, so a decoder that shows nothing of them may still show every other film. */
+    fun hasForTwoLayers(decoder: MediaCodecInfo) = decoder.name + TWO_LAYERS in names
+
     /** Any other video can also be at fault itself. But for this one, devices are known to name decoders that never work. */
-    fun add(decoder: MediaCodecInfo) {
+    fun add(decoder: MediaCodecInfo, hasTwoLayers: Boolean) {
         if (decoder.isForDolbyVision) {
-            kept.edit().clear().putStringSet(Build.FINGERPRINT, names + decoder.name).apply()
+            val name = if (hasTwoLayers) decoder.name + TWO_LAYERS else decoder.name
+            kept.edit().clear().putStringSet(Build.FINGERPRINT, names + name).apply()
             onFound()
         }
     }
@@ -116,6 +123,12 @@ class DecoderChoice(
 
     /** Returns false when it was left out already. */
     fun exclude(decoder: MediaCodecInfo) = failed.add(decoder.name to decoder.mimeType)
+
+    /** Whether one is left for a film in two layers. Media3 takes the first that says of itself that it [plays] them. */
+    fun hasForTwoLayers(plays: (MediaCodecInfo) -> Boolean) =
+        getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, isSecure = false, isTunneled = false)
+            .firstOrNull(plays)
+            ?.let { !blind.hasForTwoLayers(it) } ?: false
 
     override fun getDecoderInfos(type: String, isSecure: Boolean, isTunneled: Boolean) =
         all.getDecoderInfos(type, isSecure, isTunneled).filter { it.name to it.mimeType !in failed && it !in blind }

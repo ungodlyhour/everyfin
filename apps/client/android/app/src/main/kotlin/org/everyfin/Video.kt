@@ -10,6 +10,7 @@ import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -119,6 +120,7 @@ class Video(
     private val blind: BlindDecoders,
     private val receiver: Receiver,
     private val chip: Chip,
+    private val showsDolbyVision: () -> Boolean,
     isUnseen: Boolean,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
@@ -183,6 +185,10 @@ class Video(
     private var isWanted = false
     private var isEndTold = false
     private var isPassedOn = false
+
+    /** Whether a second layer is worth another try. The thread that reads the file asks. */
+    @Volatile
+    private var mayPlayBoth = true
 
     /** Left out by the decoders that this video had before. */
     private var dropped = 0
@@ -251,7 +257,7 @@ class Video(
                 .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
             // What somebody has taken along is a file of this device.
             val source = if (wish.uri.scheme == "file") FileDataSource.Factory().setListener(received) else http
-            return ProgressiveMediaSource.Factory(source, subtitles.listenTo(files))
+            return ProgressiveMediaSource.Factory(source, FirstLayer(::playsBoth).outOf(subtitles.listenTo(files)))
                 .setLoadErrorHandlingPolicy(if (wish.isGrowing) OneWay() else DefaultLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(wish.uri))
         }
@@ -278,6 +284,10 @@ class Video(
                     .build(),
             )
     }
+
+    /** A decoder for Dolby Vision is of use only where the screen shows that, and makes ordinary colours elsewhere. */
+    private fun playsBoth(film: Format) =
+        mayPlayBoth && showsDolbyVision() && choice.hasForTwoLayers { it.isFormatSupported(context, film) }
 
     fun prepare(fromMs: Long, answer: Answer) {
         preparing = answer
@@ -540,11 +550,17 @@ class Video(
 
         // A file that somebody has packed anew can be the reason itself, and so can the video before.
         if (!isList && !decoderWait.isRightAfter && pictures == 0 && counts.queuedInputBufferCount >= FED) {
-            blind.add(failed)
+            blind.add(failed, hasTwoLayers = player.videoFormat?.hasTwoLayers == true)
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
         renderers.giveUp()
+        takeNext()
+    }
+
+    /** Begins anew at this place, without the decoders that have failed. Of two layers only the first plays from then on. */
+    private fun takeNext() {
+        mayPlayBoth = false
         val place = player.currentPosition
         watch.reset()
         hasShown = false
@@ -580,13 +596,21 @@ class Video(
 
     override fun onPlayerError(error: PlaybackException) {
         val reason = describe(error)
+        val video = (error as? ExoPlaybackException)?.rendererFormat
         if (isDecoderTaken(error.errorCode, error.causes)) {
             val wait = if (preparing != null) decoderWait.findNext(SystemClock.elapsedRealtime()) else null
             if (wait != null) {
                 return tryAgain(reason, wait)
             }
-        } else if (isPictureLost(error.errorCode, (error as? ExoPlaybackException)?.rendererFormat) && mayTryOnce()) {
-            return tryAgain(reason)
+        } else if (isPictureLost(error.errorCode, video)) {
+            if (mayTryOnce()) {
+                return tryAgain(reason)
+            }
+
+            // Media3 goes on to the next decoder by itself, but knows of none for the first layer alone.
+            if (video?.hasTwoLayers == true) {
+                return takeNext()
+            }
         }
 
         fail(

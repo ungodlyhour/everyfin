@@ -18,7 +18,7 @@ class DecoderChoiceTest {
     private val dolbyVision = newDecoder("OMX.RTK.video.decoder", MimeTypes.VIDEO_DOLBY_VISION, "video/dv_hevc")
     private val hevc = newDecoder()
     private val program = newDecoder("c2.android.hevc.decoder", isChip = false)
-    private val all = MediaCodecSelector { type, _, _ -> listOf(dolbyVision, hevc, program).filter { it.mimeType == type } }
+    private val all = newSelector(dolbyVision, hevc, program)
     private val kept = newPreferences()
     private val blind = BlindDecoders(kept)
     private val sut = DecoderChoice(blind, all)
@@ -40,7 +40,7 @@ class DecoderChoiceTest {
         var found = 0
         blind.onFound = { found++ }
 
-        blind.add(dolbyVision)
+        blind.add(dolbyVision, hasTwoLayers = false)
 
         val next = DecoderChoice(BlindDecoders(kept), all)
         assertEquals(emptyList<MediaCodecInfo>(), next.decodersOf(MimeTypes.VIDEO_DOLBY_VISION))
@@ -50,11 +50,44 @@ class DecoderChoiceTest {
 
     @Test
     fun `any other video can be at fault itself`() {
-        blind.add(hevc)
+        blind.add(hevc, hasTwoLayers = false)
 
         assertEquals(listOf(hevc, program), sut.decodersOf(MimeTypes.VIDEO_H265))
     }
+
+    @Test
+    fun `a film in two layers has a decoder where one says so and did not fail with it`() {
+        assertTrue(sut.hasForTwoLayers { it == dolbyVision })
+        assertFalse("the others are not even asked", sut.hasForTwoLayers { it == hevc })
+
+        sut.exclude(dolbyVision)
+
+        assertFalse(sut.hasForTwoLayers { true })
+    }
+
+    @Test
+    fun `a decoder that is blind for two layers still shows films with one`() {
+        blind.add(dolbyVision, hasTwoLayers = true)
+
+        val next = DecoderChoice(BlindDecoders(kept), all)
+        assertFalse(next.hasForTwoLayers { true })
+        assertEquals(listOf(dolbyVision), next.decodersOf(MimeTypes.VIDEO_DOLBY_VISION))
+    }
+
+    @Test
+    fun `what counts is the decoder that Media3 would take, and no other behind it`() {
+        val other = newDecoder("OMX.other.decoder", MimeTypes.VIDEO_DOLBY_VISION)
+        blind.add(dolbyVision, hasTwoLayers = true)
+
+        val next = DecoderChoice(blind, newSelector(dolbyVision, other))
+        assertFalse(next.hasForTwoLayers { true })
+        assertTrue(next.hasForTwoLayers { it == other })
+    }
 }
+
+@OptIn(UnstableApi::class)
+private fun newSelector(vararg decoders: MediaCodecInfo) =
+    MediaCodecSelector { type, _, _ -> decoders.filter { it.mimeType == type } }
 
 @OptIn(UnstableApi::class)
 fun newDecoder(

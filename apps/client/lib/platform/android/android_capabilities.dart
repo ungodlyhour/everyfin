@@ -117,14 +117,19 @@ const _levels = {
 /// it, because broadcasts need it. Of the programs that Google wrote, only the one for this does.
 const _wholeFromHalves = {'mpeg2video'};
 
-/// What carries a picture for screens of each kind, whatever else is in there. A second layer of Dolby Vision is not among it:
-/// Media3 finds no decoder for a video with two, and plays the sound of it only.
+/// What carries a picture for screens of each kind, whatever else is in there.
 const _hdr10 = [VideoRangeType.hdr10, VideoRangeType.hdr10Plus];
 const _hlg = [VideoRangeType.hlg];
 
 /// The same with Dolby Vision, for as long as the file is left as it is. Media3 only goes by the list of a repackaged one to
-/// know that it is in there, and nobody has seen that work yet. So the server takes it out.
-const _dolbyVisionOnHdr10 = [VideoRangeType.doviWithHDR10, VideoRangeType.doviWithHDR10Plus];
+/// know that it is in there, and nobody has seen that work yet. So the server takes it out. Of a video with a second layer
+/// the first one plays where nothing decodes both, see `FirstLayer.kt`.
+const _dolbyVisionOnHdr10 = [
+  VideoRangeType.doviWithHDR10,
+  VideoRangeType.doviWithHDR10Plus,
+  VideoRangeType.doviWithEL,
+  VideoRangeType.doviWithELHDR10Plus,
+];
 const _dolbyVisionOnHlg = [VideoRangeType.doviWithHLG];
 
 /// The number that Android has for the Dolby Vision that carries no other picture.

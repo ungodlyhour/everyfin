@@ -2,7 +2,7 @@ import 'package:client/platform/android/android_capabilities.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -92,12 +92,44 @@ void main() {
       expect(hevc.rangesInFiles, containsAll([_dolbyVision, VideoRangeType.doviWithHDR10, VideoRangeType.doviWithHLG]));
     });
 
-    test('gets no second layer of Dolby Vision, of which Media3 plays only the sound', () {
-      final hevc = videoOf(newPhilips(), 'hevc')!;
+    test(
+      'gets Dolby Vision with a second layer only from the file, as nothing of it is left when it is packed anew',
+      () {
+        const twoLayers = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus];
+        final hevc = videoOf(newPhilips(), 'hevc')!;
 
-      expect([...hevc.ranges, ...hevc.rangesInFiles], isNot(contains(VideoRangeType.doviWithEL)));
-      expect([...hevc.ranges, ...hevc.rangesInFiles], isNot(contains(VideoRangeType.doviWithELHDR10Plus)));
-    });
+        expect(hevc.rangesInFiles, containsAll(twoLayers));
+        expect(hevc.ranges, isNot(anyOf(twoLayers.map(contains).toList())));
+      },
+    );
+
+    for (final range in [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus]) {
+      for (final (sound, isWhole) in [('eac3', true), ('truehd', false)]) {
+        test('plays a film in $range with $sound ${isWhole ? 'as it is' : 'once its sound is converted'}', () {
+          final device = readCapabilities(newPhilips());
+          final film = MediaSourceInfo.of(
+            container: 'mkv',
+            mediaStreams: [
+              MediaStream.of(
+                type: MediaStreamType.video,
+                codec: 'hevc',
+                profile: 'Main 10',
+                level: 153,
+                bitDepth: 10,
+                width: 3840,
+                height: 2160,
+                referenceFrameRate: 23.976,
+                videoRangeType: range,
+              ),
+              MediaStream.of(type: MediaStreamType.audio, codec: sound, channels: 6),
+            ],
+          );
+
+          expect(canPlayPicture(film, device), isTrue);
+          expect(canPlayFile(film, device), isWhole);
+        });
+      }
+    }
 
     test('gets no Dolby Vision in AV1 that has no other picture inside', () {
       final av1 = videoOf(newPhilips(), 'av1')!;
