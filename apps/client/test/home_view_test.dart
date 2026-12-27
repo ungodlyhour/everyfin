@@ -47,22 +47,36 @@ Map<String, Object?> newSections(List<String> sections) => {
 const _settings = 'GET /DisplayPreferences/usersettings';
 
 void main() {
-  testWidgets('shows the rows someone chose, libraries included', (tester) async {
+  testWidgets('has the libraries among the rows where someone chose nothing else', (tester) async {
     final ctx = TestContext(tester, {
-      _settings: newSections(const ['smalllibrarytiles', 'librarybuttons', 'resume']),
+      _settings: newSections(const ['smalllibrarytiles', 'librarybuttons']),
     });
     await ctx.start();
 
-    expect(titles(tester), ['Libraries', 'Libraries', 'Continue watching']);
+    expect(titles(tester), ['Libraries', 'Libraries']);
     expect(highlighted(tester), 'Films');
 
     await ctx.press([down, select]);
     expect(find.text('100 items'), findsOneWidget);
-    await ctx.back();
-    await ctx.press([down]);
-    expect(highlighted(tester), 'Film 1');
     await ctx.finish();
   });
+
+  for (final (device, size, rows) in const [
+    ('a TV', null, ['Continue watching']),
+    ('a phone, whose bar has no room for all', Size(390, 844), ['Libraries', 'Libraries']),
+    ('a tablet', Size(820, 1180), <String>[]),
+  ]) {
+    testWidgets('has the libraries only once on $device', (tester) async {
+      final ctx = TestContext(tester, {
+        _settings: newSections(const ['smalllibrarytiles', 'librarybuttons', 'resume']),
+      });
+      await ctx.start(phone: size);
+
+      expect(titles(tester), rows);
+      expect(find.text('Film 1'), findsWidgets);
+      await ctx.finish();
+    });
+  }
 
   for (final (kind, start) in [
     ('movies', 'suggestions'),
@@ -116,18 +130,18 @@ void main() {
 
       Future<TestContext> open(WidgetTester tester) async {
         final ctx = TestContext(tester, {
-          _settings: newSections(const ['librarybuttons', 'resume']),
+          _settings: newSections(const ['resume']),
           'GET /UserItems/Resume': newPage([newFilm(1), newFilm(2)]),
         });
         await ctx.start(window: const Size(1280, 800));
         return ctx;
       }
 
-      testWidgets('on the buttons of the libraries, which begin with the first title', (tester) async {
+      testWidgets('when the keys go to the line at the top', (tester) async {
         final ctx = await open(tester);
-        expect((highlighted(tester), described(tester)), (null, 'Film 1'));
+        expect((highlighted(tester), described(tester)), ('Film 1', 'Film 1'));
 
-        await ctx.press([down, right]);
+        await ctx.press([right]);
         expect((highlighted(tester), described(tester)), ('Film 2', 'Film 2'));
 
         await ctx.press([up]);
@@ -149,7 +163,7 @@ void main() {
 
       testWidgets('until it goes from the rows', (tester) async {
         final ctx = await open(tester);
-        await ctx.press([down, right, up]);
+        await ctx.press([right, up]);
 
         ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(3), newFilm(2)]);
         ctx.socket.emit(SessionMessageType.userDataChanged, {'UserDataList': <Object>[]});

@@ -151,6 +151,8 @@ class Shelf {
   /// Whether there may be more than what is here.
   bool get hasMore => limit != null && (items.value?.length ?? 0) >= limit!;
 
+  bool get isLibraries => kind == ShelfKind.libraries || kind == ShelfKind.libraryButtons;
+
   /// Why the last answer never came.
   final failure = Observable<Exception?>(null);
   Future<void>? _loading;
@@ -288,6 +290,9 @@ class Shelves {
   LibraryChange? _noted;
   var _answer = Completer<void>();
 
+  /// Whether each has had its first answer, so that nothing from last time stands for one any more.
+  bool _isSettled = false;
+
   /// All of them, also those that are left out.
   Iterable<Shelf> get all => _all;
 
@@ -297,8 +302,14 @@ class Shelves {
   /// Null until there is something to show, or nothing to wait for.
   final visible = Observable<List<Shelf>?>(null);
 
+  /// The same without the rows of libraries, for a page with all of them at its top. They only come once nothing else can.
+  final _besideLibraries = Observable<List<Shelf>?>(null);
+
   /// For a page that begins with it. Null while a row may still answer with something that comes before it.
   final lead = Observable<ShelfLead?>(null);
+
+  /// What a page shows, by whether it [hasLibraries] at its top already.
+  Observable<List<Shelf>?> besides({required bool hasLibraries}) => hasLibraries ? _besideLibraries : visible;
 
   /// Waits until [visible] is about the rows that came last, and not about those before them.
   Future<void> get answer => _answer.future;
@@ -328,8 +339,17 @@ class Shelves {
     _stops = [
       for (final shelf in _all) ...[shelf.items.listen((_) => _update()), shelf.failure.listen((_) => _update())],
     ];
-    unawaited(ensure());
+    _isSettled = false;
+    unawaited(_settle(_all));
     _update();
+  }
+
+  Future<void> _settle(List<Shelf> rows) async {
+    await ensure();
+    if (rows == _all) {
+      _isSettled = true;
+      _update();
+    }
   }
 
   static Shelf _keep(Shelf? old, Shelf newer) {
@@ -430,22 +450,28 @@ class Shelves {
     final ready = _all.takeWhile((shelf) => shelf._takesPlace || shelf.items.value != null).toList();
     // One message says more than the same one in every row that keeps its place.
     final filled = [if (failure == null) ...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
-    final shown = visible.value;
-    if (filled.isEmpty && ready.length < _all.length) {
-      // What is about to come takes the place of nothing.
-      if (shown != null && shown.isEmpty) {
-        visible.value = null;
+    final others = filled.where((shelf) => !shelf.isLibraries).toList();
+    final isWhole = ready.length == _all.length;
+    _show(others.isEmpty && _isSettled ? filled : others, isWhole: _isSettled, on: _besideLibraries);
+    _show(filled, isWhole: isWhole, on: visible);
+    if ((filled.isNotEmpty || isWhole) && !_answer.isCompleted) {
+      _answer.complete();
+    }
+  }
+
+  static void _show(List<Shelf> rows, {required bool isWhole, required Observable<List<Shelf>?> on}) {
+    final shown = on.value;
+    if (rows.isEmpty && !isWhole) {
+      // What is about to come takes the place of nothing, and of what has emptied.
+      if (shown != null && shown.every((shelf) => shelf.items.value?.isEmpty ?? false)) {
+        on.value = null;
       }
       return;
     }
 
-    final isSame =
-        shown != null && shown.length == filled.length && filled.indexed.every((at) => shown[at.$1] == at.$2);
-    if (!isSame || filled.isEmpty) {
-      visible.value = filled;
-    }
-    if (!_answer.isCompleted) {
-      _answer.complete();
+    final isSame = shown != null && shown.length == rows.length && rows.indexed.every((at) => shown[at.$1] == at.$2);
+    if (!isSame || rows.isEmpty) {
+      on.value = rows;
     }
   }
 }

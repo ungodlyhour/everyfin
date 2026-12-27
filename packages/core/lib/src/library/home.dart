@@ -40,6 +40,9 @@ enum HomeSection {
   /// Only for those who may watch live TV.
   bool get isLiveTv => this == onNow || this == recordings;
 
+  /// What is left out where all libraries stand above the rows already. See [Shelves.besides].
+  bool get isLibraries => this == libraries || this == libraryButtons;
+
   /// What someone gets who never chose. The official apps start with the libraries, which here always stand above
   /// the rows already.
   static const defaults = [

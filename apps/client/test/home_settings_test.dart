@@ -163,6 +163,22 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (device, size, label) in const [
+    ('says that a TV leaves the libraries out', null, 'Libraries, as buttons (already at the top)'),
+    ('says nothing of that on a phone', Size(390, 844), 'Libraries, as buttons'),
+  ]) {
+    testWidgets('a row $device', (tester) async {
+      final ctx = await open(tester, page: 'Rows', phone: size);
+
+      await ctx.choose('Row 3');
+      await ctx.choose(label);
+
+      expect(find.text(label), findsOneWidget);
+      await ctx.shoot('libraries-row-${size == null ? 'tv' : 'phone'}');
+      await ctx.finish();
+    });
+  }
+
   testWidgets('live TV is only offered to those who may watch it', (tester) async {
     final ctx = await open(tester, page: 'Rows');
 

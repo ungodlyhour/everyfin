@@ -54,6 +54,7 @@ class ShelvesView extends StatefulWidget {
     this.below = const [],
     this.lead,
     this.peek = 0,
+    this.hasLibraries = false,
   });
 
   final Shelves shelves;
@@ -87,6 +88,9 @@ class ShelvesView extends StatefulWidget {
 
   /// See [SectionColumn.peek].
   final double peek;
+
+  /// Whether all libraries stand above this already, so that no row needs to have them.
+  final bool hasLibraries;
 
   /// Whether a row has buttons instead of cards.
   static bool isStrip(Shelf shelf) => switch (shelf.kind) {
@@ -193,7 +197,7 @@ class _ShelvesViewState extends State<ShelvesView> {
       canFocus: false,
       onPress: _onPress,
       onFocusChange: (hasFocus) => _hasFocus.value = hasFocus,
-      child: Observe(widget.shelves.visible, builder: _build),
+      child: Observe(widget.shelves.besides(hasLibraries: widget.hasLibraries), builder: _build),
     ),
   );
 

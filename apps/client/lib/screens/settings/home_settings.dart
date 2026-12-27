@@ -96,7 +96,7 @@ class _RowsPage extends StatelessWidget {
               HomeSlot(:final index) => SettingRow(
                 label: _nameOf(row),
                 setting: home.slots[index],
-                detail: () => _describe(home.sectionIn(index)),
+                detail: () => _describeHere(context, home.sectionIn(index)),
                 onSelect: (context) => unawaited(_choose(context, index)),
               ),
               PinnedRow() => SettingRow(
@@ -131,7 +131,7 @@ class _RowsPage extends StatelessWidget {
       options: [
         for (final section in HomeSection.values)
           if (section == current || !section.isLiveTv || (profile.policy?.enableLiveTvAccess ?? false))
-            Option(value: section, label: _describe(section)),
+            Option(value: section, label: _describeHere(context, section)),
       ],
     );
     if (chosen != null) {
@@ -168,6 +168,12 @@ class _RowsPage extends StatelessWidget {
       final section => _describe(section),
     },
   };
+
+  /// Also says when a row is only there on other devices, and in the official apps.
+  static String _describeHere(BuildContext context, HomeSection section) {
+    final name = _describe(section);
+    return section.isLibraries && !HomeShell.hasBar(context) ? t('home_row_elsewhere', {'row': name}) : name;
+  }
 
   static String _describe(HomeSection section) => switch (section) {
     HomeSection.libraries => t('home_row_tiles'),

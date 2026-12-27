@@ -455,6 +455,50 @@ void main() {
       expect(shown(sut), ['a', 'slow', 'b']);
     });
 
+    test('leaves the libraries out for a page that has them, until nothing else can come', () async {
+      final slow = Completer<List<BaseItemDto>>();
+      final libraries = Shelf.of([newItem('films')], id: 'libraries', kind: ShelfKind.libraryButtons);
+      final sut = Shelves()..show([libraries, newShelf('slow', () => slow.future)]);
+      List<String>? besides() => sut.besides(hasLibraries: true).value?.map((shelf) => shelf.id).toList();
+
+      await pumpEventQueue();
+      expect(shown(sut), ['libraries']);
+      expect(besides(), isNull);
+      slow.complete([newItem('1')]);
+      await pumpEventQueue();
+      expect(besides(), ['slow']);
+      expect(shown(sut), ['libraries', 'slow']);
+
+      sut.show([libraries, newShelf('empty', () async => const [])]);
+      await pumpEventQueue();
+      expect(besides(), ['libraries']);
+    });
+
+    test(
+      'does not bring the libraries for rows from last time that turn out empty while another still loads',
+      () async {
+        final slow = Completer<List<BaseItemDto>>();
+        final next = Completer<List<BaseItemDto>>();
+        final libraries = Shelf.of([newItem('films')], id: 'libraries', kind: ShelfKind.libraries);
+        final sut = Shelves()
+          ..show([libraries, newShelf('slow', () => slow.future), newShelf('next', () => next.future)])
+          ..recall({
+            'slow': const [],
+            'next': [newItem('old')],
+          });
+        List<String>? besides() => sut.besides(hasLibraries: true).value?.map((shelf) => shelf.id).toList();
+        expect(besides(), ['next']);
+
+        next.complete(const []);
+        await pumpEventQueue();
+        expect(besides(), isNull);
+        slow.complete(const []);
+        await pumpEventQueue();
+
+        expect(besides(), ['libraries'], reason: 'the last answer is what was there before');
+      },
+    );
+
     test('says when it is about what came last', () async {
       final answers = [Completer<List<BaseItemDto>>(), Completer<List<BaseItemDto>>()];
       var answered = 0;

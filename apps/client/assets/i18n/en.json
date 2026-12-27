@@ -606,6 +606,7 @@
   "home_place_top": "At the top",
   "home_row": "Row {number}",
   "home_row_buttons": "Libraries, as buttons",
+  "home_row_elsewhere": "{row} (already at the top)",
   "home_row_latest": "What is new, one row for each library",
   "home_row_none": "Nothing",
   "home_row_tiles": "Libraries, as pictures",

@@ -39,6 +39,7 @@ class ShelvesWithHeading extends StatefulWidget {
     this.wideArtwork,
     this.emptyMessage,
     this.below = const [],
+    this.hasLibraries = false,
   });
 
   final Shelves shelves;
@@ -52,6 +53,9 @@ class ShelvesWithHeading extends StatefulWidget {
 
   /// See [ShelvesView.below].
   final List<Section> below;
+
+  /// See [ShelvesView.hasLibraries].
+  final bool hasLibraries;
 
   @override
   State<ShelvesWithHeading> createState() => _ShelvesWithHeadingState();
@@ -67,7 +71,9 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
     super.dispose();
   }
 
-  Iterable<Shelf> get _rows => (widget.shelves.visible.value ?? const []).where((row) => !ShelvesView.isStrip(row));
+  Iterable<Shelf> get _rows => (widget.shelves.besides(hasLibraries: widget.hasLibraries).value ?? const []).where(
+    (row) => !ShelvesView.isStrip(row),
+  );
 
   /// Waits for a row that still loads, so that no other title stands there first, but not for one that has failed.
   BaseItemDto? get _first =>
@@ -101,6 +107,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           wideArtwork: widget.wideArtwork,
           emptyMessage: widget.emptyMessage,
           below: widget.below,
+          hasLibraries: widget.hasLibraries,
           isLazy: true,
           onHighlight: (item) => _lastHighlighted.value = item,
         ),

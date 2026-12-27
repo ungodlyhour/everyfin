@@ -14,6 +14,7 @@ import '../components/under_top.dart';
 import '../constants.dart';
 import '../scope.dart';
 import 'home_head.dart';
+import 'home_shell.dart';
 import 'shelves_view.dart';
 
 /// The rows someone chose for their home, and above them what they most likely go on with, or the highlighted item.
@@ -55,20 +56,27 @@ class _HomeViewState extends State<HomeView> {
   Widget build(BuildContext context) {
     final Room(:isTight, :isLow) = Room.of(context);
     final platform = ServicesScope.of(context).platform;
+    final hasLibraries = !HomeShell.hasBar(context);
     return Observe(
       SessionScope.of(context).profile.showsEpisodePictures,
       builder: (context, showsEpisodes) {
         final ArtworkPicker? wideArtwork = showsEpisodes ? null : (item) => item.seriesWide;
         return platform.isNear && (isTight || platform.atHand.value.touch)
-            ? _buildList(hasHead: !isLow, wideArtwork: wideArtwork)
-            : ShelvesWithHeading(shelves: _home.shelves, focusNode: widget.focusNode, wideArtwork: wideArtwork);
+            ? _buildList(hasHead: !isLow, hasLibraries: hasLibraries, wideArtwork: wideArtwork)
+            : ShelvesWithHeading(
+                shelves: _home.shelves,
+                focusNode: widget.focusNode,
+                wideArtwork: wideArtwork,
+                hasLibraries: hasLibraries,
+              );
       },
     );
   }
 
   /// One list, which a finger can take anywhere, and where nothing hangs on what is highlighted. The picture goes up with it.
-  Widget _buildList({required bool hasHead, required ArtworkPicker? wideArtwork}) {
-    final Shelves(:lead, :visible) = _home.shelves;
+  Widget _buildList({required bool hasHead, required bool hasLibraries, required ArtworkPicker? wideArtwork}) {
+    final lead = _home.shelves.lead;
+    final visible = _home.shelves.besides(hasLibraries: hasLibraries);
     return ObserveAll(
       [lead, visible],
       builder: (context) {
@@ -84,6 +92,7 @@ class _HomeViewState extends State<HomeView> {
               wideArtwork: wideArtwork,
               isLazy: true,
               lead: shown,
+              hasLibraries: hasLibraries,
               // The rows stop below the places, which stand over the page where they are in no bar.
               peek: Room.of(context).isTight ? 0 : Room.of(context).headTop,
               above: [
