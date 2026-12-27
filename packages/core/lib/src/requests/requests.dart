@@ -22,6 +22,9 @@ enum RequestFilter { waiting, all, own }
 
 const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
 
+/// What can be found by its name.
+const _named = {..._kinds, BaseItemKind.person: OutsideKind.person};
+
 const _requested = {Standing.waiting, Standing.approved, Standing.loading};
 
 /// What someone can ask for, and how it stands with it.
@@ -105,10 +108,10 @@ class Requests {
   Shelf? newSearchShelf(String term, {required List<Shelf> above, BaseItemDto? library}) {
     final rows = [
       for (final shelf in above)
-        if (shelf.all?.kinds.any(_kinds.containsKey) ?? false) shelf,
+        if (shelf.all?.kinds.any(_named.containsKey) ?? false) shelf,
     ];
     final kinds = library == null
-        ? _kinds.values
+        ? _named.values
         : [for (final row in rows) ...row.all!.kinds.map((kind) => _kinds[kind]).nonNulls];
     final isShown = SeerrState.connected.contains(_connection.state.value);
     return isShown && kinds.isNotEmpty
@@ -134,7 +137,7 @@ class Requests {
 
     final ours = {
       for (final row in rows)
-        for (final item in row.items.value ?? const <BaseItemDto>[]) (kind: _kinds[item.type], number: item.tmdbNumber),
+        for (final item in row.items.value ?? const <BaseItemDto>[]) (kind: _named[item.type], number: item.tmdbNumber),
     };
     bool isElsewhere(OutsideCard card) => kinds.contains(card.item.outside!.kind) && !ours.contains(card.item.outside);
     return _newList(
@@ -152,7 +155,8 @@ class Requests {
     onCards: _followKept,
     isWanted: (card) {
       final (standing, facts) = (card.report.standing, _connection.facts);
-      return !(standing == Standing.blocked ||
+      return !(card.item.type == BaseItemKind.person ||
+          standing == Standing.blocked ||
           ((facts?.hidesThere ?? false) && card.report.isThere) ||
           ((facts?.hidesRequested ?? false) && _requested.contains(standing)));
     },

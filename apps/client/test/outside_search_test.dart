@@ -91,6 +91,22 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('people who are not in the library stand there too, and have a page', (tester) async {
+    const someone = {'id': 21, 'mediaType': 'person', 'name': 'Greta Vole'};
+    final ctx = await search(tester, {
+      ..._newAnswers(outside: _newCards([someone, _newCard(11)])),
+      'GET /api/v1/person/21': {...someone, 'placeOfBirth': 'Lisbon'},
+      'GET /api/v1/person/21/combined_credits': const {'cast': <Object?>[], 'crew': <Object?>[]},
+    });
+
+    await ctx.press(_toResults);
+    expect(highlighted(tester), 'Greta Vole');
+    await ctx.press([select]);
+
+    expect(find.textContaining('Lisbon', findRichText: true), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('without anything elsewhere there is no row for it', (tester) async {
     final ctx = await search(tester, _newAnswers(outside: _newCards(const [])));
 

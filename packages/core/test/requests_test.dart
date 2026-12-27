@@ -238,6 +238,17 @@ void main() {
     }
   });
 
+  test('a row of titles has no people in it', () async {
+    final (server: _, :sut, connection: _, logger: _) = newContext({
+      'GET /api/v1/discover/trending': newPage([
+        newCard(1),
+        {'id': 8, 'mediaType': 'person', 'name': 'Someone'},
+      ]),
+    });
+
+    expect((await sut.newList(SeerrList.trending).take(20)).map((item) => item.id), ['tmdb-film-1']);
+  });
+
   group('the row below a search', () {
     const search = 'GET /api/v1/search';
 
@@ -250,7 +261,7 @@ void main() {
     );
     final films = newRow(BaseItemKind.movie, () async => [BaseItemDto(newOurs('a', 5))]);
     final series = newRow(BaseItemKind.series, () async => [BaseItemDto(newOurs('b', 6, type: 'Series'))]);
-    final people = newRow(BaseItemKind.person, () async => const []);
+    final people = newRow(BaseItemKind.person, () async => [BaseItemDto(newOurs('c', 9, type: 'Person'))]);
     final results = newPage([
       newCard(1),
       newCard(2, status: 5),
@@ -262,6 +273,7 @@ void main() {
       newCard(6, type: 'tv'),
       newCard(7, status: 2),
       {'id': 8, 'mediaType': 'person', 'name': 'Someone'},
+      {'id': 9, 'mediaType': 'person', 'name': 'Someone we have'},
     ]);
 
     test('has what is neither in the rows above nor there', () async {
@@ -270,7 +282,13 @@ void main() {
 
       await row.load();
 
-      expect(row.items.value!.map((item) => item.id), ['tmdb-film-1', 'tmdb-film-6', 'tmdb-series-5', 'tmdb-film-7']);
+      expect(row.items.value!.map((item) => item.id), [
+        'tmdb-film-1',
+        'tmdb-film-6',
+        'tmdb-series-5',
+        'tmdb-film-7',
+        'tmdb-person-8',
+      ]);
       expect(server.to('/api/v1/search').single.uri.query, contains('query=what%27s%20up'));
       expect((row.isLazy, row.hasMore), (true, false));
     });
@@ -370,7 +388,11 @@ void main() {
       ([films, people], 'movies', ['tmdb-film-1', 'tmdb-film-6', 'tmdb-film-7']),
       ([series], 'tvshows', ['tmdb-series-5']),
       // A server without a library of series can still get one.
-      ([films, people], null, ['tmdb-film-1', 'tmdb-film-6', 'tmdb-series-5', 'tmdb-series-6', 'tmdb-film-7']),
+      (
+        [films, people],
+        null,
+        ['tmdb-film-1', 'tmdb-film-6', 'tmdb-series-5', 'tmdb-series-6', 'tmdb-film-7', 'tmdb-person-8'],
+      ),
     ]) {
       test('has only what fits in ${library ?? 'everything'}', () async {
         final (server: _, :sut, connection: _, logger: _) = newContext({search: results});

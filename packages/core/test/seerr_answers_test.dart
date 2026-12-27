@@ -250,7 +250,7 @@ void main() {
     });
 
     for (final (reason, json) in [
-      ('a person', {'mediaType': 'person', 'id': 1, 'name': 'Someone'}),
+      ('a person without a number', {'mediaType': 'person', 'name': 'Someone'}),
       ('a collection', {'mediaType': 'collection', 'id': 1, 'title': 'Some films'}),
       ('nothing with a number', {'mediaType': 'movie', 'id': 'one'}),
       ('no object', 'movie'),
@@ -320,16 +320,20 @@ void main() {
       expect(page.pages, 3);
     });
 
-    test('of a search leaves people out, and says what is blocked', () {
+    test('of a search has people too, and says what is blocked', () {
       Map<OutsideRef?, Standing> read(String name) => {
         for (final (:item, :report) in mapPage(recordedBody(name)).cards) item.outside: report.standing,
       };
 
-      expect(read('search-person'), {(kind: OutsideKind.film, number: 1066975): Standing.free});
+      expect(read('search-person'), {
+        (kind: OutsideKind.person, number: 6384): Standing.free,
+        (kind: OutsideKind.film, number: 1066975): Standing.free,
+      });
       // Three things with the same number.
       expect(read('search-blocked'), {
         (kind: OutsideKind.film, number: 17473): Standing.blocked,
         (kind: OutsideKind.series, number: 17473): Standing.free,
+        (kind: OutsideKind.person, number: 17473): Standing.free,
       });
     });
 

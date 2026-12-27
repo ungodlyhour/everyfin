@@ -401,15 +401,21 @@ void main() {
     });
 
     for (final (beyond, expected) in [
-      (null, 'MediaSourceCount,Taglines'),
-      ((String term, List<Shelf> above) => null, 'MediaSourceCount,Taglines,ProviderIds'),
+      (null, ('MediaSourceCount,Taglines', null)),
+      ((String term, List<Shelf> above) => null, ('MediaSourceCount,Taglines,ProviderIds', 'ProviderIds')),
     ]) {
-      test('takes the numbers of titles: $expected', () async {
-        final ctx = _newContext({'GET /UserViews': films, 'GET /Items': _newPage(const [])}, beyond: beyond);
+      test('takes the numbers of titles and people: $expected', () async {
+        final ctx = _newContext({
+          'GET /UserViews': films,
+          for (final path in const ['Items', 'Persons', 'Studios']) 'GET /$path': _newPage(const []),
+        }, beyond: beyond);
 
-        await (await ctx.sut.find('ha')).first.load();
+        for (final row in await ctx.sut.find('ha')) {
+          await row.load();
+        }
 
-        expect(ctx.server.to('/Items').single.uri.queryParametersAll['fields']!.join(','), expected);
+        String? fieldsOf(String path) => ctx.server.to(path).first.uri.queryParametersAll['fields']?.join(',');
+        expect((fieldsOf('/Items'), fieldsOf('/Persons')), expected);
       });
     }
   });

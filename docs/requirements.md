@@ -938,7 +938,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-5: the library first
 
-- There is one search. What the library has comes first and no later than without Seerr, and one last row, "Not in your library", has the rest.
+- There is one search. What the library has comes first and no later than without Seerr, and one last row, "Not in your library", has the rest: films, series and people, each with a page of their own.
 - That row leaves out what the rows above show, what is there or partly there, and what is blocked. What is there but kept from this person stays in it and says so (REQ-14). Titles are the same by kind and number, never by name.
 - From a library of films it has only films, from one of series only series, from others there is no such row.
 - When Seerr does not answer, one line says so, and OK tries again. When the server itself does not answer, that is what the page says, and nothing is called "not in your library".

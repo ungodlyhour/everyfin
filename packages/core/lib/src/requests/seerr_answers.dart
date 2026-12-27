@@ -94,9 +94,15 @@ List<OutsideCard> mapCredits(Object? json) {
   ];
 }
 
-/// Null for people and collections.
+/// Null for collections.
 OutsideCard? mapCard(Object? json) {
-  final kind = _kindOf(_text(json, 'mediaType'));
+  final type = _text(json, 'mediaType');
+  if (type == 'person') {
+    final person = mapCastMember(json);
+    return person == null ? null : (item: person, report: const Report());
+  }
+
+  final kind = _kindOf(type);
   final number = _number(json, 'id');
   if (kind == null || number == null) {
     return null;

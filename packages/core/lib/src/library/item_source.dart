@@ -184,6 +184,7 @@ class ItemSource {
         searchTerm: query.term,
         parentId: query.parentId,
         personTypes: _unlessEmpty(query.jobs.map((job) => job.value)),
+        fields: _unlessEmpty(_fields.where((field) => field == ItemFields.providerIds)),
         isFavorite: isFavorite,
         nameStartsWith: first,
         nameLessThan: before,
