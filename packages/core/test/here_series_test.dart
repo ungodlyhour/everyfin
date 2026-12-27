@@ -122,6 +122,7 @@ void main() {
 
       setUp(() {
         home.addSeries(episodes: 2);
+        home.add({'Id': 'season0', 'Type': 'Season', 'SeriesId': 'series', 'IndexNumber': 0});
         addSpecial(1);
       });
 
@@ -132,6 +133,15 @@ void main() {
         await watch('s1e1');
         await watch('s1e2');
         expect(await findNext(), 's1e1');
+      });
+
+      test('a series begins anew with none of them, however many there are', () async {
+        for (var number = 2; number <= followingLimit; number++) {
+          addSpecial(number);
+        }
+        await leaveWith(['s2e2'], seasons: ['season0']);
+        await watch('s2e2');
+        expect(await findNext(), 's2e2');
       });
 
       test('it is one where there is nothing else', () async {

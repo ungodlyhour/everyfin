@@ -322,6 +322,27 @@ void main() {
     }
   });
 
+  for (final (name, last, expected, pages) in [
+    ('past more specials than one page has', 3, 'e1', 2),
+    ('at the first special where there are many and nothing else', 0, 'special0', 2),
+  ]) {
+    test('a series without a first season starts $name', () async {
+      final everything = [
+        for (var i = 0; i < followingLimit; i++) {'Id': 'special$i', 'Type': 'Episode', 'ParentIndexNumber': 0},
+        {'Id': 'e1', 'Type': 'Episode', 'ParentIndexNumber': last},
+      ];
+      final (sut, server) = newSut({
+        'GET /Shows/s1/Episodes': (ApiRequest request) => switch (request.uri.queryParameters) {
+          {'season': '1'} => newPage(const []),
+          final query => newPage([...everything.skip(int.parse(query['startIndex'] ?? '0')).take(followingLimit)]),
+        },
+      });
+
+      expect((await sut.getFirstEpisode('s1'))?.id, expected);
+      expect(server.to('/Shows/s1/Episodes'), hasLength(1 + pages));
+    });
+  }
+
   test('a mark says at once how things stand with what was marked, and with nothing else', () async {
     final (sut, _) = newSut({
       'POST /UserFavoriteItems/m1': {'IsFavorite': true, 'Key': 'k1'},

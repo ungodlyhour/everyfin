@@ -144,20 +144,28 @@ class Library {
 
   /// Where a series starts, which is at a special only when it has nothing else.
   Future<BaseItemDto?> getFirstEpisode(String seriesId) async {
-    // Asked for everything, the server puts the specials first, however many there are.
     BaseItemDto? special;
     for (final season in const [1, null]) {
-      final page = await _client.show.getEpisodes(
-        seriesId: seriesId,
-        season: season,
-        isMissing: false,
-        limit: followingLimit,
-      );
-      if (page.items.where((episode) => !episode.isSpecial).firstOrNull case final BaseItemDto episode) {
-        return episode;
-      }
+      // Asked for everything, the server puts the specials first, however many there are.
+      for (var start = 0; ; start += followingLimit) {
+        final page = await _client.show.getEpisodes(
+          seriesId: seriesId,
+          season: season,
+          isMissing: false,
+          startIndex: start == 0 ? null : start,
+          limit: followingLimit,
+        );
+        if (page.items.where((episode) => !episode.isSpecial).firstOrNull case final BaseItemDto episode) {
+          return episode;
+        }
 
-      special = page.items.firstOrNull;
+        if (start == 0) {
+          special = page.items.firstOrNull;
+        }
+        if (page.items.length < followingLimit) {
+          break;
+        }
+      }
     }
     return special;
   }
