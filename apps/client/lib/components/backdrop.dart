@@ -20,6 +20,10 @@ const _size = Size(960, 540);
 /// Of the height of a narrow page.
 const _narrowShare = 0.5;
 
+/// Of the width of any other page, from where words start. The picture is still dark enough behind them there, also where
+/// that is white.
+const _wordsShare = 0.7;
+
 /// Wide enough behind the fade that a sharper picture would not show.
 const _pictureWidth = 1000.0;
 
@@ -31,6 +35,13 @@ class Backdrop extends StatelessWidget {
 
   /// Whether it is about no highlight that could move on, so that there is nothing to wait for.
   final bool isAtOnce;
+
+  /// How wide words over the picture can be. On a narrow page they go across all of it, below where it is bright.
+  static double wordsWidthOf(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final margins = Room.marginsOf(context);
+    return Room.of(context).isNarrow ? width - margins.horizontal : width * _wordsShare - margins.start;
+  }
 
   @override
   Widget build(BuildContext context) => Observe(

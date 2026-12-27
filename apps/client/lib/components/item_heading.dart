@@ -24,6 +24,9 @@ class ItemHeading extends StatelessWidget {
     : nameWidth = null,
       _isWhole = true;
 
+  /// Longer lines are hard to read.
+  static const widest = 660.0;
+
   /// What long names shrink to at most, before they are cut off.
   static const _smallestName = 0.65;
   static const _overviewLines = 2;
@@ -62,9 +65,9 @@ class ItemHeading extends StatelessWidget {
       children: [
         if ((isEpisode ? item.seriesName : null) ?? item.name ?? '' case final name)
           if (_isWhole)
-            WholeWords(name, style: TextStyles.display, maxLines: Room.of(context).isNarrow ? 3 : 2)
+            WholeWords(name, style: TextStyles.display, maxLines: Room.of(context).isWide ? 2 : 3)
           else
-            LayoutBuilder(builder: (context, room) => _name(context, name, max(room.maxWidth, nameWidth ?? 0))),
+            LayoutBuilder(builder: (context, room) => _name(context, name, nameWidth ?? room.maxWidth)),
         if (second != null && second.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(second, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),

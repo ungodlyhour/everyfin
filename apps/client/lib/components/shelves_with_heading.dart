@@ -20,10 +20,6 @@ const _headingSpace = 10.0;
 /// A title, what kind of thing it is and the facts.
 const _leastHeading = 112.0;
 
-/// Of the page, for a long name. The picture is still dark enough behind it there, also where that is white.
-const _nameShare = 0.7;
-const _widestHeading = 660.0;
-
 /// Where the rows begin. The first one always fits on the screen, with the names under its cards. On a low page they
 /// take the place of the heading.
 double _shelvesTop(BuildContext context) {
@@ -129,7 +125,7 @@ class _Highlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final margins = Room.marginsOf(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final width = Backdrop.wordsWidthOf(context);
     return Stack(
       children: [
         Positioned.fill(child: Backdrop(artwork: item?.backdrop ?? item?.wide)),
@@ -137,9 +133,9 @@ class _Highlight extends StatelessWidget {
           PositionedDirectional(
             start: margins.start,
             top: Room.of(context).headTop,
-            width: min(_widestHeading, width - margins.horizontal),
+            width: min(ItemHeading.widest, width),
             height: _shelvesTop(context) - Room.of(context).headTop - _headingSpace,
-            child: ItemHeading(item: item, nameWidth: width * _nameShare - margins.start),
+            child: ItemHeading(item: item, nameWidth: width),
           ),
       ],
     );

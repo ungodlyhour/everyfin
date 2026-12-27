@@ -87,6 +87,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('a long name is there whole on a tablet, where the picture is dark', (tester) async {
+      const name = 'Die unglaubliche Reise in einem verrückten Flugzeug';
+      final ctx = await open(
+        tester,
+        phone: _tablet,
+        answers: {
+          'GET /UserItems/Resume': newPage([
+            newFilm(1, extra: {'Name': name}),
+          ]),
+        },
+      );
+
+      final words = inHead(find.text(name));
+      expect(tester.renderObject<RenderParagraph>(words).didExceedMaxLines, isFalse);
+      expect(tester.getRect(words).right, lessThan(_tablet.width * 0.701));
+      await ctx.finish();
+    });
+
     testWidgets('is what was begun last, with how much is left, and its row begins with the second', (tester) async {
       final ctx = await open(
         tester,

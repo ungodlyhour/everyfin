@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/backdrop.dart';
 import '../components/button_row.dart';
 import '../components/item_heading.dart';
 import '../components/pressable.dart';
@@ -63,7 +65,7 @@ class HomeHead extends StatelessWidget {
     spacing: 16,
     children: [
       ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 660),
+        constraints: BoxConstraints(maxWidth: min(ItemHeading.widest, Backdrop.wordsWidthOf(context))),
         child: Pressable(
           onPress: () => openItem(context, item),
           onHold: () => unawaited(showItemMenu(context, item)),
