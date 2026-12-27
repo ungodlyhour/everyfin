@@ -1,0 +1,54 @@
+import 'dart:math';
+
+/// Something that the plugin can do, by the name that it has there.
+class PluginFeature {
+  const PluginFeature(this.name, {this.versions = const {1}});
+
+  static const subtitles = PluginFeature('subtitles');
+  static const downloads = PluginFeature('downloads');
+  static const requests = PluginFeature('requests');
+  static const limits = PluginFeature('limits');
+
+  final String name;
+
+  /// Those that this app can talk to.
+  final Set<int> versions;
+}
+
+/// A feature that is there for somebody: in the newest version that both sides know, and with all that it says.
+typedef FeatureOffer = ({int version, Map<String, Object?> values});
+
+/// What the plugin can do for whoever has asked it, as docs/plugin.md describes it.
+class PluginAnswer {
+  const PluginAnswer._(this.json, {required this.version, required Map<String, Object?> features})
+    : _features = features;
+
+  /// Null for anything that the plugin would not say.
+  static PluginAnswer? read(Object? json) => switch (json) {
+    final Map<String, Object?> json &&
+        {'plugin': final String version, 'features': final Map<String, Object?> features} =>
+      PluginAnswer._(json, version: version, features: features),
+    _ => null,
+  };
+
+  final Map<String, Object?> json;
+  final String version;
+  final Map<String, Object?> _features;
+
+  /// Null for a feature that the plugin does not have.
+  bool? isOn(PluginFeature feature) => switch (_features[feature.name]) {
+    {'on': final bool isOn} => isOn,
+    _ => null,
+  };
+
+  /// Null for a feature that is not there for this person, or only in versions that this app does not know.
+  FeatureOffer? offer(PluginFeature feature) {
+    if (_features[feature.name]
+        case final Map<String, Object?> values && {'on': true, 'v': final List<Object?> versions}) {
+      final known = versions.whereType<int>().where(feature.versions.contains);
+      return known.isEmpty ? null : (version: known.reduce(max), values: values);
+    }
+
+    return null;
+  }
+}

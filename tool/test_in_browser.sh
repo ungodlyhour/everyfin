@@ -15,7 +15,7 @@ cd "$root/packages/$package"
 # All of them in one, or the compiler would have to begin two hundred times. Both compilers may be at it side by side.
 place=.dart_tool/in_browser/$compiler
 rm -rf "$place"
-mkdir -p "$place/outside/tool"
+mkdir -p "$place/outside/tool" "$place/outside/plugin"
 tests=$(grep -L "^@TestOn('vm')" test/*_test.dart | xargs -n1 basename -s .dart)
 {
   echo "import 'package:test/test.dart';"
@@ -27,6 +27,7 @@ tests=$(grep -L "^@TestOn('vm')" test/*_test.dart | xargs -n1 basename -s .dart)
 } >"$place/all_test.dart"
 # Files that others read as well. The page of a test sees only what lies in the package.
 cp -r "$root/conformance" "$place/outside/"
+cp -r "$root/plugin/examples" "$place/outside/plugin/"
 cp "$root"/tool/*.json "$place/outside/tool/"
 mkdir -p "$root/.toolchain"
 work=$(mktemp -d -p "${TMPDIR:-$root/.toolchain}")

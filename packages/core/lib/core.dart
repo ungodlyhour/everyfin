@@ -176,6 +176,8 @@ export 'src/playback/track_memory.dart';
 export 'src/playback/video_extras.dart';
 export 'src/playback/untouched.dart';
 export 'src/playback/viewing_settings.dart';
+export 'src/plugin/plugin_answer.dart';
+export 'src/plugin/server_plugin.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';
 export 'src/remote/cast_address.dart';
