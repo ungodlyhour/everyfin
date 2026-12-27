@@ -251,9 +251,8 @@ bool _canRequest(BuildContext context, OutsideFacts facts) {
 String? _findObstacle(BuildContext context, OutsideTitle title, {bool is4k = false}) => switch (title.normal) {
   _ when !SessionScope.of(context).requests.canAsk(title.item, is4k: is4k) => t('error_not_allowed'),
   Report(standing: Standing.blocked) => t('request_blocked'),
-  Report(standing: Standing.there || Standing.partlyThere, serverId: _?) when title.inLibrary == null => t(
-    'request_hidden_library',
-  ),
+  Report(isThere: true, serverId: _?) when title.inLibrary == null && title.openSeasons(is4k: is4k).isEmpty =>
+    describeAbsence(title),
   _ when !title.canBeFetched => t('request_no_number'),
   _ => null,
 };
@@ -427,20 +426,18 @@ bool playOutside(BuildContext context, BaseItemDto item) {
     return false;
   }
 
-  unawaited(
-    _find(
-      context,
-      item,
-      (ours) => ours == null
-          ? ServicesScope.of(context).toasts.show(Toast(t('nothing_to_play')))
-          : playWithKey(context, ours),
-    ),
-  );
+  unawaited(_find(context, item, (ours) => ours == null ? _tellWhyNot(context, item) : playWithKey(context, ours)));
   return true;
 }
 
 bool _isThere(BuildContext context, BaseItemDto item) =>
     SessionScope.of(context).requests.reportOf(item).standing == Standing.there;
+
+/// Of something that is there, but that this person has nothing of to play.
+void _tellWhyNot(BuildContext context, BaseItemDto item) {
+  final isKept = SessionScope.of(context).requests.isKept(item) ?? false;
+  ServicesScope.of(context).toasts.show(Toast(t(isKept ? 'request_not_shared' : 'nothing_to_play')));
+}
 
 /// Looks for our own item. [onAnswer] gets null when this person cannot see it.
 Future<void> _find(BuildContext context, BaseItemDto item, void Function(BaseItemDto? ours) onAnswer) async {

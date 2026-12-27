@@ -65,16 +65,16 @@ String describeStanding(
   final own = waiting.where((request) => request.askerId == me.id).firstOrNull;
   final release = title.item.premiereDay;
   final usedUp = canAsk && !allowance.allows(1) ? _describeUsedUp(allowance, isSeries: isSeries, today: today) : null;
+  String waitFor(TitleRequest own) =>
+      t('request_seasons_wait', {'seasons': describeSeasons(own.seasons), 'when': when(own.askedAt)});
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
-    Standing.there || Standing.partlyThere => t(report.serverId == null ? 'request_arrived' : 'request_hidden_library'),
+    Standing.there ||
+    Standing.partlyThere => [describeAbsence(title), if (own != null && isSeries) waitFor(own)].join(' '),
     Standing.blocked => _join([t('request_blocked')]),
     Standing.loading => _describeDownload(report.download),
-    Standing.waiting when own != null && isSeries => t('request_seasons_wait', {
-      'seasons': describeSeasons(own.seasons),
-      'when': when(own.askedAt),
-    }),
+    Standing.waiting when own != null && isSeries => waitFor(own),
     Standing.waiting when own != null => t('request_own_waits', {'when': when(own.askedAt)}),
     Standing.waiting when me.canDecide && waiting.isNotEmpty => _join([describeAsker(waiting.first, today: today)]),
     Standing.waiting => t('request_other_waits'),
@@ -92,13 +92,22 @@ String describeStanding(
     Standing.free when isSeries && !title.canBeFetched => t('request_no_number'),
     Standing.free when usedUp != null => usedUp,
     Standing.free => _join([
-      t('not_in_library'),
+      // Only the version in 4K can be there by now.
+      t(title.isKept ? 'request_not_shared_4k' : 'not_in_library'),
       if (canAsk) ?describeAllowance(allowance, isSeries: isSeries),
       if (comesOut != null) t('comes_out_on', comesOut),
       if (_askedFor.contains(title.in4k.standing)) t('request_4k_requested'),
     ]),
   };
 }
+
+/// Why this person does not find a title that is there by the word of the service.
+String describeAbsence(OutsideTitle title) => switch ((title.normal.serverId, canBeKept: title.canBeKept)) {
+  (null, canBeKept: false) => t('request_arrived'),
+  (null, canBeKept: true) => t('request_arrived_maybe'),
+  (_, canBeKept: false) => t('request_no_longer_there'),
+  (_, canBeKept: true) => t('request_not_shared'),
+};
 
 /// Short texts, one after another.
 String _join(List<String> texts) => [for (final text in texts) text.endsWith('.') ? text : '$text.'].join(' ');
@@ -200,7 +209,8 @@ String? describeProgress(Standing standing) => switch (standing) {
 };
 
 /// The same for a season that cannot be asked for.
-String describeSeason(Standing standing) => switch (standing) {
+String describeSeason(Standing standing, {bool isKept = false}) => switch (standing) {
+  _ when isKept => t('not_shared'),
   Standing.there => t('in_library'),
   Standing.failed => t('not_passed_on'),
   _ => describeProgress(standing) ?? '',
@@ -208,18 +218,34 @@ String describeSeason(Standing standing) => switch (standing) {
 
 /// Below a card: how it stands with it, and the year.
 Caption captionOutside(Requests requests, BaseItemDto item) =>
-    _caption(nameOutside(item), [?describeProgress(requests.reportOf(item).standing), ?item.years]);
+    _caption(nameOutside(item), _describeCard(requests, item));
+
+/// Of what is there it claims nothing before it is known whether this person sees it.
+List<String> _describeCard(Requests requests, BaseItemDto item) {
+  final Report(:standing, :serverId) = requests.reportOf(item);
+  return switch (requests.isKept(item)) {
+    // A card has no room for more.
+    true => [t('not_shared')],
+    false => [?describeProgress(standing), ?item.years],
+    null => [if (serverId == null) t('arrived'), ?item.years],
+  };
+}
 
 /// The same for what someone asked for, which can have an end.
-Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) => _caption(_nameAsked(requests, item), [
-  ?switch (entry.standing) {
-    Standing.there => t('arrived'),
-    Standing.declined => t('declined'),
-    Standing.failed => t('not_passed_on'),
-    final standing => describeProgress(standing),
-  },
-  if (entry.request.is4k) t('in_4k') else ?item.years,
-]);
+Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) => _caption(
+  _nameAsked(requests, item),
+  entry.standing == Standing.there && (requests.isKept(item) ?? false)
+      ? [t('not_shared')]
+      : [
+          ?switch (entry.standing) {
+            Standing.there => t('arrived'),
+            Standing.declined => t('declined'),
+            Standing.failed => t('not_passed_on'),
+            final standing => describeProgress(standing),
+          },
+          if (entry.request.is4k) t('in_4k') else ?item.years,
+        ],
+);
 
 /// Who would like it, for whoever decides.
 Caption captionWaiting(Requests requests, BaseItemDto item, RequestEntry entry) {

@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../accounts/profile.dart';
 import '../constants.dart';
 import '../language/language.dart';
 import '../library/item_source.dart';
 import '../library/paged_list.dart';
 import '../library/shelf.dart';
 import '../observable.dart';
+import '../portions.dart';
 import '../ports.dart';
 import 'outside_item.dart';
 import 'seerr_client.dart';
@@ -20,7 +22,6 @@ enum RequestFilter { waiting, all, own }
 
 const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
 
-const _there = {Standing.there, Standing.partlyThere};
 const _requested = {Standing.waiting, Standing.approved, Standing.loading};
 
 /// What someone can ask for, and how it stands with it.
@@ -28,16 +29,19 @@ class Requests {
   Requests({
     required SeerrConnection connection,
     required JellyfinClient client,
+    required Profile profile,
     required this.language,
     required DateTime Function() now,
     required Logger logger,
   }) : _connection = connection,
        _client = client,
+       _profile = profile,
        _now = now,
        _logger = logger;
 
   final SeerrConnection _connection;
   final JellyfinClient _client;
+  final Profile _profile;
 
   /// Of the texts about titles. Its country decides which age ratings they have.
   final LanguageTag Function() language;
@@ -59,6 +63,9 @@ class Requests {
 
   final _reports = <String, Report>{};
 
+  /// Whether our server keeps a title from this person, of those that are there.
+  final _kept = <String, bool>{};
+
   /// Goes up with every change someone makes here, so that an answer from before it can be told.
   int _turn = 0;
   final _changed = <String, int>{};
@@ -74,6 +81,11 @@ class Requests {
 
   /// As far as anything has said so.
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
+
+  /// Whether [item] is on our server, but not for this person. Null as long as nobody knows.
+  bool? isKept(BaseItemDto item) => _canBeKept && reportOf(item).isThere ? _kept[item.id] : false;
+
+  bool get _canBeKept => _profile.policy?.hidesAnything ?? false;
 
   bool canAsk(BaseItemDto item, {bool is4k = false}) => switch (item.outside) {
     (:final kind, number: _) => _canAsk(kind, is4k: is4k),
@@ -105,7 +117,8 @@ class Requests {
         : null;
   }
 
-  /// Nothing is called missing that our own server could not look up.
+  /// Nothing is called missing that our own server could not look up. What it has but keeps from this person is in here
+  /// too, because it is in none of the rows above.
   Future<PagedList<BaseItemDto>> _openSearch(
     String term, {
     required List<Shelf> rows,
@@ -120,32 +133,42 @@ class Requests {
       for (final row in rows)
         for (final item in row.items.value ?? const <BaseItemDto>[]) (kind: _kinds[item.type], number: item.tmdbNumber),
     };
+    bool isElsewhere(OutsideCard card) => kinds.contains(card.item.outside!.kind) && !ours.contains(card.item.outside);
     return _newList(
       SeerrList.search(term),
-      isWanted: (card) =>
-          _isMissing(card) && kinds.contains(card.item.outside!.kind) && !ours.contains(card.item.outside),
+      onCards: (cards) => _findKept(cards.where(isElsewhere)),
+      isWanted: (card) => isElsewhere(card) && (_isMissing(card) || isKept(card.item) != false),
     );
   }
 
-  static bool _isMissing(OutsideCard card) =>
-      card.report.standing != Standing.blocked && !_there.contains(card.report.standing);
+  static bool _isMissing(OutsideCard card) => card.report.standing != Standing.blocked && !card.report.isThere;
 
   /// Without repeats, and without what the owner wants left out.
   PagedList<BaseItemDto> newList(SeerrList list) => _newList(
     list,
+    onCards: _followKept,
     isWanted: (card) {
       final (standing, facts) = (card.report.standing, _connection.facts);
       return !(standing == Standing.blocked ||
-          ((facts?.hidesThere ?? false) && _there.contains(standing)) ||
+          ((facts?.hidesThere ?? false) && card.report.isThere) ||
           ((facts?.hidesRequested ?? false) && _requested.contains(standing)));
     },
   );
 
-  PagedList<BaseItemDto> _newList(SeerrList list, {required bool Function(OutsideCard card) isWanted}) => PagedList(
+  /// Waits for [onCards] before it asks what is wanted.
+  PagedList<BaseItemDto> _newList(
+    SeerrList list, {
+    required FutureOr<void> Function(List<OutsideCard> cards) onCards,
+    required bool Function(OutsideCard card) isWanted,
+  }) => PagedList(
     pageSize: shelfLimit,
     load: _Gathering(
       isWanted: isWanted,
-      load: (page) => _getCards(list, page: page),
+      load: (page) async {
+        final answer = await _getCards(list, page: page);
+        await onCards(answer.cards);
+        return answer;
+      },
     ).load,
   );
 
@@ -154,6 +177,57 @@ class Requests {
     final answer = await _connection.run((service) => service.getCards(list, page: page, language: language()));
     _learn(answer.cards, asked: asked);
     return answer;
+  }
+
+  /// Finds out which of [cards] our server keeps from this person. For someone who sees everything nobody is asked.
+  Future<void> _findKept(Iterable<OutsideCard> cards) async {
+    final ids = {
+      if (_canBeKept)
+        for (final (:item, :report) in cards)
+          if (report.isThere) item.id!: ?report.serverId,
+    };
+    if (ids.isEmpty) {
+      return;
+    }
+
+    final seen = await _findSeen([...ids.values]);
+    _noteKept({for (final MapEntry(:key, :value) in ids.entries) key: !seen.contains(value)});
+  }
+
+  /// The same for what is on the screen meanwhile.
+  void _followKept(Iterable<OutsideCard> cards) => unawaited(
+    _findKept(cards).onError<Exception>((error, _) => _logger.debug('Nobody knows what is kept from them: $error')),
+  );
+
+  Future<Set<String>> _findSeen(List<String> ids) async {
+    final source = ItemSource(_client, fields: const [ItemFields.parentId]);
+    final listed = await source.getInOrder(ids);
+    if (_profile.policy?.libraryLimit == null) {
+      return {for (final item in listed) item.id!};
+    }
+
+    // What is in one folder is in one library, so the first of each speaks for all.
+    final folders = <String, List<String>>{};
+    for (final item in listed) {
+      (folders[item.parentId ?? item.id!] ??= []).add(item.id!);
+    }
+    final seen = <String>{};
+    for (final some in portionsOf([...folders.values], titlesAtOnce)) {
+      final hidden = await Future.wait(some.map((ids) => source.isHidden(ids.first)));
+      seen.addAll([
+        for (final (index, ids) in some.indexed)
+          if (!hidden[index]) ...ids,
+      ]);
+    }
+    return seen;
+  }
+
+  void _noteKept(Map<String, bool> kept) {
+    final hasChanged = kept.entries.any((entry) => _kept[entry.key] != entry.value);
+    _kept.addAll(kept);
+    if (hasChanged) {
+      revision.value++;
+    }
   }
 
   /// A row of titles loads when someone gets there. One of names to choose from, such as genres, loads at once and is
@@ -201,7 +275,7 @@ class Requests {
   Future<OutsideTitle> getTitle(BaseItemDto item) async {
     final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
     final title = await _getTitle(item.outside!);
-    return title.foundAs(await findInLibrary(title.item, asked: asked));
+    return title.foundAs(await findInLibrary(title.item, asked: asked), canBeKept: _canBeKept);
   }
 
   Future<OutsideTitle> _getTitle(OutsideRef title) {
@@ -230,6 +304,15 @@ class Requests {
   /// Our own item for a title or person from outside, if this person can see it. Names that were [asked] for already are
   /// not asked for again.
   Future<BaseItemDto?> findInLibrary(BaseItemDto item, {Map<String, Future<BaseItemDto?>> asked = const {}}) async {
+    final ours = await _findOurs(item, asked: asked);
+    final Report(:isThere, :serverId) = reportOf(item);
+    if (_canBeKept && isThere && (ours != null || serverId != null)) {
+      _noteKept({item.id!: ours == null});
+    }
+    return ours;
+  }
+
+  Future<BaseItemDto?> _findOurs(BaseItemDto item, {required Map<String, Future<BaseItemDto?>> asked}) async {
     // Our server may have it under the name from where it was made.
     for (final name in {?item.name, ?item.originalTitle}) {
       if (await (asked[name] ?? _findByName(name, item)) case final ours?) {
@@ -237,9 +320,22 @@ class Requests {
       }
     }
 
-    // It can lack the number there. Our server leaves out what this person cannot see.
+    // It can lack the number there.
     final id = reportOf(item).serverId;
-    return id == null ? null : (await ItemSource(_client).getInOrder([id])).firstOrNull;
+    return id == null ? null : await _getOurs(id);
+  }
+
+  /// By itself, because a list has it also when this person does not see its library.
+  Future<BaseItemDto?> _getOurs(String id) async {
+    try {
+      return await _client.library.getItem(itemId: id);
+    } on RequestRejected catch (error) {
+      if (error.statusCode != 404) {
+        rethrow;
+      }
+
+      return null;
+    }
   }
 
   Future<BaseItemDto?> _findByName(String name, BaseItemDto item) async {
@@ -519,7 +615,9 @@ class Requests {
           limit: limit,
         ),
       );
-      _learn(_summarizeTitles(entries), asked: asked);
+      final titles = _summarizeTitles(entries);
+      _learn(titles, asked: asked);
+      _followKept(titles);
       return (items: entries, total: total);
     },
   );

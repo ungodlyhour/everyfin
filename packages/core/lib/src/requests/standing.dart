@@ -54,6 +54,9 @@ class Report {
   final Standing standing;
   final Download? download;
 
+  /// Whether at least some of it is.
+  bool get isThere => standing == Standing.there || standing == Standing.partlyThere;
+
   /// Newest first, of everybody.
   final List<TitleRequest> requests;
 
@@ -127,6 +130,7 @@ class OutsideTitle {
     this.collection,
     this.canBeFetched = true,
     this.inLibrary,
+    this.canBeKept = false,
   });
 
   /// Filled the way the server fills its own, with cast, genres and trailers.
@@ -146,19 +150,34 @@ class OutsideTitle {
   /// Our own item, when this person can see it. Its page opens instead.
   final BaseItemDto? inLibrary;
 
+  /// Whether our server may have titles that this person does not see.
+  final bool canBeKept;
+
+  /// Whether it is on our server, but not for this person.
+  bool get isKept {
+    final Report(:isThere, :serverId) = summarize(normal, in4k);
+    return canBeKept && inLibrary == null && isThere && serverId != null;
+  }
+
+  /// The same for one of its seasons.
+  bool isSeasonKept(int? number, {required bool is4k}) =>
+      isKept && report(is4k: is4k).seasons[number] == Standing.there;
+
   Report report({required bool is4k}) => is4k ? in4k : normal;
 
   /// With our own item for it, and the numbers of the seasons we have. The service can be behind on those, but it knows
   /// best when only some episodes are there.
-  OutsideTitle foundAs(BaseItemDto? ours, {Iterable<int> ownSeasons = const []}) => OutsideTitle(
-    item: item,
-    normal: normal._having(ownSeasons),
-    in4k: in4k,
-    seasons: seasons,
-    collection: collection,
-    canBeFetched: canBeFetched,
-    inLibrary: ours,
-  );
+  OutsideTitle foundAs(BaseItemDto? ours, {Iterable<int> ownSeasons = const [], bool canBeKept = false}) =>
+      OutsideTitle(
+        item: item,
+        normal: normal._having(ownSeasons),
+        in4k: in4k,
+        seasons: seasons,
+        collection: collection,
+        canBeFetched: canBeFetched,
+        inLibrary: ours,
+        canBeKept: canBeKept,
+      );
 
   /// The seasons that can be asked for.
   List<int> openSeasons({required bool is4k}) => [

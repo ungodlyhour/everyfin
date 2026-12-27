@@ -255,7 +255,10 @@ class _OutsideScreenState extends State<OutsideScreen> {
       for (final season in facts.title.seasons)
         RowAction(
           label: season.name ?? '',
-          icon: signOf(facts.title.normal.seasons[season.indexNumber] ?? Standing.free)?.icon,
+          icon: signOf(
+            facts.title.normal.seasons[season.indexNumber] ?? Standing.free,
+            isKept: facts.title.isSeasonKept(season.indexNumber, is4k: false),
+          )?.icon,
           onSelect: () => unawaited(requestTitle(context, facts, ticked: [season.indexNumber!])),
         ),
     ],

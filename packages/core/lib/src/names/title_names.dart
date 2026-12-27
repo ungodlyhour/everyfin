@@ -96,10 +96,7 @@ class TitleNames {
   NameIndex? get index => _limit != null && _limit == _index?.header.limit ? _index : null;
 
   /// Whether something may be kept from this person. Then nothing shows a name that the server has not named again.
-  bool get isGuarded => switch (_profile.policy) {
-    final UserPolicy policy => policy.hidesTitles || policy.libraryLimit != null,
-    null => true,
-  };
+  bool get isGuarded => _profile.policy?.hidesAnything ?? true;
 
   /// For as long as this person is here. Whatever is not on the way yet waits while the app [isBusy] with a video, or
   /// nobody sees it.

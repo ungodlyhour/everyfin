@@ -15,6 +15,9 @@ extension PolicyFacts on UserPolicy {
   /// Whether some titles are kept from this person, for whatever reason. Whole libraries are in [libraryLimit].
   bool get hidesTitles => hasAgeLimit || blockedTags.isNotEmpty || allowedTags.isNotEmpty;
 
+  /// Whether the server may have something that this person does not see.
+  bool get hidesAnything => hidesTitles || libraryLimit != null;
+
   /// Which libraries this person sees, to be compared. Null for someone who sees all of them.
   String? get libraryLimit => enableAllFolders ?? true ? null : jsonEncode([...enabledFolders]..sort());
 }

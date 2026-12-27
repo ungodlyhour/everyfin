@@ -11,14 +11,23 @@ import 'seerr_server.dart';
 const _count = 'GET /api/v1/request/count';
 const _ask = 'POST /api/v1/request';
 
+/// Someone who does not see what others asked for.
+const withTags = {
+  'BlockedTags': ['ann'],
+};
+const withoutLibrary = {
+  'EnableAllFolders': false,
+  'EnabledFolders': ['shows'],
+};
+
 Matcher refuses(Refusal reason) => throwsA(isA<SeerrRefused>().having((error) => error.reason, 'reason', reason));
 
 /// As it is on a card.
-Map<String, Object?> newCard(int number, {String type = 'movie', int? status, String? name}) => {
+Map<String, Object?> newCard(int number, {String type = 'movie', int? status, String? name, String? serverId}) => {
   'id': number,
   'mediaType': type,
   type == 'movie' ? 'title' : 'name': name ?? 'Title $number',
-  if (status != null) 'mediaInfo': {'mediaType': type, 'tmdbId': number, 'status': status},
+  if (status != null) 'mediaInfo': {'mediaType': type, 'tmdbId': number, 'status': status, 'jellyfinMediaId': serverId},
 };
 
 Map<String, Object?> newPage(Iterable<Map<String, Object?>> cards, {int pages = 1}) => {
@@ -81,11 +90,13 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   Map<String, Object?> answers, {
   int permissions = 32,
   bool isConnected = true,
+  Map<String, Object?> policy = const {},
 }) {
   final beside = Uri.parse('http://home:5055');
   final server = SeerrServer({
     _count: {'pending': 2},
     'GET /Items': const {'Items': <Object?>[]},
+    'GET /Users/Me': {'Id': theirId, 'Name': 'asker', 'Policy': policy},
     ...answers,
   });
   server.me = {...server.me, 'permissions': permissions};
@@ -97,19 +108,21 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   }
   final client = server.client(address: 'http://home:8096');
   final logger = MemoryLogger();
+  final profile = Profile(client: client, logger: logger);
   final connection = SeerrConnection(
     transport: server,
     store: RequestsStore(kept),
     account: newAccount(),
     client: client,
     own: OwnAccount(client: client, userId: theirId),
-    profile: Profile(client: client, logger: logger),
+    profile: profile,
     isKnown: () => true,
     logger: logger,
   )..start();
   final sut = Requests(
     connection: connection,
     client: client,
+    profile: profile,
     language: () => const LanguageTag(language: 'en', country: 'GB'),
     now: () => DateTime.utc(2026, 12, 22),
     logger: logger,
@@ -262,6 +275,82 @@ void main() {
       expect((row.isLazy, row.hasMore), (true, false));
     });
 
+    group('for someone who does not see everything', () {
+      final there = newPage([
+        newCard(1),
+        newCard(2, status: 5, serverId: 'seen'),
+        newCard(3, status: 5, serverId: 'kept'),
+        newCard(4, status: 4, serverId: 'also', type: 'tv'),
+        newCard(5, status: 5, serverId: 'above'),
+        newCard(7, status: 5),
+      ]);
+      Object? list(ApiRequest request) => {
+        'Items': [
+          for (final id in request.uri.queryParametersAll['ids']!)
+            if (id == 'seen') {'Id': id},
+        ],
+      };
+
+      test('has what the server keeps from them, and what may be on its way there', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          search: there,
+          'GET /Items': list,
+        }, policy: withTags);
+        final row = sut.newSearchShelf('x', above: [films, series])!;
+
+        await row.load();
+
+        expect(row.items.value!.map((item) => item.id), ['tmdb-film-1', 'tmdb-film-3', 'tmdb-series-4', 'tmdb-film-7']);
+        expect(row.items.value!.map(sut.isKept), [false, true, true, null]);
+        expect(server.to('/Items').single.uri.queryParametersAll['ids'], ['seen', 'kept', 'also']);
+      });
+
+      test('asks for one title of each folder when they do not see every library', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          search: there,
+          'GET /Items': {
+            'Items': [
+              {'Id': 'seen', 'ParentId': 'shows'},
+              for (final id in ['kept', 'also']) {'Id': id, 'ParentId': 'films'},
+            ],
+          },
+          'GET /UserItems/seen/UserData': const <String, Object?>{},
+          'GET /UserItems/kept/UserData': const RequestRejected(404, '/'),
+        }, policy: withoutLibrary);
+        final row = sut.newSearchShelf('x', above: [films])!;
+
+        await row.load();
+
+        expect(row.items.value!.map((item) => item.id), ['tmdb-film-1', 'tmdb-film-3', 'tmdb-series-4', 'tmdb-film-7']);
+        expect(server.requests.where((request) => request.uri.path.endsWith('/UserData')), hasLength(2));
+      });
+
+      test('fails when our own server cannot say', () async {
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          search: there,
+          'GET /Items': const ServerUnreachable('silent'),
+        }, policy: withTags);
+        final row = sut.newSearchShelf('x', above: [films])!;
+
+        await row.load();
+
+        expect(row.items.value, isNull);
+        expect(row.failure.value, isA<ServerUnreachable>());
+      });
+    });
+
+    test('asks our own server nothing more for someone who sees everything', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        search: newPage([newCard(1), newCard(3, status: 5, serverId: 'gone')]),
+      });
+      final row = sut.newSearchShelf('x', above: [films])!;
+
+      await row.load();
+
+      expect(row.items.value!.map((item) => item.id), ['tmdb-film-1']);
+      expect(server.to('/Items'), isEmpty);
+    });
+
     test('goes on behind it', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         search: Sequence([
@@ -335,6 +424,80 @@ void main() {
       expect(sut.reportOf(newOutside(2)).standing, Standing.waiting);
       expect(sut.reportOf(newOutside(2, kind: OutsideKind.series)).standing, Standing.free);
       expect(sut.revision.value, 1);
+    });
+
+    group('with what the server has', () {
+      final cards = newPage([
+        newCard(1),
+        newCard(2, status: 5, serverId: 'seen'),
+        newCard(3, status: 4, serverId: 'kept'),
+      ]);
+      final (first, second, third) = (newOutside(1), newOutside(2), newOutside(3));
+
+      test('follows for someone with tags, and holds up nothing', () async {
+        final held = Completer<Object?>();
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          trending: cards,
+          'GET /Items': held,
+        }, policy: withTags);
+
+        expect(await sut.newList(SeerrList.trending).take(20), hasLength(3));
+        expect([first, second, third].map(sut.isKept), [false, null, null]);
+        final before = sut.revision.value;
+
+        held.complete({
+          'Items': [
+            {'Id': 'seen'},
+          ],
+        });
+        await pumpEventQueue();
+
+        expect([first, second, third].map(sut.isKept), [false, false, true]);
+        expect(sut.revision.value, before + 1);
+        expect(server.to('/Items').single.uri.queryParametersAll['ids'], ['seen', 'kept']);
+      });
+
+      test('follows for what they asked for as well', () async {
+        final request = newRequest(1, status: 5, number: 3);
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/user/2/requests': {
+            'results': [
+              {
+                ...request,
+                'media': {'tmdbId': 3, 'status': 5, 'jellyfinMediaId': 'kept'},
+              },
+            ],
+          },
+        }, policy: withTags);
+
+        await sut.newRequestList(RequestFilter.own).take(20);
+        await pumpEventQueue();
+
+        expect(sut.isKept(third), isTrue);
+      });
+
+      test('is asked by nobody who sees everything', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({trending: cards});
+
+        await sut.newList(SeerrList.trending).take(20);
+        await pumpEventQueue();
+
+        expect([first, second, third].map(sut.isKept), [false, false, false]);
+        expect(server.to('/Items'), isEmpty);
+      });
+
+      test('stays open when our own server cannot say', () async {
+        final (server: _, :sut, connection: _, :logger) = newContext({
+          trending: cards,
+          'GET /Items': const ServerUnreachable('silent'),
+        }, policy: withTags);
+
+        await sut.newList(SeerrList.trending).take(20);
+        await pumpEventQueue();
+
+        expect(sut.isKept(third), isNull);
+        expect(logger.errors, isEmpty);
+      });
     });
 
     test('is not told again when nothing changed', () async {
@@ -416,27 +579,74 @@ void main() {
       expect(server.to('/Items'), hasLength(1));
     });
 
-    for (final (who, found) in [('can see', 'ours'), ('cannot see', null)]) {
-      test('without a number here is known by the id the service has, for someone who $who it', () async {
-        final (:server, :sut, connection: _, logger: _) = newContext({
-          'GET /api/v1/movie/2': {
-            ...newTitle(2),
-            'mediaInfo': {'status': 5, 'jellyfinMediaId': 'ours'},
-          },
+    const there = {
+      'mediaInfo': {'status': 5, 'jellyfinMediaId': 'ours'},
+    };
+
+    test('without a number here is known by the id the service has', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': {...newTitle(2), ...there},
+        'GET /Items/ours': {...newOurs('ours', 2), 'ProviderIds': const <String, Object?>{}},
+      }, policy: withTags);
+
+      final title = await sut.getTitle(newOutside(2));
+
+      expect((title.inLibrary?.id, title.normal.serverId), ('ours', 'ours'));
+      expect((title.isKept, sut.isKept(newOutside(2))), (false, false));
+    });
+
+    for (final (who, policy, isKept) in [
+      ('with tags', withTags, true),
+      ('without the library it is in', withoutLibrary, true),
+      ('who sees everything', const <String, Object?>{}, false),
+    ]) {
+      test('that the server refuses someone $who is ${isKept ? 'kept from them' : 'gone'}', () async {
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/movie/2': {...newTitle(2), ...there},
+          'GET /Items/ours': const RequestRejected(404, '/Items/ours'),
+          // In a list the server has it all the same.
           'GET /Items': (ApiRequest request) => {
-            'Items': [
-              if (request.uri.queryParameters['ids'] == found)
-                {...newOurs('ours', 2), 'ProviderIds': const <String, Object?>{}},
-            ],
+            'Items': [if (request.uri.queryParameters.containsKey('ids')) newOurs('ours', 2)],
           },
-        });
+        }, policy: policy);
 
         final title = await sut.getTitle(newOutside(2));
 
-        expect((title.inLibrary?.id, title.normal.serverId), (found, 'ours'));
-        expect(server.to('/Items').last.uri.queryParameters['ids'], 'ours');
+        expect((title.inLibrary, title.isKept, sut.isKept(newOutside(2))), (null, isKept, isKept));
       });
     }
+
+    test('that is there in 4K alone can be kept as well', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': {
+          ...newTitle(2),
+          'mediaInfo': {'status': 1, 'status4k': 5, 'jellyfinMediaId4k': 'ours'},
+        },
+        'GET /Items/ours': const RequestRejected(404, '/Items/ours'),
+      }, policy: withTags);
+
+      expect((await sut.getTitle(newOutside(2))).isKept, isTrue);
+    });
+
+    test('that came a moment ago may be kept, and nobody knows', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': newTitle(2, status: 5),
+      }, policy: withTags);
+
+      final title = await sut.getTitle(newOutside(2));
+
+      expect((title.isKept, title.canBeKept, sut.isKept(newOutside(2))), (false, true, null));
+    });
+
+    test('is not called kept when our own server fails', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': {...newTitle(2), ...there},
+        'GET /Items/ours': const RequestRejected(500, '/Items/ours'),
+      }, policy: withTags);
+
+      await expectLater(sut.getTitle(newOutside(2)), throwsA(isA<RequestRejected>()));
+      expect(sut.isKept(newOutside(2)), isNull);
+    });
 
     test('that nobody has is not in the library', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({'GET /api/v1/movie/2': newTitle(2)});

@@ -300,7 +300,10 @@ class _ShelfViewState extends State<_ShelfView> {
     builder: (context, items) => Observe(
       widget.shelf.failure,
       builder: (context, failure) => switch (widget.shelf) {
-        Shelf(whole: _?) => Observe(_requests.revision, builder: (_, _) => _row(items, failure)),
+        Shelf(whole: _?) || Shelf(kind: ShelfKind.waitingRequests || ShelfKind.ownRequests) => Observe(
+          _requests.revision,
+          builder: (_, _) => _row(items, failure),
+        ),
         // The cards show how far it is.
         Shelf(isOnAir: true) => EveryMinute(builder: (_, _) => _row(items, failure)),
         _ => _row(items, failure),

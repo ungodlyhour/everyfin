@@ -920,7 +920,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-4: people with an age limit do not get it
 
 - Seerr knows nothing of the limits of Jellyfin. Whoever has a highest rating, or for whom titles without a rating are blocked, gets no page, no row and no button. The settings say why, and no other place does.
-- Blocked and allowed tags are no age limit. Many servers use them to keep apart what each person asked for, so whoever has them can request like everyone else.
+- Blocked and allowed tags are no age limit. Many servers use them to keep apart what each person asked for, so whoever has them can request like everyone else. What the server has but keeps from them is in REQ-14.
 - Until the limits of a person are known, nothing from outside the library is shown.
 - A limit that is set later counts at once: the page goes, and what is open from outside the library closes.
 
@@ -929,7 +929,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-5: the library first
 
 - There is one search. What the library has comes first and no later than without Seerr, and one last row, "Not in your library", has the rest.
-- That row leaves out what the rows above show, what is there or partly there, and what is blocked. Titles are the same by kind and number, never by name.
+- That row leaves out what the rows above show, what is there or partly there, and what is blocked. What is there but kept from this person stays in it and says so (REQ-14). Titles are the same by kind and number, never by name.
 - From a library of films it has only films, from one of series only series, from others there is no such row.
 - When Seerr does not answer, one line says so, and OK tries again. When the server itself does not answer, that is what the page says, and nothing is called "not in your library".
 
@@ -941,9 +941,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A small sign on the card says the same. What a request changed shows on every card of that title, also on pages further back.
 - How it stands with a request for seasons is about those seasons. A series can be complete, and its specials or a season that was requested since still wait.
 - The page of a title says in one sentence what happens next, always in the same place. While something is under way it asks every 30 seconds, and only while it is in front.
-- A title that is in the library after all opens the ordinary page. It is found by its number at TMDB, and where the library lacks that, by the item Seerr names. Only when the server does not hand that one out is it in a library this person cannot see. When it arrives while its page is open, the page says so and offers to open it.
+- A title that is in the library after all opens the ordinary page. It is found by its number at TMDB, and where the library lacks that, by the item Seerr names. That item is asked for by itself, because in a list the server also has what is in libraries this person does not see. When the server refuses it, it is kept from this person (REQ-14), or gone when nothing is ever kept from them. When it arrives while its page is open, the page says so and offers to open it.
 
-**Check:** look at one title each that is free, waiting, approved, loading, declined, failed, blocked, and in a library this person cannot see. Request the new season of a series the library has all of, and look at the list of requests before and after approving it.
+**Check:** look at one title each that is free, waiting, approved, loading, declined, failed, blocked, and kept from this person. Request the new season of a series the library has all of, and look at the list of requests before and after approving it.
 
 ### REQ-7: requesting
 
@@ -977,7 +977,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-10: from what is there to what is not
 
-- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked. Seerr knows nothing about a library that is not switched on there, or about what came since it last looked, so our own server is asked for each of them as well.
+- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked, also when they are kept from this person: a page of what nobody can request helps nobody. Seerr knows nothing about a library that is not switched on there, or about what came since it last looked, so our own server is asked for each of them as well.
 - It is asked for when someone goes down to the rows of the page, once everything else is there, because our own server has to look for each of its titles by name. Whoever only presses "Play" costs it nothing. Where there is nothing else to go down to, it does not wait for that. When it cannot be had or is empty, it is left out without a word, and it goes when this person is no longer connected.
 
 **Check:** open a film and leave the highlight on "Play": the server is not asked to look for anything. Go down: the row comes at the end, and nothing above it moves. Open a film of a collection that is not complete, and an actor. Switch the library of films off in Seerr and take away what it knows about one of them: that one is still not called missing. Stop Seerr and open them again: everything else is as it was.
@@ -994,7 +994,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - First comes what waits for approval, for those who may decide and only while there is something. Then what this person requested: what arrived in the last 14 days, what is on its way, approved or waiting, what was declined in the last 14 days, and what could not be passed on. Then the rows that whoever runs Seerr set up, in their order and under their names.
 - Everything the page needs that does not depend on another answer is asked for together, and what waits as well once it is known that something does. A row of titles loads when someone gets near it. The rows of requests are there as soon as the requests are, and the names of their titles follow.
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
-- Titles that the library has keep their place, have a sign that says so, and open the ordinary page. When Seerr is set to hide them, or what is requested, they are left out.
+- Titles that the library has keep their place, have a sign that says so, and open the ordinary page. Those kept from this person have another sign (REQ-14). When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
 - Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at.
 
@@ -1010,6 +1010,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - On a narrow page, how it stands is below the name.
 
 **Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
+
+### REQ-14: what the server has, but not for this person
+
+- The server keeps titles from people by blocked or allowed tags, or by libraries they do not see. Seerr knows nothing of that and calls such a title "available".
+- Its page says "It's on your server, but not shared with you." It never opens the ordinary page, which is not there for them, and never says who requested it. Its card says "Not shared with you" and has a lock, in the search, in lists and among one's own requests.
+- In the search it stands in the row "Not in your library", because it is in none of the rows above.
+- What can be requested is what Seerr takes and passes on: of a series the seasons that are missing, and a film that is there in 4K only. A film that is there cannot be requested. Seerr would take that, but never passes it on.
+- As long as nobody knows whether this person sees a title, its card claims neither. No row waits for that but the one in the search, where the answer decides what is in it. What Seerr calls there without knowing the item on the server has just arrived, and whether it is shared shows once it is in the library.
+- Someone from whom nothing is kept causes no question about any of this.
+
+**Check:** give one person a blocked tag, one an allowed tag, one both, and take a library from another. For each of them search for a film they do not see, open it, press play on its card and hold OK. Open a series of which a season is missing, and request that. Look at Discover and at "Your requests". Do the same as someone who sees everything, and compare what their device asks the server with the version before.
 
 ## Photos and books
 

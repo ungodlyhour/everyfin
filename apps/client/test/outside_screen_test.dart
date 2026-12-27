@@ -130,9 +130,42 @@ void main() {
         null,
       ),
       (
+        'arrived a moment ago, for someone with tags',
+        OutsideServer(film: newMedia(5), policy: withTags),
+        "It has arrived. If it's shared with you, it'll be in your library in a few minutes.",
+        null,
+      ),
+      (
+        'kept from someone with tags',
+        OutsideServer(
+          film: newMedia(5, serverId: 'kept', requests: [newRequestAnswer(5, askerId: 2)]),
+          policy: withTags,
+        ),
+        "It's on your server, but not shared with you.",
+        null,
+      ),
+      (
         'in a library this person cannot see',
-        OutsideServer(film: newMedia(5, serverId: 'elsewhere')),
-        "It's on your server, but not in the libraries you can see.",
+        OutsideServer(
+          film: newMedia(5, serverId: 'kept'),
+          policy: const {'EnableAllFolders': false},
+        ),
+        "It's on your server, but not shared with you.",
+        null,
+      ),
+      (
+        'kept from someone with tags, and there in 4K only',
+        OutsideServer(
+          film: newMedia(1, status4k: 5, serverId: 'kept'),
+          policy: withTags,
+        ),
+        "It's on your server in 4K, but not shared with you.",
+        ['Request'],
+      ),
+      (
+        'gone from the server',
+        OutsideServer(film: newMedia(5, serverId: 'gone')),
+        "It was on your server, but isn't there any more.",
         null,
       ),
     ];
@@ -164,6 +197,40 @@ void main() {
 
       expect(find.text('Seasons 1–2 requested today. Waiting for approval.'), findsOneWidget);
       expect(ctx.buttons, ['Take back', 'Request…']);
+      await ctx.finish();
+    });
+
+    testWidgets('the seasons that are missing of a series that is kept from someone', (tester) async {
+      final server = OutsideServer(
+        series: newMedia(4, serverId: 'kept', seasons: {1: 5, 2: 4}),
+        policy: withTags,
+      );
+      final ctx = await openOutside(tester, server, item: newOutsideSeries());
+
+      expect(find.text("It's on your server, but not shared with you."), findsOneWidget);
+      expect(ctx.buttons, ['Request…']);
+      await ctx.press([down, select]);
+      expect(find.text("Season 1 is on your server, but not shared with you"), findsOneWidget);
+      expect(find.text('Not shared with you'), findsOneWidget);
+      expect(find.text('In your library'), findsNothing);
+      await ctx.shoot('kept-seasons');
+      await ctx.back();
+
+      server.series = newMedia(
+        4,
+        serverId: 'kept',
+        seasons: {1: 5, 2: 4},
+        requests: [
+          newRequestAnswer(1, seasons: [3]),
+        ],
+      );
+      await ctx.back();
+      await ctx.openPage(newOutsideSeries());
+      expect(
+        find.text("It's on your server, but not shared with you. Season 3 requested today. Waiting for approval."),
+        findsOneWidget,
+      );
+      expect(ctx.buttons, ['Take back']);
       await ctx.finish();
     });
 
@@ -481,6 +548,14 @@ void main() {
 
     final obstacles = [
       ('someone who may not ask', OutsideServer(permissions: 0), "Your account isn't allowed to do that"),
+      (
+        'a whole series that is kept from someone',
+        OutsideServer(
+          series: newMedia(5, serverId: 'kept', seasons: {1: 5, 2: 5, 3: 5}),
+          policy: withTags,
+        ),
+        "It's on your server, but not shared with you.",
+      ),
       (
         'a series nobody can look up',
         OutsideServer(number: null),

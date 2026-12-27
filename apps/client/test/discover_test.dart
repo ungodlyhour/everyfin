@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/spinner.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/outside_list.dart';
@@ -19,6 +20,7 @@ import 'discover_server.dart';
 import 'fingers.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
+import 'outside_server.dart' show withTags;
 import 'seerr_server.dart';
 
 const _rows = 'GET /api/v1/settings/discover';
@@ -176,6 +178,36 @@ void main() {
       await ctx.press([select]);
       expect(find.byType(OutsideListScreen), findsOneWidget);
       expect(highlighted(tester), 'Outside 900');
+      await ctx.finish();
+    });
+
+    testWidgets('says of what they asked for whether it is shared with them, once that is known', (tester) async {
+      final held = Completer<Object?>();
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer([
+          Wish(3, askerId: 1, status: 5, serverId: 'kept'),
+          Wish(4, askerId: 1, status: 5, serverId: 'seen'),
+        ]),
+        answers: {
+          ...newSeerrAnswers(policy: withTags),
+          'GET /Items': (ApiRequest request) =>
+              request.uri.queryParameters.containsKey('ids') ? held.future : newPage(const []),
+        },
+      );
+      expect(find.text('Arrived · 2010'), findsNWidgets(2));
+      expect(find.byIcon(AppIcons.lock), findsNothing);
+
+      held.complete(
+        newPage([
+          {'Id': 'seen'},
+        ]),
+      );
+      await ctx.settle();
+
+      expect(find.text('Arrived · 2010'), findsOneWidget);
+      expect(find.text('Not shared with you'), findsOneWidget);
+      expect(find.byIcon(AppIcons.lock), findsOneWidget);
       await ctx.finish();
     });
 

@@ -54,6 +54,51 @@ void main() {
     }
   });
 
+  group('for someone with tags, a card of something', () {
+    for (final (name, media, sign, detail) in [
+      ('that is kept from them has a lock', newMedia(5, serverId: 'kept'), AppIcons.lock, 'Not shared with you'),
+      (
+        'that is partly there and kept from them has a lock',
+        newMedia(4, serverId: 'kept'),
+        AppIcons.lock,
+        'Not shared with you',
+      ),
+      ('that came a moment ago says no more than that', newMedia(5), null, 'Arrived · 2019'),
+      ('that waits says so', newMedia(2), AppIcons.schedule, 'Requested · 2019'),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ctx = await openRow(tester, OutsideServer(film: media, policy: withTags));
+
+        final signs = find.descendant(of: find.byType(ItemPicture), matching: find.byType(Icon));
+        expect(tester.widgetList<Icon>(signs).map((icon) => icon.icon).where((icon) => icon != AppIcons.movie), [
+          ?sign,
+        ]);
+        expect(find.text(detail), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('In your library')), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('that is kept from them leads to its page, and nowhere else', (tester) async {
+      final ctx = await openRow(
+        tester,
+        OutsideServer(
+          film: newMedia(5, serverId: 'kept'),
+          policy: withTags,
+        ),
+      );
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      expect(find.text("It's on your server, but not shared with you."), findsOneWidget);
+      await ctx.hold(select);
+      expect(ctx.choices, ['Details']);
+      await ctx.press([select]);
+
+      expect(find.byType(OutsideScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('the sign for a film of our library is said, as no word below it is', (tester) async {
     final ctx = await openRow(tester, OutsideServer(film: newMedia(5)));
 

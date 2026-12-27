@@ -31,6 +31,7 @@ Map<String, Object?> newMedia(
   'requests': requests,
   'downloadStatus': downloads,
   'jellyfinMediaId': serverId,
+  'jellyfinMediaId4k': serverId,
   'seasons': [
     for (final MapEntry(:key, :value) in seasons.entries) {'seasonNumber': key, 'status': value, 'status4k': 1},
   ],
@@ -49,12 +50,18 @@ Map<String, Object?> newRequestAnswer(int status, {int askerId = 1, List<int> se
       ],
     };
 
+/// Someone who does not see what others asked for.
+const withTags = {
+  'BlockedTags': ['ann'],
+};
+
 const halfThere = {'downloadId': 'a', 'status': 'downloading', 'size': 100, 'sizeLeft': 60, 'timeLeft': '00:06:00'};
 
 /// The film 11 and the series 12, which only the service knows, and what happens when someone asks for them.
 class OutsideServer {
   OutsideServer({
     this.permissions = 32,
+    this.policy = const {},
     this.film,
     this.series,
     this.quota = const {},
@@ -65,6 +72,9 @@ class OutsideServer {
   });
 
   final int permissions;
+
+  /// What our own server lets them see.
+  final Map<String, Object?> policy;
   final Map<String, Object?> quota;
   final Map<String, Object?> settings;
   final int seasonCount;
@@ -109,7 +119,7 @@ class OutsideServer {
   }
 
   Map<String, Object?> get answers => {
-    ...newSeerrAnswers(permissions: permissions),
+    ...newSeerrAnswers(permissions: permissions, policy: policy),
     'GET /api/v1/settings/public': {
       'initialized': true,
       'applicationTitle': 'Seerr',

@@ -35,12 +35,21 @@ void main() {
         "It's in your library now.",
       ),
       (
-        'in a library this person cannot see',
+        'kept from this person',
+        OutsideTitle(
+          item: film,
+          normal: const Report(standing: Standing.there, serverId: 'm1'),
+          canBeKept: true,
+        ),
+        "It's on your server, but not shared with you.",
+      ),
+      (
+        'gone from the server',
         OutsideTitle(
           item: film,
           normal: const Report(standing: Standing.there, serverId: 'm1'),
         ),
-        "It's on your server, but not in the libraries you can see.",
+        "It was on your server, but isn't there any more.",
       ),
       (
         'arrived a moment ago',

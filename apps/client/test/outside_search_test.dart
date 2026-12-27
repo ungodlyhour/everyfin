@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/requests/outside_list.dart';
@@ -11,6 +12,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
+import 'outside_server.dart' show withTags;
 import 'seerr_server.dart';
 
 const _search = 'GET /api/v1/search';
@@ -18,12 +20,12 @@ const _search = 'GET /api/v1/search';
 /// From A to the end of its row, and on to what is beside the keyboard.
 const _toResults = [right, right, right, right, right, right];
 
-Map<String, Object?> _newCard(int number, {int? status, String type = 'movie'}) => {
+Map<String, Object?> _newCard(int number, {int? status, String type = 'movie', String? serverId}) => {
   'id': number,
   'mediaType': type,
   type == 'movie' ? 'title' : 'name': 'Outside $number',
   type == 'movie' ? 'releaseDate' : 'firstAirDate': '2026-03-01',
-  if (status != null) 'mediaInfo': {'mediaType': type, 'tmdbId': number, 'status': status},
+  if (status != null) 'mediaInfo': {'mediaType': type, 'tmdbId': number, 'status': status, 'jellyfinMediaId': serverId},
 };
 
 Map<String, Object?> _newCards(Iterable<Map<String, Object?>> cards, {int pages = 1}) => {
@@ -71,6 +73,21 @@ void main() {
     await ctx.press([..._toResults, down]);
     expect(highlighted(tester), 'Outside 11');
     await ctx.shoot('search-found');
+    await ctx.finish();
+  });
+
+  testWidgets('what the library has but keeps from them says so', (tester) async {
+    final ctx = await search(tester, {
+      ..._newAnswers(outside: _newCards([_newCard(11, status: 5, serverId: 'kept'), _newCard(12)])),
+      ...newSeerrAnswers(policy: withTags),
+      'GET /Items': newPage(const []),
+    });
+
+    expect(titles(tester), ['Not in your library']);
+    expect(find.text('Outside 11'), findsWidgets);
+    expect(find.text('Not shared with you'), findsOneWidget);
+    expect(find.byIcon(AppIcons.lock), findsOneWidget);
+    await ctx.shoot('search-kept');
     await ctx.finish();
   });
 

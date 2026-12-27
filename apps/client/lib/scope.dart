@@ -421,6 +421,7 @@ class Session {
   late final requests = Requests(
     connection: seerr,
     client: client,
+    profile: profile,
     language: () => reading.value.local,
     now: _services.now,
     logger: _services.logger,

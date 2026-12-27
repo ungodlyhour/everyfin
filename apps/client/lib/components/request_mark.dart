@@ -26,15 +26,22 @@ class RequestMark extends StatelessWidget {
       requests.revision,
       builder: (_, _) {
         final Report(:standing, :download) = requests.reportOf(item);
+        final isKept = requests.isKept(item);
+        final sign = isKept == null ? null : signOf(standing, isKept: isKept);
         return Stack(
           children: [
-            if (signOf(standing) case (:final icon, :final color))
+            if (sign case (:final icon, :final color))
               PositionedDirectional(
                 top: 8,
                 end: 8,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
-                  child: Icon(icon, size: 24, color: color, semanticLabel: _describeSign(standing)),
+                  child: Icon(
+                    icon,
+                    size: 24,
+                    color: color,
+                    semanticLabel: isKept ?? false ? null : _describeSign(standing),
+                  ),
                 ),
               ),
             if (download?.progress case final double progress when standing == Standing.loading)
@@ -46,8 +53,10 @@ class RequestMark extends StatelessWidget {
   }
 }
 
-/// The sign for how it stands with a title or a season. Null where there is nothing to say.
-({IconData icon, Color color})? signOf(Standing standing) => switch (standing) {
+/// The sign for how it stands with a title or a season. Null where there is nothing to say. One that [isKept] is on our
+/// server, but not for this person.
+({IconData icon, Color color})? signOf(Standing standing, {bool isKept = false}) => switch (standing) {
+  _ when isKept => (icon: AppIcons.lock, color: Palette.text),
   Standing.waiting || Standing.approved => (icon: AppIcons.schedule, color: Palette.text),
   Standing.loading => (icon: AppIcons.onItsWay, color: Palette.accent),
   Standing.partlyThere => (icon: AppIcons.partlyThere, color: Palette.text),

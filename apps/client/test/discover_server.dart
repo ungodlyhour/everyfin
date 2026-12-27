@@ -10,8 +10,15 @@ import 'seerr_server.dart';
 /// Someone's wish for the film of that [number], or for a series when it is about [seasons]. [status] is one of the
 /// numbers of the service: 1 waits, 2 is approved, 3 declined, 4 failed, 5 has arrived.
 class Wish {
-  Wish(this.number, {this.status = 1, this.askerId = 2, this.seasons = const [], this.is4k = false, int? mediaStatus})
-    : mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
+  Wish(
+    this.number, {
+    this.status = 1,
+    this.askerId = 2,
+    this.seasons = const [],
+    this.is4k = false,
+    int? mediaStatus,
+    this.serverId,
+  }) : mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
 
   final int number;
   int status;
@@ -21,6 +28,9 @@ class Wish {
   final int askerId;
   final List<int> seasons;
   final bool is4k;
+
+  /// On our own server.
+  final String? serverId;
 
   /// As the test begins, on the first of January 2015.
   static final _askedAt = DateTime(2014, 12, 30, 12).toUtc();
@@ -35,6 +45,7 @@ class Wish {
     'mediaType': isFilm ? 'movie' : 'tv',
     'status': is4k ? 1 : mediaStatus,
     'status4k': is4k ? mediaStatus : 1,
+    'jellyfinMediaId': serverId,
   };
 
   Map<String, Object?> get _json => {

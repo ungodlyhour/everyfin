@@ -112,6 +112,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   Standing _standingOf(BaseItemDto season) =>
       widget.title.report(is4k: _is4k).seasons[season.indexNumber] ?? Standing.free;
 
+  bool _isKept(BaseItemDto season) => widget.title.isSeasonKept(season.indexNumber, is4k: _is4k);
+
   bool get _isFull => !widget.allowance.allows(_ticked.length + 1);
 
   /// On a sheet the button is there for as long as there is something to ask for, and there are other ways out of it.
@@ -147,7 +149,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   String _explain(BaseItemDto season) {
     final name = {'season': season.name ?? ''};
     return switch (_standingOf(season)) {
-      Standing.there => t('request_season_here', name),
+      Standing.there => t(_isKept(season) ? 'request_season_not_shared' : 'request_season_here', name),
       Standing.partlyThere => t('request_season_partly', name),
       Standing.free || Standing.declined => t('request_season_limit'),
       Standing.failed => t('request_not_passed_on'),
@@ -293,8 +295,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     return Option(
       value: line,
       label: season.name ?? '',
-      detail: describeSeason(standing),
-      picture: switch (signOf(standing)) {
+      detail: describeSeason(standing, isKept: _isKept(season)),
+      picture: switch (signOf(standing, isKept: _isKept(season))) {
         (:final icon, :final color) => Icon(icon, size: OptionRow.iconSize, color: color),
         null => null,
       },
@@ -409,10 +411,10 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
     final standing = _standingOf(season);
     final isOpen = _open.contains(season.indexNumber);
-    final sign = signOf(standing);
+    final sign = signOf(standing, isKept: _isKept(season));
     return _SeasonRow(
       name: season.name ?? '',
-      detail: isOpen ? _describe(season) : describeSeason(standing),
+      detail: isOpen ? _describe(season) : describeSeason(standing, isKept: _isKept(season)),
       icon: isOpen ? _tickIcon(isTicked: _ticked.contains(season.indexNumber)) : sign?.icon,
       color: isOpen ? null : sign?.color,
       isFocused: isFocused,
