@@ -466,6 +466,69 @@ void main() {
       expect(ctx.sut.isIdle, isTrue);
     });
 
+    group('while the player is opened again', () {
+      late TestContext ctx;
+      setUp(() async {
+        ctx = newContext([credits]);
+        await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
+        await ctx.playUpTo(_at(18, 5));
+        await ctx.sut.seekTo(_at(17, 55));
+        ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {
+          'PlaySessionId': 'e1',
+          'MediaSources': [
+            {'Id': 'e1', 'RunTimeTicks': _at(20).inTicks, 'TranscodingUrl': '/videos/e1/master.m3u8'},
+          ],
+        };
+        ctx.player.holdPrepare = Completer();
+        unawaited(ctx.sut.playback.selectDelivery(Delivery.converted));
+        await pumpEventQueue();
+        expect(ctx.sut.playback.state.value.phase, PlaybackPhase.loading);
+      });
+
+      List<Object?> places() => [
+        for (final request in ctx.server.to('/Sessions/Playing/Stopped'))
+          (request.body! as Map<String, Object?>)['PositionTicks'],
+      ];
+
+      test('passing over the credits ends it as well, and counts as watched', () async {
+        expect(ctx.sut.offer.value, isA<SkipOffer>());
+
+        await ctx.sut.acceptOffer();
+        ctx.player.holdPrepare!.complete();
+        await pumpEventQueue();
+
+        expect(ctx.sut.isIdle, isTrue);
+        expect(places(), [_at(17, 55).inTicks, _at(20).inTicks]);
+        expect(ctx.player.current.isClosed, isTrue);
+        expect(ctx.server.to('/Sessions/Playing'), hasLength(1), reason: 'it does not start once more');
+      });
+
+      test('someone who goes elsewhere and leaves finds it there again', () async {
+        await ctx.sut.seekTo(_at(19));
+
+        await ctx.sut.stop();
+        await pumpEventQueue();
+
+        expect(places().last, _at(19).inTicks);
+      });
+
+      test('someone who leaves tells nothing twice', () async {
+        await ctx.sut.stop();
+        await pumpEventQueue();
+
+        expect(places(), [_at(17, 55).inTicks]);
+      });
+
+      test('nothing is noted of what nobody is to know', () async {
+        ctx.sut.isUnnoted.value = true;
+
+        await ctx.sut.acceptOffer();
+        await pumpEventQueue();
+
+        expect(places(), [_at(17, 55).inTicks]);
+      });
+    });
+
     test('has nothing to offer once playback is over', () async {
       final ctx = newContext([intro]);
       await ctx.sut.play(BaseItemDto(newItem('e1')));

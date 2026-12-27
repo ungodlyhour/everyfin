@@ -138,9 +138,26 @@ class PlaybackReporter {
   /// For when nobody is to know any more what is on, and nothing is open that is reported anyway.
   Future<void> withdraw() => _enqueue(noted: () async {}, unnoted: _withdraw);
 
-  /// The title is over. What was noted of it until now stays.
-  Future<void> end() => _enqueue(
-    noted: () async => _noted = null,
+  /// The title is over. What was noted of it until now stays, unless someone went on to [place] while nothing was open.
+  Future<void> end({Duration? place}) => _enqueue(
+    noted: () async {
+      final noted = _noted;
+      _noted = null;
+      if (noted == null || place == null) {
+        return;
+      }
+
+      final PlaybackSnapshot(:itemId, :entryId, :plan) = noted;
+      await _client.session.reportPlaybackStopped(
+        body: PlaybackStopInfo.of(
+          itemId: itemId,
+          playlistItemId: entryId,
+          mediaSourceId: plan.source.id,
+          positionTicks: place.inTicks,
+        ),
+      );
+      _onStopped?.call(_describe(noted));
+    },
     unnoted: () async {
       try {
         await _withdraw();

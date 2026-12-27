@@ -327,6 +327,16 @@ class Playback {
   PlaybackPlan? _plan;
   bool _isStarted = false;
 
+  /// Where the player was when it was last closed, which the server knows.
+  Duration? _closedAt;
+
+  /// Where somebody has gone since the player was closed. It is still being opened there, so no report has that place.
+  Duration? get _untoldPlace {
+    final PlaybackState(:phase, :isGrowing) = state.value;
+    final isOnItsWay = phase == PlaybackPhase.loading && !isGrowing && position.value != _closedAt;
+    return isOnItsWay ? position.value : null;
+  }
+
   /// How the device paused it, as long as nobody has asked for anything since.
   final interruption = Observable<PlayerInterrupted?>(null);
 
@@ -1917,9 +1927,11 @@ class Playback {
     }
   }
 
-  /// Leaves out the rest, as if it had been watched to the end.
+  /// Leaves out the rest, as if it had been watched to the end. A player that is only just opened again, such as after a
+  /// jump, is not waited for.
   Future<void> finish() async {
-    if (_isStarted) {
+    final PlaybackState(:item, :phase) = state.value;
+    if (_isStarted || (item != null && phase == PlaybackPhase.loading)) {
       await _finish();
     }
   }
@@ -1931,9 +1943,10 @@ class Playback {
     isPaused.value = false;
     _restsSince = _watchedFrom = null;
     _forgetReturn();
+    final place = _untoldPlace;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
-    unawaited(_reporter.end());
+    unawaited(_reporter.end(place: place));
     _dropStyled();
     // The last report has the place by now.
     position.value = reach.value = Duration.zero;
@@ -2993,8 +3006,9 @@ class Playback {
       position.value = state.value.duration;
     }
     // Whoever hears of the end may go on to something else at once, so the report comes first.
+    final place = _untoldPlace;
     final closing = _close(isAtEnd: true);
-    unawaited(_reporter.end());
+    unawaited(_reporter.end(place: place));
     _set(phase: PlaybackPhase.ended);
     await closing;
   }
@@ -3171,6 +3185,9 @@ class Playback {
       }
     });
     Future<void>? report;
+    if (wasStarted) {
+      _closedAt = position.value;
+    }
     if (plan != null) {
       final isMade = plan.method != PlayMethod.directPlay && !plan.isChannel;
       final closed = isMade ? _limitClosing(closing, plan) : null;
