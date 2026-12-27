@@ -9,7 +9,13 @@ import 'subtitle_view.dart';
 
 /// The subtitles that are on, of whatever kind they are, over all of the picture.
 class VideoSubtitles extends StatelessWidget {
-  const VideoSubtitles({super.key, required this.playback, required this.insets, required this.isSmallerWithPicture});
+  const VideoSubtitles({
+    super.key,
+    required this.playback,
+    required this.insets,
+    required this.isSmallerWithPicture,
+    required this.bar,
+  });
 
   final Playback playback;
 
@@ -18,6 +24,9 @@ class VideoSubtitles extends StatelessWidget {
 
   /// See [SubtitleView.isSmallerWithPicture].
   final bool isSmallerWithPicture;
+
+  /// See [SubtitleView.bar].
+  final double bar;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +42,7 @@ class VideoSubtitles extends StatelessWidget {
             preferences: SessionScope.of(context).preferences,
             insets: insets,
             isSmallerWithPicture: isSmallerWithPicture,
+            bar: bar,
           ),
         ),
         ObserveAll(

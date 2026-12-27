@@ -78,11 +78,27 @@ class VideoStage {
   static const _least = 300.0;
   static const _widest = 16 / 9;
 
+  /// The shape of nearly all films that are wider than that.
+  static const _wideFilm = 2.39;
+
   final ControlsForm form;
   final Rect picture;
 
   /// What there is below it, down to the edge of the page. Empty where the controls lie on the picture.
   final Rect rest;
+
+  /// How high the black bars above and below a film can be in the [picture], where the controls stand below that. Many
+  /// films have theirs in the file, where nobody knows of them. So any that is [aspect] wide for its height counts as a
+  /// wide one, unless it is narrower than all of those.
+  double barFor(double? aspect) {
+    if (!isBelow) {
+      return 0;
+    }
+
+    final shape = aspect ?? _widest;
+    final isNarrow = shape < _widest * 0.98;
+    return max(0, picture.height - picture.width / (isNarrow ? shape : max(shape, _wideFilm))) / 2;
+  }
 
   bool get isBelow => form == ControlsForm.below;
 

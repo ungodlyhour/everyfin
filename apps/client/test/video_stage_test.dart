@@ -51,6 +51,21 @@ void main() {
     });
   }
 
+  for (final (name, aspect, bar) in [
+    ('unknown shape', null, 28.1),
+    ('film in 16:9, which can have the bars of a wide one in it', 16 / 9, 28.1),
+    ('wide film', 2.35, 28.1),
+    ('film wider than nearly all others', 2.76, 39.0),
+    ('old programme', 4 / 3, 0.0),
+  ]) {
+    test('knows how high the black bars of a video can be: $name', () {
+      final upright = VideoStage.on(const Size(390, 844), top: 47, aspect: aspect, isTouched: true);
+      expect(upright.barFor(aspect), closeTo(bar, 0.1));
+      final lying = VideoStage.on(const Size(844, 390), aspect: aspect, isTouched: true);
+      expect(lying.barFor(aspect), 0);
+    });
+  }
+
   test('an upright video leaves no room below it on a phone', () {
     expect(VideoStage.on(const Size(390, 844), top: 47, aspect: 9 / 16, isTouched: true).form, ControlsForm.over);
   });

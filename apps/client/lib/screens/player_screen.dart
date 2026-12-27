@@ -1071,7 +1071,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Presses on the words are for the picture behind them.
   Widget _buildSubtitles() => IgnorePointer(
-    child: VideoSubtitles(playback: _playback, insets: _subtitleInsets, isSmallerWithPicture: !_stage.isBar),
+    child: VideoSubtitles(
+      playback: _playback,
+      insets: _subtitleInsets,
+      isSmallerWithPicture: !_stage.isBar,
+      bar: _stage.barFor(_playback.state.value.source?.aspectRatio),
+    ),
   );
 
   /// That subtitles are on their way, for whichever controls there are.

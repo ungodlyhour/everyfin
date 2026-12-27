@@ -215,6 +215,22 @@ void main() {
       await ctx.finish();
     });
 
+    for (final phone in const [Size(390, 844), Size(320, 568), Size(820, 1180)]) {
+      testWidgets('subtitles are on the film, also where that has bars above and below, on $phone', (tester) async {
+        final ctx = await watch(tester, phone: phone);
+        await tap(ctx, find.widgetWithText(ButtonTile, 'Subtitles'));
+        await ctx.choose('Danish');
+        ctx.platform.player.sessions.last.position = const Duration(seconds: 5);
+        await ctx.settle(const Duration(seconds: 1));
+
+        final picture = tester.getRect(video);
+        final words = tester.getRect(find.text('Goddag'));
+        expect(words.bottom, lessThan(picture.center.dy + picture.width / 2.39 / 2));
+        expect(words.top, greaterThan(picture.center.dy));
+        await ctx.finish();
+      });
+    }
+
     testWidgets('no row moves under the finger when the advice about waiting for subtitles goes', (tester) async {
       final held = Completer<Object?>();
       final ctx = await watch(

@@ -17,10 +17,14 @@ class SubtitleView extends StatelessWidget {
     required this.preferences,
     this.insets = EdgeInsets.zero,
     this.isSmallerWithPicture = false,
+    this.bar = 0,
   });
 
   /// Room between the words and the edge of the screen.
   static const _margin = 46.0;
+
+  /// The same for the edge of a film.
+  static const _filmMargin = 10.0;
 
   /// Of the width, so that lines break at the same words on a canvas of any size.
   static const _sides = 0.156;
@@ -42,6 +46,9 @@ class SubtitleView extends StatelessWidget {
   /// Whether they go by the size of the picture also where that is smaller than a TV, as in the hand. Elsewhere they are
   /// never smaller than there.
   final bool isSmallerWithPicture;
+
+  /// How high the black bars of a film can be above and below it. No line lies across its edge.
+  final double bar;
 
   double _scaleOn(Size canvas, BuildContext context) {
     final wide = min(canvas.width, canvas.height * Sizes.canvas.aspectRatio) / Sizes.canvas.width;
@@ -70,8 +77,9 @@ class SubtitleView extends StatelessWidget {
         final wide => _sides * wide,
       };
       final taken = insets / scale;
+      final margin = max(_margin, bar / scale + _filmMargin);
       final lines = Padding(
-        padding: EdgeInsets.fromLTRB(taken.left + sides, _margin, taken.right + sides, max(taken.bottom, _margin)),
+        padding: EdgeInsets.fromLTRB(taken.left + sides, margin, taken.right + sides, max(taken.bottom, margin)),
         child: Stack(
           fit: StackFit.expand,
           children: [
