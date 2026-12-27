@@ -70,6 +70,16 @@ namespace Jellyfin.Plugin.Everyfin.Worker
     }
 }
 
+namespace Jellyfin.Plugin.Everyfin.Slow
+{
+    /// <summary>It takes a while to be made.</summary>
+    [Feature("slow", 1)]
+    public sealed class SlowFeature : Feature
+    {
+        public SlowFeature() => Thread.Sleep(300);
+    }
+}
+
 namespace Jellyfin.Plugin.Everyfin.Clumsy
 {
     /// <summary>It can be made, and then everything that it is asked for fails.</summary>

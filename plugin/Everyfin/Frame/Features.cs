@@ -206,5 +206,12 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         }
     }
 
-    private Task<Task> WaitForWork() => Task.WhenAny(Task.WhenAll(_all.Select(feature => feature.Work)), Task.Delay(TimeToStop));
+    private Task<Task> WaitForWork() => Task.WhenAny(FinishWork(), Task.Delay(TimeToStop));
+
+    // A server can end while they are still being made, and each begins to work as soon as it is.
+    private async Task FinishWork()
+    {
+        await _made;
+        await Task.WhenAll(_all.Select(feature => feature.Work));
+    }
 }

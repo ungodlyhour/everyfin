@@ -7,6 +7,7 @@ using Jellyfin.Plugin.Everyfin.LostMember;
 using Jellyfin.Plugin.Everyfin.LostMethod;
 using Jellyfin.Plugin.Everyfin.LostParameter;
 using Jellyfin.Plugin.Everyfin.LostService;
+using Jellyfin.Plugin.Everyfin.Slow;
 using Jellyfin.Plugin.Everyfin.Worker;
 using Xunit;
 
@@ -258,6 +259,17 @@ public sealed class FeaturesTests : IAsyncLifetime
         Assert.False(stopping.IsCompleted);
         film.Dispose();
         await stopping;
+    }
+
+    [Fact]
+    public async Task A_server_that_ends_as_it_begins_leaves_nobody_at_work()
+    {
+        await using var sut = new WebServer([typeof(SlowFeature), typeof(EchoFeature)]);
+        await sut.InitializeAsync();
+
+        await sut.Stop();
+
+        Assert.True(File.Exists(sut.At("data/everyfin/echo.json")));
     }
 
     [Fact]
