@@ -13,8 +13,6 @@ PAGE = ROOT / "apps/client/web"
 ENGINE = [f"{name}.{kind}" for name in ("skwasm", "skwasm_heavy", "canvaskit", "chromium/canvaskit") for kind in ("js", "wasm")]
 # These are packed already.
 PACKED = {".woff2", ".png"}
-# Firefox before this breaks what Dart makes, see https://bugzilla.mozilla.org/show_bug.cgi?id=2006811.
-LEAST_FIREFOX = 147
 # Flutter takes these as soon as it runs, one after the other.
 EARLY = ["FontManifest.json", "assets/i18n/languages.json", "assets/i18n/en.json"]
 
@@ -77,7 +75,7 @@ def make(built, letters, revision):
         return packed
 
     main = {part: add(f"main.{kind}", (built / f"main.dart.{kind}").read_bytes()) for part, kind in [("wasm", "wasm"), ("support", "mjs"), ("script", "js")]}
-    known = {**places, **main, "revision": revision, "leastFirefox": LEAST_FIREFOX}
+    known = {**places, **main, "revision": revision}
     start = f"self.everyfinFiles = {json.dumps(known)};\n".encode() + (built / "flutter.js").read_bytes() + b"\n" + (PAGE / "start.js").read_bytes()
     fonts = {font["asset"]: None for family in json.loads(content["FontManifest.json"]) for font in family["fonts"]}
     page = write_page(

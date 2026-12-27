@@ -64,14 +64,13 @@
   // As soon as anything is drawn the app takes this page away itself. Should it fail to, what it has to say is below.
   addEventListener('flutter-first-frame', () => setTimeout(() => start()?.remove(), 30000));
 
-  const { gecko, blink } = {
-    blink: navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/'),
-    gecko: navigator.vendor === '' && +/firefox\/(\d+)/i.exec(navigator.userAgent)?.[1] >= files.leastFirefox,
-  };
+  // Firefox could run WebAssembly as well, but Flutter draws beside the page there and hands each picture over, which takes
+  // Firefox 18 ms on a large screen. With JavaScript it draws onto the page itself.
+  const isChromium = navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/');
   // With ?js in its address the page takes the other one, should this one ever give trouble.
-  const hasWasm = (blink || gecko) && !new URLSearchParams(location.search).has('js');
+  const hasWasm = isChromium && !new URLSearchParams(location.search).has('js');
   // Chromium has these two, and then the engine is smaller by them.
-  const isLean = blink && 'ImageDecoder' in self && 'v8BreakIterator' in Intl && 'Segmenter' in Intl;
+  const isLean = isChromium && 'ImageDecoder' in self && 'v8BreakIterator' in Intl && 'Segmenter' in Intl;
 
   // Flutter asks for one after the other. On a slow line it is much faster to have all of it come at once.
   const fetchSoon = (href, rel, as) => {
@@ -101,7 +100,7 @@
     assetBase: content,
     canvasKitBaseUrl: engine,
     fontFallbackBaseUrl: letters,
-    wasmAllowList: { blink: true, gecko: true, webkit: false },
+    wasmAllowList: { blink: true, gecko: false, webkit: false },
     suppressMultithreadingWarning: true,
   };
   const load = (builds) =>
