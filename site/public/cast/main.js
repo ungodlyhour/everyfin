@@ -243,7 +243,7 @@ function goOn({ isOver = false } = {}) {
   const like = likeThis();
   const opened = next;
   next = null;
-  close(isOver ? title.end : undefined);
+  close(isOver ? title.whole : undefined);
   if (index + 1 >= queue.length) return finish();
   if (!opened) return open(index + 1, { like });
   turn += 1;
@@ -320,7 +320,7 @@ function hear(what, { key, isFollowed, to }) {
     // It has gone on by itself, with nothing in between.
     const opened = next;
     next = null;
-    close(title.end);
+    close(title.whole);
     turn += 1;
     index += 1;
     begin(opened);
@@ -452,7 +452,7 @@ const answers = {
     screen.aim(aim);
   },
   skip() {
-    if (offer.type === 'Next') goOn();
+    if (offer.type === 'Next' || offer.isLast) goOn({ isOver: true });
     else if (offer.offered) player.seek(goTo(offer.offered));
   },
 };
@@ -472,9 +472,10 @@ function follow() {
   if (title && hasMoved && phase !== 'opening') {
     const at = whereItIs();
     reached = at;
-    const { to, type, offered } = jump ? {} : offers.follow(at, { end: title.end, hasNext: index + 1 < queue.length && !title.isSong });
+    const { to, type, offered, isLast } = jump ? {} : offers.follow(at, { end: title.end, hasNext: index + 1 < queue.length && !title.isSong });
+    if (to && isLast) return goOn({ isOver: true });
     if (to) player.seek(goTo(to));
-    offer = type ? { type, offered } : {};
+    offer = type ? { type, offered, isLast } : {};
     if (title.end && title.end - at <= READY && now() > preparedAt) prepare();
     if (now() - reportedAt >= REPORTS) report();
     if (phase === 'paused' && now() - stillSince >= STILL_ENDS) finish();

@@ -84,7 +84,7 @@ suite('offers', () => {
   test('offers what is asked for, and not for the last moment of it', () => {
     const sut = watch({ Intro: 'ask' });
     assert.deepEqual(sut.follow(5, film), {});
-    assert.deepEqual(sut.follow(10, film), { type: 'Intro', offered: 60 });
+    assert.deepEqual(sut.follow(10, film), { type: 'Intro', offered: 60, isLast: false });
     assert.deepEqual(sut.follow(58, film), {});
     assert.deepEqual(sut.follow(75, film), {});
   });
@@ -92,10 +92,19 @@ suite('offers', () => {
   test('passes over a part once, but not for those who go back into it', () => {
     const sut = watch({ Intro: 'skip' });
     sut.follow(9, film);
-    assert.deepEqual(sut.follow(10.2, film), { to: 60 });
+    assert.deepEqual(sut.follow(10.2, film), { to: 60, isLast: false });
     sut.follow(60, film);
     sut.jump(60, 20);
     assert.equal(sut.follow(20, film).to, undefined);
+  });
+
+  test('knows when the credits are the last thing worth seeing', () => {
+    const alone = { end: 1200, hasNext: false };
+    const find = (credits, others = [], end = 1200) => watchOffers([credits, ...others], { actions: { Outro: 'skip' } }).follow(1100, Object.assign({}, alone, { end })).isLast;
+    assert.equal(find(part('Outro', 1100, 1200)), true);
+    assert.equal(find(part('Outro', 1100, 1190)), true);
+    assert.equal(find(part('Outro', 1100, 1189)), false);
+    assert.equal(find(part('Outro', 1100, 1190), [part('Preview', 1190, 1200)]), false);
   });
 
   test('offers the next one with the credits, and an episode without them as well', () => {

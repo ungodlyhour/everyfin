@@ -233,6 +233,18 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(100);
       });
 
+      test('ends a film with its credits, also when black follows them', async () => {
+        const film = ctx.find('The Glass Harbour');
+        const length = film.RunTimeTicks;
+        ctx.door.answers.set(`/MediaSegments/${film.Id}`, { Items: [{ Type: 'Outro', StartTicks: 100 * TICKS, EndTicks: length - 8 * TICKS }] });
+        ctx.play([film], { at: 110 });
+        await ctx.state(({ offer }) => offer === 'Outro');
+        ctx.device.say({ type: 'skip' });
+        await ctx.state(({ phase, isTold }) => phase === 'ready' && isTold);
+        const { body } = ctx.door.asked.findLast(({ url }) => url.startsWith('/Sessions/Playing/Stopped'));
+        assert.equal(JSON.parse(body).PositionTicks, length);
+      });
+
       test('plays songs with their words', async () => {
         const songs = ['Clocking In', 'Kindling'].map(ctx.find);
         ctx.play(songs);

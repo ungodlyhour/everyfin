@@ -159,6 +159,8 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
     type: isFile ? (isSong ? songTypes[container] || 'audio/mp4' : fileTypes[container] || 'video/mp4') : HLS,
     isConverted: !isFile,
     end: (source.RunTimeTicks || item.RunTimeTicks || 0) / TICKS,
+    /** Before version 12 the server compares the end of a shorter version with the length of the title. */
+    whole: Math.max(source.RunTimeTicks || 0, item.RunTimeTicks || 0) / TICKS,
     title: item.Name,
     line: isSong ? (item.Artists || []).join(', ') : isEpisode ? item.SeriesName : '',
   };
