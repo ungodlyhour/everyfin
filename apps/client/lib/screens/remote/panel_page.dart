@@ -5,7 +5,15 @@ import '../../theme.dart';
 
 /// Something to read above the choices.
 class PanelPage<T> extends StatelessWidget {
-  const PanelPage({super.key, required this.options, required this.onSelect, this.heading, this.text, this.selected});
+  const PanelPage({
+    super.key,
+    required this.options,
+    required this.onSelect,
+    this.heading,
+    this.text,
+    this.selected,
+    this.focusNode,
+  });
 
   final String? heading;
   final String? text;
@@ -14,6 +22,7 @@ class PanelPage<T> extends StatelessWidget {
 
   /// The one in force. The list starts there.
   final T? selected;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -41,6 +50,7 @@ class PanelPage<T> extends StatelessWidget {
         ),
       Flexible(
         child: OptionList(
+          focusNode: focusNode,
           isAutofocused: true,
           options: options,
           selected: selected,

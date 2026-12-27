@@ -375,10 +375,10 @@ class _ControlsState extends State<_Controls> {
       ),
     if (_isChosen)
       RowAction(
-        label: t('disconnect'),
+        label: describeLettingGo(_session.devices),
         icon: AppIcons.disconnect,
         isIconOnly: _isInHand && _session.devices.canTakeBack,
-        onSelect: () => _session.devices.release(isChosen: true),
+        onSelect: () => unawaited(_session.devices.letGo()),
       ),
   ];
 

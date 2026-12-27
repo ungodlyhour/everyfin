@@ -217,6 +217,20 @@ void main() {
       expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
     });
 
+    checkPage('plays on when somebody lets go of the device', (ctx) async {
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+      expect(ctx.sut.endsThere, isFalse);
+
+      await ctx.sut.letGo();
+      await ctx.time.pass(second);
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.ours.phase, 'playing');
+      expect(ctx.ours.items, ['b']);
+      expect(ctx.ours.asked.where((words) => words['type'] == 'STOP'), isEmpty);
+    });
+
     checkPage('is no trouble here when it goes, or its server does', (ctx) async {
       await ctx.playElsewhere(['b']);
       await ctx.cast();

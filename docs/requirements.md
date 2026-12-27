@@ -1319,7 +1319,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - A film that is stopped there costs the server nothing any more twenty seconds later, also when it was still on its way.
 - What the same person plays on another Chromecast stays as it is, also when it is the same title.
 
-**Check:** send a film, close the app for good, and wait for ten minutes. The film plays on, and the server has its place. Open the app: the film is at the lower edge at the right second. Tap "Disconnect", leave the app and come back: nothing of it is there. Send a film that the server needs more than ten seconds for, close the app at once and open it again: the film comes. Send it once more and stop it before it is there: twenty seconds later the server converts nothing. Send two episodes, close the app during the first, and open it for a second or two just when that ends: the next one comes.
+**Check:** send a film, close the app for good, and wait for ten minutes. The film plays on, and the server has its place. Open the app: the film is at the lower edge at the right second. Choose this phone in the list, leave the app and come back: nothing of it is there. Send a film that the server needs more than ten seconds for, close the app at once and open it again: the film comes. Send it once more and stop it before it is there: twenty seconds later the server converts nothing. Send two episodes, close the app during the first, and open it for a second or two just when that ends: the next one comes.
 
 ### CST-5: when it does not work, it says so
 
@@ -1377,6 +1377,15 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Playing something of one's own there asks first (CST-1).
 
 **Check:** cast a film as one person, and choose the same TV on the phone of another: the film plays on, and its remote is there. Pause it from there. There is no "Next", no queue and no "Continue on this phone". Play another film: the question names the first one. Say no, and it plays on.
+
+### CST-11: letting go
+
+- "Stop casting" ends what this person has cast and lets go of the device. It does the same wherever it stands: at the foot of the list and on the remote.
+- An app on a TV, and what somebody else has cast, plays on. There it is called "Disconnect".
+- Whoever chooses the device in their hand in the list plays here again, and what they had cast plays on there.
+- With one in use, the foot of the list also has how loud it is.
+
+**Check:** cast a film, open the list, make it louder there, and press "Stop casting": the TV is free, and the film is where it stopped. Cast it again and choose "This phone": it plays on. Choose an app on a TV that plays, and press "Disconnect": it plays on.
 
 ## On Android TV
 

@@ -158,6 +158,7 @@
   "cast_out_of_reach": "{name} can't reach your server at {address}",
   "cast_refused": "{name} didn't start playing",
   "cast_starting": "Starting",
+  "cast_stop": "Stop casting",
   "cast_stopped": "{name} stopped by itself",
   "cast_unanswered": "{name} doesn't answer",
   "cast_untrusted": "Play on {name} anyway?",

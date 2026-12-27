@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/button_row.dart';
 import '../../components/edges.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
@@ -19,12 +20,14 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
+import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../play_item.dart';
 import 'cast_texts.dart';
 import 'control_screen.dart';
 import 'panel_page.dart';
+import 'volume_line.dart';
 
 /// What has to do with the other device itself. The newest of these is the one that counts.
 const deviceSubject = 'device';
@@ -160,6 +163,8 @@ class _DevicePanelState extends State<_DevicePanel> {
   Timer? _patience;
 
   CastNews? _trouble;
+  final _listNode = FocusNode();
+  final _footNode = FocusNode();
 
   @override
   void initState() {
@@ -174,6 +179,8 @@ class _DevicePanelState extends State<_DevicePanel> {
   void dispose() {
     _sight.dispose();
     _rest();
+    _listNode.dispose();
+    _footNode.dispose();
     super.dispose();
   }
 
@@ -248,6 +255,25 @@ class _DevicePanelState extends State<_DevicePanel> {
     }
   }
 
+  void _letGo() {
+    _route.leave();
+    unawaited(widget.devices.letGo());
+  }
+
+  bool _onPress(RemotePress press) {
+    final next = switch (press.key) {
+      RemoteKey.down when _listNode.hasFocus => _footNode,
+      RemoteKey.up when _footNode.hasFocus => _listNode,
+      _ => null,
+    };
+    if (next?.context == null) {
+      return false;
+    }
+
+    next!.requestFocus();
+    return true;
+  }
+
   /// With the one in use or on its way, also before it was found again.
   List<OtherDevice> _update(List<SessionInfoDto> apps) {
     final RemoteDevices(:coming, :current, :casting) = widget.devices;
@@ -260,8 +286,15 @@ class _DevicePanelState extends State<_DevicePanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Panel(
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: Observe(widget.devices.current, builder: _buildPanel),
+  );
+
+  Widget _buildPanel(BuildContext context, RemotePlayer? remote) => Panel(
     title: t('play_on'),
+    foot: remote == null || !_services.platform.isNear ? null : _buildInUse(remote),
     child: LoadView(
       load: widget.devices.getDevices,
       interval: panelRefresh,
@@ -270,6 +303,7 @@ class _DevicePanelState extends State<_DevicePanel> {
         builder: (context) {
           final others = _update(apps);
           final list = PanelPage(
+            focusNode: _listNode,
             // Below the list where that can still grow, because above it this would move it.
             text: others.isEmpty && _search == null ? t('devices_none') : null,
             selected: widget.devices.current.value?.session.value.id ?? _thisDevice,
@@ -289,6 +323,23 @@ class _DevicePanelState extends State<_DevicePanel> {
           return _search == null ? list : _withNews(list, hasOthers: others.isNotEmpty);
         },
       ),
+    ),
+  );
+
+  /// What can be done with the one in use without its remote.
+  Widget _buildInUse(RemotePlayer remote) => Observe(
+    remote.session,
+    builder: (context, _) => Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (remote.can(GeneralCommandType.setVolume)) VolumeLine(remote: remote),
+        ButtonRow(
+          kind: RowKind.steps,
+          focusNode: _footNode,
+          actions: [RowAction(label: describeLettingGo(widget.devices), icon: AppIcons.disconnect, onSelect: _letGo)],
+        ),
+      ],
     ),
   );
 

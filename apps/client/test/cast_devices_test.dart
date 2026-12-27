@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/panel.dart';
 import 'package:client/components/question.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/running.dart';
@@ -8,6 +9,7 @@ import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/remote/device_panel.dart';
 import 'package:client/screens/remote/device_strip.dart';
+import 'package:client/screens/remote/volume_line.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -669,6 +671,61 @@ void main() {
       await choose(ctx);
 
       expect(find.text('Mum is playing Film 2 on Den.'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('the list, for the one in use,', () {
+    Finder line() => find.descendant(of: find.byType(Panel), matching: find.byType(VolumeLine));
+
+    testWidgets('has how loud it is, and ends what was sent there', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.cast();
+      await ctx.play(newFilm(1));
+      await ctx.settle(connected);
+      await openList(ctx);
+      final level = ctx.device.level;
+      await ctx.fingers.tap(tester.getCenter(find.bySemanticsLabel('Louder').hitTestable()));
+      await ctx.settle();
+      expect(ctx.device.level, greaterThan(level));
+
+      await tap(ctx, find.text('Stop casting'));
+
+      expect(line(), findsNothing);
+      expect(ctx.device.page, isNull);
+      expect(ctx.session.devices.current.value, isNull);
+      expect(find.byType(DeviceStrip), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves an app alone, and works with keys', (tester) async {
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [newDevice(item: newPlayingFilm(2))],
+        },
+        phone: null,
+        window: const Size(1280, 800),
+      );
+      await ctx.session.devices.choose(SessionInfoDto(newDevice(item: newPlayingFilm(2))));
+      await ctx.settle();
+      await openList(ctx, found: const []);
+      expect(line(), findsOneWidget);
+      expect(find.text('Stop casting'), findsNothing);
+
+      await ctx.press([down, down, select]);
+
+      expect(ctx.session.devices.current.value, isNull);
+      expect(ctx.server.requests.where((request) => request.uri.path.contains('/Playing')), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('has none of it while this phone plays', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+
+      expect(line(), findsNothing);
+      expect(find.text('Disconnect'), findsNothing);
       await ctx.finish();
     });
   });

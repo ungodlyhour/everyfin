@@ -34,6 +34,9 @@ String _describeTrouble(CastTrouble trouble, CastNews news) {
   };
 }
 
+/// What [RemoteDevices.letGo] is called.
+String describeLettingGo(RemoteDevices devices) => t(devices.endsThere ? 'cast_stop' : 'disconnect');
+
 ({String title, String detail}) describeQuestion(RemoteQuestion question) => switch (question) {
   DoubtQuestion(:final device) => (
     title: t('cast_untrusted', {'name': device.name}),

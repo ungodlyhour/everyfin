@@ -338,6 +338,23 @@ void main() {
       expect(ctx.last, isNull);
     });
 
+    check('for good ends the film and its sign-in, and is left at that', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      expect(ctx.sut.endsThere, isTrue);
+
+      unawaited(ctx.sut.letGo());
+      expect(ctx.sut.current.value, isNull);
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.device.lines, 0);
+      expect(ctx.ended, ['cast-token-1']);
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 5);
+      expect(ctx.sut.current.value, isNull);
+    });
+
     check('with nothing on ends the page and the sign-in', (ctx) async {
       await ctx.cast();
 

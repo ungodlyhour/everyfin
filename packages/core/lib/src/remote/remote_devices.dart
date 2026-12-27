@@ -484,6 +484,18 @@ class RemoteDevices {
     unawaited(elsewhere.look());
   }
 
+  /// Whether [letGo] ends what is on there. It does for what this person has cast. An app plays on, and so does whatever
+  /// somebody else has cast.
+  bool get endsThere => current.value != null && casting.value != null && !current.value!.isTheirs;
+
+  /// Leaves the device that was chosen, or the one on its way. It is one thing wherever somebody asks for it: in the list, on
+  /// its remote, at the lower edge of a page and in the notice of the system.
+  Future<void> letGo() async {
+    final stopped = endsThere && current.value!.item != null ? current.value!.stop() : null;
+    release(isChosen: true);
+    await stopped;
+  }
+
   void _leave({bool isChosen = false}) {
     _chooseAnew();
     _drop(isChosen: isChosen);
