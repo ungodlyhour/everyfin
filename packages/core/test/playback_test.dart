@@ -1678,6 +1678,66 @@ void main() {
         });
       });
 
+      group('open the whole of it when the picture never moves in the list from there on,', () {
+        test('and the next time at once', () async {
+          beginInPieces();
+          await ctx.sut.start(ctx.item, from: _minute);
+          final asked = ctx.bodies('/Items/item1/PlaybackInfo').length;
+
+          await ctx.advance(stallLimit - const Duration(seconds: 1), isMoving: false);
+          expect(ctx.player.sessions, hasLength(1));
+          await ctx.advance(const Duration(seconds: 1), isMoving: false);
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.uri.host, 'server');
+          expect(ctx.player.current.log, contains('seek 60'));
+          final bodies = ctx.bodies('/Items/item1/PlaybackInfo').toList();
+          expect(bodies.skip(asked).single['MaxStreamingBitrate'], bodies.first['MaxStreamingBitrate']);
+          expect(ctx.notices, isEmpty);
+
+          await ctx.sut.selectAudio(2);
+
+          expect(ctx.player.current.uri.host, 'server');
+        });
+
+        test('and look for another reason when that is no help', () async {
+          beginInPieces();
+          await ctx.sut.start(ctx.item, from: _minute);
+
+          await ctx.advance(stallLimit, isMoving: false);
+          await ctx.advance(stallLimit, isMoving: false);
+
+          expect(ctx.player.sessions, hasLength(3));
+          expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+        });
+
+        test('but not when it has moved', () async {
+          final relay = beginInPieces();
+          await ctx.sut.start(ctx.item, from: _minute);
+          await ctx.advance(landedAfter);
+
+          await ctx.advance(stallLimit, isMoving: false);
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(await firstOf(relay), 'x20.ts');
+          expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+        });
+
+        test('but not when the line is what it waits for', () async {
+          final relay = beginInPieces();
+          await ctx.sut.start(ctx.item, from: _minute);
+
+          for (var second = 1; second <= stallLimit.inSeconds; second++) {
+            ctx.player.current.arrival = Arrival(received: second * 20000000 ~/ 8 ~/ 2);
+            await ctx.advance(const Duration(seconds: 1), isMoving: false);
+          }
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(await firstOf(relay), 'x20.ts');
+          expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+        });
+      });
+
       test('begin where someone jumped to while the server still said where the pieces are', () async {
         final relay = beginInPieces();
         final hold = relay.holdReads = Completer();

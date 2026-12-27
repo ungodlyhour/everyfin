@@ -2947,6 +2947,11 @@ class Playback {
       return _open();
     }
 
+    // Once the picture has moved in such a list, that is not what stops it.
+    if (!isStarved && _watched < landedAfter && _refuseCutList()) {
+      return _open();
+    }
+
     // A smaller picture may be within the reach of a slow server. If not, it is no help. On a slow line it is.
     if (_foundBitrate != null && !isTooOften && _acceptLook()) {
       _foundBitrate = null;
