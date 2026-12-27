@@ -173,6 +173,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Letting go puts the mark at what was to be seen a quarter of a second before, because every hand is late by that much. Where a chapter or an intro begins or ends just there, it stands exactly at that. A key that was held only a little too long was one press.
 - After that, presses are for coming closer. The first is as long as that speed asks for, 60, 30 or 10 seconds, and each turn makes them shorter, down to 2. A smaller, darker picture on each side of the one above the mark shows where the next press leads, or only its time where the server has no other picture for that. The video goes there a little later than after a press by itself, and then a press is as long as the person has chosen again.
 - While a key is held, the other arrow ends that and is the first turn. OK goes there at once, and Back leaves everything as it was. The key does nothing more after those two until it is pressed again. When a TV never says that a key was let go, the mark stands half a second later, where it was last heard of. After one press the video goes there two seconds later then.
+- A remote with a touch surface moves the mark by that as well (APT-2).
 - The mark stops a little before the end, because the end itself starts the next video.
 - Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.
 - A jump back never ends later than the place it was made for by more than two seconds, so pressing it again and again always gets further back. Some videos can only start every ten seconds, and there it goes a little further back. The same goes for a video that is resumed: a few seconds are seen again, and none are missed.
@@ -1508,8 +1509,13 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - One press on the ring moves the highlight by one. Held down it goes on until it is let go of.
 - OK held down opens the menu of a title, as on other TVs.
 - Play/Pause pauses and goes on, once for each press, also with the controls out of sight. On the home page of the TV it pauses a song of ours.
+- With nothing over a video, a swipe brings its line and does no more, so nobody gets anywhere by accident. A thumb that only lies there or brushes the surface does nothing at all.
+- On the line a swipe to the side takes the mark along. Slowly, half a minute goes by over the width of the surface, and fast up to a quarter of the video. One that is lifted while it is fast glides on a little, and a touch stops it. A mark that waits under a resting thumb stands still.
+- The video goes there on OK and at no other time, and plays on from there also after a pause. What the thumb does in the tenth of a second before OK does not count, because no thumb presses without slipping. Back forgets the mark. So do the way to the buttons, and ten seconds without a touch while the video plays.
+- After a swipe a press on the ring is for coming closer, as after a held key (PLY-1). The first is 10 seconds, and each turn makes them shorter.
+- Up and down on the line, and everywhere else in the app, a swipe is an arrow. While VoiceOver reads, swipes belong to that.
 
-**Check:** sign in, find a film, play it and open a channel with the ring, OK and Back alone. Hold the ring over a long row. Hold OK on a card. Press Play/Pause in a film, during a song, and during a song on the home page of the TV.
+**Check:** sign in, find a film, play it and open a channel with the ring, OK and Back alone. Hold the ring over a long row. Hold OK on a card. Press Play/Pause in a film, during a song, and during a song on the home page of the TV. In a film, swipe once: the line is there, and the film goes on. Swipe slowly, then fast, both ways, and lift the thumb in the middle of a fast one. Rest it on the surface: the mark stands still. Come closer with the ring, and press OK. Swipe again and press Back, and once more and wait. Pause, swipe, and press OK: it plays from there. Swipe up to the title and down to the buttons. The rest is in `packages/core/test/line_thumb_test.dart`, `apps/client/test/remote_surface_test.dart` and `tvos_surface_test.dart`, with touches that were written down.
 
 ### APT-3: typing
 

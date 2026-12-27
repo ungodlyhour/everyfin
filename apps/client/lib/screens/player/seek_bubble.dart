@@ -101,7 +101,7 @@ class SeekBubble extends StatelessWidget {
         style: TextStyles.label,
       ),
       null => Text(
-        describePlace(context, player, place, isLive: isLive, programme: programme),
+        isRunning ? _told(context) : describePlace(context, player, place, isLive: isLive, programme: programme),
         style: TextStyles.label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,

@@ -80,6 +80,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Setting<bool> _isInfoShown = _session.preferences.isInfoShown;
   late final Hands? _hands = _services.hands;
   late final bool _hasVolume = _services.platform.hasVolume;
+  late final RemoteSurface? _surface = _services.platform.remoteSurface;
   late final Scrubber _scrubber = Scrubber(
     player: _player,
     profile: _session.profile,
@@ -310,7 +311,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onHand()).cancel,
       if (_services.platform.screenCare case final ScreenCare care) care.canTurn.listen((_) => _refresh()),
       if (_small case final SmallPicture small) small.isOn.listen((_) => _onSmall()),
+      if (_surface case final RemoteSurface surface) ...[
+        surface.thumb.listen(_onThumb).cancel,
+        _scrubber.isSwept.listen((_) => _onSwept()),
+        _services.idle.isIdle.listen((_) => _followSurface()),
+      ],
     ];
+    FocusManager.instance.addListener(_onFocus);
     _notices = _playback.notices.listen(_onNotice);
     // A key that leads there has hidden the pointer before.
     _buttons.addListener(() => _isPointed = _buttons.hasFocus && (_hands?.hasMouse ?? false));
@@ -323,6 +330,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onAnyKey);
+    FocusManager.instance.removeListener(_onFocus);
+    _surface?.use = SurfaceUse.arrows;
     for (final stop in _stops) {
       stop();
     }
@@ -493,6 +502,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onPoint(bool isPointed) => mounted ? setState(() => _isLinePointed = isPointed) : null;
 
   void _onScrub(Duration? target) {
+    _followSurface();
     final isScrubbing = target != null;
     // The line shows where a pull on the picture leads. Taps have a sign for that.
     final hasControls = _hasControls || _scrubber.isHeld && _stage.form == ControlsForm.over;
@@ -797,6 +807,78 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _ => null,
   };
 
+  bool get _isOnLine => _hasControls && _timeline.hasFocus;
+
+  /// In front of the bare picture and on the line, the touch surface of the remote is for the line. Everywhere else swipes
+  /// are arrows.
+  void _followSurface() {
+    final surface = _surface;
+    if (surface == null) {
+      return;
+    }
+
+    final isForLine =
+        (_isOnLine || !_hasControls) &&
+        _isReady &&
+        !_isCovered &&
+        !_services.idle.isIdle.value &&
+        (ModalRoute.of(context)?.isCurrent ?? false);
+    surface.use = switch (isForLine) {
+      false => SurfaceUse.arrows,
+      true => _scrubber.isByThumb ? SurfaceUse.thumbAndOk : SurfaceUse.thumb,
+    };
+  }
+
+  /// Away from the line OK means something else, and no longer the mark that waits for it.
+  void _onFocus() {
+    if (_scrubber.isByThumb && !_isOnLine) {
+      _scrubber.cancel();
+    }
+    _followSurface();
+  }
+
+  void _onThumb(ThumbNews news) {
+    switch (news.phase) {
+      case ThumbPhase.down:
+        _scrubber.touch(news.spot);
+      case ThumbPhase.move:
+        if (_scrubber.slide(news.spot, isOnLine: _isOnLine) case final ThumbSwipe swipe when !_noteThumb()) {
+          _onSwipe(swipe);
+        }
+      case ThumbPhase.up:
+        _scrubber.lift();
+    }
+  }
+
+  /// Somebody is there, as with a press. Returns whether that was all it told.
+  bool _noteThumb() {
+    _player.noteActivity();
+    return _services.noticePress(_session);
+  }
+
+  void _onSwept() {
+    _followSurface();
+    if (_scrubber.isSwept.value && _noteThumb()) {
+      _scrubber.cancel();
+    }
+  }
+
+  /// With nothing on the screen a swipe only brings the line, so nobody gets anywhere by accident.
+  void _onSwipe(ThumbSwipe swipe) {
+    if (!_hasControls) {
+      return _showControls(_resting);
+    }
+
+    switch (swipe) {
+      case ThumbSwipe.up:
+        _onPress(const RemotePress(RemoteKey.up, isRepeat: false));
+      case ThumbSwipe.down:
+        _onPress(const RemotePress(RemoteKey.down, isRepeat: false));
+      case ThumbSwipe.along:
+        break;
+    }
+  }
+
   void _scrubToChapter(int direction) {
     if (_isReady && _player.chapters.value.length > 1) {
       _showControls(_resting);
@@ -875,6 +957,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final queue = _player.state.value;
     final stage = _stage = _findStage(context);
     _followStage();
+    _followSurface();
     return BackForKeys(
       isKept: !_canLeave,
       isBegun: _isScrubbing || _isLocked || _isWhole,
