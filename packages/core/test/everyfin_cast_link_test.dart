@@ -117,7 +117,7 @@ void main() {
     checkOurs('that knows our page has it there, and says the same steps', (ctx) async {
       expect(await ctx.cast(), isTrue);
 
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
       expect(ctx.lines, 1);
       expect(ctx.pages, isEmpty);
       expect(ctx.ourPages.length, 1);
@@ -131,7 +131,7 @@ void main() {
 
       expect(await ctx.cast(), isTrue);
 
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
       expect(ctx.lines, 1);
       expect(ctx.deviceWords().where((word) => word == 'GET_APP_AVAILABILITY'), hasLength(1));
       expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
@@ -169,7 +169,7 @@ void main() {
       await ctx.time.pass(second * 8);
 
       expect(await done, isTrue);
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
       expect(ctx.device.page, ctx.page);
 
       await ctx.play(['a']);
@@ -192,11 +192,51 @@ void main() {
       await ctx.time.pass(second * 6);
 
       expect(await done, isTrue);
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
       expect(ctx.device.page, ctx.page);
       await ctx.play(['a']);
       expect(ctx.remote.item!.id, 'a');
       expect(ctx.tokens, hasLength(2));
+    });
+
+    checkPage('has the one of Jellyfin for the first title when ours does not come up for that', (ctx) async {
+      ctx.device.isActiveInput = false;
+      ctx.newOwnPage = () => ctx.makeOwnPage(wakes: null);
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.device.page, isNull);
+
+      await ctx.play(['a', 'b'], start: 1, from: minute, wait: second * 11);
+      expect(ctx.device.page, ctx.ours);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('b', true));
+      await ctx.time.pass(second * 8);
+
+      expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+      expect((ctx.remote.item!.id, ctx.remote.queue.value.items.length), ('b', 2));
+      expect(ctx.news, ['connecting', 'ready', 'starting', 'ready']);
+      expect(ctx.tokens, {'t1', 'cast-token-1'});
+      expect(ctx.ended, isEmpty);
+      await ctx.remote.pause();
+      await ctx.time.pass(second);
+      expect(ctx.page.state, 'PAUSED');
+    });
+
+    checkPage('has nothing on another page either when that was stopped or left meanwhile', (ctx) async {
+      for (final give in [() => unawaited(ctx.remote.stop()), () => ctx.sut.release()]) {
+        ctx.device.isActiveInput = false;
+        ctx.newOwnPage = () => ctx.makeOwnPage(wakes: null);
+        ctx.restart();
+        await ctx.cast();
+        await ctx.play(['a'], wait: second * 4);
+
+        give();
+        await ctx.time.pass(second * 20);
+
+        expect(ctx.pages.expand((page) => page.asked), isEmpty);
+        ctx.sut.release();
+        await ctx.time.pass(second * 10);
+        expect(ctx.device.page, isNull);
+        expect(ctx.tokens, ['t1']);
+      }
     });
 
     checkPage('waits for a page that takes nine seconds', (ctx) async {
@@ -231,7 +271,7 @@ void main() {
       expect(ctx.pages, isEmpty);
       expect(ctx.device.page, isNull);
       expect(ctx.ourPages.expand((page) => page.asked), isEmpty);
-      expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
+      expect(ctx.deviceWords(), isNot(contains('LAUNCH')));
     });
 
     checkOurs('gives way to another one that is chosen meanwhile', (ctx) async {

@@ -29,6 +29,16 @@ class CastSent {
   final String? run;
 }
 
+/// The device does not begin with our own page, or that says nothing. It may do better with Jellyfin's.
+class CastPageAbsent implements Exception {
+  const CastPageAbsent(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => reason;
+}
+
 /// To a page on a Chromecast, with no server in between. The page is told what to play and does the rest with the server
 /// itself, so it plays on without us.
 abstract interface class CastLink implements RemoteLink {
@@ -55,7 +65,8 @@ abstract interface class CastLink implements RemoteLink {
   /// From now on the page tells us how it is.
   Future<void> greet();
 
-  /// Puts the page there if it is not.
+  /// Puts the page there if it is not, and has the server let the device in. Throws a [CastPageAbsent] where another page
+  /// may do better.
   Future<void> launch();
 
   /// Nobody here sees or hears anything of the device from now on until [wake], and the program may stand still. What was

@@ -70,7 +70,7 @@ void main() => withServer('cast-page', (find) {
     );
   }
 
-  Future<CastLink> cast([CastNeighbour neighbour = den]) async {
+  Future<CastWay> cast([CastNeighbour neighbour = den]) async {
     final link = await sut.open(neighbour);
     expect(link, isNotNull, reason: '${sut.news.value?.trouble}');
     return link!;
@@ -107,7 +107,7 @@ void main() => withServer('cast-page', (find) {
     );
   }
 
-  RemotePlayer control(CastLink link) {
+  RemotePlayer control(CastWay link) {
     final watch = Stopwatch()..start();
     return RemotePlayer(
       link: link,
@@ -178,7 +178,7 @@ void main() => withServer('cast-page', (find) {
     await until('it is there', () => (second.position - minute * 6).abs() < const Duration(seconds: 2));
     final token = store.values.entries.singleWhere((entry) => entry.key.endsWith('/cast')).value;
     await second.stop();
-    await link.leave();
+    await link.link.leave();
 
     expect(await findPlace(film), greaterThanOrEqualTo(minute * 6));
     expect(device.page, isNull);

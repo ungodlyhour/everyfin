@@ -1286,6 +1286,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - "Play on another device" (DEV-2) also has the Chromecasts, TVs with Google Cast and speakers at home. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger. On a phone the list is as high from the first moment on as it stays, and scrolls where there are more.
 - Below its name stands what it is, "Chromecast" or "Speaker", and what is sent there from here. Of two with one name the model stands there as well. A TV on which a Jellyfin app is open is there once, as that app, because it can do more.
 - They are looked for exactly while the list is open and somebody sees it. When none has been found after eight seconds, the list says that they have to be in the same network. Where the system does not let the app look, it says that, with the way to the settings.
+- Choosing one ends nothing there. With nothing on here it is only remembered, and whatever is played next goes to it. Its page then comes with that title. A Chromecast that says itself that it shows its own idle screen gets the page at once, so that the first film does not wait for it. A TV that does not say so gets nothing, as somebody may be watching something else on it.
 - The one that was chosen says in its line how far it is, and the list closes once it is there. Whoever closes it earlier hears at the edge of the page how it went, also after others that did not answer, and what plays here plays on until then. Choosing it again on its way for another film sends that one, and nothing begins here meanwhile.
 - A device that cannot show that it is a real one is asked about once each time it is chosen. It gets nothing before a yes.
 
@@ -1357,7 +1358,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 ### CST-9: our own page where the device knows it
 
 - Our page (CST-7) is the one that plays on Chromecasts and TVs with Google Cast that know it. Until Google has published it, those are only the ones that were named there, and on all others nothing is different.
-- A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that. Speakers and displays such as the Nest Hub have that one anyway.
+- A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that, also when that is found out with the first film. Speakers and displays such as the Nest Hub have that one anyway.
 - While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
 - An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
 - What is asked for shows here at once, and what somebody does with another remote within a second. What is asked while a film still opens is done once it is there. Next and Previous lead to the same title then as later, and leave the film alone when they take each other back before the TV has heard of it. Stop ends it at once also then.

@@ -246,6 +246,7 @@ class CastContext {
                 },
               )
               ..proof = hex(_proof)
+              ..isActiveInput = true
               ..delay = const Duration(seconds: 2)
               ..endTime = const Duration(milliseconds: 100),
     };

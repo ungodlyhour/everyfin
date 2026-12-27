@@ -22,7 +22,7 @@ void main() {
     check('gets the page ready and says each step', (ctx) async {
       expect(await ctx.cast(), isTrue);
 
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
       expect(ctx.remote.session.value.id, 'den');
       expect(ctx.remote.name, 'Den');
       expect(ctx.remote.item, isNull);
@@ -56,10 +56,11 @@ void main() {
       expect(await ctx.choose(), isTrue);
 
       expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
-      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.news, ['connecting', 'ready']);
     });
 
     check('ends the last one first, and only then lets the next one in', (ctx) async {
+      ctx.device.proofTime = second * 3;
       final first = ctx.choose();
       await ctx.time.pass(second);
 
@@ -68,7 +69,7 @@ void main() {
       expect(await first, isFalse);
       expect(ctx.device.page, isNull);
       expect(ctx.remote.name, 'Kitchen');
-      expect(ctx.tokens, ['t1', 'cast-token-2']);
+      expect(ctx.tokens, ['t1', 'cast-token-1']);
       await ctx.play(['a']);
       expect(ctx.remote.isPlaying, isTrue);
     });
@@ -84,12 +85,14 @@ void main() {
       await ctx.time.pass(second * 12);
       expect(await done, isTrue);
 
+      await ctx.play(['b']);
       await ctx.time.pass(minute);
       expect(ctx.tokens, contains('cast-token-2'));
       expect(ctx.remote.name, 'Kitchen');
     });
 
     check('is over when they go back to this device meanwhile', (ctx) async {
+      ctx.device.proofTime = second * 3;
       final done = ctx.choose();
       await ctx.time.pass(second);
 
@@ -182,7 +185,7 @@ void main() {
         expect(ctx.questions, 1);
         expect(ctx.server.changes, isEmpty);
         expect(ctx.told, isEmpty);
-        expect(ctx.news, ['connecting', 'starting']);
+        expect(ctx.news, ['connecting']);
 
         answer.complete(true);
         await ctx.time.pass(second);
@@ -198,7 +201,7 @@ void main() {
       expect(await ctx.cast(), isFalse);
 
       expect(ctx.questions, 1);
-      expect(ctx.news, ['connecting', 'starting', '-']);
+      expect(ctx.news, ['connecting', '-']);
       expect(ctx.device.page, isNull);
       expect(ctx.server.changes, isEmpty);
       expect(ctx.told, isEmpty);
@@ -221,7 +224,7 @@ void main() {
 
   group('says why nothing came of it', () {
     Future<void> expectTrouble(CastContext ctx, CastTrouble trouble) async {
-      final done = ctx.choose();
+      final done = ctx.choose(den, BaseItemDto(newFilm('a')));
       await ctx.time.pass(second * 30);
 
       expect(await done, isFalse);
@@ -630,7 +633,7 @@ void main() {
 
     check('before a page that takes long ends that when it comes', (ctx) async {
       ctx.device.delay = second * 8;
-      final done = ctx.choose();
+      unawaited(ctx.choose());
       await ctx.time.pass(second * 2);
 
       ctx.sut.release();
@@ -638,7 +641,6 @@ void main() {
       expect(ctx.ended, ['cast-token-1']);
       await ctx.time.pass(second * 3);
 
-      expect(await done, isFalse);
       expect(ctx.device.page, isNull);
       expect(ctx.deviceWords(), contains('STOP'));
       expect(ctx.device.lines, 0);
@@ -1624,6 +1626,7 @@ void main() {
     });
 
     check('gives up one that is on its way', (ctx) async {
+      ctx.device.proofTime = second * 3;
       final done = ctx.choose();
       await ctx.time.pass(second);
 
@@ -1648,6 +1651,192 @@ void main() {
 
       expect(ctx.ended, ['cast-token-1']);
       expect(ctx.lines, lines);
+    });
+  });
+
+  group('a device that somebody may be using', () {
+    void use(CastContext ctx) => ctx.device.isActiveInput = false;
+
+    check('gets nothing before the first title, and no sign-in', (ctx) async {
+      use(ctx);
+
+      expect(await ctx.cast(), isTrue);
+
+      expect(ctx.remote.name, 'Den');
+      expect(ctx.news, ['connecting', 'ready']);
+      expect(ctx.deviceWords(), ['GET_APP_AVAILABILITY', 'GET_STATUS']);
+      expect(ctx.device.page, isNull);
+      expect(ctx.tokens, ['t1']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      expect(ctx.deviceWords(), hasLength(2));
+      expect(ctx.device.lines, 0);
+    });
+
+    check('gets its page with the first title, and only once', (ctx) async {
+      use(ctx);
+      await ctx.cast();
+      ctx.news.clear();
+
+      await ctx.play(['a'], wait: second * 5);
+
+      expect(ctx.news, ['starting', 'ready']);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('a', false));
+      await ctx.play(['b']);
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.pages, hasLength(1));
+      expect(ctx.tokens, {'t1', 'cast-token-1'});
+    });
+
+    check('shows the title at once while the page is still on its way', (ctx) async {
+      use(ctx);
+      await ctx.cast();
+
+      await ctx.play(['a', 'b'], wait: const Duration(milliseconds: 100));
+
+      expect(ctx.device.page, isNull);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('a', true));
+      expect(ctx.last!.step, CastStep.starting);
+    });
+
+    check('plays only what was asked for last, and nothing that was stopped before it came', (ctx) async {
+      use(ctx);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second);
+      await ctx.play(['b'], wait: second * 5);
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.told, ['PlayNow']);
+
+      ctx.device.leavePage();
+      await ctx.time.pass(second);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second);
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 8);
+
+      expect(ctx.pages.last.asked, isEmpty);
+      expect(ctx.last!.step, CastStep.ready);
+    });
+
+    check('takes along what plays here, which plays on here until the page is told', (ctx) async {
+      use(ctx);
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      final done = ctx.choose();
+      await ctx.time.pass(second * 2);
+      expect((ctx.player.isIdle, ctx.last!.step), (false, CastStep.starting));
+
+      await ctx.time.pass(second * 4);
+
+      expect(await done, isTrue);
+      expect((ctx.player.isIdle, ctx.page.itemId), (true, 'e1'));
+    });
+
+    for (final (what, answer, trouble) in [
+      ('is away', const ServerUnreachable('gone'), CastTrouble.serverAway),
+      ('has signed them out', _refused, CastTrouble.signedOut),
+    ]) {
+      check('says with the first title that the server $what, and goes on once it does not', (ctx) async {
+        use(ctx);
+        await ctx.cast();
+        final last = ctx.server.answers['POST /QuickConnect/Authorize'];
+        ctx.server.answers['POST /QuickConnect/Authorize'] = answer;
+
+        await ctx.play(['a'], wait: second * 5);
+
+        expect(ctx.last!.trouble, trouble);
+        expect(ctx.remote.item, isNull);
+        expect(ctx.told, isEmpty);
+
+        ctx.server.answers['POST /QuickConnect/Authorize'] = last;
+        await ctx.play(['a'], wait: second * 5);
+        expect((ctx.page.itemId, ctx.last!.step), ('a', CastStep.ready));
+      });
+    }
+
+    check('is tried again for each title when it does not take the page', (ctx) async {
+      use(ctx);
+      await ctx.cast();
+      ctx.device.refuses = (words) => words['type'] == 'LAUNCH';
+
+      await ctx.play(['a'], wait: second * 8);
+      expect(ctx.last!.trouble, CastTrouble.refused);
+
+      ctx.device.refuses = (_) => false;
+      unawaited(ctx.sut.tryAgain());
+      await ctx.time.pass(second * 5);
+      expect(ctx.page.itemId, 'a');
+    });
+
+    check('is told what was asked for before this device went to sleep', (ctx) async {
+      use(ctx);
+      await ctx.cast();
+      await ctx.play(['a'], wait: const Duration(milliseconds: 10));
+
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(second * 8);
+
+      expect((ctx.page.itemId, ctx.device.lines), ('a', 0));
+    });
+  });
+
+  group('a page that comes before anything is to play', () {
+    check('is ready for the first title', (ctx) async {
+      await ctx.cast();
+      expect(ctx.device.page, ctx.page);
+      expect(ctx.told, isEmpty);
+
+      await ctx.play(['a'], wait: second * 2);
+
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.pages, hasLength(1));
+    });
+
+    check('is the same one when a title is chosen while it is on its way', (ctx) async {
+      expect(await ctx.choose(), isTrue);
+      await ctx.play(['a'], wait: second * 5);
+
+      expect((ctx.page.itemId, ctx.pages.length, ctx.tokens.length), ('a', 1, 2));
+    });
+
+    check('does not come where the screen shows something else or nothing', (ctx) async {
+      ctx.device.isStandby = true;
+      await ctx.cast();
+      expect(ctx.device.page, isNull);
+
+      ctx.sut.release();
+      ctx.device
+        ..isStandby = false
+        ..show('other');
+      await ctx.time.pass(second);
+      await ctx.cast();
+      expect(ctx.device.pageId, 'other');
+      expect(ctx.tokens, ['t1']);
+    });
+
+    check('does not end the sign-in of what this person has on elsewhere', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      await ctx.cast(kitchen);
+      await ctx.time.pass(minute);
+
+      expect(ctx.devices['kitchen']!.page, isNull);
+      expect(ctx.tokens, {'t1', 'cast-token-1'});
+      expect((ctx.page.itemId, ctx.page.state), ('a', 'PLAYING'));
+    });
+
+    check('is nobody\'s trouble when it does not come', (ctx) async {
+      ctx.device.refuses = (words) => words['type'] == 'LAUNCH';
+      await ctx.cast();
+      await ctx.time.pass(second * 10);
+
+      expect(ctx.news, ['connecting', 'ready']);
+      expect(ctx.sut.current.value, isNotNull);
+
+      ctx.device.refuses = (_) => false;
+      await ctx.play(['a'], wait: second * 5);
+      expect(ctx.page.itemId, 'a');
     });
   });
 

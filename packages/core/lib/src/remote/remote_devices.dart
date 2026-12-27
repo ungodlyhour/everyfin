@@ -305,12 +305,15 @@ class RemoteDevices {
 
       _drop(isChosen: true);
       final link = await _casts!.open(cast.device);
+      final isWanted = link != null && choice == _choices;
+      // What plays here plays on until something else can begin there.
+      final isReady = isWanted && (coming.value?.instead == null || await _casts.prepare(link));
       if (choice != _choices) {
         link?.close();
         return const DeviceChoice.missed();
       }
 
-      if (link == null) {
+      if (!isReady) {
         return DeviceChoice.missed(_trouble);
       }
 
@@ -537,9 +540,16 @@ class RemoteDevices {
     }
   }
 
-  /// [casting] tells about it.
-  void _onCastProblem(RemotePlayer remote, RemotePlayerProblem problem) =>
-      problem == RemotePlayerProblem.gone && remote == current.value ? release() : null;
+  /// [casting] tells about it, and goes on to do that.
+  void _onCastProblem(RemotePlayer remote, RemotePlayerProblem problem) {
+    if (problem != RemotePlayerProblem.gone || remote != current.value) {
+      return;
+    }
+
+    final trouble = _trouble;
+    release();
+    trouble == null ? null : casting.value = trouble;
+  }
 
   void _lose(RemotePlayer remote) {
     if (remote == current.value) {

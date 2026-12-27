@@ -62,12 +62,13 @@ class _Film {
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
 class JellyfinCastLink implements CastLink {
-  /// [onLeft] hears that the device is let go of, and whether it is done with: nothing plays there that was sent from
-  /// here.
+  /// [letIn] has the server let the device in, and sets the [sender] for that. [onLeft] hears that the device is let go
+  /// of, and whether it is done with: nothing plays there that was sent from here.
   JellyfinCastLink({
     required this.device,
     required this.carrier,
     required CastServer server,
+    required Future<void> Function() letIn,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
     required void Function(CastSent sent) onSent,
@@ -75,6 +76,7 @@ class JellyfinCastLink implements CastLink {
     required Duration Function() steady,
     required Logger logger,
   }) : _server = server,
+       _letIn = letIn,
        _onStep = onStep,
        _onTrouble = onTrouble,
        _onSent = onSent,
@@ -96,6 +98,7 @@ class JellyfinCastLink implements CastLink {
   @override
   final CastNeighbour device;
   final CastServer _server;
+  final Future<void> Function() _letIn;
   final void Function(CastStep step) _onStep;
   final void Function(CastTrouble trouble) _onTrouble;
   final void Function(CastSent sent) _onSent;
@@ -621,12 +624,14 @@ class JellyfinCastLink implements CastLink {
   /// Nothing is told by a page that was there before, so it is asked.
   @override
   Future<void> launch() async {
+    final entry = _letIn()..ignore();
     await _ending;
     final isFound = await carrier.launch(patience: castLaunchLimit);
     if (!_playing.hasSpoken && !_playing.isSilent) {
       isFound ? _playing.assume() : null;
       look().ignore();
     }
+    await entry;
   }
 
   @override
@@ -679,15 +684,15 @@ class JellyfinCastLink implements CastLink {
     required int start,
     required Duration from,
     required TrackChoice tracks,
-  }) => _try(() async {
-    await _checkFit([items[start]]);
+  }) => _try(() {
+    _checkFit([items[start]]);
     _isLess = false;
-    await _begin(items, start, from: from, tracks: tracks);
+    return _begin(items, start, from: from, tracks: tracks);
   });
 
-  Future<void> _checkFit(List<BaseItemDto> items) async {
+  void _checkFit(List<BaseItemDto> items) {
     if (items.map(device.findObstacle).nonNulls.firstOrNull case final CastTrouble trouble) {
-      await _refuse(trouble, 'This does not go there');
+      _refuse(trouble, 'This does not go there');
     }
   }
 
@@ -728,11 +733,13 @@ class JellyfinCastLink implements CastLink {
         await _tellToPlay(film);
         _wait();
       }
-    } on CastFailure catch (error) {
+    } on Exception catch (error) {
       if (_film == film) {
         _film = null;
         _tell();
-        error.kind == CastFailureKind.refused && !carrier.hasPage ? await _refuse(CastTrouble.refused, '$error') : null;
+        if (error case CastFailure(kind: CastFailureKind.refused) when !carrier.hasPage) {
+          _refuse(CastTrouble.refused, '$error');
+        }
         rethrow;
       }
     }
@@ -1004,14 +1011,14 @@ class JellyfinCastLink implements CastLink {
 
   @override
   Future<void> add(List<BaseItemDto> items, {required bool isNext}) => _try(() async {
-    await _checkFit(items);
+    _checkFit(items);
     final film = _film;
     if (film == null) {
       return _begin(items, 0);
     }
 
     if (isNext && film.index < _items.length - 1) {
-      return _refuse(CastTrouble.impossible, 'The page puts everything at the end');
+      _refuse(CastTrouble.impossible, 'The page puts everything at the end');
     }
 
     _items = [..._items, ...items];
@@ -1074,7 +1081,7 @@ class JellyfinCastLink implements CastLink {
     return carrier.tell(jellyfinNamespace, sender.write(command, options, limit: _isLess ? castLessBitrate : null));
   }
 
-  Future<void> _refuse(CastTrouble trouble, String reason) {
+  Never _refuse(CastTrouble trouble, String reason) {
     _onTrouble(trouble);
     throw RemoteLinkFailed(RemotePlayerProblem.failed, reason);
   }

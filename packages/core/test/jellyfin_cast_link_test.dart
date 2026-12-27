@@ -68,7 +68,7 @@ void main() {
       await ctx.cast();
       await ctx.play(['a'], wait: second * 25);
 
-      expect(ctx.news, ['connecting', 'starting', 'ready', 'starting', 'gaveUp!']);
+      expect(ctx.news, ['connecting', 'ready', 'starting', 'gaveUp!']);
       final words = ctx.device.asked.where((message) => message.words?['command'] == 'PlayNow');
       expect(words, hasLength(castTries));
       await ctx.time.pass(second * 5);
@@ -1564,11 +1564,11 @@ void main() {
     check('leaves no question to the page open', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
-      final link = await ctx.casts.rejoin() as JellyfinCastLink?;
+      final link = (await ctx.casts.rejoin())!.link as JellyfinCastLink;
       ctx.device.isStuck = true;
 
       var isOver = false;
-      link!.look().then<void>((_) {}, onError: (_) {}).whenComplete(() => isOver = true).ignore();
+      link.look().then<void>((_) {}, onError: (_) {}).whenComplete(() => isOver = true).ignore();
       ctx.device.leavePage();
       await ctx.time.settle();
 
@@ -1626,7 +1626,7 @@ void main() {
       ctx.sut.release();
       await ctx.time.pass(second);
       expect(ctx.page.itemId, 'c');
-      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.tokens, isNot(contains('cast-token-1')));
 
       await ctx.cast();
       await ctx.play(['a'], wait: const Duration(milliseconds: 1500));
@@ -1645,7 +1645,7 @@ void main() {
       await ctx.time.pass(second * 20);
 
       expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
-      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.tokens, isNot(contains('cast-token-1')));
       hangUp();
     });
 

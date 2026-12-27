@@ -245,13 +245,15 @@ void main() {
   group('choosing a Chromecast', () {
     testWidgets('says how far it is in its line, and closes the list once it is there', (tester) async {
       final ctx = await newContext(tester);
+      ctx.device.proofTime = const Duration(seconds: 2);
       await openList(ctx);
 
-      await choose(ctx, wait: const Duration(milliseconds: 100));
-      expect(detailOf(tester, 'Den'), 'Starting');
+      await tap(ctx, row('Den'));
+      expect(detailOf(tester, 'Den'), 'Connecting');
       expect(find.descendant(of: row('Den'), matching: find.byType(Spinner)), findsOneWidget);
 
-      await ctx.settle(const Duration(seconds: 3));
+      await ctx.settle(const Duration(seconds: 2));
+      await tap(ctx, find.text('Play there'));
       expect(find.text(_titleOfList), findsNothing);
       expect(find.text('What you play now goes to Den'), findsOneWidget);
       expect(find.byType(DeviceStrip), findsOneWidget);
@@ -395,7 +397,7 @@ void main() {
       await ctx.back();
 
       await openListFor(ctx, 2, found: const []);
-      expect(detailOf(tester, 'Den'), 'Starting');
+      expect(detailOf(tester, 'Den'), 'Connecting');
       expect(find.descendant(of: row('Den'), matching: find.byType(Spinner)), findsOneWidget);
       await tap(ctx, row('Den'));
       expect(find.text(_titleOfList), findsOneWidget);

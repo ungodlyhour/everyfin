@@ -46,13 +46,15 @@ const _Title _untitled = (tracks: TrackChoice(), end: Duration.zero, streams: []
 /// To our own page on a Chromecast. It says how it is whenever that changes, so nothing has to be guessed here. Orders
 /// about what plays go to Google's player in it, as from every app that casts.
 class EveryfinCastLink implements CastLink, OwnLink {
-  /// [version] is that of this app, for the server, and [findWishes] is asked for each queue. [onLeft] hears that the
-  /// device is let go of, and whether it is done with: nothing plays there that was sent from here.
+  /// [version] is that of this app, for the server, and [findWishes] is asked for each queue. [letIn] has the server let
+  /// the device in, and sets the [sender] for that. [onLeft] hears that the device is let go of, and whether it is done
+  /// with: nothing plays there that was sent from here.
   EveryfinCastLink({
     required this.device,
     required this.carrier,
     required String version,
     required CastWishes Function() findWishes,
+    required Future<void> Function() letIn,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
     required void Function(CastSent sent) onSent,
@@ -61,6 +63,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     required Logger logger,
   }) : _version = version,
        _findWishes = findWishes,
+       _letIn = letIn,
        _onStep = onStep,
        _onTrouble = onTrouble,
        _onSent = onSent,
@@ -83,6 +86,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   final CastNeighbour device;
   final String _version;
   final CastWishes Function() _findWishes;
+  final Future<void> Function() _letIn;
   final void Function(CastStep step) _onStep;
   final void Function(CastTrouble trouble) _onTrouble;
   final void Function(CastSent sent) _onSent;
@@ -128,6 +132,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   /// Whether the page that is there now has said anything.
   bool _hasSpoken = false;
+  Future<void>? _launching;
 
   /// What Google's player calls that which it has now. It counts up with each title.
   int? _session;
@@ -456,9 +461,19 @@ class EveryfinCastLink implements CastLink, OwnLink {
   }
 
   @override
-  Future<void> launch() async {
-    await carrier.launch(patience: castOwnLaunchLimit);
+  Future<void> launch() => _launching ??= _launch().whenComplete(() => _launching = null);
+
+  Future<void> _launch() async {
+    // The page takes seconds until it is there, and nobody has told it anything until then.
+    final entry = _letIn()..ignore();
+    try {
+      await carrier.launch(patience: castOwnLaunchLimit);
+    } on CastFailure catch (error) {
+      final isAboutPage = error.kind == CastFailureKind.refused || error.kind == CastFailureKind.unanswered;
+      throw isAboutPage ? CastPageAbsent('$error') : error;
+    }
     await _awaitWord();
+    await entry;
   }
 
   /// The page hears nothing before it is up, and what it says then may come before anybody listens.
@@ -466,7 +481,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     final until = _steady() + castTakeLimit;
     while (!_hasSpoken) {
       if (_steady() >= until) {
-        throw const CastFailure(CastFailureKind.unanswered, 'The page says nothing');
+        throw const CastPageAbsent('The page says nothing');
       }
 
       final word = _heard.stream.first;
@@ -538,7 +553,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   Future<void> _send(String run, int index, {required Duration from, required TrackChoice tracks}) async {
     try {
-      carrier.hasPage ? null : await launch();
+      await launch();
       // Something else may have been asked for meanwhile.
       if (run != _run) {
         return;
@@ -558,13 +573,13 @@ class EveryfinCastLink implements CastLink, OwnLink {
           wishes: _findWishes(),
         ),
       );
-    } on CastFailure catch (error) {
+    } on Exception catch (error) {
       // One that says nothing is watched already.
-      if (run == _run && error.kind != CastFailureKind.unanswered) {
+      if (run == _run && !(error is CastFailure && error.kind == CastFailureKind.unanswered)) {
         _run = null;
         _forget();
-        _tell();
-        error.kind == CastFailureKind.refused && !carrier.hasPage ? _refuse(CastTrouble.refused, '$error') : null;
+        // It begins on another page then.
+        error is CastPageAbsent ? null : _tell();
         rethrow;
       }
     }

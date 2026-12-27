@@ -16,6 +16,7 @@ import 'cast_news.dart';
 import 'cast_page.dart';
 import 'cast_server.dart';
 import 'cast_sign_in.dart';
+import 'cast_way.dart';
 import 'everyfin_cast_link.dart';
 import 'everyfin_page.dart';
 import 'jellyfin_cast_link.dart';
@@ -144,6 +145,12 @@ class _Cast {
   /// The most that it may get, in bits per second.
   int? bitrate;
 
+  /// The device says that nobody uses it, so its page may come before anything is to play.
+  bool isFree = false;
+
+  /// Has the token that the server lets the device in with. Null until that is needed.
+  Future<String>? entry;
+
   Future<bool> askForTrust() async => isTrusted = await _mayTrust?.call() ?? false;
 }
 
@@ -205,6 +212,7 @@ class Casts {
 
   /// The last one, which may still be on its way out.
   CastLink? _link;
+  CastWay? _way;
   _Cast? _cast;
   int _turns = 0;
 
@@ -218,19 +226,72 @@ class Casts {
   /// Below the name of the person, so it goes when they do.
   String get _key => '${_account.id}/castDevice';
 
-  /// Gets [device] ready to play for this person, and goes on with what they have on there already. Null when nothing came
-  /// of it, and then [news] says why.
-  Future<CastLink?> open(CastNeighbour device) async {
+  /// Has [device] play for this person from now on, and goes on with what they have on there already. Nothing begins there
+  /// before the first title, unless nobody uses the device. Null when nothing came of it, and then [news] says why.
+  Future<CastWay?> open(CastNeighbour device) async {
     if (!isOn.value) {
       return null;
     }
 
     final askedAt = _steady();
     news.value = CastNews(device, step: CastStep.connecting);
-    final link = await _prepare(
-      _Cast(device, mayTrust: () => asker?.call(DoubtQuestion(device)) ?? Future.value(false)),
-    );
-    return link?..askedAt = askedAt;
+    final cast = _Cast(device, mayTrust: () => asker?.call(DoubtQuestion(device)) ?? Future.value(false));
+    final link = await _prepare(cast);
+    if (link == null) {
+      return null;
+    }
+
+    final way = _lead(link..askedAt = askedAt, cast);
+    if (cast.isFree) {
+      // Nobody waits for it, so nobody hears when it does not come.
+      way.prepare().onError((error, _) => _logger.debug('The page does not come before a title: $error')).ignore();
+    }
+    return way;
+  }
+
+  CastWay _lead(CastLink link, _Cast cast) => _way = CastWay(
+    link,
+    goWithout: (link) => _goWithout(link, cast),
+    onFailed: (error) => _tell(_link!, cast, trouble: _findTrouble(error)),
+  );
+
+  /// Has the page there for what is about to begin. Returns whether it came, and otherwise [news] says why not.
+  Future<bool> prepare(CastWay way) async {
+    final cast = _cast!;
+    _tell(way.link, cast, step: CastStep.starting);
+    try {
+      await way.prepare();
+      return true;
+    } on RemoteLinkFailed {
+      return false;
+    } on Exception catch (error) {
+      _abandon(way.link, cast, error, _findTrouble(error));
+      return false;
+    }
+  }
+
+  /// Null when the person did not want it.
+  static CastTrouble? _findTrouble(Exception error) => switch (error) {
+    CastFailure(kind: CastFailureKind.declined) => null,
+    CastFailure() => CastTrouble.unanswered,
+    RequestRejected(isUnauthorized: true) => CastTrouble.signedOut,
+    // It may also be that something else answers for the server.
+    _ => CastTrouble.serverAway,
+  };
+
+  /// Goes on with Jellyfin's page where ours does not come up. Null when that leads nowhere either, and when nobody wants
+  /// it any more.
+  Future<CastLink?> _goWithout(CastLink link, _Cast cast) async {
+    if (link != _link || link.isLeft) {
+      return null;
+    }
+
+    _logger.debug('Our own page does not come up on the Chromecast');
+    _passedOver.add(cast.device.id);
+    cast.page = _theirs;
+    // The sign-in of the device is as good for the other page.
+    _letIn = null;
+    return _prepare(cast);
   }
 
   Future<CastLink?> _prepare(_Cast cast) async {
@@ -245,40 +306,25 @@ class Casts {
         return null;
       }
 
-      if (!await _join(link, cast)) {
-        await _launch(link, cast);
-      }
+      await _join(link, cast) ? null : await _look(link, cast);
       return link;
-    } on CastFailure catch (error) {
-      if (link == _link && !link.isLeft && _canDoWithout(cast, error)) {
-        _logger.debug('Our own page does not come up on the Chromecast: $error');
-        _passedOver.add(cast.device.id);
-        cast.page = _theirs;
-        return _prepare(cast);
-      }
-
-      _abandon(link, cast, error, error.kind == CastFailureKind.declined ? null : CastTrouble.unanswered);
-    } on RequestRejected catch (error) {
-      _abandon(link, cast, error, error.isUnauthorized ? CastTrouble.signedOut : CastTrouble.serverAway);
+    } on CastPageAbsent {
+      return _goWithout(link, cast);
     } on Exception catch (error) {
-      // It may also be that something else answers for the server.
-      _abandon(link, cast, error, CastTrouble.serverAway);
+      _abandon(link, cast, error, _findTrouble(error));
+      return null;
     }
-    return null;
   }
 
   _Page get _theirs => (id: _findPage() ?? jellyfinCastPage, isOwn: false);
 
-  /// Whether it is our own page that the [error] is about, and not the device.
-  bool _canDoWithout(_Cast cast, CastFailure error) =>
-      cast.page!.isOwn && (error.kind == CastFailureKind.refused || error.kind == CastFailureKind.unanswered);
-
   /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
   /// device does not answer. Nobody has asked for it, so there is no news of that. [patience] is how long the next of
   /// several titles may take to begin.
-  Future<CastLink?> rejoin({Duration patience = remoteGapLimit}) async {
-    final kept = _Kept.read(_store.read(_key));
-    return kept == null || kept.isLeft ? null : _rejoin(kept, patience: patience);
+  Future<CastWay?> rejoin({Duration patience = remoteGapLimit}) async {
+    final kept = _readKept();
+    final link = kept == null || kept.isLeft ? null : await _rejoin(kept, patience: patience);
+    return link == null ? null : _lead(link, _cast!);
   }
 
   /// An idle page there goes only when somebody [isAsking], however this ends.
@@ -302,7 +348,7 @@ class Casts {
       // In another network there may be another device at its address.
       final isOver = await _server.isOn() == false;
       _letIn = isOver && !link.isLeft ? cast : _letIn;
-    } on CastFailure catch (error) {
+    } on Exception catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
     }
     link.close();
@@ -312,25 +358,27 @@ class Casts {
   /// Lets go of the device. What plays there plays on. When it [isChosen], [rejoin] does not go back there.
   void leave({bool isChosen = false}) {
     _turns++;
+    _way?.close();
+    _way = null;
     _link?.close();
     news.value = null;
     if (isChosen) {
       _cast?.isLeft = true;
-      final kept = _Kept.read(_store.read(_key));
+      final kept = _readKept();
       kept == null || kept.isLeft ? null : unawaited(_store.write(_key, kept.asLeft.write()));
     }
   }
 
   /// Nobody sees or hears anything of it for a while, and the program may stand still. What is there stays, without a line.
-  Future<void> rest() async => await _link?.rest();
+  Future<void> rest() async => await _way?.rest();
 
-  void wake() => _link?.wake();
+  void wake() => _way?.wake();
 
   /// Ends what plays there for this person, and then the sign-in of the device. That has to come before their own ends:
   /// the page tells the server where the film stopped, and has no other where the server makes none.
   Future<void> signOut() async {
     final open = _link;
-    final kept = _Kept.read(_store.read(_key));
+    final kept = _readKept();
     final link = open != null && !open.isLeft
         ? open
         : kept == null
@@ -399,9 +447,11 @@ class Casts {
     return _theirs;
   }
 
+  _Kept? _readKept() => _Kept.read(_store.read(_key));
+
   /// What was sent last, if that went to [device].
   _Kept? _findKept(CastNeighbour device) {
-    final kept = _Kept.read(_store.read(_key));
+    final kept = _readKept();
     return kept?.device.id == device.id ? kept : null;
   }
 
@@ -418,6 +468,7 @@ class Casts {
             carrier: carrier,
             version: _client.identity.version,
             findWishes: _findWishes,
+            letIn: () => _admit(link, cast),
             onStep: tellStep,
             onTrouble: tellTrouble,
             onSent: keep,
@@ -429,6 +480,7 @@ class Casts {
             device: cast.device,
             carrier: carrier,
             server: _server,
+            letIn: () => _admit(link, cast),
             onStep: tellStep,
             onTrouble: tellTrouble,
             onSent: keep,
@@ -489,23 +541,38 @@ class Casts {
 
     await link.carrier.vouch();
     _letIn = cast;
+    // It has been let in with that.
+    cast.entry = Future.value(_signIn.token!);
     await link.greet();
     return true;
   }
 
-  Future<void> _launch(CastLink link, _Cast cast) async {
-    _tell(link, cast, step: CastStep.starting);
-    // It takes seconds until the page is there, and nobody has told it anything until then.
-    final launching = link.launch()..ignore();
+  /// A page may come to a device that nobody uses. It would end whatever else is on, and a new sign-in would end what this
+  /// person has on elsewhere.
+  Future<void> _look(CastLink link, _Cast cast) async {
+    final looking = link.carrier.look()..ignore();
     await link.carrier.vouch();
-    if (link.isLeft) {
+    final kept = _readKept();
+    // What was sent there is over, and so is its sign-in when this lets go of the device.
+    _letIn = kept?.device.id == cast.device.id ? cast : _letIn;
+    cast.isFree = (await looking).isFree && (kept == null || kept.device.id == cast.device.id);
+  }
+
+  /// Has the server let the device in, once each time that it is chosen.
+  Future<void> _admit(CastLink link, _Cast cast) async {
+    if (link.isLeft && cast.entry == null) {
       // Nobody would end the sign-in.
       throw const CastFailure(CastFailureKind.unreachable, 'The device is left');
     }
 
     _letIn = cast;
-    link.sender = _speakFor(cast, await _signIn.renew(name: cast.device.name));
-    await launching;
+    final entry = cast.entry ??= _signIn.renew(name: cast.device.name);
+    try {
+      link.sender = _speakFor(cast, await entry);
+    } on Exception {
+      cast.entry = null;
+      rethrow;
+    }
   }
 
   Future<void> _keep(_Cast cast, CastSent sent) => _store.write(

@@ -101,6 +101,7 @@ class CastContext extends TestContext {
           },
         )
         ..proof = emptyProof
+        ..isActiveInput = true
         ..delay = const Duration(seconds: 2);
 
   /// What the device has on.

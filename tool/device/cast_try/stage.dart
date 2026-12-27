@@ -447,19 +447,24 @@ class Stage {
       hasPicture: true,
     ));
     _checkHere();
-    await _control(link ?? (throw const Failed('It cannot be chosen')), server);
+    // The app would wait for its first film with that. Here all that is on belongs to somebody, so this has to know its own.
+    if (link == null || !await casts.prepare(link)) {
+      throw const Failed('It cannot be chosen');
+    }
+
+    await _control(link, server);
   }
 
-  Future<void> _control(CastLink link, TestServer server) async {
+  Future<void> _control(CastWay way, TestServer server) async {
     // The device was free before the app had it.
     final pages = (await (await open()).getStatus()).pages ?? const [];
     _ours.addAll(pages.map((page) => page.session));
     _on = pages.firstOrNull;
-    _link = link as JellyfinCastLink;
+    _link = way.link as JellyfinCastLink;
     _remote = RemotePlayer(
-      link: link,
+      link: way,
       library: Library(client: server.client, logger: notes),
-      session: link.session,
+      session: way.session,
       steady: () => _watch.elapsed,
       logger: notes,
       onStarted: () {},

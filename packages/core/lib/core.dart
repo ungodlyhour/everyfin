@@ -185,6 +185,7 @@ export 'src/remote/cast_news.dart';
 export 'src/remote/cast_page.dart';
 export 'src/remote/cast_sign_in.dart';
 export 'src/remote/cast_stage.dart';
+export 'src/remote/cast_way.dart';
 export 'src/remote/casts.dart';
 export 'src/remote/controls_link.dart';
 export 'src/remote/device_list.dart';
