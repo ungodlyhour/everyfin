@@ -126,6 +126,17 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('something is left of the box of the shortest programme', (tester) async {
+    final server = LiveTvServer(tester)..fillWithShort([30, 1, 30, .25, 30]);
+    final ctx = await server.open(phone: const Size(390, 844), tab: LiveTvTab.guide);
+
+    expect(
+      find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter),
+      paints..everything((method, arguments) => method != #drawRRect || (arguments.first as RRect).width > 0),
+    );
+    await ctx.finish();
+  });
+
   testWidgets('asks again how far the guide goes when that failed', (tester) async {
     final server = LiveTvServer(tester);
     final answers = server.context.server.answers;

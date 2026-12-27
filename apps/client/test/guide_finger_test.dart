@@ -7,6 +7,7 @@ import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
 import 'package:client/screens/live_tv/live_shelves.dart';
 import 'package:client/screens/live_tv/programme_band.dart';
+import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -302,6 +303,39 @@ void main() {
       expect(early, contains('c$last'));
       await ctx.finish();
     });
+  });
+
+  testWidgets('a tap beside a programme that is too short for a finger opens that one', (tester) async {
+    final server = LiveTvServer(tester)..fillWithShort([30, 1, 60]);
+    final ctx = await _open(server);
+    Future<void> tapAt(double minute) async {
+      final time = server.start.add(Duration(seconds: (minute * Duration.secondsPerMinute).round()));
+      await ctx.fingers.tap(GuideOnScreen(tester).at(2, time));
+      await ctx.settle();
+    }
+
+    for (final (minute, programme) in [(30.5, 's1'), (27.0, 's1'), (35.0, 's1'), (20.0, 's0'), (45.0, 's2')]) {
+      await tapAt(minute);
+      expect(
+        find.descendant(of: find.byType(ProgrammeSheet), matching: find.text('Show $programme')),
+        findsOneWidget,
+        reason: '$minute',
+      );
+      await ctx.back();
+      await ctx.settle();
+    }
+    await ctx.finish();
+  });
+
+  testWidgets('a mouse points at what is under it, however short that is', (tester) async {
+    final server = LiveTvServer(tester)..fillWithShort([30, 1, 60]);
+    final ctx = await server.open(tab: LiveTvTab.guide, window: const Size(1280, 800));
+
+    await TestMouse(ctx).moveTo(GuideOnScreen(tester).at(2, server.start.add(const Duration(minutes: 29))));
+    await ctx.settle();
+
+    expect(find.descendant(of: find.byType(ProgrammeBand), matching: find.text('Show s0')), findsOneWidget);
+    await ctx.finish();
   });
 
   group('the button with the day', () {

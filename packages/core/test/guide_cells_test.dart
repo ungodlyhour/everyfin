@@ -97,4 +97,54 @@ void main() {
       expect(_describe(cells), ['? 12:00-13:00', 'a 13:00-17:00', 'b 17:00-20:00']);
     });
   });
+
+  group('findReaches', () {
+    for (final (name, minutes, expected) in [
+      ('leaves alone what is long enough', [30, 20, 40], ['0-30', '30-50', '50-90']),
+      ('widens a short one on both sides', [30, 2, 40], ['0-26', '26-36', '36-72']),
+      ('widens the first and the last to the side that is there', [2, 60, 2], ['0-6', '6-58', '58-64']),
+      ('takes no more than a neighbour can spare', [12, 2, 40], ['0-11', '11-18', '18-54']),
+      ('shares nothing between short ones', [30, 1, 1, 1, 30], ['0-25.5', '25.5-31', '31-32', '32-37.5', '37.5-63']),
+    ]) {
+      test(name, () {
+        var start = _at(16);
+        final cells = [
+          for (final length in minutes)
+            GuideCell(
+              start: start,
+              end: start = start.add(Duration(minutes: length)),
+            ),
+        ];
+
+        final reaches = findReaches(cells, from: _at(16), to: start, least: const Duration(minutes: 10));
+
+        double after(DateTime time) => time.difference(_at(16)).inSeconds / 60;
+        String write(double minutes) => minutes % 1 == 0 ? '${minutes.toInt()}' : '$minutes';
+        expect([
+          for (final (cell: _, :start, :end) in reaches) '${write(after(start))}-${write(after(end))}',
+        ], expected);
+        expect([for (final reach in reaches) reach.cell], cells);
+      });
+    }
+
+    test('goes by what is in view, and leaves out the rest', () {
+      final cells = fillWithCells(
+        [_programme('a', _at(14), _at(16, 2)), _programme('b', _at(16, 2), _at(17)), _programme('c', _at(17), _at(18))],
+        start: _at(14),
+        end: _at(18),
+        step: _step,
+      );
+
+      final reaches = findReaches(cells, from: _at(16), to: _at(17), least: const Duration(minutes: 10));
+
+      expect(
+        [for (final (:cell, :start, :end) in reaches) '${cell.programme?.id} ${_clock(start)}-${_clock(end)}'],
+        ['a 16:00-16:06', 'b 16:06-17:00'],
+      );
+    });
+
+    test('finds nothing where nothing is', () {
+      expect(findReaches(const [], from: _at(16), to: _at(17), least: _step), isEmpty);
+    });
+  });
 }

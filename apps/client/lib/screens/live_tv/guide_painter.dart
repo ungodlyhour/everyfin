@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/room.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -46,6 +47,17 @@ class GuideScene {
 
   bool covers(GuideWindow window) =>
       window.row >= first.row && window.row <= last.row && window.time >= first.time && window.time <= last.time;
+
+  /// Where a finger finds what is in [row], with [time] at the left and all of the [span] on [width].
+  List<GuideReach> reachesIn(GuideRow row, {required double time, required double width}) {
+    final from = DateTime.fromMillisecondsSinceEpoch(time.round(), isUtc: true);
+    return findReaches(
+      row.cells,
+      from: from,
+      to: from.add(Duration(milliseconds: span)),
+      least: Duration(milliseconds: (fingerRoom / width * span).round()),
+    );
+  }
 }
 
 /// Where the view is, also on its way to somewhere.
@@ -81,6 +93,9 @@ abstract final class GuideMetrics {
   /// The most that its texts grow with those of the device. Its rows do not, as there would be too few of them. Whoever
   /// needs larger texts has the list of channels.
   static const mostGrowth = 1.1;
+
+  /// At the end of a box that takes [width] with it. Half of that is left for the box, however short its programme is.
+  static double gapIn(double width) => min(gap, width / 2);
 
   /// What fits in [width], in whole half hours.
   static Duration spanFor(double width, GuideTexts texts) {
@@ -216,23 +231,23 @@ class GuidePainter extends CustomPainter {
   static double _x(DateTime time, GuideWindow view, double perMillisecond) =>
       (time.millisecondsSinceEpoch - view.time) * perMillisecond;
 
+  static double _topOf(GuideRow row, GuideWindow view) => (row.index - view.row) * GuideMetrics.rowHeight;
+
+  static bool _isInView(double top, Size size) => top > -_boxHeight && top < size.height;
+
   /// Those that are at least partly in [view].
   List<_Box> _boxesIn(GuideWindow view, Size size) {
     final perMillisecond = size.width / scene.span;
     final boxes = <_Box>[];
     for (final row in scene.rows) {
-      final top = (row.index - view.row) * GuideMetrics.rowHeight;
-      if (top <= -GuideMetrics.rowHeight || top >= size.height) {
+      final top = _topOf(row, view);
+      if (!_isInView(top, size)) {
         continue;
       }
 
       for (final cell in row.cells) {
-        final place = Rect.fromLTRB(
-          _x(cell.start, view, perMillisecond),
-          top,
-          _x(cell.end, view, perMillisecond) - GuideMetrics.gap,
-          top + _boxHeight,
-        );
+        final (left, right) = (_x(cell.start, view, perMillisecond), _x(cell.end, view, perMillisecond));
+        final place = Rect.fromLTRB(left, top, right - GuideMetrics.gapIn(right - left), top + _boxHeight);
         if (place.right > 0 && place.left < size.width) {
           boxes.add((row: row, cell: cell, place: place));
         }
@@ -246,19 +261,26 @@ class GuidePainter extends CustomPainter {
   SemanticsBuilderCallback? get semanticsBuilder => switch (voice) {
     null => null,
     final voice => (size) => [
-      for (final (:row, :cell, :place) in _boxesIn(view.rest, size))
-        if (cell.isLoaded)
-          CustomPainterSemantics(
-            key: ValueKey((row.index, cell.start)),
-            rect: place.intersect(Offset.zero & size),
-            properties: SemanticsProperties(
-              label: voice.describe(row, cell),
-              textDirection: TextDirection.ltr,
-              button: true,
-              onTap: () => voice.onPress(row.index, cell.start),
-              onLongPress: () => voice.onHold(row.index, cell.start),
-            ),
-          ),
+      for (final row in scene.rows)
+        if (_topOf(row, view.rest) case final top when _isInView(top, size))
+          for (final (:cell, :start, :end) in scene.reachesIn(row, time: view.rest.time, width: size.width))
+            if (cell.isLoaded)
+              CustomPainterSemantics(
+                key: ValueKey((row.index, cell.start)),
+                rect: Rect.fromLTRB(
+                  _x(start, view.rest, size.width / scene.span),
+                  max(0, top),
+                  _x(end, view.rest, size.width / scene.span),
+                  min(size.height, top + _boxHeight),
+                ),
+                properties: SemanticsProperties(
+                  label: voice.describe(row, cell),
+                  textDirection: TextDirection.ltr,
+                  button: true,
+                  onTap: () => voice.onPress(row.index, cell.start),
+                  onLongPress: () => voice.onHold(row.index, cell.start),
+                ),
+              ),
     ],
   };
 

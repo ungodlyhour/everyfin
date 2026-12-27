@@ -1,3 +1,4 @@
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:core/core.dart';
@@ -13,7 +14,7 @@ const _phone = Size(390, 844);
 
 void main() {
   /// Everything that a screen reader finds in there by itself.
-  FinderBase<SemanticsNode> spoken(String label) => find.semantics.byLabel(label);
+  FinderBase<SemanticsNode> spoken(Pattern label) => find.semantics.byLabel(label);
 
   /// What is on [channel] now, and an hour later.
   String on(int channel) => 'Show $channel-0, Channel $channel, 23:50 – 00:50';
@@ -61,6 +62,23 @@ void main() {
       await ctx.settle();
 
       expect(find.descendant(of: find.byType(ProgrammeSheet), matching: find.text('Show 4-1')), findsOneWidget);
+    });
+  });
+
+  testWidgets('a programme is said and opened however short it is', (tester) async {
+    final server = LiveTvServer(tester)..fillWithShort([1, 30, .5, 2, 30, 1]);
+    await read(tester, server, (ctx) async {
+      final width = GuideOnScreen(tester).place.width;
+      for (final (index, room) in [(0, fingerRoom / 2), (2, fingerRoom / 2), (3, fingerRoom / 2)]) {
+        final place = spoken(RegExp('^Show s$index, ')).evaluate().single.rect;
+        expect(place.width, greaterThanOrEqualTo(room), reason: 's$index');
+        expect(place.left, greaterThanOrEqualTo(0));
+        expect(place.right, lessThanOrEqualTo(width));
+      }
+
+      tester.semantics.tap(spoken(RegExp('^Show s2, ')));
+      await ctx.settle();
+      expect(find.descendant(of: find.byType(ProgrammeSheet), matching: find.text('Show s2')), findsOneWidget);
     });
   });
 

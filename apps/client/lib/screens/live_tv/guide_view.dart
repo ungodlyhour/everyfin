@@ -355,11 +355,27 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
 
     final along = place.dx - _form.channelWidth;
-    _cursor.point(row, time: along < 0 ? null : _timeAt(_view.rest.time + along * _perUnit));
+    _cursor.point(row, time: along < 0 ? null : _timeUnder(along, row: row));
     if (!_grid.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {
       _grid.requestFocus();
     }
     return true;
+  }
+
+  /// What is [along] so much from the first time in view on. A finger gets hold of what is too short for it as well.
+  DateTime _timeUnder(double along, {required int row}) {
+    final time = _timeAt(_view.rest.time + along * _perUnit);
+    if (!(_hands?.hasFinger ?? false)) {
+      return time;
+    }
+
+    final cell = [
+      for (final line in _scene.rows)
+        if (line.index == row)
+          for (final reach in _scene.reachesIn(line, time: _view.rest.time, width: _size!.width - _form.channelWidth))
+            if (!time.isBefore(reach.start) && time.isBefore(reach.end)) reach.cell,
+    ].firstOrNull;
+    return cell == null || cell.contains(time) ? time : cell.start;
   }
 
   /// The mouse, at [place] on the screen, points at something else now.

@@ -261,6 +261,21 @@ class LiveTvServer {
     }
   }
 
+  /// Has nothing on in the guide but one after the other on channel 2, each for so many of [minutes]. The first begins now
+  /// and is `s0`.
+  void fillWithShort(List<double> minutes) {
+    var from = start;
+    context.server.answers['POST $guidePath'] = newPage([
+      for (final (index, length) in minutes.indexed)
+        newProgramme(
+          's$index',
+          channel: 2,
+          start: from,
+          end: from = from.add(Duration(seconds: (length * Duration.secondsPerMinute).round())),
+        ),
+    ]);
+  }
+
   /// What was asked about live TV since there were [before] requests.
   List<String> askedSince(int before) => [
     for (final request in context.server.requests.skip(before))
