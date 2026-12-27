@@ -2571,7 +2571,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Another sound comes from the same place on. Where a browser lets no page choose, the server repackages the film for it.
 - An album goes from one song into the next without a gap that anybody hears.
 - A channel is there about three seconds after the server has tuned in. The keys and numbers for channels are those of LTV-1 and LTV-4. So far nobody can rewind a channel here, or a recording that is still running.
-- Where a browser plays nothing before somebody has pressed something, the app says so and waits at the beginning.
+- Where a browser plays nothing before somebody has pressed something, the app says so and waits at the beginning, for as long as that takes.
 - Closing or reloading the tab ends the playback on the server, and the place in the film is kept. A channel gives its tuner back, and whoever else watches it goes on.
 
 **Check:** `tool/test_web_player.sh`, once more with `js`, and once with a Firefox in `BROWSER`. `tool/test_web.sh` plays a file, a film that the server converts, each kind of subtitles and two channels, and goes away in the middle. Then play one film of each kind in each browser and compare the playback information with the table. Listen to an album that was recorded in one go. Watch a channel on another device as well, close the tab, and see the channel go on there and one viewer less on the server.
@@ -2586,7 +2586,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 
 - The browser shows what plays, with its picture, where it does so for other pages. The keys of a keyboard and the buttons of headphones pause it, go on, jump, and go to the next title, also from another tab. One press counts once, although some browsers hand it on in two ways.
 - The player has a button for the small window that a browser keeps in front of everything else. The page says meanwhile that the picture is there, and brings it back. Subtitles stay out of it, because it shows nothing but the picture. Where a browser has no such window, there is no button.
-- Somebody who pauses or goes on with the browser's own buttons does the same to the film on the server.
+- Somebody who pauses or goes on with the browser's own buttons does the same to the film on the server. It stays paused for as long as they like.
 
 **Check:** play an album and a film, go to another tab, and use the keys for play, pause and next, and the browser's own list of what plays. Take the film to the small window, pause it there, and bring it back. Leave the film while it is there: the window goes too.
 

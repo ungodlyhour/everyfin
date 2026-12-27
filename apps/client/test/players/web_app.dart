@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:client/platform/web/web_player.dart';
@@ -124,4 +125,52 @@ Future<void> _try() async {
 
     expect(await news.timeout(const Duration(seconds: 1)), isA<PlayerFailed>());
   });
+
+  /// Longer than a film that plays may stand still.
+  const longBreak = Duration(seconds: 13);
+
+  test('A film that may not play before a press waits for that, however long it takes', () async {
+    final server = await FarVideos.serve();
+    addTearDown(server.close);
+    final session = await open(server, 'film.$kind');
+    await session.prepare();
+    final news = <PlayerEvent>[];
+    session.events.listen(news.add);
+    final refusal = web.DOMException('', 'NotAllowedError');
+    JSPromise refuse() => JSPromise(((JSFunction _, JSFunction fail) => fail.callAsFunction(null, refusal)).toJS);
+    sut.video['play'] = refuse.toJS;
+
+    await session.play();
+    await Future<void>.delayed(longBreak);
+    sut.video.delete('play'.toJS);
+    expect(news, [isA<PlayerInterrupted>().having((event) => event.needsPress, 'needsPress', isTrue)]);
+
+    await session.play();
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(await session.getPosition(), greaterThan(const Duration(milliseconds: 300)));
+  });
+
+  test(
+    'A film that somebody pauses by a button of the browser waits, and is looked after again once it goes on',
+    () async {
+      final server = await FarVideos.serve();
+      addTearDown(server.close);
+      final session = await open(server, '${VideoSource.stalled}.$kind');
+      await session.prepare(start: const Duration(seconds: 7));
+      final news = <PlayerEvent>[];
+      session.events.listen(news.add);
+      await session.play();
+      await sut.video.play().toDart;
+
+      sut.video.pause();
+      await Future<void>.delayed(longBreak);
+      expect(news, [isA<PlayerInterrupted>()]);
+
+      // Nothing comes from its middle on.
+      await sut.video.play().toDart;
+      await Future<void>.delayed(longBreak + const Duration(seconds: 5));
+      expect(news, [isA<PlayerInterrupted>(), isA<PlayerFailed>()]);
+    },
+    timeout: const Timeout(Duration(minutes: 1)),
+  );
 }

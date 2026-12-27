@@ -313,23 +313,27 @@ class WebSession implements PlayerSession {
   /// Without a press before, no page may make a sound. Pausing or closing it meanwhile ends up here as well.
   void _onPlayRefused(Object error) {
     if (_isPlayWanted && !isDone && '$error'.contains('NotAllowed')) {
-      _isPlayWanted = false;
+      _rest();
       _events.add(const PlayerInterrupted(needsPress: true));
     }
   }
 
   @override
   Future<void> pause() => _calls.run(() async {
-    _isPlayWanted = false;
-    _stopWatching();
-    _holdBack();
+    _rest();
     _video.pause();
   });
 
-  /// Stands at its beginning again, as if nobody had told it to play.
-  void rewind() {
+  /// Stands still for as long as somebody likes.
+  void _rest() {
     _isPlayWanted = false;
     _stopWatching();
+    _holdBack();
+  }
+
+  /// Stands at its beginning again, as if nobody had told it to play.
+  void rewind() {
+    _rest();
     _video.pause();
     _goTo(0);
   }
@@ -337,8 +341,7 @@ class WebSession implements PlayerSession {
   /// Phones do so for a call, and some browsers have a button of their own.
   void _onPause() {
     if (_isPlayWanted && _video.paused && !_video.ended && !isDone) {
-      _isPlayWanted = false;
-      _holdBack();
+      _rest();
       _events.add(const PlayerInterrupted());
     }
   }
@@ -346,6 +349,7 @@ class WebSession implements PlayerSession {
   void _onPlay() {
     if (!_isPlayWanted && !_video.paused && !isDone) {
       _isPlayWanted = true;
+      _watch();
       _onPlayed();
     }
   }
