@@ -64,8 +64,13 @@ class ThumbTouch {
     };
   }
 
-  /// In widths for each second, and below zero to the left. A thumb that has come to rest is no longer fast.
+  /// In widths for each second, and below zero to the left. A thumb that has come to rest is no longer fast, also when
+  /// nothing more is heard of it.
   double speedAt(Duration time) {
+    if (time - _moves.last.at >= thumbWindow) {
+      return 0;
+    }
+
     final passed = time - _moves.first.at;
     return passed > Duration.zero ? (_moves.last.x - _moves.first.x) / _seconds(passed) : 0;
   }

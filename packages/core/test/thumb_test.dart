@@ -57,6 +57,14 @@ void main() {
       expect(sut.speedAt(const Duration(milliseconds: 160)), closeTo(3, 0.01));
       expect(sut.speedAt(const Duration(milliseconds: 400)), lessThan(glideStart));
     });
+
+    test('is no longer fast once nothing is heard of it for a moment, however far it went before', () {
+      final sut = newTouch()..moveTo((x: 0.4, y: 0), at: const Duration(milliseconds: 50));
+
+      expect(sut.speedAt(const Duration(milliseconds: 66)), greaterThan(fastThumb));
+      expect(sut.speedAt(const Duration(milliseconds: 50) + thumbWindow), 0);
+      expect(sut.speedAt(const Duration(milliseconds: 300)), 0);
+    });
   });
 
   group('a glide', () {

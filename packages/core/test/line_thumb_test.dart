@@ -100,6 +100,20 @@ void main() {
     });
   });
 
+  test('nor does one glide on that stopped at once, of which nothing was heard since', () {
+    inTime(() {
+      feel(jerk, isLifted: false);
+      rest(const Duration(milliseconds: 250));
+      expect(sut.isSwept.value, isFalse);
+      final place = sut.target.value;
+
+      sut.lift();
+      rest(const Duration(seconds: 1));
+      expect(sut.isSwept.value, isFalse);
+      expect(sut.target.value, place);
+    });
+  });
+
   test('the mark is told now and then while it moves, and once more when it stands', () {
     inTime(() {
       final told = <Duration?>[];
