@@ -2431,6 +2431,77 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** compare "What this iPhone can play" with what Apple says about the device. Play the test cards of HDR10, HLG and Dolby Vision 5, 7, 8.1 and 8.4 on an iPhone with HDR and on one without. Play films with DTS, TrueHD and Dolby Digital Plus. Watch a news ticker on an interlaced channel.
 
+## In a browser
+
+What a computer, a phone and a tablet have to do counts here as well, each at its size, except for what follows. The app says nothing about downloads, Chromecasts, voice search and requests with Seerr, which a page of a server cannot do or not yet.
+
+### WEB-1: the start
+
+- The page shows the logo as soon as it is there, on the background of the app, and goes over into the app without an empty moment. That needs nothing but the page itself.
+- When the app cannot start, the page says so in words and has a button to try again.
+- Everything comes from the place that the page itself comes from: the drawing engine, the typefaces, and the letters for all languages. Those for Chinese, Thai or Hebrew and the like are fetched once a text needs them.
+- It runs as WebAssembly where the browser does that well, and as JavaScript elsewhere, also when the first does not come. With `?js` behind the address it is always JavaScript.
+- The next visit fetches the page itself anew, and of the rest only what has changed.
+
+**Check:** `tool/test_web.sh` with a server of each kind. Then once with a line of 20 Mbit/s and 40 ms, which the browser's tools for developers can pretend: something is on the screen within half a second.
+
+### WEB-2: the server around the page
+
+- A page that a Jellyfin server hands out belongs to that server, also behind a proxy and in a folder of its address. Nobody types an address, nothing offers another server, and no other one is asked for anything.
+- A page from elsewhere asks for the address of a server, and says that a browser cannot look for one.
+- It works with plain http in one's own network. What browsers allow only with https is left out there without a word, such as keeping the screen on.
+
+**Check:** `tool/test_web.sh` opens it at the root and in a folder of a proxy. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
+
+### WEB-3: signing in, and several people
+
+- It goes with a password, with Quick Connect and with the QR code (PPL-6). A button opens Jellyfin's own page in a new tab, where somebody may be signed in already. A password manager hears whose password it is, and offers to keep a new one.
+- Several people can be signed in, with PINs (PPL-1). Whoever opens the page in a new tab with more than one person says who is watching.
+- Loading the page anew goes on with the same person. After ten minutes it asks who is watching, and for a PIN after one.
+- Each tab keeps its own person. Whoever signs in or out in one is there or gone in the others at once.
+
+**Check:** sign in as two people, one with a PIN. Load the page anew: the same person is there. Close the tab, wait for more than a minute and open it again: it asks. Open two tabs with one person each, let a third one sign in, and look at the other tab.
+
+### WEB-4: the address, back and forward
+
+- Every place and the page of every title have an address of their own, which can be copied, kept as a bookmark and opened. It lets nobody in, and no server hears the part behind the `#`.
+- The browser's back button leaves the page in front, and its forward button opens it again. One press leaves a film too, also while its controls are on the screen. A page that asks something first does so then as well.
+- What was closed in the app, with Esc or its arrow, is not in the way of the browser's back button afterwards.
+- Loading the page anew comes back to the same place or title, and back leads through the same pages as before. A film that was playing waits on its page.
+- From the first page, back leads to wherever somebody came from.
+
+**Check:** `tool/test_web.sh`. Then with a mouse: open the films, a film and a person, go back and forward through all of them, load the page anew in between, and go back to the start. Open the address of a film in a new tab.
+
+### WEB-5: keys and mouse
+
+- What belongs to the browser stays with it: its zoom with keys and with the wheel, F5, F11 and F12, back and forward with keys and with the buttons at the side of a mouse, and its keys for tabs, windows, printing, saving, bookmarks and the address. So the app has no keys for its own zoom here (ENV-6), and the setting for it stays.
+- All other keys do what they do on a computer, and so do the numbers of channels. Ctrl+F opens the search of the app, because the browser's own finds nothing on a page that is drawn.
+- The other button of the mouse opens the menus of the app. In a field to type in it opens the browser's, which can paste.
+- A screen reader hears the pages, can press what is there, and can type.
+
+**Check:** go through all keys of the browser that you know, on the first page and over a film. Turn the wheel with and without Ctrl. Paste a password with the mouse. Turn on a screen reader, sign in and play a film with it.
+
+### WEB-6: full screen, and a screen that stays on
+
+- F, a double click and the button in the player fill the screen, and Esc or the same again brings the window back. Where a page cannot do that, there is no such button.
+- The screen stays on while a video plays, where the browser allows it, and may go off as soon as the video rests.
+
+**Check:** play a film, and go in and out of full screen in each way. Set the screen to go off after a minute, watch for three, then pause and wait.
+
+### WEB-7: what plays
+
+- The page asks the browser what it can play, and never goes by its name. The server is asked for exactly that.
+- Closing or reloading the tab ends the playback on the server, and the place in the film is kept.
+- So far it plays what the browser takes as a whole file. Films that the server has to convert, live TV and recordings that are still running are the next part.
+
+**Check:** `test/browser_capabilities_test.dart` has the answers of three browsers. Play a film from the start in each browser, close the tab in the middle, and look at the place on another device.
+
+### WEB-8: sizes
+
+- A window, a tablet and a phone have the same pages as the app there, upright and lying, with fingers and with a mouse. Whoever turns a phone or changes the window stays where they were, and a video stays in its place on the page.
+
+**Check:** open every place, a title, the settings and a film at 1920 x 1080, 1366 x 768 and 390 x 844. Turn the last one over a film.
+
 ## Without the server
 
 What someone has taken along to where the server cannot be reached.

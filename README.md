@@ -170,6 +170,8 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |
 | Build the app for LG TVs, once you have accepted [the contract of LG's NDK](https://github.com/lg-flutter-webos/ndk) | `WEBOS_NDK_ACCEPT_EULA=1 tool/setup.sh webos`, then `tool/build_webos.sh` |
+| Build the app for browsers, as a folder that any server can hand out. It needs `brotli` | `tool/setup.sh web`, then `tool/build_web.sh` |
+| Try that in a browser, with a private Jellyfin | `tool/test_web.sh .test-server/server.json` |
 | Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for iPhones and iPads, on a Mac with Xcode | `tool/setup.sh ios`, then `tool/build_ios.sh` |
 | The same from another computer, on a Mac that `ssh` reaches | `MAC=<name@address> tool/build_ios.sh` |

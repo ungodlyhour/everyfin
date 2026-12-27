@@ -36,6 +36,7 @@ Plezy and Fladder are open-source Flutter clients for Jellyfin, and both have un
 | iPhone, iPad, Mac, Windows, Linux | Flutter | High |
 | LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good. LG updates its TVs of 2022 and later to webOS 26; older ones stay out. It has not run on a TV yet |
 | Apple TV with tvOS 15 and later | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple. It was on a real one for the first time on 26 December 2026 |
+| Browsers on computers, phones and tablets | Flutter, as WebAssembly and as JavaScript | Good in Chrome, Edge and Firefox. Not tried in a real Safari yet |
 | Fire TV on Vega OS | React Native or web only | Needs its own UI |
 | Roku | Roku's own language only (from memory, not re-checked) | Needs its own UI |
 
@@ -916,6 +917,38 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 **The installer** is made with Inno Setup. Its licence allows this for a free app, and it can be unpacked into a folder without leaving anything elsewhere, which was checked. It asks for no rights, closes a copy that runs, replaces it and writes down what it did for removing it. The others were worse for this: NSIS leaves all of that to us, WiX wants a fee from whoever earns money with it, and needs .NET, Velopack needs .NET, and an MSIX package only installs once it is signed.
 
 **The Microsoft Store** comes later. It wants an account with a proof of identity, the name reserved, an MSIX package with the identity that the Store gives out, and a server that its reviewers can sign in to. Microsoft signs what is in there, so no warning comes, and Smart App Control lets it through. Settings would then lie in the folder of the package, so whoever changes over signs in again, unless we do something about it.
+
+### Browser specifics
+
+The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/build_web.sh` makes a folder that any server can hand out, and the plugin for Jellyfin does so, see further down.
+
+**The start**
+- **Both builds are in the folder**: WebAssembly, and JavaScript for browsers without it. `web/start.js` chooses before anything is fetched. Chromium has WebAssembly, and so has Firefox from 147 on, because older ones break what Dart makes. Safari gets JavaScript until somebody has tried the other one on a real one. When WebAssembly does not come or does not start, the page goes on with JavaScript by itself.
+- **What is seen first is plain HTML** (`web/index.html`). Dart takes it away three pictures after the app has something to show: Flutter's own word for its first picture comes while the app is still empty.
+- **Everything is asked for at once.** Flutter fetches one thing after the other, and on a line with 40 ms each of them costs. So the page names what every start needs, and `start.js` the engine and the build.
+- **Each name has a checksum of the content** (`tool/pack_web.py`), so a browser can keep all of it for ever, and only the page itself is asked for anew. The engine, the app's own files and the letters are a folder each. Flutter makes the addresses of single files in there by itself, so it is the folder that has the checksum.
+- **Nothing comes from Google.** Flutter would fetch its engine there, and letters for scripts that the app's typefaces do not have. `tool/setup.sh web` gets all 728 files with letters once, 35 MB, and looks whether they are still the same. The page fetches the few that a text needs. Flutter also wants Roboto at every start, for texts without a typeface. We have none of those, so Figtree stands in under that name.
+
+**The server** is where the page comes from: the folder around the one that the page is in (`serverAround`). It is asked once for its name, and with somebody signed in that is not even waited for. The rules of the plugin's page let it ask nobody else. So everything about another server is left out as long as `BrowserPage.server` is there: the addresses of the server, "another server", and requests with Seerr, which has an address of its own.
+
+**The history** of the tab follows the pages of the app, and the app follows its buttons (`BrowserTrail`, `PageKeeper`). Flutter has a way for this that knows one page only. What is ours stands behind the `#`: `place/<place>` and `title/<server>/<title>`, as with links from outside.
+- *Browsers pass over what a page has put there without a press*, so that no page can keep people from leaving. What opens by itself, such as the next episode, is only written down with the next press. A press with a screen reader is a click without a pointer, so those count too.
+- *Going back in the browser means leaving.* In the app, Back first hides the controls of a film. In a browser that looked like a button that does nothing, so the app is asked again until the page has gone, at most four times. A page that asks something first has one page more then, and that ends it.
+- *After loading anew only the first page and the one in front are there.* What lies between them in the history is opened again as somebody goes back to it.
+
+**Tabs.** They share what the browser keeps, so all of them know the same people (`AccountStore.reread`), and each notes for itself who is in it. That note lives as long as the tab does. When it has gone for a moment only, as when a page is loaded anew, nobody is asked who they are (`away`).
+
+**Keys.** Flutter listens to the whole window before anybody else, and takes a key from the browser as soon as the app has a use for it. So `start.js` listens before Flutter does, and keeps from it what belongs to the browser. The rest of the browser's keys pass, because the app has no use for them.
+
+**Pictures and questions.** Pictures come by way of the browser, which keeps them as the server says. Chromium drops every line when a network comes or goes on the PC, and rows of the first page were missing after that. So a question that only reads is asked once more, after 300 ms.
+
+**What it plays** is asked with `MediaCapabilities`, `canPlayType` and `MediaSource`, before anything plays (`browser_capabilities.dart`), and tried with the recorded answers of three browsers. The video lies behind the page, which leaves a hole for it (`VideoHole`), as on a Mac.
+
+**Screen readers.** Flutter draws, so a page tells nothing until somebody asks for it. Then each text field is a real one, and it is locked unless it says that it is ready. Flutter's own fields do, and `DeskText` has to.
+
+**What compiles is not all right.** Handing on a function of the browser as a value fails only once it runs: write a function around it. `tool/web_code.py` finds other things of that kind, see "Structure".
+
+**Tried** by `tool/test_web.sh`, in a real browser with a real server and the rules of the plugin's page.
 
 ### The player on a computer
 
