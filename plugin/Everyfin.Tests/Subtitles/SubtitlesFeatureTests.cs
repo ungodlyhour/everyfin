@@ -112,7 +112,7 @@ public sealed class SubtitlesFeatureTests : IDisposable
     {
         var quiet = _jellyfin.NewQuiet();
         var kept = new Kept(_jellyfin.Jellyfin.Paths);
-        var workshop = new Workshop(quiet, new(_jellyfin.Jellyfin.SessionManager, _jellyfin.Jellyfin.Clock), kept, NullLogger<Workshop>.Instance);
+        var workshop = new Workshop(quiet, _jellyfin.Jellyfin.NewWatching(), kept, NullLogger<Workshop>.Instance);
         _made.Add(workshop);
         return new(kept, _jellyfin.NewPreparation(), _jellyfin.Shelf, quiet, workshop);
     }

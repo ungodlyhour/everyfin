@@ -9,6 +9,7 @@ using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.LiveTv;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.Session;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,10 +34,13 @@ public sealed class Inside : IDisposable
             ("get_ConfigurationDirectoryPath", _ => At("config")), ("get_DataPath", _ => At("data")), ("get_CachePath", _ => At("cache")));
         SessionManager = JellyfinStub.Create<ISessionManager>(
             ("get_Sessions", _ => Sessions),
+            ("SendGeneralCommand", given => Send((string)given[1]!, ((GeneralCommand)given[2]!).Arguments["Text"])),
+            ("SendPlaystateCommand", given => Send((string)given[1]!, $"{((PlaystateRequest)given[2]!).Command}")),
             ("add_PlaybackStart", given => _started += (EventHandler<PlaybackProgressEventArgs>)given[0]!),
             ("add_PlaybackStopped", given => _stopped += (EventHandler<PlaybackStopEventArgs>)given[0]!),
             ("remove_PlaybackStopped", given => _stopped -= (EventHandler<PlaybackStopEventArgs>)given[0]!));
         TaskManager = JellyfinStub.Create<ITaskManager>(("get_ScheduledTasks", _ => Tasks.Select(NewTask).ToArray()));
+        Library = JellyfinStub.Create<ILibraryManager>(("GetItemById", asked => FindTitle((Guid)asked[0]!)));
         Tv = JellyfinStub.Create<ILiveTvManager>(("GetTimers", given => FindTimers((TimerQuery)given[0]!, (CancellationToken)given[1]!)));
     }
 
@@ -48,9 +52,20 @@ public sealed class Inside : IDisposable
 
     public ITaskManager TaskManager { get; }
 
+    public ILibraryManager Library { get; }
+
     public ILiveTvManager Tv { get; }
 
     public List<SessionInfo> Sessions { get; } = [];
+
+    /// <summary>What the server has sent to which app.</summary>
+    public List<(string App, string What)> Sent { get; } = [];
+
+    /// <summary>What is on the way there.</summary>
+    public Func<string, Task>? WhenSending { get; set; }
+
+    /// <summary>What is in the library, by its IDs.</summary>
+    public Dictionary<Guid, BaseItem> Titles { get; } = [];
 
     /// <summary>What each of the tasks of Jellyfin does.</summary>
     public List<TaskState> Tasks { get; } = [TaskState.Idle];
@@ -63,6 +78,8 @@ public sealed class Inside : IDisposable
 
     public string At(string path) => Path.Combine(_folder.FullName, path);
 
+    public Watching NewWatching() => new(SessionManager, Library, new(SessionManager, Clock), Clock);
+
     public SessionInfo Play(MediaType kind = MediaType.Video, DateTimeOffset? pausedAt = null)
     {
         var session = new SessionInfo(SessionManager, NullLogger.Instance)
@@ -74,6 +91,26 @@ public sealed class Inside : IDisposable
         Sessions.Add(session);
         _started?.Invoke(this, new());
         return session;
+    }
+
+    /// <summary>An app of somebody, which tells of what it plays from now on when there is a title.</summary>
+    public SessionInfo Open(Guid person, string device, string address = "192.168.1.20", Guid? title = null, BaseItemKind kind = BaseItemKind.Movie)
+    {
+        var session = new SessionInfo(SessionManager, NullLogger.Instance) { Id = device, UserId = person, DeviceId = device, RemoteEndPoint = address };
+        Sessions.Add(session);
+        if (title is { } id)
+        {
+            session.NowPlayingItem = new() { Id = id, MediaType = MediaType.Video, Type = kind, RunTimeTicks = TimeSpan.FromMinutes(100).Ticks };
+            Report(session);
+        }
+
+        return session;
+    }
+
+    public void Report(SessionInfo session, TimeSpan at = default, bool isPaused = false)
+    {
+        session.LastPlaybackCheckIn = Clock.GetUtcNow().UtcDateTime;
+        (session.PlayState.PositionTicks, session.PlayState.IsPaused) = (at.Ticks, isPaused);
     }
 
     /// <summary>A player says that it has ended.</summary>
@@ -105,6 +142,14 @@ public sealed class Inside : IDisposable
     private static string Write(BaseItem version) => $"{version.Id:N}";
 
     private SessionInfo NewSession(Guid person) => new(SessionManager, NullLogger.Instance) { UserId = person };
+
+    private BaseItem? FindTitle(Guid id) => id == Guid.Empty ? throw new ArgumentException("Guid can't be empty") : Titles.GetValueOrDefault(id);
+
+    private async Task Send(string app, string what)
+    {
+        await (WhenSending?.Invoke(app) ?? Task.CompletedTask);
+        Sent.Add((app, what));
+    }
 
     private static IScheduledTaskWorker NewTask(TaskState state) => JellyfinStub.Create<IScheduledTaskWorker>(("get_State", _ => state));
 

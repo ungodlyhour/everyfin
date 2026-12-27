@@ -1,29 +1,44 @@
 using System.Collections.Concurrent;
-using System.Security.Claims;
 using Jellyfin.Data.Enums;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Jellyfin.Plugin.Everyfin.Frame;
 
 /// <summary>
-/// Whether somebody watches: what the players report, and what goes out without a report, as to an app that keeps that to itself. Music does
-/// not count, unless it is downloaded. The frame shows it every request as soon as one feature needs this class.
+/// Who watches: what the players report, and what goes out without a report, as to an app that keeps that to itself. Music does not count,
+/// unless it is downloaded. The frame shows it every request as soon as one feature needs this class. Whose a film is and how much of it goes
+/// out is looked up only for people whose time is counted.
 /// </summary>
 public sealed class Watching
 {
+    /// <summary>Within this time a player tells of a film that it has begun to load.</summary>
+    internal static readonly TimeSpan TimeToTell = TimeSpan.FromSeconds(30);
+
+    /// <summary>Within this time a player stops that was told to. Then what it loads is cut.</summary>
+    internal static readonly TimeSpan TimeToStop = TimeSpan.FromSeconds(10);
+
+    /// <summary>What was loaded long ago has been counted.</summary>
+    private static readonly TimeSpan TimeToForget = TimeSpan.FromMinutes(5);
+
     private readonly ISessionManager _sessions;
+    private readonly ILibraryManager _library;
+    private readonly Viewers _viewers;
     private readonly TimeProvider _clock;
 
     /// <summary>What goes out, and when the last bit of it did.</summary>
     private readonly ConcurrentDictionary<Load, long> _loads = new();
 
-    public Watching(ISessionManager sessions, TimeProvider clock)
+    /// <summary>What goes out to people whose time is counted.</summary>
+    private readonly ConcurrentDictionary<(Load Load, string Who), Showing> _showings = new();
+
+    public Watching(ISessionManager sessions, ILibraryManager library, Viewers viewers, TimeProvider clock)
     {
-        (_sessions, _clock) = (sessions, clock);
+        (_sessions, _library, _viewers, _clock) = (sessions, library, viewers, clock);
         sessions.PlaybackStart += (_, _) => Began?.Invoke();
         sessions.PlaybackStopped += (_, stopped) => Forget(stopped);
     }
@@ -34,23 +49,42 @@ public sealed class Watching
     /// <summary>Whoever pauses for so long, or takes no more of a film, watches no more.</summary>
     internal TimeSpan Patience { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>Whose time is counted. While there is nobody, nothing more is looked up.</summary>
+    internal IReadOnlySet<Guid> Counted { get; set; } = new HashSet<Guid>();
+
+    /// <summary>Whether somebody whose time is counted may have a film, or a part of it.</summary>
+    internal Func<Guid, Film, bool> MayHave { get; set; } = (_, _) => true;
+
     public bool IsSomebody => _loads.Values.Any(IsRecent) || _sessions.Sessions.Any(IsWatching);
 
-    /// <summary>Notes what goes out of a film, from the first bit to the last.</summary>
+    /// <summary>
+    /// Notes what goes out of a film, from the first bit to the last. It is refused when everybody it could be for may not have it, so that nobody
+    /// else's film stops.
+    /// </summary>
     internal void Look(ResourceExecutingContext request)
     {
-        if (request.ActionDescriptor is not ControllerActionDescriptor action || !IsFilm(action.ControllerName, action.ActionName))
+        if (Film.Find(request) is not { } film)
         {
             return;
         }
 
-        // What has no title, such as a channel, is one for all.
-        _ = Guid.TryParse(request.RouteData.Values["itemId"] as string, out var title);
-        var load = Load.Of(title, request.HttpContext);
+        var who = FindCounted(film, request.HttpContext);
+        if (who.Count > 0 && !who.Any(person => MayHave(person, film)))
+        {
+            request.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);
+            return;
+        }
+
+        var load = new Load(film.Title, film.Device, film.Playback);
         var isNew = !_loads.TryGetValue(load, out var last) || !IsRecent(last);
         Note(load);
+        var count = who.Count > 0 ? NewCount(load, who, film, request.HttpContext) : null;
         var answer = request.HttpContext.Response;
-        answer.Body = new Outflow(answer.Body, () => Note(load));
+        answer.Body = new Outflow(answer.Body, bytes =>
+        {
+            Note(load);
+            count?.Invoke(bytes);
+        });
         if (isNew)
         {
             ForgetOld();
@@ -58,17 +92,104 @@ public sealed class Watching
         }
     }
 
-    // By the names in Jellyfin's code, which tool/plugin_tests/subtitles.py holds against real servers. Whoever fetches subtitles waits for them.
-    private static bool IsFilm(string controller, string action) => controller switch
+    /// <summary>The apps of somebody. One that takes a film gives a sign of itself with every bit.</summary>
+    internal IReadOnlyList<Player> FindPlayers(Guid person) =>
+        [.. _sessions.Sessions.Where(session => session.UserId == person).Select(session => Describe(session, person))];
+
+    /// <summary>How much of films went out to somebody that no player has told of.</summary>
+    internal TimeSpan TakeUnreported(Guid person, IReadOnlyList<Player> players)
     {
-        "Videos" => action.Contains("Stream", StringComparison.Ordinal),
-        // An app that ends a conversion asks for that in there, too.
-        "DynamicHls" or "HlsSegment" => action.StartsWith("Get", StringComparison.Ordinal) && !action.Contains("Audio", StringComparison.Ordinal),
-        "LiveTv" => action is "GetLiveStreamFile" or "GetLiveRecordingFile",
-        "Library" => action is "GetFile" or "GetDownload",
-        "Subtitle" => action.StartsWith("GetSubtitle", StringComparison.Ordinal),
-        _ => false,
-    };
+        var taken = TimeSpan.Zero;
+        foreach (var showing in _showings.Values.Where(showing => IsFor(showing, person)))
+        {
+            // What a player loads ahead is of the next title.
+            if (players.Any(player => IsAlive(player) && IsOf(showing, player.Title, player.Device)))
+            {
+                showing.Forget();
+            }
+            else
+            {
+                taken += showing.Take(TimeToTell);
+            }
+        }
+
+        return taken;
+    }
+
+    /// <summary>Whether a player still gives signs of itself. One that was switched off says nothing of that.</summary>
+    internal bool IsAlive(Player player) => player.Title is not null && _clock.GetUtcNow() - player.LastSign < Patience;
+
+    /// <summary>Cuts what still goes out to people who may not have it any more, and forgets what is over.</summary>
+    internal void CutWhatIsOver()
+    {
+        foreach (var (key, showing) in _showings)
+        {
+            showing.Cut(!showing.Who.Any(person => MayHave(person, showing.Film)), TimeToStop);
+            if (showing.IsGone(TimeToForget))
+            {
+                _showings.TryRemove(key, out _);
+            }
+        }
+    }
+
+    // Only one person can be told what it costs them.
+    private static bool IsFor(Showing showing, Guid person) => showing.Who.Count == 1 && showing.Who.Contains(person);
+
+    // A channel that is sent as a file has no title, and what a player loads ahead is another one.
+    private static bool IsOf(Showing showing, Guid? title, string? device) =>
+        title is not null && (showing.Film.Title == title || (showing.Film.Device is { } to && to == device));
+
+    private IReadOnlyCollection<Guid> FindCounted(Film film, HttpContext http)
+    {
+        if (Counted.Count == 0 || film.IsSubtitles || film.IsForTheServer)
+        {
+            return [];
+        }
+
+        var who = _viewers.Find(film, http);
+        return who.All(Counted.Contains) ? who : [];
+    }
+
+    /// <summary>Returns what is told of every bit that goes out. Null for what costs nothing: a list, and a download that they may have.</summary>
+    private Action<int>? NewCount(Load load, IReadOnlyCollection<Guid> who, Film film, HttpContext http)
+    {
+        if (film.IsDownload || film.IsList)
+        {
+            return null;
+        }
+
+        var showing = _showings.GetOrAdd((load, string.Join(' ', who.Order())), _ => new(film, who, _clock));
+        showing.Open(http);
+        if (film.Piece is { } piece)
+        {
+            var isCounted = 0;
+            return _ => showing.Add(Interlocked.Exchange(ref isCounted, 1) == 0 ? piece : TimeSpan.Zero);
+        }
+
+        if (film.IsWhole && _library.GetItemById<BaseItem>(film.Version) is { RunTimeTicks: { } ticks, Size: > 0 and var size })
+        {
+            var length = TimeSpan.FromTicks(ticks);
+            return bytes => showing.Add(length * Math.Min(1, (double)bytes / size));
+        }
+
+        return _ => showing.Add(null);
+    }
+
+    private Player Describe(SessionInfo session, Guid person)
+    {
+        var playing = session.NowPlayingItem is { MediaType: MediaType.Video } video ? video : null;
+        var rest = playing is { Type: BaseItemKind.Episode, RunTimeTicks: { } length } && session.PlayState?.PositionTicks is { } position ? length - position : (long?)null;
+        var theirs = _showings.Values.Where(showing => IsFor(showing, person)).ToArray();
+        var signs = theirs.Where(showing => IsOf(showing, playing?.Id, session.DeviceId)).Select(showing => showing.LastAt);
+        return new(
+            session.Id,
+            session.DeviceId,
+            playing?.Id,
+            session.PlayState?.IsPaused == true,
+            signs.Append(new(session.LastPlaybackCheckIn, TimeSpan.Zero)).Max(),
+            rest is null ? null : TimeSpan.FromTicks(rest.Value),
+            playing is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience));
+    }
 
     private bool IsWatching(SessionInfo session)
     {
@@ -104,12 +225,6 @@ public sealed class Watching
     /// <summary>A film that goes out, and to whom: by the device, and by the number that the server gave the playback. Some apps send neither.</summary>
     private sealed record Load(Guid Title, string? Device, string? Playback)
     {
-        public static Load Of(Guid title, HttpContext request)
-        {
-            string? device = request.Request.Query["DeviceId"];
-            return new(title, string.IsNullOrEmpty(device) ? request.User.FindFirstValue("Jellyfin-DeviceId") : device, request.Request.Query["PlaySessionId"]);
-        }
-
         public bool IsOf(PlaybackStopEventArgs stopped) =>
             stopped.Item?.Id == Title && (IsSame(Device, stopped.DeviceId) || IsSame(Playback, stopped.PlaySessionId));
 

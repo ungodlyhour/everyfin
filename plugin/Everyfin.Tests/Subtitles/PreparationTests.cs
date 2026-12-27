@@ -256,7 +256,7 @@ public sealed class PreparationTests : IDisposable
     [InlineData(true, true, false)]
     public void It_works_when_it_is_on_and_nobody_watches(bool isOn, bool isWatched, bool expected)
     {
-        var watching = new Watching(_jellyfin.Jellyfin.SessionManager, _jellyfin.Jellyfin.Clock);
+        var watching = _jellyfin.Jellyfin.NewWatching();
         if (isWatched)
         {
             _jellyfin.Jellyfin.Play();

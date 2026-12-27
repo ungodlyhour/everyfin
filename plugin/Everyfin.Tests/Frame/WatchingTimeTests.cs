@@ -1,0 +1,336 @@
+using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.Everyfin.Frame;
+using MediaBrowser.Controller.Entities.Movies;
+using Microsoft.AspNetCore.Mvc;
+using Xunit;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Frame;
+
+/// <summary>Whose films go out and how much of them, for people whose time is counted.</summary>
+public sealed class WatchingTimeTests : IDisposable
+{
+    private const int Size = 1_000_000;
+
+    private static readonly (Guid Dad, Guid Kim, Guid Tom) People = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+    private static readonly Guid Title = Guid.NewGuid();
+    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Length = TimeSpan.FromMinutes(100);
+
+    private readonly Inside _jellyfin = new();
+    private readonly Watching _sut;
+    private readonly HashSet<Guid> _over = [];
+
+    public WatchingTimeTests()
+    {
+        _jellyfin.Titles[Title] = new Movie { Id = Title, Size = Size, RunTimeTicks = Length.Ticks };
+        _sut = _jellyfin.NewWatching();
+        _sut.Counted = new HashSet<Guid> { People.Kim, People.Tom };
+        _sut.MayHave = (person, _) => !_over.Contains(person);
+    }
+
+    public void Dispose() => _jellyfin.Dispose();
+
+    [Fact]
+    public async Task A_part_of_a_file_is_as_long_as_its_share_of_the_film()
+    {
+        await Look(People.Kim, "Videos", "GetVideoStream", "?static=true").Send(Size / 4);
+
+        Assert.Equal(TimeSpan.Zero, Take(People.Kim));
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(Length / 4, Take(People.Kim));
+        Assert.Equal(TimeSpan.Zero, Take(People.Kim));
+    }
+
+    [Fact]
+    public async Task Another_file_of_the_title_has_a_length_and_a_size_of_its_own()
+    {
+        var version = Guid.NewGuid();
+        _jellyfin.Titles[version] = new Movie { Id = version, Size = Size * 2, RunTimeTicks = (Length * 2).Ticks };
+
+        await Look(People.Kim, "Videos", "GetVideoStream", $"?static=true&mediaSourceId={version:N}").Send(Size / 4);
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(Length / 4, Take(People.Kim));
+    }
+
+    // Its address says how long it is, and nobody gets time by making that up.
+    [Theory]
+    [InlineData("60000000", 6)]
+    [InlineData("-60000000", 0)]
+    [InlineData("9223372036854775807", 60)]
+    public async Task A_piece_is_as_long_as_its_address_says(string ticks, int seconds)
+    {
+        var piece = Look(People.Kim, "DynamicHls", "GetHlsVideoSegment", $"?actualSegmentLengthTicks={ticks}");
+        await piece.Send(1000);
+        await piece.Send(1000);
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(TimeSpan.FromSeconds(seconds), Take(People.Kim));
+    }
+
+    [Fact]
+    public void A_piece_that_never_came_costs_nothing()
+    {
+        Look(People.Kim, "DynamicHls", "GetHlsVideoSegment", "?actualSegmentLengthTicks=60000000");
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(TimeSpan.Zero, Take(People.Kim));
+    }
+
+    // Such as a channel.
+    [Theory]
+    [InlineData("HlsSegment", "GetHlsVideoSegmentLegacy", "")]
+    [InlineData("Videos", "GetVideoStream", "?static=true&liveStreamId=opened")]
+    [InlineData("Videos", "GetVideoStream", "")]
+    public async Task What_has_no_known_length_lasts_as_long_as_it_goes_out(string controller, string action, string query)
+    {
+        for (var at = 0; at < 20; at++)
+        {
+            _jellyfin.Clock.Pass(3 * Second);
+            await Look(People.Kim, controller, action, query).Send(1000);
+            // Whoever plays it in pieces asks for their list each time. It has the number of the playback, and the pieces have not.
+            await Look(People.Kim, "DynamicHls", "GetLiveHlsStream", "?PlaySessionId=play").Send(1000);
+        }
+
+        // Nobody watches in between.
+        _jellyfin.Clock.Pass(TimeSpan.FromMinutes(2));
+        await Look(People.Kim, controller, action, query).Send(1000);
+
+        // The first one is where it begins.
+        Assert.Equal(57 * Second, Take(People.Kim));
+    }
+
+    [Fact]
+    public async Task What_a_player_tells_of_is_not_counted_a_second_time()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream", "?static=true");
+        await film.Send(Size / 4);
+        var player = _jellyfin.Open(People.Kim, "phone", title: Title);
+        Assert.Equal(TimeSpan.Zero, Take(People.Kim));
+
+        // It says no more, and goes on.
+        player.NowPlayingItem = null;
+        _jellyfin.Clock.Pass(10 * Second);
+        await film.Send(Size / 4);
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(Length / 4, Take(People.Kim));
+    }
+
+    // A player may load minutes of a film within its last second.
+    [Fact]
+    public async Task What_comes_just_before_a_player_stops_is_not_counted()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream", "?static=true");
+        var player = _jellyfin.Open(People.Kim, "phone", title: Title);
+        Take(People.Kim);
+        _jellyfin.Clock.Pass(Second);
+        await film.Send(Size / 4);
+        player.NowPlayingItem = null;
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(TimeSpan.Zero, Take(People.Kim));
+    }
+
+    // The next episode is loaded while the last one plays.
+    [Theory]
+    [InlineData("phone", true)]
+    [InlineData("tablet", false)]
+    public async Task What_a_player_loads_ahead_is_not_counted(string device, bool isAhead)
+    {
+        await Look(People.Kim, "Videos", "GetVideoStream", $"?static=true&deviceId={device}").Send(Size / 4);
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        _jellyfin.Open(People.Kim, "phone", title: Guid.NewGuid());
+
+        Assert.Equal(isAhead ? TimeSpan.Zero : Length / 4, Take(People.Kim));
+    }
+
+    [Fact]
+    public async Task A_player_that_was_switched_off_tells_of_nothing()
+    {
+        _jellyfin.Open(People.Kim, "tv", title: Title);
+        _jellyfin.Clock.Pass(_sut.Patience);
+        Assert.False(_sut.IsAlive(Assert.Single(_sut.FindPlayers(People.Kim))));
+
+        // This one says nothing, but goes on.
+        await Look(People.Kim, "Videos", "GetVideoStream", "?static=true").Send(1000);
+        Assert.True(_sut.IsAlive(Assert.Single(_sut.FindPlayers(People.Kim))));
+    }
+
+    [Fact]
+    public async Task An_app_may_load_a_film_and_say_nothing_of_it()
+    {
+        _jellyfin.Open(People.Kim, "phone");
+        var tablet = _jellyfin.Open(People.Kim, "tablet");
+        await Look(People.Kim, "Videos", "GetVideoStream", "?static=true&deviceId=tablet").Send(1000);
+        Assert.Equal([false, true], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
+
+        tablet.NowPlayingItem = new() { Id = Title, MediaType = MediaType.Video };
+        Assert.Equal([false, false], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
+
+        tablet.NowPlayingItem = null;
+        _jellyfin.Clock.Pass(_sut.Patience);
+        Assert.Equal([false, false], _sut.FindPlayers(People.Kim).Select(player => player.IsSilent));
+    }
+
+    [Fact]
+    public async Task Nobody_pays_for_what_may_be_of_somebody_else()
+    {
+        _jellyfin.Open(People.Kim, "tv");
+        _jellyfin.Open(People.Tom, "tv");
+        await Look(null, "Videos", "GetVideoStream", "?static=true").Send(Size / 4);
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal((TimeSpan.Zero, TimeSpan.Zero), (Take(People.Kim), Take(People.Tom)));
+    }
+
+    [Fact]
+    public async Task What_was_loaded_at_once_still_counts_when_nothing_more_comes()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream", "?static=true");
+        await film.Send(Size);
+        await film.End();
+        _sut.Patience = Second;
+        _jellyfin.Clock.Pass(2 * Second);
+        _sut.CutWhatIsOver();
+
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(Length, Take(People.Kim));
+    }
+
+    [Theory]
+    [InlineData("Videos", "GetVideoStream", 403)]
+    [InlineData("DynamicHls", "GetHlsVideoSegment", 403)]
+    [InlineData("HlsSegment", "GetHlsVideoSegmentLegacy", 403)]
+    [InlineData("Library", "GetDownload", 403)]
+    [InlineData("DynamicHls", "GetMasterHlsVideoPlaylist", 403)]
+    [InlineData("Subtitle", "GetSubtitle", null)]
+    [InlineData("Audio", "GetAudioStream", null)]
+    public void Whoever_may_have_no_more_is_refused(string controller, string action, int? status)
+    {
+        _over.Add(People.Kim);
+
+        var request = Look(People.Kim, controller, action);
+
+        Assert.Equal(status, (request.Result as StatusCodeResult)?.StatusCode);
+        Assert.Equal(controller == "Subtitle", _sut.IsSomebody);
+    }
+
+    [Fact]
+    public void Nobody_else_is_refused_because_of_them()
+    {
+        _over.Add(People.Kim);
+        Assert.Null(Look(People.Dad, "Videos", "GetVideoStream").Result);
+        Assert.Null(Look(Guid.Empty, "Videos", "GetVideoStream").Result);
+        Assert.Null(Look(null, "Videos", "GetVideoStream").Result);
+
+        _jellyfin.Open(People.Kim, "tv");
+        _jellyfin.Open(People.Dad, "tv");
+        Assert.Null(Look(null, "Videos", "GetVideoStream").Result);
+
+        _jellyfin.Sessions.RemoveAt(1);
+        _jellyfin.Open(People.Tom, "tv");
+        Assert.Null(Look(null, "Videos", "GetVideoStream").Result);
+
+        _over.Add(People.Tom);
+        Assert.NotNull(Look(null, "Videos", "GetVideoStream").Result);
+    }
+
+    // Jellyfin's ffmpeg reads a channel by the address of the server, whoever watches it.
+    [Theory]
+    [InlineData("127.0.0.1", null)]
+    [InlineData("192.168.1.2", null)]
+    [InlineData("192.168.1.20", 403)]
+    public void The_server_itself_is_never_refused_a_channel(string address, int? status)
+    {
+        _over.Add(People.Kim);
+        _jellyfin.Open(People.Kim, "browser", address);
+        var request = FilmRequest.New(Guid.Empty, "LiveTv", "GetLiveStreamFile", address: address, channel: "abc");
+
+        _sut.Look(request);
+
+        Assert.Equal(status, (request.Result as StatusCodeResult)?.StatusCode);
+    }
+
+    [Fact]
+    public void What_still_goes_out_is_cut_when_a_player_does_not_stop()
+    {
+        var (film, other) = (Look(People.Kim, "Videos", "GetVideoStream"), Look(People.Dad, "Videos", "GetVideoStream"));
+        _over.Add(People.Kim);
+        _sut.CutWhatIsOver();
+
+        _jellyfin.Clock.Pass(Watching.TimeToStop - Second);
+        _sut.CutWhatIsOver();
+        Assert.False(film.IsCut());
+
+        _jellyfin.Clock.Pass(Second);
+        _sut.CutWhatIsOver();
+        Assert.Equal((true, false), (film.IsCut(), other.IsCut()));
+    }
+
+    [Fact]
+    public void Nothing_is_cut_when_there_is_more_time_again()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream");
+        _over.Add(People.Kim);
+        _sut.CutWhatIsOver();
+        _jellyfin.Clock.Pass(Watching.TimeToStop);
+        _over.Clear();
+        _sut.CutWhatIsOver();
+        _over.Add(People.Kim);
+        _sut.CutWhatIsOver();
+
+        Assert.False(film.IsCut());
+    }
+
+    // Afterwards the server uses the same object for the request of somebody else.
+    [Fact]
+    public async Task A_request_that_is_over_is_not_cut()
+    {
+        var film = Look(People.Kim, "Videos", "GetVideoStream");
+        await film.End();
+        _over.Add(People.Kim);
+        _sut.CutWhatIsOver();
+        _jellyfin.Clock.Pass(Watching.TimeToStop);
+        _sut.CutWhatIsOver();
+
+        Assert.False(film.IsCut());
+    }
+
+    [Theory]
+    [InlineData("Library", "GetDownload", "", true)]
+    [InlineData("Library", "GetFile", "", true)]
+    // As the app numbers a copy that it has made, and as Jellyfin numbers a playback.
+    [InlineData("DynamicHls", "GetHlsVideoSegment", "?DeviceId=phone&PlaySessionId=phone-1798400978093-1", true)]
+    [InlineData("DynamicHls", "GetHlsVideoSegment", "?DeviceId=phone&PlaySessionId=phone-one", false)]
+    [InlineData("DynamicHls", "GetHlsVideoSegment", "?DeviceId=phone&PlaySessionId=3b98a17dfde741ec8434aa10981ec03e", false)]
+    [InlineData("Videos", "GetVideoStream", "?static=true", false)]
+    public void What_somebody_takes_along_is_told_from_what_they_watch(string controller, string action, string query, bool isDownload) =>
+        Assert.Equal(isDownload, Film.Find(FilmRequest.New(Title, controller, action, query))!.IsDownload);
+
+    [Fact]
+    public void An_app_says_what_it_plays()
+    {
+        var film = _jellyfin.Open(People.Kim, "tv", title: Title);
+        _jellyfin.Report(film, TimeSpan.FromMinutes(10), isPaused: true);
+        var episode = _jellyfin.Open(People.Kim, "phone", title: Guid.NewGuid(), kind: BaseItemKind.Episode);
+        _jellyfin.Report(episode, TimeSpan.FromMinutes(95));
+        _jellyfin.Open(People.Kim, "tablet");
+        _jellyfin.Open(People.Kim, "radio", title: Guid.NewGuid()).NowPlayingItem.MediaType = MediaType.Audio;
+        _jellyfin.Open(People.Dad, "laptop", title: Title);
+
+        var found = _sut.FindPlayers(People.Kim).Select(player => (player.Id, player.Title, player.IsPaused, player.Rest));
+
+        Assert.Equal(
+            [("tv", Title, true, null), ("phone", episode.NowPlayingItem.Id, false, TimeSpan.FromMinutes(5)), ("tablet", null, false, null), ("radio", null, false, (TimeSpan?)null)],
+            found);
+    }
+
+    private TimeSpan Take(Guid person) => _sut.TakeUnreported(person, _sut.FindPlayers(person));
+
+    private Microsoft.AspNetCore.Mvc.Filters.ResourceExecutingContext Look(Guid? person, string controller, string action, string query = "")
+    {
+        var request = FilmRequest.New(Title, controller, action, query, person);
+        _sut.Look(request);
+        return request;
+    }
+}

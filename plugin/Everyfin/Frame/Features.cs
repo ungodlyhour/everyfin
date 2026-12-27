@@ -26,6 +26,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     private Task _made = Task.CompletedTask;
     private GuardedFeature[] _all = [];
     private Watching? _watching;
+    private int _hasWatchingFailed;
 
     public static IEnumerable<Type> FindAll(Assembly plugin) =>
         plugin.GetTypes().Where(type => type.IsDefined(typeof(FeatureAttribute), inherit: false)).OrderBy(type => type.FullName, StringComparer.Ordinal);
@@ -101,6 +102,11 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     {
         Watch(request);
         var after = new List<Func<ResourceExecutedContext?, Task>>();
+        if (request.Result is not null)
+        {
+            return after;
+        }
+
         foreach (var feature in _all)
         {
             if (feature.Look(request) is { } one)
@@ -125,8 +131,12 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         }
         catch (Exception e)
         {
-            _watching = null;
-            logger.LogWarning(e, "Everyfin no longer sees who watches without telling the server");
+            // The film goes out. Whoever has a limit of time is counted again with the next request, so it stays on, and says so only once.
+            request.Result = null;
+            if (Interlocked.Exchange(ref _hasWatchingFailed, 1) == 0)
+            {
+                logger.LogWarning(e, "Everyfin could not see who watches");
+            }
         }
     }
 

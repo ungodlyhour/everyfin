@@ -1,7 +1,7 @@
 namespace Jellyfin.Plugin.Everyfin.Frame;
 
-/// <summary>Hands on everything that is written into it, and says so each time.</summary>
-internal sealed class Outflow(Stream to, Action onFlow) : Stream
+/// <summary>Hands on everything that is written into it, and says each time how much that was.</summary>
+internal sealed class Outflow(Stream to, Action<int> onFlow) : Stream
 {
     public override bool CanRead => false;
 
@@ -22,7 +22,7 @@ internal sealed class Outflow(Stream to, Action onFlow) : Stream
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         to.Write(buffer);
-        onFlow();
+        onFlow(buffer.Length);
     }
 
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
@@ -31,7 +31,7 @@ internal sealed class Outflow(Stream to, Action onFlow) : Stream
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         await to.WriteAsync(buffer, cancellationToken);
-        onFlow();
+        onFlow(buffer.Length);
     }
 
     public override void Flush() => to.Flush();

@@ -356,7 +356,7 @@ public sealed class WorkshopTests : IDisposable
     {
         var library = JellyfinStub.Create<ILibraryManager>(("get_IsScanRunning", _ => false));
         var quiet = new Quiet(_jellyfin.Paths, library, _jellyfin.TaskManager, _jellyfin.Tv, _jellyfin.Clock) { Head = TimeSpan.Zero };
-        _watching = new(_jellyfin.SessionManager, _jellyfin.Clock);
+        _watching = _jellyfin.NewWatching();
         var logger = LoggerFactory.Create(builder => builder.AddProvider(_log)).CreateLogger<Workshop>();
         var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger) { Pace = pace ?? TimeSpan.FromMilliseconds(20), Rest = rest ?? TimeSpan.FromMilliseconds(20) };
         _made.Add(sut);

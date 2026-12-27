@@ -1,15 +1,9 @@
 using System.Net;
-using System.Security.Claims;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Hurry;
 using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Routing;
 using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests.Frame;
@@ -25,7 +19,7 @@ public sealed class WatchingTests : IDisposable
 
     public WatchingTests()
     {
-        _sut = new(_jellyfin.SessionManager, _jellyfin.Clock);
+        _sut = _jellyfin.NewWatching();
         _sut.Began += () => _began++;
     }
 
@@ -84,7 +78,7 @@ public sealed class WatchingTests : IDisposable
     [InlineData("Subtitle", "GetSubtitle")]
     public void Whoever_has_a_film_sent_without_a_word_watches_for_five_minutes_more(string controller, string action)
     {
-        _sut.Look(NewRequest(controller, action));
+        _sut.Look(FilmRequest.New(Title, controller, action));
 
         Assert.True(_sut.IsSomebody);
         Assert.Equal(1, _began);
@@ -103,7 +97,7 @@ public sealed class WatchingTests : IDisposable
     [InlineData("Subtitle", "SearchRemoteSubtitles")]
     public void Whatever_else_is_asked_for_is_not_watching(string controller, string action)
     {
-        var request = NewRequest(controller, action);
+        var request = FilmRequest.New(Title, controller, action);
         var body = request.HttpContext.Response.Body;
 
         _sut.Look(request);
@@ -116,7 +110,7 @@ public sealed class WatchingTests : IDisposable
     [Fact]
     public async Task What_goes_out_later_counts_from_then_on()
     {
-        var request = NewRequest("Videos", "GetVideoStream");
+        var request = FilmRequest.New(Title, "Videos", "GetVideoStream");
         _sut.Look(request);
         _jellyfin.Clock.Pass(_sut.Patience);
 
@@ -128,12 +122,12 @@ public sealed class WatchingTests : IDisposable
     [Fact]
     public void A_film_in_pieces_begins_once()
     {
-        _sut.Look(NewRequest("DynamicHls", "GetHlsVideoSegment"));
-        _sut.Look(NewRequest("DynamicHls", "GetHlsVideoSegment"));
+        _sut.Look(FilmRequest.New(Title, "DynamicHls", "GetHlsVideoSegment"));
+        _sut.Look(FilmRequest.New(Title, "DynamicHls", "GetHlsVideoSegment"));
         Assert.Equal(1, _began);
 
         _jellyfin.Clock.Pass(_sut.Patience);
-        _sut.Look(NewRequest("DynamicHls", "GetHlsVideoSegment"));
+        _sut.Look(FilmRequest.New(Title, "DynamicHls", "GetHlsVideoSegment"));
         Assert.Equal(2, _began);
     }
 
@@ -146,7 +140,7 @@ public sealed class WatchingTests : IDisposable
     [InlineData("?DeviceId=phone", "sender")]
     public void Whoever_tells_of_the_end_watches_no_more(string query, string? signedIn)
     {
-        _sut.Look(NewRequest("Videos", "GetVideoStream", query, signedIn));
+        _sut.Look(FilmRequest.New(Title, "Videos", "GetVideoStream", query, device: signedIn));
 
         _jellyfin.Stop(Guid.NewGuid(), "phone", "now");
         Assert.True(_sut.IsSomebody);
@@ -164,8 +158,8 @@ public sealed class WatchingTests : IDisposable
     [InlineData("", null)]
     public void Somebody_else_with_the_same_film_goes_on(string query, string? signedIn)
     {
-        _sut.Look(NewRequest("Videos", "GetVideoStream", "?DeviceId=phone"));
-        _sut.Look(NewRequest("Videos", "GetVideoStream", query, signedIn));
+        _sut.Look(FilmRequest.New(Title, "Videos", "GetVideoStream", "?DeviceId=phone"));
+        _sut.Look(FilmRequest.New(Title, "Videos", "GetVideoStream", query, device: signedIn));
 
         _jellyfin.Stop(Title, "phone");
         Assert.True(_sut.IsSomebody);
@@ -177,7 +171,7 @@ public sealed class WatchingTests : IDisposable
     [Fact]
     public void A_channel_has_no_title()
     {
-        var request = NewRequest("LiveTv", "GetLiveStreamFile");
+        var request = FilmRequest.New(Title, "LiveTv", "GetLiveStreamFile");
         request.RouteData.Values.Clear();
 
         _sut.Look(request);
@@ -202,20 +196,5 @@ public sealed class WatchingTests : IDisposable
         Assert.Equal((status, content), (answer.StatusCode, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
         var (_, says) = await server.AskAs("administrator", "/everyfin/api/hurry/1/watching");
         Assert.Equal(isWatching, (bool)says!["isSomebody"]!);
-    }
-
-    private static ResourceExecutingContext NewRequest(string controller, string action, string query = "", string? device = null)
-    {
-        var route = new RouteData();
-        route.Values["itemId"] = Title.ToString("N");
-        var about = new ControllerActionDescriptor { ControllerName = controller, ActionName = action };
-        var http = new DefaultHttpContext();
-        http.Request.QueryString = new(query);
-        if (device is not null)
-        {
-            http.User = new(new ClaimsIdentity([new("Jellyfin-DeviceId", device)]));
-        }
-
-        return new(new ActionContext(http, route, about), Array.Empty<IFilterMetadata>(), []);
     }
 }
