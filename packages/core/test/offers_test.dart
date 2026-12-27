@@ -226,6 +226,7 @@ void main() {
       ),
       ('numbers and other letters', {0.0: ' Recap: ', 1.0: 'opening 2', 2.0: 'Story'}, ['Recap 0-60', 'Intro 60-120']),
       ('long credits at the end', {0.0: 'Story', 14.0: 'End Credits'}, ['Outro 840-1200']),
+      ('long credits with logos after them', {0.0: 'Story', 14.0: 'End Credits', 19.9: 'Logos'}, ['Outro 840-1194']),
       ('credits with a story in them', {0.0: 'Story', 10.0: 'Credits', 15.0: 'Later'}, <String>[]),
       ('an intro that is a part of the story', {0.0: 'Intro', 4.0: 'Story'}, <String>[]),
       ('names that only contain a word', {0.0: 'The Opening Night', 1.0: 'Ed', 2.0: 'Where is Ed?'}, <String>[]),
@@ -269,11 +270,21 @@ void main() {
     final intro = newSegment('Intro', Duration.zero, _at(1));
     final credits = newSegment('Outro', _at(18), _at(20));
 
-    test('asks only for the segments someone cares about, and jumps to the end of one that is passed over', () async {
+    test('asks for no segments when nobody cares about any', () async {
+      final ctx = newContext([intro]);
+      for (final type in PersonPreferences.segmentTypes) {
+        ctx.person.segmentAction(type).value = SegmentAction.none;
+      }
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.wait(Duration.zero);
+
+      expect(ctx.server.to('/MediaSegments/e1'), isEmpty);
+    });
+
+    test('jumps to the end of a segment that is passed over', () async {
       final ctx = newContext([intro]);
       await ctx.sut.play(BaseItemDto(newItem('e1')));
-      final request = ctx.server.to('/MediaSegments/e1').single;
-      expect(request.uri.queryParametersAll['includeSegmentTypes'], ['Intro', 'Outro']);
       await ctx.wait(Duration.zero);
 
       await ctx.sut.acceptOffer();
@@ -583,6 +594,40 @@ void main() {
           containsPair('PositionTicks', _at(13, 5).inTicks),
         );
       });
+    });
+
+    group('credits with something after them', () {
+      Future<TestContext> skip(List<Map<String, Object?>> segments) async {
+        final ctx = newContext(segments);
+        await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
+        await ctx.playUpTo(_at(18, 5));
+        await ctx.sut.acceptOffer();
+        await pumpEventQueue();
+        return ctx;
+      }
+
+      test('end it when that is black or logos', () async {
+        final ctx = await skip([newSegment('Outro', _at(18), _at(19, 50))]);
+
+        expect(ctx.sut.isIdle, isTrue);
+        expect(ctx.server.to('/Sessions/Playing/Stopped').single.body, containsPair('PositionTicks', _at(20).inTicks));
+      });
+
+      for (final (name, segments, place) in [
+        ('long enough for a scene', [newSegment('Outro', _at(18), _at(19, 49))], 1189),
+        (
+          'known to be a preview, also when nobody is asked about those',
+          [newSegment('Outro', _at(18), _at(19, 50)), newSegment('Preview', _at(19, 50), _at(20))],
+          1190,
+        ),
+      ]) {
+        test('lead to that when it is $name', () async {
+          final ctx = await skip(segments);
+
+          expect(ctx.player.current.log.last, 'seek $place');
+          expect(ctx.sut.isIdle, isFalse);
+        });
+      }
     });
 
     test('has nothing to offer once playback is over', () async {

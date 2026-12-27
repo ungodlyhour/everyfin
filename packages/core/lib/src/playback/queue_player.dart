@@ -1470,10 +1470,7 @@ class QueuePlayer {
     if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
       final known = {for (final segment in segments) segment.type};
       _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
-      parts.value = [
-        for (final part in _offers.segments)
-          if (_person.segmentAction(part.type).value != SegmentAction.none) part,
-      ];
+      parts.value = _offers.segments;
     }
   }
 
@@ -1497,13 +1494,12 @@ class QueuePlayer {
     }
   }
 
+  /// Those that nobody wants to hear of tell what comes after the credits.
   Future<List<Segment>> _getSegments(MediaSourceInfo? source) async {
-    final types = [
-      for (final type in PersonPreferences.segmentTypes)
-        if (_person.segmentAction(type).value != SegmentAction.none) type,
-    ];
+    const types = PersonPreferences.segmentTypes;
+    final isWanted = types.any((type) => _person.segmentAction(type).value != SegmentAction.none);
     final hasSegments = source?.hasSegments ?? false;
-    return hasSegments && types.isNotEmpty ? _extras.getSegments(source!.id!, types: types) : const [];
+    return hasSegments && isWanted ? _extras.getSegments(source!.id!, types: types) : const [];
   }
 
   void _followOffers() {
@@ -1567,7 +1563,7 @@ class QueuePlayer {
   }
 
   Future<void> _pass(Segment segment) {
-    final isClosing = segment.isLastOf(playback.state.value.duration);
+    final isClosing = _offers.isLast(segment, duration: playback.state.value.duration);
     return isClosing ? playback.finish() : seekTo(segment.end);
   }
 

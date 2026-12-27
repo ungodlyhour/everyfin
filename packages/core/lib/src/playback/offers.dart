@@ -15,9 +15,6 @@ class Segment {
   final bool isGuessed;
 
   bool contains(Duration position) => start <= position && position < end;
-
-  /// Whether nothing worth seeing comes after it.
-  bool isLastOf(Duration duration) => type == MediaSegmentType.outro && end >= duration - closingMargin;
 }
 
 /// Something to say yes to at this moment.
@@ -72,8 +69,8 @@ class OfferWatch {
 
   final PersonPreferences _person;
 
-  /// Each only once, however many detectors found it.
-  List<Segment> get segments => _segments;
+  /// Those that somebody wants to hear of, each only once, however many detectors found it.
+  List<Segment> get segments => [..._segments.where((segment) => _actionFor(segment) != SegmentAction.none)];
   List<Segment> _segments = const [];
   Segment? _current;
 
@@ -122,7 +119,16 @@ class OfferWatch {
     _wanted = to < from || found == _wanted ? found : null;
   }
 
-  Segment? _find(Duration position) => _segments.where((segment) => segment.contains(position)).lastOrNull;
+  Segment? _find(Duration position) => segments.where((segment) => segment.contains(position)).lastOrNull;
+
+  SegmentAction _actionFor(Segment segment) => _person.segmentAction(segment.type).value;
+
+  /// Whether nothing worth seeing comes after these credits. Whatever has a name of its own there is, also when nobody
+  /// wants to be asked about it.
+  bool isLast(Segment segment, {required Duration duration}) =>
+      segment.type == MediaSegmentType.outro &&
+      segment.end >= duration - closingMargin &&
+      !_segments.any((other) => other != segment && other.end > segment.end);
 
   /// What to offer at this position, or what to pass over without asking. While others are
   /// watching too, nobody's settings skip for everyone, so [isShared] only offers.
@@ -141,19 +147,22 @@ class OfferWatch {
     _current = found;
     _last = position;
 
-    final action = found == null ? SegmentAction.none : _person.segmentAction(found.type).value;
-    final isSkipped = action == SegmentAction.skip && !found!.isGuessed && found.end - found.start >= shortestSkip;
+    final isSkipped =
+        found != null &&
+        _actionFor(found) == SegmentAction.skip &&
+        !found.isGuessed &&
+        found.end - found.start >= shortestSkip;
     if (hasEntered && !isShared && isSkipped) {
       return (offer: null, skipped: found);
     }
 
-    final isClosing = action != SegmentAction.none && found!.isLastOf(duration);
+    final isClosing = found != null && isLast(found, duration: duration);
     if (next != null && (isClosing || (isEpisode && _isNearEnd(position, duration)))) {
       _hasOfferedNext = !_isNextHidden;
       return (offer: _isNextHidden ? null : next, skipped: null);
     }
 
-    final isWorthOffering = action != SegmentAction.none && found!.end - position >= shortestOffer;
+    final isWorthOffering = found != null && found.end - position >= shortestOffer;
     return (offer: isWorthOffering && !_isSkipHidden ? SkipOffer(found) : null, skipped: null);
   }
 

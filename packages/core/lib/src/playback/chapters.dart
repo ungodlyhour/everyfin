@@ -65,7 +65,8 @@ List<Segment> findNamedParts(List<Chapter> chapters, {required Duration duration
 
 /// Only the credits of a film take long, and then nothing follows them.
 bool _isLikely(MediaSegmentType type, Duration start, Duration end, Duration duration) =>
-    end > start && (end - start <= longestNamedPart || (type == MediaSegmentType.outro && end == duration));
+    end > start &&
+    (end - start <= longestNamedPart || (type == MediaSegmentType.outro && end >= duration - closingMargin));
 
 MediaSegmentType? _findType(String name, {required bool isEpisode}) {
   final words = name.replaceAll(_unnamed, ' ').trim();

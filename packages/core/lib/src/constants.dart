@@ -420,8 +420,9 @@ const shortestOffer = Duration(seconds: 3);
 /// A chapter called "Intro" that is longer than this is a part of the story.
 const longestNamedPart = Duration(minutes: 3);
 
-/// Credits that end this close to the end of a video are the last thing in it.
-const closingMargin = Duration(seconds: 3);
+/// Credits that end this close to the end of a video are the last thing in it. Black and logos after them are shorter than
+/// this. The shortest scenes and previews there take 15 seconds.
+const closingMargin = Duration(seconds: 10);
 
 /// How long before the end the next episode is offered, by how long this one is. Shorter ones get no offer.
 const nextOfferLeads = [
