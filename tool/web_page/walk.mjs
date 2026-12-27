@@ -214,9 +214,11 @@ for (const file of WEB_SERVERS.split(':')) {
       ['the upper part of a phone', { width: 390, height: 844 }, false],
     ]) {
       test(`plays a film in ${name}`, async () => {
-        const { page, site, findTitle, press, signIn, wait } = await open({ width, height });
+        const { page, site, findTitle, press, see, signIn, wait } = await open({ width, height });
         await signIn();
         await page.run(`location.hash = '${await findTitle('Curtain Wall')}'`);
+        // The first page of a phone can have a button of the same name.
+        await see('Favourite');
         await press('Play');
         const place = await wait('A film', () =>
           page.run(`(() => {
