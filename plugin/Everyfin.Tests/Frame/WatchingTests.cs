@@ -1,5 +1,8 @@
+using System.Net;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
+using Jellyfin.Plugin.Everyfin.Hurry;
+using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -154,6 +157,25 @@ public sealed class WatchingTests : IDisposable
         _sut.Look(request);
 
         Assert.True(_sut.IsSomebody);
+    }
+
+    [Theory]
+    [InlineData("stream", HttpStatusCode.OK, "first second", true)]
+    [InlineData("missing", HttpStatusCode.NotFound, """{"why":"gone"}""", true)]
+    [InlineData("AdditionalParts", HttpStatusCode.OK, """{"parts":0}""", false)]
+    public async Task In_the_plugin_it_sees_what_Jellyfin_sends_and_changes_nothing(string path, HttpStatusCode status, string content, bool isWatching)
+    {
+        using var jellyfin = new Cinema();
+        await using var server = new WebServer([typeof(HurryFeature)], jellyfin: jellyfin);
+        await server.InitializeAsync();
+        // Its features are there once it has answered this.
+        await server.AskAs("administrator", "/everyfin/api/about");
+
+        using var answer = await server.Ask($"/Videos/{Title}/{path}");
+
+        Assert.Equal((status, content), (answer.StatusCode, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
+        var (_, says) = await server.AskAs("administrator", "/everyfin/api/hurry/1/watching");
+        Assert.Equal(isWatching, (bool)says!["isSomebody"]!);
     }
 
     private static ResourceExecutingContext NewRequest(string controller, string action)

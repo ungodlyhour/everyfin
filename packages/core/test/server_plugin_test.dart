@@ -66,6 +66,18 @@ void main() {
     expect(ctx.sut.offer(_echo).value, isNull);
   });
 
+  test('knows the features that the plugin has by itself', () async {
+    for (final (example, feature) in [
+      ('with-subtitles', PluginFeature.subtitles),
+      ('with-requests', PluginFeature.requests),
+    ]) {
+      final ctx = _Context(_example(example));
+      await ctx.sut.ask();
+
+      expect(ctx.sut.offer(feature).value?.version, 1, reason: example);
+    }
+  });
+
   group('a feature', () {
     for (final (what, said, isOn, version) in [
       (

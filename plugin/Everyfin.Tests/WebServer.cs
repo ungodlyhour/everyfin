@@ -11,6 +11,7 @@ using System.Text.Json.Nodes;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Everyfin.Frame;
+using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
@@ -18,6 +19,7 @@ using MediaBrowser.Controller.Plugins;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -42,10 +44,10 @@ public sealed class WebServer : IAsyncLifetime
     }
 
     /// <summary>With these features in place of its own.</summary>
-    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false)
+    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false, Cinema? jellyfin = null)
     {
         plugin ??= typeof(Plugin).Assembly;
-        Paths = JellyfinStub.Create<IApplicationPaths>(
+        Paths = jellyfin?.Jellyfin.Paths ?? JellyfinStub.Create<IApplicationPaths>(
             ("get_ConfigurationDirectoryPath", _ => At("config")), ("get_DataPath", _ => At("data")), ("get_CachePath", _ => At("cache")));
 
         var builder = WebApplication.CreateSlimBuilder();
@@ -58,11 +60,12 @@ public sealed class WebServer : IAsyncLifetime
             builder.Services.AddSingleton(JellyfinStub.Create<IHttpMessageHandlerFactory>(("CreateHandler", _ => Internet.NewWay())));
         }
 
+        jellyfin?.AddTo(builder.Services);
         var registrator = (IPluginServiceRegistrator)plugin.CreateInstance(typeof(Registrator).FullName!)!;
         registrator.RegisterServices(builder.Services, null!);
         if (features is not null)
         {
-            builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features, Clock));
+            builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features, jellyfin?.Jellyfin.Clock ?? Clock));
         }
 
         builder.Services.AddResponseCompression();
@@ -200,6 +203,24 @@ public sealed class JellyfinController : ControllerBase
         await Response.Body.FlushAsync(HttpContext.RequestAborted);
         await Task.Delay(Timeout.Infinite, HttpContext.RequestAborted).ContinueWith(_ => { }, TaskScheduler.Default);
     }
+}
+
+/// <summary>Films go out as Jellyfin's do, which the plugin tells by the names in here.</summary>
+[Route("Videos/{itemId}")]
+public sealed class VideosController : ControllerBase
+{
+    [HttpGet("stream")]
+    public async Task GetVideoStream()
+    {
+        await Response.WriteAsync("first ");
+        await Response.WriteAsync("second");
+    }
+
+    [HttpGet("missing")]
+    public IActionResult GetVideoStreamThatIsGone() => NotFound(new { why = "gone" });
+
+    [HttpGet("AdditionalParts")]
+    public IActionResult GetAdditionalPart() => Ok(new { parts = 0 });
 }
 
 /// <summary>Stands for a part of Jellyfin, and knows only what a test has told it.</summary>

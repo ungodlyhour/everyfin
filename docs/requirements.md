@@ -2591,7 +2591,7 @@ What someone has taken along to where the server cannot be reached.
 
 - An administrator adds one address to Jellyfin's repositories, installs Everyfin from the list and restarts the server. It is the same with Jellyfin 10.11 and 12.4.
 - Jellyfin finds and installs newer versions by itself. They count from the next restart on, and nothing of the older one stays.
-- The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it, says which version it is, and has the settings of each feature. Without a feature there is nothing to set.
+- The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it, says which version it is, and has the settings of each feature.
 - Once it is taken off, the page is gone at once, also when Jellyfin cannot delete its files yet, and after a restart so is everything of it on the disk. What it had kept is deleted at once.
 
 **Check:** `tool/test_plugin_in_jellyfin.py` does all of it with new servers. Then once by hand after [plugin/README.md](../plugin/README.md), with the release: every name in there is on the screen.
@@ -2629,6 +2629,20 @@ What someone has taken along to where the server cannot be reached.
 - What the client does with it is in REQ-15.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which sets up a new Seerr beside each Jellyfin and asks as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turns Seerr off in between. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
+
+### SRV-6: subtitles always ready
+
+- With the plugin, subtitles that are inside a film are there as soon as somebody turns them on, in every app for Jellyfin. Without it, the server reads the whole film first, while they wait.
+- The server has them ready for what people are likely to watch soon, in this order: what somebody goes on with, the next three episodes of their series, and what came in the last 14 days. Whoever has watched nothing for 30 days does not count.
+- It does that only while it has nothing else to do: nobody watches, whether their app says so or not, nothing is scanned or recorded, and there is room on its disks. Whoever presses play has the server for themselves within three seconds.
+- Nothing half done is ever handed out: not when somebody begins to watch in the middle of it, not after the server was killed, and not when a disk was full or went away.
+- A film in which one track has no words does not make people wait for the others.
+- Everybody gets the track they have chosen, also after a file with subtitles was laid beside the film, or the film was replaced by another one.
+- It is on from the start. An administrator can turn it off, and reads how many titles are ready and how much room they take. That is 10 GB at most. Then the oldest go that nobody is about to watch, and never what was there before the plugin.
+- It needs Jellyfin 12, or a Jellyfin 10.11 on Linux or in a container. Elsewhere the page says so.
+- Jellyfin's own plugin "Subtitle Extract" can be there as well. What one has done the other does not do again.
+
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which does all of it with films of its own. Then once with a real library: let the server alone for half an hour, and turn on subtitles on a TV in the next episode of a series. They are there at once. Watch a large film from a slow disk while the server would have something to do: it never stops.
 
 ## New versions
 

@@ -39,6 +39,7 @@ public sealed class PluginTests
         var text = content.ReadToEnd();
 
         Assert.Contains("<div data-feature=\"requests\"", text, StringComparison.Ordinal);
+        Assert.Contains("<div data-feature=\"subtitles\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("{parts}", text, StringComparison.Ordinal);
         // Jellyfin would put a translation there.
         Assert.DoesNotContain("${", text, StringComparison.Ordinal);

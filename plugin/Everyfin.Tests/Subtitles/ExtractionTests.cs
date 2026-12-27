@@ -1,0 +1,249 @@
+using System.Diagnostics;
+using Jellyfin.Plugin.Everyfin.Subtitles;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
+using Xunit;
+using static Jellyfin.Plugin.Everyfin.Tests.Subtitles.Tracks;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Subtitles;
+
+public sealed class ExtractionTests : IDisposable
+{
+    private const string NoWords = "1\n00:00:00,000 --> 00:00:00,001\n\n";
+
+    private readonly Cinema _jellyfin = new();
+    private readonly CancellationTokenSource _stop = new();
+
+    public void Dispose()
+    {
+        _stop.Dispose();
+        _jellyfin.Dispose();
+    }
+
+    [Fact]
+    public async Task All_tracks_come_out_in_one_reading_and_the_fonts_with_them()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Styled());
+        _jellyfin.GetFile(film).MediaAttachments = [new MediaAttachment()];
+
+        await Take(film);
+
+        Assert.Equal(["Film: 1, 2"], _jellyfin.Read);
+        Assert.Equal(["1.srt: words", "1.srt.meta: note", "2.ass: words", "2.ass.meta: note"], _jellyfin.ListFiles(film));
+        Assert.Equal(["font.ttf: font"], _jellyfin.ListFiles(film, "attachments"));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Fonts_nobody_needs_stay_where_they_are(bool isStyled, bool hasFonts)
+    {
+        var film = _jellyfin.AddFilm("Film", isStyled ? Styled() : Words());
+        _jellyfin.GetFile(film).MediaAttachments = hasFonts ? [new MediaAttachment()] : [];
+
+        await Take(film);
+
+        Assert.Empty(_jellyfin.ListFiles(film, "attachments"));
+    }
+
+    [Fact]
+    public void Only_what_Jellyfin_can_take_out_counts()
+    {
+        var inside = Words();
+        var (beside, inPictures, inOneOfTheirs, picture) = (Words(), Track("DVDSUB"), Words(), Track("h264"));
+        (beside.IsExternal, beside.Path) = (true, "/films/Film.srt");
+        (inOneOfTheirs.IsExternal, inOneOfTheirs.Path) = (true, "/films/Film.MKS");
+        (inPictures.SupportsExternalStream, picture.Type) = (false, MediaStreamType.Video);
+
+        Assert.Equal([inside, inOneOfTheirs], Extraction.GetTracks(new() { MediaStreams = [picture, inside, beside, inPictures, inOneOfTheirs] }));
+    }
+
+    // Jellyfin would read the whole film again for each of them, every time.
+    [Fact]
+    public async Task A_track_without_a_line_gets_one_that_shows_nothing()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words(), Pictures());
+        (_jellyfin.Inside[2], _jellyfin.Inside[3]) = (string.Empty, string.Empty);
+
+        await Take(film);
+
+        Assert.Equal(["Film: 1, 2, 3", "Film: 2, 3", "Film: 1"], _jellyfin.Read);
+        Assert.Equal(
+            ["1.srt: words", "1.srt.meta: note", $"2.srt: {NoWords}", "2.srt.meta: note", "3.sup: PG\0\0\0\0\0\0\0\0\ufffd\0\0", "3.sup.meta: note"],
+            _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task Before_Jellyfin_12_it_has_no_note()
+    {
+        _jellyfin.Version = new(10, 11, 11);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        _jellyfin.Inside[2] = string.Empty;
+
+        await Take(film);
+
+        Assert.Equal(["1.srt: words", $"2.srt: {NoWords}"], _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task What_was_empty_by_chance_is_not_empty()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        _jellyfin.Inside[2] = string.Empty;
+        _jellyfin.Reading = (places, _) =>
+        {
+            _jellyfin.Inside[2] = places.Length == 1 ? "late words" : string.Empty;
+            return Task.CompletedTask;
+        };
+
+        await Take(film);
+
+        Assert.Equal(["Film: 1, 2", "Film: 2"], _jellyfin.Read);
+        Assert.Equal(["1.srt: words", "2.srt: late words", "2.srt.meta: note"], _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task A_kind_that_nothing_stands_for_stays_empty()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Styled());
+        _jellyfin.Inside[2] = string.Empty;
+
+        await Take(film);
+
+        Assert.Equal(["1.srt: words", "1.srt.meta: note"], _jellyfin.ListFiles(film));
+    }
+
+    // Each could be a disk that is away just now, so nothing is put there.
+    [Fact]
+    public async Task A_film_that_gives_nothing_at_all_has_failed()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        (_jellyfin.Inside[1], _jellyfin.Inside[2]) = (string.Empty, string.Empty);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Take(film));
+
+        Assert.Equal($"Jellyfin has got no subtitles out of {_jellyfin.GetFile(film).Path}", error.Message);
+        Assert.Equal(["Film: 1, 2"], _jellyfin.Read);
+        Assert.Empty(_jellyfin.ListFiles(film));
+    }
+
+    // Jellyfin takes the half that it has got for all that there is.
+    [Fact]
+    public async Task A_disk_that_goes_away_in_the_middle_leaves_nothing_half_done()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        await File.WriteAllTextAsync(NewFolder(film, "1.srt.meta"), "earlier", TestContext.Current.CancellationToken);
+        _jellyfin.Reading = (_, _) =>
+        {
+            File.Delete(_jellyfin.GetFile(film).Path);
+            return Task.CompletedTask;
+        };
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => Take(film, [Path.Combine(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}"), "1.srt.meta")]));
+
+        Assert.Equal(["1.srt.meta: earlier"], _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task Jellyfin_12_ends_by_itself_when_it_is_told_to()
+    {
+        var film = _jellyfin.AddFilm("Film", Words());
+        _jellyfin.Reading = (_, stop) => Task.Delay(Timeout.Infinite, stop);
+
+        var taking = Take(film);
+        await _stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taking);
+        Assert.Single(_jellyfin.Read);
+    }
+
+    // Whoever asks for them ends ours, and then Jellyfin takes them out for that person.
+    [Theory]
+    [InlineData("12.4.0")]
+    [InlineData("10.11.11")]
+    public async Task What_somebody_else_has_half_of_by_then_is_not_ready(string version)
+    {
+        _jellyfin.Version = new(version);
+        var film = _jellyfin.AddFilm("Film", Words());
+        _jellyfin.Reading = async (places, _) =>
+        {
+            await _stop.CancelAsync();
+            await File.WriteAllTextAsync(places[0], "half", TestContext.Current.CancellationToken);
+            throw new OperationCanceledException();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Take(film));
+
+        Assert.Equal(["1.srt: half"], _jellyfin.ListFiles(film));
+    }
+
+    // It goes on to the end of the film otherwise, and hands out the half that it has.
+    [Fact]
+    public async Task Before_that_its_ffmpeg_is_ended_and_what_is_half_done_deleted()
+    {
+        _jellyfin.Version = new(10, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        await File.WriteAllTextAsync(NewFolder(film, "1.srt"), "earlier", TestContext.Current.CancellationToken);
+        var opened = new TaskCompletionSource();
+        var ended = 0;
+        _jellyfin.Reading = async (places, _) =>
+        {
+            using var ffmpeg = Process.Start(new ProcessStartInfo("sh", ["-c", """echo half > "$1"; read never""", "sh", places[1]]) { RedirectStandardInput = true })!;
+            await Until(() => File.Exists(places[1]));
+            opened.SetResult();
+            await ffmpeg.WaitForExitAsync(TestContext.Current.CancellationToken);
+            ended = ffmpeg.ExitCode;
+        };
+        _jellyfin.Inside[2] = string.Empty;
+
+        var taking = Take(film, [Path.Combine(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}"), "1.srt")]);
+        await opened.Task;
+        await _stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taking);
+        await Until(() => ended != 0);
+        Assert.Equal(["1.srt: earlier"], _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task Fonts_that_fail_leave_the_subtitles_alone()
+    {
+        var film = _jellyfin.AddFilm("Film", Styled());
+        _jellyfin.GetFile(film).MediaAttachments = [new MediaAttachment()];
+        _jellyfin.ReadingFonts = (_, _) => throw new InvalidOperationException("ffmpeg has failed");
+
+        await Take(film);
+
+        Assert.Equal(["1.ass: words", "1.ass.meta: note"], _jellyfin.ListFiles(film));
+        Assert.Empty(_jellyfin.ListFiles(film, "attachments"));
+    }
+
+    [Theory]
+    [InlineData("12.0.0", true, true)]
+    [InlineData("12.4.0", false, true)]
+    [InlineData("10.11.11", true, false)]
+    public void Which_Jellyfin_ends_by_itself(string version, bool isLinux, bool expected) => Assert.Equal(expected, Extraction.StopsWhenTold(new(version), isLinux));
+
+    [Fact]
+    public void Where_nothing_could_end_it_the_page_says_what_is_needed()
+    {
+        var error = Assert.Throws<PlatformNotSupportedException>(() => Extraction.StopsWhenTold(new(10, 11, 11), isLinux: false));
+
+        Assert.Equal("Needs Jellyfin 12.", error.Message);
+    }
+
+    private static async Task Until(Func<bool> isSo)
+    {
+        for (var left = 500; !isSo(); left--)
+        {
+            Assert.True(left > 0, "Waited too long");
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private Task Take(BaseItem film, params string[] wasThere) => _jellyfin.NewExtraction().Take(_jellyfin.GetFile(film), wasThere, _stop.Token);
+
+    private string NewFolder(BaseItem film, string name) =>
+        Path.Combine(Directory.CreateDirectory(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}")).FullName, name);
+}

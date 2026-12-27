@@ -1530,6 +1530,31 @@ The frame of the features costs nothing that could be told from chance, over fiv
 
 That goes up and down by chance. What does not: 13 questions until then in all of them, and the one about the plugin never before the last row. It was answered after 5 to 12 ms.
 
+#### Subtitles beforehand
+
+Whoever turns on subtitles that are inside a film waits until the server has read all of it. The plugin has that done before, for what people are likely to watch soon ([Subtitles](../plugin/Everyfin/Subtitles/README.md)).
+
+- **Jellyfin takes them out itself**, by the call that it makes when somebody asks (`ExtractAllExtractableSubtitles`). They lie where it looks for them, so every app has them, and nothing of ours hands out a file or decides who may have it. One reading takes out all tracks.
+- **Nothing is looked up until something has changed.** Jellyfin tells of new titles and of what people have watched. Only then, and once in ten minutes at most, is it asked what people are likely to watch. Sizes and dates are those that it has noted, so no disk wakes up for that.
+- **Somebody watches when a film goes out**, not only when a player says so. The frame sees every answer of Jellyfin's that is part of a film, and each piece of it that is sent. For the queue it is enough that anybody watches.
+- **Jellyfin 12 stops when it is told to, 10.11 reads on to the end.** There its ffmpeg has to be found and ended, by the folder that it writes to, which only Linux says. The files go first and ffmpeg after them: 10.11 keeps for good what is there when its ffmpeg has ended, half or not. Then it writes into its log that a file is missing. That is so each time somebody presses play in the middle.
+- **A track without a single line** has Jellyfin read the whole film again whenever anybody asks for any of its tracks. After two tries something is put in its place that shows nothing: a line without words, or the end of a picture that never began. For styled ones there is nothing of the kind, and a film in which no track has a line is left alone.
+- **Jellyfin keeps them by the number of the track**, and a file with subtitles that is laid beside a film goes before all others. Then number 3 is another language than before, and Jellyfin hands out what it had under 3. So the plugin notes the numbers with each title, and deletes what is wrong as soon as Jellyfin tells of the change, not at the next quiet moment.
+- **What was there before is noted with each job**, so neither a stop nor a crash takes away what somebody else has made.
+
+Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and five people who each watch ten series:
+
+| | Jellyfin 12.4 | 10.11.11 | 10.11.0 |
+| --- | --- | --- | --- |
+| An app waits for the subtitles of 12 GB | 4.1 s > 0.1 s, then 0.01 s | 3.9 s > 0.2 s, then 0.02 s | |
+| That film and 260 small episodes made ready | 10 s | 11 s | |
+| From pressing play until the reading has ended, six times | 17 to 250 ms | 64 ms to 2.2 s | 8 ms to 2.2 s |
+| One look at what people want | 0.22 s of a processor | 0.25 s | |
+| Five minutes with nothing to do, with the plugin | 0.5 to 0.6 s of a processor | 0.5 to 0.6 s | |
+| The same without it | 0.7 s | 0.8 s | |
+
+So waiting costs nothing that can be told from chance. A disk of 150 MB a second needs 80 seconds for the same film. On 10.11 the long ones are an ffmpeg that has only begun and not opened its files yet. A film that goes out costs 1.3 to 1.6 s of a processor for each GB with the plugin and 1.1 to 1.3 without. For one of 80 Mbit/s that is 0.3 % of a processor more.
+
 ## Feature plan
 
 What is there already, compared with the official app: [parity.md](parity.md).

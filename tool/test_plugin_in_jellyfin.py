@@ -31,6 +31,11 @@ MAIN = "main.3f2a9c41d07be5a8.js"
 NEWER_MAIN = "main.d07be5a83f2a9c41.js"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}
 FOR_EVER = "public, max-age=31536000, immutable"
+# Takes subtitles out of a film no faster than it plays, but for as many seconds at its beginning as the file "slow" says. So a test can do something meanwhile.
+FFMPEG = """#!/bin/sh
+case "$*" in *"/data/subtitles/"*) [ -e /config/slow ] && set -- -readrate 1 -readrate_initial_burst "$(cat /config/slow)" "$@" ;; esac
+exec /usr/lib/jellyfin-ffmpeg/ffmpeg "$@"
+"""
 
 
 def build(web, version, folder, **more):
@@ -45,15 +50,21 @@ def build(web, version, folder, **more):
 class Jellyfin:
     def __init__(self, version, folder):
         self.version, self.name, self.config, self.catalogue = version, f"everyfin-plugin-test-{version}-{os.getpid()}", folder / "config", folder / "catalogue"
-        self.cache = folder / "cache"
-        for made in (self.config, self.catalogue, self.cache):
-            made.mkdir()
+        self.cache, self.tools = folder / "cache", folder / "tools"
+        # Docker would make the last one as somebody else.
+        for made in (self.config, self.catalogue, self.cache, self.tools, self.config / "data/attachments"):
+            made.mkdir(parents=True, exist_ok=True)
+        (self.tools / "ffmpeg").write_text(FFMPEG)
+        (self.tools / "ffmpeg").chmod(0o755)
+        (self.tools / "ffprobe").symlink_to("/usr/lib/jellyfin-ffmpeg/ffprobe")
         self.base = ""
         self.server = library.Server(None)
 
     def start(self):
         subprocess.run(["docker", "run", "-d", "--name", self.name, "--user", str(os.getuid()), "-p", "127.0.0.1::8096", "-v", f"{self.config}:/config", "-v", f"{self.cache}:/cache",
-                        "-v", f"{self.catalogue}:/jellyfin/jellyfin-web/catalogue:ro", f"jellyfin/jellyfin:{self.version}"], check=True, stdout=subprocess.DEVNULL)
+                        "-v", f"{self.catalogue}:/jellyfin/jellyfin-web/catalogue:ro", "-v", f"{self.tools}:/tools:ro", "-e", "JELLYFIN_FFMPEG=/tools/ffmpeg",
+                        # A small disk of its own, to be filled.
+                        "--tmpfs", "/config/data/attachments:size=5200000000,mode=1777", f"jellyfin/jellyfin:{self.version}"], check=True, stdout=subprocess.DEVNULL)
         library.sign_in(self.server, self.find(), secrets.token_urlsafe(9))
 
     def find(self):
@@ -217,7 +228,7 @@ def check_features(jellyfin):
     page = jellyfin.ask("web/ConfigurationPage?name=Everyfin")[2].decode()
     expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo", *OWN_PARTS])
     settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
-    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | dict.fromkeys(["echo", *OWN_FEATURES]))
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | dict.fromkeys(["echo", "hurry", *OWN_FEATURES]))
     for headers in ({}, {"X-Clumsy-Later": "yes"}):
         expect("Jellyfin's own page", jellyfin.ask("web/index.html", **headers)[0], 200)
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)

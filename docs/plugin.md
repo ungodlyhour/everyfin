@@ -47,7 +47,7 @@ Who asks is what Jellyfin says, each time. Whether they may see a title is asked
 
 Each has a line here and its addresses in a `README.md` in its own folder.
 
-<!-- subtitles -->
+- [subtitles](../plugin/Everyfin/Subtitles/README.md): what people are likely to watch soon has its subtitles ready before anybody asks for them. An app gets them from Jellyfin as always, only sooner.
 
 <!-- downloads -->
 
@@ -99,6 +99,29 @@ The constructor gets what Jellyfin has, and the classes of the plugin. Each of t
 - `Cache`: a folder for what is large and can be made again. The feature makes it, and ends what writes there when it is told to stop.
 - People in the settings are not deleted by themselves. `People.GetIds()` says who is still there.
 - A time of day is kept with its time zone.
+
+### Work that takes long
+
+Reading a whole film or converting one goes through `Workshop`, for all features together: one job at a time, only while the server is quiet, and stopped at once when it no longer is. [Preparation](../plugin/Everyfin/Subtitles/Preparation.cs) is one. The feature hands it over in `Run`:
+
+```csharp
+public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
+```
+
+| In `Work` | For |
+| --- | --- |
+| `IsWaiting` | Whether there may be something to do. It is asked every five seconds, and nothing else happens while it says no |
+| `Order` | What goes before what: subtitles are 0, films come after them |
+| `MayWork` | What it needs beside a quiet server, for as long as it takes, such as certain hours. Whatever may go on while somebody watches says so here |
+| `FindNext` | The next job, with the size and date of its file and what was there before. What is done or cannot be done any more must not come again |
+| `Do` | The job. When it is told to stop, it ends what it has begun within a moment, deletes what is half done, and throws as everything does that was stopped |
+| `CleanUp` | The same after the server was killed in the middle: each job is noted in `data/everyfin/work.json` before it begins |
+
+- **The server is quiet** (`Quiet`) when it has run for five minutes, scans nothing, does no task of its own, records nothing, and has 5 GB free on each disk that we write to. With less than 2 GB, Jellyfin does not start.
+- **Somebody watches** (`Watching`) when a player says so, or when a film goes out and nobody says anything: in private, as a copy, to an old app. Whoever pauses for five minutes, or takes nothing more of a film for as long, watches no more. Music does not count, unless it is downloaded as a file. `Began` is called the moment somebody presses play.
+- **What fails twice is left alone** until its file is another one. When something is wrong that is no fault of one job, it rests for ten minutes. Somebody who wants to watch is no failure.
+
+`Watching` sees every request, as soon as one feature has it in its constructor. It knows films by the names of the methods in Jellyfin's controllers, which are the same in 10.11.0, 10.11.11 and 12.4.
 
 ### Its part of the page
 

@@ -28,11 +28,29 @@ try {
   await until(`${$('.everyfin-open')}?.href === ${JSON.stringify(`${server}/everyfin/`)}`, 'the page');
   assert.match(await text('.content-primary'), new RegExp(`Version ${version.replaceAll('.', '\\.')}\\s`));
   if (features) await use();
-  else await useRequests();
+  else {
+    await useSubtitles();
+    await useRequests();
+  }
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
 } finally {
   await page.close();
+}
+
+async function useSubtitles() {
+  const [part, box] = ['[data-feature=subtitles]', '[data-feature=subtitles] [name=isOn]'];
+  await until(`${$(`${part} .everyfin-state`)}?.textContent === 'Nothing is ready yet.'`, 'the subtitles');
+  // Jellyfin draws the tick only when the label holds the box and its text, and nothing else.
+  await until(`${$(`${part} .checkboxIcon-checked`)}?.checkVisibility()`, 'the tick in the box');
+  assert.equal(await page.run(`${$(box)}.checked`), true);
+  await shoot('subtitles');
+  for (const isOn of [false, true]) {
+    await page.run(`${$(box)}.click(); ${$('.everyfin-save')}.click()`);
+    await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+    assert.equal(await page.run(`everyfinPage.ask('GET', 'settings').then(({ features }) => features.subtitles.settings.isOn)`), isOn);
+    await until(`!document.querySelector('.toast')`, 'the end of that word');
+  }
 }
 
 async function useRequests() {

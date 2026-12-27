@@ -210,7 +210,7 @@ internal sealed class GuardedFeature(Type type, ILogger logger, CancellationToke
     private void TurnOff(Exception e, string problem)
     {
         Say(e);
-        End(e is InvalidDataException ? e.Message : problem);
+        End(e is InvalidDataException or PlatformNotSupportedException ? e.Message : problem);
     }
 
     // A fault in every request would fill the log.

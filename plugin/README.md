@@ -22,6 +22,16 @@ Everyfin is there once the server is back. The menu of the Dashboard has it unde
 
 If you use a proxy for your server, there is nothing to change: Everyfin has the same address as Jellyfin itself, also when that ends in a folder.
 
+## Subtitles always ready
+
+Many films have their subtitles inside. When somebody turns them on, Jellyfin reads the whole film before the first words appear, which takes minutes for a large one on a slow disk. With this plugin they are there at once, in Everyfin and in every other app for Jellyfin.
+
+For that, the server takes them out beforehand while it has nothing else to do. It does so for what people go on with, for the next three episodes of their series, and for what is new. As soon as somebody presses play it stops.
+
+It is on from the start. The page of the plugin has a switch, and says how many titles are ready and how much room they take. That is 10 GB at most, and usually far less. With less than 5 GB free on a disk of Jellyfin's, it waits.
+
+It needs Jellyfin 12, or Jellyfin 10.11 on Linux or in a container.
+
 ## Requests with Seerr
 
 With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. Whoever had connected Seerr in the app by themselves has nothing to do. An app older than this plugin goes on with its own connection.
@@ -45,7 +55,7 @@ For this, your server asks GitHub for the address from step 2. GitHub sees the i
 
 ## Taking it off
 
-Open Plugins, Everyfin, and press Uninstall. That also deletes everything it has kept, and after the next restart nothing of it is left. If you do not want it back, also remove it under Manage Repositories.
+Open Plugins, Everyfin, and press Uninstall. That also deletes everything it has kept, and after the next restart nothing of it is left. Subtitles that are ready stay, because Jellyfin keeps them itself, and deletes them with the film. If you do not want it back, also remove it under Manage Repositories.
 
 **Do not turn it off first.** Jellyfin tells only a plugin that runs that it goes. If you want to turn it off and leave it off, press "Delete everything" on its page before that. It keeps nothing more from then on, until Jellyfin starts with it again.
 
