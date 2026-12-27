@@ -864,9 +864,10 @@ class Playback {
     }
   }
 
-  /// One that is under way ends at the [place] as well, and is over only then.
+  /// One that is under way ends at the [place] as well, and is over only then. Where that is the one where it was left,
+  /// nothing after it may be missed.
   Future<void> _beginReturn(Duration place) async {
-    _backTo = null;
+    _backTo = place == position.value ? place : null;
     _ahead = null;
     final going = _jumpTo(place, isUnasked: true);
     await (_returning ??= going.whenComplete(() => _returning = null));

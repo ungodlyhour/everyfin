@@ -763,9 +763,22 @@ void main() {
         await ctx.sut.play();
 
         final reason = 'kept: $isKept, asked in time: $isAsked';
-        expect(ctx.sut.position.value, at(301), reason: reason);
-        expect(ctx.player.current.position, at(301), reason: reason);
+        // Sent to 5:01, a player would begin with the piece after that. One that has not left stays.
+        final place = at(isKept ? 301 : 300);
+        expect(ctx.sut.position.value, place, reason: reason);
+        expect(ctx.player.current.position, place, reason: reason);
       }
+    });
+
+    test('whoever takes it back once the player has left misses nothing', () async {
+      final ctx = await watch();
+      await ctx.sut.returnTo(at(298), earliest: at(291));
+
+      await ctx.sut.returnTo(null);
+      await ctx.sut.play();
+
+      expect(ctx.player.current.log.where((order) => order.startsWith('seek')), ['seek 297', 'seek 300']);
+      expect(ctx.sut.position.value, at(300));
     });
 
     test('one that has it all goes only to where one begins, also when nobody had asked before', () async {
