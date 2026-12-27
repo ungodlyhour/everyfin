@@ -159,6 +159,11 @@ void main() {
         expect(follow(_at(40, 1), next: _next).offer, const SkipOffer(early));
       });
 
+      test('is not offered for the credits of a video that nobody knows the length of', () {
+        expect(follow(_at(43), next: _next, duration: Duration.zero).offer, const SkipOffer(_credits));
+        expect(sut.isLast(_credits, duration: Duration.zero), isFalse);
+      });
+
       test('stays away for the rest of the video once it is hidden, and so does the question about the credits', () {
         sut.dismiss(follow(_at(43), next: _next).offer!);
 

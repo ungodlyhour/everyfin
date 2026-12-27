@@ -124,9 +124,10 @@ class OfferWatch {
   SegmentAction _actionFor(Segment segment) => _person.segmentAction(segment.type).value;
 
   /// Whether nothing worth seeing comes after these credits. Whatever has a name of its own there is, also when nobody
-  /// wants to be asked about it.
+  /// wants to be asked about it. The [duration] is zero when nobody knows it.
   bool isLast(Segment segment, {required Duration duration}) =>
       segment.type == MediaSegmentType.outro &&
+      duration > Duration.zero &&
       segment.end >= duration - closingMargin &&
       !_segments.any((other) => other != segment && other.end > segment.end);
 

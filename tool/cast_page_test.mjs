@@ -108,6 +108,12 @@ suite('offers', () => {
     assert.equal(find(part('Outro', 1100, 1190), [part('Preview', 1190, 1200)]), false);
   });
 
+  test('ends nothing with credits when nobody knows how long it is', () => {
+    const [unknown, credits] = [{ end: 0, hasNext: true }, [part('Outro', 1100, 1200)]];
+    assert.deepEqual(watchOffers(credits, { actions: { Outro: 'skip' } }).follow(1100, unknown), { to: 1200, isLast: false });
+    assert.deepEqual(watchOffers(credits, { actions: { Outro: 'ask' } }).follow(1100, unknown), { type: 'Outro', offered: 1200, isLast: false });
+  });
+
   test('offers the next one with the credits, and an episode without them as well', () => {
     assert.equal(watch({ Outro: 'ask' }).follow(1101, film).type, 'Next');
     assert.equal(watch({ Outro: 'ask' }).follow(1101, { end: 1200, hasNext: false }).type, 'Outro');
