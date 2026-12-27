@@ -138,6 +138,15 @@ test('promises no more about signing out than the app can keep', () => {
   assert.doesNotMatch(words.cast_untrusted_detail, /of its own/);
 });
 
+test('says how to have nothing of Google run, in the words of the app', () => {
+  const words = JSON.parse(read('apps/client/assets/i18n/en.json'));
+  const [google] = findAll(pages['/privacy'], /<h3>Google, when you cast.*<\/h3>([^]+?)(?=<h3>)/g);
+
+  assert.match(google, /Up to version 0\.3\.0 the app has no software of Google's in it/);
+  assert.ok(google.includes(`then ${words.playback}, and turn "${words.casts}" off`));
+  assert.match(words.casts_about_google, /software from Google.*When this is off, Google hears nothing/);
+});
+
 test('leads to parts of the README and files of the repository that are there', () => {
   const parts = findAll(read('README.md'), /^#+ (.+)$/gm).map((title) => title.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-'));
   for (const link of links.map(String).filter((link) => link.startsWith(REPOSITORY))) {

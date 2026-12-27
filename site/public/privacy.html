@@ -23,8 +23,8 @@
 </header>
 <main class="plain">
   <h1>Privacy policy</h1>
-  <p class="lede">Everyfin plays what is on your own Jellyfin server. We, who make the app, learn nothing about you from it. There is no account with us, there are no adverts, and nothing in the app watches what you do.</p>
-  <p class="since">For the app Everyfin on every device, and for this site. Last changed on 27 December 2026.</p>
+  <p class="lede">Everyfin plays what is on your own Jellyfin server. We, who make the app, learn nothing about you from it. There is no account with us, there are no adverts, and nothing in the app reports to us.</p>
+  <p class="since">For the app Everyfin on every device, and for this site. Last changed on 28 December 2026.</p>
 
   <section>
     <h2>Your server</h2>
@@ -63,7 +63,10 @@
       <h3>YouTube, for some trailers</h3>
       <p>Only when you press the button of a trailer that is not on your server. It opens in YouTube's app or in your browser, and YouTube's own rules count there.</p>
       <h3>Chromecasts, when you send something to one</h3>
-      <p>The app gives the Chromecast the address of your server and a sign-in. That is one of its own where your server makes one. Where it makes none, for example because Quick Connect is off there, it is the same one that the app has. Either ends when you sign out, if the app can reach your server at that moment. <a href="support#remove">Support</a> says how to end it later. The Chromecast fetches its player from Google, and the page around it from this site or from the Jellyfin project, whichever of the two it knows. Ours tells us nothing about you or what you play. The app has no software of Google's in it and tells Google nothing. What the Chromecast tells Google is up to Google.</p>
+      <p>The app gives the Chromecast the address of your server and a sign-in. That is one of its own where your server makes one. Where it makes none, for example because Quick Connect is off there, it is the same one that the app has. Either ends when you sign out, if the app can reach your server at that moment. <a href="support#remove">Support</a> says how to end it later. The Chromecast fetches its player from Google, and the page around it from this site or from the Jellyfin project, whichever of the two it knows. Ours tells us nothing about you or what you play. Google counts how many devices have opened it, how often, and how long things played on average, and shows us these numbers for everybody together. What the Chromecast itself tells Google is up to Google.</p>
+      <h3>Google, when you cast from an Android phone or tablet</h3>
+      <p>Up to version 0.3.0 the app has no software of Google's in it. After that, the app for Android can have Google's own software for casting, because Google wants that before a phone may open our page on your TV. If yours has it, the setting "Chromecasts and speakers" says so. It sleeps until you press the button for casting, or until the app goes back to something that you have cast. From then on it tells Google what kind of phone or tablet you have, that Everyfin is the app, and when it looks for devices, connects to one or lets go of it. Google says that this is anonymous, is kept only for a short time and is given to nobody else, and has <a href="https://developers.google.com/cast/docs/android_sender/data_disclosure">a page about it</a>. What the app says to your TV, with the address of your server and the sign-in, passes through that software on its way. Google does not name it among what it collects.</p>
+      <p><b>To switch it off,</b> open the settings of the app, then Playback, and turn "Chromecasts and speakers" off. From that moment on the app looks for no Chromecasts and tells Google nothing. What it had loaded of Google's software goes when the app ends, and none of it is loaded again while this is off. On a phone or tablet without Google Play services, such as a Fire tablet, that software never runs, and you can cast all the same. It never runs on a TV either. Everyfin for computers, iPhones, iPads, Apple TV, Samsung and LG TVs has none of it.</p>
       <h3>This site, for codes and links</h3>
       <p>The code for signing in a TV leads to everyfin.org. What is in it, such as the address of your server, stays in your phone and is never sent to us. When the app is installed, Android also looks here to see that such links belong to it.</p>
     </div>
@@ -74,7 +77,7 @@
     <div>
       <p>Your phone or computer may ask whether the app is allowed to use these. You can say no, and change your mind in its settings.</p>
       <ul>
-        <li><b>Your network at home</b>, to find servers and Chromecasts. It asks the devices there, and nothing of that leaves your home.</li>
+        <li><b>Your network at home</b>, to find servers and Chromecasts. The app asks the devices there, and sends nothing of that out of your home. Google's software does, as above.</li>
         <li><b>The camera</b>, to read the code on a TV. The pictures stay on the phone, and none is kept.</li>
         <li><b>The microphone</b>, to search by voice, as above.</li>
         <li><b>Notifications</b>, to show how far a download is.</li>

@@ -168,7 +168,7 @@
   "cast_waiting": "Your server is still getting it ready",
   "casts": "Chromecasts and speakers",
   "casts_about": "Finds them on your network while you choose where to play. When this is off, {app} never looks for them or connects to them. {app} runs no Google Cast software either way.",
-  "casts_about_google": "Finds them on your network while you choose where to play. When you do, Google hears what kind of device this is and when it casts, but says it can't tell who you are. When this is off, {app} looks for none, and Google hears nothing.",
+  "casts_about_google": "Finds them on your network while you choose where to play. This uses software from Google, which hears what kind of device this is and when it casts. Google says it can't tell who you are. When this is off, Google hears nothing, and {app} looks for no devices.",
   "casts_looking": "Looking for Chromecasts and speakers",
   "casts_none": "Chromecasts have to be on the same network as this {device}.",
   "casts_refused": "{app} isn't allowed to look for Chromecasts here.",
