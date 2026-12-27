@@ -47,6 +47,9 @@ HereAnswer? _list(Iterable<BaseItemDto>? items, PersonDownloads here, Map<String
   return present.isEmpty ? null : (body: _cut(present, query), isWhole: false);
 }
 
+/// Of a series that is here, but has nothing of what was asked for.
+final HereAnswer _none = (body: _cut(const [], const {}), isWhole: false);
+
 Map<String, Object?> _cut(List<Map<String, Object?>> items, Map<String, Object?> query) {
   final start = min(query['startIndex'] as int? ?? 0, items.length);
   final limit = query['limit'] as int?;
@@ -118,6 +121,11 @@ HereAnswer? _listEpisodes(PersonDownloads here, String seriesId, Map<String, Obj
           (season == null || episode.parentIndexNumber == season) && (seasonId == null || episode.seasonId == seasonId),
     ),
   ];
+  if (season != null && wanted.isEmpty && all.isNotEmpty) {
+    // Whoever looks for where a series starts goes on with the next season then.
+    return _none;
+  }
+
   final at = wanted.indexWhere((episode) => episode.id == (startItemId ?? adjacentTo));
   return _list(
     switch ((startItemId, adjacentTo)) {
@@ -131,12 +139,17 @@ HereAnswer? _listEpisodes(PersonDownloads here, String seriesId, Map<String, Obj
   );
 }
 
-/// The one after the last that was seen, or that was begun.
+/// The one after the last that was seen, or that was begun. When there is none, the server says so too, and the series
+/// begins anew.
 HereAnswer? _findNext(PersonDownloads here, String seriesId) {
   final episodes = _getEpisodes(here, seriesId);
+  if (episodes.isEmpty) {
+    return null;
+  }
+
   final begun = episodes.where((episode) => episode.resumePosition > Duration.zero).firstOrNull;
   final next = begun ?? episodes.skip(episodes.lastIndexWhere((episode) => episode.isPlayed) + 1).firstOrNull;
-  return _list([?next], here, const {});
+  return _list([?next], here, const {}) ?? _none;
 }
 
 /// What the server is told about a title, as something to write down here.

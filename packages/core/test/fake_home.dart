@@ -150,8 +150,22 @@ class FakeHome implements ApiTransport, FileReader {
     'Played': false,
     'Key': 'key-$id',
     'ItemId': id,
+    ...?_countIn(id, token),
     ...?marks['$token/$id'],
   };
+
+  /// How many are left in a series or a season. Of an album nobody counts them.
+  Map<String, Object?>? _countIn(String id, String token) {
+    if (!const {'Series', 'Season'}.contains(items[id]?['Type'])) {
+      return null;
+    }
+
+    final parts = _where((item) => item['SeriesId'] == id || item['SeasonId'] == id).where((part) => _isEpisode(part));
+    final left = parts.where((part) => _marksOf(part, token)['Played'] != true).length;
+    return {'UnplayedItemCount': left, 'Played': left == 0};
+  }
+
+  bool _isEpisode(String id) => items[id]!['Type'] == 'Episode';
 
   Map<String, Object?> _list(Iterable<String> ids, String token) => {
     'Items': [
