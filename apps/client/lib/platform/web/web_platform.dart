@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 import '../../i18n.dart';
 import '../platform.dart';
 import 'ask_browser.dart';
+import 'browser_clock.dart';
 import 'browser_files.dart';
 import 'browser_name.dart';
 import 'browser_store.dart';

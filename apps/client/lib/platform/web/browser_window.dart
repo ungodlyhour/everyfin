@@ -186,23 +186,3 @@ class NoDiscovery implements ServerDiscovery {
   @override
   Stream<DiscoveredServer> search() => const Stream.empty();
 }
-
-class BrowserClock implements DeviceClock {
-  final _watch = Stopwatch()..start();
-
-  @override
-  DateTime now() => DateTime.now();
-
-  /// Some browsers let it rest while the computer sleeps.
-  @override
-  Duration get uptime => _watch.elapsed;
-
-  @override
-  bool get hasTimeZone => true;
-
-  @override
-  bool get canSetTimeZone => false;
-
-  @override
-  void setTimeZone(String? rule) {}
-}

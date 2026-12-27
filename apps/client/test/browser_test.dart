@@ -1,8 +1,50 @@
+import 'package:client/platform/web/browser_clock.dart';
 import 'package:client/platform/web/browser_name.dart';
 import 'package:client/platform/web/server_around.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Rests while the computer sleeps.
+class _Watch extends Stopwatch {
+  @override
+  Duration elapsed = Duration.zero;
+}
+
 void main() {
+  group('BrowserClock', () {
+    late _Watch watch;
+    late DateTime time;
+    late BrowserClock sut;
+
+    setUp(() {
+      watch = _Watch();
+      time = DateTime(2026, 12, 22, 20);
+      sut = BrowserClock(now: () => time, watch: watch);
+      expect(sut.uptime, Duration.zero);
+    });
+
+    void pass(Duration duration, {Duration slept = Duration.zero}) {
+      watch.elapsed += duration;
+      time = time.add(duration + slept);
+    }
+
+    test('goes on while the computer sleeps', () {
+      pass(const Duration(minutes: 1), slept: const Duration(hours: 8));
+      expect(sut.uptime, const Duration(hours: 8, minutes: 1));
+
+      pass(const Duration(minutes: 1));
+      expect(sut.uptime, const Duration(hours: 8, minutes: 2));
+    });
+
+    test('goes on evenly when someone sets the time back', () {
+      time = time.subtract(const Duration(hours: 1));
+      pass(const Duration(minutes: 1));
+      expect(sut.uptime, const Duration(minutes: 1));
+
+      pass(const Duration(minutes: 1), slept: const Duration(minutes: 5));
+      expect(sut.uptime, const Duration(minutes: 7));
+    });
+  });
+
   group('the name of a browser', () {
     const agents = {
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36':
