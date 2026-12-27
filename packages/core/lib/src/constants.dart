@@ -766,6 +766,15 @@ const scrubSteps = [
 const largestScrubSteps = 3;
 const scrubStepReach = Duration(milliseconds: 100);
 
+/// How far above or below a line a hand still counts as on it, in units of the page. A remote that points trembles more.
+const lineZone = 48.0;
+const pointerLineZone = 80.0;
+
+/// Beyond that a step to the side takes the mark less far, and at this share of the way to the top of the screen only as
+/// far as the second of these: for one unit of the page.
+const finestAt = 0.6;
+const finestScrub = Duration(milliseconds: 500);
+
 /// The timeline stops this long before the end, because the end itself would start the next video.
 const scrubMargin = Duration(seconds: 2);
 

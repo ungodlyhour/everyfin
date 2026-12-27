@@ -43,10 +43,10 @@ class SeekBubble extends StatelessWidget {
   /// See [SeekPreviewImage.rest].
   final Duration rest;
 
-  /// How the hand moves the mark right now, beside the time. What is there has no name meanwhile.
+  /// How the hand moves the mark right now, beside the time.
   final String? sign;
 
-  /// See [SeekPreviewImage.isRunning].
+  /// See [SeekPreviewImage.isRunning]. What is there has no name meanwhile.
   final bool isRunning;
 
   /// Whether it has no edges of its own, and says how far behind a broadcast that is.
@@ -94,7 +94,12 @@ class SeekBubble extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
     child: switch (sign) {
-      final String sign => SignedTime(_told(context), sign: sign, style: TextStyles.label),
+      final String sign => SignedTime(
+        _told(context),
+        sign: sign,
+        name: isRunning || isLive ? null : _nameAt(context, player, place),
+        style: TextStyles.label,
+      ),
       null => Text(
         describePlace(context, player, place, isLive: isLive, programme: programme),
         style: TextStyles.label,
@@ -110,7 +115,13 @@ class SeekBubble extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
     child: switch (sign) {
-      final String sign => SignedTime(_told(context), sign: sign, style: TextStyles.heading),
+      final String sign => SignedTime(
+        _told(context),
+        sign: sign,
+        name: isRunning ? null : _describeWhere(context),
+        style: TextStyles.heading,
+        nameStyle: TextStyles.small.copyWith(color: Palette.text),
+      ),
       null => Text.rich(
         TextSpan(
           style: TextStyles.small.copyWith(color: Palette.text),

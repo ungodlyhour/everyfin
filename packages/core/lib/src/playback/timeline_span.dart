@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import 'playback.dart';
 
 /// When a broadcast begins and ends.
@@ -47,6 +48,9 @@ class TimelineSpan {
   final Duration end;
 
   Duration get length => end - start;
+
+  /// See [LineHold.finest].
+  double get finest => finestScrub.inMicroseconds / length.inMicroseconds;
 
   /// How far along the line something is, from 0 to 1.
   double shareOf(Duration position) {

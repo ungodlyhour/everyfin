@@ -103,13 +103,13 @@ void main() {
 
     final hand = await mouse.hold(placeAt(tester, 0.2));
     expect(find.text('20:00'), findsNWidgets(2), reason: 'above the line and before it');
-    await hand.moveTo(placeAt(tester, 0.4) + const Offset(0, -200));
+    await hand.moveTo(placeAt(tester, 0.4) + const Offset(0, -40));
     expect(hint(tester), '40:00');
     await ctx.settle(controlsTimeout * 2);
     expect(find.byType(PlayerControls), findsOneWidget);
-    await hand.moveTo(Offset.zero);
+    await hand.moveTo(Offset(0, placeAt(tester, 0).dy));
     expect(hint(tester), '0:00');
-    await hand.moveTo(placeAt(tester, 0.4) + const Offset(0, -200));
+    await hand.moveTo(placeAt(tester, 0.4) + const Offset(0, -40));
     expect(jumps(ctx), isEmpty);
     expect(position.value.inMinutes, 0);
     await hand.release();

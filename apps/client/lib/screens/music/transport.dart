@@ -108,11 +108,16 @@ class _SongTimelineState extends State<SongTimeline> {
               key: ValueKey(item?.id),
               describe: (_, spot) {
                 final place = aim(spot).place;
-                return (share: span.shareOf(place), child: LineLabel(_describe(place)));
+                return (
+                  share: span.shareOf(place),
+                  child: LineLabel(formatClock(place), sign: formatScale(spot.scale), name: _nameAt(place)),
+                );
               },
               onHold: (spot) => _scrubber.hold(aim(spot)),
               onDrop: _drop,
               onCancel: _scrubber.cancel,
+              finest: span.finest,
+              isHeld: () => _scrubber.isHeld,
               child: track,
             )
           : track,
@@ -139,10 +144,12 @@ class _SongTimelineState extends State<SongTimeline> {
     );
   }
 
+  String _describe(Duration place) => [formatClock(place), ?_nameAt(place)].join('   ');
+
   /// An audiobook has chapters.
-  String _describe(Duration place) {
+  String? _nameAt(Duration place) {
     final chapters = widget.player.chapters.value;
-    return [formatClock(place), ?chapters.elementAtOrNull(max(0, chapters.indexAt(place)))?.name].join('   ');
+    return chapters.elementAtOrNull(max(0, chapters.indexAt(place)))?.name;
   }
 }
 

@@ -199,7 +199,12 @@ class _TimelineState extends State<Timeline> {
                             // Words alone stay by the pointer at the ends of the line.
                             child: ConstrainedBox(
                               constraints: BoxConstraints(maxWidth: _bubbleWidth),
-                              child: _buildBubble(place, isLive: isLive, rest: previewDelay),
+                              child: _buildBubble(
+                                place,
+                                isLive: isLive,
+                                rest: previewDelay,
+                                sign: formatScale(spot.scale),
+                              ),
                             ),
                           );
                         },
@@ -207,6 +212,8 @@ class _TimelineState extends State<Timeline> {
                         onDrop: _drop,
                         onCancel: _cancel,
                         onPoint: widget.onPoint,
+                        finest: span.finest,
+                        isHeld: () => _scrubber.isHeld,
                         child: track,
                       ),
               ),

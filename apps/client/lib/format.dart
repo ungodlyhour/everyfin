@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -16,6 +18,16 @@ String formatClock(Duration duration) {
 
 /// Which way a held key takes the mark, and how fast: one arrow, two or three.
 String formatRun(RunSign sign) => (sign.direction > 0 ? '›' : '‹') * (sign.pace.index + 1);
+
+/// How far a step to the side takes the mark, compared with one on the line: ½, ¼, ⅛, 1/16 and so on. Null where that
+/// is as far.
+String? formatScale(double scale) => switch ((-log(scale) / ln2).round()) {
+  < 1 => null,
+  1 => '½',
+  2 => '¼',
+  3 => '⅛',
+  final halves => '1/${1 << halves}',
+};
 
 /// The end of a text's key for a choice: `seriesStatus` is found under `series_status`.
 String keyOf(Enum value) => value.name.replaceAllMapped(RegExp('[A-Z]'), (capital) => '_${capital[0]!.toLowerCase()}');

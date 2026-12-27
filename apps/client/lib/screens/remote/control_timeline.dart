@@ -123,11 +123,16 @@ class _ControlTimelineState extends State<ControlTimeline> {
                   key: ValueKey(_remote.item?.id),
                   describe: (_, spot) {
                     final place = aim(spot).place;
-                    return (share: span.shareOf(place), child: LineLabel(formatClock(place)));
+                    return (
+                      share: span.shareOf(place),
+                      child: LineLabel(formatClock(place), sign: formatScale(spot.scale)),
+                    );
                   },
                   onHold: (spot) => _mark.hold(aim(spot)),
                   onDrop: _mark.confirm,
                   onCancel: _mark.cancel,
+                  finest: span.finest,
+                  isHeld: () => _mark.isHeld,
                   child: track,
                 )
               : track,

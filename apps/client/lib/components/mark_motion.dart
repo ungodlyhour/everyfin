@@ -22,13 +22,19 @@ class MarkMotion extends StatefulWidget {
 }
 
 class _MarkMotionState extends State<MarkMotion> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_onFrame);
+  late final Ticker _ticker;
   late final _share = ValueNotifier(_goal);
   late Duration? _target = widget.mark.target.value;
   bool _hasRun = false;
 
   /// How far from where it belongs it was when it began to glide there.
   double _gap = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onFrame);
+  }
 
   double get _goal => widget.span.shareOf(widget.mark.target.value ?? widget.mark.position);
 
