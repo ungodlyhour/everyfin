@@ -1,8 +1,6 @@
 package org.everyfin.cast
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -17,13 +15,6 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 private const val TAG = "Google"
-
-/** What tells Google how casting went. The manifest has them switched off, and Android remembers what is said here. */
-private val TELLING = listOf(
-    "backends.TransportBackendDiscovery",
-    "scheduling.jobscheduling.JobInfoSchedulerService",
-    "scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
-).map { "com.google.android.datatransport.runtime.$it" }
 
 /** A device on which Google has found our page to be known. */
 data class Found(
@@ -78,7 +69,6 @@ class Google(
 
     init {
         Options.page = page
-        TELLING.forEach { allow(it, isAllowed = true) }
     }
 
     /** Has [use] know Google's code, or null where that does not get anywhere on this phone. */
@@ -200,27 +190,12 @@ class Google(
     /** Lets go of the device with a goodbye. What plays there plays on. */
     fun leave() = sessions.leave()
 
-    /** Nobody wants any of it any more. What Google's code would do later by itself, it does not do then. */
-    fun quit() {
-        close()
-        TELLING.forEach { allow(it, isAllowed = false) }
-    }
-
     fun close() {
         isClosed = true
         searches.toList().forEach(Search::end)
         leave()
         cast?.sessionManager?.removeSessionManagerListener(listener, CastSession::class.java)
         cast = null
-    }
-
-    private fun allow(part: String, isAllowed: Boolean) {
-        val name = ComponentName(app.packageName, part)
-        val state =
-            if (isAllowed) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-        if (app.packageManager.getComponentEnabledSetting(name) != state) {
-            app.packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
-        }
     }
 
     private fun read(route: MediaRouter.RouteInfo): Found? = CastDevice.getFromBundle(route.extras)?.let {

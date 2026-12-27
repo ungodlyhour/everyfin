@@ -75,6 +75,9 @@ android {
     }
 
     sourceSets.getByName("main").java.srcDir(if (hasGoogleCast) "src/google/kotlin" else "src/noGoogle/kotlin")
+    if (hasGoogleCast) {
+        sourceSets.getByName("test").java.srcDir("src/testGoogle/kotlin")
+    }
 
     // Nothing else is ever built.
     testBuildType = "release"

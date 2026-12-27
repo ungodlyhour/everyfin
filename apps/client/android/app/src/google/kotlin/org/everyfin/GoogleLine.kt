@@ -10,6 +10,7 @@ import org.everyfin.cast.Begun
 import org.everyfin.cast.Google
 import org.everyfin.cast.Loudness
 import org.everyfin.cast.Onlooker
+import org.everyfin.cast.Reports
 
 private const val PLAY_SERVICES = "com.google.android.gms"
 
@@ -24,9 +25,13 @@ fun hasGoogleCast(app: Context) = try {
  * Between Dart and Google's code for casting. The names are those of `host_google_cast.dart`. Nothing of Google's is loaded
  * before Dart asks for it, which it does once somebody has opened the list of devices.
  */
-class GoogleLine(private val app: Context, messenger: BinaryMessenger) :
-    MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
+class GoogleLine(
+    private val app: Context,
+    messenger: BinaryMessenger,
+    newReports: () -> Reports = { Reports(app) },
+) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private val channel = MethodChannel(messenger, "client/google_cast").also { it.setMethodCallHandler(this) }
+    private val reports by lazy(newReports)
     private var google: Google? = null
     private var stopSearch: (() -> Unit)? = null
 
@@ -36,6 +41,7 @@ class GoogleLine(private val app: Context, messenger: BinaryMessenger) :
 
     private fun wake(page: Any?): Google = google ?: page.let {
         val (id, namespaces) = it as List<*>
+        reports.allow()
         Google(app, id as String, (namespaces as List<*>).map { name -> name as String }, Listener())
     }.also { google = it }
 
@@ -78,8 +84,8 @@ class GoogleLine(private val app: Context, messenger: BinaryMessenger) :
                 result.success(null)
             }
             "quit" -> {
-                google?.quit()
-                google = null
+                close()
+                reports.forbid()
                 result.success(null)
             }
             else -> result.notImplemented()
