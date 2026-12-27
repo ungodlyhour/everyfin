@@ -110,6 +110,9 @@ class RequestRejected extends ApiException {
 
   bool get isUnauthorized => statusCode == 401;
 
+  /// Whether the server is in trouble, whatever it was asked.
+  bool get isServerError => statusCode >= 500;
+
   @override
   String toString() => 'Request rejected: $statusCode for $path';
 }

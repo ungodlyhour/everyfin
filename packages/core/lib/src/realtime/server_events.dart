@@ -21,15 +21,13 @@ class ServerEvent {
   };
 }
 
-const _firstServerError = 500;
-
 /// Whether the server takes ordinary requests, whatever it answers.
 Future<bool> isServerReady(JellyfinClient client, Logger logger) async {
   try {
     await client.user.getCurrentUser();
     return true;
   } on RequestRejected catch (error) {
-    return error.statusCode < _firstServerError;
+    return !error.isServerError;
   } on Exception catch (error) {
     logger.debug('The server is not ready: $error');
     return false;

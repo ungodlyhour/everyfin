@@ -278,6 +278,6 @@ class QualityForecaster {
 /// So that one is asked again.
 Future<StreamFacts?> readVersions(Uri versions, {required FileReader files, required String authorization}) async {
   Future<FilePart> read() => files.read(versions, authorization: authorization, start: 0, end: wholeFileLimit);
-  final list = await read().onError<RequestRejected>((_, _) => read(), test: (error) => error.statusCode >= 500);
+  final list = await read().onError<RequestRejected>((_, _) => read(), test: (error) => error.isServerError);
   return StreamFacts.read(utf8.decode(list.bytes, allowMalformed: true));
 }
