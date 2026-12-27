@@ -64,6 +64,8 @@ abstract class LineMark {
   /// Whether the mark is at the end of something that is still coming in. That end moves on while the hand rests.
   bool get isAtLive => _isAtLive && target.value != null;
   bool _isAtLive = false;
+
+  /// What the mark and the key that is down belong to.
   String? _itemId;
 
   /// Whether a hand holds the mark, which then goes nowhere before that lets go.
@@ -101,6 +103,7 @@ abstract class LineMark {
   }
 
   void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration least = Duration.zero}) {
+    _forgetLast();
     if (!canSeek || isHeld) {
       return;
     }
@@ -122,6 +125,7 @@ abstract class LineMark {
 
   /// That key is still down. The run goes by the time since the first of these, and not by how many come.
   void repeat(int direction) {
+    _forgetLast();
     if (_down != direction || !canSeek || isHeld) {
       return;
     }
@@ -134,7 +138,6 @@ abstract class LineMark {
     _repeatedAt = now;
     if (_run == null) {
       _run = HeldRun(from: target.value ?? position, direction: direction, since: now, length: length);
-      _itemId = itemId;
       _told.clear();
       _follow();
     }
@@ -142,6 +145,7 @@ abstract class LineMark {
 
   /// That key was let go.
   void release(int direction) {
+    _forgetLast();
     if (_down != direction) {
       return;
     }
@@ -167,9 +171,10 @@ abstract class LineMark {
 
   /// Tells where the run is, again and again.
   void _follow() {
-    final run = _run!;
-    if (itemId != _itemId) {
-      return cancel();
+    _forgetLast();
+    final run = _run;
+    if (run == null) {
+      return;
     }
 
     final now = _steady();
@@ -274,6 +279,7 @@ abstract class LineMark {
 
   /// Takes the mark along with a hand that holds it, until [confirm] or [cancel].
   void hold(Aim aim) {
+    _forgetLast();
     if (canSeek) {
       _timer?.cancel();
       _down = null;
@@ -287,6 +293,7 @@ abstract class LineMark {
 
   /// Moves the mark to [place], and what plays once the hand rests.
   void put(Duration place) {
+    _forgetLast();
     _endRun(_steady());
     _tell(place);
     _settle(_rung == null ? rest : heldScrubDelay);
@@ -298,7 +305,6 @@ abstract class LineMark {
   }
 
   void _tell(Duration place, {bool isLive = false}) {
-    _itemId = itemId;
     _isAtLive = isLive;
     target.value = landingFor(place);
   }
@@ -315,15 +321,15 @@ abstract class LineMark {
 
   /// Goes to the mark without waiting for the hand to rest.
   void confirm() {
+    _forgetLast();
     _endRun(_steady(), isExact: true);
     _down = null;
     _go();
   }
 
   void _go() {
-    final place = target.value;
-    // The next title may have started meanwhile.
-    if (place != null && itemId == _itemId) {
+    _forgetLast();
+    if (target.value case final Duration place) {
       isAtLive ? jumpToLive() : jumpTo(place);
     }
     _forget();
@@ -332,6 +338,15 @@ abstract class LineMark {
   void cancel() {
     _down = null;
     _forget();
+  }
+
+  /// The next title may have started since the mark was moved. Nothing that was begun in the last one goes on in it, nor
+  /// does a key that is still down.
+  void _forgetLast() {
+    if (itemId != _itemId) {
+      cancel();
+      _itemId = itemId;
+    }
   }
 
   void _forget() {

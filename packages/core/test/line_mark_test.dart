@@ -365,6 +365,34 @@ void main() {
       });
     });
 
+    for (final (moment, act) in <(String, void Function())>[
+      ('the first repeat', () => sut.repeat(1)),
+      ('it is let go', () => sut.release(1)),
+      ('OK', () => sut.confirm()),
+      ('the next press', () => sut.press(1)),
+    ]) {
+      for (final (state, held) in [('is down', 90), ('runs', 1500)]) {
+        test('that $state does nothing to a title that began just before $moment', () {
+          inTime(() {
+            sut.position = sut.length - const Duration(minutes: 1);
+            hold(1, held, isLetGo: false);
+            sut
+              ..itemId = 'next'
+              ..position = Duration.zero;
+            act();
+            expect(seconds(), moment == 'the next press' ? 30 : null);
+            expect((sut.running, sut.sign.value), (null, null));
+            sut
+              ..repeat(-1)
+              ..release(-1)
+              ..cancel();
+            rest(5000);
+            expect(sut.jumps, isEmpty);
+          });
+        });
+      }
+    }
+
     test('stops at live, and says so', () {
       inTime(() {
         sut.isComingIn = true;
