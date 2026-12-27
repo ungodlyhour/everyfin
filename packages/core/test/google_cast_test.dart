@@ -102,6 +102,19 @@ void main() {
       expect(ctx.news, ['connecting', 'ready', 'starting', 'ready']);
     });
 
+    checkGoogle('with a word to our page, which is there by then, that has the first title as well, and once', (ctx) async {
+      ctx.device.isActiveInput = false;
+      ctx.google.canSay = false;
+      expect(await ctx.cast(), isTrue);
+
+      await ctx.play(['a', 'b'], start: 1, from: minute, wait: second * 8);
+
+      expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+      expect(ctx.told.where((command) => command == 'PlayNow'), hasLength(1));
+      expect((ctx.google.starts, ctx.ours.phase), (1, 'ready'));
+      expect(ctx.news, ['connecting', 'ready', 'starting', 'ready']);
+    });
+
     checkGoogle('as the device is off, that is said as ever', (ctx) async {
       ctx.device.isAway = true;
 

@@ -539,11 +539,11 @@ class EveryfinCastLink implements CastLink, OwnLink {
     final entry = _letIn()..ignore();
     try {
       await carrier.launch(patience: castOwnLaunchLimit);
+      await _awaitWord();
     } on CastFailure catch (error) {
       final isAboutPage = error.kind == CastFailureKind.refused || error.kind == CastFailureKind.unanswered;
       throw isAboutPage ? CastPageAbsent('$error') : error;
     }
-    await _awaitWord();
     await entry;
   }
 

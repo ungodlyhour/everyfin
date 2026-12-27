@@ -24,6 +24,9 @@ class PretendedGoogleCast implements GoogleCast {
   /// Devices that it does not find.
   final missing = <String>{};
   bool canStart = true;
+
+  /// Whether it brings anything to the page. Google says no to the words then, although the page is there.
+  bool canSay = true;
   Duration findTime = const Duration(milliseconds: 300);
 
   /// What happens right before it gets to a device.
@@ -73,7 +76,13 @@ class PretendedGoogleCast implements GoogleCast {
       await Future<void>.delayed(there.delay);
       there.show(page);
     }
-    return session = PretendedSession(there, wasThere: wasThere, onSaid: onSaid, onChanged: onChanged);
+    return session = PretendedSession(
+      there,
+      wasThere: wasThere,
+      canSay: () => canSay,
+      onSaid: onSaid,
+      onChanged: onChanged,
+    );
   }
 
   @override
@@ -84,9 +93,11 @@ class PretendedSession implements GoogleSession, PretendedGuest {
   PretendedSession(
     this._device, {
     required this.wasThere,
+    required bool Function() canSay,
     required void Function(CastSaying said) onSaid,
     required void Function(CastChange change) onChanged,
   }) : _page = _device.page!,
+       _canSay = canSay,
        _onSaid = onSaid,
        _onChanged = onChanged {
     _device.guests.add(this);
@@ -96,6 +107,7 @@ class PretendedSession implements GoogleSession, PretendedGuest {
 
   final PretendedDevice _device;
   final PretendedPage _page;
+  final bool Function() _canSay;
   final void Function(CastSaying said) _onSaid;
   final void Function(CastChange change) _onChanged;
   @override
@@ -116,7 +128,8 @@ class PretendedSession implements GoogleSession, PretendedGuest {
   }
 
   @override
-  Future<void> say(String namespace, Json words) => _reach().then((_) => _page.hear(name, namespace, _pass(words)));
+  Future<void> say(String namespace, Json words) =>
+      _reach().then((_) => _canSay() ? _page.hear(name, namespace, _pass(words)) : throw _refusal);
 
   Json _pass(Json words) => jsonDecode(jsonEncode(words)) as Json;
 
