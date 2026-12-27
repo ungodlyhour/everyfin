@@ -706,6 +706,21 @@ void main() {
       expect(server.requests.map((request) => request.uri.port), [5055, 80, 443]);
     });
 
+    for (final (typed, expected) in [
+      ('http://nas:5055/login', 'http://nas:5055'),
+      ('http://nas:5055/discover/movies?genre=28#top', 'http://nas:5055'),
+      ('https://example.org/requests/login', 'https://example.org/requests'),
+    ]) {
+      test('finds it from the page someone copied: $typed', () async {
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext();
+        server.answers
+          ..remove('GET /api/v1/settings/public')
+          ..['GET $expected/api/v1/settings/public'] = recorded('settings-public');
+
+        expect((await sut.look(typed)).baseUrl, Uri.parse(expected));
+      });
+    }
+
     test('says when that is no address', () async {
       final (server: _, :sut, store: _, kept: _, profile: _) = newContext();
 

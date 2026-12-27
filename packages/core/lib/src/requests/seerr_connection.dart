@@ -169,14 +169,19 @@ class SeerrConnection {
     }
   }
 
-  /// Asks at an address someone typed. Throws [SeerrRefused].
+  /// Asks at an address someone typed, or copied from one of its pages. Throws [SeerrRefused].
   Future<SeerrFacts> look(String input) async {
-    final candidates = addressCandidates(input, port: seerrPort);
+    final candidates = addressCandidates(input.split(RegExp('[?#]')).first, port: seerrPort);
     if (candidates.isEmpty) {
       throw const SeerrRefused(Refusal.invalidAddress);
     }
 
-    return findSeerr(_transport, candidates, timeout: connectAttemptTimeout);
+    return findSeerr(_transport, [
+      ...candidates,
+      for (final url in candidates)
+        for (var depth = url.pathSegments.length - 1; depth >= 0; depth--)
+          url.replace(path: url.pathSegments.take(depth).map((part) => '/${Uri.encodeComponent(part)}').join()),
+    ], timeout: connectAttemptTimeout);
   }
 
   /// Signs in there and remembers it. Without a [password] through Quick Connect. Throws [SeerrRefused].
