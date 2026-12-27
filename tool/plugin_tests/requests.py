@@ -197,7 +197,8 @@ def check_with(jellyfin, seerr):
     expect("a change without proof", ask(seerr.address, "POST", "/api/v1/request", {"mediaType": "movie", "mediaId": METROPOLIS}, **straight)[1], {"message": "invalid csrf token"})
     expect("a request with it", (request("ben", METROPOLIS)[0], request("anna", NOSFERATU)[0]), (201, 403))
 
-    jellyfin.restart()
+    # Jellyfin 10.11.0 falls over when it is told to restart after it has looked through a library.
+    jellyfin.restart_from_outside()
     expect("after a restart", (say("ben", ""), say("anna", ""), on_page()["state"]), ((200, {"state": "on"}), (200, {"state": "not_for_you"}), "Connected."))
     for name in ids:
         jellyfin.call("DELETE", f"/Users/{ids[name]}")

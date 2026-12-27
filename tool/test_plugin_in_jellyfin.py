@@ -86,11 +86,14 @@ class Jellyfin:
     def restart(self):
         self.start_again(lambda: self.call("POST", "/System/Restart"))
 
+    def restart_from_outside(self):
+        self.start_again(lambda: subprocess.run(["docker", "restart", self.name], check=True, stdout=subprocess.DEVNULL))
+
     def move_to(self, base):
         """Into a folder of its address. Jellyfin answers nowhere until it starts again, so it cannot be asked to."""
         self.call("POST", "/System/Configuration/network", self.call("GET", "/System/Configuration/network") | {"BaseUrl": base})
         self.base = base
-        self.start_again(lambda: subprocess.run(["docker", "restart", self.name], check=True, stdout=subprocess.DEVNULL))
+        self.restart_from_outside()
 
     def start_again(self, order):
         starts = self.log().count("Startup complete")
