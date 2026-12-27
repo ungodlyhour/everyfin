@@ -3,6 +3,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:client/platform/web/web_player.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
 import 'far_videos.dart';
@@ -41,5 +42,47 @@ Future<void> _try() async {
     reconnects: !isSafari,
     isGapless: true,
     keepsPlayed: true,
+  );
+
+  test('A film in pieces goes back over more than it has kept', () async {
+    final server = await FarVideos.serve();
+    addTearDown(server.close);
+    final session = await sut.open(
+      server.find('far.m3u8'),
+      picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
+    );
+    addTearDown(session.close);
+    await session.prepare();
+
+    // The browser has a piece only up to where both its picture and its sound go, which is not quite its end.
+    for (final beforeEnd in [120, 80, 40, 0]) {
+      final place = Duration(milliseconds: 20 * 2080 - beforeEnd);
+      await session.seek(const Duration(seconds: 100));
+      await session.seek(place);
+
+      expect(((await session.getPosition()) - place).inMilliseconds, inInclusiveRange(-10, 150));
+    }
+  });
+
+  test(
+    'A film in pieces whose picture begins after its sound starts at once, also when somebody goes back there',
+    () async {
+      final server = await FarVideos.serve();
+      addTearDown(server.close);
+      final session = await sut.open(
+        server.find('late.m3u8'),
+        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
+      );
+      addTearDown(session.close);
+
+      await session.prepare().timeout(const Duration(seconds: 5));
+      await session.play();
+      final begin = await session.getPosition();
+      await session.seek(const Duration(seconds: 4));
+      await session.seek(Duration.zero).timeout(const Duration(seconds: 5));
+
+      expect(begin.inMilliseconds, lessThan(2000));
+      expect((await session.getPosition()).inMilliseconds, lessThan(2000));
+    },
   );
 }

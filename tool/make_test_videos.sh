@@ -54,6 +54,14 @@ make -f lavfi -i "$(picture 12)" -f lavfi -i "$(tone 440 12)" "${x264[@]}" -g 25
 # As a server sends a channel whose sound is another by now than when it looked. AAC comes in the pieces that are there.
 make -i live.m3u8 -c:v copy -c:a eac3 -f hls -hls_time 1 -hls_list_size 0 -hls_playlist_type event \
   -hls_segment_filename 'eac3%d.ts' eac3.m3u8
+# A recording often begins with sound alone, because the picture has to wait for a whole one.
+make -i "film.$kind" -itsoffset 1.6 -i "film.$kind" -t 6 -map 1:v -map 0:a:0 "${x264[@]}" -g 25 -fps_mode passthrough -c:a copy \
+  -f hls -hls_time 2 -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename late.mp4 -hls_segment_filename 'late%d.mp4' late.m3u8
+# As a server lists a film whose picture it leaves as it is: all pieces of one length, although each can only end where a whole
+# picture is. Pictures that look ahead end before their piece does. And it is longer than what a player keeps.
+make -f lavfi -i "$(picture 120)" -f lavfi -i "$(tone 440 120)" "${x264[@]}" -g 52 -bf 2 -c:a aac -f hls -hls_time 2 \
+  -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename far.mp4 -hls_segment_filename 'far%d.mp4' far.m3u8
+sed -i.bak 's/^#EXTINF:.*/#EXTINF:2.000000,/' far.m3u8
 say() {
   printf '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.42c00d,%s",RESOLUTION=320x180\n%s.m3u8\n' "$1" "$2"
 }

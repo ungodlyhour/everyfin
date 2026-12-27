@@ -6,12 +6,19 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
+import 'piece_hole.dart';
+
 /// Hears that a video in pieces does not go on, and whether that is because what decodes it gave up.
 typedef OnPieceFailure = void Function(PlayerException error, {bool isDecoderLost});
 
 /// A video in pieces, which hls.js fetches and hands to a browser. Of itself only Safari knows what a list of them is.
 class PieceStream {
-  PieceStream._(this._hls, {required this.isGrowing, required OnPieceFailure onFailed}) {
+  PieceStream._(
+    this._hls, {
+    required this.isGrowing,
+    required void Function() onPiece,
+    required OnPieceFailure onFailed,
+  }) {
     _on<_FailureNews>('hlsError', (news) {
       if (_judge(news) case (final error, :final isDecoderLost)) {
         onFailed(error, isDecoderLost: isDecoderLost);
@@ -24,8 +31,9 @@ class PieceStream {
       _busy += _count(stats, until: stats.loading.end);
       _coming = null;
     });
+    _on<_PieceNews>('hlsFragBuffered', (_) => onPiece());
     _on<_TrackNews>('hlsBufferCodecs', (news) => _sound = _readSound(news) ?? _sound);
-    _on<_ListNews>('hlsLevelUpdated', (news) => _reach = news.details.edge);
+    _on<_ListNews>('hlsLevelUpdated', (news) => _list = news.details);
     _on<_ListNews>('hlsLevelLoaded', (news) => _isCutAsListed = _isMadeAnew(news.details));
     if (!isGrowing) {
       _goByThePieces();
@@ -65,12 +73,14 @@ class PieceStream {
     }
   }
 
-  /// Has [video] show what the list at [uri] has, from [start] on. Throws [PlayerException].
+  /// Has [video] show what the list at [uri] has, from [start] on. [onPiece] hears of each piece that the browser has taken.
+  /// Throws [PlayerException].
   static Future<PieceStream> open(
     web.HTMLVideoElement video,
     Uri uri, {
     required double start,
     required bool isGrowing,
+    required void Function() onPiece,
     required OnPieceFailure onFailed,
   }) async {
     await (_script ??= _load());
@@ -88,7 +98,7 @@ class PieceStream {
         testBandwidth: false,
       ),
     );
-    return PieceStream._(hls, isGrowing: isGrowing, onFailed: onFailed)
+    return PieceStream._(hls, isGrowing: isGrowing, onPiece: onPiece, onFailed: onFailed)
       .._hls.loadSource('$uri')
       .._hls.attachMedia(video);
   }
@@ -111,14 +121,23 @@ class PieceStream {
   _PieceStats? _coming;
   int _received = 0;
   double _busy = 0;
-  double _reach = 0;
+  _ListDetails? _list;
   PlayedSound? _sound;
 
   /// Whether each piece begins where the list says. Its times may count from elsewhere then, as those in MPEG do.
   bool _isCutAsListed = false;
 
   /// How far the list goes, in seconds.
-  double get reach => _reach;
+  double get reach => _list?.edge ?? 0;
+
+  /// Every piece of the list, and whether the browser has it.
+  Iterable<(Stretch, bool isThere)> get pieces => [
+    for (final piece in _list?.fragments.toDart ?? const <_Piece>[])
+      (
+        (start: piece.start, end: piece.start + piece.duration),
+        const {'OK', 'PARTIAL'}.contains(_hls.streamController.tracker.getState(piece)),
+      ),
+  ];
 
   PlayedSound? get sound => _sound;
 
@@ -271,6 +290,12 @@ extension type _Reader._(JSObject _) implements JSObject {
   external JSArray<_Level> get levels;
   @JS('initPTS')
   external JSArray<_Start> get starts;
+  @JS('fragmentTracker')
+  external _Tracker get tracker;
+}
+
+extension type _Tracker._(JSObject _) implements JSObject {
+  external String getState(_Piece piece);
 }
 
 extension type _Level._(JSObject _) implements JSObject {
@@ -299,6 +324,7 @@ extension type _PieceNews._(JSObject _) implements JSObject {
 
 extension type _Piece._(JSObject _) implements JSObject {
   external int get level;
+  external double get start;
   external double get duration;
 
   /// Which run of times it belongs to.

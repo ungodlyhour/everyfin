@@ -9,6 +9,7 @@ import 'package:web/web.dart' as web;
 
 import '../shared/player_calls.dart';
 import 'ask_browser.dart';
+import 'piece_hole.dart';
 import 'piece_stream.dart';
 
 /// What a [VideoPlayer] is asked to open.
@@ -127,7 +128,19 @@ class WebSession implements PlayerSession {
     final done = Completer<void>();
     _waits.add((isSo: isSo, done: done));
     _look();
+    _skipHole();
     return done.future.timeout(_patience, onTimeout: () => throw const PlayerException('Nothing came'));
+  }
+
+  void _skipHole() {
+    final pieces = _pieces;
+    if (pieces == null || _waits.isEmpty || _video.readyState >= web.HTMLMediaElement.HAVE_CURRENT_DATA) {
+      return;
+    }
+
+    if (findHoleEnd(_video.currentTime, had: _ranges, pieces: pieces.pieces) case final double end) {
+      _video.currentTime = end;
+    }
   }
 
   void _look() {
@@ -242,7 +255,14 @@ class WebSession implements PlayerSession {
 
   Future<void> _prepare(double start) async {
     if (PieceStream.isPossible && uri.path.endsWith('.m3u8')) {
-      final pieces = await PieceStream.open(_video, uri, start: start, isGrowing: _wanted.isGrowing, onFailed: _fail);
+      final pieces = await PieceStream.open(
+        _video,
+        uri,
+        start: start,
+        isGrowing: _wanted.isGrowing,
+        onPiece: _skipHole,
+        onFailed: _fail,
+      );
       if (_calls.isClosed) {
         return pieces.close();
       }
@@ -522,13 +542,14 @@ class WebSession implements PlayerSession {
   /// How much there is of the video around the place where it is.
   ({Duration behind, Duration ahead})? _findRange() {
     final now = _video.currentTime;
+    final here = _ranges.where((range) => range.start <= now && now <= range.end).firstOrNull;
+    return here == null ? null : (behind: _toDuration(now - here.start), ahead: _toDuration(here.end - now));
+  }
+
+  /// What the browser has, in seconds.
+  List<Stretch> get _ranges {
     final ranges = _video.buffered;
-    for (var at = 0; at < ranges.length; at++) {
-      if (ranges.start(at) <= now && now <= ranges.end(at)) {
-        return (behind: _toDuration(now - ranges.start(at)), ahead: _toDuration(ranges.end(at) - now));
-      }
-    }
-    return null;
+    return [for (var at = 0; at < ranges.length; at++) (start: ranges.start(at), end: ranges.end(at))];
   }
 
   @override
