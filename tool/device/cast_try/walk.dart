@@ -582,9 +582,12 @@ class Walk {
     }
 
     await _stage.drop();
+    if (_stopped.isCompleted) {
+      throw await _stopped.future;
+    }
     try {
-      await android.startApp();
-      await Future<void>.delayed(pace.watch);
+      await _unlessStopped(android.startApp());
+      await _unlessStopped(Future<void>.delayed(pace.watch));
       final before = await android.findFront();
       final film = await _find('H.264 and AAC', (item) => readKind(item) == ('h264', 'aac', 'mkv'));
       final (moves, seen) = (await _stage.play(film), await _stage.watch());
@@ -594,7 +597,10 @@ class Walk {
       final after = await android.findFront();
       return (device: '$moves, $seen, in front: $before, then $during, afterwards $after', server: server);
     } finally {
-      await android.stopApp();
+      // After a stop, leave() waits for the start and closes the app before putting the TV to sleep.
+      if (!_stopped.isCompleted) {
+        await android.stopApp();
+      }
     }
   });
 }

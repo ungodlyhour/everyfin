@@ -94,6 +94,7 @@ class PretendedDevice {
 
   /// Everything it was asked to do, without signs of life.
   final asked = <CastMessage>[];
+  void Function(CastMessage)? onAsked;
 
   /// What it answers when it is asked for its proof. Nothing when this is null.
   Uint8List? proof;
@@ -326,6 +327,7 @@ class _Sender {
     }
 
     _device.asked.add(message);
+    _device.onAsked?.call(message);
     if (message.namespace == connectionNamespace) {
       words['type'] == 'CONNECT' ? greeted.add(message.target) : greeted.remove(message.target);
       return;

@@ -533,16 +533,20 @@ class Stage {
 
   /// Where it is right now. By itself a page only says that now and then.
   Future<Duration> look() async {
+    final link = _link;
     try {
-      await (_link?.look() ?? tellPlayer('GET_STATUS'));
-    } on CastException catch (error) {
+      await (link?.look() ?? tellPlayer('GET_STATUS'));
+    } on CastFailure catch (error) {
       _checkHere();
-      if (_link == null || error is! CastLineOver) {
+      if (link == null || link != _link || error.kind != CastFailureKind.unreachable) {
         rethrow;
       }
 
-      // The app gets its line back by itself.
-      return look();
+      // The app gets its line back by itself. Ask again on that line.
+      await link.look();
+    } on CastException {
+      _checkHere();
+      rethrow;
     }
     await until('A place', () => now.place != null);
     return now.place!;

@@ -81,7 +81,9 @@ here=$(dirname "$0")
 echo "$*" >>"$here/told"
 case "$2 $3" in
   shot*) echo picture >"$3" ;;
-  start*) sleep 0.1; echo our.app >"$here/front" ;;
+  start*)
+    while [[ -e "$here/hold" ]]; do sleep 0.01; done
+    echo our.app >"$here/front" ;;
   stop*) echo the.home >"$here/front" ;;
   *"dumpsys power"*) echo mWakefulness=Asleep ;;
   *"dumpsys window"*) echo "mCurrentFocus=Window{1 u0 $(cat "$here/front")/some.Page}" ;;
@@ -160,14 +162,17 @@ void main() {
   ];
 
   void onceItMoves(void Function(PretendedPlayer page) act) {
-    final timer = Timer.periodic(const Duration(milliseconds: 5), (timer) {
-      if (device.page case final PretendedPlayer page when page.state == 'PLAYING') {
-        timer.cancel();
-        // The walk has to have seen it move.
-        Timer(const Duration(milliseconds: 50), () => act(page));
+    // The walk asks for the first position once it has seen the film move.
+    device.onAsked = (message) {
+      if (message.namespace != mediaNamespace || message.words?['type'] != 'GET_STATUS') {
+        return;
       }
-    });
-    addTearDown(timer.cancel);
+      if (device.page case final PretendedPlayer page when page.state == 'PLAYING') {
+        device.onAsked = null;
+        act(page);
+      }
+    };
+    addTearDown(() => expect(device.onAsked, isNull));
   }
 
   Future<bool> walkUntilItMoves(Walk walk, void Function(PretendedPlayer page) act) {
@@ -325,15 +330,13 @@ void main() {
   });
 
   test('takes a page along that was still on its way when it was told to end', () async {
-    device.delay = const Duration(milliseconds: 300);
     final walk = newWalk();
-    final timer = Timer.periodic(const Duration(milliseconds: 5), (timer) {
-      if (readOrders().contains('LAUNCH')) {
-        timer.cancel();
+    device.onAsked = (message) {
+      if (message.namespace == deviceNamespace && message.words?['type'] == 'LAUNCH') {
+        device.onAsked = null;
         walk.stop('Told to');
       }
-    });
-    addTearDown(timer.cancel);
+    };
 
     expect(await walk.run(), isFalse);
 
@@ -361,15 +364,20 @@ void main() {
         ...[_address.address, '${scratch.path}/found', scratch.path],
         ...['--only', 'films', '--port', '${device.port}'],
       ]);
-      addTearDown(() => command.kill(ProcessSignal.sigkill));
+      unawaited(command.stdout.drain<void>());
+      addTearDown(() async {
+        command.kill(ProcessSignal.sigkill);
+        await command.exitCode;
+      });
       return command;
     }
 
     test('ends when somebody presses Ctrl-C', () async {
       final command = await start();
+      final trouble = command.stderr.transform(utf8.decoder).join();
       onceItMoves((_) => command.kill(ProcessSignal.sigint));
 
-      expect(await command.exitCode, 1);
+      expect(await command.exitCode, 1, reason: await trouble);
 
       expect(readTable(), contains('**Stopped before its end.** Told to'));
       expect(device.page, isNull);
@@ -501,11 +509,13 @@ void main() {
 
     test('closes our app when it is told to end while that is on', () async {
       final asked = File('${scratch.path}/told');
+      final hold = File('${scratch.path}/hold')..createSync();
       final walk = newWalk(only: ['app'], android: android);
       final timer = Timer.periodic(const Duration(milliseconds: 5), (timer) {
         if (asked.existsSync() && asked.readAsStringSync().contains(' start\n')) {
           timer.cancel();
           walk.stop('Told to');
+          hold.deleteSync();
         }
       });
       addTearDown(timer.cancel);
@@ -513,8 +523,7 @@ void main() {
       expect(await walk.run(), isFalse);
 
       expect(File('${scratch.path}/front').readAsStringSync(), 'the.home\n');
-      // The step that was given up on may close it a second time.
-      final orders = asked.readAsLinesSync().where((line) => RegExp(' (start|stop|key sleep)').hasMatch(line)).toSet();
+      final orders = asked.readAsLinesSync().where((line) => RegExp(' (start|stop|key sleep)').hasMatch(line));
       expect(orders, orderedEquals(['127.0.0.2 start', '127.0.0.2 stop', '127.0.0.2 key sleep']));
       expect(readTable(), contains('our app is closed'));
     });
