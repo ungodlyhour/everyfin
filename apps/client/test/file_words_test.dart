@@ -173,6 +173,22 @@ void main() {
         ['FLAC', '24-bit / 96 kHz'],
       ),
       (
+        'nothing of bitrates that are only alike when rounded',
+        [
+          _newSong(const {'BitRate': 2860000}),
+          _newSong(const {'BitRate': 2940000}),
+        ],
+        ['FLAC', '24-bit / 96 kHz'],
+      ),
+      (
+        'the bitrate of songs that are a few bits apart',
+        [
+          _newSong(const {'Codec': 'aac', 'BitDepth': null, 'SampleRate': 44100, 'BitRate': 192533}),
+          _newSong(const {'Codec': 'aac', 'BitDepth': null, 'SampleRate': 44100, 'BitRate': 192238}),
+        ],
+        ['AAC', '44.1 kHz', '192 kbps'],
+      ),
+      (
         'only the part of the recording that they share',
         [
           _newSong(),

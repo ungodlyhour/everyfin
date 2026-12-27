@@ -881,7 +881,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - It is about the chosen version, and not about what this device makes of it. The sound is the one that would play. Whoever chooses another version or another sound sees that there at once.
 - The kinds of HDR are HDR10, HDR10+, HLG and Dolby Vision. With several in one file it is Dolby Vision, whatever else is inside. "HDR" alone is for files that are HDR and break the rules of their kind, and for servers that do not tell the kinds apart. A film in 3D is called that, and never HDR for it.
 - Atmos and DTS:X are only named when the server has found them in the sound. A title that says so is not enough.
-- An album says what all its songs share: "FLAC", "24-bit / 96 kHz", and the bitrate if it is the same for all. An audiobook says the same of itself.
+- An album says what all its songs share: "FLAC", "24-bit / 96 kHz", and the bitrate if it is the same for all to the kilobit. An audiobook says the same of itself.
 - HDR has a colour of its own, and so has sound from Dolby and DTS. They stay the same whatever colours the icon has. The words can be read on every picture.
 - It is one row. On a page as narrow as a phone upright a video has two: what is seen, and what is heard. What does not fit is left out, first the kind of file, then the subtitles.
 - Their place is there from the start, so nothing below moves for them when the server has answered. Only where it knows nothing at all of a file, that place goes again on a phone. They take no question of their own.

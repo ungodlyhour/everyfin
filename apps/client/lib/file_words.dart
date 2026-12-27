@@ -46,11 +46,12 @@ List<FileBadge> describeSongs(Iterable<MediaStream?> sounds) {
   final bits = _findShared(sounds, (sound) => _unlessZero(sound.bitDepth));
   final rate = _findShared(sounds, (sound) => _unlessZero(sound.sampleRate));
   final finesse = [if (bits != null) '$bits-bit', if (rate != null) '${formatShort(rate / 1000)} kHz'].join(' / ');
-  final bitrate = _findShared(sounds, (sound) => _formatRate(sound.bitRate));
+  // By the kilobit: files made for one bitrate are some bits apart, and in megabits those of FLAC are alike by chance.
+  final kilobits = _findShared(sounds, (sound) => _unlessZero((sound.bitRate ?? 0) ~/ 1000));
   return [
     if (kind != null) FileBadge(BadgeKind.sound, kind, isSpecial: _isOfCinemas(sounds.first!)),
     if (finesse.isNotEmpty) FileBadge(BadgeKind.codec, finesse),
-    if (bitrate != null) FileBadge(BadgeKind.file, bitrate),
+    if (kilobits != null) FileBadge(BadgeKind.file, formatBitrate(sounds.first!.bitRate!)),
   ];
 }
 
