@@ -38,6 +38,7 @@ class TitleNames {
   TitleNames({
     required JellyfinClient client,
     required SpareFiles files,
+    required Background background,
     required String accountId,
     required Profile profile,
     required bool Function() isKnown,
@@ -45,6 +46,7 @@ class TitleNames {
     required Logger logger,
   }) : _client = client,
        _files = files,
+       _background = background,
        _file = fileOf(accountId),
        _profile = profile,
        _isKnown = isKnown,
@@ -53,6 +55,7 @@ class TitleNames {
 
   final JellyfinClient _client;
   final SpareFiles _files;
+  final Background _background;
   final String _file;
   final Profile _profile;
 
@@ -370,9 +373,7 @@ class TitleNames {
   });
 
   Future<void> _show(Uint8List bytes) async {
-    _index = await _open(bytes);
+    _index = await _background.runHeavy(bytes.length, () => NameIndex.read(bytes));
     revision.value++;
   }
-
-  static Future<NameIndex?> _open(Uint8List bytes) => runHeavy(bytes.length, () => NameIndex.read(bytes));
 }

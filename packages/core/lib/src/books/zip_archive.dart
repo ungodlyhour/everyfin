@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import '../background.dart';
 import '../constants.dart';
+import '../ports.dart';
 import '../remote_file.dart';
 import 'book_exception.dart';
 
@@ -32,49 +32,38 @@ class ZipEntry {
   final BookProblem? problem;
 }
 
-/// What is needed to unpack an entry somewhere else, such as in another isolate.
+/// What is needed to unpack an entry somewhere else, see [Background].
 class PackedEntry {
-  const PackedEntry({required this.bytes, required this.isDeflated, required this.size});
+  const PackedEntry({required this.bytes, required this.size, this.inflater});
 
   /// How many times larger a text gets, for archives that claim less than what comes out.
   static const _ratio = 4;
 
   final Uint8List bytes;
-  final bool isDeflated;
 
   /// As the archive claims.
   final int size;
 
+  /// Null when the bytes are there as they are.
+  final Inflater? inflater;
+
+  bool get isDeflated => inflater != null;
+
   /// About how many bytes there are to go through once it is unpacked.
   int get work => isDeflated ? max(size, bytes.length * _ratio) : bytes.length;
 
-  /// Unpacks as much as can be read, and at most [limit] bytes. Broken books still show what is left of them.
-  Uint8List unpack({int limit = unpackedLimit}) {
-    if (!isDeflated) {
-      return bytes.length <= limit ? bytes : Uint8List.sublistView(bytes, 0, limit);
-    }
-
-    final sink = _LimitedSink(limit);
-    try {
-      final input = ZLibDecoder(raw: true).startChunkedConversion(sink);
-      // In small steps, because everything in the step that turns out to be broken is lost.
-      const step = 2 * 1024;
-      for (var start = 0; start < bytes.length && !sink.isFull; start += step) {
-        input.add(Uint8List.sublistView(bytes, start, min(bytes.length, start + step)));
-      }
-      if (!sink.isFull) {
-        input.close();
-      }
-    } on FormatException {
-      // What came out so far is all there is.
-    }
-    return sink.take();
-  }
+  /// As much as can be read, and at most [limit] bytes. Broken books still show what is left of them.
+  Future<Uint8List> unpack({int limit = unpackedLimit}) async => switch (inflater) {
+    final Inflater inflater => inflater.inflate(bytes, limit: limit),
+    null when bytes.length <= limit => bytes,
+    null => Uint8List.sublistView(bytes, 0, limit),
+  };
 }
 
 /// A zip file read through its index, so that only the parts someone looks at are fetched.
 class ZipArchive {
-  ZipArchive._(this._source, this.entries);
+  ZipArchive._(this._source, this.entries, {required this.background, required Inflater inflater})
+    : _inflater = inflater;
 
   static const _endMark = 0x06054b50;
   static const _endSize = 22;
@@ -95,12 +84,20 @@ class ZipArchive {
   static const _smallestStart = 4096;
 
   final ByteSource _source;
+  final Inflater _inflater;
+
+  /// For whoever goes through what is in here.
+  final Background background;
   final List<ZipEntry> entries;
   late final _byName = {for (final entry in entries) entry.name.toLowerCase(): entry};
 
   static bool isZip(Uint8List start) => start.length > 3 && start[0] == 0x50 && start[1] == 0x4b;
 
-  static Future<ZipArchive> open(ByteSource source) async {
+  static Future<ZipArchive> open(
+    ByteSource source, {
+    required Background background,
+    required Inflater inflater,
+  }) async {
     final tailStart = max(0, source.length - _endSize - _longestComment);
     final tail = ByteData.sublistView(await _readFrom(source, tailStart, source.length));
     var end = tail.lengthInBytes - _endSize;
@@ -131,8 +128,8 @@ class ZipArchive {
     // Something may have been put in front of the archive, which moves everything.
     final start = directoryEnd - size;
     final directory = await _readFrom(source, start, directoryEnd);
-    final entries = await runHeavy(size, () => _readDirectory(directory, shift: max(0, start - offset)));
-    return ZipArchive._(source, entries);
+    final entries = await background.runHeavy(size, () => _readDirectory(directory, shift: max(0, start - offset)));
+    return ZipArchive._(source, entries, background: background, inflater: inflater);
   }
 
   /// Forgives different capitals, because authors on Windows never notice them.
@@ -142,7 +139,7 @@ class ZipArchive {
 
   Future<Uint8List> read(ZipEntry entry) async {
     final packed = await readPacked(entry);
-    return packed.isDeflated ? runHeavy(packed.work, packed.unpack) : packed.bytes;
+    return packed.isDeflated ? background.runHeavy(packed.work, packed.unpack) : packed.bytes;
   }
 
   /// The first [size] bytes or fewer, without fetching the rest.
@@ -166,7 +163,7 @@ class ZipArchive {
     final start = _localSize + header.getUint16(26, Endian.little) + header.getUint16(28, Endian.little);
     final end = start + size;
     return PackedEntry(
-      isDeflated: entry.isDeflated,
+      inflater: entry.isDeflated ? _inflater : null,
       size: entry.size,
       bytes: end <= bytes.length
           ? Uint8List.sublistView(bytes, start, end)
@@ -256,27 +253,4 @@ class ZipArchive {
     }
     return name.replaceAll(r'\', '/');
   }
-}
-
-/// Stops taking bytes when it has enough, whatever an archive claims about itself.
-class _LimitedSink implements Sink<List<int>> {
-  _LimitedSink(this._limit);
-
-  final int _limit;
-  final _bytes = BytesBuilder();
-
-  bool get isFull => _bytes.length >= _limit;
-
-  @override
-  void add(List<int> data) {
-    final room = _limit - _bytes.length;
-    if (room > 0) {
-      _bytes.add(data.length <= room ? data : data.sublist(0, room));
-    }
-  }
-
-  @override
-  void close() {}
-
-  Uint8List take() => _bytes.takeBytes();
 }

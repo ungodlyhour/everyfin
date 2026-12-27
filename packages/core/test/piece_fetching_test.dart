@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fake_pieces.dart';
 import 'fake_time.dart';
@@ -28,9 +29,14 @@ void main() {
     isCostly = false;
   });
 
-  PlainFetcher newFetcher() =>
-      PlainFetcher(folder: folder, source: source, logger: logger, now: time.now, isLineCostly: () => isCostly)
-        ..reports.listen(reports.add);
+  PlainFetcher newFetcher() => PlainFetcher(
+    background: testBackground,
+    folder: folder,
+    source: source,
+    logger: logger,
+    now: time.now,
+    isLineCostly: () => isCostly,
+  )..reports.listen(reports.add);
 
   FetchOrder order({
     String name = 'film',

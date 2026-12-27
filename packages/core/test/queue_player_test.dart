@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'playback_director_test.dart' show FakeDirector;
 import 'playback_test.dart' show FakePlayer, testCapabilities;
@@ -50,6 +51,7 @@ class TestContext {
       logger: logger,
       now: () => now,
       playback: Playback(
+        background: testBackground,
         client: client,
         player: player,
         planner: planner = PlaybackPlanner(

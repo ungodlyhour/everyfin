@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fakes.dart';
 
@@ -115,6 +116,7 @@ void main() {
     loader.leave();
     return timers.run(
       () => SystemFetcher(
+        background: testBackground,
         folder: folder,
         source: source,
         loader: other ?? loader,

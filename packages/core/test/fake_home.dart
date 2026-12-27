@@ -6,6 +6,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fake_pieces.dart';
 import 'fake_time.dart';
@@ -348,9 +349,11 @@ class DownloadsContext {
 
   DateTime now() => time.now().add(off);
 
-  PlainFetcher newFetcher() => PlainFetcher(folder: _lease, source: home.source, logger: logger, now: now);
+  PlainFetcher newFetcher() =>
+      PlainFetcher(background: testBackground, folder: _lease, source: home.source, logger: logger, now: now);
 
   Downloads newDownloads() => Downloads(
+    background: testBackground,
     accounts: accounts,
     newClient: newClient,
     folder: _lease,

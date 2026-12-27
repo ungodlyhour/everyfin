@@ -178,6 +178,7 @@ class Playback {
     required PlaybackPlanner planner,
     required PlaybackReporter reporter,
     required FileReader files,
+    required Background background,
     required Logger logger,
     PlayerTurns? turns,
     OpenStreams? streams,
@@ -199,6 +200,7 @@ class Playback {
        _planner = planner,
        _reporter = reporter,
        _files = files,
+       _background = background,
        _logger = logger,
        _turns = turns ?? PlayerTurns(),
        _streams = streams ?? OpenStreams(),
@@ -225,6 +227,7 @@ class Playback {
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final FileReader _files;
+  final Background _background;
   final Logger _logger;
   final PlayerTurns _turns;
   final OpenStreams _streams;
@@ -3214,6 +3217,7 @@ class Playback {
           itemId: item!.id!,
           source: source!,
           header: header,
+          background: _background,
           logger: _logger,
         );
         unawaited(_replaceInner());
@@ -3312,6 +3316,7 @@ class Playback {
           itemId: item!.id!,
           source: source,
           index: index,
+          background: _background,
           logger: _logger,
           shown: _innerStyled,
         ),

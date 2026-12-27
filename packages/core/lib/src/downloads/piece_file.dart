@@ -184,20 +184,20 @@ class PieceFile {
       PieceReader._(this, startsAt: startsAt, isSought: isSought);
 
   /// Makes an ordinary file of it.
-  Future<void> finish() async {
+  Future<void> finish({required Background background}) async {
     if (_isWhole) {
       return;
     }
 
-    final index = await _write(_head, _joiner);
+    final index = await _write(_head, _joiner, background: background);
     await _folder.append(_name, index);
     _size += index.length;
     _isWhole = true;
   }
 
-  static Future<Uint8List> _write(Uint8List head, PieceJoiner joiner) {
+  static Future<Uint8List> _write(Uint8List head, PieceJoiner joiner, {required Background background}) {
     final count = joiner.tracks.expand((samples) => samples.runs).fold(0, (sum, run) => sum + run.length);
-    return runHeavy(count * _fieldsOfSample * 4, () => writeIndex(readBoxes(head).single, joiner.tracks));
+    return background.runHeavy(count * _fieldsOfSample * 4, () => writeIndex(readBoxes(head).single, joiner.tracks));
   }
 
   /// Size, duration, shift and whether it needs others.

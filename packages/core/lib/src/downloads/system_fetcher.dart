@@ -13,6 +13,7 @@ class SystemFetcher implements Fetcher {
     required DownloadFolder folder,
     required FileSource source,
     required SystemLoader loader,
+    required Background background,
     required Logger logger,
     required DateTime Function() now,
     bool Function()? isLineCostly,
@@ -27,6 +28,7 @@ class SystemFetcher implements Fetcher {
     _plain = PlainFetcher(
       folder: folder,
       source: _source,
+      background: background,
       logger: logger,
       now: now,
       isLineCostly: isLineCostly,

@@ -6,6 +6,7 @@ import 'package:core/src/downloads/piece_file.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fake_pieces.dart';
 
@@ -53,7 +54,7 @@ void main() {
     test('has all pictures and all sound at their times', () async {
       final sut = await make(6);
       expect(sut.endsAt, const Duration(seconds: 18));
-      await sut.finish();
+      await sut.finish(background: testBackground);
       expectFilm();
       expect(sut.size, folder.files['film']!.length);
     });
@@ -62,14 +63,14 @@ void main() {
       final right = film;
       for (final shift in [0, 40, 80]) {
         film = FakeFilm(lostShift: shift);
-        await (await make(6)).finish();
+        await (await make(6)).finish(background: testBackground);
         film = right;
         expectFilm();
       }
     });
 
     test('says how long it is, and leaves out what is not shown at first', () async {
-      await (await make(6)).finish();
+      await (await make(6)).finish(background: testBackground);
       final moov = readBoxes(folder.files['film']!).last;
       List<int> read(Mp4Box box, int count) => BoxReader(box).nextAll(List.filled(count, 0));
       expect(read(moov.find(['mvhd']), 5), [0, 0, 1000, 18000, 7]);
@@ -87,7 +88,7 @@ void main() {
     // Some players begin with the first picture at once unless they are told to wait.
     test('waits with the picture for as long as there is only sound', () async {
       film = FakeFilm(lead: 42);
-      await (await make(6)).finish();
+      await (await make(6)).finish(background: testBackground);
       expectFilm();
       final video = readBoxes(folder.files['film']!).last.findAll(['trak']).first;
       final edits = BoxReader(video.find(['edts', 'elst']));
@@ -96,7 +97,7 @@ void main() {
     });
 
     test('keeps what the server said of the pictures', () async {
-      await (await make(1)).finish();
+      await (await make(1)).finish(background: testBackground);
       final description = readBoxes(folder.files['film']!).last.find(['trak', 'mdia', 'minf', 'stbl', 'stsd']);
       expect(String.fromCharCodes(description.content), contains('hvc1'));
     });
@@ -105,7 +106,7 @@ void main() {
     for (final (codec, isSaid) in [('mp4a', true), ('ec-3', false)]) {
       test('${isSaid ? 'says' : 'does not say'} that sound in $codec needs the bit before it', () async {
         film = FakeFilm(soundCodec: codec);
-        await (await make(6)).finish();
+        await (await make(6)).finish(background: testBackground);
         final [video, audio] = [
           ...readBoxes(folder.files['film']!).last.findAll(['trak']),
         ];
@@ -124,25 +125,25 @@ void main() {
     }
 
     test('is the same whatever comes at a time', () async {
-      await (await make(2)).finish();
+      await (await make(2)).finish(background: testBackground);
       final whole = folder.files.remove('film');
       for (final chunk in [1, 7, 8, 9, 5000]) {
         final sut = await PieceFile.begin(folder, 'film', film.head);
         await put(sut, film.pieceAt(0), chunk: chunk);
         await put(sut, film.pieceAt(1), chunk: chunk);
-        await sut.finish();
+        await sut.finish(background: testBackground);
         expect(folder.files['film'], whole, reason: '$chunk at a time');
       }
     });
 
     test('is only finished once', () async {
       final sut = await make(1);
-      await sut.finish();
+      await sut.finish(background: testBackground);
       final whole = folder.files['film'];
-      await sut.finish();
+      await sut.finish(background: testBackground);
       final again = (await PieceFile.recall(folder, 'film'))!;
       expect(again.isOver, isTrue);
-      await again.finish();
+      await again.finish(background: testBackground);
       expect(folder.files['film'], whole);
     });
   });
@@ -162,7 +163,7 @@ void main() {
         expect(use, isNot(PieceUse.apart), reason: 'piece $i');
         isSought = isSought && use == PieceUse.known;
       }
-      await sut.finish();
+      await sut.finish(background: testBackground);
     }
 
     test('it goes on in the piece before', () async {
@@ -251,12 +252,12 @@ void main() {
     test('it goes on when the list of all samples was cut off', () async {
       final sut = await make(6);
       final size = sut.size;
-      await sut.finish();
+      await sut.finish(background: testBackground);
       for (final cut in [size + 1, size + 8, size + 500, folder.files['film']!.length - 1]) {
         folder.files['film'] = folder.files['film']!.sublist(0, cut);
         final again = (await PieceFile.recall(folder, 'film'))!;
         expect(folder.files['film'], hasLength(size));
-        await again.finish();
+        await again.finish(background: testBackground);
         expectFilm();
       }
     });

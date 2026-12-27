@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'playback_test.dart' show FakePlayer, testCapabilities;
 
@@ -64,6 +65,7 @@ class MusicContext {
     logger: logger,
     now: () => now,
     playback: Playback(
+      background: testBackground,
       client: client,
       player: device,
       planner: PlaybackPlanner(

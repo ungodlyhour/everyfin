@@ -22,14 +22,17 @@ class StyledSubtitles {
     required this.video,
     required List<({String name, Uri uri})> fontFiles,
     required Future<Uint8List> Function(Uri uri, {required int limit}) read,
+    required Background background,
     required Logger logger,
   }) : _fontFiles = fontFiles,
        _read = read,
+       _background = background,
        _logger = logger;
 
   final StyledFile file;
   final List<({String name, Uri uri})> _fontFiles;
   final Future<Uint8List> Function(Uri uri, {required int limit}) _read;
+  final Background _background;
   final Logger _logger;
 
   /// Size of the video. Null when the server does not know it.
@@ -72,6 +75,7 @@ class StyledSubtitles {
     required String itemId,
     required MediaSourceInfo source,
     required int index,
+    required Background background,
     required Logger logger,
     StyledSubtitles? shown,
     Duration fontPatience = styledFontPatience,
@@ -81,12 +85,20 @@ class StyledSubtitles {
       client.resolve(pathOf(itemId: itemId, source: source, index: index)),
       limit: styledFileBytes,
     );
-    final file = await _readFile(bytes, isHd: _isHd(source.videoStream));
+    final file = await _readFile(bytes, isHd: _isHd(source.videoStream), background: background);
     if (file.events.isEmpty) {
       throw const DamagedFile('No styled subtitles');
     }
 
-    final subtitles = _of(client, read, itemId: itemId, source: source, file: file, logger: logger);
+    final subtitles = _of(
+      client,
+      read,
+      itemId: itemId,
+      source: source,
+      file: file,
+      background: background,
+      logger: logger,
+    );
     if (shown != null) {
       subtitles._loading = shown._loading.then((_) {
         subtitles._seen.addAll(shown._seen);
@@ -105,6 +117,7 @@ class StyledSubtitles {
     required String itemId,
     required MediaSourceInfo source,
     required String header,
+    required Background background,
     required Logger logger,
   }) => _of(
     client,
@@ -112,6 +125,7 @@ class StyledSubtitles {
     itemId: itemId,
     source: source,
     file: StyledFile.read(utf8.encode(header), isHd: _isHd(source.videoStream)),
+    background: background,
     logger: logger,
   );
 
@@ -121,6 +135,7 @@ class StyledSubtitles {
     required String itemId,
     required MediaSourceInfo source,
     required StyledFile file,
+    required Background background,
     required Logger logger,
   }) {
     final (width, height) = (source.videoStream?.width ?? 0, source.videoStream?.height ?? 0);
@@ -131,6 +146,7 @@ class StyledSubtitles {
         for (final (:name, :path) in listFonts(itemId: itemId, source: source)) (name: name, uri: client.resolve(path)),
       ],
       read: read,
+      background: background,
       logger: logger,
     );
   }
@@ -162,8 +178,8 @@ class StyledSubtitles {
       (_loading = _loading.then((_) => _loadFonts())).timeout(patience, onTimeout: () {});
 
   /// By itself, as [client] and [files] cannot be handed to where it is read.
-  static Future<StyledFile> _readFile(Uint8List bytes, {required bool isHd}) =>
-      runHeavy(bytes.length, () => StyledFile.read(bytes, isHd: isHd));
+  static Future<StyledFile> _readFile(Uint8List bytes, {required bool isHd, required Background background}) =>
+      background.runHeavy(bytes.length, () => StyledFile.read(bytes, isHd: isHd));
 
   /// Players go by the size when a video does not say which colours it has.
   static bool _isHd(MediaStream? video) =>
@@ -210,7 +226,7 @@ class StyledSubtitles {
   }
 
   Future<List<FontFace>> _keep(Uint8List bytes, Set<String> wanted) async {
-    final faces = await runHeavy(bytes.length, () => FontFace.readAll(bytes));
+    final faces = await _background.runHeavy(bytes.length, () => FontFace.readAll(bytes));
     final kept = [...fonts.value];
     var size = kept.fold(0, (sum, face) => sum + face.size);
     for (final face in faces.where((face) => wanted.any((family) => _isNamed(face, family)))) {

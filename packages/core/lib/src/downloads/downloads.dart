@@ -35,6 +35,7 @@ class Downloads {
     required DownloadFolder folder,
     required Fetcher fetcher,
     required FileReader files,
+    required Background background,
     required KeyValueStore store,
     required PlaybackCapabilities Function() findCapabilities,
     required DevicePreferences device,
@@ -46,6 +47,7 @@ class Downloads {
        _folder = folder,
        _fetcher = fetcher,
        _files = files,
+       _background = background,
        _store = store,
        _findCapabilities = findCapabilities,
        _device = device,
@@ -63,6 +65,7 @@ class Downloads {
   final DownloadFolder _folder;
   final Fetcher _fetcher;
   final FileReader _files;
+  final Background _background;
   final KeyValueStore _store;
   final PlaybackCapabilities Function() _findCapabilities;
   final DevicePreferences _device;
@@ -507,7 +510,7 @@ class Downloads {
     ]);
     final bytes = files.fold(0, (sum, file) => sum + file.length);
     final found = <String, List<DownloadWish>>{};
-    for (final (:accountId, :wish, :error) in await runHeavy(bytes, () => [...files.map(_parseWish)])) {
+    for (final (:accountId, :wish, :error) in await _background.runHeavy(bytes, () => [...files.map(_parseWish)])) {
       if (error != null) {
         // One less is better than none. What belongs to it goes, or nobody would ever find it.
         _logger.error('A wish cannot be read', error);

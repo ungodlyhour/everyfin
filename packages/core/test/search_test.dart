@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'memory_files.dart';
 import 'names.dart';
@@ -34,7 +35,14 @@ Map<String, Object?> _newShowing(String id, String name, {required int start, in
 }) {
   final server = FakeServer(answers);
   final logger = MemoryLogger();
-  final sut = Search(client: server.client(), logger: logger, now: () => _now, library: library, beyond: beyond);
+  final sut = Search(
+    background: testBackground,
+    client: server.client(),
+    logger: logger,
+    now: () => _now,
+    library: library,
+    beyond: beyond,
+  );
   return (sut: sut, server: server, logger: logger);
 }
 
@@ -63,6 +71,7 @@ Future<({Search sut, FakeServer server, TitleNames names})> _newGuessing(
   final client = server.client();
   final profile = Profile(client: client, logger: MemoryLogger());
   final titles = TitleNames(
+    background: testBackground,
     client: client,
     files: MemoryFiles(),
     accountId: 's1/u1',
@@ -81,6 +90,7 @@ Future<({Search sut, FakeServer server, TitleNames names})> _newGuessing(
   await isThere.future;
   server.requests.clear();
   final sut = Search(
+    background: testBackground,
     client: client,
     logger: MemoryLogger(),
     now: () => _now,
@@ -309,8 +319,13 @@ void main() {
         'GET /Persons': _newPage(const []),
         'GET /Studios': _newPage(const []),
       });
-      Future<List<Shelf>> find(BaseItemDto? library) =>
-          Search(client: server.client(), logger: MemoryLogger(), now: () => _now, library: library).find('ha');
+      Future<List<Shelf>> find(BaseItemDto? library) => Search(
+        background: testBackground,
+        client: server.client(),
+        logger: MemoryLogger(),
+        now: () => _now,
+        library: library,
+      ).find('ha');
       final shown = Shelves()..show(await find(const BaseItemDto({'Id': 'films', 'CollectionType': 'movies'})));
       await shown.answer;
       expect(shown.visible.value!.single.items.value!.single.id, 'films');

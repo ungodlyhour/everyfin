@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'archives.dart';
 import 'fakes.dart';
 
@@ -270,6 +271,8 @@ void main() {
       final client = server.client();
       return (
         Books(
+          background: testBackground,
+          inflater: testInflater,
           client: client,
           library: Library(client: client, logger: MemoryLogger()),
           files: FakeFiles({for (final MapEntry(:key, :value) in files.entries) key: Uint8List.fromList(value)})

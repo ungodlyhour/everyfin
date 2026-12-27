@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../background.dart';
+import '../ports.dart';
 import 'book_chapter.dart';
 import 'book_exception.dart';
 import 'book_style.dart';
@@ -89,7 +90,7 @@ class Epub {
     final entry = _chapters[index];
     final packed = await _readPacked(_archive, entry);
     final style = _style;
-    return runHeavy(packed.work, () => _read(packed, entry.name, style));
+    return _archive.background.runHeavy(packed.work, () => _read(packed, entry.name, style));
   }
 
   Future<Uint8List> getPicture(String path) async {
@@ -141,17 +142,17 @@ class Epub {
       return await archive.readPacked(chapter);
     } on BookException catch (error) {
       if (error.problem == BookProblem.damaged) {
-        return PackedEntry(bytes: Uint8List(0), isDeflated: false, size: 0);
+        return PackedEntry(bytes: Uint8List(0), size: 0);
       }
       rethrow;
     }
   }
 
-  static BookChapter _read(PackedEntry packed, String path, BookStyle style) => readChapter(
-    parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))),
-    path: path,
-    style: style,
-  );
+  static Future<BookChapter> _read(PackedEntry packed, String path, BookStyle style) async =>
+      readChapter(await _parse(packed), path: path, style: style);
+
+  static Future<MarkupElement> _parse(PackedEntry packed) async =>
+      parseMarkup(decodeText(await packed.unpack(limit: _chapterLimit)));
 
   /// More text than this in one file is not a book.
   static const _chapterLimit = 24 * 1024 * 1024;
@@ -163,7 +164,7 @@ class Epub {
     var size = 0;
     Future<void> flush() async {
       final files = batch;
-      lengths.addAll(await _measureBatch(files, style, size));
+      lengths.addAll(await _measureBatch(files, style, size, background: archive.background));
       batch = [];
       size = 0;
     }
@@ -180,8 +181,15 @@ class Epub {
     return lengths;
   }
 
-  static Future<List<int>> _measureBatch(List<(PackedEntry, String)> files, BookStyle style, int size) =>
-      runHeavy(size, () => [for (final (packed, path) in files) _read(packed, path, style).length]);
+  static Future<List<int>> _measureBatch(
+    List<(PackedEntry, String)> files,
+    BookStyle style,
+    int size, {
+    required Background background,
+  }) => background.runHeavy(
+    size,
+    () async => [for (final (packed, path) in files) (await _read(packed, path, style)).length],
+  );
 
   static Future<MarkupElement?> _readMarkup(ZipArchive archive, String path) async {
     final entry = archive.find(path);
@@ -190,7 +198,7 @@ class Epub {
     }
 
     final packed = await archive.readPacked(entry);
-    return runHeavy(packed.work, () => parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))));
+    return archive.background.runHeavy(packed.work, () => _parse(packed));
   }
 
   /// Null when it is broken as well, because the text can be read without it.

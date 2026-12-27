@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:flutter/services.dart';
 
 import '../platform.dart';
@@ -84,6 +85,7 @@ class AndroidTitles implements TitleKeeping {
   Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) => _fetcher = PlainFetcher(
     folder: folder,
     source: HttpFileSource(),
+    background: const IsolateBackground(),
     logger: _logger,
     now: now,
     isLineCostly: _isLineCostly,

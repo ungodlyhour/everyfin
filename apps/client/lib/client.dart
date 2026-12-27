@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:cast/io.dart';
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -87,6 +88,8 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient h
     requestsTransport: IoTransport(),
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),
+    background: const IsolateBackground(),
+    inflater: const ZLibInflater(),
     // Asked first, or else the compiler keeps all of it in a copy for shops as well.
     releases: !isForShops && kReleaseMode && devBridgeUrl.isEmpty ? GithubReleases() : null,
     castReach: platform.castSearch == null

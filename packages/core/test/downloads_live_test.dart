@@ -12,6 +12,7 @@ import 'package:core/src/downloads/mp4/mp4_fragment.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fakes.dart';
 import 'io_downloads.dart';
@@ -97,10 +98,17 @@ void main() => withServer('downloads', (find) {
     source = IoSource();
     lease = FolderLease(IoFolder(root));
     return Downloads(
+      background: testBackground,
       accounts: accounts,
       newClient: newClient,
       folder: lease,
-      fetcher: PlainFetcher(folder: lease, source: source, logger: find().logger, now: DateTime.now),
+      fetcher: PlainFetcher(
+        background: testBackground,
+        folder: lease,
+        source: source,
+        logger: find().logger,
+        now: DateTime.now,
+      ),
       files: IoReader(source),
       store: store,
       findCapabilities: () => capabilities,
@@ -233,6 +241,7 @@ void main() => withServer('downloads', (find) {
       person: PersonPreferences(MemoryStore(), 'p'),
       logger: logger,
       playback: Playback(
+        background: testBackground,
         client: client,
         player: device,
         planner: PlaybackPlanner(client: client, findCapabilities: () => capabilities, here: here),

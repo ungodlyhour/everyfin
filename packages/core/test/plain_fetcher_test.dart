@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fakes.dart';
 
@@ -27,9 +28,14 @@ void main() {
     isCostly = false;
   });
 
-  PlainFetcher newFetcher() =>
-      PlainFetcher(folder: folder, source: source, logger: logger, now: () => now, isLineCostly: () => isCostly)
-        ..reports.listen(reports.add);
+  PlainFetcher newFetcher() => PlainFetcher(
+    background: testBackground,
+    folder: folder,
+    source: source,
+    logger: logger,
+    now: () => now,
+    isLineCostly: () => isCostly,
+  )..reports.listen(reports.add);
 
   FetchOrder order(
     String name, {

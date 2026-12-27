@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/disk_folder.dart';
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../packages/core/test/fake_folder.dart';
@@ -137,6 +138,7 @@ void main() {
       chosen = '';
       await folder.append(PlainFetcher.partOf(order), bytesOf(film ~/ 3));
       final fetcher = PlainFetcher(
+        background: const IsolateBackground(),
         folder: folder,
         source: FakeSource({'/film': bytesOf(film)})..chunk = 65536,
         logger: MemoryLogger(),

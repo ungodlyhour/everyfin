@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_home.dart';
 import 'fakes.dart';
 import 'playback_test.dart' show FakePlayer;
@@ -32,6 +33,7 @@ class _App {
     logger: ctx.logger,
     now: ctx.now,
     playback: Playback(
+      background: testBackground,
       client: client,
       player: device,
       planner: PlaybackPlanner(client: client, findCapabilities: () => ctx.capabilities, here: here, now: ctx.now),

@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'playback_test.dart' show TestContext;
+import 'adapters.dart';
 import 'styled_file.dart';
 
 const _minute = Duration(minutes: 1);
@@ -51,6 +52,7 @@ void main() {
   }
 
   Future<StyledSubtitles> load(TestContext ctx, {Duration fontPatience = styledFontPatience}) => StyledSubtitles.load(
+    background: testBackground,
     ctx.server.client(),
     ctx.files,
     itemId: 'item1',

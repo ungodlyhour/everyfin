@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 
+import 'adapters.dart';
 import 'fake_line.dart';
 import 'fakes.dart';
 import 'playback_test.dart' show FakePlayer, testCapabilities;
@@ -101,6 +102,7 @@ class LiveTvContext {
       logger: logger,
       now: () => now,
       playback: Playback(
+        background: testBackground,
         client: _client,
         player: player,
         planner: PlaybackPlanner(client: _client, findCapabilities: () => testCapabilities),

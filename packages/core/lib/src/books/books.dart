@@ -34,6 +34,8 @@ class Books {
     required JellyfinClient client,
     required Library library,
     required FileReader files,
+    required Background background,
+    required Inflater inflater,
     required Logger logger,
     required bool Function() isPlayerBusy,
     required bool Function() isUnnoted,
@@ -42,6 +44,8 @@ class Books {
   }) : _client = client,
        _library = library,
        _files = files,
+       _background = background,
+       _inflater = inflater,
        _logger = logger,
        _isPlayerBusy = isPlayerBusy,
        _isUnnoted = isUnnoted,
@@ -52,6 +56,8 @@ class Books {
   final JellyfinClient _client;
   final Library _library;
   final FileReader _files;
+  final Background _background;
+  final Inflater _inflater;
   final Logger _logger;
   final bool Function() _isPlayerBusy;
   final bool Function() _isUnnoted;
@@ -78,7 +84,7 @@ class Books {
       throw BookException(isText ? BookProblem.damaged : BookProblem.unsupported, 'Not a zip file');
     }
 
-    final archive = await ZipArchive.open(file);
+    final archive = await ZipArchive.open(file, background: _background, inflater: _inflater);
     return isText ? OpenText(await Epub.open(archive)) : OpenComic(await Comic.open(archive));
   }
 

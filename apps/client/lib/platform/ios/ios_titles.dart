@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:flutter/services.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -64,6 +65,7 @@ class IosTitles implements TitleKeeping {
     folder: folder,
     source: HttpFileSource(),
     loader: _loader,
+    background: const IsolateBackground(),
     logger: _logger,
     now: now,
     isLineCostly: _isLineCostly,

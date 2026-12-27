@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'memory_files.dart';
 import 'names.dart';
@@ -30,6 +31,7 @@ class _Context {
     client = server.client();
     profile = Profile(client: client, logger: logger);
     sut = TitleNames(
+      background: testBackground,
       client: client,
       files: this.files,
       accountId: accountId,

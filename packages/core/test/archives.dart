@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
+
+import 'adapters.dart';
 
 /// Packs [files], whose contents are texts or bytes, the way books are packed.
 Uint8List newZip(
@@ -16,7 +17,7 @@ Uint8List newZip(
   final index = BytesBuilder();
   for (final MapEntry(key: name, value: content) in files.entries) {
     final bytes = content is String ? utf8.encode(content) : content as List<int>;
-    final packed = isDeflated ? ZLibCodec(raw: true).encode(bytes) : bytes;
+    final packed = isDeflated ? deflate(bytes) : bytes;
     final title = utf8.encode(name);
     // The same numbers stand in front of the file and in the index.
     final facts = _numbers([
@@ -142,7 +143,9 @@ Map<String, Object> newBookOf(List<int> lengths) => newNovel(
   },
 );
 
-Future<Epub> openEpub(Map<String, Object> files) async => Epub.open(await ZipArchive.open(MemorySource(newZip(files))));
+Future<ZipArchive> openZip(Uint8List bytes) =>
+    ZipArchive.open(MemorySource(bytes), background: testBackground, inflater: testInflater);
 
-Future<Comic> openComic(Map<String, Object> files) async =>
-    Comic.open(await ZipArchive.open(MemorySource(newZip(files))));
+Future<Epub> openEpub(Map<String, Object> files) async => Epub.open(await openZip(newZip(files)));
+
+Future<Comic> openComic(Map<String, Object> files) async => Comic.open(await openZip(newZip(files)));

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'adapters.dart';
 import 'fake_time.dart';
 import 'fakes.dart';
 
@@ -714,6 +715,7 @@ class LineBench {
       logger: logger,
       now: time.now,
       playback: Playback(
+        background: testBackground,
         client: client,
         player: _player,
         planner: PlaybackPlanner(

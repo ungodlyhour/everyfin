@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -47,6 +48,18 @@ abstract interface class DeviceClock {
 
   /// Has all local times follow [rule], one of [timeZones], or the device again.
   void setTimeZone(String? rule);
+}
+
+/// Does what takes long, so that what is on the screen goes on moving meanwhile.
+abstract interface class Background {
+  /// What comes of [work]. It may hold only plain data, because it may be done in a memory of its own.
+  Future<T> run<T>(FutureOr<T> Function() work);
+}
+
+/// Unpacks what was packed with deflate, as in books.
+abstract interface class Inflater {
+  /// As much of [packed] as can be read, and at most [limit] bytes. What is broken still gives what comes before that.
+  Future<Uint8List> inflate(Uint8List packed, {required int limit});
 }
 
 abstract interface class Logger {

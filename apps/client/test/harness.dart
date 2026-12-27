@@ -21,6 +21,7 @@ import 'package:client/scope.dart';
 import 'package:client/screens/action_sheet.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -447,8 +448,14 @@ class FakeTitles implements TitleKeeping {
   DownloadFolder openFolder({required String Function() findChosen}) => folder;
 
   @override
-  Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) =>
-      PlainFetcher(folder: folder, source: source, logger: MemoryLogger(), now: now, isLineCostly: () => isLineCostly);
+  Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) => PlainFetcher(
+    background: const IsolateBackground(),
+    folder: folder,
+    source: source,
+    logger: MemoryLogger(),
+    now: now,
+    isLineCostly: () => isLineCostly,
+  );
 
   @override
   Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) async {
@@ -1213,6 +1220,8 @@ class TestContext {
   /// Set before the start, or else nothing plays on Chromecasts from here.
   CastReach? castReach;
   late final services = Services(
+    background: const IsolateBackground(),
+    inflater: const ZLibInflater(),
     platform: platform,
     logger: logger,
     journal: journal,

@@ -12,6 +12,7 @@ import 'package:client/platform/tizen/tv_facts.dart';
 import 'package:client/scope.dart';
 import 'package:client/transport.dart';
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -78,6 +79,8 @@ class LookApp {
     final logger = _PrintLogger();
     late final Services services;
     services = Services(
+      background: const IsolateBackground(),
+      inflater: const ZLibInflater(),
       platform: platform,
       logger: logger,
       journal: logger.journal,

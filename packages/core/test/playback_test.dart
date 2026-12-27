@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
 
@@ -335,6 +336,7 @@ class TestContext {
     });
     final client = server.client(address: address, route: route);
     sut = Playback(
+      background: testBackground,
       client: client,
       player: player,
       planner: PlaybackPlanner(

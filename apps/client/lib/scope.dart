@@ -33,6 +33,8 @@ class Services {
     required this.createClient,
     required this.socketConnector,
     required this.files,
+    required this.background,
+    required this.inflater,
     this.releases,
     this.castReach,
     ApiTransport? requestsTransport,
@@ -91,6 +93,8 @@ class Services {
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
   final FileReader files;
+  final Background background;
+  final Inflater inflater;
 
   /// Null in a copy for development, which nobody replaces with a release, and in one for a shop, which does that itself.
   final ReleasePage? releases;
@@ -234,6 +238,7 @@ class Services {
       folder: folder,
       fetcher: keeping.openFetcher(folder, now: now),
       files: files,
+      background: background,
       store: platform.store,
       findCapabilities: () => platform.capabilities,
       device: preferences,
@@ -478,6 +483,7 @@ class Session {
   late final names = TitleNames(
     client: _services.clientOf(account),
     files: _services.platform.spare,
+    background: _services.background,
     accountId: account.id,
     profile: profile,
     isKnown: () => !(_services.accounts.find(account.id)?.isSignedOut ?? true),
@@ -490,6 +496,7 @@ class Session {
 
   Search newSearch([BaseItemDto? library]) => Search(
     client: client,
+    background: _services.background,
     logger: _services.logger,
     now: _services.now,
     library: library,
@@ -622,6 +629,8 @@ class Session {
     client: client,
     library: library,
     files: files,
+    background: _services.background,
+    inflater: _services.inflater,
     logger: _services.logger,
     isPlayerBusy: () => !player.isIdle,
     isUnnoted: () => player.isUnnoted.value,
@@ -832,6 +841,7 @@ class Session {
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),
         files: files,
+        background: _services.background,
         logger: _services.logger,
         turns: _services.playerTurns,
         streams: _services.openStreams,

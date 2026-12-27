@@ -80,6 +80,7 @@ class Guess {
 class Search {
   Search({
     required JellyfinClient client,
+    required Background background,
     required Logger logger,
     required DateTime Function() now,
     this.library,
@@ -90,6 +91,7 @@ class Search {
   }) : _names = names,
        _begun = begun,
        _client = client,
+       _background = background,
        _logger = logger,
        _now = now,
        // Titles are told apart by their number elsewhere.
@@ -105,6 +107,7 @@ class Search {
   /// What somebody is in the middle of comes before what they are not.
   final Set<String> _begun;
   final JellyfinClient _client;
+  final Background _background;
   final Logger _logger;
   final DateTime Function() _now;
   final ItemSource _source;
@@ -195,7 +198,7 @@ class Search {
   /// What somebody most likely said, out of all that was [heard].
   Future<String> understand(List<String> heard) async {
     final index = _index;
-    final text = index == null ? null : await runHeavy(index.size, () => index.understand(heard));
+    final text = index == null ? null : await _background.runHeavy(index.size, () => index.understand(heard));
     return text != null && (heard.contains(text) || await _mayName(text)) ? text : heard.first;
   }
 

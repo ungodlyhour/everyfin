@@ -118,7 +118,7 @@ void main() {
           bytes[random.nextInt(bytes.length)] = random.nextInt(256);
         }
         try {
-          final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+          final sut = await Epub.open(await openZip(bytes));
           for (var i = 0; i < sut.chapterCount; i++) {
             await sut.getChapter(i);
           }
@@ -131,7 +131,7 @@ void main() {
     test('reads on past a broken file', () async {
       final bytes = newZip(newNovel());
       breakFile(bytes, 'OEBPS/text/one.xhtml');
-      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+      final sut = await Epub.open(await openZip(bytes));
 
       expect((await sut.getChapter(0)).blocks, isEmpty);
       expect((await sut.getChapter(1)).blocks, isNotEmpty);
@@ -151,7 +151,7 @@ void main() {
         breakFile(bytes, name);
       }
 
-      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+      final sut = await Epub.open(await openZip(bytes));
 
       expect((await sut.getChapter(0)).blocks, isNotEmpty);
       expect(sut.chapterCount, 2);
@@ -161,7 +161,7 @@ void main() {
     test('does not know the size of a picture that is missing or broken', () async {
       final bytes = newZip(newNovel());
       breakFile(bytes, 'OEBPS/sea.png');
-      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+      final sut = await Epub.open(await openZip(bytes));
 
       expect(await sut.getPictureSize('OEBPS/sea.png'), isNull);
       expect(await sut.getPictureSize('nowhere.png'), isNull);
@@ -326,7 +326,7 @@ void main() {
       ('one that is packed oddly', newZip({'1.jpg': 'x'}, method: 14), BookProblem.unsupported),
     ]) {
       test('says what is wrong with $name', () async {
-        await expectLater(ZipArchive.open(MemorySource(archive)).then(Comic.open), throwsProblem(problem));
+        await expectLater(openZip(archive).then(Comic.open), throwsProblem(problem));
       });
     }
   });

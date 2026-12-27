@@ -6,6 +6,7 @@ import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/disk_folder.dart';
 import 'package:client/platform/shared/http_file_source.dart';
 import 'package:core/core.dart';
+import 'package:core/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../harness.dart';
@@ -72,6 +73,7 @@ class LookTitles extends FakeTitles {
 
   @override
   Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) => PlainFetcher(
+    background: const IsolateBackground(),
     folder: folder,
     source: _LookSource(),
     logger: MemoryLogger(),

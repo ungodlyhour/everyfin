@@ -33,6 +33,7 @@ class PlainFetcher implements Fetcher {
   PlainFetcher({
     required DownloadFolder folder,
     required FileSource source,
+    required Background background,
     required Logger logger,
     required DateTime Function() now,
     bool Function()? isLineCostly,
@@ -41,6 +42,7 @@ class PlainFetcher implements Fetcher {
     bool Function(FetchOrder order)? isBound,
   }) : _folder = folder,
        _source = source,
+       _background = background,
        _logger = logger,
        _now = now,
        _isLineCostly = isLineCostly ?? (() => false),
@@ -50,6 +52,7 @@ class PlainFetcher implements Fetcher {
 
   final DownloadFolder _folder;
   final FileSource _source;
+  final Background _background;
   final Logger _logger;
   final DateTime Function() _now;
   final bool Function() _isLineCostly;
@@ -353,7 +356,7 @@ class PlainFetcher implements Fetcher {
           throw const ServerUnreachable('No piece goes on where the last one ended');
       }
     }
-    await made.finish();
+    await made.finish(background: _background);
     file
       ..received = made.size
       ..made = made.facts;
