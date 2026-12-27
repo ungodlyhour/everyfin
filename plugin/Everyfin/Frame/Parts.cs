@@ -17,6 +17,10 @@ internal sealed class Parts(IServiceProvider jellyfin, TimeProvider clock) : ISe
 
     private readonly Dictionary<Type, object> _made = [];
 
+    /// <summary>One that a feature has asked for, or null when none has.</summary>
+    public T? Find<T>()
+        where T : class => _made.GetValueOrDefault(typeof(T)) as T;
+
     public object? GetService(Type serviceType)
     {
         if (serviceType == typeof(TimeProvider))

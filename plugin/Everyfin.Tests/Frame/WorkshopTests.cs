@@ -1,0 +1,376 @@
+using System.Collections.Concurrent;
+using Jellyfin.Plugin.Everyfin.Frame;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Tasks;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Frame;
+
+public sealed class WorkshopTests : IDisposable
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly Inside _jellyfin = new();
+    private readonly ServerLog _log = new();
+    private readonly CancellationTokenSource _stop = new();
+    private readonly List<Workshop> _made = [];
+    private Watching _watching = null!;
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+        _made.ForEach(sut => sut.Dispose());
+        _log.Dispose();
+        _jellyfin.Dispose();
+    }
+
+    [Fact]
+    public async Task Jobs_are_done_one_after_the_other()
+    {
+        var work = new Fake("films", "a", "b", "c");
+
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Done.Count == 3);
+
+        Assert.Equal(["a", "b", "c"], work.Done);
+        Assert.Equal(1, work.MostAtOnce);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task What_goes_first_is_done_first_also_when_it_comes_later()
+    {
+        var sut = NewSut();
+        var films = new Fake("films", "a", "b") { Rank = 1, IsSlow = true };
+        var subtitles = new Fake("subtitles", "x", "y") { IsWanted = false };
+        var order = new ConcurrentQueue<string>();
+        films.OnDone = subtitles.OnDone = order.Enqueue;
+
+        var running = Task.WhenAll(Start(sut, films), Start(sut, subtitles));
+        await films.Until(() => films.Now == "a");
+        subtitles.IsWanted = true;
+        films.Finish("a");
+        await films.Until(() => films.Now == "b");
+        films.Finish("b");
+        await films.Until(() => order.Count == 4);
+
+        Assert.Equal(["a", "x", "y", "b"], order);
+        Assert.Equal((1, 1), (films.MostAtOnce, subtitles.MostAtOnce));
+        await End(running);
+    }
+
+    [Fact]
+    public async Task What_goes_first_but_has_to_wait_holds_up_nobody()
+    {
+        var sut = NewSut();
+        var subtitles = new Fake("subtitles", "x") { MayWorkNow = false };
+        var films = new Fake("films", "a") { Rank = 1 };
+
+        var running = Task.WhenAll(Start(sut, subtitles), Start(sut, films));
+        await films.Until(() => films.Done.Count == 1);
+
+        Assert.Empty(subtitles.Done);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task Nothing_begins_while_somebody_watches()
+    {
+        var sut = NewSut();
+        var session = _jellyfin.Play();
+        var work = new Fake("films", "a");
+
+        var running = Start(sut, work);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal(0, work.Looks);
+
+        session.NowPlayingItem = null;
+        await work.Until(() => work.Done.Count == 1);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task Whoever_presses_play_ends_it_at_once_and_that_is_no_failure()
+    {
+        var sut = NewSut(pace: TimeSpan.FromSeconds(30));
+        var work = new Fake("films", "a") { IsSlow = true };
+        var running = Start(sut, work, pace: TimeSpan.FromMilliseconds(20));
+        await work.Until(() => work.Now == "a");
+        sut.Pace = TimeSpan.FromSeconds(30);
+
+        _jellyfin.Play();
+        await work.Until(() => work.Stopped.Count == 1);
+        Assert.Empty(work.Done);
+
+        await End(running);
+        Assert.Contains("\"times\": 0", ReadNote(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_task_of_Jellyfin_ends_it_too()
+    {
+        var work = new Fake("films", "a") { IsSlow = true };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Now == "a");
+
+        _jellyfin.Tasks.Add(TaskState.Running);
+        await work.Until(() => work.Stopped.Count == 1);
+
+        _jellyfin.Tasks.Clear();
+        await work.Until(() => work.Now == "a");
+        work.Finish("a");
+        await work.Until(() => work.Done.Count == 1);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task The_end_of_the_server_ends_it()
+    {
+        var work = new Fake("films", "a") { IsSlow = true };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Now == "a");
+
+        await End(running);
+
+        Assert.Equal(["a"], work.Stopped);
+        Assert.Contains("\"open\": null", ReadNote(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task What_a_killed_server_left_half_done_is_deleted_before_anything_begins()
+    {
+        // The note as it is while a job is being done.
+        var before = new Fake("films", "a") { IsSlow = true };
+        var running = Start(NewSut(), before);
+        await before.Until(() => before.Now == "a");
+        var note = ReadNote();
+        await End(running);
+        await File.WriteAllTextAsync(_jellyfin.At("data/everyfin/work.json"), note, TestContext.Current.CancellationToken);
+
+        var (work, other) = (new Fake("films", "a"), new Fake("subtitles"));
+        var sut = NewSut();
+        using var later = new CancellationTokenSource();
+        running = Task.WhenAll(Start(sut, other, stop: later.Token), Start(sut, work, stop: later.Token));
+        await work.Until(() => work.Done.Count == 1);
+
+        Assert.Equal(["a: there"], work.Cleaned);
+        Assert.Empty(other.Cleaned);
+        await later.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+    }
+
+    [Fact]
+    public async Task What_has_failed_twice_is_left_alone_until_its_file_changes()
+    {
+        var work = new Fake("films", "a", "b") { Fails = "a" };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Done.Count == 1);
+        work.Ask("a", "a", "c");
+        await work.Until(() => work.Done.Count == 2);
+
+        Assert.Equal(["a", "a"], work.Failed);
+        Assert.Equal(["b", "c"], work.Done);
+        Assert.Contains("films of Everyfin has failed for a, 2 of 2 times: It cannot be read", _log.Lines);
+
+        work.Of = "changed";
+        work.Fails = null;
+        work.Ask("a");
+        await work.Until(() => work.Done.Count == 3);
+        await End(running);
+        Assert.DoesNotContain("films/a", ReadNote(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_job_that_ends_the_server_twice_is_left_alone()
+    {
+        Directory.CreateDirectory(_jellyfin.At("data/everyfin"));
+        await File.WriteAllTextAsync(
+            _jellyfin.At("data/everyfin/work.json"),
+            """{"open":{"work":"films","job":{"id":"a","of":"1","wasThere":[]}},"failed":{"films/a":{"of":"1","times":2}}}""",
+            TestContext.Current.CancellationToken);
+        var work = new Fake("films", "a", "b");
+
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Done.Count == 1);
+
+        Assert.Equal(["b"], work.Done);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task What_goes_wrong_beside_a_job_ends_nothing_but_has_it_rest()
+    {
+        var work = new Fake("films", "a") { CannotLook = true };
+        var running = Start(NewSut(), work);
+
+        await work.Until(() => work.Looks == 1);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, work.Looks);
+        Assert.Equal(["Everyfin goes on with films in 10 minutes: The library is locked"], _log.Lines);
+        Assert.False(running.IsCompleted);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task Nothing_is_noted_when_there_is_nothing_to_do()
+    {
+        var work = new Fake("films") { HasNews = true };
+        var running = Start(NewSut(), work);
+
+        await work.Until(() => work.Looks > 2);
+
+        await End(running);
+        Assert.False(Directory.Exists(_jellyfin.At("data/everyfin")));
+    }
+
+    private Workshop NewSut(TimeSpan? pace = null)
+    {
+        var library = JellyfinStub.Create<ILibraryManager>(("get_IsScanRunning", _ => false));
+        var quiet = new Quiet(_jellyfin.Paths, library, _jellyfin.TaskManager, _jellyfin.Tv, _jellyfin.Clock) { Head = TimeSpan.Zero };
+        _watching = new(_jellyfin.SessionManager, _jellyfin.Clock);
+        var logger = LoggerFactory.Create(builder => builder.AddProvider(_log)).CreateLogger<Workshop>();
+        var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger) { Pace = pace ?? TimeSpan.FromMilliseconds(20) };
+        _made.Add(sut);
+        return sut;
+    }
+
+    private Task Start(Workshop sut, Work work, TimeSpan? pace = null, CancellationToken? stop = null)
+    {
+        sut.Pace = pace ?? sut.Pace;
+        return Task.Run(() => sut.Run(work, stop ?? _stop.Token), TestContext.Current.CancellationToken);
+    }
+
+    private async Task End(Task running)
+    {
+        await _stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(Patience, TestContext.Current.CancellationToken));
+    }
+
+    private string ReadNote() => File.ReadAllText(_jellyfin.At("data/everyfin/work.json"));
+
+    /// <summary>Does its jobs at once, or when a test says so.</summary>
+    private sealed class Fake(string name, params string[] jobs) : Work
+    {
+        private readonly ConcurrentQueue<string> _jobs = new(jobs);
+        private volatile TaskCompletionSource _finished = new();
+        private int _atOnce;
+
+        public ConcurrentQueue<string> Done { get; } = [];
+
+        public ConcurrentQueue<string> Stopped { get; } = [];
+
+        public ConcurrentQueue<string> Failed { get; } = [];
+
+        public ConcurrentQueue<string> Cleaned { get; } = [];
+
+        public string? Now { get; private set; }
+
+        public int Looks { get; private set; }
+
+        public int MostAtOnce { get; private set; }
+
+        public int Rank { get; init; }
+
+        public bool IsSlow { get; init; }
+
+        public bool CannotLook { get; init; }
+
+        /// <summary>Whether it wants to look for jobs although there are none.</summary>
+        public bool HasNews { get; init; }
+
+        public bool IsWanted { get; set; } = true;
+
+        public bool MayWorkNow { get; init; } = true;
+
+        public string Of { get; set; } = "1";
+
+        public string? Fails { get; set; }
+
+        public Action<string>? OnDone { get; set; }
+
+        public override string Name => name;
+
+        public override int Order => Rank;
+
+        public override bool IsWaiting => IsWanted && (HasNews || !_jobs.IsEmpty);
+
+        public override bool MayWork(Watching watching) => MayWorkNow && base.MayWork(watching);
+
+        public override Job? FindNext(Func<Job, bool> isLeftAlone, CancellationToken stop)
+        {
+            Looks++;
+            if (CannotLook)
+            {
+                throw new InvalidOperationException("The library is locked");
+            }
+
+            while (_jobs.TryPeek(out var id))
+            {
+                var job = new Job(id, Of, ["there"]);
+                if (!isLeftAlone(job))
+                {
+                    return job;
+                }
+
+                _jobs.TryDequeue(out _);
+            }
+
+            return null;
+        }
+
+        public override async Task Do(Job job, CancellationToken stop)
+        {
+            (_finished, Now) = (new(), job.Id);
+            MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _atOnce));
+            try
+            {
+                if (IsSlow)
+                {
+                    await _finished.Task.WaitAsync(stop);
+                }
+
+                _jobs.TryDequeue(out _);
+                if (Fails == job.Id)
+                {
+                    Failed.Enqueue(job.Id);
+                    throw new InvalidDataException("It cannot be read");
+                }
+
+                Done.Enqueue(job.Id);
+                OnDone?.Invoke(job.Id);
+            }
+            catch (OperationCanceledException)
+            {
+                Stopped.Enqueue(job.Id);
+                throw;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _atOnce);
+                Now = null;
+            }
+        }
+
+        public override void CleanUp(Job job) => Cleaned.Enqueue($"{job.Id}: {string.Join(", ", job.WasThere)}");
+
+        public void Finish(string id)
+        {
+            Assert.Equal(id, Now);
+            _finished.SetResult();
+        }
+
+        public void Ask(params string[] ids) => Array.ForEach(ids, _jobs.Enqueue);
+
+        public async Task Until(Func<bool> isSo)
+        {
+            for (var left = 500; !isSo(); left--)
+            {
+                Assert.True(left > 0, $"Waited too long. Now: {Now}, done: {string.Join(", ", Done)}");
+                await Task.Delay(20);
+            }
+        }
+    }
+}

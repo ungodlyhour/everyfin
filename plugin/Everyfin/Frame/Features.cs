@@ -25,6 +25,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     private readonly Parts _parts = new(jellyfin, clock);
     private Task _made = Task.CompletedTask;
     private GuardedFeature[] _all = [];
+    private Watching? _watching;
 
     public static IEnumerable<Type> FindAll(Assembly plugin) =>
         plugin.GetTypes().Where(type => type.IsDefined(typeof(FeatureAttribute), inherit: false)).OrderBy(type => type.FullName, StringComparer.Ordinal);
@@ -98,6 +99,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     /// <summary>Shows a request to every feature, until one refuses it. What this returns wants to know how it ended.</summary>
     internal List<Func<ResourceExecutedContext?, Task>> Look(ResourceExecutingContext request)
     {
+        Watch(request);
         var after = new List<Func<ResourceExecutedContext?, Task>>();
         foreach (var feature in _all)
         {
@@ -115,6 +117,19 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         return after;
     }
 
+    private void Watch(ResourceExecutingContext request)
+    {
+        try
+        {
+            _watching?.Look(request);
+        }
+        catch (Exception e)
+        {
+            _watching = null;
+            logger.LogWarning(e, "Everyfin no longer sees who watches without telling the server");
+        }
+    }
+
     private JsonObject Collect(Func<GuardedFeature, JsonNode> ask) =>
         new(_all.Select(feature => KeyValuePair.Create<string, JsonNode?>(feature.Says.Name, ask(feature))));
 
@@ -130,6 +145,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
                 feature.Make(_parts, jellyfin);
             }
 
+            _watching = _parts.Find<Watching>();
             _all = all;
             _ = ForgetWhoIsGone();
         }

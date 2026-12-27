@@ -227,6 +227,8 @@ public sealed class StandingClock : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) + _passed;
 
+    public override long GetTimestamp() => (long)(_passed.TotalSeconds * TimestampFrequency);
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
         new Bell(this, () => callback(state), dueTime, period);
 
