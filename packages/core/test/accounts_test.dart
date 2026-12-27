@@ -21,6 +21,8 @@ class _NoSpace implements Exception {
 
 /// Nothing fits on this TV any more.
 class _FullStore extends MemoryStore {
+  _FullStore([super.values]);
+
   @override
   Future<void> write(String key, String? value) async => throw const _NoSpace();
 }
@@ -1076,6 +1078,21 @@ void main() {
         expect(asked, [_home, outside]);
       });
     });
+
+    for (final (what, before, after) in [('chosen', null, '1234'), ('taken away', '1234', null)]) {
+      test('a PIN that is $what stays as it was when that cannot be kept', () async {
+        final store = MemoryStore();
+        final first = AccountStore(store);
+        await first.signIn(newAccount(), address: _home);
+        await first.guard(first.last!, (known) => known.copyWith(pin: () => before, isPinAlwaysAsked: before != null));
+        final sut = AccountStore(_FullStore(store.values));
+
+        final change = sut.guard(sut.last!, (known) => known.copyWith(pin: () => after, isPinAlwaysAsked: false));
+
+        await expectLater(change, throwsA(isA<_NoSpace>()));
+        expect((sut.last!.pin, sut.last!.isPinAlwaysAsked), (before, before != null));
+      });
+    }
 
     test('lets people in and changes between them when nothing can be stored', () async {
       final sut = AccountStore(_FullStore());

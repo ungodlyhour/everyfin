@@ -4,6 +4,16 @@ import 'dart:js_interop';
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
+/// There was no room in the browser, so what it keeps is older than what is known here.
+class BrowserIsFull implements Exception {
+  const BrowserIsFull(this.key);
+
+  final String key;
+
+  @override
+  String toString() => 'The browser has no room for $key';
+}
+
 /// What the browser keeps for the page. Where it keeps nothing, as in some private windows, all of it holds until the page is
 /// closed.
 class BrowserStore implements KeyValueStore {
@@ -65,6 +75,7 @@ class BrowserStore implements KeyValueStore {
     return (_ownOfTab.contains(key) ? _ofTab?.getItem(name) : null) ?? _kept?.getItem(name);
   }
 
+  /// Throws [BrowserIsFull] when the next start would find something older.
   @override
   Future<void> write(String key, String? value) async {
     final name = '$_prefix$key';
@@ -78,6 +89,9 @@ class BrowserStore implements KeyValueStore {
       // Full, or there is none.
       _logger.debug('The browser does not keep $key: $error');
       _memory[key] = value;
+      if (_kept?.getItem(name) case final String older when older != value) {
+        throw BrowserIsFull(key);
+      }
     }
   }
 

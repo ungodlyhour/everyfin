@@ -84,8 +84,9 @@ export async function openRig({ browser, account, files, folders, missing, start
       ]);
       return `#title/${Id}/${Items[0].Id}`;
     },
-    async signIn() {
-      await press(account.username);
+    /** All but one of the people have the same password. */
+    async signIn(name = account.username) {
+      await press(name);
       await isTyping('password');
       await type(account.password);
       await key('Enter');

@@ -973,6 +973,7 @@
   "pin_choose": "Choose a PIN for {name}",
   "pin_clear": "Remove PIN",
   "pin_for": "PIN for {name}",
+  "pin_not_kept": "This {device} couldn't keep that. It may be full.",
   "pin_repeat": "Enter it once more",
   "pin_set": "Set a PIN",
   "pin_wrong": "That's not the right PIN",

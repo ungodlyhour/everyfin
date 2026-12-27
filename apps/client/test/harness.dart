@@ -121,12 +121,19 @@ class MemoryStore implements KeyValueStore {
 
   /// What a slow disk is still busy with.
   Future<void> writing = Future.value();
+  bool isFull = false;
 
   @override
   String? read(String key) => values[key];
 
   @override
-  Future<void> write(String key, String? value) async => value == null ? values.remove(key) : values[key] = value;
+  Future<void> write(String key, String? value) async {
+    if (isFull) {
+      throw const FileSystemException('No space left on device');
+    }
+
+    value == null ? values.remove(key) : values[key] = value;
+  }
 
   @override
   Future<void> removeAll(String prefix) async => values.removeWhere((key, _) => key.startsWith(prefix));

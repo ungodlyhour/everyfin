@@ -71,6 +71,37 @@ for (const file of WEB_SERVERS.split(':')) {
       await see(`PIN for ${account.username}`);
     });
 
+    test('says so when the browser has no room for a PIN', async () => {
+      const { page, press, see, isTyping, type, signIn } = await open();
+      await signIn();
+      await press('Switch person');
+      await press('Add someone');
+      await signIn('junior');
+      await press('Switch person');
+      await press('Manage');
+      await press('More');
+      await page.run(`(() => {
+        for (let size = 1 << 22; size >= 1; size /= 2) {
+          for (;;) {
+            try {
+              localStorage.setItem('filling', (localStorage.getItem('filling') ?? '') + 'x'.repeat(size));
+            } catch {
+              break;
+            }
+          }
+        }
+      })()`);
+      await press('Set a PIN');
+      for (const title of ['Choose a PIN for junior', 'Enter it once more']) {
+        await see(title);
+        await isTyping('password');
+        await type('1234');
+      }
+      await see("This browser couldn't keep that. It may be full.");
+      await press('More');
+      await see('Set a PIN');
+    });
+
     test('lets go of everybody when the browser has forgotten them', async () => {
       const { page, see, signIn } = await open();
       await signIn();

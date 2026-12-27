@@ -940,7 +940,7 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **Tabs.** They share what the browser keeps, so all of them know the same people (`AccountStore.reread`), and each notes for itself who is in it. That note lives as long as the tab does. When it has gone for a moment only, as when a page is loaded anew, nobody is asked who they are (`away`). A page that goes away only notes when that was if somebody was there (`AccountStore.isStillThere`), or loading it anew would answer the question who is watching.
 
-**What the browser keeps** is there for everything at one address, also for Jellyfin's own page and for a second server in another folder. So its names begin with the folder of the page (`nameOfStore`).
+**What the browser keeps** is there for everything at one address, also for Jellyfin's own page and for a second server in another folder. So its names begin with the folder of the page (`nameOfStore`). When there is no room, `BrowserStore` goes on from memory. It only throws where something older stays behind, because the next start would believe that: a PIN would be gone without a word.
 
 **Keys.** Flutter listens to the whole window before anybody else, and takes a key from the browser as soon as the app has a use for it. So `start.js` listens before Flutter does, and keeps from it what belongs to the browser. The rest of the browser's keys pass, because the app has no use for them.
 

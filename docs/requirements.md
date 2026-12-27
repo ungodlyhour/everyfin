@@ -637,6 +637,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button. On phones and tablets, and in a small window, that page has another form (PHN-27). There someone also finds their own PIN in their profile, in the settings (PHN-35).
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
+- When the device has no room to keep a change to a PIN, the client says so, and everything stays as it was.
 - The number keys of a remote type the PIN, and digits wherever else there is a keyboard on screen.
 - Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.
 - What someone did just before a switch still happens, but nobody else is told whether it worked.
@@ -2462,7 +2463,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Loading it anew is no way past that question: where the app asks it, or would with the next press, it asks afterwards too.
 - Each tab keeps its own person. Whoever signs in or out in one is there or gone in the others at once. When somebody clears what the browser has kept, nobody is left in any of them.
 
-**Check:** sign in as two people, one with a PIN. Load the page anew: the same person is there. Close the tab, wait for more than a minute and open it again: it asks. Load it anew while it asks: it still does. Open two tabs with one person each, let a third one sign in, and look at the other tab. `tool/test_web.sh` loads it anew while it asks, and clears what the browser has kept.
+**Check:** sign in as two people, one with a PIN. Load the page anew: the same person is there. Close the tab, wait for more than a minute and open it again: it asks. Load it anew while it asks: it still does. Open two tabs with one person each, let a third one sign in, and look at the other tab. `tool/test_web.sh` loads it anew while it asks, clears what the browser has kept, and fills the browser before somebody chooses a PIN.
 
 ### WEB-4: the address, back and forward
 

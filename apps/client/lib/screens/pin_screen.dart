@@ -9,8 +9,10 @@ import '../components/option_menu.dart';
 import '../components/room.dart';
 import '../components/sheet.dart';
 import '../components/step_page.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
 
@@ -58,27 +60,35 @@ Future<void> choosePin(BuildContext context, Account account) async {
 
   final repeated = await enterPin(context, title: t('pin_repeat'), accepts: (typed) => typed == pin);
   if (repeated != null && context.mounted) {
-    await ServicesScope.of(context).accounts.update(account, (known) => known.copyWith(pin: () => pin));
+    await _guard(ServicesScope.of(context), account, (known) => known.copyWith(pin: () => pin));
+  }
+}
+
+/// Returns whether that is so from now on, and says when this device cannot keep it.
+Future<bool> _guard(Services services, Account account, Account Function(Account account) change) async {
+  try {
+    await services.accounts.guard(account, change);
+    return true;
+  } on Exception catch (error, stack) {
+    services.logger.error('Could not keep a PIN', error, stack);
+    services.toasts.show(Toast(t('pin_not_kept'), icon: AppIcons.error, subject: 'pin'));
+    return false;
   }
 }
 
 /// Has [account] do without a PIN, once it is clear that it is them. Returns whether they do now.
 Future<bool> clearPin(BuildContext context, Account account) async {
-  final accounts = ServicesScope.of(context).accounts;
-  if (!await checkPin(context, account)) {
-    return false;
-  }
-
-  await accounts.update(account, (known) => known.copyWith(pin: () => null, isPinAlwaysAsked: false));
-  return true;
+  final services = ServicesScope.of(context);
+  return await checkPin(context, account) &&
+      await _guard(services, account, (known) => known.copyWith(pin: () => null, isPinAlwaysAsked: false));
 }
 
 /// Whether [account] is asked for their PIN each time. Only they can end that, or whoever has their phone for a moment
 /// could.
 Future<void> askPinAlways(BuildContext context, Account account, {required bool isAlways}) async {
-  final accounts = ServicesScope.of(context).accounts;
+  final services = ServicesScope.of(context);
   if (isAlways || await checkPin(context, account)) {
-    await accounts.update(account, (known) => known.copyWith(isPinAlwaysAsked: isAlways));
+    await _guard(services, account, (known) => known.copyWith(isPinAlwaysAsked: isAlways));
   }
 }
 

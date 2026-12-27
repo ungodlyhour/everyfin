@@ -39,6 +39,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is not there when the phone has no room for it, and somebody hears of that', (tester) async {
+      final ctx = await openProfile(tester);
+      ctx.platform.store.isFull = true;
+
+      await ctx.tapRow('Set a PIN');
+      await ctx.tapDigits('1234');
+      await ctx.tapDigits('1234');
+
+      expect(ctx.person.pin, isNull);
+      expect(find.text("This phone couldn't keep that. It may be full."), findsOneWidget);
+      expect(ctx.rows, contains('Set a PIN'));
+      expect(ctx.logger.errors.single, startsWith('Could not keep a PIN'));
+      await ctx.finish();
+    });
+
     testWidgets('is asked for each time once they want that, and Back does not lead past it', (tester) async {
       final ctx = await openProfile(tester, pin: '1234');
       await putAway(ctx, const Duration(hours: 1));

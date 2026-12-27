@@ -386,6 +386,23 @@ class AccountStore {
   Future<void> update(Account account, Account Function(Account account) change) =>
       _setAll([for (final other in all.value) other.id == account.id ? change(other) : other]);
 
+  /// Changes what keeps others out of the profile of [account]. When that cannot be kept, this throws and all of it stays as
+  /// it was: a PIN that is gone with the next start would only look like one.
+  Future<void> guard(Account account, Account Function(Account account) change) async {
+    final before = find(account.id);
+    try {
+      await update(account, change);
+    } on Object {
+      if (before != null) {
+        await update(
+          account,
+          (known) => known.copyWith(pin: () => before.pin, isPinAlwaysAsked: before.isPinAlwaysAsked),
+        ).onError((_, _) {});
+      }
+      rethrow;
+    }
+  }
+
   /// Remembers that the server has ended a sign-in, unless there is a newer one.
   Future<void> expire(String token) =>
       _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);

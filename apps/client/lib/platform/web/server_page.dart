@@ -47,10 +47,13 @@ class ServerPage implements BrowserPage {
     }
 
     final found = await connector.find(address);
-    await store.write(
-      _serverKey,
-      found == null ? null : jsonEncode({'id': found.id, 'name': found.name, 'version': found.version}),
-    );
+    // If this cannot be kept, the next start asks again.
+    await store
+        .write(
+          _serverKey,
+          found == null ? null : jsonEncode({'id': found.id, 'name': found.name, 'version': found.version}),
+        )
+        .onError<BrowserIsFull>((_, _) {});
     return found;
   }
 
