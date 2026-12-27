@@ -1399,6 +1399,20 @@ The first of these pages takes up to 40 ms longer, for finding out about picture
 
 Not tried yet: Seerr behind https, below a path or behind a proxy with its own sign-in page, and Seerr 3.4 itself.
 
+#### Through the server
+
+The plugin asks Seerr for an app, with the key and the number of whoever asks. What an app can ask and what it hears is in [its README](../plugin/Everyfin/Requests/README.md). Why it is built like that, tried with Seerr 3.5.2 and Jellyseerr 2.7.3:
+
+- **The key without a number is an administrator.** So nothing is sent for a person without a whole number above 0, which `SeerrPerson` cannot be made without. The number comes from Seerr's answer for the ID in Jellyfin (`/user/jellyfin/<id>`, since Seerr 3.3), and counts only when that answer names the same ID.
+- **A number that was known only saves time.** Somebody may have been taken out of Seerr, or have another number after it was set up anew. So who somebody is is asked along with every question, and nothing is handed on when the number is another one by then. Before a change it is asked first.
+- **Seerr itself tells everybody everything**: who asked for a title, with their e-mail address, and the names of its people. So the plugin has a list of what may be asked, and of the fields that may stay (`Questions`). What a newer Seerr adds is left out until somebody adds it there.
+- **People are added as Seerr's own page does it** (`import-from-jellyfin`), and only where they could have signed in themselves. Eight questions at once by somebody new made one account, because all wait for the same answer.
+- **Seerr says 500 for a title that TMDB does not know.** So a 500 says nothing about the others, while no answer within 5 seconds of connecting, or 8 seconds for who somebody is, counts for everybody for 15 seconds.
+- **With "Enable CSRF Protection" the key alone changes nothing.** Seerr wants two halves of a proof that it hands out with every answer. The plugin keeps those of the last one.
+- **It never follows a redirect**, because the key would go there too, and shows Seerr the key only after the address has answered as one.
+
+On a PC with Jellyfin 12.4 and all three on the same machine, half of 40 answers came within these times, straight from Seerr and through the server: who somebody is 7 and 15 ms, a row 6 and 17, a film 12 and 23, a series 17 and 28. A picture of 29 KB that was not kept took 35 ms. With Seerr turned off the first answer came after 5 seconds, with one that hangs after 8, and the next ones after 11 ms. Jellyfin's own answers took 10 ms meanwhile.
+
 ### Faster channels with Dispatcharr
 
 Measured with recordings of real channels, replayed at the speed they came in through Dispatcharr 0.34.1 and Jellyfin 12.4. Times are from choosing the channel until the server has the first piece of video. The server examined at most 5 MB of each stream, see above.

@@ -1,0 +1,30 @@
+{
+ "by": {"id": 2, "permissions": 32},
+ "asked": "GET auth/me",
+ "status": 200,
+ "says": {
+  "permissions": 32,
+  "warnings": [],
+  "id": 2,
+  "email": "anna@example.org",
+  "plexUsername": null,
+  "jellyfinUsername": "anna",
+  "username": null,
+  "recoveryLinkExpirationDate": null,
+  "userType": 3,
+  "plexId": null,
+  "jellyfinUserId": "9d751fae47764dc9872223a17efa97ff",
+  "avatar": "/avatarproxy/9d751fae47764dc9872223a17efa97ff",
+  "avatarETag": null,
+  "avatarVersion": null,
+  "movieQuotaLimit": null,
+  "movieQuotaDays": null,
+  "tvQuotaLimit": null,
+  "tvQuotaDays": null,
+  "createdAt": "2026-12-27T13:39:26.000Z",
+  "updatedAt": "2026-12-27T13:39:26.000Z",
+  "requestCount": 1,
+  "displayName": "anna",
+  "settings": null
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "by": {"id": 2, "permissions": 32},
+ "asked": "GET tv/2207",
+ "status": 200,
+ "says": {
+  "createdBy": [{"id": 149979, "name": "Connie Booth", "profile_path": "/8YqBfz3rAJlffD5f0BAAN29Yknp.jpg"}],
+  "episodeRunTime": [30],
+  "firstAirDate": "1975-09-19",
+  "genres": [{"id": 35, "name": "Comedy"}],
+  "relatedVideos": [{"site": "YouTube", "key": "KluNYgZsDLo", "name": "Fawlty Towers: Reserving a table for dinner", "size": 1080, "type": "Clip"}, {"site": "YouTube", "key": "mu1CAEiGEQg", "name": "Fawlty Towers: Bloopers and outtakes", "size": 1080, "type": "Bloopers"}],
+  "id": 2207,
+  "inProduction": false,
+  "lastAirDate": "1979-10-25",
+  "name": "Fawlty Towers",
+  "networks": [{"id": 332, "name": "BBC Two"}],
+  "numberOfEpisodes": 12,
+  "numberOfSeasons": 2,
+  "originalName": "Fawlty Towers",
+  "tagline": "Don’t mention the war!",
+  "overview": "Owner Basil Fawlty, his wife Sybil, a chambermaid Polly, and",
+  "productionCompanies": [{"id": 3324, "name": "BBC"}],
+  "contentRatings": {"results": [{"iso_3166_1": "US", "rating": "TV-PG"}, {"iso_3166_1": "GB", "rating": "12"}]},
+  "seasons": [{"airDate": "1975-09-19", "episodeCount": 6, "id": 6770, "name": "Series 1", "overview": "", "seasonNumber": 1, "posterPath": "/cuJDQ53yDVJxMBwMdU067nbKV4A.jpg"}, {"airDate": "1979-02-19", "episodeCount": 6, "id": 6771, "name": "Series 2", "overview": "", "seasonNumber": 2, "posterPath": "/1RIQAbpF1eMYLjnwUDl3YjcE56R.jpg"}],
+  "status": "Ended",
+  "type": "Scripted",
+  "voteAverage": 8.297,
+  "voteCount": 887,
+  "backdropPath": "/3G1uNDOGJWLNTOzjkdVphVlRmli.jpg",
+  "posterPath": "/tvTYIjujN87dcKAmSLqcvAahykH.jpg",
+  "credits": {"cast": [{"character": "Basil Fawlty", "id": 8930, "name": "John Cleese", "order": 0, "profilePath": "/nQpBf77cStmR35V0XOinm2zZMWG.jpg"}, {"character": "Sybil Fawlty", "id": 55643, "name": "Prunella Scales", "order": 1, "profilePath": "/uNpr52AXTBnz3U1cZReK17hwe60.jpg"}, {"character": "Polly Sherman", "id": 149979, "name": "Connie Booth", "order": 2, "profilePath": "/8YqBfz3rAJlffD5f0BAAN29Yknp.jpg"}], "crew": [{"department": "Directing", "id": 67616, "job": "Director", "name": "John Howard Davies", "profilePath": "/xe4IWezr7ZTqk3FPZMIsu3xGE4k.jpg"}, {"department": "Production", "id": 1243648, "job": "Producer", "name": "Douglas Argent", "profilePath": "/mU8xTbTf9HJLOqKQR2PkNE1zMnC.jpg"}]},
+  "externalIds": {"tvdbId": 75932},
+  "mediaInfo": {
+   "downloadStatus": [{"externalId": 5, "mediaType": "tv", "size": 9000000000, "sizeLeft": 3600000000, "status": "downloading", "timeLeft": "00:12:00", "title": "Fawlty.Towers.S02.1080p", "episode": {"id": 502001, "seasonNumber": 2, "episodeNumber": 1, "title": "Episode 1"}, "downloadId": "sonarr-5-2"}, {"externalId": 5, "mediaType": "tv", "size": 9000000000, "sizeLeft": 3600000000, "status": "downloading", "timeLeft": "00:12:00", "title": "Fawlty.Towers.S02.1080p", "episode": {"id": 502002, "seasonNumber": 2, "episodeNumber": 2, "title": "Episode 2"}, "downloadId": "sonarr-5-2"}],
+   "downloadStatus4k": [],
+   "id": 15,
+   "mediaType": "tv",
+   "tmdbId": 2207,
+   "tvdbId": 75932,
+   "status": 4,
+   "status4k": 1,
+   "createdAt": "2026-12-22T22:00:15.000Z",
+   "updatedAt": "2026-12-22T22:00:26.000Z",
+   "jellyfinMediaId": "b1c04cdda0adcf4b00d8741d0d67f869",
+   "jellyfinMediaId4k": null,
+   "requests": [
+    {"id": 7, "status": 2, "createdAt": "2026-12-22T22:00:15.000Z", "updatedAt": "2026-12-22T22:00:15.000Z", "type": "tv", "is4k": false, "requestedBy": {"permissions": 33952, "id": 3, "username": null, "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30", "createdAt": "2026-12-22T21:59:53.000Z", "updatedAt": "2026-12-22T22:04:48.000Z", "displayName": "trusted"}, "seasons": [{"id": 2, "seasonNumber": 1, "status": 5, "createdAt": "2026-12-22T22:00:15.000Z", "updatedAt": "2026-12-22T22:00:26.000Z"}, {"id": 3, "seasonNumber": 2, "status": 2, "createdAt": "2026-12-22T22:00:15.000Z", "updatedAt": "2026-12-22T22:00:15.000Z"}], "seasonCount": 2}
+   ],
+   "seasons": [{"id": 8, "seasonNumber": 1, "status": 5, "status4k": 1, "createdAt": "2026-12-22T22:00:26.000Z", "updatedAt": "2026-12-22T22:00:26.000Z"}, {"id": 9, "seasonNumber": 2, "status": 1, "status4k": 1, "createdAt": "2026-12-22T22:00:26.000Z", "updatedAt": "2026-12-22T22:05:04.000Z"}]
+  },
+  "onUserWatchlist": false
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "by": {"id": 3, "permissions": 32},
+ "asked": "POST request",
+ "with": {"mediaType": "movie", "mediaId": 603, "is4k": false},
+ "status": 409,
+ "says": {"message": "Request for this media already exists."}
+}

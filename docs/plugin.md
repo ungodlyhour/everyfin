@@ -10,7 +10,7 @@ What it does for the people who use it, and how to install it, is in [plugin/REA
 {"plugin": "0.5.0", "features": {"echo": {"v": [1], "on": true, "word": "Hello"}}}
 ```
 
-- `features` has every feature that this plugin knows. Today there is none, and it is `{}` ([example](../plugin/examples/about/without-features.json)). `echo` is one of the tests ([example](../plugin/examples/about/with-a-feature.json)).
+- `features` has every feature that this plugin knows ([example](../plugin/examples/about/with-requests.json)). The first versions know none, and there it is `{}` ([example](../plugin/examples/about/without-features.json)). `echo` is one of the tests ([example](../plugin/examples/about/with-a-feature.json)).
 - `v` are the versions that it answers. An app that knows none of them does without the feature.
 - `on` says whether it is there for the person who asks. It is `false` for whom it is not meant, when an administrator has turned it off, and when it does not work with this Jellyfin.
 - Whatever else a feature says is described with that feature.
@@ -51,13 +51,11 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 <!-- downloads -->
 
-<!-- requests -->
+- [requests](../plugin/Everyfin/Requests/README.md): people request films and series from Seerr through the server, which an administrator connects once.
 
 <!-- limits -->
 
 <!-- picks -->
-
-None is there yet.
 
 ## Adding a feature
 
@@ -82,7 +80,7 @@ public sealed class SubtitlesFeature(Kept kept, ILibraryManager library) : Featu
     public override void Map(Addresses addresses) => addresses.Get("1/titles/{title}", GetState);
 ```
 
-The constructor gets what Jellyfin has, and the classes of the plugin. Each of those is made once and is the same one for all features, so what two of them need goes into `Frame/` and nowhere has to be registered.
+The constructor gets what Jellyfin has, and the classes of the plugin. Each of those is made once and is the same one for all features, so what two of them need goes into `Frame/` and nowhere has to be registered. The time comes as a `TimeProvider`, so that tests can let it pass (`WebServer.Clock`). They also have accounts with rights and limits (`AddAccount`) and an internet of their own (`Internet`).
 
 | In `Feature` | For |
 | --- | --- |

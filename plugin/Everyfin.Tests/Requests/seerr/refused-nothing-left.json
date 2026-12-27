@@ -1,0 +1,7 @@
+{
+ "by": {"id": 3, "permissions": 32},
+ "asked": "POST request",
+ "with": {"mediaType": "tv", "mediaId": 1396, "is4k": false, "seasons": [1, 2]},
+ "status": 202,
+ "says": {"message": "No seasons available to request"}
+}

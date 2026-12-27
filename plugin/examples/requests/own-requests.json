@@ -1,0 +1,12 @@
+{
+ "asked": "GET /api/v1/user/3/requests?take=20&skip=0",
+ "status": 200,
+ "says": {
+  "pageInfo": {"pages": 1, "pageSize": 20, "results": 3, "page": 1},
+  "results": [
+   {"id": 3, "status": 1, "createdAt": "2026-12-27T13:49:22.000Z", "updatedAt": "2026-12-27T13:49:22.000Z", "type": "tv", "is4k": false, "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 5, "mediaType": "tv", "tmdbId": 1396, "tvdbId": 81189, "status": 2, "status4k": 1, "lastSeasonChange": "2026-12-27T13:49:22.000Z", "jellyfinMediaId": null, "jellyfinMediaId4k": null}, "seasons": [{"seasonNumber": 1, "status": 1}, {"seasonNumber": 2, "status": 1}], "requestedBy": {"id": 3, "displayName": "ben"}},
+   {"id": 2, "status": 3, "createdAt": "2026-12-27T13:49:22.000Z", "updatedAt": "2026-12-27T13:49:22.000Z", "type": "movie", "is4k": false, "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 4, "mediaType": "movie", "tmdbId": 604, "tvdbId": null, "status": 1, "status4k": 1, "lastSeasonChange": "2026-12-27T13:49:22.000Z", "jellyfinMediaId": null, "jellyfinMediaId4k": null}, "seasons": [], "requestedBy": {"id": 3, "displayName": "ben"}},
+   {"id": 1, "status": 2, "createdAt": "2026-12-27T13:49:22.000Z", "updatedAt": "2026-12-27T13:49:22.000Z", "type": "movie", "is4k": false, "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 3, "mediaType": "movie", "tmdbId": 603, "tvdbId": null, "status": 3, "status4k": 1, "lastSeasonChange": "2026-12-27T13:49:22.000Z", "jellyfinMediaId": null, "jellyfinMediaId4k": null}, "seasons": [], "requestedBy": {"id": 3, "displayName": "ben"}}
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "by": {"id": 4, "permissions": 32},
+ "asked": "GET user/4/settings/main",
+ "status": 200,
+ "says": {
+  "username": "",
+  "email": "nora@example.org",
+  "locale": "de",
+  "discoverRegion": "",
+  "streamingRegion": "",
+  "originalLanguage": "",
+  "movieQuotaLimit": 1,
+  "movieQuotaDays": 7,
+  "tvQuotaLimit": null,
+  "tvQuotaDays": null,
+  "watchlistSyncMovies": null,
+  "watchlistSyncTv": null
+ }
+}

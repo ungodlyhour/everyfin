@@ -1,0 +1,1 @@
+{"asked": "GET /api/v1/auth/me", "status": 200, "says": {"permissions": 32, "id": 2, "jellyfinUserId": "9d751fae47764dc9872223a17efa97ff", "displayName": "anna"}}

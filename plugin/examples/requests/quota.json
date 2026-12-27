@@ -1,0 +1,1 @@
+{"asked": "GET /api/v1/user/4/quota", "status": 200, "says": {"movie": {"days": 7, "limit": 1, "used": 1, "remaining": 0, "restricted": true}, "tv": {"used": 0, "restricted": false}}}

@@ -1,0 +1,15 @@
+{
+ "by": {"id": 2, "permissions": 32},
+ "asked": "GET search?query=matrix&page=1&language=en",
+ "status": 200,
+ "says": {
+  "page": 1,
+  "totalPages": 7,
+  "totalResults": 125,
+  "results": [
+   {"id": 603, "mediaType": "movie", "adult": false, "genreIds": [28, 878], "originalLanguage": "en", "originalTitle": "The Matrix", "overview": "The Matrix tells the story of a computer hacker who joins a ", "popularity": 51.5621, "releaseDate": "1999-03-31", "title": "The Matrix", "video": false, "voteAverage": 8.269, "voteCount": 29636, "backdropPath": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg", "posterPath": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg", "mediaInfo": {"downloadStatus": [], "downloadStatus4k": [], "id": 3, "mediaType": "movie", "tmdbId": 603, "tvdbId": null, "imdbId": null, "status": 3, "status4k": 1, "createdAt": "2026-12-27T13:49:22.000Z", "updatedAt": "2026-12-27T13:49:22.000Z", "lastSeasonChange": "2026-12-27T13:49:22.000Z", "mediaAddedAt": "2026-12-27T13:49:22.000Z", "serviceId": null, "serviceId4k": null, "externalServiceId": null, "externalServiceId4k": null, "externalServiceSlug": null, "externalServiceSlug4k": null, "ratingKey": null, "ratingKey4k": null, "jellyfinMediaId": null, "jellyfinMediaId4k": null, "watchlists": []}},
+   {"id": 604, "mediaType": "movie", "adult": false, "genreIds": [28, 53, 878], "originalLanguage": "en", "originalTitle": "The Matrix Reloaded", "overview": "The Resistance builds in numbers as humans are freed from th", "popularity": 17.6386, "releaseDate": "2003-05-15", "title": "The Matrix Reloaded", "video": false, "voteAverage": 7.09, "voteCount": 12723, "backdropPath": "/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg", "posterPath": "/8xEVAe84zlL9rkfYT6dZXero4KK.jpg", "mediaInfo": {"downloadStatus": [], "downloadStatus4k": [], "id": 4, "mediaType": "movie", "tmdbId": 604, "tvdbId": null, "imdbId": null, "status": 1, "status4k": 1, "createdAt": "2026-12-27T13:49:22.000Z", "updatedAt": "2026-12-27T13:49:22.000Z", "lastSeasonChange": "2026-12-27T13:49:22.000Z", "mediaAddedAt": "2026-12-27T13:49:22.000Z", "serviceId": null, "serviceId4k": null, "externalServiceId": null, "externalServiceId4k": null, "externalServiceSlug": null, "externalServiceSlug4k": null, "ratingKey": null, "ratingKey4k": null, "jellyfinMediaId": null, "jellyfinMediaId4k": null, "watchlists": []}},
+   {"id": 711, "firstAirDate": "2003-09-18", "genreIds": [18, 10759], "mediaType": "tv", "name": "Threat Matrix", "originCountry": ["US"], "originalLanguage": "en", "originalName": "Threat Matrix", "overview": "Against the rising threat, the Homeland Security Agency has ", "popularity": 7.9001, "voteAverage": 6.2, "voteCount": 6, "backdropPath": "/Ams57f2bNSwWsoQWCfD5u3xQjgS.jpg", "posterPath": "/xOeA42Rc9EiIe0dGnwywLqYKetG.jpg"}
+  ]
+ }
+}

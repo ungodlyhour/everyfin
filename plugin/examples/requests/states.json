@@ -1,0 +1,8 @@
+{
+ "on": {"GET ": 200},
+ "off": {"GET ": 200, "GET /api/v1/movie/603": 404, "POST /api/v1/request": 404, "GET /picture/w342/a.jpg": 404},
+ "not_for_you": {"GET ": 200, "GET /api/v1/movie/603": 403, "POST /api/v1/request": 403, "GET /picture/w342/a.jpg": 403},
+ "unknown_there": {"GET ": 200, "GET /api/v1/movie/603": 403, "POST /api/v1/request": 403},
+ "unreachable": {"GET ": 200, "GET /api/v1/movie/603": 424, "POST /api/v1/request": 424, "GET /picture/w342/a.jpg": 424},
+ "failed": {"GET /api/v1/movie/603": 424, "POST /api/v1/request": 424}
+}

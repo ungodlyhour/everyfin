@@ -1,0 +1,1 @@
+{"by": {"id": 2, "permissions": 32}, "asked": "GET user/2/quota", "status": 200, "says": {"movie": {"used": 0, "restricted": false}, "tv": {"used": 0, "restricted": false}}}

@@ -33,12 +33,12 @@ public sealed class PluginTests
     }
 
     [Fact]
-    public void Without_a_feature_the_page_has_no_part_of_one()
+    public void Its_page_is_whole()
     {
         using var content = new StreamReader(typeof(Plugin).Assembly.GetManifestResourceStream("page.html")!);
         var text = content.ReadToEnd();
 
-        Assert.DoesNotContain("data-feature=", text, StringComparison.Ordinal);
+        Assert.Contains("<div data-feature=\"requests\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("{parts}", text, StringComparison.Ordinal);
         // Jellyfin would put a translation there.
         Assert.DoesNotContain("${", text, StringComparison.Ordinal);

@@ -1,0 +1,23 @@
+{
+ "by": {"id": 2, "permissions": 32},
+ "asked": "POST request",
+ "with": {"mediaType": "movie", "mediaId": 27205, "is4k": false},
+ "status": 201,
+ "says": {
+  "type": "movie",
+  "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 7, "mediaType": "movie", "tmdbId": 27205, "tvdbId": null, "imdbId": null, "status": 2, "status4k": 1, "createdAt": "2026-12-27T13:50:08.000Z", "updatedAt": "2026-12-27T14:00:12.000Z", "lastSeasonChange": "2026-12-27T13:50:08.000Z", "mediaAddedAt": "2026-12-27T13:50:08.000Z", "serviceId": null, "serviceId4k": null, "externalServiceId": null, "externalServiceId4k": null, "externalServiceSlug": null, "externalServiceSlug4k": null, "ratingKey": null, "ratingKey4k": null, "jellyfinMediaId": null, "jellyfinMediaId4k": null, "requests": [], "seasons": []},
+  "requestedBy": {"permissions": 32, "warnings": [], "id": 2, "email": "anna@example.org", "plexUsername": null, "jellyfinUsername": "anna", "username": null, "recoveryLinkExpirationDate": null, "userType": 3, "plexId": null, "jellyfinUserId": "9d751fae47764dc9872223a17efa97ff", "avatar": "/avatarproxy/9d751fae47764dc9872223a17efa97ff", "avatarETag": null, "avatarVersion": null, "movieQuotaLimit": null, "movieQuotaDays": null, "tvQuotaLimit": null, "tvQuotaDays": null, "createdAt": "2026-12-27T13:39:26.000Z", "updatedAt": "2026-12-27T13:39:26.000Z", "requestCount": 1, "displayName": "anna"},
+  "status": 1,
+  "is4k": false,
+  "serverId": null,
+  "profileId": null,
+  "rootFolder": null,
+  "tags": null,
+  "isAutoRequest": false,
+  "ignoreQuota": false,
+  "languageProfileId": null,
+  "id": 9,
+  "createdAt": "2026-12-27T14:00:12.000Z",
+  "updatedAt": "2026-12-27T14:00:12.000Z"
+ }
+}

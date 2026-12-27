@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="web/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Requests/seerr/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../examples/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="Features/tests.targets" />

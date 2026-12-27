@@ -1,0 +1,44 @@
+{
+ "by": {"id": 2, "permissions": 32},
+ "asked": "GET movie/157336",
+ "status": 200,
+ "says": {
+  "id": 157336,
+  "genres": [{"id": 12, "name": "Adventure"}, {"id": 18, "name": "Drama"}, {"id": 878, "name": "Science Fiction"}],
+  "relatedVideos": [{"site": "YouTube", "key": "0srwuYOgXsk", "name": "DON’T LET ME LEAVE MURPH", "size": 1080, "type": "Clip"}, {"site": "YouTube", "key": "DVmckc2kIrs", "name": "A young Timothée Chalamet stars alongside Matthew McConaughe", "size": 1080, "type": "Clip"}],
+  "originalTitle": "Interstellar",
+  "productionCompanies": [{"id": 923, "name": "Legendary Pictures"}],
+  "releaseDate": "2014-11-04",
+  "releases": {"results": [{"iso_3166_1": "GB", "release_dates": [{"certification": "12A", "release_date": "2014-11-07T00:00:00.000Z", "type": 3}, {"certification": "", "release_date": "2014-10-29T00:00:00.000Z", "type": 1}, {"certification": "12", "release_date": "2015-03-31T00:00:00.000Z", "type": 5}, {"certification": "12A", "release_date": "2024-09-20T00:00:00.000Z", "type": 3}, {"certification": "12", "release_date": "2024-12-09T00:00:00.000Z", "type": 5}, {"certification": "12A", "release_date": "2015-03-31T00:00:00.000Z", "type": 4}]}, {"iso_3166_1": "US", "release_dates": [{"certification": "PG-13", "release_date": "2014-11-04T00:00:00.000Z", "type": 2}, {"certification": "", "release_date": "2014-10-26T00:00:00.000Z", "type": 1}, {"certification": "PG-13", "release_date": "2014-11-07T00:00:00.000Z", "type": 3}, {"certification": "PG-13", "release_date": "2015-03-31T00:00:00.000Z", "type": 5}, {"certification": "PG-13", "release_date": "2024-12-06T00:00:00.000Z", "type": 2}, {"certification": "PG-13", "release_date": "2026-08-03T00:00:00.000Z", "type": 4}, {"certification": "PG-13", "release_date": "2015-03-31T00:00:00.000Z", "type": 4}, {"certification": "PG-13", "release_date": "2017-12-29T00:00:00.000Z", "type": 5}, {"certification": "", "release_date": "2014-10-22T00:00:00.000Z", "type": 1}, {"certification": "", "release_date": "2014-10-19T00:00:00.000Z", "type": 1}, {"certification": "PG-13", "release_date": "2014-11-05T00:00:00.000Z", "type": 2}]}]},
+  "status": "Released",
+  "title": "Interstellar",
+  "voteAverage": 8.495,
+  "voteCount": 42364,
+  "backdropPath": "/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
+  "overview": "The adventures of a group of explorers who make use of a new",
+  "posterPath": "/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+  "runtime": 169,
+  "tagline": "Mankind was born on Earth. It was never meant to die here.",
+  "credits": {"cast": [{"castId": 9, "character": "Cooper", "id": 10297, "name": "Matthew McConaughey", "order": 0, "profilePath": "/lCySuYjhXix3FzQdS4oceDDrXKI.jpg"}, {"castId": 169, "character": "Brand", "id": 1813, "name": "Anne Hathaway", "order": 1, "profilePath": "/s6tflSD20MGz04ZR2R1lZvhmC4Y.jpg"}, {"castId": 18, "character": "Professor Brand", "id": 3895, "name": "Michael Caine", "order": 2, "profilePath": "/hFyjoAH6Lxcc0nZo3w1fZe1uf1X.jpg"}], "crew": [{"department": "Directing", "id": 525, "job": "Director", "name": "Christopher Nolan", "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"}, {"department": "Production", "id": 525, "job": "Producer", "name": "Christopher Nolan", "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"}]},
+  "externalIds": {},
+  "mediaInfo": {
+   "downloadStatus": [{"externalId": 3, "mediaType": "movie", "size": 4000000000, "sizeLeft": 2400000000, "status": "downloading", "timeLeft": "00:12:00", "title": "Interstellar.2014.1080p", "downloadId": "radarr-3-0"}],
+   "downloadStatus4k": [],
+   "id": 13,
+   "mediaType": "movie",
+   "tmdbId": 157336,
+   "tvdbId": null,
+   "status": 3,
+   "status4k": 1,
+   "createdAt": "2026-12-22T22:00:14.000Z",
+   "updatedAt": "2026-12-22T22:00:16.000Z",
+   "jellyfinMediaId": null,
+   "jellyfinMediaId4k": null,
+   "requests": [
+    {"id": 5, "status": 2, "createdAt": "2026-12-22T22:00:14.000Z", "updatedAt": "2026-12-22T22:00:14.000Z", "type": "movie", "is4k": false, "requestedBy": {"permissions": 33952, "id": 3, "username": null, "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30", "createdAt": "2026-12-22T21:59:53.000Z", "updatedAt": "2026-12-22T22:04:48.000Z", "displayName": "trusted"}, "seasons": [], "seasonCount": 0}
+   ],
+   "seasons": []
+  },
+  "onUserWatchlist": false
+ }
+}

@@ -21,6 +21,10 @@ SERVERS = ["10.11.0", "10.11", "12.4"]
 FEATURES = ROOT / "plugin/Everyfin.Tests/Features"
 BROWSERS = ["chromium", "google-chrome", "chromium-browser"]
 CHECKS = ROOT / "tool/plugin_tests"
+OWN = ROOT / "plugin/Everyfin"
+# What the plugin brings by itself, and which of that has a part on the page.
+OWN_FEATURES = sorted(name for file in OWN.glob("*/*Feature.cs") for name in re.findall(r'\[Feature\("([^"]+)"', file.read_text()))
+OWN_PARTS = [re.search(r'data-feature="([^"]+)"', file.read_text())[1] for file in sorted(OWN.glob("*/page.html"))]
 DOES_NOT_FIT = "Does not work with this version of Jellyfin. The log says why."
 WEB = ROOT / "plugin/Everyfin.Tests/web"
 MAIN = "main.3f2a9c41d07be5a8.js"
@@ -175,10 +179,12 @@ def check_page(jellyfin, web, version):
 
 
 def check_frame(jellyfin, version):
-    """What an app and the page hear when the plugin has no feature."""
+    """What an app and the page hear when nobody has set anything."""
     expect("a stranger", jellyfin.ask("everyfin/api/about")[0], 401)
-    expect("what an app hears", jellyfin.call("GET", "/everyfin/api/about"), {"plugin": version, "features": {}})
-    expect("what the page hears", jellyfin.call("GET", "/everyfin/api/settings"), {"features": {}})
+    about = jellyfin.call("GET", "/everyfin/api/about")
+    expect("what an app hears", (about["plugin"], sorted(about["features"])), (version, OWN_FEATURES))
+    settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, dict.fromkeys(OWN_FEATURES))
     key = jellyfin.make_key()
     expect("an API key, which is nobody", [jellyfin.ask(f"everyfin/api/{path}", Authorization=f'MediaBrowser Token="{key}"')[0] for path in ("about", "settings")], [403, 200])
 
@@ -206,9 +212,9 @@ def check_features(jellyfin):
     about = jellyfin.call("GET", "/everyfin/api/about")["features"]
     expect("one that cannot describe itself", about["clumsy"], {"on": False, "v": [1, 2]})
     page = jellyfin.ask("web/ConfigurationPage?name=Everyfin")[2].decode()
-    expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo"])
+    expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo", *OWN_PARTS])
     settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
-    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | {"echo": None})
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | dict.fromkeys(["echo", *OWN_FEATURES]))
     for headers in ({}, {"X-Clumsy-Later": "yes"}):
         expect("Jellyfin's own page", jellyfin.ask("web/index.html", **headers)[0], 200)
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)

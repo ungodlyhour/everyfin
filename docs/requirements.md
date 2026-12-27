@@ -914,7 +914,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-1: nothing without it
 
 - Without Seerr there is one row in the settings, and nothing else: no page, no row, no button, and no question to any address before someone opens that row.
-- It needs no plugin on the Jellyfin server and never a key of the administrator.
+- It needs no plugin on the Jellyfin server and never a key of the administrator. With the plugin, one administrator can connect it for everybody (SRV-5).
 - Someone can leave it for themselves or for everyone on the device. What was requested stays requested. Who left it for themselves only comes back by connecting themselves, also after somebody else has left for everyone and connected again.
 
 **Check:** sign in on a server without Seerr and watch what the device asks for: nothing goes to port 5055. Connect, then disconnect for everyone, and start again.
@@ -2585,6 +2585,19 @@ What someone has taken along to where the server cannot be reached.
 - Settings, Server says to an administrator that Everyfin is on this server, in which version, and which of its features are on or off. A press opens the page in Jellyfin's dashboard where that is changed. Where nobody would use a browser, such as on a TV, it says where that page is. Everybody else sees nothing of it, and nobody does on a server without the plugin. The search in the settings finds it.
 
 **Check:** open the client on a server without the plugin and on one with it: the home screen is there equally fast, and what it asks until then is the same. Open Settings, Server as an administrator and as somebody else. Leave that page open, install the plugin and restart the server: its lines come a few seconds after the server is back. Take it off and restart the server: they go.
+
+### SRV-5: requests through the server
+
+- An administrator connects Seerr once, with its address and its key, on the page in the dashboard. An address or key that does not work is not saved, and the page says in one sentence what is wrong. The key is never shown again, stays on the server, and goes to nobody but the Seerr at the address it was entered for.
+- Everybody asks as themselves. Their rights, limits and requests are those they have in Seerr, however they were changed there a moment ago. Nobody can ask as somebody else, and when it is not certain who somebody is in Seerr, nothing is asked at all.
+- Whoever is new to Seerr is added to it, once, if Seerr lets new people in by themselves.
+- Somebody with an age limit in Jellyfin does not get it, and neither does whoever an administrator leaves out. Tags are no limit. Seerr knows nothing of them: it says of a title that is kept from somebody that it is there, and they do not hear who asked for it (REQ-14).
+- Seerr is asked for nothing but what a client needs. Its answers come without the names, addresses and other things of people and of other programs that Seerr hands out to everybody. Who asked for a title, and that somebody else was refused it, is only there for people who may see that in Seerr.
+- While Seerr is away, whoever asks hears that at once and not after a wait each time, and it works again within 15 seconds of its return. Nothing else in Jellyfin becomes slower.
+- Pictures of titles come through the server, so the service on the internet that has them does not learn who looks at them.
+- Without Seerr on that page the plugin asks nobody for anything.
+
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which sets up a new Seerr beside each Jellyfin and asks as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turns Seerr off in between. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
 
 ## New versions
 

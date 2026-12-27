@@ -1,6 +1,6 @@
 // Opens the plugin's page in Jellyfin's dashboard and uses it, as an administrator would. For tool/test_plugin_in_jellyfin.py:
 //   node plugin_page.mjs <browser> <server> <token> <user> <version> [--features]
-// With --features the plugin has those of the tests. Then everything is deleted at the end. PICTURES=<folder> keeps how it looked.
+// With --features the plugin has those of the tests as well. Then everything is deleted at the end. PICTURES=<folder> keeps how it looked.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { openBrowser, sleep } from './cast_page/browser.mjs';
@@ -28,15 +28,30 @@ try {
   await until(`${$('.everyfin-open')}?.href === ${JSON.stringify(`${server}/everyfin/`)}`, 'the page');
   assert.match(await text('.content-primary'), new RegExp(`Version ${version.replaceAll('.', '\\.')}\\s`));
   if (features) await use();
-  else {
-    await sleep(500);
-    assert.deepEqual([await isSeen('.everyfin-save'), await isSeen('.everyfin-delete'), await text('.everyfin-problems'), await text('.everyfin-failed')], [false, true, '', '']);
-    await shoot('without-features');
-  }
+  else await useRequests();
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
 } finally {
   await page.close();
+}
+
+async function useRequests() {
+  const requests = '[data-feature=requests]';
+  const person = `[...${$(`${requests} .everyfin-without`)}.querySelectorAll('label')].find((label) => label.textContent.trim() === 'tester')?.querySelector('input')`;
+  const save = async (address, key) => {
+    await page.run(`${$('[name=address]')}.value = ${JSON.stringify(address)}; ${$('[name=key]')}.value = ${JSON.stringify(key)}; ${$('.everyfin-save')}.click()`);
+  };
+  await until(person, 'the names of everybody');
+  assert.deepEqual([await isSeen('.everyfin-save'), await isSeen('.everyfin-delete'), await text('.everyfin-problems'), await text('.everyfin-failed')], [true, true, '', '']);
+  await save('file:///etc/passwd', 'a-key');
+  await until(`${$(`${requests} .everyfin-state`)}.textContent.startsWith('This is no address.')`, 'what is wrong with the address');
+  await save('http://127.0.0.1:8096', 'a-key');
+  await until(`${$(`${requests} .everyfin-state`)}.textContent === 'There is no Seerr at http://127.0.0.1:8096.'`, 'what is wrong with whoever answers there');
+  await shoot('requests');
+  await page.run(`${person}.click()`);
+  await save('', '');
+  await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+  assert.deepEqual([await page.run(`${person}.checked`), await text(`${requests} .everyfin-state`)], [true, '']);
 }
 
 async function use() {

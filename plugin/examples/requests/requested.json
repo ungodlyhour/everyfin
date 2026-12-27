@@ -1,0 +1,15 @@
+{
+ "asked": "POST /api/v1/request",
+ "with": {"mediaType": "movie", "mediaId": 27205, "is4k": false},
+ "status": 201,
+ "says": {
+  "type": "movie",
+  "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 7, "mediaType": "movie", "tmdbId": 27205, "tvdbId": null, "status": 2, "status4k": 1, "lastSeasonChange": "2026-12-27T13:50:08.000Z", "jellyfinMediaId": null, "jellyfinMediaId4k": null, "requests": [], "seasons": []},
+  "requestedBy": {"id": 2, "displayName": "anna"},
+  "status": 1,
+  "is4k": false,
+  "id": 9,
+  "createdAt": "2026-12-27T14:00:12.000Z",
+  "updatedAt": "2026-12-27T14:00:12.000Z"
+ }
+}

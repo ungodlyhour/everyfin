@@ -1,0 +1,16 @@
+{
+ "asked": "GET /api/v1/settings/public",
+ "status": 200,
+ "says": {
+  "initialized": true,
+  "applicationTitle": "Seerr",
+  "hideAvailable": false,
+  "hideRequested": false,
+  "movie4kEnabled": false,
+  "series4kEnabled": false,
+  "mediaServerType": 2,
+  "partialRequestsEnabled": true,
+  "enableSpecialEpisodes": false,
+  "locale": "en"
+ }
+}

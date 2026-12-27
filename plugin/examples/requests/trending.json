@@ -1,0 +1,14 @@
+{
+ "asked": "GET /api/v1/discover/trending?page=1&language=en",
+ "status": 200,
+ "says": {
+  "page": 1,
+  "totalPages": 500,
+  "totalResults": 10000,
+  "results": [
+   {"id": 224377, "firstAirDate": "2026-12-25", "genreIds": [10765, 10759], "mediaType": "tv", "name": "Harry Potter", "originCountry": ["US"], "originalLanguage": "en", "originalName": "Harry Potter", "overview": "There is nothing special about Harry Potter - at least that'", "popularity": 598.3824, "voteAverage": 7.759, "voteCount": 270, "backdropPath": "/wqN3ZqCQfVYuLFowJ0vBFijcpQH.jpg", "posterPath": "/zqhAvZvEQ51ocWegraztkwAEucN.jpg"},
+   {"id": 1003596, "mediaType": "movie", "adult": false, "genreIds": [878, 28, 12], "originalLanguage": "en", "originalTitle": "Avengers: Doomsday", "overview": "Beloved heroes from three distinct universes are set on a de", "popularity": 1070.6685, "releaseDate": "2026-12-16", "title": "Avengers: Doomsday", "video": false, "voteAverage": 6.564, "voteCount": 1462, "backdropPath": "/s4v0UX1anfXm0UvloLsTTJ4v222.jpg", "posterPath": "/3DSrNTHvf7Kiaz6yCqx1665pm9T.jpg"},
+   {"id": 1562642, "mediaType": "movie", "adult": false, "genreIds": [28, 53], "originalLanguage": "en", "originalTitle": "Ghost Soldier", "overview": "Henry “Fitz” Fitzgerald has spent years living quietly off t", "popularity": 155.0783, "releaseDate": "2026-11-04", "title": "Ghost Soldier", "video": false, "voteAverage": 7.827, "voteCount": 124, "backdropPath": "/i1RygkRl9rOc820zlgrb7lrprcH.jpg", "posterPath": "/8Y4oJ5iUs3hgPcDB3SIEmsNYjZk.jpg"}
+  ]
+ }
+}

@@ -1,0 +1,45 @@
+<div data-feature="requests" style="order: 3">
+  <h2>Requests with Seerr</h2>
+  <p>People request films and series that this server does not have. You connect Seerr here once, for everybody and on every device. Everyfin uses this from its next version on. Until then everybody connects it in the app.</p>
+  <div class="inputContainer">
+    <input is="emby-input" type="text" name="address" label="Address" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="fieldDescription">Where this server finds Seerr, such as http://192.168.1.10:5055. Leave it empty to turn requests off.</div>
+  </div>
+  <div class="inputContainer">
+    <input is="emby-input" type="password" name="key" label="Key" autocomplete="new-password">
+    <div class="fieldDescription">Seerr shows it under Settings, General, as API Key. It stays on this server.</div>
+  </div>
+  <h3 class="checkboxListLabel">Not for</h3>
+  <div class="checkboxList everyfin-without"></div>
+  <div class="fieldDescription">Whoever has an age limit never gets requests.</div>
+  <script>
+    {
+      const part = everyfinPage.querySelector('[data-feature=requests]');
+      const [address, key, list] = ['[name=address]', '[name=key]', '.everyfin-without'].map((what) => part.querySelector(what));
+
+      part.show = (settings) => {
+        address.value = settings.address ?? '';
+        key.value = '';
+        key.placeholder = settings.hasKey ? 'Saved. Enter another one to change it.' : '';
+        list.textContent = '';
+        for (const { id, name, hasAgeLimit } of settings.people) {
+          list.insertAdjacentHTML('beforeend', '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox"><span></span></label>');
+          const [box, label] = ['input', 'span'].map((what) => list.lastElementChild.querySelector(what));
+          const isTicked = settings.without.includes(id);
+          box.value = id;
+          box.checked = hasAgeLimit || isTicked;
+          // The limit may go one day. What was ticked before it still counts then.
+          box.disabled = hasAgeLimit;
+          box.dataset.isTicked = isTicked;
+          label.textContent = hasAgeLimit ? name + ' (age limit)' : name;
+        }
+      };
+
+      part.read = () => ({
+        address: address.value,
+        key: key.value,
+        without: [...list.querySelectorAll('input')].filter((box) => box.disabled ? box.dataset.isTicked === 'true' : box.checked).map((box) => box.value),
+      });
+    }
+  </script>
+</div>

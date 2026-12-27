@@ -1,0 +1,6 @@
+{
+ "by": {"id": 1, "permissions": 2},
+ "asked": "GET request/count",
+ "status": 200,
+ "says": {"total": 5, "movie": 3, "tv": 2, "pending": 3, "approved": 1, "declined": 1, "processing": 1, "available": 0, "completed": 0}
+}

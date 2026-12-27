@@ -1,0 +1,1 @@
+{"asked": "POST /api/v1/request", "with": {"mediaType": "tv", "mediaId": 1396, "is4k": false, "seasons": [1, 2]}, "status": 202, "says": {"message": "No seasons available to request"}}
