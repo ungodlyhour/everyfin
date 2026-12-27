@@ -47,8 +47,8 @@ Map<String, Object?> newPlayingFilm(int number) => {
   ...newFilm(number),
   'MediaSources': const <Object>[],
   'MediaStreams': [
-    {'Type': 'Audio', 'Index': 1, 'DisplayTitle': 'English'},
-    {'Type': 'Audio', 'Index': 2, 'DisplayTitle': 'French'},
-    {'Type': 'Subtitle', 'Index': 3, 'DisplayTitle': 'Dutch'},
+    {'Type': 'Audio', 'Index': 1, 'Language': 'eng', 'DisplayTitle': 'English'},
+    {'Type': 'Audio', 'Index': 2, 'Language': 'fre', 'DisplayTitle': 'French'},
+    {'Type': 'Subtitle', 'Index': 3, 'Language': 'dut', 'DisplayTitle': 'Dutch'},
   ],
 };

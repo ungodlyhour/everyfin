@@ -10,6 +10,7 @@ import '../components/toasts.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
+import '../track_words.dart';
 import 'attempt.dart';
 import 'settings/language_choice.dart';
 
@@ -79,16 +80,13 @@ String _describeResult(RemoteSubtitleInfo result) => [
 /// Lets someone delete one of the files with subtitles beside the video.
 Future<void> deleteSubtitles(BuildContext context, MediaSourceInfo version) async {
   final editor = SessionScope.of(context).editor;
+  final names = nameTracks(version.subtitleStreams);
   final choice = await showOptions(
     context,
     title: t('delete_subtitles'),
     options: [
       for (final file in version.subtitleFiles)
-        Option(
-          value: file,
-          label: file.displayTitle ?? file.language ?? '${file.index}',
-          detail: file.path?.split(RegExp(r'[/\\]')).last,
-        ),
+        Option(value: file, label: describeTrack(names[file.index]!), detail: file.path?.split(RegExp(r'[/\\]')).last),
     ],
   );
   if (choice == null || !context.mounted) {

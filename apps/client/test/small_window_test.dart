@@ -47,7 +47,14 @@ void main() {
       final source = (film['MediaSources']! as List).cast<Map<String, Object?>>().single;
       final streams = [
         ...source['MediaStreams']! as List,
-        {'Type': 'Subtitle', 'Index': 3, 'Codec': 'srt', 'DisplayTitle': 'English', 'IsTextSubtitleStream': true},
+        {
+          'Type': 'Subtitle',
+          'Index': 3,
+          'Codec': 'srt',
+          'Language': 'eng',
+          'DisplayTitle': 'English',
+          'IsTextSubtitleStream': true,
+        },
       ];
       final episode = {
         ...film,

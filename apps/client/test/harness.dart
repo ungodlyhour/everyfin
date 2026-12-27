@@ -1738,8 +1738,8 @@ Map<String, Object?> newFilm(int number, {Map<String, Object?> extra = const {}}
       'DefaultAudioStreamIndex': 1,
       'MediaStreams': [
         {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080},
-        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
-        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French'},
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng', 'DisplayTitle': 'English'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Language': 'fre', 'DisplayTitle': 'French'},
       ],
     },
   ],

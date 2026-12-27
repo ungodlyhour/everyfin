@@ -214,7 +214,13 @@ List<ShortFact> formatFacts(BaseItemDto item) {
 }
 
 const _codecNames = {
+  'dvb_subtitle': 'DVB',
+  'dvbsub': 'DVB',
+  'dvd_subtitle': 'VobSub',
+  'dvdsub': 'VobSub',
   'h264': 'H.264',
+  'hdmv_pgs_subtitle': 'PGS',
+  'mov_text': 'Timed text',
   'mpeg1video': 'MPEG-1',
   'mpeg2video': 'MPEG-2',
   'mpeg4': 'MPEG-4',
@@ -222,9 +228,13 @@ const _codecNames = {
   'opus': 'Opus',
   'pcm_s16le': 'PCM 16 bit',
   'pcm_s24le': 'PCM 24 bit',
+  'pgssub': 'PGS',
+  'subrip': 'SRT',
   'truehd': 'TrueHD',
   'vc1': 'VC-1',
   'vorbis': 'Vorbis',
+  'vtt': 'WebVTT',
+  'webvtt': 'WebVTT',
   'wmav2': 'WMA',
   'wmv2': 'WMV 8',
   'wmv3': 'WMV 9',

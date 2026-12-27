@@ -498,6 +498,7 @@ void main() {
         'Type': 'Subtitle',
         'Index': 3,
         'Codec': 'subrip',
+        'Language': 'dan',
         'DisplayTitle': 'Danish',
         'IsTextSubtitleStream': true,
         'SupportsExternalStream': true,

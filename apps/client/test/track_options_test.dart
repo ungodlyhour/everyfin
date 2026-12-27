@@ -7,7 +7,7 @@ Map<String, Object?> _newTrack(int index, String language, {String type = 'Subti
   'Index': index,
   'Codec': codec,
   'Language': language,
-  'DisplayTitle': language.toUpperCase(),
+  'LocalizedLanguage': language.toUpperCase(),
   if (type == 'Subtitle') 'IsTextSubtitleStream': codec == 'subrip',
 };
 

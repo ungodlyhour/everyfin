@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../language/language_codes.dart';
 import 'playback.dart';
+import 'track_names.dart';
 
 /// What tells a track from the others in another file as well, where its number means nothing.
 class TrackTraits {
@@ -144,11 +145,13 @@ TrackChoice carryTracks({
   );
 }
 
-/// The order to choose from: tracks in one of [languages] first, because a film can have thirty of them.
+/// The order to choose from: tracks in one of [languages] first, because a film can have thirty of them. See
+/// [compareTracks] for the rest.
 List<MediaStream> sortTracks(List<MediaStream> tracks, {required Iterable<String?> languages}) {
   final own = {for (final language in languages) ?shortLanguage(language)};
   bool isOwn(MediaStream track) => own.contains(shortLanguage(track.language));
-  return [...tracks.where(isOwn), ...tracks.where((track) => !isOwn(track))];
+  final sorted = [...tracks]..sort(compareTracks);
+  return [...sorted.where(isOwn), ...sorted.where((track) => !isOwn(track))];
 }
 
 /// The new number of a track after the server read the same file again. Files beside the video come

@@ -1178,6 +1178,8 @@ Quick Connect gives a device a number, and whoever is signed in elsewhere says t
 
 ### Subtitles
 
+Subtitles and sounds have their names from one place (`nameTracks`), which looks at all of them together, because only then does it show what tells one from another: the language, a mark, a title that says more than the codec, or a number. The name that Jellyfin puts together (`English - SUBRIP - External`) is never shown, and is only read for the language where 10.11 says that nowhere else.
+
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
 
 They come out of the film itself where the player hands them out (`PlayerSession.readSubtitles`), which is on Android and, but for pictures, on a computer. `findInner` matches the tracks of the player with those of the server by their order, and leaves it to the server where kinds or languages do not fit.

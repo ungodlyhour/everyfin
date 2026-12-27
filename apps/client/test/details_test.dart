@@ -27,9 +27,30 @@ Map<String, Object?> _newSource(String id, {required String name}) => {
   'DefaultAudioStreamIndex': 1,
   'MediaStreams': [
     {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
-    {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English $name'},
-    {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French $name'},
-    {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'DisplayTitle': 'Dutch', 'DeliveryMethod': 'Encode'},
+    {
+      'Type': 'Audio',
+      'Index': 1,
+      'Codec': 'aac',
+      'Language': 'eng',
+      'Title': '$name mix',
+      'DisplayTitle': '$name mix - English',
+    },
+    {
+      'Type': 'Audio',
+      'Index': 2,
+      'Codec': 'aac',
+      'Language': 'fre',
+      'Title': '$name mix',
+      'DisplayTitle': '$name mix - French',
+    },
+    {
+      'Type': 'Subtitle',
+      'Index': 3,
+      'Codec': 'subrip',
+      'Language': 'dut',
+      'DisplayTitle': 'Dutch',
+      'DeliveryMethod': 'Encode',
+    },
   ],
 };
 
@@ -172,13 +193,13 @@ void main() {
       (person) => person.rememberTracks(
         'series',
         const SeriesTracks(
-          audio: TrackTraits(title: 'French one', place: 1),
+          audio: TrackTraits(title: 'one mix - French', place: 1),
           subtitle: TrackTraits(title: 'Dutch', place: 0),
         ),
       ),
     );
 
-    expect(find.text('Audio: French one'), findsOneWidget);
+    expect(find.text('Audio: French, one mix'), findsOneWidget);
     expect(find.text('Subtitles: Dutch'), findsOneWidget);
     await ctx.press([select]);
 
@@ -195,7 +216,7 @@ void main() {
       });
 
       await ctx.press([down, select, down, select]);
-      expect(find.text('Audio: French one'), findsOneWidget);
+      expect(find.text('Audio: French, one mix'), findsOneWidget);
       await ctx.press([right, select, down, select]);
       expect(find.text('Subtitles: Dutch'), findsOneWidget);
       await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
@@ -210,8 +231,22 @@ void main() {
         ..._newSource('m1', name: 'one'),
         'DefaultAudioStreamIndex': 1,
         'MediaStreams': [
-          {'Type': 'Audio', 'Index': 1, 'Codec': 'truehd', 'Channels': 8, 'Language': 'eng', 'DisplayTitle': 'Atmos'},
-          {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Channels': 6, 'Language': 'eng', 'DisplayTitle': 'AAC'},
+          {
+            'Type': 'Audio',
+            'Index': 1,
+            'Codec': 'truehd',
+            'Channels': 8,
+            'Language': 'eng',
+            'DisplayTitle': 'English - TRUEHD - 8 ch',
+          },
+          {
+            'Type': 'Audio',
+            'Index': 2,
+            'Codec': 'aac',
+            'Channels': 6,
+            'Language': 'eng',
+            'DisplayTitle': 'English - AAC - 6 ch',
+          },
         ],
       };
       final ctx = await TestContext.onPageOf(
@@ -229,7 +264,7 @@ void main() {
         },
       );
 
-      expect(find.text('Audio: AAC'), findsOneWidget);
+      expect(find.text('Audio: English, 6 channels'), findsOneWidget);
       await ctx.press([select]);
 
       expect(_lastPlan(ctx, 'm1'), containsPair('AudioStreamIndex', 2));
@@ -249,12 +284,12 @@ void main() {
         'POST /Items/m1/PlaybackInfo': {'MediaSources': sources},
       });
       await ctx.press([down, right, select, down, select]);
-      expect(find.text('Audio: French HD'), findsOneWidget);
+      expect(find.text('Audio: French, HD mix'), findsOneWidget);
 
       await ctx.press([left, select, down, select]);
 
       expect(find.text('Version: 4K'), findsOneWidget);
-      expect(find.text('Audio: English 4K'), findsOneWidget);
+      expect(find.text('Audio: English, 4K mix'), findsOneWidget);
       expect(find.text('Resume from 5:00'), findsOneWidget);
       await ctx.press([up, select]);
       expect(_lastPlan(ctx, 'm1'), containsPair('MediaSourceId', 'big'));
@@ -288,10 +323,17 @@ void main() {
         ..._newSource('m1', name: 'one'),
         'MediaStreams': [
           if (hasFile)
-            {'Type': 'Subtitle', 'Index': 0, 'DisplayTitle': 'Danish', 'IsExternal': true, 'Path': '/one.srt'},
-          {'Type': 'Audio', 'Index': hasFile ? 1 : 0, 'Codec': 'aac', 'DisplayTitle': 'English'},
-          {'Type': 'Audio', 'Index': hasFile ? 2 : 1, 'Codec': 'aac', 'DisplayTitle': 'French'},
-          {'Type': 'Subtitle', 'Index': hasFile ? 3 : 2, 'Codec': 'subrip', 'DisplayTitle': 'Dutch'},
+            {
+              'Type': 'Subtitle',
+              'Index': 0,
+              'Language': 'dan',
+              'DisplayTitle': 'Danish',
+              'IsExternal': true,
+              'Path': '/one.srt',
+            },
+          {'Type': 'Audio', 'Index': hasFile ? 1 : 0, 'Codec': 'aac', 'Language': 'eng', 'DisplayTitle': 'English'},
+          {'Type': 'Audio', 'Index': hasFile ? 2 : 1, 'Codec': 'aac', 'Language': 'fre', 'DisplayTitle': 'French'},
+          {'Type': 'Subtitle', 'Index': hasFile ? 3 : 2, 'Codec': 'subrip', 'Language': 'dut', 'DisplayTitle': 'Dutch'},
         ],
       };
       Map<String, Object?> newFilmWith({required bool hasFile}) => newFilm(

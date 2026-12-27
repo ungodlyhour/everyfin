@@ -173,6 +173,7 @@ export 'src/playback/timeline_span.dart';
 export 'src/playback/title_copy.dart';
 export 'src/playback/titles_here.dart';
 export 'src/playback/track_memory.dart';
+export 'src/playback/track_names.dart';
 export 'src/playback/video_extras.dart';
 export 'src/playback/untouched.dart';
 export 'src/playback/viewing_settings.dart';

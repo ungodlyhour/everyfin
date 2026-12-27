@@ -242,11 +242,12 @@ void main() {
           'DefaultSubtitleStreamIndex': 2,
           'MediaStreams': [
             {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 800},
-            {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
+            {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng', 'DisplayTitle': 'English'},
             {
               'Type': 'Subtitle',
               'Index': 2,
               'Codec': 'PGSSUB',
+              'Language': 'dan',
               'DisplayTitle': 'Danish',
               'IsTextSubtitleStream': false,
               'SupportsExternalStream': true,

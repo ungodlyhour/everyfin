@@ -10,6 +10,7 @@ const _file = <String, Object?>{
   'Type': 'Subtitle',
   'Index': 0,
   'Codec': 'subrip',
+  'Language': 'dan',
   'DisplayTitle': 'Danish - SUBRIP - External',
   'IsExternal': true,
   'IsTextSubtitleStream': true,
@@ -165,7 +166,7 @@ void main() {
       await ctx.choose('Delete subtitles');
       expect(find.text('one.da.srt'), findsOneWidget);
       await ctx.press([select]);
-      expect(find.text('Delete Danish - SUBRIP - External?'), findsOneWidget);
+      expect(find.text('Delete Danish?'), findsOneWidget);
       await ctx.press([select]);
 
       expect(ctx.server.changes, isEmpty);
@@ -182,7 +183,7 @@ void main() {
       await ctx.press([right, select]);
 
       expect(ctx.server.changes, ['DELETE /Videos/source1/Subtitles/0']);
-      expect(find.text('Danish - SUBRIP - External was deleted'), findsOneWidget);
+      expect(find.text('Danish was deleted'), findsOneWidget);
       await ctx.finish();
     });
   });

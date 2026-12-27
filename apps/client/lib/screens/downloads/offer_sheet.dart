@@ -24,6 +24,7 @@ import '../../input/remote.dart';
 import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../../track_words.dart';
 import '../custom_quality.dart';
 import '../track_options.dart';
 
@@ -200,6 +201,7 @@ class _OfferSheetState extends State<OfferSheet> {
         ...trackOptions(
           _session,
           [...file.source.audioStreams.where((track) => file.sounds.contains(track.index))],
+          among: file.source.audioStreams,
           selected: selected,
           isElsewhere: true,
         ),
@@ -432,15 +434,13 @@ class _OfferSheetState extends State<OfferSheet> {
 
   static String _describeVersion(TitleFile file) => [
     file.copy == null ? formatSize(file.size) : t('download_about', {'size': formatSize(file.size)}),
-    ?file.source.audioStreams.firstOrNull?.displayTitle,
+    ?describeTrackAt(file.source.audioStreams.firstOrNull?.index, file.source.audioStreams),
     if (file.copy == null) t('download_as_is'),
   ].join(' · ');
 
-  String _describeSound(TitleFile file) {
-    final index = _draft.audioIndex ?? file.copy?.audioIndex;
-    final track = file.source.audioStreams.where((track) => track.index == index).firstOrNull;
-    return track == null ? t('download_choose_sound') : track.displayTitle ?? track.language ?? '$index';
-  }
+  String _describeSound(TitleFile file) =>
+      describeTrackAt(_draft.audioIndex ?? file.copy?.audioIndex, file.source.audioStreams) ??
+      t('download_choose_sound');
 
   /// What is worth knowing before.
   List<String> _listNotes(DownloadOffer offer) {

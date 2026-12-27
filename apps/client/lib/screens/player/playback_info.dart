@@ -15,6 +15,7 @@ import '../../i18n.dart';
 import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../../track_words.dart';
 import '../live_tv/live_controls.dart';
 import 'live_graphs.dart';
 
@@ -306,7 +307,13 @@ List<(String label, String value)> describePlayback(
         ],
       ],
     ),
-    (t('subtitles'), [state.subtitleStream?.displayTitle]),
+    (
+      t('subtitles'),
+      [
+        describeTrackAt(state.subtitleIndex, state.subtitleStreams),
+        if (state.subtitleStream case final MediaStream track) ...describeMaking(track),
+      ],
+    ),
     if (conversion != null)
       (
         t('info_sent_as'),

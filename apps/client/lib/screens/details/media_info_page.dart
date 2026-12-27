@@ -6,6 +6,7 @@ import '../../components/reading_page.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
+import '../../track_words.dart';
 
 /// What is in the files of an item, for when it matters which codec or bitrate they have.
 void openMediaInfo(BuildContext context, BaseItemDto item) {
@@ -20,7 +21,8 @@ void openMediaInfo(BuildContext context, BaseItemDto item) {
           facts: _describeFile(source, hasPath: isAdmin),
         ),
         for (final stream in source.mediaStreams)
-          if (_describeKind(stream) case final String kind) FactList(title: kind, facts: _describeStream(stream)),
+          if (_describeKind(stream) case final String kind)
+            FactList(title: kind, facts: _describeStream(stream, _nameStream(stream, source))),
       ],
     ],
   );
@@ -53,8 +55,14 @@ String? _describeKind(MediaStream stream) => switch (stream.type) {
   _ => null,
 };
 
-List<Fact> _describeStream(MediaStream stream) => _facts({
-  t('info_title'): stream.displayTitle ?? stream.title,
+String? _nameStream(MediaStream stream, MediaSourceInfo source) => switch (stream.type) {
+  MediaStreamType.audio => describeTrackAt(stream.index, source.audioStreams),
+  MediaStreamType.subtitle => describeTrackAt(stream.index, source.subtitleStreams),
+  _ => stream.displayTitle ?? stream.title,
+};
+
+List<Fact> _describeStream(MediaStream stream, String? name) => _facts({
+  t('info_title'): name,
   t('info_language'): stream.language,
   t('info_codec'): [if (stream.codec case final String codec) formatCodec(codec), ?stream.profile].join(' · '),
   if (stream.type == MediaStreamType.video) ..._describePicture(stream),

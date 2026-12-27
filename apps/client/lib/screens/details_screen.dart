@@ -411,9 +411,9 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
       return const [];
     }
 
-    final audio = widget.details.tracks(MediaStreamType.audio);
-    final subtitles = widget.details.tracks(MediaStreamType.subtitle);
     final source = widget.details.source;
+    final audio = source?.audioStreams ?? const [];
+    final subtitles = source?.subtitleStreams ?? const [];
     final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
     final given = source == null ? null : _session.player.findSound(_item, source) ?? source.defaultAudioStreamIndex;
     final audioIndex = _audioIndex ?? recalled.audioIndex ?? given;

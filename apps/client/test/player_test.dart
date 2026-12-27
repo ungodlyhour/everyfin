@@ -386,7 +386,7 @@ void main() {
             ...source,
             'MediaStreams': [
               ...source['MediaStreams']! as List<Object?>,
-              {...newSubtitle(5, 'English - External'), 'Path': '/media/e1.eng.srt'},
+              {...newSubtitle(5, 'English'), 'Path': '/media/e1.eng.srt'},
             ],
           },
         ],
@@ -395,7 +395,7 @@ void main() {
       await ctx.settle(const Duration(seconds: 3));
 
       expect(ctx.server.to('/Items/e1/RemoteSearch/Subtitles/r2'), hasLength(1));
-      expect(ctx.session.player.playback.state.value.subtitleStream?.displayTitle, 'English - External');
+      expect(ctx.session.player.playback.state.value.subtitleStream?.displayTitle, 'English');
       await ctx.finish();
     });
 

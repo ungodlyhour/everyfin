@@ -38,19 +38,6 @@ class ItemDetails {
 
   MediaSourceInfo? get source =>
       version.mediaSources.where((source) => source.id == version.id).firstOrNull ?? version.mediaSources.firstOrNull;
-
-  /// Tracks, in the order to choose from: what is in the file comes first, then forced and default ones.
-  List<MediaStream> tracks(MediaStreamType type) {
-    int rank(MediaStream stream) => [
-      stream.isExternal ?? false,
-      !(stream.isForced ?? false),
-      !(stream.isDefault ?? false),
-    ].fold(0, (rank, isLater) => rank * 2 + (isLater ? 1 : 0));
-    return [...?source?.mediaStreams.where((stream) => stream.type == type)]..sort((a, b) {
-      final byRank = rank(a).compareTo(rank(b));
-      return byRank == 0 ? (a.index ?? 0).compareTo(b.index ?? 0) : byRank;
-    });
-  }
 }
 
 /// What belongs to an item, shown below it.

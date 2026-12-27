@@ -14,6 +14,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../../track_words.dart';
 import '../music/queue_panel.dart';
 import '../open_item.dart';
 import '../people_screen.dart';
@@ -207,9 +208,7 @@ class PlayerMenu {
           Option(
             value: _SubtitleStep.second,
             label: t('second_subtitles'),
-            detail:
-                second.where((stream) => stream.index == _state.secondSubtitleIndex).firstOrNull?.displayTitle ??
-                t('off'),
+            detail: describeTrackAt(_state.secondSubtitleIndex, _state.subtitleStreams) ?? t('off'),
             icon: AppIcons.language,
           ),
         if (canDrawInSubtitles)
@@ -270,7 +269,12 @@ class PlayerMenu {
       selected: _state.secondSubtitleIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ...trackOptions(_session, _secondSubtitles, selected: _state.secondSubtitleIndex),
+        ...trackOptions(
+          _session,
+          _secondSubtitles,
+          among: _state.subtitleStreams,
+          selected: _state.secondSubtitleIndex,
+        ),
       ],
     );
     if (choice != null) {

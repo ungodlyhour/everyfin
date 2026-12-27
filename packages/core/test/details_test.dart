@@ -232,29 +232,6 @@ void main() {
     }
   });
 
-  test('tracks puts what is in the file first, then forced and default ones', () {
-    const item = BaseItemDto({
-      'Id': 'm1',
-      'MediaSources': [
-        {
-          'Id': 'm1',
-          'MediaStreams': [
-            {'Index': 0, 'Type': 'Subtitle', 'IsExternal': true, 'IsDefault': true},
-            {'Index': 1, 'Type': 'Video'},
-            {'Index': 2, 'Type': 'Subtitle'},
-            {'Index': 3, 'Type': 'Subtitle', 'IsDefault': true},
-            {'Index': 4, 'Type': 'Subtitle', 'IsForced': true},
-            {'Index': 5, 'Type': 'Subtitle'},
-          ],
-        },
-      ],
-    });
-    const sut = ItemDetails(item: item, version: item);
-
-    expect(sut.tracks(MediaStreamType.subtitle).map((stream) => stream.index), [4, 3, 2, 5, 0]);
-    expect(sut.tracks(MediaStreamType.audio), isEmpty);
-  });
-
   group('loadRelated', () {
     test('asks for what a film can have, and leaves out what fails', () async {
       final (sut, server, logger) = newSut({

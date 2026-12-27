@@ -234,7 +234,7 @@ Map<String, Object?> newFile(
   'DefaultAudioStreamIndex': 1,
   'MediaStreams': [
     if (!isHeard) {'Type': 'Video', 'Index': 0, 'Codec': codec, 'Width': 1920, 'Height': 1080},
-    {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
+    {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng', 'DisplayTitle': 'English'},
   ],
 };
 

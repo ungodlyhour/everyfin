@@ -5,11 +5,14 @@ import 'harness.dart';
 
 const episodeLength = Duration(minutes: 30);
 
-Map<String, Object?> newSubtitle(int index, String title, {bool isText = true}) => {
+const _codes = {'Danish': 'dan', 'German': 'ger', 'English': 'eng'};
+
+Map<String, Object?> newSubtitle(int index, String language, {bool isText = true}) => {
   'Type': 'Subtitle',
   'Index': index,
   'Codec': isText ? 'subrip' : 'PGSSUB',
-  'DisplayTitle': title,
+  'Language': _codes[language],
+  'DisplayTitle': language,
   'IsTextSubtitleStream': isText,
   'SupportsExternalStream': isText,
 };
@@ -50,8 +53,8 @@ Map<String, Object?> newEpisode(int number, {List<Map<String, Object?>> versions
           'Height': 1080,
           'RealFrameRate': 23.976,
         },
-        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
-        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French'},
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng', 'DisplayTitle': 'English'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Language': 'fre', 'DisplayTitle': 'French'},
         newSubtitle(3, 'Danish'),
         newSubtitle(4, 'German'),
       ],
