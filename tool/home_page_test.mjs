@@ -119,7 +119,7 @@ test('says on the page about privacy what shops want to read there', () => {
   assert.equal(title, 'Privacy policy of Everyfin');
   assert.match(pages['/privacy'], /Last changed on \d+ \w+ \d{4}\./);
   for (const address of ['/privacy', '/support']) {
-    assert.match(pages[address], /mailto:contact@everyfin\.org/);
+    assert.match(pages[address], /mailto:hello@everyfin\.org/);
   }
 });
 

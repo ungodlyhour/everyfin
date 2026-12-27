@@ -4,7 +4,7 @@
 
 - `index.html`, at `/`: the start page. `page.js` turns the arrow keys into a remote, lights the room and puts the device of the visitor first. Without it everything can still be read. The page names no version, and its downloads always lead to the newest release.
 - `privacy.html`, at `/privacy`: what the app does with what it knows about people. The app and the shops lead there, so it has to stay, and what it says has to be true for every version that people may still have. Whatever makes the app ask another place changes this page too, and its date.
-- `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `contact@everyfin.org`.
+- `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `hello@everyfin.org`.
 - `404.html`: what stands at an address that does not exist.
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
