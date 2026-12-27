@@ -14,6 +14,7 @@ import '../components/prepared_start.dart';
 import '../components/room.dart';
 import '../components/section_column.dart';
 import '../constants.dart';
+import '../file_words.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -406,6 +407,34 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
         (isResuming ? t('resume', {'position': formatClock(position)}) : t('play'));
   }
 
+  /// The number of the sound that would play. Null where the server does not say which.
+  int? get _heard {
+    final source = widget.details.source;
+    if (source == null) {
+      return null;
+    }
+
+    return _audioIndex ??
+        _session.player.recallTracks(_item, source).audioIndex ??
+        _session.player.findSound(_item, source) ??
+        source.defaultAudioStreamIndex;
+  }
+
+  List<FileBadge> _describeFile() {
+    final source = widget.details.source;
+    if (source == null) {
+      return const [];
+    }
+
+    final sounds = source.audioStreams;
+    final heard = _heard;
+    return describeFile(
+      source,
+      sound: sounds.where((sound) => sound.index == heard).firstOrNull ?? sounds.singleOrNull,
+      is3D: _version.video3DFormat != null,
+    );
+  }
+
   /// The version and the tracks, where there is something to choose.
   List<PageChoice> _choices() {
     if (_target == null || _isSeries) {
@@ -416,8 +445,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     final audio = source?.audioStreams ?? const [];
     final subtitles = source?.subtitleStreams ?? const [];
     final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
-    final given = source == null ? null : _session.player.findSound(_item, source) ?? source.defaultAudioStreamIndex;
-    final audioIndex = _audioIndex ?? recalled.audioIndex ?? given;
+    final audioIndex = _heard;
     final shown = source == null
         ? null
         : _session.player.findSubtitles(_item, source, heard: audioIndex) ?? source.defaultSubtitleStreamIndex;
@@ -726,8 +754,13 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           builder: (context, missing) => DetailsPage(
             backdrop: _item.backdrop ?? _item.wide,
             theme: _item,
-            heading: (node) =>
-                DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
+            heading: (node) => DetailsHeading(
+              item: _item,
+              version: _version,
+              badges: _describeFile(),
+              keepsTagline: widget.keepsTagline,
+              focusNode: node,
+            ),
             canOpenHeading: hasAbout(_item),
             note: _buildNote(),
             onPlay: _onPlayKey,

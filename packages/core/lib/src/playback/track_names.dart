@@ -66,7 +66,7 @@ int compareTracks(MediaStream a, MediaStream b) {
 /// of them, also where only some can be chosen.
 Map<int, TrackName> nameTracks(Iterable<MediaStream> tracks) {
   final inOrder = [...tracks.where((track) => track.index != null)]..sort(compareTracks);
-  final languages = [for (final track in inOrder) _nameLanguage(track)];
+  final languages = [for (final track in inOrder) nameLanguage(track)];
   final isAnyKnown = languages.nonNulls.isNotEmpty;
   final names = {
     for (final (place, track) in inOrder.indexed)
@@ -95,7 +95,7 @@ TrackName _nameTrack(MediaStream track, String? language, {required bool isAnyKn
   return TrackName(
     language: title != null && _contains(title, language) ? null : language,
     title: title,
-    layout: isSound ? track.channelLayout ?? _layouts[track.channels] : null,
+    layout: isSound ? findLayout(track) : null,
     channels: isSound ? track.channels : null,
     // A title that is shown has said so already.
     isForced: saysForced ? title == null : track.isForced ?? false,
@@ -103,6 +103,12 @@ TrackName _nameTrack(MediaStream track, String? language, {required bool isAnyKn
     isLanguageMissing: language == null && title == null && (isAnyKnown || !isSound),
   );
 }
+
+/// How the channels of a [sound] are arranged. Null where only their number is known, and that can mean several things.
+String? findLayout(MediaStream sound) => switch (sound.channelLayout) {
+  null || '' => _layouts[sound.channels],
+  final layout => layout,
+};
 
 /// Those that a number of channels cannot mean anything else than. Six can be 5.1 or 6.0.
 const _layouts = {1: 'mono', 2: 'stereo'};
@@ -154,9 +160,11 @@ Set<String> _wordsOf(String text) => text.isEmpty ? const {} : (text.toLowerCase
 bool _contains(String title, String? language) =>
     language != null && title.toLowerCase().contains(language.toLowerCase());
 
+/// The language of a [track] in the words of the server, such as `English`. Null where nobody knows.
+///
 /// Jellyfin 10.11 says it only within the name that it puts together: after the title, in front of what else it knows,
 /// and not at all where the title has it.
-String? _nameLanguage(MediaStream track) {
+String? nameLanguage(MediaStream track) {
   final code = shortLanguage(track.language);
   if (code == null || code == 'mul') {
     return null;

@@ -26,6 +26,14 @@ abstract final class Palette {
   /// What went wrong, in words.
   static const problem = recordingText;
 
+  /// What says that a picture is in HDR.
+  static const hdr = Color(0xFFF5B66E);
+  static const behindHdr = Color(0xFF2E1F10);
+
+  /// The same for sound of the kinds that cinemas have.
+  static const cinemaSound = Color(0xFF9CC3FA);
+  static const behindCinemaSound = Color(0xFF12213B);
+
   /// Dark pixels rest on many TVs.
   static const black = Color(0xFF000000);
 

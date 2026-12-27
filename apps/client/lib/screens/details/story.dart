@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../../components/single_stop.dart';
@@ -23,9 +25,13 @@ class Story extends StatelessWidget {
 
   /// What it takes at most.
   static double heightFor(BuildContext context, int lineCount) =>
-      (MediaQuery.textScalerOf(context).scale(TextStyles.body.fontSize!) * TextStyles.body.height! * lineCount)
-          .ceilToDouble() +
-      2 * _space;
+      (_lineOf(context) * lineCount).ceilToDouble() + 2 * _space;
+
+  /// How many lines have room in a [height], and one in any case.
+  static int linesIn(BuildContext context, double height) => max(1, (height - 2 * _space) ~/ _lineOf(context));
+
+  static double _lineOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(TextStyles.body.fontSize!) * TextStyles.body.height!;
 
   final String? text;
   final int lineCount;

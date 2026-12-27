@@ -10,7 +10,7 @@ String describeTrack(TrackName name) {
     if (name.isLanguageMissing) t('language_unknown'),
     ?name.language,
     ?name.title,
-    ?_describeLayout(name),
+    ?describeLayout(name.layout, name.channels),
     if (name.isForced) t('track_forced'),
     if (name.isForHardOfHearing) t('track_hard_of_hearing'),
   ].join(', ');
@@ -37,7 +37,8 @@ List<String> describeMaking(MediaStream track) => [
   if (track.isExternal ?? false) t('info_external'),
 ];
 
-String? _describeLayout(TrackName name) => switch ((name.layout, name.channels)) {
+/// `stereo`, `5.1` or `6 channels`. Null where nobody knows.
+String? describeLayout(String? layout, int? channels) => switch ((layout, channels)) {
   ('mono', _) => t('track_mono'),
   ('stereo', _) => t('track_stereo'),
   (null, final int channels) => t('info_channel_count', {'count': channels}),

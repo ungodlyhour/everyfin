@@ -82,6 +82,7 @@ List<SettingRow> displayRows(BuildContext context) {
     if (!HomeShell.hasBar(context))
       SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
     SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
+    SettingRow.flag(preferences.hasFileBadges, label: t('file_badges'), icon: AppIcons.quality),
     SettingRow.flag(preferences.hasThemeSongs, label: t('theme_songs'), icon: AppIcons.music),
     SettingRow.flag(preferences.hasThemeVideos, label: t('theme_videos'), icon: AppIcons.trailer),
     if (session.profile.canChange)

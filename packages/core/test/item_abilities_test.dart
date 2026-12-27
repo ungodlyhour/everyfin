@@ -52,6 +52,20 @@ void main() {
       });
     }
 
+    for (final (name, item, expected) in [
+      ('a film', newItem('Movie', file), true),
+      ('an episode without a file', newItem('Episode', missing), false),
+      ('a recording', newItem('Recording'), true),
+      ('a song', newItem('Audio'), true),
+      ('an audiobook', newItem('AudioBook'), true),
+      ('a book', newItem('Book'), false),
+      ('a series', newItem('Series'), false),
+      ('an album', newItem('MusicAlbum'), false),
+      ('a film that is not on the server', newItem('Movie', {'Id': 'tmdb-film-1'}), false),
+    ]) {
+      test('knows whether there is a file of $name', () => expect(item.hasFile, expected));
+    }
+
     test('tells what is on TV from what is in the library', () {
       expect((newItem('TvChannel').isTvChannel, newItem('TvChannel').isProgramme), (true, false));
       expect((newItem('Program').isTvChannel, newItem('Program').isProgramme), (false, true));

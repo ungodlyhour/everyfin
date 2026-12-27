@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../requests/outside_item.dart';
 import 'item_facts.dart';
 
 const _videos = {
@@ -54,6 +55,10 @@ extension ItemAbilities on BaseItemDto {
 
   /// Channels are not here. Live TV has its own way of playing.
   bool get canPlay => isHolder || (_videos.contains(type) && !isMissing) || _songs.contains(type);
+
+  /// Whether there is a file of its own that the server can tell about. A book to read has one too, but nobody hears or
+  /// sees how good that is.
+  bool get hasFile => canPlay && !isHolder && !isOutside;
 
   bool get canMarkPlayed => switch (type) {
     BaseItemKind.series || BaseItemKind.season || BaseItemKind.boxSet || BaseItemKind.folder => true,

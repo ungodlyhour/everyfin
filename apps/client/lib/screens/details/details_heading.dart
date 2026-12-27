@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -8,12 +9,15 @@ import '../../components/artwork_image.dart';
 import '../../components/backdrop.dart';
 import '../../components/detail_text.dart';
 import '../../components/facts_line.dart';
+import '../../components/file_badges.dart';
 import '../../components/markable.dart';
+import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/server_picture.dart';
 import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
+import '../../file_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
@@ -32,6 +36,7 @@ class DetailsHeading extends StatefulWidget {
     super.key,
     required this.item,
     this.version,
+    this.badges = const [],
     this.isWaiting = false,
     this.keepsTagline = false,
     required this.focusNode,
@@ -44,6 +49,9 @@ class DetailsHeading extends StatefulWidget {
 
   /// The version whose length and picture quality count. The item itself, unless told otherwise.
   final BaseItemDto? version;
+
+  /// What the file of that is. It has its place where there is to be a file, also while nobody knows more of it.
+  final List<FileBadge> badges;
 
   /// Whether [item] is only what a card knows.
   final bool isWaiting;
@@ -85,11 +93,20 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      SpokenHeading(child: Room.of(context).isAmple ? _buildWhole() : _buildFlowing());
+  Widget build(BuildContext context) => Observe(
+    SessionScope.of(context).preferences.hasFileBadges,
+    builder: (context, isOn) {
+      final hasBadges = isOn && _item.hasFile;
+      return SpokenHeading(
+        child: Room.of(context).isAmple
+            ? _buildWhole(hasBadges: hasBadges)
+            : _buildFlowing(hasBadges: hasBadges && (widget.isWaiting || widget.badges.isNotEmpty)),
+      );
+    },
+  );
 
   /// As high as [DetailsHeading.heightOf].
-  Widget _buildWhole() {
+  Widget _buildWhole({required bool hasBadges}) {
     final smallLine = _smallLine * RoomText.growthOf(context);
     final lines = [
       _title(),
@@ -102,15 +119,22 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       SizedBox(
         height: smallLine,
         child: FactsLine(
-          facts: describeFacts(_item, version: widget.version, now: _now(), isWaiting: widget.isWaiting),
+          facts: describeFacts(
+            _item,
+            version: widget.version,
+            now: _now(),
+            isWaiting: widget.isWaiting,
+            hasPicture: !hasBadges,
+          ),
         ),
       ),
+      if (hasBadges) FileBadges(widget.badges),
       SizedBox(
         height: smallLine,
         child: Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
       ),
     ];
-    final lineCount = lines.length > 4 ? 2 : 3;
+    final lineCount = lines.length > (hasBadges ? 5 : 4) ? 2 : 3;
     return SizedBox(
       height: DetailsHeading.heightOf(context),
       child: Padding(
@@ -133,18 +157,26 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                SizedBox(
-                  height: Story.heightFor(context, lineCount),
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: _hasStory
-                        ? Story(
-                            text: _item.overview,
-                            lineCount: lineCount,
-                            focusNode: widget.focusNode,
-                            onSelect: () => openAbout(context, _item),
-                          )
-                        : null,
+                // Below a name of three lines there is less room.
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, room) {
+                      final fitting = min(lineCount, Story.linesIn(context, room.maxHeight));
+                      return SizedBox(
+                        height: Story.heightFor(context, fitting),
+                        child: Align(
+                          alignment: AlignmentDirectional.topStart,
+                          child: _hasStory
+                              ? Story(
+                                  text: _item.overview,
+                                  lineCount: fitting,
+                                  focusNode: widget.focusNode,
+                                  onSelect: () => openAbout(context, _item),
+                                )
+                              : null,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -156,7 +188,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   }
 
   /// As high as its lines are. Large ones make way for the button below them, and are told with the rest of the story.
-  Widget _buildFlowing() {
+  Widget _buildFlowing({required bool hasBadges}) {
     final room = Room.of(context);
     final isLarge = RoomText.isLarge(context);
     final facts = describeFacts(
@@ -166,6 +198,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       isWaiting: widget.isWaiting,
       hasRatings: !isLarge,
       hasEnd: !room.isNarrow,
+      hasPicture: !hasBadges,
     );
     final tagline = _item.taglines.firstOrNull ?? '';
     final about = [
@@ -178,6 +211,9 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (!room.isLow && !isLarge && (tagline.isNotEmpty || widget.isWaiting && widget.keepsTagline))
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 3),
       if (facts.isNotEmpty) FactsLine(facts: facts, isWrapping: true),
+      if (hasBadges)
+        // On a narrow page there is always more of a video than fits into one row.
+        FileBadges(widget.badges, rows: room.isNarrow && !isLarge && !_item.isHeard ? 2 : 1),
       if (_credits.isNotEmpty && !isLarge)
         DetailText(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
     ];
@@ -286,7 +322,7 @@ const _lists = {BaseItemKind.boxSet, BaseItemKind.playlist};
 /// The facts under a title, leaving out whatever is unknown. While [isWaiting], [item] is what a card knows: that may be
 /// older, and in a row of what is new it counts the new episodes as if they were seasons. What comes with the rest
 /// follows at the end, so that nothing makes room for it. When it ends is the first to go where there is little room, see
-/// [hasEnd].
+/// [hasEnd]. How good the picture is, is left out where [FileBadges] say it.
 List<ShortFact> describeFacts(
   BaseItemDto item, {
   required DateTime now,
@@ -294,9 +330,10 @@ List<ShortFact> describeFacts(
   bool isWaiting = false,
   bool hasRatings = true,
   bool hasEnd = true,
+  bool hasPicture = true,
 }) {
   final file = version ?? item;
-  final video = item.isMissing
+  final video = item.isMissing || !hasPicture
       ? null
       : file.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
   // The server counts how far someone has read in time too, but a book takes as long as it takes.

@@ -271,6 +271,7 @@ class PersonPreferences {
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
+      hasFileBadges = Setting.flag(store, '$accountId/file_badges', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
       hasThemeVideos = Setting.flag(store, '$accountId/theme_videos', initial: false),
       reading = ReadingPreferences(store, accountId),
@@ -422,6 +423,9 @@ class PersonPreferences {
 
   /// Whether a picture of the title stands behind the page.
   final Setting<bool> hasBackdrops;
+
+  /// Whether the page of a title says what its file is: how large the picture, which sound, and so on.
+  final Setting<bool> hasFileBadges;
 
   /// Whether the page of a title plays what belongs to it. Videos come before songs.
   final Setting<bool> hasThemeSongs;

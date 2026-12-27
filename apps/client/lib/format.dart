@@ -167,12 +167,14 @@ List<ShortFact> describeRatings(BaseItemDto item) => [
 /// How good the picture is, in a word for its size and one for its colours.
 List<ShortFact> formatPicture(MediaStream video) => [
   if (formatResolution(video) case final String resolution) ShortFact(resolution),
-  if (formatHdr(video.videoRangeType) case final String hdr)
-    ShortFact(hdr)
-  // Older servers, and files that break the rules of Dolby.
-  else if (video.videoRange == VideoRange.hdr)
-    const ShortFact('HDR'),
+  if (formatColours(video) case final String hdr) ShortFact(hdr),
 ];
+
+/// What everyone calls the colours of a picture in HDR. Null for ordinary ones.
+String? formatColours(MediaStream video) =>
+    formatHdr(video.videoRangeType) ??
+    // Older servers, and files that break the rules of Dolby.
+    (video.videoRange == VideoRange.hdr ? 'HDR' : null);
 
 /// What everyone calls this kind of HDR. Null for ordinary colours.
 String? formatHdr(VideoRangeType? range) => switch (range) {
