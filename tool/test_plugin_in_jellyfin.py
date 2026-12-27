@@ -200,21 +200,22 @@ def check_features(jellyfin):
     # Not in 10.11.0, and in every later one.
     is_first = jellyfin.call("GET", "/System/Info/Public")["Version"] == "10.11.0"
     failing = {"lost-member": None if is_first else DOES_NOT_FIT, "lost-method": DOES_NOT_FIT, "lost-parameter": DOES_NOT_FIT, "lost-service": DOES_NOT_FIT,
-               "worker": "Stopped because of an error, until Jellyfin starts again. The log says more."}
+               "worker": "Stopped because of an error, until Jellyfin starts again. The log says more.",
+               "clumsy": "Its settings cannot be shown. The log says why."}
     wait_until(lambda: any(line.startswith("worker") for line in jellyfin.complaints()), "the worker fails")
     about = jellyfin.call("GET", "/everyfin/api/about")["features"]
     expect("one that cannot describe itself", about["clumsy"], {"on": False, "v": [1, 2]})
     page = jellyfin.ask("web/ConfigurationPage?name=Everyfin")[2].decode()
     expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo"])
     settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
-    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | {"clumsy": None, "echo": None})
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | {"echo": None})
     for headers in ({}, {"X-Clumsy-Later": "yes"}):
         expect("Jellyfin's own page", jellyfin.ask("web/index.html", **headers)[0], 200)
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)
     status, content = [jellyfin.ask("everyfin/api/clumsy/1/fails", Authorization=jellyfin.identity())[at] for at in (0, 2)]
     expect("an answer that fails", (status, content), (424, b'{"state":"failed"}'))
     said = {line.split(" of Everyfin has failed")[0] for line in jellyfin.complaints()}
-    expect("who is in the log", said, {name for name, problem in failing.items() if problem} | {"clumsy"})
+    expect("who is in the log", said, {name for name, problem in failing.items() if problem})
 
 
 def try_with(server, folder, older, tested, newer):

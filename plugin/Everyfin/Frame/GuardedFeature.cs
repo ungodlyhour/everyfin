@@ -11,6 +11,7 @@ namespace Jellyfin.Plugin.Everyfin.Frame;
 internal sealed class GuardedFeature(Type type, ILogger logger, CancellationToken serverStops)
 {
     private const string DoesNotFit = "Does not work with this version of Jellyfin. The log says why.";
+    private const string CannotBeShown = "Its settings cannot be shown. The log says why.";
     private const string HasStopped = "Stopped because of an error, until Jellyfin starts again. The log says more.";
 
     /// <summary>So many different ones are in the log until the next start.</summary>
@@ -125,12 +126,24 @@ internal sealed class GuardedFeature(Type type, ILogger logger, CancellationToke
         return null;
     }
 
+    /// <summary>What cannot be shown is a problem, too. The page would send empty fields back.</summary>
     public JsonObject GetSettings()
     {
-        var settings = Try(feature => JsonSerializer.SerializeToNode(feature.GetSettings(), JsonSerializerOptions.Web));
-        return Problem is null
-            ? new() { ["settings"] = settings, ["state"] = Try(feature => feature.GetState()) }
-            : new() { ["problem"] = Problem };
+        if (_feature is not { } feature)
+        {
+            return new() { ["problem"] = Problem };
+        }
+
+        try
+        {
+            var settings = JsonSerializer.SerializeToNode(feature.GetSettings(), JsonSerializerOptions.Web);
+            return new() { ["settings"] = settings, ["state"] = Try(one => one.GetState()) };
+        }
+        catch (Exception e)
+        {
+            Say(e);
+            return new() { ["problem"] = CannotBeShown };
+        }
     }
 
     /// <summary>Returns what is wrong with them. False when the feature is off.</summary>

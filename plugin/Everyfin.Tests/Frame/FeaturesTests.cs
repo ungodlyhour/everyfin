@@ -56,12 +56,11 @@ public sealed class FeaturesTests : IAsyncLifetime
                 ["lost-method"] = DoesNotFit,
                 ["lost-service"] = DoesNotFit,
                 ["worker"] = "Stopped because of an error, until Jellyfin starts again. The log says more.",
-                ["clumsy"] = null,
+                ["clumsy"] = "Its settings cannot be shown. The log says why.",
                 ["echo"] = null,
             },
             problems);
         Assert.Equal("""{"settings":{"word":"Hello","times":1,"isLoud":false},"state":"0 answers looked at."}""", says["features"]!["echo"]!.ToJsonString());
-        Assert.Equal("""{"settings":null,"state":null}""", says["features"]!["clumsy"]!.ToJsonString());
     }
 
     [Fact]

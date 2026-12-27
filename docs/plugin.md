@@ -141,6 +141,7 @@ Jellyfin gets one service from us (`Features`) and one filter (`RequestFilter`),
 | `Look` | The request goes on as if nothing had looked |
 | An answer to an address | 424, and the next one is tried as usual |
 | `Describe` | `"on": false` |
+| `GetSettings` | The page says that they cannot be shown, and does not send them |
 | `SaveSettings` | The page says that nothing was saved, and why |
 
 The log names the feature each time, but a fault that repeats itself only once, and at most 50 of a feature until the next start. When settings cannot be read, features that need them are off and the page names the file: nothing is overwritten and no limit is forgotten without a word.
