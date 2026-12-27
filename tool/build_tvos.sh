@@ -56,7 +56,8 @@ fi
 export TVOS_ENGINE_SKIP_SIGNING=1
 flutter_tvos=("$flutter_tvos" --no-version-check)
 built=$copy/apps/client/build/tvos
-rm -rf "${built:?}/$products"
+# What a simulated TV gets for looking into the app would otherwise go into the package after it.
+rm -rf "${built:?}"
 (
   cd "$copy/apps/client"
   "${flutter_tvos[@]}" pub get --enforce-lockfile
