@@ -210,6 +210,7 @@ void main() {
         );
 
         expect(ctx.text?.contains('Pictures come from the internet'), isTold);
+        expect(ctx.text?.contains('/_next/image'), isTold);
         await ctx.finish();
       });
     }

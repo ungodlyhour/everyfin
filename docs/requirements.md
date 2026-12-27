@@ -996,7 +996,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-11: pictures
 
-- They come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server how to change that. It hands them on only when what comes is a picture: a proxy may let the API through and answer everything else with its page to sign in at.
+- They come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server what the proxy in front of Seerr has to let through. It hands them on only when what comes is a picture: a proxy may let the API through and answer everything else with its page to sign in at.
 
 **Check:** with image caching on and off in Seerr, look at what the device asks for. Put a proxy in front of it that sends everything outside `/api/` to another page: there are pictures all the same. Take the internet away from the device.
 
