@@ -1,0 +1,534 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jellyfin.Data;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Database.Implementations.Enums;
+using Jellyfin.Plugin.Everyfin.Frame;
+using Jellyfin.Plugin.Everyfin.Hurry;
+using Jellyfin.Plugin.Everyfin.Limits;
+using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
+using MediaBrowser.Controller.Entities.Audio;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Dlna;
+using MediaBrowser.Model.MediaInfo;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Limits;
+
+public sealed class LimitsFeatureTests : IDisposable
+{
+    private const string Berlin = "Europe/Berlin";
+    private const string Over = "That's it for today. You can go on tomorrow.";
+    private const string Stop = "Stop";
+
+    private static readonly Guid Title = Guid.NewGuid();
+    private static readonly Guid Song = Guid.NewGuid();
+    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+
+    private readonly Inside _jellyfin = new();
+    private readonly Dictionary<Guid, User> _accounts = [];
+    private readonly ServerLog _log = new();
+    private readonly Guid _dad;
+    private readonly Guid _kim;
+    private readonly Guid _tom;
+    private Watching _watching = null!;
+    private Keeper _keeper = null!;
+    private LimitsFeature _sut;
+
+    public LimitsFeatureTests()
+    {
+        _dad = AddAccount("Dad", isAdministrator: true);
+        _tom = AddAccount("tom");
+        _kim = AddAccount("Kim");
+        _jellyfin.Titles[Title] = new Movie { Id = Title, Size = 1000, RunTimeTicks = (100 * Minute).Ticks };
+        _jellyfin.Titles[Song] = new Audio { Id = Song };
+        _sut = NewSut();
+    }
+
+    public void Dispose()
+    {
+        _log.Dispose();
+        _jellyfin.Dispose();
+    }
+
+    [Fact]
+    public async Task It_is_off_until_an_administrator_sets_a_time()
+    {
+        Assert.Equal(("""{"on":false,"minutes":null}""", """{"on":false,"minutes":null}""", null), (Describe(_kim), Describe(_dad), _sut.GetState()));
+        Assert.Empty(_watching.Counted);
+        Assert.Null(Ask(_kim).After);
+
+        Assert.Null(await Save((_kim, 120)));
+
+        Assert.Equal("""{"on":true,"minutes":120}""", Describe(_kim));
+        Assert.Equal("""{"on":true,"minutes":null}""", Describe(_dad));
+        Assert.Equal("""{"on":false,"minutes":null}""", Describe(_tom));
+        Assert.Equal([_kim], _watching.Counted);
+    }
+
+    [Theory]
+    [InlineData(0, Berlin, "A day has between 1 and 1440 minutes. Leave it empty for no limit.")]
+    [InlineData(1441, Berlin, "A day has between 1 and 1440 minutes. Leave it empty for no limit.")]
+    [InlineData(60, "Berlin", "This is no time zone. One looks like this: Europe/Berlin")]
+    [InlineData(60, " ", "This is no time zone. One looks like this: Europe/Berlin")]
+    [InlineData(60, $" {Berlin} ", null)]
+    [InlineData(null, "", null)]
+    public async Task What_makes_no_sense_is_not_saved(int? minutes, string zone, string? problem)
+    {
+        Assert.Equal(problem, await Save(zone, (_kim, minutes)));
+
+        Assert.Equal(problem is null && minutes is not null, _keeper.IsNeeded);
+    }
+
+    [Fact]
+    public async Task What_was_set_is_there_after_a_restart()
+    {
+        await Save((_kim, 120));
+
+        _sut = NewSut();
+
+        Assert.Equal("""{"on":true,"minutes":120}""", Describe(_kim));
+        Assert.Equal(
+            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120},{"id":"{{_tom}}","name":"tom","minutes":null}]}""",
+            JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public async Task Administrators_and_people_who_are_gone_have_no_limit()
+    {
+        Assert.Null(await Save((_dad, 60), (Guid.NewGuid(), 60)));
+        Assert.False(_keeper.IsNeeded);
+
+        await Save((_kim, 60), (_tom, 60));
+        _accounts[_kim].SetPermission(PermissionKind.IsAdministrator, true);
+        Look(Minute);
+
+        Assert.Equal(("""{"on":true,"minutes":null}""", """{"on":true,"minutes":60}"""), (Describe(_kim), Describe(_tom)));
+    }
+
+    [Fact]
+    public async Task The_page_says_how_much_was_watched()
+    {
+        await Save((_kim, 120), (_tom, 60));
+        Watch(_tom, 60 * Minute);
+        Watch(_kim, 45 * Minute);
+
+        Assert.Equal("Watched today: Kim 45 of 120 minutes, tom 60 of 60 minutes.", _sut.GetState());
+    }
+
+    // As an app reads them, which has the same examples in its tests.
+    [Fact]
+    public async Task Somebody_hears_how_they_stand()
+    {
+        Assert.Equal(ReadExample("limits/me-off"), GetStanding(_kim));
+
+        await Save((_kim, 120));
+        Watch(_kim, 72 * Minute);
+        Assert.Equal(ReadExample("limits/me"), GetStanding(_kim));
+
+        Watch(_kim, 48 * Minute, kind: BaseItemKind.Episode, at: 95 * Minute);
+        Assert.Equal(ReadExample("limits/me-finishing"), GetStanding(_kim));
+
+        Watch(_kim, 6 * Minute);
+        Assert.Equal(ReadExample("limits/me-over"), GetStanding(_kim));
+        Assert.Equal(ReadExample("limits/me-off"), GetStanding(_dad));
+    }
+
+    [Theory]
+    [InlineData("with-a-limit", false)]
+    [InlineData("with-limits-for-others", true)]
+    public async Task An_app_hears_what_the_examples_say(string example, bool isAdministrator)
+    {
+        await Save((_kim, 120));
+
+        var said = _sut.Describe(new(isAdministrator ? _dad : _kim));
+
+        said["v"] = new JsonArray(1);
+        Assert.Equal(JsonNode.Parse(ReadExample($"about/{example}"))!["features"]!["limits"]!.ToJsonString(), said.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Whoever_watches_is_told_that_little_is_left()
+    {
+        await Save((_kim, 60));
+        _jellyfin.Open(_kim, "phone");
+
+        Watch(_kim, 50 * Minute, app: "tv");
+        Assert.Equal([("tv", "10 minutes left today.")], _jellyfin.Sent);
+        Watch(_kim, 9 * Minute, app: "tv");
+        Assert.Equal(("tv", "1 minute left today."), _jellyfin.Sent[^1]);
+        Assert.Equal(2, _jellyfin.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Every_app_of_theirs_is_told_to_stop_when_the_time_is_over()
+    {
+        await Save((_kim, 1), (_tom, 60));
+        var (tablet, others) = (_jellyfin.Open(_kim, "tablet", title: Title), _jellyfin.Open(_tom, "laptop", title: Title));
+        _jellyfin.Report(tablet, isPaused: true);
+        _jellyfin.Open(_kim, "phone");
+
+        Watch(_kim, 59 * Second, app: "tv");
+        _jellyfin.Sent.Clear();
+        Watch(_kim, Second, app: "tv");
+
+        Assert.Equal([("tablet", Over), ("tv", Over), ("tablet", Stop), ("tv", Stop)], _jellyfin.Sent);
+        Assert.NotNull(others.NowPlayingItem);
+    }
+
+    [Fact]
+    public async Task One_that_goes_on_is_told_again_every_ten_seconds()
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute, app: "tv");
+        _jellyfin.Sent.Clear();
+
+        Watch(_kim, 9 * Second, app: "tv");
+        Assert.Empty(_jellyfin.Sent);
+        Watch(_kim, 11 * Second, app: "tv");
+        Assert.Equal([("tv", Stop), ("tv", Stop)], _jellyfin.Sent);
+    }
+
+    [Fact]
+    public async Task An_episode_that_is_nearly_over_goes_on()
+    {
+        await Save((_kim, 1));
+        _jellyfin.Sent.Clear();
+
+        Watch(_kim, Minute, app: "tv", kind: BaseItemKind.Episode, at: 95 * Minute);
+
+        Assert.Equal(("tv", "That's it for today. This episode may finish."), _jellyfin.Sent[^1]);
+        Assert.Null(Ask(_kim).Result);
+        Assert.NotNull(Ask(_kim, title: Guid.NewGuid()).Result);
+        Assert.DoesNotContain(("tv", Stop), _jellyfin.Sent);
+    }
+
+    // Only once, because from then on it may play music, of which the server hears no more either.
+    [Fact]
+    public async Task Whoever_watches_without_a_word_is_told_everywhere_and_that_app_to_stop()
+    {
+        await Save((_kim, 100));
+        _jellyfin.Open(_kim, "phone");
+        _jellyfin.Open(_kim, "tv");
+        var film = NewRequest(_kim, "Videos", "GetVideoStream", "?static=true", device: "tv");
+        _watching.Look(film);
+        await film.Send(1000);
+
+        Look(Watching.TimeToTell);
+
+        Assert.Equal([("phone", Over), ("tv", Over), ("tv", Stop)], _jellyfin.Sent);
+        Look(2 * Watching.TimeToStop);
+        Assert.Equal(3, _jellyfin.Sent.Count);
+        Assert.True(film.IsCut());
+    }
+
+    [Fact]
+    public async Task Nothing_begins_once_the_time_is_over()
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute, app: "tv");
+
+        var said = Assert.IsType<PlaybackInfoResponse>(Assert.IsType<ObjectResult>(Ask(_kim).Result).Value);
+        Assert.Equal((PlaybackErrorCode.NotAllowed, 0), (said.ErrorCode, said.MediaSources.Count));
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(Ask(_kim, "OpenLiveStream").Result).StatusCode);
+        // Some apps say only in the content which channel it is.
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(Ask(_kim, "OpenLiveStream", Guid.Empty).Result).StatusCode);
+        Assert.Null(Ask(_dad).Result);
+        Assert.Null(Ask(_tom).Result);
+        Assert.Null(Ask(null).Result);
+    }
+
+    [Theory]
+    [InlineData("GetPlaybackInfo")]
+    [InlineData("OpenLiveStream")]
+    public async Task Music_goes_on(string action)
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute);
+
+        Assert.Null(Ask(_kim, action, Song).Result);
+    }
+
+    // An app asks also when somebody only looks at a title.
+    [Fact]
+    public async Task They_hear_why_but_not_each_time()
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute, app: "tv");
+        _jellyfin.Open(_kim, "phone");
+        _jellyfin.Sent.Clear();
+
+        Ask(_kim, app: "phone");
+        Ask(_kim, app: "phone");
+        Ask(_kim, app: "tv");
+        Assert.Equal([("phone", Over)], _jellyfin.Sent);
+
+        Look(10 * Minute);
+        _jellyfin.Sent.Clear();
+        Ask(_kim, app: "phone");
+        Assert.Equal([("phone", Over)], _jellyfin.Sent);
+    }
+
+    [Fact]
+    public async Task Whoever_has_a_limit_cannot_download_a_film()
+    {
+        await Save((_kim, 60));
+
+        Assert.Equal(403, Load(_kim, "GetDownload", Title));
+        Assert.Equal(403, Load(_kim, "GetFile", Title));
+        Assert.Null(Load(_kim, "GetDownload", Song));
+        Assert.Null(Load(_kim, "GetDownload", Guid.NewGuid()));
+        Assert.Null(Load(_tom, "GetDownload", Title));
+        Assert.Null(Load(_dad, "GetDownload", Title));
+    }
+
+    // What goes out has no sign-in, and only who asked for it says whose it is.
+    [Fact]
+    public async Task Who_asked_how_to_play_it_is_known_later()
+    {
+        await Save((_kim, 1), (_tom, 1));
+        Watch(_kim, Minute);
+        _jellyfin.Open(_tom, "tv");
+        await Ask(_tom).After!(new(NewRequest(_tom, "MediaInfo", "GetPlaybackInfo"), []) { Result = new ObjectResult(new PlaybackInfoResponse { PlaySessionId = "play" }) });
+
+        var film = NewRequest(null, "Videos", "GetVideoStream", "?PlaySessionId=play", address: "192.168.1.99");
+        _watching.Look(film);
+        Assert.Null(film.Result);
+
+        Watch(_tom, Minute);
+        _watching.Look(film);
+        Assert.NotNull(film.Result);
+    }
+
+    [Fact]
+    public async Task What_was_watched_is_there_after_a_restart()
+    {
+        await Save((_kim, 60));
+        Watch(_kim, 10 * Second);
+        Assert.False(File.Exists(GetNote(_kim)));
+        Watch(_kim, 50 * Second);
+        Assert.Equal((new DateOnly(2026, 12, 27), 60), ReadNote(_kim));
+
+        // The rest is noted when the server ends.
+        Watch(_kim, 30 * Second);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sut.Run(new(canceled: true)));
+        Assert.Equal(90, ReadNote(_kim).Seconds);
+        Assert.Empty(_watching.Counted);
+
+        _sut = NewSut();
+        Assert.Equal((60 * Minute) - (90 * Second), _keeper.Find(_kim)!.Left);
+    }
+
+    [Fact]
+    public async Task Nothing_is_noted_of_somebody_who_watches_nothing()
+    {
+        await Save((_kim, 60));
+        Look(2 * Minute);
+
+        Assert.False(File.Exists(GetNote(_kim)));
+    }
+
+    // A disk may sleep while nobody watches.
+    [Fact]
+    public async Task Nothing_is_written_while_nobody_watches()
+    {
+        await Save((_kim, 60));
+        Watch(_kim, Minute);
+        File.Delete(GetNote(_kim));
+
+        Look(5 * Minute);
+
+        Assert.False(File.Exists(GetNote(_kim)));
+    }
+
+    [Fact]
+    public async Task It_counts_on_when_a_disk_is_full()
+    {
+        await Save((_kim, 2));
+        await File.WriteAllTextAsync(_jellyfin.At("data/everyfin"), "in the way", TestContext.Current.CancellationToken);
+        Watch(_kim, 2 * Minute);
+
+        Assert.Equal(
+            "Watched today: Kim 2 of 2 minutes. What was watched today cannot be written down, and is forgotten when Jellyfin starts again. The log says why.", _sut.GetState());
+        Assert.NotNull(Ask(_kim).Result);
+        Assert.Single(_log.Lines);
+
+        File.Delete(_jellyfin.At("data/everyfin"));
+        Look(Minute);
+        Assert.Equal("Watched today: Kim 2 of 2 minutes.", _sut.GetState());
+    }
+
+    [Fact]
+    public async Task Another_time_counts_at_once_and_what_was_watched_stays()
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute);
+        Assert.NotNull(Ask(_kim).Result);
+
+        await Save((_kim, 16));
+        Assert.Null(Ask(_kim).Result);
+        Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+
+        // Nobody gets a new day by having no limit for a moment.
+        await Save();
+        Assert.False(_keeper.IsNeeded);
+        await Save((_kim, 16));
+        Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+    }
+
+    // Something in Jellyfin fails for a while.
+    [Fact]
+    public async Task A_fault_does_not_end_the_counting()
+    {
+        await Save((_kim, 60), (_tom, 60));
+        _jellyfin.Sessions.Add(null!);
+        Watch(_kim, Minute);
+        Watch(_tom, Minute);
+        Assert.Equal((60 * Minute, 60 * Minute), (_keeper.Find(_kim)!.Left, _keeper.Find(_tom)!.Left));
+        Assert.Single(_log.Lines);
+
+        _jellyfin.Sessions.RemoveAll(session => session is null);
+        Watch(_kim, Minute);
+
+        Assert.Equal((59 * Minute, 60 * Minute), (_keeper.Find(_kim)!.Left, _keeper.Find(_tom)!.Left));
+    }
+
+    [Fact]
+    public async Task Somebody_whose_app_does_not_answer_holds_up_nobody()
+    {
+        await Save((_kim, 1), (_tom, 1));
+        _jellyfin.WhenSending = app => app == "tv" ? throw new IOException("gone") : Task.CompletedTask;
+        _jellyfin.Open(_kim, "tv", title: Title);
+        _jellyfin.Open(_tom, "tablet", title: Title);
+        for (var at = 0; at < 60; at++)
+        {
+            _jellyfin.Sessions.ForEach(session => _jellyfin.Report(session));
+            Look(Second);
+        }
+
+        Assert.Equal([("tablet", "1 minute left today."), ("tablet", Over), ("tablet", Stop)], _jellyfin.Sent);
+    }
+
+    // An answer that goes out as Jellyfin sends it, with the filter of the plugin around it.
+    [Fact]
+    public async Task In_the_plugin_a_fault_lets_the_film_through_and_the_next_one_is_counted()
+    {
+        using var jellyfin = new Cinema();
+        var (kim, film) = (jellyfin.AddPerson().Id, jellyfin.AddFilm("Metropolis").Id);
+        await using var server = new WebServer([typeof(HurryFeature), typeof(LimitsFeature)], jellyfin: jellyfin);
+        await server.InitializeAsync();
+        var limits = new { zone = Berlin, people = new Dictionary<Guid, object> { [kim] = new { minutes = 60 } } };
+        Assert.Equal("""{"problem":null}""", (await server.AskAs("administrator", "/everyfin/api/settings/limits", HttpMethod.Post, limits)).Says!.ToJsonString());
+
+        // Jellyfin fails when it is asked about a title.
+        jellyfin.Items.Insert(0, null!);
+        for (var at = 0; at < 2; at++)
+        {
+            using var answer = await server.Ask($"/Videos/{film}/stream?static=true", [$"X-Who: {kim}"]);
+            Assert.Equal("first second", await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+
+        Assert.StartsWith("Everyfin could not see who watches", Assert.Single(server.Log.Lines));
+        jellyfin.Items.RemoveAt(0);
+        await server.AskAs("administrator", "/everyfin/api/hurry/1/left", HttpMethod.Post, new { person = kim, seconds = 0 });
+        Assert.Equal(HttpStatusCode.Forbidden, (await server.AskAs($"{kim}", $"/Videos/{film}/stream")).Status);
+        Assert.Equal("over", (string)(await server.AskAs($"{kim}", "/everyfin/api/limits/1/me")).Says!["state"]!);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.Ask("/everyfin/api/limits/1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await server.AskAs("key", "/everyfin/api/limits/1/me")).Status);
+    }
+
+    private static string ReadExample(string name) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", $"{name}.json")))!.ToJsonString();
+
+    private static ResourceExecutingContext NewRequest(
+        Guid? person, string controller, string action, string query = "", Guid? title = null, string? device = null, string address = "192.168.1.20") =>
+        FilmRequest.New(title ?? Title, controller, action, query, person, device, address);
+
+    private Guid AddAccount(string name, bool isAdministrator = false)
+    {
+        var user = new User(name, "password", "reset") { Id = Guid.NewGuid() };
+        user.AddDefaultPermissions();
+        user.SetPermission(PermissionKind.IsAdministrator, isAdministrator);
+        _accounts[user.Id] = user;
+        return user.Id;
+    }
+
+    /// <summary>As after a start of the server.</summary>
+    private LimitsFeature NewSut()
+    {
+        var users = JellyfinStub.Create<IUserManager>(("GetUserById", asked => _accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => _accounts.Keys));
+        var children = new Children(new(users), users);
+        var viewers = new Viewers(_jellyfin.SessionManager, _jellyfin.Clock);
+        _watching = new(_jellyfin.SessionManager, _jellyfin.Library, viewers, _jellyfin.Clock);
+        var logger = LoggerFactory.Create(logs => logs.AddProvider(_log)).CreateLogger<Keeper>();
+        _keeper = new(new(_jellyfin.Paths), _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _jellyfin.Clock, logger);
+        return new(_keeper, children, viewers);
+    }
+
+    private Task<string?> Save(params (Guid Person, int? Minutes)[] people) => Save(Berlin, people);
+
+    private Task<string?> Save(string zone, params (Guid Person, int? Minutes)[] people) =>
+        _sut.SaveSettings(JsonSerializer.SerializeToElement(new { zone, people = people.ToDictionary(one => one.Person, one => new { minutes = one.Minutes }) }));
+
+    private string Describe(Guid person) => _sut.Describe(new(person)).ToJsonString();
+
+    private string GetStanding(Guid person) => JsonSerializer.Serialize(_sut.GetStanding(new(person)), JsonSerializerOptions.Web);
+
+    /// <summary>Time passes, and nobody does anything.</summary>
+    private void Look(TimeSpan passed)
+    {
+        for (var at = TimeSpan.Zero; at < passed; at += Second)
+        {
+            _jellyfin.Clock.Pass(Second);
+            _keeper.Look();
+        }
+    }
+
+    /// <summary>Somebody plays a film, tells of it every second, and stops.</summary>
+    private void Watch(Guid person, TimeSpan time, string app = "app", BaseItemKind kind = BaseItemKind.Movie, TimeSpan at = default)
+    {
+        var session = _jellyfin.Open(person, app, title: Title, kind: kind);
+        for (var passed = TimeSpan.Zero; passed < time; passed += Second)
+        {
+            _jellyfin.Report(session, at);
+            Look(Second);
+        }
+
+        _jellyfin.Sessions.Remove(session);
+        // It says so, and is there for a moment longer.
+        SessionInfo stopped = _jellyfin.Open(person, app);
+        _keeper.Look();
+        _jellyfin.Sessions.Remove(stopped);
+    }
+
+    private (IActionResult? Result, Func<ResourceExecutedContext?, Task>? After) Ask(Guid? person, string action = "GetPostedPlaybackInfo", Guid? title = null, string app = "phone")
+    {
+        var request = NewRequest(person, "MediaInfo", action, $"?itemId={title ?? Title:N}", title, app);
+        var after = _sut.Look(request);
+        return (request.Result, after);
+    }
+
+    private int? Load(Guid person, string action, Guid title)
+    {
+        var request = NewRequest(person, "Library", action, title: title);
+        _watching.Look(request);
+        return (request.Result as StatusCodeResult)?.StatusCode;
+    }
+
+    private string GetNote(Guid person) => _jellyfin.At($"data/everyfin/people/{person:N}/limits.json");
+
+    private (DateOnly Day, double Seconds) ReadNote(Guid person)
+    {
+        var note = JsonSerializer.Deserialize<LimitsNote>(File.ReadAllText(GetNote(person)), JsonSerializerOptions.Web)!;
+        return (note.Day, note.Seconds);
+    }
+}

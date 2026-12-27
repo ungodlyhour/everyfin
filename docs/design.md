@@ -1685,6 +1685,31 @@ Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and fiv
 
 So waiting costs nothing that can be told from chance. A disk of 150 MB a second needs 80 seconds for the same film. On 10.11 the long ones are an ffmpeg that has only begun and not opened its files yet. A film that goes out costs 1.3 to 1.6 s of a processor for each GB with the plugin and 1.1 to 1.3 without. For one of 80 Mbit/s that is 0.3 % of a processor more.
 
+#### Limits of time
+
+An administrator sets how long somebody may watch in a day, and the server sees to it, so that it holds in every app ([Limits](../plugin/Everyfin/Limits/README.md)).
+
+- **It takes three things at once.** The order to stop ends a film at once and keeps its place, but some apps have no line to the server, and others do not obey. Refusing ends what comes in pieces, as converted films and channels do. A file as it is goes out in one answer, so that has to be cut. The player still has what it has loaded, which can be some minutes.
+- **The server waits ten seconds before it cuts**, so an app that obeys closes everything by itself and shows no error.
+- **Whose a film is has to be certain.** Jellyfin gives a film to anybody who has its address, and its app for Android TV sends neither a sign-in nor a number with it. So a film without a name is refused only when everybody it could be is out of time, and only somebody it must be for pays for it.
+- **Jellyfin reads channels from itself.** When it converts one, its ffmpeg fetches that from the server's own address, and two who watch the same channel share it. That request is nobody's, or a child's limit could stop a parent's channel. What comes of it goes out in pieces, by which each of the two is known.
+- **Players are believed until they fall silent.** Time is counted every second, and is only certain with the next word of the player or the next bit of the film. A TV that was switched off says neither, so what was counted since then is given back.
+- **The rules know nothing of Jellyfin** (`Allowance`), and are told what time it is. Everything that can go wrong around them, such as a session that vanishes, a full disk or an app that does not answer, is caught for each person each second.
+- **A refusal is an answer of Jellyfin's own** (`NotAllowed`), for which every app has words. Why, says a message beside it, but at most every ten minutes, because apps ask how to play a title as soon as somebody looks at it.
+
+Tried with Jellyfin's own page in Chromium and with Everyfin on Linux, on 12.4 and 10.11.11, a film, a channel and the end of an episode each: both stopped when the time was over, said why, gave the tuner back, and began nothing more. Apps that do not obey were only pretended: a file was cut after 10 to 12 seconds, and a converted film and a channel got no further piece from the first second on.
+
+A piece of a converted film (68 KB, already made) for somebody without a limit, over eight rounds of 1,500 each by turns on a busy PC, in ms, with the processor time that it took the server:
+
+| | Jellyfin 12.4 | 10.11.11 |
+| --- | --- | --- |
+| Without the plugin | 7.8 (7.4) | 8.6 (8.2) |
+| With the plugin, before it knew limits | 7.5 (7.2) | 8.5 (8.0) |
+| Nobody has a limit | 7.6 (7.2) | 8.9 (8.3) |
+| Somebody else has one | 7.4 (7.1) | 8.5 (7.9) |
+
+That goes up and down by chance. By itself, looking at a request takes 6 to 10 µs without a limit for anybody, and up to 2 µs more with one. Looking every second at three people with a limit costs a server that does nothing else 0.05 s of a processor in a minute.
+
 #### Picking for several people
 
 People who sit together get a film or a series that suits all of them ([Pick for us](../plugin/Everyfin/Picks/README.md)). No single account can ask Jellyfin for that, because it answers for one person at a time.

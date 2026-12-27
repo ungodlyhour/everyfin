@@ -1,0 +1,306 @@
+using Jellyfin.Plugin.Everyfin.Frame;
+using Jellyfin.Plugin.Everyfin.Limits;
+using Xunit;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Limits;
+
+/// <summary>The rules without Jellyfin. A second passes only when a test says so.</summary>
+public sealed class AllowanceTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 27);
+    private static readonly DateTimeOffset Noon = new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(5);
+
+    private readonly Allowance _sut = NewSut(minutes: 60);
+    private readonly Dictionary<string, Player> _players = [];
+    private readonly List<Word> _said = [];
+    private DateOnly _today = Today;
+    private DateTimeOffset _now = Noon;
+
+    [Fact]
+    public void Everything_is_left_at_first()
+    {
+        Pass(Minute);
+
+        Assert.Equal((60 * Minute, true), (_sut.Left, _sut.MayHave(Guid.NewGuid())));
+    }
+
+    [Fact]
+    public void Whoever_plays_has_less_left()
+    {
+        Play("tv");
+        Pass(10 * Minute);
+
+        Assert.Equal(50 * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void A_pause_costs_nothing()
+    {
+        Play("tv");
+        Pass(10 * Minute);
+        Play("tv", isPaused: true);
+        Pass(10 * Minute);
+
+        Assert.Equal(50 * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void Two_devices_at_once_cost_no_more_than_one()
+    {
+        Play("tv");
+        Play("tablet");
+        Pass(10 * Minute);
+
+        Assert.Equal(50 * Minute, _sut.Left);
+    }
+
+    // It says nothing of that. Its last word was ten minutes ago, or Jellyfin has noticed before.
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(1, true)]
+    public void A_television_that_was_switched_off_costs_nothing_more(int minutes, bool isGone)
+    {
+        Play("tv");
+        Pass(10 * Minute);
+        Pass(minutes * Minute, isSilent: true);
+        Assert.Equal((50 - minutes) * Minute, _sut.Left);
+        if (isGone)
+        {
+            _players.Clear();
+        }
+
+        Pass(6 * Minute, isSilent: true);
+
+        // The second of its last word is given back, too.
+        Assert.Equal((50 * Minute) + Second, _sut.Left);
+    }
+
+    [Fact]
+    public void An_app_that_tells_only_of_the_end_costs_what_it_played()
+    {
+        Play("old");
+        Pass(4 * Minute, isSilent: true);
+        Stop("old");
+        Pass(6 * Minute);
+
+        Assert.Equal(56 * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void One_that_goes_silent_costs_nothing_while_another_plays()
+    {
+        Play("tv");
+        Play("tablet");
+        for (var at = 0; at < 10; at++)
+        {
+            Pass(Minute, isSilent: true);
+            Play("tablet");
+        }
+
+        Assert.Equal(50 * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void What_no_player_tells_of_costs_as_much_as_it_lasts()
+    {
+        Pass(Second, unreported: 90 * Second);
+        Play("tv");
+        Pass(Second, unreported: 30 * Second);
+
+        Assert.Equal((60 * Minute) - (121 * Second), _sut.Left);
+    }
+
+    [Fact]
+    public void They_are_told_when_little_is_left_and_when_nothing_is()
+    {
+        Play("tv");
+
+        Pass(50 * Minute - Second);
+        Assert.Empty(_said);
+        Pass(Second);
+        Assert.Equal([Word.FewMinutes], _said);
+        Pass(9 * Minute);
+        Assert.Equal([Word.FewMinutes, Word.LastMinute], _said);
+        Pass(Minute - Second);
+        Assert.True(_sut.MayHave(_players["tv"].Title!.Value));
+        Pass(Second);
+        Assert.Equal([Word.FewMinutes, Word.LastMinute, Word.Over], _said);
+        Assert.Equal((TimeSpan.Zero, false, false), (_sut.Left, _sut.MayHave(_players["tv"].Title!.Value), _sut.IsFinishing));
+
+        Pass(5 * Minute);
+        Assert.Equal(3, _said.Count);
+    }
+
+    [Fact]
+    public void Nobody_is_told_who_does_not_watch()
+    {
+        Pass(Second, unreported: 55 * Minute);
+        Assert.Equal([Word.FewMinutes], _said);
+        Pass(Minute);
+        Play("tv", isPaused: true);
+        Pass(Minute);
+        Assert.Equal([Word.FewMinutes], _said);
+
+        var sut = NewSut(minutes: 5);
+        Assert.Null(sut.Count(Today, Second, [], [], TimeSpan.Zero));
+        Assert.Equal(Word.FewMinutes, sut.Count(Today, Second, [], [], Second));
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    [InlineData(null, false)]
+    public void An_episode_with_little_left_may_finish(int? rest, bool mayFinish)
+    {
+        var title = Play("tv", rest: rest * Minute);
+        Pass(60 * Minute);
+
+        Assert.Equal(mayFinish ? Word.MayFinish : Word.Over, _said[^1]);
+        Assert.Equal((mayFinish, false, mayFinish), (_sut.MayHave(title), _sut.MayHave(Guid.NewGuid()), _sut.IsFinishing));
+    }
+
+    // It is no way to watch it again.
+    [Fact]
+    public void It_has_only_as_long_as_it_needs()
+    {
+        var title = Play("tv", rest: 5 * Minute);
+        Pass(60 * Minute);
+        Pass(6 * Minute - Second);
+        Assert.True(_sut.MayHave(title));
+
+        Pass(Second);
+        Assert.Equal((false, Word.Over), (_sut.MayHave(title), _said[^1]));
+    }
+
+    [Fact]
+    public void A_pause_takes_nothing_from_its_end()
+    {
+        var title = Play("tv", rest: 5 * Minute);
+        Pass(60 * Minute);
+        Play("tv", title, isPaused: true, rest: 5 * Minute);
+        Pass(60 * Minute);
+
+        Assert.True(_sut.MayHave(title));
+    }
+
+    [Fact]
+    public void It_is_over_once_it_has_finished()
+    {
+        var title = Play("tv", rest: 5 * Minute);
+        Pass(60 * Minute);
+        Pass(4 * Minute);
+        // Its line to the server was gone for a moment.
+        _players.Clear();
+        Pass(Minute - Second);
+        Assert.True(_sut.MayHave(title));
+        Play("tv", title, rest: Minute);
+        Pass(Second);
+        Stop("tv");
+        Pass(Minute);
+
+        Assert.Equal((false, false, Word.MayFinish), (_sut.MayHave(title), _sut.IsFinishing, _said[^1]));
+    }
+
+    [Fact]
+    public void An_episode_that_begins_later_may_not_finish()
+    {
+        Play("tv");
+        Pass(60 * Minute);
+
+        Assert.False(_sut.MayHave(Play("tv", rest: Minute)));
+    }
+
+    [Fact]
+    public void More_time_opens_everything_again()
+    {
+        var title = Play("tv");
+        Pass(60 * Minute);
+        _said.Clear();
+
+        _sut.Limit += 15 * Minute;
+        Pass(Second);
+        Assert.Equal((true, 15 * Minute - Second), (_sut.MayHave(title), _sut.Left));
+        Pass(15 * Minute);
+        Assert.Equal([Word.FewMinutes, Word.LastMinute, Word.Over], _said);
+    }
+
+    [Fact]
+    public void A_new_day_begins_with_everything()
+    {
+        var title = Play("tv");
+        Pass(60 * Minute);
+        Assert.False(_sut.MayHave(title));
+
+        _today = Today.AddDays(1);
+        Pass(Second);
+
+        Assert.Equal((true, 60 * Minute - Second), (_sut.MayHave(title), _sut.Left));
+        Assert.Equal(new(_today, 1), _sut.Note);
+    }
+
+    // A server without a battery begins years ago or ahead, and somebody may set another zone.
+    [Theory]
+    [InlineData(-1, 50)]
+    [InlineData(-2, 60)]
+    [InlineData(-3000, 60)]
+    [InlineData(3000, 60)]
+    public void A_clock_that_goes_back_a_little_gives_nobody_a_new_day(int days, int left)
+    {
+        Play("tv");
+        Pass(10 * Minute);
+        Stop("tv");
+
+        _today = Today.AddDays(days);
+        Pass(Second);
+
+        Assert.Equal(left * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void What_was_noted_counts_after_a_restart()
+    {
+        Play("tv");
+        Pass(20 * Minute);
+
+        Assert.Equal(new(Today, 1200), _sut.Note);
+        Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left);
+    }
+
+    private static Allowance NewSut(int minutes) => new(new(Today, 0)) { Limit = minutes * Minute };
+
+    private Guid Play(string app, Guid? title = null, bool isPaused = false, TimeSpan? rest = null)
+    {
+        _players[app] = new(app, app, title ?? Guid.NewGuid(), isPaused, _now, rest, IsSilent: false);
+        return _players[app].Title!.Value;
+    }
+
+    private void Stop(string app) => _players[app] = _players[app] with { Title = null };
+
+    /// <summary>Lets it pass second by second, in which every app tells of what it does.</summary>
+    private void Pass(TimeSpan time, bool isSilent = false, TimeSpan unreported = default)
+    {
+        for (var end = _now + time; _now < end;)
+        {
+            _now += Second;
+            if (!isSilent)
+            {
+                foreach (var (app, player) in _players)
+                {
+                    _players[app] = player with { LastSign = _now };
+                }
+            }
+
+            Player[] all = [.. _players.Values];
+            var alive = all.Where(player => player.Title is not null && _now - player.LastSign < Patience).ToArray();
+            if (_sut.Count(_today, Second, alive, all, unreported) is { } word)
+            {
+                _said.Add(word);
+            }
+
+            unreported = TimeSpan.Zero;
+        }
+    }
+}

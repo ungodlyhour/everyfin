@@ -53,7 +53,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [requests](../plugin/Everyfin/Requests/README.md): people request films and series from Seerr through the server, which an administrator connects once.
 
-<!-- limits -->
+- [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets. It holds in every app, and one that asks can say how much is left.
 
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. No app uses it yet.
 
@@ -122,6 +122,19 @@ public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
 - **What fails twice is left alone** until its file is another one. When something is wrong that is no fault of one job, it rests for ten minutes. Somebody who wants to watch is no failure.
 
 `Watching` sees every request, as soon as one feature has it in its constructor. It knows films by the names of the methods in Jellyfin's controllers, which are the same in 10.11.0, 10.11.11 and 12.4.
+
+### Whose a film is
+
+For the people in `Watching.Counted`, whom only [limits](../plugin/Everyfin/Limits/README.md) puts there, it also finds out whose a film is, how much of it goes out, and what their players say. While nobody is in there, nothing of that is looked up.
+
+- **Whose:** the first of these that says something (`Viewers`): the sign-in, the number that Jellyfin gave the playback or the opened channel, everybody who has asked how to play this title from the same address, everybody who is signed in there. A film is theirs only when it can be for nobody else.
+- **How much:** `TakeUnreported` has the length of what went out and no player told of. `FindPlayers` has what the players say.
+- **No more:** `MayHave` says who may have which film. It is asked for every request, and once a second for what still goes out.
+- A channel that the server reads from its own address, to convert it, is nobody's.
+
+Whoever hands out films by an address of their own asks `Watching.Counted` whether somebody has a limit. They have no downloads.
+
+What goes wrong in `Watching` lets the film through, and the next request is looked at as usual.
 
 ### Whoever watches together
 

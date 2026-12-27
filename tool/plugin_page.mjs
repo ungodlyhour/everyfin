@@ -31,6 +31,7 @@ try {
   else {
     await useSubtitles();
     await useRequests();
+    await useLimits();
   }
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
@@ -70,6 +71,42 @@ async function useRequests() {
   await save('', '');
   await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
   assert.deepEqual([await page.run(`${person}.checked`), await text(`${requests} .everyfin-state`)], [true, '']);
+}
+
+async function useLimits() {
+  const limits = '[data-feature=limits]';
+  const ask = (type, path, content) => page.run(`ApiClient.ajax({ type: '${type}', url: ApiClient.getUrl('${path}'), contentType: 'application/json', dataType: 'json', data: ${JSON.stringify(JSON.stringify(content))} })`);
+  const load = async () => {
+    await page.run(`Dashboard.navigate('dashboard')`);
+    await until(`!${$('')}?.checkVisibility()`, 'another page');
+    await page.run(`Dashboard.navigate('configurationpage?name=Everyfin')`);
+    await until(`window.everyfinPage.checkVisibility() && everyfinPage.querySelector('.everyfin-save').checkVisibility()`, 'the page again');
+  };
+  // Its label says who it is for. An administrator has none.
+  const fields = () => page.run(`[...everyfinPage.querySelectorAll('${limits} .everyfin-children input')].map((input) => [input.closest('.inputContainer').innerText.trim(), input.value])`);
+  const save = async (minutes, zone) => {
+    await page.run(`everyfinPage.querySelector('${limits} .everyfin-children input').value = '${minutes}'; everyfinPage.querySelector('${limits} [name=zone]').value = '${zone}'; everyfinPage.querySelector('.everyfin-save').click()`);
+  };
+  const line = `everyfinPage.querySelector('${limits} .everyfin-state').textContent`;
+  assert.deepEqual(await fields(), []);
+  const { Id: kim } = await ask('POST', 'Users/New', { Name: 'Kim', Password: 'only-for-this-test' });
+  await load();
+  await until(`everyfinPage.querySelector('${limits} .everyfin-children input')`, 'a field for whoever is new');
+  assert.deepEqual(await fields(), [['Kim', '']]);
+  assert.equal(await page.run(`everyfinPage.querySelector('${limits} [name=zone]').value`), await page.run('Intl.DateTimeFormat().resolvedOptions().timeZone'));
+
+  await save(45, 'Berlin');
+  await until(`${line} === 'This is no time zone. One looks like this: Europe/Berlin'`, 'what is wrong with the zone');
+  await save(45, 'Europe/Berlin');
+  await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+  await until(`${line} === 'Watched today: Kim 0 of 45 minutes.'`, 'how much was watched');
+  await page.run(`everyfinPage.querySelector('${limits}').scrollIntoView()`);
+  await shoot('limits');
+  await load();
+  await until(`everyfinPage.querySelector('${limits} .everyfin-children input')?.value === '45'`, 'the minutes that were saved');
+  await save('', 'Europe/Berlin');
+  await until(`${line} === ''`, 'the end of the limit');
+  await page.run(`ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Users/${kim}') })`);
 }
 
 async function use() {

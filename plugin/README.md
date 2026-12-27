@@ -47,6 +47,24 @@ With [Seerr](https://seerr.dev), people ask for films and series that your serve
 - The key can do everything in Seerr. It stays on your server, and no app gets it.
 - Pictures of these titles come through your server from TMDB, so that TMDB does not learn who looks at what.
 
+## Time for children
+
+You say how many minutes somebody may watch in a day, and that holds on every device and in every app for Jellyfin, not only in Everyfin. Nobody has a limit until you set one, and nothing changes for everybody else.
+
+1. Open the page of Everyfin in the Dashboard, and enter the minutes beside their name.
+2. Look whether the time zone is where they live, and press Save.
+
+- Films, series, recordings and live TV count, also when an app is told not to note what is watched. A pause does not count, and two devices at once cost no more than one. Music and audiobooks do not count, and go on when the time is over.
+- They hear when ten minutes are left, and when one is. Then the film stops and keeps its place. An episode with ten minutes left at most may finish.
+- An app that does not obey gets nothing more of the film after ten seconds. It may show for a while what it has loaded already.
+- A new day begins at 4:00 in the morning, so a late evening still belongs to the day before.
+- Whoever has a limit cannot download films or episodes. An app that plays films by the address for downloads cannot play them either.
+- The page says how much each of them has watched today. The server keeps no list of what that was.
+
+**It cannot help** when a child knows another account or finds one without a password, uses your phone while it is open, or has films on a device already. Administrators have no limit.
+
+If you turn the plugin off or take it off, the limits end.
+
 ## Pick for us
 
 Two people have searched for a film for longer than it takes. With this, everybody who sits there comes in with their own account, and the server finds films and series that suit all of them: what each of them may see, by their age, tags and libraries, what nobody has begun, and what is not too long. What was watched to its end then counts as watched for all of them.

@@ -1,0 +1,39 @@
+<div data-feature="limits" style="order: 4">
+  <h2>Time for children</h2>
+  <p>How long somebody may watch in a day, in every app for Jellyfin. Films, series and live TV count. Music and audiobooks do not.</p>
+  <div class="everyfin-children" style="display: flex; flex-wrap: wrap; gap: 0 1.5em"></div>
+  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Whoever has one cannot download films and episodes.</div>
+  <div class="inputContainer" style="margin-top: 1.5em">
+    <input is="emby-input" type="text" name="zone" label="Time zone" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="fieldDescription">Where they live, such as Europe/Berlin. A day begins there at 4:00 in the morning.</div>
+  </div>
+  <div class="fieldDescription">Whoever knows another account, or finds one without a password, can go on watching there. Administrators have no limit.</div>
+  <script>
+    {
+      const part = everyfinPage.querySelector('[data-feature=limits]');
+      const [list, zone] = [part.querySelector('.everyfin-children'), part.querySelector('[name=zone]')];
+
+      part.show = (settings) => {
+        // Containers often go by UTC, so the first guess is where this browser is.
+        zone.value = settings.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        list.textContent = '';
+        for (const { id, name, minutes } of settings.people) {
+          const field = document.createElement('div');
+          field.className = 'inputContainer';
+          field.style.width = '12em';
+          field.innerHTML = '<input is="emby-input" type="number" min="1" max="1440" step="1">';
+          const input = field.firstChild;
+          input.setAttribute('label', name);
+          input.dataset.person = id;
+          input.value = minutes ?? '';
+          list.append(field);
+        }
+      };
+
+      part.read = () => ({
+        zone: zone.value,
+        people: Object.fromEntries([...list.querySelectorAll('input')].filter((input) => input.value !== '').map((input) => [input.dataset.person, { minutes: Number(input.value) }])),
+      });
+    }
+  </script>
+</div>

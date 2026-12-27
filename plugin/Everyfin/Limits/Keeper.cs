@@ -1,0 +1,334 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Globalization;
+using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.Everyfin.Frame;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Session;
+using Microsoft.Extensions.Logging;
+using BaseItem = MediaBrowser.Controller.Entities.BaseItem;
+
+namespace Jellyfin.Plugin.Everyfin.Limits;
+
+/// <summary>
+/// Looks every second at those who have a limit: counts what they watch, tells them when little is left, and ends it when nothing is. A player
+/// is told to stop. One that does not is refused whatever it loads next, and then cut off from what it still loads.
+/// </summary>
+internal sealed class Keeper
+{
+    /// <summary>Under which the settings and what was watched are kept, too.</summary>
+    public const string Name = "limits";
+
+    /// <summary>So many different ones are in the log until the next start.</summary>
+    private const int MostFaults = 50;
+
+    private static readonly TimeSpan Pace = TimeSpan.FromSeconds(1);
+
+    /// <summary>How much is lost at most when the server is killed. Who has a limit is looked up as often.</summary>
+    private static readonly TimeSpan BetweenNotes = TimeSpan.FromMinutes(1);
+
+    /// <summary>A player that goes on is told again, and nobody waits longer for one that does not answer.</summary>
+    private static readonly TimeSpan BetweenOrders = TimeSpan.FromSeconds(10);
+
+    /// <summary>Apps ask how to play a title also when somebody only looks at it, so its refusal says why only now and then.</summary>
+    private static readonly TimeSpan BetweenReasons = TimeSpan.FromMinutes(10);
+
+    /// <summary>After a pause of the whole computer nobody has watched for all of it.</summary>
+    private static readonly TimeSpan LongestTick = TimeSpan.FromSeconds(30);
+
+    private readonly Kept _kept;
+    private readonly Watching _watching;
+    private readonly Children _children;
+    private readonly ISessionManager _sessions;
+    private readonly ILibraryManager _library;
+    private readonly TimeProvider _clock;
+    private readonly ILogger<Keeper> _logger;
+
+    private readonly Lock _turn = new();
+    private readonly ConcurrentDictionary<string, long> _told = new();
+    private readonly ConcurrentDictionary<string, long> _ordered = new();
+    private readonly ConcurrentDictionary<Guid, LimitsNote> _noted = new();
+    private readonly ConcurrentDictionary<string, bool> _faults = new();
+    private volatile ImmutableDictionary<Guid, Allowance> _allowances = ImmutableDictionary<Guid, Allowance>.Empty;
+    private Days _days = new(TimeZoneInfo.Local);
+    private long _lastLook;
+    private long _lastNote;
+
+    public Keeper(
+        Kept kept, Watching watching, Children children, ISessionManager sessions, ILibraryManager library, TimeProvider clock, ILogger<Keeper> logger)
+    {
+        (_kept, _watching, _children, _sessions, _library, _clock, _logger) = (kept, watching, children, sessions, library, clock, logger);
+        (_lastLook, _lastNote) = (clock.GetTimestamp(), clock.GetTimestamp());
+        Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
+        watching.MayHave = MayHave;
+        Guard(Refresh);
+    }
+
+    public LimitsSettings Settings { get; private set; }
+
+    /// <summary>Whether anybody has a limit. Without one nothing here does anything.</summary>
+    public bool IsNeeded => !_allowances.IsEmpty;
+
+    /// <summary>Why what was watched cannot be noted. It is counted all the same.</summary>
+    public string? Problem { get; private set; }
+
+    public IEnumerable<KeyValuePair<Guid, Allowance>> All => _allowances;
+
+    public Allowance? Find(Guid person) => _allowances.GetValueOrDefault(person);
+
+    /// <summary>When the day ends on which this was watched.</summary>
+    public DateTimeOffset GetEndOfDay(Allowance allowance) => _days.GetEnd(allowance.Note.Day);
+
+    public void Change(LimitsSettings settings)
+    {
+        lock (_turn)
+        {
+            _kept.SetSettings(Name, settings);
+            Settings = settings;
+            Refresh();
+        }
+    }
+
+    public async Task Run(CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(Pace, _clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                Look();
+            }
+        }
+        finally
+        {
+            NoteAll();
+            // Nobody looks at the clock any more, so nobody may be kept from anything.
+            (_allowances, _watching.Counted) = (ImmutableDictionary<Guid, Allowance>.Empty, ImmutableHashSet<Guid>.Empty);
+        }
+    }
+
+    /// <summary>Counts what has passed since the last time, and does what follows from that.</summary>
+    internal void Look()
+    {
+        var passed = _clock.GetElapsedTime(_lastLook);
+        _lastLook = _clock.GetTimestamp();
+        var today = _days.Find(_clock.GetUtcNow());
+        foreach (var (person, allowance) in _allowances)
+        {
+            // What goes wrong with one of them is the same for nobody else, and may go well in a second.
+            Guard(() => Look(person, allowance, today, passed < LongestTick ? passed : Pace));
+        }
+
+        if (IsNeeded)
+        {
+            Guard(_watching.CutWhatIsOver);
+        }
+
+        if (_clock.GetElapsedTime(_lastNote) >= BetweenNotes)
+        {
+            _lastNote = _lastLook;
+            NoteAll();
+            Guard(Refresh);
+        }
+    }
+
+    /// <summary>Whether somebody may begin to watch a title. When not, they are told why.</summary>
+    public bool MayBegin(Person person, Guid title, string? device)
+    {
+        if (Find(person.Id) is not { } allowance || allowance.MayHave(title) || IsSound(title))
+        {
+            return true;
+        }
+
+        Tell(_watching.FindPlayers(person.Id).Where(player => player.Device == device && !WasLately(_told, player.Id, BetweenReasons)), Word.Over, allowance);
+        return false;
+    }
+
+    private static string Describe(Word word, TimeSpan left) => word switch
+    {
+        Word.FewMinutes => string.Create(CultureInfo.InvariantCulture, $"{Math.Ceiling(left.TotalMinutes)} minutes left today."),
+        Word.LastMinute => "1 minute left today.",
+        Word.MayFinish => "That's it for today. This episode may finish.",
+        _ => "That's it for today. You can go on tomorrow.",
+    };
+
+    /// <summary>What is not known counts as a film. Jellyfin fails when it is asked about no title at all.</summary>
+    private bool IsSound(Guid title) => title != Guid.Empty && _library.GetItemById<BaseItem>(title) is { MediaType: MediaType.Audio };
+
+    private bool MayHave(Guid person, Film film)
+    {
+        if (Find(person) is not { } allowance)
+        {
+            return true;
+        }
+
+        return film.IsDownload
+            ? _library.GetItemById<BaseItem>(film.Title) is not { MediaType: MediaType.Video }
+            : allowance.MayHave(film.Title) || allowance.MayHave(film.Version);
+    }
+
+    /// <summary>Has the limits as they are set now. Who has watched how much today stays.</summary>
+    private void Refresh()
+    {
+        lock (_turn)
+        {
+            _days = new(TimeZoneInfo.TryFindSystemTimeZoneById(Settings.Zone ?? "", out var zone) ? zone : TimeZoneInfo.Local);
+            var before = _allowances;
+            var after = ImmutableDictionary.CreateBuilder<Guid, Allowance>();
+            foreach (var (id, limit) in Settings.People ?? new Dictionary<Guid, Limit>())
+            {
+                if (limit.Minutes is { } minutes && !_children.IsAdministrator(id))
+                {
+                    var allowance = before.GetValueOrDefault(id) ?? NewAllowance(id);
+                    allowance.Limit = TimeSpan.FromMinutes(minutes);
+                    after.Add(id, allowance);
+                }
+            }
+
+            foreach (var (id, allowance) in before.Where(one => !after.ContainsKey(one.Key)))
+            {
+                Note(id, allowance);
+            }
+
+            _allowances = after.ToImmutable();
+            _watching.Counted = _allowances.Keys.ToHashSet();
+        }
+    }
+
+    private void Look(Guid person, Allowance allowance, DateOnly today, TimeSpan passed)
+    {
+        var all = _watching.FindPlayers(person);
+        var alive = all.Where(_watching.IsAlive).ToArray();
+        var word = allowance.Count(today, passed, alive, all, _watching.TakeUnreported(person, all));
+        if (word is { } said)
+        {
+            // Whoever watches without a word is told wherever they are signed in.
+            Tell(alive.Length > 0 ? alive : all, said, allowance);
+        }
+
+        if (word is Word.Over or Word.MayFinish)
+        {
+            Note(person, allowance);
+        }
+
+        foreach (var player in all)
+        {
+            // One that says nothing is told once. Later it may play music, of which the server hears nothing either.
+            var goesOn = player.Title is { } title ? !allowance.MayHave(title) && !WasLately(_ordered, player.Id, BetweenOrders) : word == Word.Over && player.IsSilent;
+            if (goesOn)
+            {
+                _ordered[player.Id] = _clock.GetTimestamp();
+                _ = Send(stop => _sessions.SendPlaystateCommand(null, player.Id, new() { Command = PlaystateCommand.Stop }, stop));
+            }
+        }
+    }
+
+    private void Tell(IEnumerable<Player> players, Word word, Allowance allowance)
+    {
+        var text = Describe(word, allowance.Left);
+        foreach (var player in players)
+        {
+            if (word == Word.Over)
+            {
+                _told[player.Id] = _clock.GetTimestamp();
+            }
+
+            // By the last one, an app with words of its own knows what it is.
+            var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = "time" }) { Name = GeneralCommandType.DisplayMessage };
+            _ = Send(stop => _sessions.SendGeneralCommand(null, player.Id, message, stop));
+        }
+    }
+
+    private bool WasLately(ConcurrentDictionary<string, long> when, string player, TimeSpan time) =>
+        when.TryGetValue(player, out var last) && _clock.GetElapsedTime(last) < time;
+
+    /// <summary>Nobody waits for a device that does not answer.</summary>
+    private async Task Send(Func<CancellationToken, Task> send)
+    {
+        try
+        {
+            using var enough = new CancellationTokenSource(BetweenOrders, _clock);
+            await send(enough.Token);
+        }
+        catch (Exception e)
+        {
+            // It may have gone in the meantime. What it loads ends all the same.
+            Say(e);
+        }
+    }
+
+    private Allowance NewAllowance(Guid person)
+    {
+        var allowance = new Allowance(ReadNote(person));
+        _noted[person] = allowance.Note;
+        return allowance;
+    }
+
+    private LimitsNote ReadNote(Guid person)
+    {
+        try
+        {
+            if (_kept.GetNote<LimitsNote>(Name, new(person)) is { } note)
+            {
+                return note;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say(e);
+        }
+
+        return new(_days.Find(_clock.GetUtcNow()), 0);
+    }
+
+    private void NoteAll()
+    {
+        foreach (var (person, allowance) in _allowances)
+        {
+            Note(person, allowance);
+        }
+    }
+
+    private void Note(Guid person, Allowance allowance)
+    {
+        // A disk may sleep while nobody watches.
+        var note = allowance.Note;
+        if (_noted.GetValueOrDefault(person) == note)
+        {
+            return;
+        }
+
+        try
+        {
+            _kept.SetNote(Name, note, new(person));
+            (_noted[person], Problem) = (note, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Problem = "What was watched today cannot be written down, and is forgotten when Jellyfin starts again. The log says why.";
+            Say(e);
+        }
+    }
+
+    private void Guard(Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception e)
+        {
+            Say(e);
+        }
+    }
+
+    // One that comes again every second would fill the log, and so would many.
+    private void Say(Exception e)
+    {
+        if (_faults.Count < MostFaults && _faults.TryAdd(e.Message, true))
+        {
+            _logger.LogWarning(e, "Everyfin goes on counting, but this has failed");
+        }
+    }
+}
