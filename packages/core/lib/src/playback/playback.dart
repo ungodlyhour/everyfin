@@ -2517,6 +2517,7 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
+      unawaited(_reporter.claim(plan));
       _isLineOld = false;
       if (current.isGrowing) {
         _showTracks(plan.source);
@@ -2574,6 +2575,7 @@ class Playback {
       _events = session.events.listen(_onEvent);
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       final told = state.value.isLive ? null : _openedAt;
+      unawaited(_reporter.handOver(plan));
       await session.prepare(start: told);
       if (isStale()) {
         return;

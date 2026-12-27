@@ -127,7 +127,7 @@ void main() {
     await ctx.sut.start(_channel, custom: const CustomQuality(lines: 720));
 
     expect(ctx.phase, PlaybackPhase.playing);
-    expect(ctx.server.to('/LiveStreams/Close'), hasLength(1), reason: 'that one is given back');
+    expect(ctx.returned, hasLength(1), reason: 'that one is given back');
     expect(ctx.bodies('/Items/item1/PlaybackInfo').map((body) => body['AllowAudioStreamCopy']), [true, false]);
   });
 

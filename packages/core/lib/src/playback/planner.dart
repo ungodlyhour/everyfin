@@ -95,6 +95,10 @@ class PlannedConversion {
   final bool maySoundBeKept;
 }
 
+/// A channel by the names it has on the server: the first is that of everybody who watches it, the second only of this
+/// device, and [sourceId] says what is played. When the server converts it for this device, the end of that gives it back.
+typedef OpenChannel = ({String liveStreamId, String? playSessionId, String? sourceId, bool isConverted});
+
 class PlaybackPlan {
   const PlaybackPlan({
     required this.uri,
@@ -126,7 +130,17 @@ class PlaybackPlan {
   /// As the server prepared it. A live one is only complete once it has been opened.
   final MediaSourceInfo source;
 
-  bool get isChannel => source.liveStreamId != null;
+  bool get isChannel => channel != null;
+
+  OpenChannel? get channel => switch (source.liveStreamId) {
+    final String liveStreamId => (
+      liveStreamId: liveStreamId,
+      playSessionId: playSessionId,
+      sourceId: source.id,
+      isConverted: method != PlayMethod.directPlay,
+    ),
+    null => null,
+  };
 
   /// Whether the server reads this channel itself and hands it on. Otherwise its converter has a line of its own to
   /// whoever sends it.

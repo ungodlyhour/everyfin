@@ -9,6 +9,7 @@ import 'fakes.dart';
 const _end = 'DELETE /Videos/ActiveEncodings';
 const _report = 'POST /Sessions/Playing/Stopped';
 const _close = 'POST /LiveStreams/Close';
+const _claim = 'POST /Sessions/Playing/Progress';
 const _withoutAnswer = <Object?>[401, 404, 500, ServerUnreachable('')];
 
 const _film = MediaSourceInfo({'Id': 'source1'});
@@ -44,6 +45,7 @@ PlaybackSnapshot _newSnapshot({
 class _Context {
   final server = FakeServer({
     'POST /Sessions/Playing': 204,
+    _claim: 204,
     _end: 204,
     _report: 204,
     _close: 204,
@@ -54,14 +56,32 @@ class _Context {
     'DELETE /UserPlayedItems/item1': <String, Object?>{},
   });
   final changes = <LibraryChange>[];
+  Duration now = Duration.zero;
   late final sut = PlaybackReporter(
     client: server.client(),
     logger: MemoryLogger(),
     queue: PlayQueue(),
     onStopped: changes.add,
+    now: () => DateTime(2026).add(now),
   );
 
-  Map<String, Object?> get report => server.to('/Sessions/Playing/Stopped').single.body! as Map<String, Object?>;
+  /// A channel plays, and the server knows it.
+  Future<PlaybackSnapshot> startChannel(MediaSourceInfo source, {bool isLeftEarly = false}) async {
+    final snapshot = _newSnapshot(source: source, isLeftEarly: isLeftEarly);
+    await sut.claim(snapshot.plan);
+    await sut.start(snapshot);
+    server.requests.clear();
+    return snapshot;
+  }
+
+  /// What the server is told to be on here, by each report until its end.
+  Iterable<Object?> get liveStreams => server.requests
+      .where((request) => {'/Sessions/Playing', '/Sessions/Playing/Progress'}.contains(request.uri.path))
+      .map((request) => (request.body! as Map<String, Object?>)['LiveStreamId']);
+
+  Iterable<Object?> get reports => server.to('/Sessions/Playing/Stopped').map((request) => request.body);
+
+  Map<String, Object?> get report => reports.single! as Map<String, Object?>;
 }
 
 void main() {
@@ -211,21 +231,96 @@ void main() {
 
   group('the end of a channel', () {
     test('gives the tuner back once nothing reads from it any more', () async {
+      final snapshot = await ctx.startChannel(_channel);
       final ending = ctx.server.answers[_end] = Completer<Object?>();
 
-      unawaited(ctx.sut.stop(_newSnapshot(source: _channel)));
+      unawaited(ctx.sut.stop(snapshot));
       await pumpEventQueue();
-      expect(ctx.server.changes, [_end]);
+      expect(ctx.reports, isEmpty);
       ending.complete();
       await ctx.sut.isDone;
 
-      expect(ctx.server.changes, [_end, _report]);
       expect(ctx.report, allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')));
       expect(ctx.changes, hasLength(1));
     });
 
+    for (final (what, isStopped, end) in [
+      ('stopped', true, (PlaybackReporter sut, PlaybackSnapshot snapshot) => sut.stop(snapshot)),
+      ('given back', false, (PlaybackReporter sut, PlaybackSnapshot snapshot) => sut.abandon(snapshot.plan)),
+    ]) {
+      test('leaves it to the session while its conversion ends, in case the app ends in between: $what', () async {
+        final snapshot = await ctx.startChannel(_channel);
+        ctx.server.answers[_end] = Completer<Object?>();
+        ctx.now += heardConversionLimit - const Duration(seconds: 1);
+
+        unawaited(end(ctx.sut, snapshot));
+        await pumpEventQueue();
+
+        expect(ctx.server.changes, [_end, _claim]);
+        expect(ctx.liveStreams, ['tuner1']);
+      });
+
+      for (final (silence, isHeardAgain) in [('a silence', false), ('a silence that is over', true)]) {
+        // Given back by the app as well, it would be taken away from someone else.
+        test('is left to its conversion after $silence, because the server may have ended that: $what', () async {
+          final snapshot = await ctx.startChannel(_channel);
+          ctx.now += heardConversionLimit;
+          if (isHeardAgain) {
+            await ctx.sut.progress(snapshot);
+          }
+          ctx.server.requests.clear();
+
+          await end(ctx.sut, snapshot);
+
+          expect(ctx.server.changes, isStopped ? [_report] : isEmpty);
+          for (final report in ctx.reports) {
+            expect(report, allOf(isNot(contains('LiveStreamId')), isNot(contains('PlaySessionId'))));
+          }
+        });
+      }
+
+      // An app that is hidden hangs up meanwhile, and the session gives back what it has.
+      test('leaves it to the session for a moment only: $what', () async {
+        final timers = HeldTimers();
+        final snapshot = await ctx.startChannel(_channel);
+        final ending = ctx.server.answers[_end] = Completer<Object?>();
+
+        unawaited(timers.run(() => end(ctx.sut, snapshot)));
+        await timers.elapse(sessionLoanLimit);
+        expect(ctx.liveStreams, ['tuner1', null]);
+        ending.complete();
+        await pumpEventQueue();
+
+        expect(ctx.reports, hasLength(1));
+        expect(sessionLoanLimit, lessThan(lastReportLimit));
+      });
+
+      test('goes back at once however long its picture took: $what', () async {
+        final snapshot = _newSnapshot(source: _channel);
+        await ctx.sut.claim(snapshot.plan);
+        ctx.now += heardConversionLimit * 2;
+        await ctx.sut.start(snapshot);
+        ctx.server.requests.clear();
+
+        await end(ctx.sut, snapshot);
+
+        expect(ctx.server.changes, [_end, _claim, _report]);
+      });
+
+      test('goes back also when the session cannot be told: $what', () async {
+        final snapshot = await ctx.startChannel(_channel);
+        ctx.server.answers[_claim] = 500;
+
+        await end(ctx.sut, snapshot);
+
+        expect(ctx.server.changes, [_end, _claim, _report]);
+      });
+    }
+
     test('waits until the server has cleared up when the converter has a line of its own', () async {
-      await ctx.sut.stop(_newSnapshot(source: _unsharedChannel));
+      final snapshot = await ctx.startChannel(_unsharedChannel);
+
+      await ctx.sut.stop(snapshot);
 
       expect(ctx.server.changes, [_report]);
       expect(ctx.report, allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')));
@@ -234,11 +329,12 @@ void main() {
 
     for (final answer in _withoutAnswer) {
       test('leaves the conversion to the report when it does not end: $answer', () async {
+        final snapshot = await ctx.startChannel(_channel, isLeftEarly: true);
         ctx.server.answers[_end] = answer;
 
-        await ctx.sut.stop(_newSnapshot(source: _channel, isLeftEarly: true));
+        await ctx.sut.stop(snapshot);
 
-        expect(ctx.server.changes, [_end, _report, 'DELETE /UserPlayedItems/item1']);
+        expect(ctx.server.changes, [_end, _claim, _report, 'DELETE /UserPlayedItems/item1']);
         expect(ctx.report, containsPair('PlaySessionId', 'session1'));
         expect(ctx.changes, hasLength(1));
       });
@@ -304,6 +400,114 @@ void main() {
     });
   });
 
+  group('from the moment it is open', () {
+    const known = {'LiveStreamId': 'tuner1', 'PlaySessionId': 'session1', 'IsPaused': true};
+
+    for (final isUnnoted in [false, true]) {
+      final besides = isUnnoted ? ', also when nobody is to know' : '';
+
+      for (final method in [PlayMethod.directPlay, PlayMethod.transcode]) {
+        test('a channel is known to be here, without its title: ${method.value}$besides', () async {
+          ctx.sut.isUnnoted.value = isUnnoted;
+
+          await ctx.sut.claim(_newSnapshot(source: _channel, method: method).plan);
+
+          expect(ctx.server.changes, [_claim]);
+          expect(ctx.server.requests.single.body, known);
+        });
+      }
+
+      test('only the end of its conversion gives a channel back once that begins, or the server would do so twice'
+          '$besides', () async {
+        ctx.sut.isUnnoted.value = isUnnoted;
+        final snapshot = _newSnapshot(source: _channel);
+        await ctx.sut.claim(snapshot.plan);
+        ctx.server.requests.clear();
+
+        await ctx.sut.handOver(snapshot.plan);
+        await ctx.sut.start(snapshot);
+        await ctx.sut.progress(snapshot);
+
+        expect(ctx.server.requests.first.body, {'IsPaused': true});
+        expect(ctx.liveStreams, isNot(contains('tuner1')));
+      });
+
+      test('the end of the session gives back a channel that plays as it is sent$besides', () async {
+        ctx.sut.isUnnoted.value = isUnnoted;
+        final snapshot = _newSnapshot(source: _channel, method: PlayMethod.directPlay);
+        await ctx.sut.claim(snapshot.plan);
+
+        await ctx.sut.handOver(snapshot.plan);
+        await ctx.sut.start(snapshot);
+        await ctx.sut.progress(snapshot);
+
+        expect(ctx.liveStreams, everyElement('tuner1'));
+      });
+    }
+
+    for (final (kind, method, last) in [
+      ('is known to be here again', PlayMethod.directPlay, known),
+      ('that is converted stays known to be here', PlayMethod.transcode, null),
+    ]) {
+      test('a channel $kind once nobody is to know its title any more', () async {
+        final snapshot = _newSnapshot(source: _channel, method: method);
+        await ctx.sut.claim(snapshot.plan);
+        await ctx.sut.start(snapshot);
+        ctx.server.requests.clear();
+        ctx.sut.isUnnoted.value = true;
+
+        await ctx.sut.progress(snapshot);
+
+        expect(ctx.reports.single, {'ItemId': 'item1', 'Failed': true});
+        expect(ctx.server.to('/Sessions/Playing/Progress').map((request) => request.body), [?last]);
+      });
+    }
+
+    test(
+      'it is said again that only the end of the conversion gives it back when the server did not hear that',
+      () async {
+        ctx.sut.isUnnoted.value = true;
+        final snapshot = _newSnapshot(source: _channel);
+        await ctx.sut.claim(snapshot.plan);
+        ctx.server.answers[_claim] = 500;
+        await ctx.sut.handOver(snapshot.plan);
+        ctx.server.answers[_claim] = 204;
+        ctx.server.answers['POST /Sessions/Playing/Ping'] = 204;
+        ctx.server.requests.clear();
+
+        await ctx.sut.start(snapshot);
+        await ctx.sut.progress(snapshot);
+
+        expect(ctx.liveStreams, [null]);
+      },
+    );
+
+    test('a channel is known to be here later when the server was away', () async {
+      final snapshot = _newSnapshot(source: _channel);
+      ctx.server.answers[_claim] = const ServerUnreachable('', wasHeard: false);
+      await ctx.sut.claim(snapshot.plan);
+      await ctx.sut.handOver(snapshot.plan);
+      ctx.server.answers[_claim] = 204;
+      ctx.server.requests.clear();
+
+      await ctx.sut.start(snapshot);
+      await ctx.sut.progress(snapshot);
+
+      expect(ctx.server.changes, [_claim, _claim, 'POST /Sessions/Playing', _claim]);
+      expect(ctx.server.requests.first.body, known);
+      expect(ctx.liveStreams.skip(1), everyElement(isNull));
+    });
+
+    test('a film is not, because it keeps nothing open', () async {
+      final snapshot = _newSnapshot();
+
+      await ctx.sut.claim(snapshot.plan);
+      await ctx.sut.handOver(snapshot.plan);
+
+      expect(ctx.server.requests, isEmpty);
+    });
+  });
+
   group('gives back', () {
     for (final (name, end) in [
       ('what never started', (PlaybackReporter sut, PlaybackSnapshot snapshot) => sut.abandon(snapshot.plan)),
@@ -334,6 +538,59 @@ void main() {
         expect(ctx.server.changes, isEmpty);
       });
     }
+
+    for (final (kind, source, order) in [
+      ('channel', _channel, [_claim, _end, _claim, _report]),
+      ('channel with a line of its own', _unsharedChannel, [_claim, _report]),
+    ]) {
+      test('a $kind that the server knows to be here with the report of its end alone', () async {
+        final plan = _newSnapshot(source: source).plan;
+        await ctx.sut.claim(plan);
+
+        await ctx.sut.abandon(plan);
+
+        expect(ctx.server.changes, order);
+        expect(ctx.report, {
+          'LiveStreamId': 'tuner1',
+          'PlaySessionId': ?source == _unsharedChannel ? 'session1' : null,
+          'Failed': true,
+        });
+      });
+    }
+
+    test('a channel by its number when the server does not know that it is here', () async {
+      final plan = _newSnapshot(source: _channel).plan;
+      ctx.server.answers[_claim] = const ServerUnreachable('', wasHeard: false);
+      await ctx.sut.claim(plan);
+
+      await ctx.sut.abandon(plan);
+
+      expect(ctx.server.changes, [_claim, _end, _close]);
+    });
+
+    for (final answer in <Object?>[500, const ServerUnreachable('')]) {
+      // Given back by its number as well, it would be taken away from someone else.
+      test('a channel with the report of its end when the server may know that it is here: $answer', () async {
+        final plan = _newSnapshot(source: _channel).plan;
+        ctx.server.answers[_claim] = answer;
+        await ctx.sut.claim(plan);
+
+        await ctx.sut.abandon(plan);
+
+        expect(ctx.server.changes, [_claim, _end, _claim, _report]);
+      });
+    }
+
+    test('one that came too late by itself, and leaves the one that is here', () async {
+      final here = _newSnapshot(source: _channel).plan;
+      await ctx.sut.claim(here);
+
+      await ctx.sut.abandon(_newSnapshot(source: _channel).plan);
+      expect(ctx.server.changes, [_claim, _end, _close]);
+      await ctx.sut.abandon(here);
+
+      expect(ctx.server.changes, [_claim, _end, _close, _end, _claim, _report]);
+    });
 
     test('a channel by its number, and names no title', () async {
       await ctx.sut.abandon(_newSnapshot(source: _unsharedChannel).plan);

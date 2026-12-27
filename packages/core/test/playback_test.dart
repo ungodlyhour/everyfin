@@ -390,6 +390,12 @@ class TestContext {
   Iterable<Map<String, Object?>> bodies(String path) =>
       server.to(path).map((request) => request.body! as Map<String, Object?>);
 
+  /// The channels that the server got back, whichever way it was told.
+  List<Object?> get returned => [
+    for (final request in server.to('/LiveStreams/Close')) request.uri.queryParameters['liveStreamId'],
+    for (final body in bodies('/Sessions/Playing/Stopped')) ?body['LiveStreamId'],
+  ];
+
   /// Whether the server might leave the video as it is, for every time it was asked to deliver it.
   List<Object?> get streamCopies => [
     for (final body in bodies('/Items/item1/PlaybackInfo')) body['AllowVideoStreamCopy'],
@@ -2956,7 +2962,7 @@ void main() {
       await ctx.settle();
 
       expect(ctx.phase, PlaybackPhase.playing);
-      expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
+      expect(ctx.returned, ['tuner1']);
     });
 
     test('cannot be moved through, and starts at now after the app was hidden', () async {

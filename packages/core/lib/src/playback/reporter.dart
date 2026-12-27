@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -8,6 +10,19 @@ import '../ports.dart';
 import 'planner.dart';
 import 'play_queue.dart';
 import 'player.dart';
+
+/// What gives a channel back.
+enum _WayBack {
+  /// The report of its end, because the server knows that it is here.
+  report,
+
+  /// Its number, because the server does not know that.
+  number,
+
+  /// The end of its conversion. The server ends that by itself after a silence, such as that of a device that slept, and may
+  /// have done so by now. Given back in another way as well, the channel would be taken away from someone else.
+  conversion,
+}
 
 class PlaybackSnapshot {
   const PlaybackSnapshot({
@@ -57,14 +72,19 @@ class PlaybackReporter {
     required Logger logger,
     required PlayQueue queue,
     void Function(LibraryChange change)? onStopped,
+    DateTime Function() now = DateTime.now,
   }) : _client = client,
        _logger = logger,
        _queue = queue,
-       _onStopped = onStopped;
+       _onStopped = onStopped,
+       _now = now;
 
   final JellyfinClient _client;
   final Logger _logger;
   final PlayQueue _queue;
+
+  /// Goes on while the device sleeps.
+  final DateTime Function() _now;
 
   /// Hears what the server has noted something about.
   final void Function(LibraryChange change)? _onStopped;
@@ -78,6 +98,18 @@ class PlaybackReporter {
   /// The last it noted of the title that is on, also while the stream of that is closed for a while.
   PlaybackSnapshot? _noted;
 
+  /// The channel that the server knows to be open here.
+  PlaybackPlan? _claimed;
+
+  /// Whether the end of the session gives that back.
+  bool _isInSession = false;
+
+  /// When the server last heard that it plays, which keeps its conversion going. Null until then.
+  DateTime? _heardAt;
+
+  /// Whether the server heard nothing for so long that it may have ended the conversion.
+  bool _wasSilent = false;
+
   /// The queue can be long, so it is sent only when it has changed.
   List<QueueEntry>? _sentEntries;
   Future<void> _last = Future.value();
@@ -85,38 +117,98 @@ class PlaybackReporter {
   /// Completes when nothing is left to tell the server, also when it did not listen.
   Future<void> get isDone => _last;
 
+  /// Says whose channel this is as soon as it is open, and names no title. From then on the server takes it back by itself
+  /// when it no longer hears of this app. Before, it keeps the channel open for whoever ends without a word.
+  Future<void> claim(PlaybackPlan plan) async {
+    if (plan.isChannel) {
+      await _add(() => _claim(plan));
+    }
+  }
+
+  Future<void> _claim(PlaybackPlan plan) async {
+    _claimed = plan;
+    _isInSession = true;
+    _heardAt = null;
+    _wasSilent = false;
+    try {
+      await _reportOpen(plan.channel);
+    } on ServerUnreachable catch (error) {
+      // Otherwise the server may know, and must not be told in another way that the channel is free.
+      _claimed = error.wasHeard ? plan : null;
+      rethrow;
+    }
+  }
+
+  /// For what the server did not hear when the channel opened.
+  Future<void> _catchUp(PlaybackPlan plan) async {
+    if (plan.isChannel) {
+      await (plan == _claimed ? null : _claim(plan));
+      await _leaveToConversion(plan);
+    }
+  }
+
+  /// The player asks for what [plan] offers from now on.
+  Future<void> handOver(PlaybackPlan plan) => _add(() => _leaveToConversion(plan));
+
+  /// The end of a conversion gives the channel back. The end of the session would as well, as long as that has the channel,
+  /// and the second time it would be that of someone else, such as a recording.
+  Future<void> _leaveToConversion(PlaybackPlan plan) async {
+    if (plan == _claimed && plan.channel!.isConverted && _isInSession) {
+      await _reportOpen(null);
+      _isInSession = false;
+    }
+  }
+
+  /// Of anything that moves the server reports on by itself, and would never notice that nobody is there.
+  Future<void> _reportOpen(OpenChannel? channel) => _client.session.reportPlaybackProgress(
+    body: PlaybackProgressInfo.of(
+      liveStreamId: channel?.liveStreamId,
+      playSessionId: channel?.playSessionId,
+      isPaused: true,
+    ),
+  );
+
   Future<void> start(PlaybackSnapshot snapshot) => _tell(snapshot);
 
   Future<void> progress(PlaybackSnapshot snapshot) => _tell(snapshot);
 
-  Future<void> _tell(PlaybackSnapshot snapshot) => _enqueue(
-    noted: () async {
-      _noted = snapshot;
-      final facts = _mapProgress(snapshot);
-      if (_isTold) {
-        return _client.session.reportPlaybackProgress(body: facts);
-      }
-
-      _isTold = true;
-      await _client.session.reportPlaybackStart(body: PlaybackStartInfo(facts.json));
-    },
-    unnoted: () async {
-      await _withdraw();
-      await _keepGoing(snapshot.plan);
-    },
-  );
+  Future<void> _tell(PlaybackSnapshot snapshot) {
+    unawaited(_add(() => _catchUp(snapshot.plan)));
+    return _enqueue(
+      noted: () async {
+        _noted = snapshot;
+        final facts = _mapProgress(snapshot);
+        final isFirst = !_isTold;
+        _isTold = true;
+        await _keepAlive(
+          () => isFirst
+              ? _client.session.reportPlaybackStart(body: PlaybackStartInfo(facts.json))
+              : _client.session.reportPlaybackProgress(body: facts),
+        );
+      },
+      unnoted: () async {
+        await _withdraw();
+        await _keepGoing(snapshot.plan);
+      },
+    );
+  }
 
   /// A film's conversion ends once it is [closed], because the player would only ask for more of it.
   Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed}) => _enqueue(
     noted: () async {
       _isTold = false;
       final PlaybackSnapshot(:plan) = snapshot;
+      final way = _drop(plan);
       // While there is something to end, a report that names it is only answered after the files are deleted.
       if (plan.isShared) {
-        await _endConversion(plan);
+        await _endBefore(plan, way);
       }
       try {
-        await (plan.isChannel ? _reportStopped(_mapStop(snapshot)) : _reportPlace(_mapStop(snapshot)));
+        final stop = _mapStop(snapshot, way);
+        await (plan.isChannel ? _reportStopped(stop) : _reportPlace(stop));
+        if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
+          await _closeUnclaimed(channel);
+        }
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
@@ -249,6 +341,9 @@ class PlaybackReporter {
     if (_isTold) {
       await _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(itemId: noted.itemId, failed: true));
       _isTold = false;
+      if (_claimed case PlaybackPlan(channel: final OpenChannel channel) when !channel.isConverted) {
+        await _reportOpen(channel);
+      }
     }
     if (noted.marks case final UserItemDataDto marks) {
       await _putBack(noted.itemId, marks);
@@ -276,17 +371,85 @@ class PlaybackReporter {
   /// The server ends a conversion that it has heard nothing of for a minute, as it does while a video is paused.
   Future<void> _keepGoing(PlaybackPlan plan) async {
     if (plan.method != PlayMethod.directPlay) {
-      await _client.session.pingPlaybackSession(playSessionId: plan.playSessionId);
+      await _keepAlive(() => _client.session.pingPlaybackSession(playSessionId: plan.playSessionId));
     }
   }
 
+  /// The server hears of it at the earliest when that is sent. Once it may have ended the conversion, no report brings that
+  /// back.
+  Future<void> _keepAlive(Future<void> Function() report) async {
+    final sentAt = _now();
+    _heardAt ??= sentAt;
+    await report();
+    _wasSilent = _isSilentAt(sentAt);
+    _heardAt = sentAt;
+  }
+
+  bool _isSilentAt(DateTime moment) =>
+      _wasSilent || (_heardAt != null && moment.difference(_heardAt!) >= heardConversionLimit);
+
   /// Names no title, because the server writes down whose end it hears of. The report of a stop only gives back a
-  /// channel whose start was reported too.
+  /// channel that the server knows to be open here, and is the only way to give that back: closed without it, the server
+  /// would take it back a second time, from someone else.
   Future<void> _giveBack(PlaybackPlan plan) async {
-    await _endConversion(plan);
-    if (plan.source.liveStreamId case final String tuner) {
-      await _client.mediaInfo.closeLiveStream(liveStreamId: tuner);
+    final way = _drop(plan);
+    final PlaybackPlan(:channel, :isShared, :playSessionId) = plan;
+    if (channel == null) {
+      return _endConversion(plan);
     }
+
+    switch (way) {
+      case _WayBack.report:
+        await (isShared ? _endBefore(plan, way) : null);
+        // Otherwise the report ends the conversion as well.
+        await _reportEnd(channel, playSessionId: isShared ? null : playSessionId);
+      case _WayBack.number:
+        await _endConversion(plan);
+        await _closeUnclaimed(channel);
+      case _WayBack.conversion:
+        break;
+    }
+  }
+
+  /// Ends the conversion of a channel before that goes back, because it hangs once nothing comes any more. Nobody gives the
+  /// channel back when the app ends in between, unless its session has it.
+  Future<void> _endBefore(PlaybackPlan plan, _WayBack way) async {
+    if (way == _WayBack.conversion) {
+      return;
+    }
+
+    final channel = plan.channel!;
+    final ending = _endConversion(plan);
+    if (way == _WayBack.report && channel.isConverted) {
+      await _lendToSession(channel, until: ending);
+    }
+    await ending;
+  }
+
+  Future<void> _lendToSession(OpenChannel channel, {required Future<void> until}) async {
+    final isLong = until.then((_) => false).timeout(sessionLoanLimit, onTimeout: () => true);
+    try {
+      await _reportOpen(channel);
+      if (await isLong) {
+        await _reportOpen(null);
+      }
+    } on ApiException catch (error) {
+      _logger.debug('The session does not have the channel: $error');
+    }
+  }
+
+  _WayBack _drop(PlaybackPlan plan) {
+    if (plan != _claimed) {
+      return _WayBack.number;
+    }
+
+    _claimed = null;
+    final channel = plan.channel!;
+    if (!channel.isConverted || !_isSilentAt(_now())) {
+      return _WayBack.report;
+    }
+
+    return _WayBack.conversion;
   }
 
   Future<void> _endConversion(PlaybackPlan plan) async {
@@ -300,26 +463,42 @@ class PlaybackReporter {
       // answered two seconds later, once the files are deleted.
       await (plan.isChannel && !plan.isShared
           ? _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(playSessionId: playSessionId, failed: true))
-          : _client.send(
-              'DELETE',
-              '/Videos/ActiveEncodings',
-              query: {'deviceId': _client.identity.deviceId, 'playSessionId': playSessionId},
-            ));
+          : _endEncoding(playSessionId));
     } on ApiException catch (error) {
       // A minute after the last news of it the server ends it by itself.
       _logger.debug('Conversion not ended: $error');
     }
   }
 
-  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot) => PlaybackStopInfo.of(
+  /// Answered before the files are deleted.
+  Future<void> _endEncoding(String? playSessionId) => _client.send(
+    'DELETE',
+    '/Videos/ActiveEncodings',
+    query: {'deviceId': _client.identity.deviceId, 'playSessionId': playSessionId},
+  );
+
+  /// Gives back what the server knows to be open here, and nothing else.
+  Future<void> _reportEnd(OpenChannel channel, {String? playSessionId}) => _client.session.reportPlaybackStopped(
+    body: PlaybackStopInfo.of(liveStreamId: channel.liveStreamId, playSessionId: playSessionId, failed: true),
+  );
+
+  /// A report of its end would do nothing while someone else has it, because the server does not know that it is here.
+  Future<void> _closeUnclaimed(OpenChannel channel) =>
+      _client.mediaInfo.closeLiveStream(liveStreamId: channel.liveStreamId);
+
+  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way) => PlaybackStopInfo.of(
     itemId: snapshot.itemId,
     playlistItemId: snapshot.entryId,
     mediaSourceId: snapshot.plan.source.id,
-    liveStreamId: snapshot.plan.source.liveStreamId,
+    liveStreamId: way == _WayBack.report ? snapshot.plan.source.liveStreamId : null,
     // The conversion of a film ends afterwards.
-    playSessionId: snapshot.plan.isChannel ? snapshot.plan.playSessionId : null,
+    playSessionId: snapshot.plan.isChannel && way != _WayBack.conversion ? snapshot.plan.playSessionId : null,
     positionTicks: snapshot.position.inTicks,
   );
+
+  /// What the end of the session is to give back.
+  String? _findInSession(PlaybackPlan plan) =>
+      plan == _claimed && plan.channel?.isConverted == false ? plan.source.liveStreamId : null;
 
   /// Start and progress reports carry the same facts.
   PlaybackProgressInfo _mapProgress(PlaybackSnapshot snapshot) {
@@ -330,7 +509,7 @@ class PlaybackReporter {
       itemId: snapshot.itemId,
       playlistItemId: snapshot.entryId,
       mediaSourceId: snapshot.plan.source.id,
-      liveStreamId: snapshot.plan.source.liveStreamId,
+      liveStreamId: _findInSession(snapshot.plan),
       playSessionId: snapshot.plan.playSessionId,
       playMethod: snapshot.plan.method,
       positionTicks: snapshot.position.inTicks,

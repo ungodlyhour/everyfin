@@ -898,6 +898,7 @@ class Session {
           client: client,
           logger: _services.logger,
           queue: queue,
+          now: _services.clock.steadyNow,
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),

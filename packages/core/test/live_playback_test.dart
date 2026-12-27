@@ -79,21 +79,24 @@ void main() {
   test('opens the next channel once the last conversion is over and its tuner is back', () async {
     final ctx = TestContext(playbackInfo: _opened);
     await ctx.sut.start(_channel);
+    await ctx.settle();
     final ending = ctx.server.answers['DELETE /Videos/ActiveEncodings'] = Completer<Object?>();
     final returning = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
     const opened = 'POST /Items/item1/PlaybackInfo';
-    Iterable<String> sent() => ctx.server.changes.where((change) => change != 'POST /Sessions/Playing');
+    const before = ['DELETE /Videos/ActiveEncodings', 'POST /Sessions/Playing/Progress'];
+    final heard = ctx.server.changes.length;
+    Iterable<String> sent() => ctx.server.changes.skip(heard);
 
     unawaited(ctx.sut.start(_channel));
     await ctx.settle();
-    expect(sent(), [opened, 'DELETE /Videos/ActiveEncodings']);
+    expect(sent(), before);
     ending.complete();
     await ctx.settle();
-    expect(sent(), [opened, 'DELETE /Videos/ActiveEncodings', 'POST /Sessions/Playing/Stopped']);
+    expect(sent(), [...before, 'POST /Sessions/Playing/Stopped']);
     returning.complete();
     await ctx.settle();
 
-    expect(sent().last, opened);
+    expect(sent().skip(3).first, opened);
     expect(ctx.phase, PlaybackPhase.playing);
   });
 
@@ -212,7 +215,7 @@ void main() {
     await ctx.settle();
 
     expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(2));
-    expect(ctx.server.to('/LiveStreams/Close'), hasLength(1));
+    expect(ctx.returned, hasLength(1));
   });
 
   test('asks for a stream that can be paused, starting with its first piece', () async {
@@ -280,13 +283,18 @@ void main() {
     expect((request.enableDirectPlay, request.allowVideoStreamCopy), (false, true));
   });
 
-  group('gives the tuner back', () {
-    final isReturned = equals([
-      {'liveStreamId': 'tuner1'},
-    ]);
-    Iterable<Object?> returned(TestContext ctx) =>
-        ctx.server.to('/LiveStreams/Close').map((request) => request.uri.queryParameters);
+  test('is known to the server as this one\'s before there is a picture, in case the app ends', () async {
+    final ctx = TestContext(playbackInfo: _opened);
+    ctx.player.holdPrepare = Completer();
 
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+
+    expect(ctx.bodies('/Sessions/Playing/Progress').first, containsPair('LiveStreamId', 'tuner1'));
+    expect(ctx.server.to('/Sessions/Playing'), isEmpty);
+  });
+
+  group('gives the tuner back', () {
     test('when the server tuned in too late', () async {
       final tuning = Completer<Object?>();
       final ctx = TestContext(playbackInfo: tuning);
@@ -297,7 +305,7 @@ void main() {
       tuning.complete(_opened);
       await ctx.settle();
 
-      expect(returned(ctx), isReturned);
+      expect(ctx.returned, ['tuner1']);
       expect(ctx.player.sessions, isEmpty);
     });
 
@@ -313,7 +321,7 @@ void main() {
       tuning.complete(_opened);
       await ctx.settle();
 
-      expect(returned(ctx), isReturned);
+      expect(ctx.returned, ['tuner1']);
       expect(ctx.player.sessions, isEmpty);
     });
 
@@ -332,9 +340,7 @@ void main() {
         await ctx.sut.stop();
         await ctx.settle();
 
-        // One that had started by then is given back with the report of its end.
-        final reports = ctx.bodies('/Sessions/Playing/Stopped').where((body) => body['LiveStreamId'] == 'tuner1');
-        expect([...returned(ctx), ...reports], hasLength(1), reason: 'after $turns turns');
+        expect(ctx.returned, ['tuner1'], reason: 'after $turns turns');
       }
     });
 
@@ -361,7 +367,7 @@ void main() {
       await _startInTwoGoes(ctx);
 
       expect(ctx.phase, PlaybackPhase.playing);
-      expect(returned(ctx), isReturned);
+      expect(ctx.returned, ['tuner1']);
     });
   });
 
