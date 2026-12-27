@@ -538,7 +538,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### CAR-7: the app on the screen of a car, from a phone
 
-- Android Auto can have the app with all its pages on the car's screen while that is parked, films in their picture included. Google does not support that for films, so it needs a file of its own that people make and install by hand ([car.md](car.md)). What everybody gets, and what a shop would get, is not offered there. Phones with Android 15 or newer.
+- Android Auto can have the app with all its pages on the car's screen while that is parked, films in their picture included. Google does not support that for films, so it needs a file of its own, which is in every release and which people install by hand ([car.md](car.md)). What everybody gets, and what a shop would get, is not offered there. Phones with Android 15 or newer.
 - There is one app and not two: it goes over to the car as it is, with its page, the film, its place and the queue, and the phone shows its home screen. Opened on the phone it comes back the same way.
 - When the car is gone, because somebody pulls the cable or the connection ends, a film is paused, and the phone has it at its place. That is so as well where Android puts the app in front on the phone by itself. Music is not paused by that.
 - When Android Auto only takes its screen away and the car is still there, the sound goes on. An app that lands on the phone by that has no picture either until somebody asks for it with "Watch".
