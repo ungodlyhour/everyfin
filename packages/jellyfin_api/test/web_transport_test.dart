@@ -108,24 +108,37 @@ void main() {
       await expectLater(ask(WebTransport(), '/dropped', method: 'POST'), throwsA(isA<ServerUnreachable>()));
     });
 
-    test('has a page that goes tell all it has to, one thing after the other', () async {
+    test('has a page that goes tell all it has to of what plays, one thing after the other', () async {
       final sut = WebTransport();
       final question = ask(sut, '/slow');
-      final both = ask(
-        sut,
-        '/told?1',
-        method: 'POST',
-      ).then((_) => ask(sut, '/told?2', method: 'POST')).timeout(const Duration(milliseconds: 100));
+      final all = ask(sut, '/Sessions/Playing/Stopped', method: 'POST')
+          .then((_) => ask(sut, '/Videos/ActiveEncodings', method: 'DELETE'))
+          .then((_) => ask(sut, '/LiveStreams/Close', method: 'POST'))
+          .timeout(const Duration(milliseconds: 100));
 
       web.window.dispatchEvent(web.PageTransitionEvent('pagehide'));
 
-      expect((await both).statusCode, 204);
-      expect({await heard.next, await heard.next}, {'/told?1', '/told?2'});
+      expect((await all).statusCode, 204);
+      expect(
+        {await heard.next, await heard.next, await heard.next},
+        {'/Sessions/Playing/Stopped', '/Videos/ActiveEncodings', '/LiveStreams/Close'},
+      );
       expect((await question).statusCode, 200);
 
       // Somebody goes back to it.
       web.window.dispatchEvent(web.PageTransitionEvent('pageshow'));
-      expect((await ask(sut, '/told?3', method: 'POST')).statusCode, 200);
+      expect((await ask(sut, '/Sessions/Playing/Stopped', method: 'POST')).statusCode, 200);
+    });
+
+    test('takes nothing else for heard when the page goes, or all of a long work would go out at once', () async {
+      final sut = WebTransport();
+      final change = ask(sut, '/slow', method: 'DELETE');
+
+      web.window.dispatchEvent(web.PageTransitionEvent('pagehide'));
+      addTearDown(() => web.window.dispatchEvent(web.PageTransitionEvent('pageshow')));
+
+      expect((await change).statusCode, 200);
+      expect((await ask(sut, '/slow', method: 'DELETE')).statusCode, 200);
     });
 
     test('says that nobody is there, and not what somebody searched for', () async {

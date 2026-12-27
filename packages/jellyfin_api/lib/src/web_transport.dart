@@ -17,6 +17,9 @@ const _settling = Duration(milliseconds: 300);
 /// What a browser still sends for a page that is gone may have 64 kB, headers included.
 const _partingBytes = 32 * 1024;
 
+/// Where the server hears of what plays, and has back what it made or opened for that.
+const _reports = ['/Sessions/Playing', '/Videos/ActiveEncodings', '/LiveStreams/Close'];
+
 /// `Date.parse` knows how servers write the time, and Dart does so only with dart:io.
 @JS('Date.parse')
 external double _parseDate(String date);
@@ -38,7 +41,7 @@ class WebTransport implements ApiTransport {
     final end = isOpening ? null : Timer(_patience, () => ending.abort());
     try {
       final answer = _sendAgain(request, ending.signal);
-      return await (isOpening || request.method == 'GET' ? answer : _waitWhileThere(answer));
+      return await (_reports.any(request.uri.path.contains) ? _waitWhileThere(answer) : answer);
     } on FormatException {
       rethrow;
     } on Object catch (error) {
@@ -50,8 +53,10 @@ class WebTransport implements ApiTransport {
     }
   }
 
-  /// What a page still has to tell when it goes is often more than one thing, each after the answer to the one before. No
-  /// answer reaches it any more, so from then on what was sent counts as heard.
+  /// What a page still has to tell of what played when it goes is often more than one thing, each after the answer to the one
+  /// before. No answer reaches it any more, so from then on what was sent counts as heard. Only of that, as it does no harm in
+  /// another order: a title that is put back into a list has to come after it was taken out, and whoever closes the page while
+  /// hundreds of titles are being deleted does not want the rest deleted at once.
   static Future<ApiResponse> _waitWhileThere(Future<ApiResponse> answer) {
     const heard = ApiResponse(204);
     if (PageEnd.instance.isGone) {

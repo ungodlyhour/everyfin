@@ -41,6 +41,7 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
   response.headers
     ..add('Access-Control-Allow-Origin', '*')
     ..add('Access-Control-Allow-Headers', '*, Authorization')
+    ..add('Access-Control-Allow-Methods', '*')
     ..add('Access-Control-Expose-Headers', 'Date');
   if (request.method == 'OPTIONS') {
     return response.close();
@@ -50,7 +51,7 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
   switch (request.uri.path) {
     case '/slow' || '/Items/c1/PlaybackInfo':
       await Future<void>.delayed(const Duration(milliseconds: 300));
-    case '/told':
+    case '/Sessions/Playing/Stopped' || '/Videos/ActiveEncodings' || '/LiveStreams/Close':
       channel.sink.add('${request.uri}');
       await Future<void>.delayed(const Duration(milliseconds: 300));
     case '/gone':

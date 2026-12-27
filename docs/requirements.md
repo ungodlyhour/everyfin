@@ -2540,6 +2540,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Every place and the page of every title have an address of their own, which can be copied, kept as a bookmark and opened. It lets nobody in, and no server hears the part behind the `#`.
 - The browser's back button leaves the page in front, and its forward button opens it again. One press leaves a film too, also while its controls are on the screen. A page that asks something first does so then as well.
 - What was closed in the app, with Esc or its arrow, is not in the way of the browser's back button afterwards.
+- Whoever closes the page while many titles are still being changed or deleted ends that there. The rest stays as it was.
 - Loading the page anew comes back to the same place or title, and back leads through the same pages as before. A film that was playing waits on its page.
 - From the first page, back leads to wherever somebody came from.
 
