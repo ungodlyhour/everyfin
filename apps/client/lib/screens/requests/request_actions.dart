@@ -21,9 +21,6 @@ import 'season_choice.dart';
 
 const _openStandings = {Standing.free, Standing.declined};
 
-/// Of seasons that were asked for, from what says most.
-const _askedStandings = [Standing.loading, Standing.waiting, Standing.approved, Standing.failed];
-
 /// What there is to say about a film or series outside to someone, and how much more of its kind they may ask for.
 typedef OutsideFacts = ({OutsideTitle title, SeerrPerson me, Allowance allowance});
 
@@ -143,7 +140,7 @@ ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
   }
 
   final standings = {for (final season in title.seasons) season: title.normal.seasons[season.indexNumber]};
-  final standing = _askedStandings.where(standings.containsValue).firstOrNull;
+  final standing = askedStandings.where(standings.containsValue).firstOrNull;
   if (standing == null) {
     return null;
   }

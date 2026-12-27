@@ -184,7 +184,7 @@ void main() {
     testWidgets('ticks the first ones that fit, and no more', (tester) async {
       final window = await _Window.open(tester, allowance: const Allowance(limit: 5, used: 3));
       final ctx = window.ctx;
-      expect(find.text('2 of 5 seasons left'), findsOneWidget);
+      expect(find.text('2 of 5 season requests left'), findsOneWidget);
 
       await ctx.press([select]);
       expect(

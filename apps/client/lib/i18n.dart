@@ -107,8 +107,8 @@ String t(String key, [Map<String, Object> values = const {}]) =>
 
 /// The text for a number of things. English needs `key_one` and `key_other`, other languages may
 /// need more. The number itself is `{count}`.
-String plural(String key, int count) {
-  final values = {'count': formatNumber(count)};
+String plural(String key, int count, [Map<String, Object> more = const {}]) {
+  final values = {...more, 'count': formatNumber(count)};
   for (final (language, texts) in [
     (reading.value.language.language, reading.value.texts),
     (fallbackLanguage, _english),

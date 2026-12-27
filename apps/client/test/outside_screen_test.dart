@@ -249,7 +249,7 @@ void main() {
         item: newOutsideSeries(),
       );
 
-      expect(find.text('Requested by Ann, today.'), findsOneWidget);
+      expect(find.text('Seasons 1–2 requested by Ann, today.'), findsOneWidget);
       expect(ctx.buttons, ['Approve · Seasons 1–2', 'Decline · Seasons 1–2', 'Request…']);
       await ctx.finish();
     });

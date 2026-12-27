@@ -7,6 +7,9 @@ import '../../i18n.dart';
 
 const _askedFor = {Standing.waiting, Standing.approved, Standing.loading};
 
+/// Of requests that still count.
+const _underWay = {RequestStatus.waiting, RequestStatus.approved, RequestStatus.failed};
+
 String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.invalidAddress => t('connect_error_invalid_address'),
   Refusal.unreachable => t('connect_error_unreachable'),
@@ -49,9 +52,44 @@ String? describeAllowance(Allowance allowance, {required bool isSeries}) => swit
 };
 
 String _describeLimit(int limit, {required bool isSeries}) =>
-    isSeries ? plural('season_count', limit) : plural('film_request_count', limit);
+    isSeries ? plural('season_request_count', limit) : plural('film_request_count', limit);
 
-/// The sentence above the buttons. [wasLoading] when the answer before this one still had a download.
+/// Of seasons that were asked for, from what says most.
+const askedStandings = [Standing.loading, Standing.waiting, Standing.approved, Standing.failed];
+
+/// Seasons that stand the same. Without a [request] nobody asked for them here.
+typedef _AskedSeasons = ({Standing standing, List<int> seasons, TitleRequest? request});
+
+/// What became of the seasons that were asked for: one's own first, and then what says most.
+List<_AskedSeasons> _findAsked(Report report, {required SeerrPerson me}) {
+  bool isOwn(TitleRequest? request) => request?.askerId == me.id;
+  TitleRequest? requestFor(int number) {
+    final requests = report.requests.where(
+      (request) => _underWay.contains(request.status) && request.seasons.contains(number),
+    );
+    return requests.where(isOwn).firstOrNull ?? requests.firstOrNull;
+  }
+
+  final asked = [
+    for (final MapEntry(key: number, value: standing) in report.seasons.entries)
+      if (askedStandings.contains(standing)) (number: number, standing: standing, request: requestFor(number)),
+  ];
+  return [
+    for (final own in [true, false])
+      for (final standing in askedStandings)
+        if (asked.where((one) => one.standing == standing && isOwn(one.request) == own).toList() case final some
+            when some.isNotEmpty)
+          (
+            standing: standing,
+            seasons: [for (final one in some) one.number],
+            // The newest, which is what the buttons are about as well.
+            request: report.requests.where((request) => some.any((one) => one.request == request)).firstOrNull,
+          ),
+  ];
+}
+
+/// The sentence above the buttons, or two where that leaves out what someone would look for. [wasLoading] when the answer
+/// before this one still had a download.
 String describeStanding(
   OutsideTitle title, {
   required SeerrPerson me,
@@ -67,24 +105,37 @@ String describeStanding(
   final own = waiting.where((request) => request.askerId == me.id).firstOrNull;
   final release = title.item.premiereDay;
   final usedUp = canAsk && !allowance.allows(1) ? _describeUsedUp(allowance, isSeries: isSeries, today: today) : null;
-  String waitFor(TitleRequest own) =>
-      t('request_seasons_wait', {'seasons': describeSeasons(own.seasons), 'when': when(own.askedAt)});
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
+  final asked = _findAsked(report, me: me);
+  final in4k = _askedFor.contains(title.in4k.standing) ? t('request_4k_requested') : null;
+  String describe(_AskedSeasons asked) => _describeSeasonsAsked(asked, me: me, download: report.download, today: today);
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
-    Standing.there ||
-    Standing.partlyThere => [describeAbsence(title), if (own != null && isSeries) waitFor(own)].join(' '),
+    Standing.there || Standing.partlyThere => [
+      describeAbsence(title),
+      ...asked.where((some) => some.request?.askerId == me.id).take(1).map(describe),
+    ].join(' '),
     Standing.blocked => _join([t('request_blocked')]),
-    Standing.loading => _describeDownload(report.download),
-    Standing.waiting when own != null && isSeries => waitFor(own),
-    Standing.waiting when own != null => t('request_own_waits', {'when': when(own.askedAt)}),
-    Standing.waiting when me.canDecide && waiting.isNotEmpty => _join([describeAsker(waiting.first, today: today)]),
-    Standing.waiting => t('request_other_waits'),
-    Standing.failed => [t('request_not_passed_on'), if (!me.canDecide) t('request_not_passed_on_detail')].join(' '),
     Standing.approved when wasLoading => t('request_download_ended'),
     Standing.approved when comesOut != null => t('request_approved_out_on', comesOut),
-    Standing.approved when isSeries && title.openSeasons(is4k: false).isEmpty => t('request_seasons_all'),
-    Standing.approved => t('request_approved'),
+    _ when asked.length > 1 => asked.take(2).map(describe).join(' '),
+    _ when asked.isNotEmpty => [
+      describe(asked.single),
+      if (asked.single.standing == Standing.failed && !me.canDecide) t('request_not_passed_on_detail'),
+      ?in4k,
+    ].join(' '),
+    Standing.loading => [_describeDownload(report.download), ?in4k].join(' '),
+    Standing.waiting when own != null => [
+      t('request_own_waits', {'when': when(own.askedAt)}),
+      ?in4k,
+    ].join(' '),
+    Standing.waiting when me.canDecide && waiting.isNotEmpty => _join([
+      describeAsker(waiting.first, today: today),
+      ?in4k,
+    ]),
+    Standing.waiting => [t('request_other_waits'), ?in4k].join(' '),
+    Standing.failed => [t('request_not_passed_on'), if (!me.canDecide) t('request_not_passed_on_detail')].join(' '),
+    Standing.approved => [t('request_approved'), ?in4k].join(' '),
     Standing.declined => [
       t('request_declined', {
         'when': when(report.requests.firstWhere((request) => request.status == RequestStatus.declined).changedAt),
@@ -98,8 +149,36 @@ String describeStanding(
       t(title.isKept ? 'request_not_shared_4k' : 'not_in_library'),
       if (canAsk) ?describeAllowance(allowance, isSeries: isSeries),
       if (comesOut != null) t('comes_out_on', comesOut),
-      if (_askedFor.contains(title.in4k.standing)) t('request_4k_requested'),
+      ?in4k,
     ]),
+  };
+}
+
+String _describeSeasonsAsked(
+  _AskedSeasons asked, {
+  required SeerrPerson me,
+  required Download? download,
+  required DateTime today,
+}) {
+  final (:standing, :seasons, :request) = asked;
+  final names = {'seasons': describeSeasons(seasons)};
+  // Specials are several by themselves.
+  final count = seasons.contains(specialsSeason) ? seasons.length + 1 : seasons.length;
+  return switch ((standing, request)) {
+    (Standing.loading, _) => _describeDownload(download, seasons: names['seasons']),
+    (Standing.waiting, final request?) when request.askerId == me.id => t('request_seasons_wait', {
+      ...names,
+      'when': describeWhen(request.askedAt, today: today),
+    }),
+    // One of several people is enough, as in the question that they get.
+    (Standing.waiting, final request?) when me.canDecide => t('request_seasons_by', {
+      'seasons': describeSeasons(request.seasons),
+      'name': request.askerName,
+      'when': describeWhen(request.askedAt, today: today),
+    }),
+    (Standing.waiting, _) => t('request_seasons_other_waits', names),
+    (Standing.failed, _) => plural('request_seasons_not_passed_on', count, names),
+    _ => plural('request_seasons_approved', count, names),
   };
 }
 
@@ -114,17 +193,22 @@ String describeAbsence(OutsideTitle title) => switch ((title.normal.serverId, ca
 /// Short texts, one after another.
 String _join(List<String> texts) => [for (final text in texts) text.endsWith('.') ? text : '$text.'].join(' ');
 
-String _describeDownload(Download? download) {
+/// Of the [seasons], where only some are on their way.
+String _describeDownload(Download? download, {String? seasons}) {
   final progress = download?.progress;
   if (download == null || progress == null) {
-    return t('request_on_its_way');
+    return seasons == null ? t('request_on_its_way') : t('request_seasons_on_their_way', {'seasons': seasons});
   }
 
   final (:episodes, :timeLeft, :isStuck, progress: _) = download;
   final percent = {'percent': (progress * 100).round()};
+  final some = plural('episode_count', episodes);
   return [
     if (episodes > 0)
-      t('request_progress_episodes', {...percent, 'episodes': plural('episode_count', episodes)})
+      t('request_progress_episodes', {
+        ...percent,
+        'episodes': seasons == null ? some : t('request_episodes_of', {'episodes': some, 'seasons': seasons}),
+      })
     else if (timeLeft != null)
       t('request_progress_time', {...percent, 'time': formatRuntime(timeLeft)})
     else
