@@ -35,6 +35,7 @@ door=$!
 until grep -q '^http' "$work/said"; do kill -0 $door; sleep 0.1; done
 address=$(head -1 "$work/said")$query
 tail -f -n +1 --pid=$door "$work/said" &
+words=$!
 case $browser in
 none) echo "Open $address" ;;
 *firefox*)
@@ -47,4 +48,8 @@ none) echo "Open $address" ;;
   (cd "$work" && TMPDIR=. exec "$browser" --headless --no-sandbox --mute-audio --no-first-run --use-angle=swiftshader \
     --enable-unsafe-swiftshader --autoplay-policy=no-user-gesture-required --user-data-dir="$work/home" "$address") >"$work/log" 2>&1 & ;;
 esac
-wait $door
+code=0
+wait $door || code=$?
+# What it said last may not have been read yet.
+wait $words
+exit $code
