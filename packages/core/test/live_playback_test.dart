@@ -100,6 +100,22 @@ void main() {
     expect(ctx.phase, PlaybackPhase.playing);
   });
 
+  test('gives the channel back with a single report when the app goes out of sight', () async {
+    final ctx = TestContext(playbackInfo: _opened);
+    await ctx.sut.start(_channel);
+    await ctx.settle();
+    ctx.server.requests.clear();
+
+    await ctx.sut.suspend();
+    await ctx.settle();
+
+    expect(ctx.server.changes, ['POST /Sessions/Playing/Stopped']);
+    expect(
+      ctx.bodies('/Sessions/Playing/Stopped').single,
+      allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')),
+    );
+  });
+
   test('has the picture and the sound converted when a channel cannot be played as it is sent', () async {
     final ctx = TestContext(playbackInfo: _opened);
     ctx.player.failures.add('unsupported');

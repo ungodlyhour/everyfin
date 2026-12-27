@@ -1885,7 +1885,7 @@ class Playback {
     _attempt++;
     isPaused.value = true;
     _set(phase: PlaybackPhase.paused, isStalled: false);
-    await _close();
+    await _close(isGoodbye: true);
   }
 
   /// Shows the picture again that [suspend] took away, and leaves it to [play] to carry on.
@@ -3203,7 +3203,7 @@ class Playback {
     await _close();
   }
 
-  Future<void> _close({bool isAtEnd = false}) async {
+  Future<void> _close({bool isAtEnd = false, bool isGoodbye = false}) async {
     _keepShift();
     final session = _session;
     final plan = _plan;
@@ -3250,8 +3250,9 @@ class Playback {
           ? _reporter.stop(
               _snapshot(plan, isAtEnd: isAtEnd, isLeftEarly: !isAtEnd && _isEarly(session)),
               closed: closed,
+              isGoodbye: isGoodbye,
             )
-          : _reporter.abandon(plan, closed: closed);
+          : _reporter.abandon(plan, closed: closed, isGoodbye: isGoodbye);
     }
     await closing;
     // This report is what gives the tuner back, and the server may have no other for the next channel.

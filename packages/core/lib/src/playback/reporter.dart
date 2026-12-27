@@ -18,12 +18,19 @@ enum _WayBack {
   /// The report of its end, because the server knows that it is here.
   report,
 
+  /// The same report alone, which ends the conversion as well. The server does both also when the app has ended by then, but
+  /// takes longer. When it does not hear of that, the end of the conversion gives the channel back.
+  goodbye,
+
   /// Its number, because the server does not know that.
   number,
 
   /// The end of its conversion. The server ends that by itself after a silence, such as that of a device that slept, and may
   /// have done so by now. Given back in another way as well, the channel would be taken away from someone else.
-  conversion,
+  conversion;
+
+  /// Whether the server has the channel back also when the app does nothing more.
+  bool get isLeftToServer => this == goodbye || this == conversion;
 }
 
 class PlaybackSnapshot {
@@ -152,7 +159,7 @@ class PlaybackReporter {
 
   Future<void> _claim(PlaybackPlan plan) async {
     final channel = plan.channel!;
-    if (_streams.isLeftToServer(channel.liveStreamId)) {
+    if (_findLeft(channel) != null) {
       return;
     }
 
@@ -204,6 +211,9 @@ class PlaybackReporter {
   /// Given back once more than it was opened, the channel is taken away from someone else. So this happens only when the
   /// server is sure to count this device still. It [isIdle] while this run of the app has nothing converted.
   Future<void> returnLeft({required bool Function() isIdle}) => _add(() async {
+    if (_kept?.readLeft() case final OpenChannel left when _kept!.isGoingBack) {
+      return _findLeft(left) == null ? _leaveToServer(left) : null;
+    }
     if (_kept?.readLeft() == null) {
       return;
     }
@@ -254,7 +264,9 @@ class PlaybackReporter {
   }
 
   void _leaveToServer(OpenChannel channel) =>
-      _streams.leaveToServer(channel.liveStreamId, onOver: () => _kept?.strike(channel));
+      _streams.leaveToServer(channel, now: _now(), onOver: () => _kept?.strike(channel));
+
+  OpenChannel? _findLeft(OpenChannel channel) => _streams.findLeft(channel.liveStreamId, now: _now());
 
   /// What the server knows of this person on this device.
   Future<SessionInfoDto?> _findSession() async {
@@ -337,12 +349,16 @@ class PlaybackReporter {
     );
   }
 
-  /// A film's conversion ends once it is [closed], because the player would only ask for more of it.
-  Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed}) => _enqueue(
+  /// A film's conversion ends once it is [closed], because the player would only ask for more of it. After a goodbye the app
+  /// may end at any moment. So a channel then goes back with this report alone, which takes the server longer.
+  Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed, bool isGoodbye = false}) => _enqueue(
     noted: () async {
       _isTold = false;
       final PlaybackSnapshot(:plan) = snapshot;
-      final way = _drop(plan);
+      final way = _drop(plan, isGoodbye: isGoodbye);
+      if (way.isLeftToServer) {
+        await _kept?.leave(plan.channel!);
+      }
       // While there is something to end, a report that names it is only answered after the files are deleted.
       if (plan.isShared) {
         await _endBefore(plan, way);
@@ -353,7 +369,7 @@ class PlaybackReporter {
         if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
           await _closeUnclaimed(channel);
         }
-        _strike(plan);
+        _strike(plan, way);
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
@@ -374,7 +390,7 @@ class PlaybackReporter {
         await _withdraw();
       } finally {
         await closed;
-        await _giveBack(snapshot.plan);
+        await _giveBack(snapshot.plan, isGoodbye: isGoodbye);
       }
     },
   );
@@ -467,14 +483,21 @@ class PlaybackReporter {
   }
 
   /// For a video that never started, so that there is nothing to note.
-  Future<void> abandon(PlaybackPlan plan, {Future<void>? closed}) => _add(() async {
+  Future<void> abandon(PlaybackPlan plan, {Future<void>? closed, bool isGoodbye = false}) => _add(() async {
     await closed;
-    await _giveBack(plan);
+    await _giveBack(plan, isGoodbye: isGoodbye);
   });
 
   /// For a video that was given back before the server had begun to convert it, or before the player was closed. The
   /// channel is not given back again, because the server counts that, and would take it away from someone else.
-  Future<void> endLate(PlaybackPlan plan) => _add(() => _endConversion(plan));
+  Future<void> endLate(PlaybackPlan plan) => _add(() async {
+    // Unless the server never heard that the channel is free, and has it back only when it ends the conversion by itself.
+    if (plan.channel case final OpenChannel channel when _findLeft(channel) == channel) {
+      return;
+    }
+
+    await _endConversion(plan);
+  });
 
   /// Leaves the server as if this had never been played. Without the numbers of the stream it goes on handing it out.
   Future<void> _withdraw() async {
@@ -536,31 +559,36 @@ class PlaybackReporter {
   /// Names no title, because the server writes down whose end it hears of. The report of a stop only gives back a
   /// channel that the server knows to be open here, and is the only way to give that back: closed without it, the server
   /// would take it back a second time, from someone else.
-  Future<void> _giveBack(PlaybackPlan plan) async {
-    final way = _drop(plan);
+  Future<void> _giveBack(PlaybackPlan plan, {required bool isGoodbye}) async {
+    final way = _drop(plan, isGoodbye: isGoodbye);
     final PlaybackPlan(:channel, :isShared, :playSessionId) = plan;
     if (channel == null) {
       return _endConversion(plan);
     }
 
+    if (way.isLeftToServer) {
+      await _kept?.leave(channel);
+    }
     switch (way) {
       case _WayBack.report:
         await (isShared ? _endBefore(plan, way) : null);
         // Otherwise the report ends the conversion as well.
         await _reportEnd(channel, playSessionId: isShared ? null : playSessionId);
+      case _WayBack.goodbye:
+        await _reportEnd(channel, playSessionId: playSessionId);
       case _WayBack.number:
         await _endConversion(plan);
         await _closeUnclaimed(channel);
       case _WayBack.conversion:
         break;
     }
-    _strike(plan);
+    _strike(plan, way);
   }
 
   /// Ends the conversion of a channel before that goes back, because it hangs once nothing comes any more. Nobody gives the
   /// channel back when the app ends in between, unless its session has it.
   Future<void> _endBefore(PlaybackPlan plan, _WayBack way) async {
-    if (way == _WayBack.conversion) {
+    if (way.isLeftToServer) {
       return;
     }
 
@@ -584,25 +612,34 @@ class PlaybackReporter {
     }
   }
 
-  void _strike(PlaybackPlan plan) {
-    if (plan.channel case final OpenChannel channel) {
-      _kept?.strike(channel);
+  /// The server has said that it has the channel back. Of the end of a conversion it says nothing.
+  void _strike(PlaybackPlan plan, _WayBack way) {
+    final channel = plan.channel;
+    if (channel == null || way == _WayBack.conversion) {
+      return;
     }
+
+    if (way == _WayBack.goodbye) {
+      _streams.settle(channel.liveStreamId);
+    }
+    _kept?.strike(channel);
   }
 
-  _WayBack _drop(PlaybackPlan plan) {
+  _WayBack _drop(PlaybackPlan plan, {required bool isGoodbye}) {
     if (plan != _claimed) {
       return _WayBack.number;
     }
 
     _claimed = null;
     final channel = plan.channel!;
-    if (!channel.isConverted || !_isSilentAt(_now())) {
+    final isSilent = _isSilentAt(_now());
+    // As long as the session has the channel as well, the app may only hang up after that was taken out.
+    if (!channel.isConverted || !isSilent && (!isGoodbye || _isInSession)) {
       return _WayBack.report;
     }
 
     _leaveToServer(channel);
-    return _WayBack.conversion;
+    return isSilent ? _WayBack.conversion : _WayBack.goodbye;
   }
 
   Future<void> _endConversion(PlaybackPlan plan) async {
@@ -643,7 +680,7 @@ class PlaybackReporter {
     itemId: snapshot.itemId,
     playlistItemId: snapshot.entryId,
     mediaSourceId: snapshot.plan.source.id,
-    liveStreamId: way == _WayBack.report ? snapshot.plan.source.liveStreamId : null,
+    liveStreamId: way == _WayBack.report || way == _WayBack.goodbye ? snapshot.plan.source.liveStreamId : null,
     // The conversion of a film ends afterwards.
     playSessionId: snapshot.plan.isChannel && way != _WayBack.conversion ? snapshot.plan.playSessionId : null,
     positionTicks: snapshot.position.inTicks,

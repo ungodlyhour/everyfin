@@ -31,12 +31,18 @@ const _unsharedChannel = MediaSourceInfo({
 PlaybackSnapshot _newSnapshot({
   PlayMethod method = PlayMethod.transcode,
   MediaSourceInfo source = _film,
+  String playSessionId = 'session1',
   UserItemDataDto? marks,
   bool isAtEnd = false,
   bool isLeftEarly = false,
 }) => PlaybackSnapshot(
   itemId: 'item1',
-  plan: PlaybackPlan(uri: Uri.parse('http://server/video'), method: method, playSessionId: 'session1', source: source),
+  plan: PlaybackPlan(
+    uri: Uri.parse('http://server/video'),
+    method: method,
+    playSessionId: playSessionId,
+    source: source,
+  ),
   position: const Duration(minutes: 1),
   isPaused: false,
   audioIndex: null,
@@ -45,6 +51,16 @@ PlaybackSnapshot _newSnapshot({
   isAtEnd: isAtEnd,
   isLeftEarly: isLeftEarly,
 );
+
+class _SlowStore extends MemoryStore {
+  Completer<void>? writing;
+
+  @override
+  Future<void> write(String key, String? value) async {
+    await super.write(key, value);
+    await writing?.future;
+  }
+}
 
 class _Context {
   final server = FakeServer({
@@ -61,10 +77,11 @@ class _Context {
     'DELETE /UserPlayedItems/item1': <String, Object?>{},
   });
   final changes = <LibraryChange>[];
-  final store = MemoryStore();
+  final store = _SlowStore();
   OpenStreams streams = OpenStreams();
   bool isKnown = true;
   Duration now = Duration.zero;
+  DateTime get time => DateTime(2026).add(now);
   late KeptChannel kept = _startKept();
   late PlaybackReporter sut = _start();
 
@@ -84,7 +101,7 @@ class _Context {
     streams: streams,
     kept: kept,
     onStopped: changes.add,
-    now: () => DateTime(2026).add(now),
+    now: () => time,
   );
 
   /// A channel plays, and the server knows it.
@@ -99,6 +116,10 @@ class _Context {
   /// The app has ended after a channel was opened, and starts again.
   Future<void> startAgain({PlayMethod method = PlayMethod.transcode}) async {
     await sut.claim(_newSnapshot(source: _channel, method: method).plan);
+    restart();
+  }
+
+  void restart() {
     server.requests.clear();
     streams = OpenStreams();
     kept = _startKept();
@@ -298,6 +319,60 @@ void main() {
   });
 
   group('the end of a channel', () {
+    for (final (what, leave) in [
+      ('stopped', (PlaybackReporter sut, PlaybackSnapshot snapshot) => sut.stop(snapshot, isGoodbye: true)),
+      ('given back', (PlaybackReporter sut, PlaybackSnapshot snapshot) => sut.abandon(snapshot.plan, isGoodbye: true)),
+    ]) {
+      test('is a single report when the app may end before a second one: $what', () async {
+        final snapshot = await ctx.startChannel(_channel);
+
+        await leave(ctx.sut, snapshot);
+
+        expect(ctx.server.changes, [_report]);
+        expect(ctx.report, allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')));
+        expect(ctx.kept.read(), isNull);
+      });
+
+      test('names nothing that the server may have back by itself, also when the app may end: $what', () async {
+        final snapshot = await ctx.startChannel(_channel);
+        ctx.now += heardConversionLimit;
+
+        await leave(ctx.sut, snapshot);
+
+        for (final report in ctx.reports) {
+          expect(report, allOf(isNot(contains('LiveStreamId')), isNot(contains('PlaySessionId'))));
+        }
+        expect(ctx.server.changes, isNot(contains(_end)));
+      });
+
+      test(
+        'ends the conversion first when the server never heard whose it is, also when the app may end: $what',
+        () async {
+          final snapshot = _newSnapshot(source: _channel);
+
+          await leave(ctx.sut, snapshot);
+
+          expect(ctx.server.changes.first, _end);
+          expect(ctx.server.changes.last, _close);
+          expect(
+            ctx.reports.whereType<Map<String, Object?>>().map((report) => report['LiveStreamId']),
+            everyElement(isNull),
+          );
+        },
+      );
+
+      // An app out of sight hangs up after a while, and the session would give the channel back beside the report.
+      test('takes it out of the session first when that still has it, also when the app may end: $what', () async {
+        final snapshot = _newSnapshot(source: _channel);
+        await ctx.sut.claim(snapshot.plan);
+        ctx.server.requests.clear();
+
+        await leave(ctx.sut, snapshot);
+
+        expect(ctx.server.changes, [_end, _claim, _report]);
+      });
+    }
+
     test('gives the tuner back once nothing reads from it any more', () async {
       final snapshot = await ctx.startChannel(_channel);
       final ending = ctx.server.answers[_end] = Completer<Object?>();
@@ -344,7 +419,11 @@ void main() {
           for (final report in ctx.reports) {
             expect(report, allOf(isNot(contains('LiveStreamId')), isNot(contains('PlaySessionId'))));
           }
-          expect(ctx.streams.isLeftToServer('tuner1'), isTrue, reason: 'it is not said to be here again before');
+          expect(
+            ctx.streams.findLeft('tuner1', now: ctx.time),
+            isNotNull,
+            reason: 'it is not said to be here again before',
+          );
           ctx.streams.settle('tuner1');
         });
       }
@@ -772,7 +851,7 @@ void main() {
       await ctx.returnLeft();
 
       expect(ctx.server.changes, [_end, _report]);
-      expect(ctx.streams.isLeftToServer('tuner1'), isFalse);
+      expect(ctx.streams.findLeft('tuner1', now: ctx.time), isNull);
     });
 
     for (final (what, hasBegun) in [('goes back', false), ('may be back, and stays', true)]) {
@@ -924,6 +1003,125 @@ void main() {
     });
   });
 
+  group('a channel whose end was reported as the app went out of sight', () {
+    late HeldTimers timers;
+    late PlaybackSnapshot snapshot;
+    setUp(() async {
+      timers = HeldTimers();
+      snapshot = await ctx.startChannel(_channel);
+    });
+
+    Future<void> hide() => timers.run(() => ctx.sut.abandon(snapshot.plan, isGoodbye: true));
+
+    test('is known to be here again as soon as the server has it back', () async {
+      await hide();
+      await ctx.sut.claim(snapshot.plan);
+
+      expect(ctx.liveStreams, ['tuner1']);
+    });
+
+    for (final (how, elapse, isKnown) in <(String, Future<void> Function(_Context ctx, HeldTimers timers), bool)>[
+      ('before', (ctx, timers) => timers.elapse(leftConversionLimit - const Duration(seconds: 1)), false),
+      ('once', (ctx, timers) => timers.elapse(leftConversionLimit), true),
+      // The timers of the app rest while the device sleeps.
+      ('after a sleep once', (ctx, timers) async => ctx.now += leftConversionLimit, true),
+    ]) {
+      test('is${isKnown ? '' : ' not'} known to be here again $how the server has it back without a report', () async {
+        ctx.server.answers[_report] = const ServerUnreachable('', wasHeard: false);
+        await hide();
+
+        await elapse(ctx, timers);
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+
+        expect(ctx.liveStreams, isKnown ? ['tuner1'] : isEmpty);
+      });
+    }
+
+    for (final (how, end) in <(String, Future<void> Function())>[
+      ('the server has not answered', hide),
+      (
+        'the server had heard nothing for long',
+        () {
+          ctx.now += heardConversionLimit;
+          return timers.run(() => ctx.sut.stop(snapshot));
+        },
+      ),
+    ]) {
+      test('is left to the server by the next start when $how', () async {
+        ctx.server.answers[_report] = Completer<Object?>();
+        unawaited(end());
+        await pumpEventQueue();
+        ctx.restart();
+        // It still takes the new start for the old one.
+        ctx.showSession();
+
+        await timers.run(ctx.returnLeft);
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+
+        expect(ctx.server.changes, isEmpty);
+      });
+    }
+
+    test('stays written down after a silence, because the server says nothing of the end of a conversion', () async {
+      ctx.now += heardConversionLimit;
+
+      await timers.run(() => ctx.sut.stop(snapshot));
+
+      expect(ctx.kept.read(), snapshot.plan.channel);
+    });
+
+    for (final (what, leave) in <(String, Future<void> Function())>[
+      ('stopped', () => ctx.sut.stop(snapshot, isGoodbye: true)),
+      ('given back', () => ctx.sut.abandon(snapshot.plan, isGoodbye: true)),
+    ]) {
+      test('is written down as on its way back before the server hears of its end: $what', () async {
+        final writing = ctx.store.writing = Completer<void>();
+        unawaited(leave());
+        await pumpEventQueue();
+        expect(ctx.server.changes, isEmpty);
+
+        writing.complete();
+        await pumpEventQueue();
+
+        expect(ctx.server.changes, [_report]);
+      });
+    }
+
+    // Ended by the app, the conversion would no longer give the channel back.
+    test('is left to its conversion also when that begins late', () async {
+      ctx.server.answers[_report] = const ServerUnreachable('');
+      await hide();
+      ctx.server.requests.clear();
+
+      await ctx.sut.endLate(snapshot.plan);
+
+      expect(ctx.server.changes, isEmpty);
+    });
+
+    test('does not keep the conversion of the same channel going that was opened after it', () async {
+      ctx.server.answers[_report] = const ServerUnreachable('');
+      await hide();
+      final next = _newSnapshot(source: _channel, playSessionId: 'session2').plan;
+      await timers.run(() => ctx.sut.claim(next));
+      await ctx.sut.abandon(next);
+      ctx.server.requests.clear();
+
+      await ctx.sut.endLate(next);
+
+      expect(ctx.server.changes, [_end]);
+    });
+
+    test('is forgotten once the server must have it back', () async {
+      ctx.server.answers[_report] = const ServerUnreachable('');
+      await hide();
+      expect(ctx.kept.read(), snapshot.plan.channel);
+
+      await timers.elapse(leftConversionLimit);
+
+      expect(ctx.store.values, isEmpty);
+    });
+  });
+
   group('while the server is still to take back the same channel of the last start', () {
     late HeldTimers timers;
     setUp(() async {
@@ -988,6 +1186,7 @@ void main() {
         logger: MemoryLogger(),
         queue: PlayQueue(),
         streams: ctx.streams,
+        now: () => ctx.time,
       );
 
       await sut.claim(_newSnapshot(source: _channel).plan);

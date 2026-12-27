@@ -19,7 +19,7 @@ class OpenStreams {
   final channels = <OpenChannel>{};
 
   /// The live streams that a server is still to take back by itself, each with the time it has for that.
-  final _leftToServer = <String, Timer>{};
+  final _leftToServer = <String, ({OpenChannel channel, Timer timer, DateTime until})>{};
 
   /// Completes when it is clear whether a conversion of an earlier run was still running, or cannot be found out in time.
   /// One that begins meanwhile would look the same.
@@ -30,18 +30,25 @@ class OpenStreams {
 
   /// The server takes a live stream back by itself, but only for as long as this device does not say that it has the same one
   /// again. [onOver] hears when that time is over.
-  void leaveToServer(String liveStreamId, {void Function()? onOver}) {
-    _leftToServer[liveStreamId]?.cancel();
-    _leftToServer[liveStreamId] = Timer(leftConversionLimit, () {
+  void leaveToServer(OpenChannel channel, {required DateTime now, void Function()? onOver}) {
+    final liveStreamId = channel.liveStreamId;
+    settle(liveStreamId);
+    final timer = Timer(leftConversionLimit, () {
       settle(liveStreamId);
       onOver?.call();
     });
+    _leftToServer[liveStreamId] = (channel: channel, timer: timer, until: now.add(leftConversionLimit));
   }
 
   /// The server has a live stream back sooner.
-  void settle(String liveStreamId) => _leftToServer.remove(liveStreamId)?.cancel();
+  void settle(String liveStreamId) => _leftToServer.remove(liveStreamId)?.timer.cancel();
 
-  bool isLeftToServer(String liveStreamId) => _leftToServer.containsKey(liveStreamId);
+  /// Whose stream that is, if the server is still to take it back. The timers of the app rest while the device sleeps, [now]
+  /// does not.
+  OpenChannel? findLeft(String liveStreamId, {required DateTime now}) => switch (_leftToServer[liveStreamId]) {
+    (:final channel, timer: _, :final until) when until.isAfter(now) => channel,
+    _ => null,
+  };
 
   /// Has every player wait until [isClear] completes before it asks for a conversion.
   void waitFor(Future<void> isClear) =>

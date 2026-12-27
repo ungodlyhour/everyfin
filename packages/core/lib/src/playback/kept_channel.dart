@@ -34,22 +34,35 @@ class KeptChannel {
   final Logger _logger;
 
   /// Null when there is none, or what is there makes no sense.
-  OpenChannel? read() {
+  OpenChannel? read() => switch (_decode()) {
+    {
+      'liveStreamId': final String liveStreamId,
+      'playSessionId': final String? playSessionId,
+      'sourceId': final String? sourceId,
+      'isConverted': final bool isConverted,
+    } =>
+      (liveStreamId: liveStreamId, playSessionId: playSessionId, sourceId: sourceId, isConverted: isConverted),
+    _ => null,
+  };
+
+  Object? _decode() {
     final text = _store.read(_key);
     try {
-      return switch (text == null ? null : jsonDecode(text)) {
-        {
-          'liveStreamId': final String liveStreamId,
-          'playSessionId': final String? playSessionId,
-          'sourceId': final String? sourceId,
-          'isConverted': final bool isConverted,
-        } =>
-          (liveStreamId: liveStreamId, playSessionId: playSessionId, sourceId: sourceId, isConverted: isConverted),
-        _ => null,
-      };
+      return text == null ? null : jsonDecode(text);
     } on FormatException {
       return null;
     }
+  }
+
+  static String _encode(OpenChannel channel, {required bool isGoingBack}) {
+    final (:liveStreamId, :playSessionId, :sourceId, :isConverted) = channel;
+    return jsonEncode({
+      'liveStreamId': liveStreamId,
+      'playSessionId': playSessionId,
+      'sourceId': sourceId,
+      'isConverted': isConverted,
+      'isGoingBack': isGoingBack,
+    });
   }
 
   /// What an earlier run of the app has left open.
@@ -62,24 +75,28 @@ class KeptChannel {
   void keep(OpenChannel channel) {
     _streams.channels.add(channel);
     if (_isKnown()) {
-      final (:liveStreamId, :playSessionId, :sourceId, :isConverted) = channel;
-      _write(
-        jsonEncode({
-          'liveStreamId': liveStreamId,
-          'playSessionId': playSessionId,
-          'sourceId': sourceId,
-          'isConverted': isConverted,
-        }),
-      );
+      unawaited(_write(_encode(channel, isGoingBack: false)));
     }
   }
 
-  /// The server no longer keeps [channel] for this device. Another one may be open by now.
-  void strike(OpenChannel channel) => channel == read() ? _write(null) : null;
+  /// The server has [channel] back soon, with this app or without it. This is written down before the server hears of it, or
+  /// the next start might give it back once more.
+  Future<void> leave(OpenChannel channel) async {
+    if (channel == read()) {
+      await _write(_encode(channel, isGoingBack: true));
+    }
+  }
 
-  void _write(String? text) => unawaited(
-    _store
-        .write(_key, text)
-        .onError<Exception>((error, stack) => _logger.error('The open channel was not written down', error, stack)),
-  );
+  /// Whether the server has what is written down back by itself, so that nobody may give it back any more.
+  bool get isGoingBack => switch (_decode()) {
+    {'isGoingBack': final bool isGoingBack} => isGoingBack,
+    _ => false,
+  };
+
+  /// The server no longer keeps [channel] for this device. Another one may be open by now.
+  void strike(OpenChannel channel) => channel == read() ? unawaited(_write(null)) : null;
+
+  Future<void> _write(String? text) => _store
+      .write(_key, text)
+      .onError<Exception>((error, stack) => _logger.error('The open channel was not written down', error, stack));
 }

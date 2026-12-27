@@ -157,6 +157,8 @@ void main() {
 
       expect(ctx.socket.isOpen, isFalse);
       showApp(tester);
+      // The server may still have the channel back by itself.
+      await ctx.settle(leftConversionLimit);
       await ctx.finish();
     });
   });
