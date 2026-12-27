@@ -800,8 +800,10 @@ const thumbStill = Duration(milliseconds: 200);
 /// A thumb slips a little before it presses. That is not meant.
 const pressSlip = Duration(milliseconds: 100);
 
-/// How long a mark that a thumb has moved waits for OK, while the film plays on.
+/// How long a mark that a thumb has moved waits for OK, while the film plays on. After each of the second it is looked
+/// whether it does.
 const thumbPatience = Duration(seconds: 10);
+const thumbPatienceTick = Duration(seconds: 1);
 
 /// How far above or below a line a hand still counts as on it, in units of the page. A remote that points trembles more.
 const lineZone = 48.0;

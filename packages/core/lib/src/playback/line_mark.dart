@@ -476,10 +476,14 @@ abstract class LineMark {
     wait > Duration.zero ? _timer = Timer(wait, _go) : _go();
   }
 
-  /// Whoever watches on does not want to go there any more.
-  void _awaitOk() {
+  /// Whoever watches on does not want to go there any more. After a pause that begins anew.
+  void _awaitOk({Duration watched = Duration.zero}) {
+    if (watched >= thumbPatience) {
+      return cancel();
+    }
+
     _timer?.cancel();
-    _timer = Timer(thumbPatience, () => isPlaying ? cancel() : _awaitOk());
+    _timer = Timer(thumbPatienceTick, () => _awaitOk(watched: isPlaying ? watched + thumbPatienceTick : Duration.zero));
   }
 
   /// Goes to the mark without waiting for the hand to rest.

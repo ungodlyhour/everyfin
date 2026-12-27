@@ -166,6 +166,22 @@ void main() {
     });
   });
 
+  for (final paused in const [Duration(milliseconds: 9900), Duration(minutes: 5, milliseconds: 9900)]) {
+    test('time in a pause does not count for that, here ${paused.inSeconds} s', () {
+      inTime(() {
+        feel(ThumbRecording.fast);
+        rest(const Duration(seconds: 8));
+        sut.isPlaying = false;
+        rest(paused);
+        sut.isPlaying = true;
+        rest(thumbPatience - thumbPatienceTick);
+        expect(sut.isByThumb, isTrue);
+        rest(thumbPatienceTick);
+        expect(sut.target.value, isNull);
+      });
+    });
+  }
+
   group('pressing', () {
     /// A thumb that lies still on the line, and slips in the moment in which it presses.
     double slip() {
