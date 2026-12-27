@@ -51,6 +51,7 @@ import 'player/video_lock.dart';
 import 'player/video_stage.dart';
 import 'player/video_subtitles.dart';
 import 'player_controls.dart';
+import 'remote/cast_button.dart';
 import 'remote/device_panel.dart';
 import 'remote/group_badge.dart';
 
@@ -95,6 +96,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     say: _say,
     toggleInfo: () => setState(() => _isInfoShown.value = !_isInfoShown.value),
     hasInfo: () => _isInfoShown.value,
+    hasCastButton: () => _hasCastButton && (!_stage.isBar || _hands?.inUse.value != Hand.keys),
   );
 
   late final LiveRemote _live = LiveRemote(
@@ -1058,7 +1060,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: cover,
           ),
         ),
-      if (Hands.near(context) case final Hands hands when !hasHandControls) _buildArrow(hands),
+      if (Hands.near(context) case final Hands hands when !hasHandControls) ..._buildCorners(hands),
       _onPicture([
         if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) _buildSubtitles(),
         if (_isOfferShown || stage.form == ControlsForm.over) _buildFoot(),
@@ -1203,20 +1205,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
         : WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer);
   }
 
-  /// The way back comes and goes with the controls, and with the pointer of a mouse.
-  Widget _buildArrow(Hands hands) {
+  /// The way back and the one to other devices come and go with the controls, and with the pointer of a mouse.
+  List<Widget> _buildCorners(Hands hands) {
     final (:start, :top) = BackArrow.placeIn(context);
     final edges = WithinEdges.of(context);
-    return Positioned(
-      top: top + edges.top,
-      left: start + edges.start,
-      child: Observe(
-        hands.inUse,
-        builder: (context, hand) => hand == Hand.mouse || hand == Hand.finger && (_hasControls || _isCovered)
-            ? const BackArrow()
-            : const SizedBox.shrink(),
-      ),
+    Widget within(Widget child) => Observe(
+      hands.inUse,
+      builder: (context, hand) =>
+          hand == Hand.mouse || hand == Hand.finger && (_hasControls || _isCovered) ? child : const SizedBox.shrink(),
     );
+    return [
+      Positioned(top: top + edges.top, left: start + edges.start, child: within(const BackArrow())),
+      if (_hasCastButton)
+        Positioned(
+          top: top + edges.top,
+          right: start + edges.end,
+          child: within(CastButton(size: BackArrow.sizeIn(context), onPress: _openDevices)),
+        ),
+    ];
   }
 
   Widget _buildHandControls(BaseItemDto? item, {Widget? cover}) {
@@ -1311,7 +1317,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         label: t(_playback.volume.value.isMuted ? 'unmute' : 'mute'),
         onPress: _player.toggleMute,
       ),
-    HandTool(icon: AppIcons.cast, label: t('play_on'), onPress: () => unawaited(_openMenu(openDevices))),
     if (_small != null && _services.platform.car?.state.value.isInCar != true)
       HandTool(
         icon: AppIcons.smallWindow,
@@ -1322,7 +1327,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen)
     else
       HandTool(icon: AppIcons.lockOpen, label: t('lock_controls'), onPress: () => _setLock(isOn: true)),
+    if (_hasCastButton) castTool(onPress: _openDevices),
   ];
+
+  bool get _hasCastButton => _services.hasCastButton;
+
+  void _openDevices() => unawaited(_openMenu(openDevices));
 
   List<HandTool> _findLowerTools() {
     final shape = _services.preferences.pictureShape.value;

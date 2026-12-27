@@ -146,15 +146,16 @@ class HandRemote extends StatelessWidget {
                 _ => Room.lineTop,
               },
           left: sides.left + (room.hasColumn ? 0 : fingerRoom),
-          right: sides.right + fingerRoom,
+          // The face is there, and the button for casting where there is one.
+          right: sides.right + fingerRoom * (ServicesScope.of(context).hasCastButton ? 2 : 1),
           height: Sizes.corner,
-          child: Center(child: _buildName()),
+          child: Center(child: _buildName(context)),
         ),
       ],
     );
   }
 
-  Widget _buildName() => Semantics(
+  Widget _buildName(BuildContext context) => Semantics(
     button: true,
     child: Pressable(
       onPress: onName,
@@ -164,7 +165,8 @@ class HandRemote extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 9,
           children: [
-            const Icon(AppIcons.cast, size: 20, color: Palette.accent),
+            // The button for casting is beside it and says the same.
+            if (!ServicesScope.of(context).hasCastButton) const Icon(AppIcons.cast, size: 20, color: Palette.accent),
             Flexible(
               child: SpokenHeading(
                 child: Text(remote.name, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),

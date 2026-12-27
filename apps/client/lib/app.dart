@@ -240,7 +240,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
               if (_services.platform.wayOut != null) _WayBackOfPages(_setWayBack),
             ],
             // What the first page has at its lower edge, it puts there itself.
-            onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasStrip: false),
+            onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasCast: true, hasStrip: false),
           ),
         ),
       ),
@@ -262,7 +262,8 @@ class _WayBackOfPages extends NavigatorObserver {
 
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that
 /// fill the screen with something else. The person is left out where they are elsewhere on the screen, or where someone is
-/// busy typing, and the strip with the music by a page that has its own.
+/// busy typing, and the strip with the music by a page that has its own. The way to other devices goes with the person,
+/// unless a page says itself whether it [hasCast]: there is none where nothing can be played, see [settingsRoute].
 ///
 /// Where it comes from is [way]. Without one, what fills the screen stays where it is. It has the way back at its corner,
 /// unless it says itself when that [hasArrow]. All of it follows the language, unless it has a [direction] of its own.
@@ -270,12 +271,13 @@ Route<T> screenRoute<T>(
   Widget screen, {
   bool hasCorner = true,
   bool hasPerson = true,
+  bool? hasCast,
   bool hasStrip = true,
   bool hasArrow = true,
   PageWay? way,
   TextDirection? direction,
 }) {
-  final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen;
+  final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, hasCast: hasCast ?? hasPerson, child: screen) : screen;
   final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, isDown: way == PageWay.below, child: page) : page;
   final whole = hasCorner
       ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow)
@@ -285,3 +287,7 @@ Route<T> screenRoute<T>(
     page: direction == null ? whole : Directionality(textDirection: direction, child: whole),
   );
 }
+
+/// The same for a page of the settings, or another one with nothing on it that could play.
+Route<T> settingsRoute<T>(Widget screen, {bool hasPerson = true}) =>
+    screenRoute(screen, hasPerson: hasPerson, hasCast: false);

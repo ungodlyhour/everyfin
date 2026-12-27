@@ -37,13 +37,13 @@ class HomeSettings extends StatelessWidget {
       SettingRow(
         label: t('home_rows'),
         icon: AppIcons.look,
-        onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _RowsPage())),
+        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _RowsPage())),
       ),
       SettingRow(
         label: t('libraries'),
         detail: () => t('libraries_detail'),
         icon: AppIcons.folder,
-        onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const LibrariesPage())),
+        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const LibrariesPage())),
       ),
       if (HomeShell.hasBar(context) && views.isNotEmpty)
         SettingRow(
@@ -72,7 +72,7 @@ class HomeSettings extends StatelessWidget {
         SettingRow(
           label: t('libraries_combine'),
           icon: AppIcons.collection,
-          onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _CombinePage())),
+          onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _CombinePage())),
         ),
       ],
     ];

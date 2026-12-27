@@ -38,8 +38,9 @@ void main() {
     double textScale = 1,
     int songs = 3,
     Map<String, Object?> answers = const {},
+    FakeCastSearch? castSearch,
   }) async {
-    final ctx = TestContext(tester, MusicServer(answers: answers).all());
+    final ctx = TestContext(tester, MusicServer(answers: answers).all())..platform.castSearch = castSearch;
     await ctx.start(phone: phone, window: window, edges: edges, textScale: textScale);
     await ctx.playSongs(songs);
     await ctx.back();
@@ -294,6 +295,7 @@ void main() {
     final ctx = await listen(
       tester,
       phone: _phone,
+      castSearch: FakeCastSearch(),
       answers: {
         'GET /Sessions': [
           {'Id': 's2', 'DeviceId': 'other', 'DeviceName': 'Bedroom', 'UserId': 'u1', 'SupportsRemoteControl': true},
@@ -303,7 +305,7 @@ void main() {
     );
     await tap(ctx, strip);
 
-    await tap(ctx, find.bySemanticsLabel(t('play_on')));
+    await tap(ctx, find.bySemanticsLabel(t('cast_to')).hitTestable());
     await tap(ctx, find.text('Bedroom'));
     expect(find.byType(ControlScreen), findsOneWidget);
     await ctx.back();

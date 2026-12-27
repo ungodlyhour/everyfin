@@ -59,12 +59,13 @@ List<Option<VoidCallback>> _together(BuildContext context) {
         detail: syncPlay.group.value?.name,
         icon: AppIcons.group,
       ),
-    Option(
-      value: () => unawaited(openDevices(context)),
-      label: t('play_on'),
-      detail: devices.current.value?.name,
-      icon: AppIcons.cast,
-    ),
+    if (!ServicesScope.of(context).hasCastButton)
+      Option(
+        value: () => unawaited(openDevices(context)),
+        label: t('play_on'),
+        detail: devices.current.value?.name,
+        icon: AppIcons.cast,
+      ),
   ];
 }
 
@@ -119,7 +120,7 @@ class _PersonSheetState extends State<_PersonSheet> {
 
   void _openSettings() => unawaited(
     Navigator.of(widget.pages).push(
-      screenRoute<void>(
+      settingsRoute<void>(
         PlaceScreen(
           title: t('settings'),
           builder: (node) => SettingsView(focusNode: node),

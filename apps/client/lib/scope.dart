@@ -78,6 +78,10 @@ class Services {
   final ClientPlatform platform;
   final Logger logger;
 
+  /// Whether what plays here goes elsewhere by one button on every page. It is for people who are near, and not there for
+  /// whoever wants no Chromecasts.
+  bool get hasCastButton => platform.isNear && platform.castSearch != null && preferences.usesCasts.value;
+
   /// What a report to the server is made of.
   final Journal journal;
   final ApiTransport transport;

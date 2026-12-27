@@ -7,7 +7,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/edges.dart';
-import '../../components/hand_button.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
@@ -15,6 +14,7 @@ import '../../components/spoken_heading.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../components/volume.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -27,7 +27,7 @@ import '../item_menu.dart';
 import '../player/hand_buttons.dart';
 import '../player/offer_view.dart';
 import '../player/playing_choices.dart';
-import '../remote/device_panel.dart';
+import '../remote/cast_button.dart';
 import '../unnoted.dart';
 import 'cover.dart';
 import 'lyrics_panel.dart';
@@ -403,6 +403,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   bool get _hasVolume => _services.platform.hasVolume;
 
+  bool get _hasCastButton => _services.hasCastButton;
+
+  /// The button for casting is as high as the way back, with its sign at the end of the line.
+  Widget _buildCastButton() {
+    final size = BackArrow.sizeIn(context);
+    return Positioned(
+      top: _castTop,
+      right: _margins.right - (size - CastSign.size) / 2,
+      child: CastButton(size: size),
+    );
+  }
+
+  double get _castTop => WithinEdges.of(context).top + BackArrow.placeIn(context).top;
+
+  /// How far what is beside the cover has to go down for it.
+  double get _belowCast => _hasCastButton ? max(0, _castTop + BackArrow.sizeIn(context) - _margins.top) : 0;
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
@@ -412,6 +429,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       children: [
         CoverGlow(artwork: _song.poster),
         if (_form == PlayingForm.beside) ..._buildBeside() else _buildForThumb(),
+        if (_form == PlayingForm.beside && _hasCastButton) _buildCastButton(),
         if (_offer case final SleepOffer offer)
           Positioned(
             top: _form == PlayingForm.upright
@@ -419,7 +437,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 : _margins.top,
             left: _margins.left,
             // The buttons stay in reach.
-            right: _form == PlayingForm.halves ? MediaQuery.sizeOf(context).width / 2 : _margins.right,
+            right: switch (_form) {
+              PlayingForm.halves => MediaQuery.sizeOf(context).width / 2,
+              PlayingForm.beside when _hasCastButton => _margins.right + Sizes.corner,
+              _ => _margins.right,
+            },
             child: OfferView(
               offer: offer,
               focusNode: _offerNode,
@@ -461,11 +483,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       tilesNode: _tilesNode,
       tools: [
         if (_hasVolume) VolumeControl(player: _player),
-        if (_form == PlayingForm.upright)
-          HandButton.tool(
-            HandTool(icon: AppIcons.cast, label: t('play_on'), onPress: () => unawaited(openDevices(context))),
-            size: fingerRoom,
-          ),
+        if (_hasCastButton) const CastButton(),
       ],
       onFavorite: () => unawaited(_music.toggleFavorite()),
     );
@@ -540,7 +558,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             ],
           ),
         ),
-        Expanded(child: side == _Side.queue ? _buildQueue() : _buildLyrics()),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: _belowCast),
+            child: side == _Side.queue ? _buildQueue() : _buildLyrics(),
+          ),
+        ),
       ],
     );
   }

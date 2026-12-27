@@ -26,7 +26,7 @@ import 'settings_page.dart';
 void openRequestsPage(BuildContext context) => unawaited(
   SessionScope.of(context).seerr.state.value == SeerrState.ageLimited
       ? tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail'))
-      : Navigator.of(context).push(screenRoute<void>(const RequestsPage())),
+      : Navigator.of(context).push(settingsRoute<void>(const RequestsPage())),
 );
 
 /// Stands where something from outside could not be loaded. Whoever was signed out has the way back beside it, and need

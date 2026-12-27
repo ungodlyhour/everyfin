@@ -5,9 +5,12 @@ import 'pressable.dart';
 
 /// Something to press, with its sign alone.
 class HandTool {
-  const HandTool({required this.icon, required this.label, required this.onPress});
+  const HandTool({required this.icon, required this.label, required this.onPress, this.sign});
 
   final IconData icon;
+
+  /// Stands there instead of the icon, where that changes by itself.
+  final Widget? sign;
   final String label;
 
   /// Null while there is nothing to do.
@@ -30,7 +33,7 @@ class HandButton extends StatelessWidget {
     : label = tool.label,
       onPress = tool.onPress,
       onHold = null,
-      child = Icon(tool.icon, size: iconSize, color: Palette.text);
+      child = tool.sign ?? Icon(tool.icon, size: iconSize, color: Palette.text);
 
   static const _idle = 0.35;
 

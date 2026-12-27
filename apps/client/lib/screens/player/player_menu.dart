@@ -45,6 +45,7 @@ class PlayerMenu {
     required this.say,
     required this.toggleInfo,
     required this.hasInfo,
+    required this.hasCastButton,
   }) : _session = session,
        _findCapabilities = findCapabilities;
 
@@ -64,6 +65,9 @@ class PlayerMenu {
   final void Function(String text) say;
   final VoidCallback toggleInfo;
   final bool Function() hasInfo;
+
+  /// Whether the way to other devices is over the video already.
+  final bool Function() hasCastButton;
 
   QueuePlayer get _player => _session.player;
 
@@ -318,7 +322,7 @@ class PlayerMenu {
         ),
         if (!state.isLive) option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(queue.repeat)),
         option(chooseSleep, t('sleep_timer'), AppIcons.sleep, describeSleep(context) ?? t('off')),
-        option(openDevices, t('play_on'), AppIcons.cast),
+        if (!hasCastButton()) option(openDevices, t('play_on'), AppIcons.cast),
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),

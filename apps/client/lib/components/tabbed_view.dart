@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/remote.dart';
+import '../screens/screen_corner.dart';
 import 'button_row.dart';
 import 'room.dart';
 import 'whole_view.dart';
@@ -161,7 +162,7 @@ class _TabbedViewState extends State<TabbedView> {
         if (!isShared) ...[
           Padding(
             padding: Room.marginsOf(context, inset: _inset),
-            child: _buildRow(),
+            child: _BesideCorner(child: _buildRow()),
           ),
           const SizedBox(height: 14),
         ],
@@ -225,17 +226,36 @@ class ToolLine extends StatelessWidget {
 
   Widget _buildShared(BuildContext context, Widget tabs) => Padding(
     padding: Room.marginsOf(context).copyWith(start: Room.marginsOf(context, inset: _inset).start),
-    child: LayoutBuilder(
-      builder: (context, room) => Row(
-        spacing: 14,
-        children: [
-          Expanded(child: tabs),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: room.maxWidth * _mostOfLine),
-            child: child,
-          ),
-        ],
+    child: _BesideCorner(
+      child: LayoutBuilder(
+        builder: (context, room) => Row(
+          spacing: 14,
+          children: [
+            Expanded(child: tabs),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: room.maxWidth * _mostOfLine),
+              child: child,
+            ),
+          ],
+        ),
       ),
     ),
   );
+}
+
+/// The line of the tabs, which is at the top of the screen where the places of the app stand beside the page.
+class _BesideCorner extends StatelessWidget {
+  const _BesideCorner({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Room.of(context).isBesidePlaces
+      ? Row(
+          children: [
+            Expanded(child: child),
+            const CornerSpace.beside(),
+          ],
+        )
+      : child;
 }

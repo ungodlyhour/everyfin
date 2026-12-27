@@ -36,7 +36,7 @@ SettingRow iconRow(IconChoice choice) => SettingRow(
     final AppIcon icon => _describe(icon),
     null => '',
   },
-  onSelect: (context) => unawaited(Navigator.of(context).push(screenRoute<void>(IconPage(choice: choice)))),
+  onSelect: (context) => unawaited(Navigator.of(context).push(settingsRoute<void>(IconPage(choice: choice)))),
 );
 
 /// As large as the icons of other rows.

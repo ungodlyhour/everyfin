@@ -293,7 +293,7 @@ class _DevicePanelState extends State<_DevicePanel> {
   );
 
   Widget _buildPanel(BuildContext context, RemotePlayer? remote) => Panel(
-    title: t('play_on'),
+    title: t(_services.hasCastButton ? 'cast_to' : 'play_on'),
     foot: remote == null || !_services.platform.isNear ? null : _buildInUse(remote),
     child: LoadView(
       load: widget.devices.getDevices,

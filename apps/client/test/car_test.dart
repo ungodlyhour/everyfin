@@ -6,6 +6,7 @@ import 'package:client/platform/android/android_car.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/cast_button.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -400,11 +401,13 @@ void main() {
     for (final (car, hasButton) in [(CarState.away, true), (CarState.gone, true), (CarState.parked, false)]) {
       testWidgets('has ${hasButton ? 'a' : 'no'} small window while it is ${car.name}', (tester) async {
         final ctx = _newContext(tester);
-        ctx.platform.car = FakeCar(car);
+        ctx.platform
+          ..car = FakeCar(car)
+          ..castSearch = FakeCastSearch();
         await ctx.start(phone: const Size(540, 960));
         await ctx.play(_film);
 
-        expect(find.byIcon(AppIcons.cast), findsOneWidget);
+        expect(find.byType(CastSign), findsOneWidget);
         expect(find.byIcon(AppIcons.smallWindow), hasButton ? findsOneWidget : findsNothing);
         await ctx.finish();
       });

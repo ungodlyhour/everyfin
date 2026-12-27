@@ -470,6 +470,7 @@ class _TabsState extends State<_Tabs> {
   void _show(int index) {
     if (index != _index) {
       final hasLedOut = _leadsOut;
+      ScreenCorner.showCast(context, isShown: _tabs[index].id != _settingsId);
       setState(() {
         _index = index;
         _dropPages();
@@ -502,7 +503,8 @@ class _TabsState extends State<_Tabs> {
     if (_session.devices.current.value case final RemotePlayer remote)
       RowAction(
         label: remote.name,
-        icon: AppIcons.cast,
+        // The other sign is in the corner, and leads to the list.
+        icon: ServicesScope.of(context).hasCastButton ? AppIcons.remote : AppIcons.cast,
         isIconOnly: true,
         onSelect: () => openControls(Navigator.of(context)),
       ),

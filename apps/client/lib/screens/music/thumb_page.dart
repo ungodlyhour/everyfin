@@ -214,17 +214,27 @@ class ThumbPage extends StatelessWidget {
               const SizedBox(width: _middle),
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (tools.isNotEmpty) Row(mainAxisAlignment: MainAxisAlignment.end, children: tools),
-                    Flexible(child: _buildWords(context)),
-                    SizedBox(height: _lineHeight, child: timeline),
-                    buttons,
-                    const SizedBox(height: _tilesGap),
-                    _buildTiles(
-                      context,
-                      wide: space.maxWidth - start - stage - _middle,
-                      room: space.maxHeight - toolsHeight - _controlsHeight - _tilesGap,
+                    if (tools.isNotEmpty)
+                      SizedBox(
+                        height: _toolsHeight,
+                        child: Row(mainAxisAlignment: MainAxisAlignment.end, children: tools),
+                      ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(child: _buildWords(context)),
+                          SizedBox(height: _lineHeight, child: timeline),
+                          buttons,
+                          const SizedBox(height: _tilesGap),
+                          _buildTiles(
+                            context,
+                            wide: space.maxWidth - start - stage - _middle,
+                            room: space.maxHeight - toolsHeight - _controlsHeight - _tilesGap,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

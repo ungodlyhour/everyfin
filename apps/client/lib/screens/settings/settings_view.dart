@@ -141,7 +141,7 @@ class _SettingsViewState extends State<SettingsView> {
       SettingRow(label: t(key), detail: () => t('${key}_detail'), icon: icon, onSelect: _opens(page));
 
   static void Function(BuildContext context) _opens(Widget page) =>
-      (context) => Navigator.of(context).push(screenRoute<void>(page));
+      (context) => Navigator.of(context).push(settingsRoute<void>(page));
 
   static SettingRow _requestsRow(Session session) {
     final state = session.seerr.state;

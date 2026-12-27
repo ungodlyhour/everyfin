@@ -26,7 +26,8 @@ import 'other_device.dart';
 
 const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
-const _titleOfList = 'Play on another device';
+const _titleOfList = 'Cast to';
+const _titleWithoutCasts = 'Play on another device';
 const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
 
 const _attic = (
@@ -78,12 +79,12 @@ void main() {
   }
 
   /// Leaves the list open, with whatever is found by then.
-  Future<void> openList(CastContext ctx, {List<CastNeighbour> found = const [den]}) async {
+  Future<void> openList(CastContext ctx, {List<CastNeighbour> found = const [den], String title = _titleOfList}) async {
     unawaited(openDevices(ctx.tester.element(find.byType(Navigator).first)));
     await ctx.settle();
     ctx.search.show(found);
     await ctx.settle();
-    expect(find.text(_titleOfList), findsOneWidget);
+    expect(find.text(title), findsOneWidget);
   }
 
   /// The same from the menu of a film.
@@ -290,7 +291,7 @@ void main() {
     testWidgets('is as before where nothing of it can be used', (tester) async {
       final ctx = CastContext(tester)..platform.castSearch = null;
       await ctx.start();
-      await openList(ctx);
+      await openList(ctx, title: _titleWithoutCasts);
 
       expect(find.textContaining('No other device can play anything right now.'), findsOneWidget);
       expect(rowsOf(tester), ['This TV']);
@@ -1188,7 +1189,7 @@ void main() {
       expect(ctx.playing, 'm1');
 
       ctx.lines.clear();
-      await openList(ctx);
+      await openList(ctx, title: _titleWithoutCasts);
       expect(rowsOf(tester), ['This phone']);
       expect(ctx.search.isRunning, isFalse);
       await ctx.back();

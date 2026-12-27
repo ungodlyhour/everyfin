@@ -42,7 +42,7 @@ Future<void> openDeviceApproval(BuildContext context) async {
       // Its keys take all of a small page.
       ? await Navigator.of(
           context,
-        ).push(screenRoute<void>(const ApproveDeviceScreen(), hasPerson: !StepPage.suits(context)))
+        ).push(settingsRoute<void>(const ApproveDeviceScreen(), hasPerson: !StepPage.suits(context)))
       : await tell(context, title: t('approve_off'), detail: t('approve_off_detail'));
 }
 

@@ -631,7 +631,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 ### PPL-1: switch between people
 
 - What is said here about being asked again goes for devices that are shared, such as TVs and computers. On phones and tablets PHN-4 counts.
-- Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
+- Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. Only the button for casting (CST-12) stands further out. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - Over a video it is in "More". The video waits while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button. On phones and tablets, and in a small window, that page has another form (PHN-27). There someone also finds their own PIN in their profile, in the settings (PHN-35).
@@ -1226,7 +1226,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### DEV-2: playing on another device
 
-- Can be chosen from the menu of the person, from the menu of a title, and while something plays. Then everything someone plays goes to that device, until they choose this one again.
+- Can be chosen from the menu of the person, from the menu of a title, and while something plays. Where there is a button for casting (CST-12), that has the place of the first and the last. Then everything someone plays goes to that device, until they choose this one again.
 - What plays here moves there with its queue, at the same place and with the same tracks. The menu of the song or book that plays does the same. "Continue here" brings it back.
 - When something plays there already and what plays here would take its place, a phone, a tablet and a computer ask first and say what is on and who watches it. A TV takes over without a question.
 - While a device is chosen there is a button at the top of the first screen, which leads to its controls. On phones, tablets with a touchscreen and small windows it stands at the lower edge instead, and the controls have the form of a remote (PHN-28).
@@ -1284,7 +1284,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-1: one list
 
-- "Play on another device" (DEV-2) also has the Chromecasts, TVs with Google Cast and speakers at home. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger. On a phone the list is as high from the first moment on as it stays, and scrolls where there are more.
+- "Cast to" (CST-12) has the Chromecasts, TVs with Google Cast and speakers at home, along with the apps of DEV-2. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger. On a phone the list is as high from the first moment on as it stays, and scrolls where there are more.
 - Below its name stands what it is, "Chromecast" or "Speaker", and what is on there: the title that was sent from here, or else what the device says, such as "YouTube". Of two with one name the model stands there as well.
 - A TV on which this person's own Jellyfin app is open is there once, as that app, because it can do more. Where somebody else is signed in on the TV, it is there twice: one plays for this person with Google Cast, and the app of the other one says "plays as Mum", because what goes there is noted for her.
 - They are looked for exactly while the list is open and somebody sees it. When none has been found after eight seconds, the list says that they have to be in the same network. Where the system does not let the app look, it says that, with the way to the settings.
@@ -1380,12 +1380,24 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### CST-11: letting go
 
-- "Stop casting" ends what this person has cast and lets go of the device. It does the same wherever it stands: at the foot of the list and on the remote.
+- "Stop casting" ends what this person has cast and lets go of the device. It does the same wherever it stands: at the foot of the list, on the remote and as the X of the strip.
 - An app on a TV, and what somebody else has cast, plays on. There it is called "Disconnect".
 - Whoever chooses the device in their hand in the list plays here again, and what they had cast plays on there.
 - With one in use, the foot of the list also has how loud it is.
 
 **Check:** cast a film, open the list, make it louder there, and press "Stop casting": the TV is free, and the film is where it stopped. Cast it again and choose "This phone": it plays on. Choose an app on a TV that plays, and press "Disconnect": it plays on.
+
+### CST-12: the button
+
+- The button for casting is the last one at the top right of every page with something to play, also of a video and of the music that plays. On the inner pages of a phone the face of the person moves to its left.
+- It stands still and empty with nothing chosen, moves while a device is on its way, and is filled once it is there. A screen reader hears "Cast to", "Connecting to Living room" and "Casting to Living room".
+- It opens the list (CST-1), also while something is in use: there it is louder or quieter, and let go of.
+- It is not in the settings, while somebody signs in or enters a PIN, over a book and over photos.
+- When nothing can be cast to, because the switch of CST-2 is off, it is not there. "Play on another device" then stands where it stands without it: in the menu of the person and under "More" over a video. In the menu of a title it always is, and sends that title at once.
+- Whoever goes by the keys of a computer reaches the button from the top of a page. Over a video "Play on another device" is under "More" for them, as the button comes and goes with the mouse there.
+- A TV has none of it, and its menus are as they were.
+
+**Check:** go through the first page, a library, a film, a season, the search, live TV and the music on a phone, upright and on its side, on a tablet and on a computer: it is in the same place on each. Do it with the largest texts and the largest zoom: no title runs into it. Open the settings and a book: it is not there. Choose a device and watch it move, and then be filled. Switch "Chromecasts and speakers" off: it is gone at once, and the menu of the person has "Play on another device". Reach it with the arrows of a keyboard.
 
 ## On Android TV
 
@@ -1929,7 +1941,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Where a list would get less than 700 units beside what it belongs to, as with a season, a playlist or the programme of a channel, that stands above it: the picture left, the words right, what can be done below. All of it scrolls away with the list. The page begins at its top.
 - No word is cut in two. What a menu offers goes on in more lines where it does not fit into one, also at the side of a larger page: under a finger nothing is highlighted, so nothing runs past.
 
-**Check:** on a phone held upright, hold a film: its menu comes from below. Pull it down by its list and up again without letting go, then throw it down. Play a film, open "More" there and "Play on another device" from that, and go back with the arrow. Turn the phone while a menu is open. Sign out and cancel. Open a season and a playlist with some hundred songs, and scroll to the end. Do it again with the largest texts, and with a keyboard. With VoiceOver, open the menu of a film and leave it by "Close", held upright and on its side. On a TV nothing has changed.
+**Check:** on a phone held upright, hold a film: its menu comes from below. Pull it down by its list and up again without letting go, then throw it down. Play a film, open "More" there and "Speed" from that, and go back with the arrow. Turn the phone while a menu is open. Sign out and cancel. Open a season and a playlist with some hundred songs, and scroll to the end. Do it again with the largest texts, and with a keyboard. With VoiceOver, open the menu of a film and leave it by "Close", held upright and on its side. On a TV nothing has changed.
 
 ### PHN-10: fingers
 
@@ -1996,7 +2008,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### PHN-15: another person in two taps
 
-- The face in the bar, in the line at the top and in the corner of a page opens what is about that person: play on another device, watch together, sign in a TV with the digits it shows, note nothing of what is watched, and the settings. Below it, nearest to the thumb and always in sight, is everyone who is signed in here. Who is there has a ring, and whoever has a PIN a lock. With one person alone there is only the way to add another. Where a page is low, or texts are so large that there would be no room above them, everyone comes first instead, and all of it scrolls as one.
+- The face in the bar, in the line at the top and in the corner of a page opens what is about that person: play on another device where there is no button for casting (CST-12), watch together, sign in a TV with the digits it shows, note nothing of what is watched, and the settings. Below it, nearest to the thumb and always in sight, is everyone who is signed in here. Who is there has a ring, and whoever has a PIN a lock. With one person alone there is only the way to add another. Where a page is low, or texts are so large that there would be no room above them, everyone comes first instead, and all of it scrolls as one.
 - A tap on somebody changes to them at once, from every page. The face in the bar says so. Whoever has a PIN is asked for it in the same place, and a wrong one or going back leaves everything as it was, also the music. When it is right, what the person before them played ends, and none of their pages is left to go back to.
 - Whoever is there already is not asked again. Whoever the server has signed out signs in again first.
 - What is said about being asked after a while (PHN-4) goes before all of it: then neither the faces nor the PIN of somebody else are there, only the question.
@@ -2198,7 +2210,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A device that knows fewer buttons has fewer there. Without arrows, the picture of what it plays has their place.
 - **Type** opens the keyboard of the phone. Each letter is in the open field of the TV at once.
 - **Number** asks for the number of a channel as on every page of live TV (PHN-22), and the TV goes there. **Guide** opens the guide on the TV.
-- **Continue on this phone** goes on with it here, from the same second and with the same tracks, and ends it there. The queue comes along where it is known: Jellyfin 10.11 says what a device has in its queue, 12.4 does not, and then only what this phone sent there is known. Else a series goes on with its next episodes, a song with the rest of its album, and anything else ends. A channel goes on as it is now. The other way round, "Play on another device" over a video sends it to the TV.
+- **Continue on this phone** goes on with it here, from the same second and with the same tracks, and ends it there. The queue comes along where it is known: Jellyfin 10.11 says what a device has in its queue, 12.4 does not, and then only what this phone sent there is known. Else a series goes on with its next episodes, a song with the rest of its album, and anything else ends. A channel goes on as it is now. The other way round, the button for casting (CST-12) over a video sends it to the TV.
 - The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. While something plays on a device that was chosen, they are for that device everywhere (PHN-36). Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
 - When nothing plays there any more, the page stays for whoever is using the arrows. When the device goes away, the page closes and says so.
 - While nobody sees the app, it asks and hears nothing about other devices, also with the remote open. Only a device that was chosen goes on being heard while a phone shows what it plays (PHN-36). Whoever comes back finds the remote up to date after a moment.

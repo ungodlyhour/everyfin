@@ -17,7 +17,7 @@ import '../screen_corner.dart';
 
 /// Opens a page of settings about one subject.
 void openSettings(BuildContext context, {required String title, required List<SettingRow> rows, String? text}) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(SettingsPage(title: title, rows: rows, text: text))));
+    unawaited(Navigator.of(context).push(settingsRoute<void>(SettingsPage(title: title, rows: rows, text: text))));
 
 /// A page of settings, or of anything else that is set from a list. On a small page all of it scrolls as one.
 class SettingsPage extends StatefulWidget {

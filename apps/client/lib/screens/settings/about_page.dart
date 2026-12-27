@@ -50,13 +50,13 @@ class AboutPage extends StatefulWidget {
         icon: AppIcons.lock,
         onSelect: (context) => hasBrowser(context)
             ? openPage(context, Uri.parse('https://$privacyAddress'))
-            : Navigator.of(context).push(screenRoute<void>(const _PrivacyPage())),
+            : Navigator.of(context).push(settingsRoute<void>(const _PrivacyPage())),
       ),
       SettingRow(
         label: t('licences'),
         detail: () => t('licences_detail'),
         icon: AppIcons.book,
-        onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _LicencesPage())),
+        onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const _LicencesPage())),
       ),
       if (_opensCode(context))
         SettingRow(
@@ -173,7 +173,7 @@ class _LicencesPage extends StatelessWidget {
           for (final licence in licences)
             SettingRow(
               label: licence.name,
-              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(_LicencePage(licence: licence))),
+              onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(_LicencePage(licence: licence))),
             ),
         ],
       ),

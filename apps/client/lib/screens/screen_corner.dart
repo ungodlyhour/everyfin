@@ -21,6 +21,8 @@ import '../theme.dart';
 import 'music/music_sign.dart';
 import 'music/music_strip.dart';
 import 'person_sheet.dart';
+import 'remote/cast_button.dart';
+import 'remote/device_panel.dart';
 import 'unnoted.dart';
 
 /// Room for the corner on a screen that has something else there. Takes none while the corner is empty.
@@ -48,14 +50,16 @@ class CornerSpace extends StatelessWidget {
     }
 
     final platform = ServicesScope.of(context).platform;
-    final hasPerson = context.findAncestorWidgetOfExactType<ScreenCorner>()?.hasPerson ?? false;
+    final corner = context.findAncestorStateOfType<_ScreenCornerState>();
+    final hasPerson = corner?.widget.hasPerson ?? false;
     return ObserveAll(
-      [session.music.song, session.player.isUnnoted, platform.atHand],
+      [session.music.song, session.player.isUnnoted, platform.atHand, ?corner?._hasCast],
       builder: (context) {
         final widths = [
           if (session.music.song.value != null && !WithMusicStrip.isUsedOn(room, platform)) MusicSign.width,
           if (hasPerson && session.player.isUnnoted.value) UnnotedSign.size,
           if (hasPerson) _Person.width,
+          if (corner?._hasCast.value ?? false) _Cast.width,
         ];
         return switch (widths) {
           [] => const SizedBox.shrink(),
@@ -67,10 +71,13 @@ class CornerSpace extends StatelessWidget {
   }
 }
 
-/// A screen with what stays within reach everywhere in its corner: the music that plays, and the way to other people.
-/// Up from the top of the screen leads to it.
+/// What the remote can be on in the corner, from left to right.
+enum _Stop { music, person, cast }
+
+/// A screen with what stays within reach everywhere in its corner: the music that plays, the way to other people, and the
+/// one to other devices. Up from the top of the screen leads to it.
 class ScreenCorner extends StatefulWidget {
-  const ScreenCorner({super.key, required this.child, required this.hasPerson});
+  const ScreenCorner({super.key, required this.child, required this.hasPerson, required this.hasCast});
 
   static const _gap = 12.0;
 
@@ -78,6 +85,13 @@ class ScreenCorner extends StatefulWidget {
 
   final Widget child;
   final bool hasPerson;
+
+  /// Whether there is anything on the screen that could play on another device.
+  final bool hasCast;
+
+  /// The same for a screen on which that changes.
+  static void showCast(BuildContext context, {required bool isShown}) =>
+      context.findAncestorStateOfType<_ScreenCornerState>()?._showCast(isShown: isShown);
 
   /// Moves the remote to the corner. Returns whether there is anything.
   static bool enter(BuildContext context) => context.findAncestorStateOfType<_ScreenCornerState>()?._enter() ?? false;
@@ -90,13 +104,16 @@ class _ScreenCornerState extends State<ScreenCorner> {
   /// Null before someone has signed in.
   late final Session? _session = SessionScope.maybeOf(context);
   late final MusicPlayer? _music = _session?.music;
-  late final ClientPlatform _platform = ServicesScope.of(context).platform;
+  late final Services _services = ServicesScope.of(context);
+  late final ClientPlatform _platform = _services.platform;
+  late final _hasCast = Observable(_findsCast);
+  late bool _isCastShown = widget.hasCast;
   late final List<void Function()> _stops;
   final _node = FocusNode();
   final _screenNode = FocusNode();
   late Room _room;
   bool _hasFocus = false;
-  bool _isOnPerson = false;
+  _Stop _stop = _Stop.music;
 
   /// Whether a list has scrolled under the corner and taken it along.
   bool _isGone = false;
@@ -106,6 +123,14 @@ class _ScreenCornerState extends State<ScreenCorner> {
 
   bool get _hasSign => _music?.song.value != null && !_hasStrip;
 
+  bool get _findsCast => _isCastShown && _session != null && _services.hasCastButton;
+
+  List<_Stop> get _there => [
+    if (_hasSign) _Stop.music,
+    if (widget.hasPerson) _Stop.person,
+    if (_hasCast.value) _Stop.cast,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -113,7 +138,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
       ?_music?.song.listen(_onSong),
       ?_music?.isFetching.listen((_) => setState(() {})),
       ?_session?.player.isUnnoted.listen((_) => setState(() {})),
-      _platform.atHand.listen((_) => setState(_leaveSign)),
+      _platform.atHand.listen((_) => setState(_settle)),
+      _services.preferences.usesCasts.listen((_) => _showCast(isShown: _isCastShown)),
     ];
   }
 
@@ -121,7 +147,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _room = Room.of(context);
-    _leaveSign();
+    _settle();
   }
 
   @override
@@ -134,24 +160,37 @@ class _ScreenCornerState extends State<ScreenCorner> {
     super.dispose();
   }
 
-  /// Where the sign has gone, only the person is left to be on.
-  void _leaveSign() => _isOnPerson = _isOnPerson || _hasStrip;
+  /// Where the sign has gone, the next one is left to be on.
+  void _settle() => _stop = _there.contains(_stop) ? _stop : _there.firstOrNull ?? _stop;
 
-  void _onSong(BaseItemDto? song) {
-    final isSignGone = song == null && !_isOnPerson;
-    if (isSignGone) {
+  void _showCast({required bool isShown}) {
+    _isCastShown = isShown;
+    final hasCast = _findsCast;
+    if (hasCast != _hasCast.value) {
+      _change(isGone: !hasCast && _stop == _Stop.cast, () => _hasCast.value = hasCast);
+    }
+  }
+
+  void _onSong(BaseItemDto? song) => _change(isGone: song == null && _stop == _Stop.music, () {});
+
+  void _change(VoidCallback change, {required bool isGone}) {
+    if (isGone) {
       _leave();
     }
-    // A sign that goes away is not told that it lost the remote.
-    setState(() => _hasFocus = _hasFocus && !isSignGone);
+    setState(() {
+      change();
+      // What goes away is not told that it lost the remote.
+      _hasFocus = _hasFocus && !isGone;
+    });
   }
 
   bool _enter() {
-    if (!_hasSign && !widget.hasPerson) {
+    final first = _there.firstOrNull;
+    if (first == null) {
       return false;
     }
 
-    _isOnPerson = !_hasSign;
+    _stop = first;
     _node.requestFocus();
     return true;
   }
@@ -175,16 +214,18 @@ class _ScreenCornerState extends State<ScreenCorner> {
       press.key == RemoteKey.up && !press.isRepeat && !_hasFocus && _enter();
 
   bool _onPress(RemotePress press) {
+    final there = _there;
+    final index = there.indexOf(_stop);
     switch (press.key) {
-      case RemoteKey.left when _isOnPerson && _hasSign:
-        setState(() => _isOnPerson = false);
-      case RemoteKey.right when widget.hasPerson:
-        setState(() => _isOnPerson = true);
+      case RemoteKey.left when index > 0:
+        _point(there[index - 1]);
+      case RemoteKey.right when index + 1 < there.length:
+        _point(there[index + 1]);
       case RemoteKey.down || RemoteKey.left:
         _leave();
       case RemoteKey.select:
         if (!press.isRepeat) {
-          _isOnPerson ? _openPeople() : SessionHost.showMusic(context);
+          _open(_stop);
         }
       case _:
         return false;
@@ -193,21 +234,33 @@ class _ScreenCornerState extends State<ScreenCorner> {
   }
 
   bool _onTab(TabPress press) {
-    final stops = [if (_hasSign) false, if (widget.hasPerson) true];
-    final next = press.from(stops.indexOf(_isOnPerson), count: stops.length);
+    final there = _there;
+    final next = press.from(there.indexOf(_stop), count: there.length);
     if (next != null) {
-      _point(isPerson: stops[next]);
+      _point(there[next]);
     }
     return next != null;
   }
 
-  void _point({required bool isPerson}) {
-    if (isPerson != _isOnPerson) {
-      setState(() => _isOnPerson = isPerson);
+  void _point(_Stop stop) {
+    if (stop != _stop) {
+      setState(() => _stop = stop);
     }
   }
 
-  void _openPeople() => unawaited(openPersonMenu(context));
+  void _open(_Stop stop) => switch (stop) {
+    _Stop.music => SessionHost.showMusic(context),
+    _Stop.person => unawaited(openPersonMenu(context)),
+    _Stop.cast => unawaited(openDevices(context)),
+  };
+
+  bool _isOn(_Stop stop) => _hasFocus && _stop == stop;
+
+  Widget _buildStop(_Stop stop, Widget child, {bool isReady = true}) => Pressable(
+    onHighlight: ({required isPointed}) => isPointed ? _point(stop) : null,
+    onPress: isReady ? () => _open(stop) : null,
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +292,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
               duration: scrollDuration,
               child: RemoteArea(
                 focusNode: _node,
-                canFocus: _hasSign || widget.hasPerson,
+                canFocus: _there.isNotEmpty,
                 onPress: _onPress,
                 onTab: _onTab,
                 onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
@@ -247,24 +300,50 @@ class _ScreenCornerState extends State<ScreenCorner> {
                   spacing: ScreenCorner._gap,
                   children: [
                     if ((song != null || isFetching) && !_hasStrip)
-                      Pressable(
-                        onHighlight: ({required isPointed}) => isPointed ? _point(isPerson: false) : null,
-                        onPress: song == null ? null : () => SessionHost.showMusic(context),
-                        child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
+                      _buildStop(
+                        _Stop.music,
+                        MusicSign(song: song, isFetching: isFetching, isFocused: _isOn(_Stop.music)),
+                        isReady: song != null,
                       ),
                     if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
-                    if (widget.hasPerson)
-                      Pressable(
-                        onHighlight: ({required isPointed}) => isPointed ? _point(isPerson: true) : null,
-                        onPress: _openPeople,
-                        child: _Person(isFocused: _hasFocus && _isOnPerson),
-                      ),
+                    if (widget.hasPerson) _buildStop(_Stop.person, _Person(isFocused: _isOn(_Stop.person))),
+                    if (_hasCast.value) _buildStop(_Stop.cast, _Cast(isFocused: _isOn(_Stop.cast))),
                   ],
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Cast extends StatelessWidget {
+  const _Cast({required this.isFocused});
+
+  static const width = 48.0;
+
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) {
+    final Session(:devices) = SessionScope.of(context);
+    return ObserveAll(
+      [devices.current, devices.coming],
+      builder: (_) => Semantics(
+        button: true,
+        label: describeCastButton(devices),
+        child: Container(
+          width: width,
+          height: Sizes.corner,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isFocused ? Palette.focus : Palette.clear,
+            borderRadius: BorderRadius.circular(Sizes.radius),
+          ),
+          child: CastSign(color: isFocused ? Palette.onFocus : null),
+        ),
       ),
     );
   }

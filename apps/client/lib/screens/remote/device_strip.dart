@@ -36,7 +36,8 @@ class DeviceStrip extends StatelessWidget {
 
   Widget _buildStrip(BuildContext context) {
     final item = remote.item;
-    final told = describeCastOf(remote, SessionScope.of(context).devices);
+    final Session(:devices) = SessionScope.of(context);
+    final told = describeCastOf(remote, devices);
     return PlayingStrip(
       picture: item == null ? const Icon(AppIcons.display, color: Palette.textMuted) : _buildPicture(item),
       title: remote.name,
@@ -46,12 +47,20 @@ class DeviceStrip extends StatelessWidget {
           : null,
       onOpen: () => openControls(Navigator.of(context)),
       actions: [
-        StripAction(
-          label: t('play_on'),
-          icon: AppIcons.cast,
-          isOn: true,
-          onSelect: () => unawaited(openDevices(context)),
-        ),
+        // The list is in the corner of the page then.
+        if (remote == devices.current.value && ServicesScope.of(context).hasCastButton)
+          StripAction(
+            label: describeLettingGo(devices),
+            icon: AppIcons.close,
+            onSelect: () => unawaited(devices.letGo()),
+          )
+        else
+          StripAction(
+            label: t('play_on'),
+            icon: AppIcons.cast,
+            isOn: true,
+            onSelect: () => unawaited(openDevices(context)),
+          ),
         if (item != null)
           StripAction(
             label: t(remote.isPlaying ? 'pause' : 'play'),

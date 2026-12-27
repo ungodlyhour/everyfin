@@ -1210,6 +1210,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 **On the pages** one is like any other device: `RemoteDevices.current` is what plays there, with the same strip and the same remote.
 
+- **The button belongs to the corner of a page** (`ScreenCorner`), next to the face, so no page has to think of it. A route says whether there is anything to play on it (`screenRoute(hasCast:)`, and `settingsRoute` for what has nothing), and a page on which that changes says so itself (`ScreenCorner.showCast`). Pages without a corner, which are a video and the music, have a `CastButton` of their own. `Services.hasCastButton` is the one place that says whether there is one, and the menus ask the same to leave out their entry.
 - **Letting go is one thing** (`RemoteDevices.letGo`), and `endsThere` says whether it ends what is on. `release` is for everything else that ends the connection, such as a choice of another device, and ends nothing there.
 - **One list for all** (`DeviceList`), which adds newcomers at its end. A TV is there once when an app of the same person is open on it, known by its address. With that of somebody else both are there. A speaker is never taken for one, because a group of speakers has the address of its first member, which may be that TV.
 - **`casting` has the words**, from choosing to the end (`describeCast`): the line of the device while somebody waits in front of the list, the remote and the strip after that, and a message only where neither is in sight.
