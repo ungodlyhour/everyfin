@@ -28,6 +28,7 @@ class LiveControls extends StatelessWidget {
     required this.isReady,
     this.note,
     required this.onPoint,
+    this.onSmall,
   });
 
   /// Room they take at the bottom of the screen.
@@ -52,6 +53,9 @@ class LiveControls extends StatelessWidget {
   /// See [Timeline.onPoint].
   final ValueChanged<bool> onPoint;
 
+  /// See [PlayerControls.onSmall].
+  final VoidCallback? onSmall;
+
   @override
   Widget build(BuildContext context) => OnChannel(
     scrubber: scrubber,
@@ -70,6 +74,7 @@ class LiveControls extends StatelessWidget {
         line: programme == null ? null : ProgrammeLine(programme: programme, time: time),
         note: note,
         onPoint: onPoint,
+        onSmall: onSmall,
       );
     },
   );

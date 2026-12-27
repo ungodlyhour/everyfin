@@ -44,8 +44,18 @@ class WebPlayer implements VideoPlayer {
     ..preload = 'auto'
     ..style.position = 'fixed';
 
-  /// Buttons that a browser has for a video itself.
+  /// Buttons that a browser has for a video itself, such as those in its small window.
   final presses = StreamController<ControlRequest>.broadcast();
+
+  /// What plays now.
+  web.HTMLVideoElement get video => _video;
+
+  /// Hears an [event] of what plays now.
+  void listen(String event, void Function() onEvent) {
+    for (final video in _videos) {
+      video.addEventListener(event, ((web.Event _) => video == _video ? onEvent() : null).toJS);
+    }
+  }
 
   /// Safari only lets those play with sound that did something while somebody pressed, and a film takes a moment to begin.
   void _unlock() {

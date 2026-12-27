@@ -12,6 +12,7 @@ import 'browser_clock.dart';
 import 'browser_controls.dart';
 import 'browser_files.dart';
 import 'browser_name.dart';
+import 'browser_small_window.dart';
 import 'browser_store.dart';
 import 'browser_window.dart';
 import 'fetch.dart';
@@ -134,7 +135,7 @@ class WebPlatform implements ClientPlatform {
   ScreenCare? get screenCare => null;
 
   @override
-  SmallWindow? get smallWindow => null;
+  late final SmallWindow? smallWindow = BrowserSmallWindow.find(player);
 
   @override
   CodeReader? get codeReader => null;

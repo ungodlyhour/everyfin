@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'episodes.dart';
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _upright = Size(390, 844);
 
@@ -240,6 +241,25 @@ void main() {
       expect(window.isOn.value, isFalse);
       expect(find.text('This video is in the small window'), findsNothing);
       expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('has its button beside the one for full screen at a desk', (tester) async {
+      final window = FakeSmallWindow(takesApp: false);
+      final ctx = TestContext(tester, newSeriesAnswers());
+      await ctx.start(window: const Size(1280, 800));
+      ctx.platform.smallWindow = window;
+      ctx.services.preferences.isGoingSmall.value = false;
+      await ctx.play(newEpisode(1));
+      final mouse = TestMouse(ctx);
+      await mouse.moveTo(const Offset(600, 400));
+      await ctx.settle();
+
+      await mouse.click(find.byIcon(AppIcons.smallWindow));
+      await ctx.settle();
+
+      expect(window.isOn.value, isTrue);
+      expect(find.text('This video is in the small window'), findsOneWidget);
       await ctx.finish();
     });
 

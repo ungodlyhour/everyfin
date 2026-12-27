@@ -1014,6 +1014,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           )
         : null;
+    final goSmall = _small == null ? null : () => unawaited(_goSmall());
     return [
       _onPicture([
         if (_hands != null) _buildHand(),
@@ -1040,6 +1041,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 isReady: _isReady && !_isCovered,
                 note: _wait,
                 onPoint: _onPoint,
+                onSmall: goSmall,
               )
             : PlayerControls(
                 item: item,
@@ -1051,6 +1053,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 isReady: _isReady,
                 note: _wait,
                 onPoint: _onPoint,
+                onSmall: goSmall,
               ),
       if (hasHandControls)
         _buildHandControls(queue.item, cover: cover)

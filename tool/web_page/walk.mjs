@@ -264,6 +264,36 @@ for (const file of WEB_SERVERS.split(':')) {
       await wait('Nothing of it any more', async () => (await say()).join() === ',none');
     });
 
+    test('takes a film to the small window of the browser and back', async () => {
+      const { page, key, look, play, see, signIn, wait } = await open();
+      const isSmall = (isSo) => wait(`Small: ${isSo}`, async () => (await page.run('!!document.pictureInPictureElement')) === isSo && 'so');
+      // A browser asks for a real press.
+      const press = async (name) => {
+        await see(name);
+        const [x, y] = await page.run(`(() => {
+          const { x, y, width, height } = ${find(name)}.getBoundingClientRect();
+          return [x + width / 2, y + height / 2];
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+        }
+      };
+      await signIn();
+      await play('Curtain Wall');
+      await key('ArrowUp');
+      await press('Small window');
+      await isSmall(true);
+      await see('This video is in the small window');
+      await press('Watch it here');
+      await isSmall(false);
+      assert.equal((await look()).isPaused, false);
+      await key('ArrowUp');
+      await press('Small window');
+      await isSmall(true);
+      await page.run('history.back()');
+      await isSmall(false);
+    });
+
     for (const [name, { width, height }, isAll] of [
       ['all of a window', { width: 1600, height: 900 }, true],
       ['the upper part of a phone', { width: 390, height: 844 }, false],

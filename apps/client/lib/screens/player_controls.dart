@@ -32,6 +32,7 @@ class PlayerControls extends StatelessWidget {
     this.line,
     this.note,
     required this.onPoint,
+    this.onSmall,
   });
 
   /// Room they take at the bottom of the screen.
@@ -67,6 +68,9 @@ class PlayerControls extends StatelessWidget {
 
   /// See [Timeline.onPoint].
   final ValueChanged<bool> onPoint;
+
+  /// Takes the picture to a small window. Null where there is none.
+  final VoidCallback? onSmall;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -128,7 +132,9 @@ class PlayerControls extends StatelessWidget {
                     const SizedBox(height: 10),
                     SizedBox(
                       height: _buttonsRoom,
-                      child: isReady ? _Buttons(player: player, focusNode: buttonsNode, actions: actions) : null,
+                      child: isReady
+                          ? _Buttons(player: player, focusNode: buttonsNode, actions: actions, onSmall: onSmall)
+                          : null,
                     ),
                   ],
                 ),
@@ -175,14 +181,15 @@ class PlayerControls extends StatelessWidget {
   }
 }
 
-/// What there is to do about the video, and at the other end of the line what there is for a window: how loud it is,
-/// and full screen.
+/// What there is to do about the video, and at the other end of the line what there is for a window: how loud it is, a
+/// small one and full screen.
 class _Buttons extends StatelessWidget {
-  const _Buttons({required this.player, required this.focusNode, required this.actions});
+  const _Buttons({required this.player, required this.focusNode, required this.actions, required this.onSmall});
 
   final QueuePlayer player;
   final FocusNode focusNode;
   final List<RowAction> actions;
+  final VoidCallback? onSmall;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +208,14 @@ class _Buttons extends StatelessWidget {
               isIconOnly: true,
               beside: VolumeSlider(player: player),
               onSelect: player.toggleMute,
+            ),
+          if (onSmall case final VoidCallback open)
+            RowAction(
+              id: 'small_window',
+              label: t('small_window'),
+              icon: AppIcons.smallWindow,
+              isIconOnly: true,
+              onSelect: open,
             ),
           if (isFull != null)
             RowAction(
