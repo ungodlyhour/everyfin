@@ -15,14 +15,6 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=org.everyfin.$suffix
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
-# Says no when there is no certificate, and when Apple's part in it is away, which stops no release.
-sign() {
-  [[ -n ${APPLE_KEYS:-} ]] || return 1
-  "$root/tool/toolchain/sign_apple.sh" "$1" macos && return
-  (($? == 75)) || exit 1
-  echo "::warning::Apple's clock is away, so $(basename "$1") is not signed by anybody, as it was before there was a certificate. macOS warns about it. When Apple is back, delete the draft and run this job again."
-  return 1
-}
 "$root/tool/build_mac_player.sh"
 # Nothing for Intel. Without the last one, Flutter would fetch the history of all its versions.
 export FLUTTER_MACOS_ARM64_ONLY=true
@@ -47,23 +39,14 @@ licences=$app/Contents/Resources/licences
 ditto "$root/.toolchain/mac_player/licences" "$licences"
 # The LGPL asks to say what was changed, and to hand out the scripts that built it.
 cp "$root"/tool/toolchain/{mac_player{.sh,_ffmpeg.patch,_mpv.patch},player_parts.sh} "$licences/"
-# What counts as the app is all that is in it now.
-is_signed=yes
-sign "$app" || { is_signed=; codesign --force --sign - "$app"; }
-codesign --verify --deep --strict "$app"
 if grep -rlF "$root" "$app"; then
   echo "The files above name the Mac that they were built on"
   exit 1
 fi
+image=
 if [[ -z ${DEV_BRIDGE:-} ]]; then
   version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-  image=$folder/image
-  mkdir "$image"
-  ln -s /Applications "$image/Applications"
-  ditto "$app" "$image/$name.app"
-  hdiutil create -quiet -srcfolder "$image" -volname "$name" -fs HFS+ -format ULMO "$folder/everyfin-$version.dmg"
-  rm -r "$image"
-  # Apple turns down a signed image around an app that is not.
-  [[ -z $is_signed ]] || sign "$folder/everyfin-$version.dmg" || true
+  image=$folder/everyfin-$version.dmg
 fi
+"$root/tool/toolchain/pack_mac.sh" "$app" "$image"
 du -sh "$folder"/*
