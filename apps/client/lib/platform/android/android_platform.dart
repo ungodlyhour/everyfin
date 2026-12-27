@@ -61,6 +61,7 @@ class AndroidPlatform implements ClientPlatform {
     'libdovi': 'libdovi',
     'Rust': 'apache_2',
     'ZXing': 'apache_2',
+    if (hasGoogleCast) ...{'DataTransport': 'apache_2', 'Firebase Encoders': 'apache_2', 'Google Cast': 'google_cast'},
   };
 
   static const _device = AndroidDevice();

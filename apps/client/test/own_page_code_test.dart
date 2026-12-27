@@ -16,9 +16,8 @@ Set<String> findCode(String start) {
       continue;
     }
 
-    for (final name in _import
-        .allMatches(File.fromUri(file).readAsStringSync())
-        .expand((line) => _name.allMatches(line[0]!))) {
+    for (final name
+        in _import.allMatches(File.fromUri(file).readAsStringSync()).expand((line) => _name.allMatches(line[0]!))) {
       final uri = Uri.parse(name[1]!.replaceFirst('package:client/', Directory('lib').absolute.uri.toString()));
       uri.scheme == 'dart' || uri.scheme == 'package' ? null : open.add(file.resolveUri(uri));
     }
@@ -32,12 +31,17 @@ void main() {
   const named = 'platform/android/host_google_cast.dart';
 
   test('our page for Chromecasts is named nowhere but beside the code of Google', () {
-    final files = Directory('lib').listSync(recursive: true).whereType<File>().where((file) => file.path.endsWith('.dart'));
+    final files = Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>().where((file) => file.path.endsWith('.dart'));
 
-    expect([
-      for (final file in files)
-        if (file.readAsStringSync().contains('everyfinCastPage')) file.path,
-    ], ['lib/$named']);
+    expect(
+      [
+        for (final file in files)
+          if (file.readAsStringSync().contains('everyfinCastPage')) file.path,
+      ],
+      ['lib/$named'],
+    );
   });
 
   final starts = [

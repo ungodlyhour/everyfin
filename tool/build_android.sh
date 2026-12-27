@@ -14,7 +14,8 @@
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
 # GOOGLE_CAST=yes takes Google's own code for casting along, to try it. Otherwise tool/env.sh decides. See docs/design.md.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
-# or a plugin is used, and has to be looked through and committed. With GOOGLE_CAST=yes it is about what that brings along.
+# or a plugin is used, and has to be looked through and committed. With GOOGLE_CAST=yes it is about what that brings along, and
+# writes down the licences in there as well.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 suffix=${APP_SUFFIX:-}
@@ -96,6 +97,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   --target-platform "$targets" --build-number "$number" "$@"
 if [[ ${CHECKSUMS:-} == new && $google_cast == yes ]]; then
   "$root/tool/google_cast.py" take "$copy/$checksums" "$root/$checksums" "$root/$more"
+  "$root/tool/google_cast.py" licences "$home/gradle" "$root/apps/client/android/cast/src/main/assets/flutter_assets/assets/licences/google_cast.txt"
 elif [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/$checksums" "$root/$checksums"
 fi

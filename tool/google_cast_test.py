@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks what is done for a build with Google's code for casting."""
-import os, pathlib, struct, subprocess, tempfile, unittest
+import json, os, pathlib, re, struct, subprocess, tempfile, unittest, zipfile
 
 import google_cast as sut
 
@@ -47,6 +47,32 @@ class Checksums(unittest.TestCase):
         sut.add(self.usual, self.whole)
         sut.add(self.usual, self.whole)
         self.assertEqual(self.usual.read_text().count("core.pom-sum"), 1)
+
+
+class Licences(unittest.TestCase):
+    MODULE = pathlib.Path(__file__).parent.parent / "apps/client/android/cast"
+
+    def test_names_everything_once_with_its_text(self):
+        with tempfile.TemporaryDirectory() as folder:
+            gradle = pathlib.Path(folder)
+            for name, texts in {"cast-2.0": {"Letters": "Do as\nyou like.\n", "Äpfel": "Tell us."}, "base-1.0": {"Words": "\nDo as you like."}}.items():
+                place = gradle / "caches/modules-2/files-2.1/com.google.android.gms" / name.split("-")[0] / name.split("-")[1] / "sum"
+                place.mkdir(parents=True)
+                whole, places = b"", {}
+                for part, text in texts.items():
+                    places[part] = {"start": len(whole), "length": len(text.encode())}
+                    whole += text.encode()
+                with zipfile.ZipFile(place / f"{name}.aar", "w") as file:
+                    file.writestr("third_party_licenses.txt", whole)
+                    file.writestr("third_party_licenses.json", json.dumps(places))
+            sut.licences(gradle, gradle / "all.txt")
+            self.assertEqual((gradle / "all.txt").read_text(), sut.HEAD.format("base-1.0, cast-2.0")
+                + "\n\nLetters, Words\n\nDo as you like.\n\nÄpfel\n\nTell us.\n")
+
+    def test_are_those_of_the_version_that_is_built_in(self):
+        version = re.search(r'play-services-cast-framework:([\d.]+)', (self.MODULE / "build.gradle.kts").read_text())[1]
+        text = (self.MODULE / "src/main/assets/flutter_assets/assets/licences/google_cast.txt").read_text()
+        self.assertIn(f"play-services-cast-framework-{version},", text[:1000])
 
 
 class Asleep(unittest.TestCase):

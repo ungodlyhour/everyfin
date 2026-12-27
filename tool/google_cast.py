@@ -3,17 +3,29 @@
 
 Usage: google_cast.py add <list> <more>            puts the checksums of what that brings along into the <list> of the app
        google_cast.py take <list> <usual> <more>   writes down as <more> what is in the <list> and not among the <usual>
+       google_cast.py licences <gradle> <file>     writes down the licences of what is in the code that <gradle> has fetched
        google_cast.py asleep <manifest> <mapping>  fails when something of Google's in it can begin before anybody casts
        google_cast.py loaded <heap> <mapping>      names what is loaded of it in a program, whose heap Android has written down.
                                                    See `google` in tool/device/android.sh
 """
-import pathlib, re, struct, sys
+import json, pathlib, re, struct, sys, zipfile
 import xml.etree.ElementTree as xml
 
 SPACE = "https://schema.gradle.org/dependency-verification"
 COMPONENTS, ARTIFACT = f"{{{SPACE}}}components", f"{{{SPACE}}}artifact"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 GOOGLES = re.compile(r"com\.google\.(android\.(gms|datatransport)|firebase)\.|androidx\.mediarouter\.|org\.everyfin\.cast\.")
+HEAD = """Google Cast SDK for Android
+
+Copyright Google LLC. This is Google's software and not open source. What Google allows is at
+
+https://developer.android.com/studio/terms
+
+https://developers.google.com/cast/docs/terms
+
+{}
+
+What is open source in it, as Google names it, with the licence of each:"""
 PARTS = {"activity", "activity-alias", "provider", "receiver", "service"}
 
 xml.register_namespace("", SPACE)
@@ -52,6 +64,26 @@ def take(path: pathlib.Path, usual: pathlib.Path, more: pathlib.Path) -> None:
         if not len(component):
             tree.getroot().find(COMPONENTS).remove(component)
     write(tree, more)
+
+
+def find_licences(gradle: pathlib.Path) -> tuple[list[str], dict[str, set[str]]]:
+    """The parts of Google's code with their versions, and each licence in there with the names of what has it."""
+    files = sorted(gradle.glob("caches/modules-2/files-2.1/com.google.android.gms/*/*/*/*.aar"))
+    texts = {}
+    for file in files:
+        with zipfile.ZipFile(file) as part:
+            whole = part.read("third_party_licenses.txt")
+            for name, place in json.loads(part.read("third_party_licenses.json")).items():
+                text = whole[place["start"]:place["start"] + place["length"]].decode("utf-8", "replace")
+                # Many have the same one, and only the lines are broken in another way.
+                texts.setdefault(" ".join(text.split()), (text.strip("\n"), set()))[1].add(name)
+    return [file.stem for file in files], dict(texts.values())
+
+
+def licences(gradle: pathlib.Path, file: pathlib.Path) -> None:
+    parts, texts = find_licences(gradle)
+    texts = sorted((sorted(names, key=str.lower), text) for text, names in texts.items())
+    file.write_text("\n\n".join([HEAD.format(", ".join(parts)), *(f"{', '.join(names)}\n\n{text}" for names, text in texts)]) + "\n")
 
 
 def find_awake(manifest: pathlib.Path, mapping: pathlib.Path) -> list[str]:
@@ -93,4 +125,4 @@ def loaded(heap: pathlib.Path, mapping: pathlib.Path) -> None:
 
 
 if __name__ == "__main__":
-    {"add": add, "take": take, "asleep": asleep, "loaded": loaded}[sys.argv[1]](*map(pathlib.Path, sys.argv[2:]))
+    {"add": add, "take": take, "licences": licences, "asleep": asleep, "loaded": loaded}[sys.argv[1]](*map(pathlib.Path, sys.argv[2:]))
