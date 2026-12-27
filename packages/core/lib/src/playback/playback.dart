@@ -2558,7 +2558,7 @@ class Playback {
       }
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
-      if (_wayBack case final wayBack? when !_isHelpWanted) {
+      if (_wayBack case final wayBack? when !_isJumpDear) {
         final aim = await _findReturn(wayBack, limit: pieceListLimit);
         if (isStale()) {
           return;

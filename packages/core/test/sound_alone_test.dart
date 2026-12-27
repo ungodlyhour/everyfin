@@ -143,6 +143,44 @@ void main() {
       }
     });
 
+    test('goes on at the very spot also where it has to be opened again after a long pause', () async {
+      final breaks = <String, Future<void> Function(TestContext ctx)>{
+        'the app was out of sight': (ctx) async {
+          await ctx.sut.suspend();
+          ctx.now = ctx.now.add(_minute * 30);
+          ctx.sut.resume();
+        },
+        'the server was away': (ctx) async {
+          final answer = ctx.server.answers['POST /Items/e1/PlaybackInfo'];
+          ctx.server.answers['POST /Items/e1/PlaybackInfo'] = const ServerUnreachable('gone');
+          ctx.player
+            ..failures.addAll(['gone', 'gone'])
+            ..current.emit(const PlayerFailed('gone'));
+          await pumpEventQueue();
+          expect(ctx.sut.playback.state.value.problem, PlaybackProblem.serverUnreachable);
+          ctx.now = ctx.now.add(_minute * 30);
+          ctx.server.answers['POST /Items/e1/PlaybackInfo'] = answer;
+          ctx.player.failures.clear();
+        },
+      };
+      for (final MapEntry(key: reason, value: happen) in breaks.entries) {
+        final ctx = _newContext();
+        await ctx.listen();
+        await ctx.goOn(const Duration(milliseconds: 500));
+        await ctx.goOn(_minute);
+        final left = ctx.sut.playback.position.value;
+        final sessions = ctx.player.sessions.length;
+
+        await happen(ctx);
+        await ctx.sut.unpause();
+        await pumpEventQueue();
+
+        expect(ctx.player.sessions.length, greaterThan(sessions), reason: reason);
+        expect(ctx.asked, containsPair('startTimeTicks', '${left.inTicks}'), reason: reason);
+        expect(ctx.sut.playback.position.value, left, reason: reason);
+      }
+    });
+
     test('comes by itself from the place on, without a word about the picture', () async {
       final ctx = _newContext();
 
