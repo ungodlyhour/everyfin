@@ -191,7 +191,8 @@ class FadeUnderTop extends StatelessWidget {
 class EndsAboveFoot extends StatelessWidget {
   const EndsAboveFoot({super.key, required this.child});
 
-  static const _space = 24.0;
+  /// Lower than anything that a page goes out above, such as buttons.
+  static const space = 24.0;
 
   final Widget child;
 
@@ -199,7 +200,7 @@ class EndsAboveFoot extends StatelessWidget {
   Widget build(BuildContext context) {
     final sides = MediaQuery.viewPaddingOf(context);
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(viewPadding: sides.copyWith(bottom: max(_space, sides.bottom))),
+      data: MediaQuery.of(context).copyWith(viewPadding: sides.copyWith(bottom: max(space, sides.bottom))),
       child: child,
     );
   }

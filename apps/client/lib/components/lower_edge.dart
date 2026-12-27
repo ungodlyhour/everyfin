@@ -27,7 +27,8 @@ class LowerEdge extends StatefulWidget {
 
   /// How much of the foot of a page is not free for words.
   static double heightIn(BuildContext context) => switch (WithinEdges.lowerOf(context)) {
-    0 => 0,
+    // Nothing stands there, so nothing goes out either.
+    final lower when lower <= EndsAboveFoot.space => lower,
     final lower => lower + fade,
   };
 
