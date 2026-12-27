@@ -36,7 +36,9 @@ class MoreToAsk extends StatelessWidget {
         final more = moreSeasons(context, facts);
         return builder(
           context,
-          seasons: more == null ? null : RowAction(label: more.label, icon: more.icon, onSelect: more.onSelect),
+          seasons: more == null
+              ? null
+              : RowAction(label: more.label, icon: more.icon, isNameKept: true, onSelect: more.onSelect),
           actions: ownPageActions(context, facts),
         );
       },

@@ -558,6 +558,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
                 RowAction(
                   label: season.name ?? '',
                   icon: season.isPlayed ? AppIcons.check : null,
+                  isNameKept: true,
                   isOn: index == place,
                   onSelect: () => _selectSeason(index),
                 ),

@@ -664,6 +664,20 @@ void main() {
       expect(names(tester), ['Drama', 'Science Fiction', 'Thriller']);
     });
 
+    testWidgets('names stay where the icon says something else, also for a mouse', (tester) async {
+      final seasons = [
+        for (final (index, icon) in [null, null, null, AppIcons.schedule].indexed)
+          RowAction(label: 'Season ${index + 1} of many', icon: icon, isNameKept: true, onSelect: () {}),
+      ];
+      final all = [for (final season in seasons) season.label];
+      final ctx = await show(tester, seasons, phone: const Size(500, 1180));
+      expect(names(tester), all);
+
+      ctx.services.hands!.useMouse();
+      await show(tester, seasons, window: const Size(620, 1180));
+      expect(names(tester), all);
+    });
+
     testWidgets('as on a TV where there is as much room', (tester) async {
       await show(tester, newActions(), phone: const Size(1180, 820));
 

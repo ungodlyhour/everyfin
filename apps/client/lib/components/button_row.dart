@@ -33,6 +33,7 @@ class RowAction {
     this.isMain = false,
     this.isQuiet = false,
     this.isIconOnly = false,
+    this.isNameKept = false,
     this.beside,
     this.summons,
   });
@@ -70,6 +71,9 @@ class RowAction {
 
   /// Shows just the icon, where buttons are in one line. The label is still read aloud.
   final bool isIconOnly;
+
+  /// Whether its icon says how it stands and not what it is, so that the name never gives way to it.
+  final bool isNameKept;
 
   /// Stands after it, for the mouse alone. Only for those at the other end of the line, see [ButtonRow.trailing].
   final Widget? beside;
@@ -641,6 +645,10 @@ class _ButtonRowState extends State<ButtonRow> {
     final names = List.filled(count, _Name.word);
     var excess = _findExcess(room, first: pinned, name: _Name.word);
     for (var last = count - 1; last >= 0 && excess > 0; last--) {
+      if (widget.actions[pinned + last].isNameKept) {
+        continue;
+      }
+
       names[last] = _Name.none;
       excess -= _measure(pinned + last, _Name.word) - _measure(pinned + last, _Name.none);
     }

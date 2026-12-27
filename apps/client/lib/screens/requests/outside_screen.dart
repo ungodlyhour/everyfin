@@ -259,6 +259,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
             facts.title.normal.seasons[season.indexNumber] ?? Standing.free,
             isKept: facts.title.isSeasonKept(season.indexNumber, is4k: false),
           )?.icon,
+          isNameKept: true,
           onSelect: () => unawaited(requestTitle(context, facts, ticked: [season.indexNumber!])),
         ),
     ],
