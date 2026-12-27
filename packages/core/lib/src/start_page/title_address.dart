@@ -23,9 +23,10 @@ class TitleAddress {
       return null;
     }
 
-    return switch (read.pathSegments) {
-      [final serverId, final itemId] ||
-      [final serverId, final itemId, ''] when _areIds(serverId, itemId) => TitleAddress(
+    // As it is written. An ID needs no percent signs, and not all of those can be read.
+    return switch (read.path.split('/')) {
+      ['', final serverId, final itemId] ||
+      ['', final serverId, final itemId, ''] when _areIds(serverId, itemId) => TitleAddress(
         serverId: serverId.replaceAll('-', ''),
         itemId: itemId.replaceAll('-', ''),
         isPlaying: read.query.split('&').contains('play=1'),

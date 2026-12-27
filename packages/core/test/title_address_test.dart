@@ -35,6 +35,7 @@ void main() {
       'everyfin://title/$_server/..%2F..%2FUsers',
       'everyfin://title/$_server/$_item%3Fuserid=1',
       'everyfin://title/%',
+      'everyfin://title/%ff/$_item',
     ]) {
       test('passes over "$text"', () => expect(TitleAddress.tryParse(text), isNull));
     }
