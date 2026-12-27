@@ -174,7 +174,7 @@ class Making(unittest.TestCase):
             folder.mkdir(exist_ok=True)
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": keys.NAME}))
         for tool in ("security", "codesign"):
-            (tools / tool).write_text("#!/bin/sh\n")
+            (tools / tool).write_text('#!/bin/sh\n[ "$1" != -i ] || cat >/dev/null\n')
             (tools / tool).chmod(0o755)
         environment = {"PATH": f"{tools}:{os.environ['PATH']}", "TMPDIR": str(self.rest), "APPLE_KEYS": str(self.folder)}
         return subprocess.run([shutil.which("bash"), HERE / "toolchain/sign_apple.sh", app, system], env=environment, capture_output=True, text=True, timeout=60)

@@ -60,14 +60,18 @@ else
   python3 "$here/apple_profile.py" "$APPLE_KEYS/$system.mobileprovision" "$work/certificate" "$signed" "$system" >"$work/rights.plist"
 fi
 
+# Everybody on the Mac can read the words behind a program. So what has a password in it goes to security another way, each word in quotes.
+tell_security() {
+  printf '%s\n' "$@" | sed 's/[\\"]/\\&/g; s/.*/"&"/' | paste -s -d ' ' - | security -i
+}
 password=$(openssl rand -hex 24)
-security create-keychain -p "$password" "$keychain"
+tell_security create-keychain -p "$password" "$keychain"
 security list-keychains -d user -s "$keychain"
 security set-keychain-settings "$keychain"
-security unlock-keychain -p "$password" "$keychain"
-security import "$APPLE_KEYS/distribution.p12" -k "$keychain" -f pkcs12 -P "$(<"$APPLE_KEYS/password")" -T /usr/bin/codesign >/dev/null
+tell_security unlock-keychain -p "$password" "$keychain"
+tell_security import "$APPLE_KEYS/distribution.p12" -k "$keychain" -f pkcs12 -P "$(<"$APPLE_KEYS/password")" -T /usr/bin/codesign >/dev/null
 # Or macOS would ask somebody at the screen whether codesign may use the key.
-security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+tell_security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 
 sign() {
   local said= code left

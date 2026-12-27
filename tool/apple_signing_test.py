@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks what sign_apple.sh takes for Apple's shop, in which order it signs, and that nothing of the keys stays behind. Apple's tools
 are pretended, and the certificate is made for each run. On a Mac .github/workflows/check-apple.yml does the same with the real ones."""
-import datetime, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, unittest
+import datetime, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, unittest, unittest.mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 HERE = pathlib.Path(__file__).resolve().parent
@@ -18,6 +18,11 @@ import json, os, pathlib, sys
 
 here = pathlib.Path(__file__).parent
 name, words = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
+with (here / "seen.jsonl").open("a") as file:
+    file.write(json.dumps(words) + "\\n")
+if words == ["-i"]:
+    import shlex
+    words = shlex.split(sys.stdin.readline())
 if name == "ditto":
     import shutil
     shutil.copytree(*words, symlinks=True)
@@ -96,6 +101,10 @@ class Tools(unittest.TestCase):
         log = self.tools / "asked.jsonl"
         lines = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
         return [(home, words) for home, name, *words in lines if name == tool]
+
+    def read_seen(self):
+        """What everybody on a Mac can read: the words behind each program."""
+        return [word for line in (self.tools / "seen.jsonl").read_text().splitlines() for word in json.loads(line)]
 
     def set_clock(self, answers):
         (self.tools / "clock").write_text(answers)
@@ -300,6 +309,21 @@ class SigningForMac(Signing):
         self.assertEqual(signed[-3:], ["--identifier", "org.everyfin.image", str(image)])
         self.assertIn("--timestamp", signed)
         self.assertNotIn("--options", signed)
+
+    def test_shows_nobody_a_password(self):
+        password = "it's \"only\" \\for\\ $trying `it`"
+        with unittest.mock.patch.object(keys, "PASSWORD", password):
+            keys.write_certificate(self.keys, kind=keys.DOWNLOAD)
+
+        code, said = self.sign()
+
+        self.assertEqual(code, 0, said)
+        asked = [words for _, words in self.read_asked("security")]
+        given = {words[0]: words[words.index(mark) + 1] for words in asked for mark in ("-p", "-k", "-P") if mark in words}
+        self.assertEqual(given["import"], password)
+        self.assertEqual({given[name] for name in ("create-keychain", "unlock-keychain", "set-key-partition-list")}, {given["create-keychain"]})
+        for secret in (password, given["create-keychain"]):
+            self.assertFalse(any(secret in word for word in self.read_seen()))
 
     def test_takes_no_certificate_that_is_over(self):
         keys.write_certificate(self.keys, kind=keys.DOWNLOAD, days=1)
