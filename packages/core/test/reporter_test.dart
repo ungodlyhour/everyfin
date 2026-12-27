@@ -184,15 +184,17 @@ void main() {
       expect(change.isContent, isFalse);
     });
 
-    test('by its id alone when it has several versions', () async {
+    test('by its ids alone when it has several versions', () async {
       await ctx.sut.stop(_newSnapshot());
 
-      expect(
-        ctx.changes.single.isAbout(const [
-          BaseItemDto({'Id': 'item1'}),
-        ]),
-        isTrue,
-      );
+      for (final id in ['item1', 'source1']) {
+        expect(
+          ctx.changes.single.isAbout([
+            BaseItemDto({'Id': id}),
+          ]),
+          isTrue,
+        );
+      }
       expect(ctx.changes.single.isAbout(const [series, ...others]), isFalse);
     });
 

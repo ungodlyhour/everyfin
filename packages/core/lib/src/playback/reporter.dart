@@ -167,8 +167,9 @@ class PlaybackReporter {
     },
   );
 
+  /// A row to go on from can hold a film by the version that was watched.
   static LibraryChange _describe(PlaybackSnapshot snapshot) =>
-      LibraryChange.marked({snapshot.itemId, ?snapshot.marks?.key});
+      LibraryChange.marked({snapshot.itemId, ?snapshot.plan.source.id, ?snapshot.marks?.key});
 
   /// The server takes any video without a length for watched as soon as it stops.
   Future<void> _undoPlayed(String itemId) async {
