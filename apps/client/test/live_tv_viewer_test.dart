@@ -85,6 +85,28 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('has a part that comes in later after all others, and the remote gets where it was going', (
+    tester,
+  ) async {
+    final server = newServer(tester);
+    server.context.server.answers['GET $timersPath'] = newPage([newTimer(server, '2-2')]);
+    final ctx = await server.open(tab: LiveTvTab.channels);
+    expect(tabsOf(tester), [...everybodys, t('schedule')]);
+    final slow = ctx.server.answers['GET /LiveTv/Recordings'] = Completer<Object?>();
+    await server.say(SessionMessageType.timerCreated);
+    await ctx.press([up, up]);
+
+    await tester.sendKeyEvent(right);
+    slow.complete(newPage([newFilm(1)]));
+    await ctx.settle();
+
+    expect(tabsOf(tester), [...everybodys, t('schedule'), t('recordings')]);
+    expect(ctx.isHighlighted(t('schedule')), isTrue);
+    await ctx.press([down]);
+    expect(highlighted(tester), 'Show 2-2');
+    await ctx.finish();
+  });
+
   testWidgets('begins on the recordings for whoever wants that, also while there are none', (tester) async {
     final server = newServer(
       tester,

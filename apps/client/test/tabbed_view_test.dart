@@ -73,6 +73,39 @@ void main() {
     expect(find.text('inside films'), findsOneWidget);
   });
 
+  group('while the highlight has moved on to a tab', () {
+    /// Goes from films to studios, without a rest there.
+    Future<FocusNode> highlightStudios(WidgetTester tester) async {
+      final content = await show(tester);
+      await press(tester, [up]);
+      for (final key in [right, right]) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+      return content;
+    }
+
+    for (final (change, tabs, opened) in const [
+      ('one that comes before it', ['films', 'genres', 'playlists', 'studios'], 'studios'),
+      ('one before the open tab', ['playlists', 'films', 'genres', 'studios'], 'studios'),
+      ('the going of one before it', ['films', 'studios'], 'studios'),
+      ('its own going', ['films', 'genres'], 'genres'),
+      ('the going of the open tab', ['genres', 'studios'], 'genres'),
+    ]) {
+      testWidgets('$change leaves the view to where the highlight is', (tester) async {
+        final content = await highlightStudios(tester);
+
+        await show(tester, content: content, tabs: tabs);
+        await press(tester, []);
+
+        expect(find.text('inside $opened'), findsOneWidget);
+        await press(tester, [down]);
+        expect(find.text('inside $opened'), findsOneWidget);
+        expect(content.hasFocus, isTrue);
+      });
+    }
+  });
+
   group('on a low page', () {
     /// Films have tools, genres have none.
     Future<FocusNode> showLow(WidgetTester tester) async {

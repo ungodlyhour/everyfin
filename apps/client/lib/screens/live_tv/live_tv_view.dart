@@ -33,8 +33,7 @@ extension LiveTvTabLabel on LiveTvTab {
 /// The [tabs] of live TV in the order for a page with that much [room]. Whoever has not said where it opens gets the first
 /// one: a list is what a thumb can use, and the guide is for a large screen.
 List<LiveTvTab> liveTvTabsIn(Room room, Set<LiveTvTab> tabs) => [
-  for (final tab in {if (room.isTight) LiveTvTab.channels, ...LiveTvTab.values})
-    if (tabs.contains(tab)) tab,
+  ...{if (room.isTight) LiveTvTab.channels, ...tabs},
 ];
 
 /// Where live TV opens, for a list of settings.

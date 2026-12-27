@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../input/remote.dart';
 import '../screens/screen_corner.dart';
 import 'button_row.dart';
+import 'highlight.dart';
 import 'room.dart';
 import 'whole_view.dart';
 
@@ -73,15 +74,23 @@ class _TabbedViewState extends State<TabbedView> {
     }
   }
 
-  /// The same tabs can stand in another order on a page with another width.
+  /// Tabs come and go, and the same ones can stand in another order on a page with another width. The view and the
+  /// highlight go along with theirs, as they do in the row.
   @override
   void didUpdateWidget(TabbedView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final index = _indexOf(oldWidget.tabs[_index].id);
-    if (index != _index) {
+    final [from, to] = [
+      for (final view in [oldWidget, widget]) [for (final tab in view.tabs) tab.id],
+    ];
+    final index = to.indexOf(from[_index]);
+    if (index < 0) {
       _change?.cancel();
-      _index = _highlighted = index;
+      _index = _highlighted = 0;
+      return;
     }
+
+    _index = index;
+    _highlighted = followHighlight(_highlighted, from: from, to: to);
   }
 
   @override
@@ -100,7 +109,7 @@ class _TabbedViewState extends State<TabbedView> {
   void _onHighlight(int index) {
     _change?.cancel();
     _highlighted = index;
-    _change = Timer(backdropDelay, () => _show(index));
+    _change = Timer(backdropDelay, () => _show(_highlighted));
   }
 
   /// The view that is open already is left alone, because building it again takes a while.
