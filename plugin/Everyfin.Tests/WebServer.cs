@@ -125,6 +125,8 @@ public sealed class WebServer : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
+        // Disposing of it alone does not wait for what the plugin is still at, which may write into the folder.
+        await Stop();
         await _app.DisposeAsync();
         await Internet.DisposeAsync();
         _folder.Delete(recursive: true);
