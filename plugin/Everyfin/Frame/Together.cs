@@ -1,3 +1,4 @@
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
 
@@ -15,6 +16,12 @@ public sealed class Together
     /// <summary>What a player shows before a film, such as a trailer, begins by then.</summary>
     private static readonly TimeSpan Before = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// And it is no longer than that. Nothing else tells it from what somebody watches instead: what plugins for Jellyfin show before a film are
+    /// often films themselves, in a library of their own.
+    /// </summary>
+    private static readonly TimeSpan MostBefore = TimeSpan.FromMinutes(5);
+
     /// <summary>Jellyfin tells of each thing on a thread of its own, so the end of a film may be heard after what comes next.</summary>
     private static readonly TimeSpan Afterwards = TimeSpan.FromSeconds(10);
 
@@ -29,9 +36,13 @@ public sealed class Together
         sessions.PlaybackStopped += (_, stopped) => End(stopped);
     }
 
-    /// <summary>Somebody is about to play one of these files of a title there, and the others watch it with them.</summary>
+    /// <summary>A title was seen to its end, in this version, and these others have watched it. Jellyfin notes that only for the one who has played it.</summary>
+    public event Action<Guid, Guid, IReadOnlyCollection<Guid>>? Seen;
+
+    /// <summary>Somebody is about to play a title there, and the others watch it with them.</summary>
     /// <param name="round">What they have chosen it in, by which they can <see cref="Leave"/>.</param>
-    public void Add(string round, string device, Guid player, IReadOnlyCollection<Guid> files, IReadOnlyCollection<Guid> others)
+    /// <param name="versions">The files of it that all of them may see, and from where on each counts as seen to its end. No other counts.</param>
+    public void Add(string round, string device, Guid player, IReadOnlyDictionary<Guid, TimeSpan?> versions, IReadOnlyCollection<Guid> others)
     {
         lock (_turn)
         {
@@ -40,7 +51,7 @@ public sealed class Together
                 _shows.Remove(old);
             }
 
-            _shows[device] = new(round, player, files, _clock.GetTimestamp()) { Others = others };
+            _shows[device] = new(round, player, versions, _clock.GetTimestamp()) { Others = others };
         }
     }
 
@@ -61,9 +72,24 @@ public sealed class Together
     {
         lock (_turn)
         {
-            return _shows.TryGetValue(device, out var show) && show.IsOf(player, title) && !IsOver(show) ? show.Others : [];
+            return _shows.TryGetValue(device, out var show) && show.Player == player && show.Versions.ContainsKey(title) && !IsOver(show) ? show.Others : [];
         }
     }
+
+    /// <summary>Which version of a title is played there. Null when it is not one that they watch together.</summary>
+    private static Guid? FindVersion(Show show, PlaybackProgressEventArgs told)
+    {
+        if (told.Session?.UserId != show.Player || told.Item?.Id is not { } title || !show.Versions.ContainsKey(title))
+        {
+            return null;
+        }
+
+        // The title may be the film as such, and then only its source says which version of it is played.
+        var version = Guid.TryParse(told.MediaSourceId, out var source) ? source : title;
+        return show.Versions.ContainsKey(version) ? version : null;
+    }
+
+    private static bool IsShort(BaseItem? title) => title?.RunTimeTicks <= MostBefore.Ticks;
 
     private void Begin(PlaybackProgressEventArgs started)
     {
@@ -74,11 +100,11 @@ public sealed class Together
                 return;
             }
 
-            if (show.IsOf(started.Session?.UserId, started.Item?.Id))
+            if (FindVersion(show, started) is not null)
             {
                 show.HasBegun = true;
             }
-            else if (show.HasBegun || _clock.GetElapsedTime(show.Noted) >= Before)
+            else if (show.HasBegun || started.Session?.UserId != show.Player || !IsShort(started.Item) || _clock.GetElapsedTime(show.Noted) >= Before)
             {
                 show.Ended ??= _clock.GetTimestamp();
             }
@@ -87,27 +113,34 @@ public sealed class Together
 
     private void End(PlaybackStopEventArgs stopped)
     {
+        Guid seen;
+        IReadOnlyCollection<Guid> others;
         lock (_turn)
         {
-            if (stopped.PlayedToCompletion && Find(stopped) is { } show && show.IsOf(stopped.Session?.UserId, stopped.Item?.Id))
+            // Jellyfin also says of what was stopped anywhere that it was seen to its end, when it does not know the place or the length.
+            if (Find(stopped) is not { } show || IsOver(show) || FindVersion(show, stopped) is not { } version
+                || show.Versions[version] is not { } end || !(stopped.PlaybackPositionTicks >= end.Ticks))
             {
-                show.Ended ??= _clock.GetTimestamp();
+                return;
             }
+
+            show.Ended ??= _clock.GetTimestamp();
+            (seen, others) = (version, show.Others);
         }
+
+        Seen?.Invoke(stopped.Item.Id, seen, others);
     }
 
     private Show? Find(PlaybackProgressEventArgs told) => told.DeviceId is { } device ? _shows.GetValueOrDefault(device) : null;
 
     private bool IsOver(Show show) => _clock.GetElapsedTime(show.Noted) >= AtMost || (show.Ended is { } ended && _clock.GetElapsedTime(ended) >= Afterwards);
 
-    private sealed record Show(string Round, Guid Player, IReadOnlyCollection<Guid> Files, long Noted)
+    private sealed record Show(string Round, Guid Player, IReadOnlyDictionary<Guid, TimeSpan?> Versions, long Noted)
     {
         public required IReadOnlyCollection<Guid> Others { get; set; }
 
         public bool HasBegun { get; set; }
 
         public long? Ended { get; set; }
-
-        public bool IsOf(Guid? player, Guid? title) => player == Player && title is { } one && Files.Contains(one);
     }
 }

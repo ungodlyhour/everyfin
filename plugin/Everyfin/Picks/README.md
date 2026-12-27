@@ -28,7 +28,7 @@ A title is
 ```
 
 - `start` is what begins: the film itself, or the first episode of a series. If that file is too long and another version of it is not, `start` is that version, so an app shows its length and not that of `id`.
-- `versions` are its files (`mediaSourceId`) that all of them may see and that are short enough. `start` is one of them. An app plays no other.
+- `versions` are its files (`mediaSourceId`) that all of them may see and that are short enough. `start` is one of them. An app plays no other, and another one counts for nobody else.
 - `why.genre` is one that all of them watch, and `null` when there is none. `why.rating` is that of the community, and may be `null`.
 - Everything else an app asks of Jellyfin, by the IDs.
 
@@ -44,12 +44,12 @@ Among 300 of these, by chance, the best come first: by their rating, and by how 
 
 ## Watched for all
 
-Once the title was seen to its end on the device that has asked for `play`, it counts as watched for the others, too. Jellyfin notes it for the one who plays it, as always. Nobody joins their session in Jellyfin, so nobody else can control it, and nothing else that is played there counts for them.
+Once the title was seen to its end on the device that has asked for `play`, it counts as watched for the others, too. The end begins where Jellyfin has it (`MaxResumePct`, 90 % as a rule), measured by the version that was played. Jellyfin notes it for the one who plays it, as always. Nobody joins their session in Jellyfin, so nobody else can control it, and nothing else that is played there counts for them.
 
 - Whoever stops in the middle can go on with it later. It still counts for all until twelve hours after `play`.
 - Whoever leaves the round is not counted any more, also when the round itself is over by then and the answer is `gone`. When the one who plays it leaves, it counts for nobody else.
-- It is over once another title begins there, once somebody else plays there, and once it was seen. What comes before the film, such as a trailer, does not end it. The next episode is another title: an app that wants it to count for all needs another round.
-- What an app keeps to itself ("Don't note what I watch") counts for nobody.
+- It is over once another title or a version that is not among `versions` begins there, once somebody else plays there, and once it was seen. What comes before the film, such as a trailer, does not end it, as long as it is no longer than five minutes and begins within ten. The next episode is another title: an app that wants it to count for all needs another round.
+- What an app keeps to itself ("Don't note what I watch") counts for nobody. Nor does a file whose length Jellyfin does not know, or an end without a place: Jellyfin takes both for seen, wherever somebody has stopped, and any film of less than five minutes as well.
 - Whoever has a limit of time has it counted (`Together` in [Frame](../Frame/Together.cs)).
 
 ## Its files

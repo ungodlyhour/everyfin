@@ -1,6 +1,7 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
@@ -15,10 +16,13 @@ internal sealed record Reader(IReadOnlySet<Guid> Titles, Taste Taste);
 internal sealed record Group(IReadOnlyList<User> People, Kind Kind, TimeSpan? Longest, IReadOnlySet<string> Begun);
 
 /// <summary>A title that suits all of them: which of its files all of them may see, and the one of them that begins.</summary>
-internal sealed record Offer(Guid Id, Guid Start, IReadOnlyList<Guid> Versions);
+internal sealed record Offer(Guid Id, Guid Start, IReadOnlyList<Version> Versions);
+
+/// <summary>One file of a title, and from where on it counts as seen to its end. Null when nobody knows how long it is.</summary>
+internal sealed record Version(Guid Id, TimeSpan? End);
 
 /// <summary>What people can choose from, asked of Jellyfin.</summary>
-internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMediaSourceManager sources, TimeProvider clock)
+internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMediaSourceManager sources, IServerConfigurationManager settings, TimeProvider clock)
 {
     /// <summary>So many of what somebody saw last say what they like.</summary>
     private const int LastFilms = 60;
@@ -71,14 +75,21 @@ internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMe
 
         // Whoever has seen one version has seen the film, and Jellyfin 10.11 notes that with this one alone.
         var versions = GetVersions(begins);
-        Guid[] suited = [.. versions.Where(version => IsForAll(version, group) && Fits(version, group)).Select(version => version.Id)];
-        return suited.Length > 0 && versions.All(version => IsNew(version, group)) ? new(found.Id, suited.Contains(begins.Id) ? begins.Id : suited[0], suited) : null;
+        BaseItem[] suited = [.. versions.Where(version => IsForAll(version, group) && Fits(version, group))];
+        if (suited.Length == 0 || !versions.All(version => IsNew(version, group)))
+        {
+            return null;
+        }
+
+        var start = Array.Find(suited, version => version.Id == begins.Id) ?? suited[0];
+        return new(found.Id, start.Id, [.. suited.Select(version => new Version(version.Id, FindEnd(version)))]);
     }
 
-    /// <summary>Notes for somebody that they have seen a title, unless they may not see it any more or had seen it before.</summary>
-    public void MarkSeen(Guid title, User person)
+    /// <summary>Notes for somebody that they have seen a title in this version, unless they may not see it any more or had seen it before.</summary>
+    public void MarkSeen(Guid title, Guid version, User person)
     {
-        if (library.GetItemById(title) is { } found && found.IsVisibleStandalone(person) && data.GetUserData(person, found)?.Played != true)
+        if (library.GetItemById(title) is { } found && data.GetUserData(person, found)?.Played != true
+            && found.IsVisibleStandalone(person) && library.GetItemById(version)?.IsVisibleStandalone(person) == true)
         {
             found.MarkPlayed(person, clock.GetUtcNow().UtcDateTime, true);
         }
@@ -100,6 +111,10 @@ internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMe
         query.DtoOptions = new(false);
         return query;
     }
+
+    // Where Jellyfin says so, too. But there a film of less than five minutes is seen wherever somebody stops, and so is one of unknown length.
+    private TimeSpan? FindEnd(BaseItem version) =>
+        version.RunTimeTicks is { } length ? TimeSpan.FromTicks(Math.Min(length * settings.Configuration.MaxResumePct / 100, length - TimeSpan.TicksPerSecond)) : null;
 
     private bool IsNew(BaseItem title, Group group) =>
         group.People.All(person => data.GetUserData(person, title) is not ({ Played: true } or { PlaybackPositionTicks: > 0 }));

@@ -112,11 +112,14 @@ def check(jellyfin):
                        "Begun": {"mpaa": "G"}, "Bare": {"mpaa": "G"}}.items():
         film(f"films/{name} (2020)/{name} (2020)", LENGTH, picture=name != "Bare", title=name, **more)
     film("films/Long (2020)/Long (2020)", 60, title="Long", mpaa="G")
+    film("films/Brief (2020)/Brief (2020)", 4, title="Brief", mpaa="G")
+    film("films/Cut (2020)/Cut (2020)", 60, title="Cut", mpaa="G")
+    film("films/Cut (2020)/Cut (2020) - Cinema", LENGTH, title="Cut", mpaa="G")
     for version in "Bright", "Dark":
         film(f"films/Twice (2020)/Twice (2020) - {version}", LENGTH, title="Twice", mpaa="G")
     film("attic/Elsewhere (2020)/Elsewhere (2020)", LENGTH, title="Elsewhere", mpaa="G")
-    film("films/Merged (2020)/Merged (2020)", LENGTH, title="Merged", mpaa="G")
-    film("attic/Merged Large (2020)/Merged Large (2020)", LENGTH, title="Merged", mpaa="G")
+    film("films/Merged (2020)/Merged (2020)", 60, title="Merged", mpaa="G")
+    film("attic/Merged Small (2020)/Merged Small (2020)", LENGTH, title="Merged", mpaa="G")
     series("Fresh", {}, {}, mpaa="TV-G", genre="Crime")
     series("Half Seen", {}, {}, mpaa="TV-G", genre="Crime")
     series("Tried", {}, {}, mpaa="TV-G")
@@ -158,7 +161,7 @@ def check(jellyfin):
         return round
 
     expect("what an app hears", ask("kim", "/everyfin/api/about")["features"]["picks"], {"on": True, "v": [1]})
-    both = {"For All", "Long", "Twice", "Merged"}
+    both = {"For All", "Long", "Brief", "Cut", "Twice", "Merged"}
     compare("Anna alone", ["anna"], both | {"Grown Up", "Scary", "Begun", "Elsewhere"}, ["Fresh", "Half Seen", "Tried", "Hard Start"])
     compare("Anna and Ben", ["anna", "ben"], both | {"Grown Up", "Scary", "Begun"}, ["Fresh", "Tried", "Hard Start"])
     compare("Kim and Anna", ["kim", "anna"], both | {"Seen", "Elsewhere"} - {"Seen"}, ["Fresh", "Half Seen"])
@@ -166,7 +169,9 @@ def check(jellyfin):
     compare("Lea and Kim", ["lea", "kim"], [], [])
     round = compare("Anna, Ben and Kim", ["anna", "ben", "kim"], both, ["Fresh"])
     expect("somebody who is not among them", pick("lea", f"/{round}/titles?kind=film"), {"state": "gone"})
-    expect("what is short enough", sorted(choose(round, more="&minutes=15")), sorted(both - {"Long"}))
+    short = choose(round, more="&minutes=15")
+    expect("what is short enough", sorted(short), sorted(both - {"Long", "Merged"}))
+    expect("the one version of a film that is", (short["Cut"]["versions"], len(choose(round)["Cut"]["versions"])), ([short["Cut"]["start"]], 2))
     found = choose(round)
     expect("why", (found["For All"]["why"], found["Long"]["why"]), ({"genre": None, "rating": 7}, {"genre": None, "rating": None}))
     expect("why, for two who have seen the same", choose(gather("anna", "ben"))["For All"]["why"], {"genre": "Crime", "rating": 7})
@@ -174,7 +179,10 @@ def check(jellyfin):
     # Every file of it that all of them may see, and no other.
     expect("the files of a film in two versions", len(found["Twice"]["versions"]), 2)
     expect("those of one that also lies where Ben may not look", len(found["Merged"]["versions"]), 1)
-    expect("the same, without Ben", len(choose(gather("anna", "kim"))["Merged"]["versions"]), 2)
+    without_ben = gather("anna", "kim")
+    expect("the same, without Ben", len(choose(without_ben)["Merged"]["versions"]), 2)
+    small = choose(without_ben, more="&minutes=15")["Merged"]
+    expect("the one that is short enough of these two", ([small["start"]], small["versions"] == found["Merged"]["versions"]), (small["versions"], False))
 
     # Whoever has seen one of the versions has seen the film.
     ask("kim", f"/UserPlayedItems/{found['Twice']['versions'][1]}?userId={people['kim'][0]}", "POST")
@@ -209,10 +217,39 @@ def check(jellyfin):
     time.sleep(1)
     expect("the next episode", [has_seen(name, find["Fresh 2"][0]) for name in ("anna", "ben", "kim")], [False, True, False])
 
-    # Another title ends it. In 10.11 each version is noted by itself, for whoever plays it and for the others alike.
+    # Jellyfin says of what is shorter than five minutes that it was seen, wherever somebody stops.
+    brief = found["Brief"]["id"]
+    pick("anna", f"/{round}/play", "POST", {"title": brief})
+    play("anna", brief, 2)
+    until_seen("anna", brief)
+    time.sleep(1)
+    expect("the first half of a short film", [has_seen(name, brief) for name in ("ben", "kim")], [False] * 2)
+    play("anna", brief, 4)
+    for name in "ben", "kim":
+        until_seen(name, brief)
+
+    # The version that lies where Ben may not look is not what they watch together, although the player names the same film.
+    start, attic = found["Merged"]["start"], next(item for item in merged if item not in found["Merged"]["versions"])
+    pick("anna", f"/{round}/play", "POST", {"title": found["Merged"]["id"]})
+    play("anna", start, 60, version=attic)
+    time.sleep(1)
+    expect("a version that is not for Ben", [has_seen(name, start) for name in ("ben", "kim")], [False] * 2)
+
+    # Whoever leaves has no part in what is playing.
+    choose(round, more="&minutes=15")
+    cut = pick("anna", f"/{round}/play", "POST", {"title": short["Cut"]["id"]})
+    expect("the version that starts", (cut["start"], cut["versions"]), (short["Cut"]["start"], [short["Cut"]["start"]]))
+    pick("kim", f"/{round}/people", "DELETE")
+    play("anna", cut["start"], LENGTH)
+    for name in "anna", "ben":
+        until_seen(name, cut["start"])
+    time.sleep(1)
+    expect("a film that Kim has not stayed for", has_seen("kim", cut["start"]), False)
+    pick("kim", f"/{round}/people", "POST")
+
+    # Another film ends it, also when this one never began. In 10.11 each version is noted by itself, for whoever plays it and for the others alike.
     long = found["Long"]["id"]
     pick("anna", f"/{round}/play", "POST", {"title": long})
-    play("anna", long, LENGTH)
     play("anna", find["Seen"][0], LENGTH)
     time.sleep(11)
     play("anna", long, 60)

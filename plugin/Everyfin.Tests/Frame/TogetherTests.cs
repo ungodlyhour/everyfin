@@ -11,17 +11,20 @@ public sealed class TogetherTests : IDisposable
     private static readonly Guid Anna = Guid.NewGuid();
     private static readonly Guid Ben = Guid.NewGuid();
     private static readonly Guid Kim = Guid.NewGuid();
-    private static readonly Movie Film = new() { Id = Guid.NewGuid() };
-    private static readonly Movie Longer = new() { Id = Guid.NewGuid() };
-    private static readonly Movie Other = new() { Id = Guid.NewGuid() };
+    private static readonly Movie Film = NewFilm(100);
+    private static readonly Movie Longer = NewFilm(120);
+    private static readonly Movie Other = NewFilm(100);
+    private static readonly Movie Trailer = NewFilm(5);
 
     private readonly Inside _jellyfin = new();
     private readonly Together _sut;
+    private readonly List<(Guid Title, Guid Version, Guid[] Others)> _seen = [];
 
     public TogetherTests()
     {
         _sut = new(_jellyfin.SessionManager, _jellyfin.Clock);
-        _sut.Add("round", Tv, Anna, [Film.Id, Longer.Id], [Ben, Kim]);
+        _sut.Seen += (title, version, others) => _seen.Add((title, version, [.. others]));
+        _sut.Add("round", Tv, Anna, NewVersions(Film, Longer), [Ben, Kim]);
     }
 
     public void Dispose() => _jellyfin.Dispose();
@@ -95,18 +98,88 @@ public sealed class TogetherTests : IDisposable
     [Fact]
     public void A_trailer_before_the_film_does_not_end_it()
     {
-        _jellyfin.Begin(Anna, Other);
-        _jellyfin.End(Anna, Other);
+        _jellyfin.Begin(Anna, Trailer);
+        _jellyfin.End(Anna, Trailer);
         Pass(TimeSpan.FromMinutes(10));
 
         Assert.Equal([Ben, Kim], Find(Film));
     }
 
+    [Theory]
+    [InlineData(6)]
+    [InlineData(100)]
+    [InlineData(null)]
+    public void Another_film_before_it_does(int? minutes)
+    {
+        _jellyfin.Begin(Anna, NewFilm(minutes));
+        Pass(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(Find(Film));
+    }
+
+    [Fact]
+    public void Somebody_else_with_something_short_ends_it()
+    {
+        _jellyfin.Begin(Ben, Trailer);
+        Pass(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(Find(Film));
+    }
+
+    [Fact]
+    public void Something_short_after_it_has_begun_ends_it()
+    {
+        _jellyfin.Begin(Anna, Film);
+        _jellyfin.Begin(Anna, Trailer);
+        Pass(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(Find(Film));
+    }
+
+    [Fact]
+    public void A_version_that_is_not_for_all_ends_it_as_another_title_does()
+    {
+        _jellyfin.Begin(Anna, Film, version: Longer);
+        Assert.Equal([Ben, Kim], Find(Film));
+
+        _jellyfin.Begin(Anna, Film, version: Other);
+        Pass(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(Find(Film));
+    }
+
+    [Fact]
+    public void Whoever_wants_to_know_hears_what_was_seen_by_whom()
+    {
+        _jellyfin.End(Anna, Film, isSeen: false);
+        _jellyfin.End(Anna, Other, version: Film);
+        _jellyfin.End(Anna, Film, version: Other);
+        _jellyfin.End(Ben, Film);
+        Assert.Empty(_seen);
+
+        _jellyfin.End(Anna, Film, version: Longer);
+        _jellyfin.End(Anna, Film);
+
+        Assert.Equal([(Film.Id, Longer.Id), (Film.Id, Film.Id)], _seen.Select(one => (one.Title, one.Version)));
+        Assert.All(_seen, one => Assert.Equal([Ben, Kim], one.Others));
+    }
+
+    [Fact]
+    public void Nobody_has_seen_what_was_over_before()
+    {
+        _jellyfin.Begin(Anna, Film);
+        _jellyfin.Begin(Anna, Other);
+        Pass(TimeSpan.FromSeconds(10));
+        _jellyfin.End(Anna, Film);
+
+        Assert.Empty(_seen);
+    }
+
     [Fact]
     public void Whoever_leaves_does_not_watch_it_any_more()
     {
-        _sut.Add("round", "phone", Kim, [Other.Id], [Anna, Ben]);
-        _sut.Add("another round", "computer", Kim, [Other.Id], [Ben]);
+        _sut.Add("round", "phone", Kim, NewVersions(Other), [Anna, Ben]);
+        _sut.Add("another round", "computer", Kim, NewVersions(Other), [Ben]);
 
         _sut.Leave("round", Ben);
 
@@ -123,11 +196,20 @@ public sealed class TogetherTests : IDisposable
         Assert.Empty(Find(Film));
     }
 
+    // A source of some kinds has a name that is no ID, and then the title has only this one.
     [Fact]
-    public void Whoever_never_began_it_and_takes_something_else_has_ended_it()
+    public void A_player_that_names_no_version_plays_the_title_itself()
+    {
+        _jellyfin.EndAt(Film.RunTimeTicks, Anna, Film, source: "live");
+
+        Assert.Equal(Film.Id, Assert.Single(_seen).Version);
+    }
+
+    [Fact]
+    public void What_is_short_leads_up_to_the_film_only_right_before_it()
     {
         Pass(TimeSpan.FromMinutes(10));
-        _jellyfin.Begin(Anna, Other);
+        _jellyfin.Begin(Anna, Trailer);
         Pass(TimeSpan.FromSeconds(10));
 
         Assert.Empty(Find(Film));
@@ -157,8 +239,8 @@ public sealed class TogetherTests : IDisposable
     [Fact]
     public void What_is_chosen_next_takes_its_place()
     {
-        _sut.Add("round", Tv, Anna, [Other.Id], [Ben]);
-        _sut.Add("round", "phone", Kim, [Film.Id], [Ben]);
+        _sut.Add("round", Tv, Anna, NewVersions(Other), [Ben]);
+        _sut.Add("round", "phone", Kim, NewVersions(Film), [Ben]);
 
         Assert.Equal([], Find(Film));
         Assert.Equal([Ben], Find(Other));
@@ -175,6 +257,12 @@ public sealed class TogetherTests : IDisposable
 
         Assert.Equal([Ben, Kim], Find(Film));
     }
+
+    private static Movie NewFilm(int? minutes) => new() { Id = Guid.NewGuid(), RunTimeTicks = minutes * TimeSpan.TicksPerMinute };
+
+    /// <summary>They count as seen from the last ten minutes on.</summary>
+    private static Dictionary<Guid, TimeSpan?> NewVersions(params Movie[] films) =>
+        films.ToDictionary(film => film.Id, film => (TimeSpan?)TimeSpan.FromTicks(film.RunTimeTicks!.Value - (10 * TimeSpan.TicksPerMinute)));
 
     private IReadOnlyCollection<Guid> Find(Movie film) => _sut.FindOthers(Tv, Anna, film.Id);
 

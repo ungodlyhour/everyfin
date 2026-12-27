@@ -3,7 +3,6 @@ using System.Text.Json;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Controller.Session;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -15,7 +14,7 @@ namespace Jellyfin.Plugin.Everyfin.Picks;
 /// </summary>
 [Feature("picks", 1)]
 internal sealed class PicksFeature(
-    Titles titles, Rounds rounds, Together together, TimeLeft time, IUserManager users, ISessionManager sessions, TimeProvider clock, ILogger<PicksFeature> logger)
+    Titles titles, Rounds rounds, Together together, TimeLeft time, IUserManager users, TimeProvider clock, ILogger<PicksFeature> logger)
     : Feature
 {
     // How it stands, as apps read it.
@@ -41,10 +40,10 @@ internal sealed class PicksFeature(
         addresses.Post("1/{round}/play", Play);
     }
 
-    /// <summary>Hears how films end, and forgets the rounds that are over.</summary>
+    /// <summary>Hears what was seen to its end, and forgets the rounds that are over.</summary>
     public override async Task Run(CancellationToken stop)
     {
-        sessions.PlaybackStopped += Note;
+        together.Seen += Note;
         try
         {
             using PeriodicTimer now = new(Rounds.Patience, clock);
@@ -55,7 +54,7 @@ internal sealed class PicksFeature(
         }
         finally
         {
-            sessions.PlaybackStopped -= Note;
+            together.Seen -= Note;
         }
     }
 
@@ -144,7 +143,7 @@ internal sealed class PicksFeature(
             {
                 id = Write(one.Offer.Id),
                 start = Write(one.Offer.Start),
-                versions = one.Offer.Versions.Select(Write),
+                versions = one.Offer.Versions.Select(version => Write(version.Id)),
                 why = new { genre = one.Pick.Genre, rating = one.Pick.Rating },
             }),
             next = at < deck.Picks.Count || !deck.IsDone ? at : (int?)null,
@@ -170,7 +169,7 @@ internal sealed class PicksFeature(
             return Say(new { state = NotForYou });
         }
 
-        together.Add(round, device, person.Id, offer.Versions, [.. people.Where(one => one != person.Id)]);
+        together.Add(round, device, person.Id, offer.Versions.ToDictionary(version => version.Id, version => version.End), [.. people.Where(one => one != person.Id)]);
 
         // Whoever left while that was looked up was not in it yet, so nothing has taken them out.
         foreach (var gone in people.Except(found.People))
@@ -178,24 +177,19 @@ internal sealed class PicksFeature(
             together.Leave(round, gone);
         }
 
-        return Say(new { state = Ready, start = Write(offer.Start), versions = offer.Versions.Select(Write) });
+        return Say(new { state = Ready, start = Write(offer.Start), versions = offer.Versions.Select(version => Write(version.Id)) });
     }
 
     /// <summary>Jellyfin notes only for the one who has played it that a film was seen.</summary>
-    private void Note(object? sender, PlaybackStopEventArgs stopped)
+    private void Note(Guid title, Guid version, IReadOnlyCollection<Guid> others)
     {
-        if (stopped is not { PlayedToCompletion: true, Item.Id: var title, DeviceId: { } device, Session.UserId: var player })
-        {
-            return;
-        }
-
-        foreach (var other in together.FindOthers(device, player, title))
+        foreach (var other in others)
         {
             try
             {
                 if (users.GetUserById(other) is { } person)
                 {
-                    titles.MarkSeen(title, person);
+                    titles.MarkSeen(title, version, person);
                 }
             }
             catch (Exception e)

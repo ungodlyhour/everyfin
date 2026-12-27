@@ -522,6 +522,91 @@ public sealed class PicksFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Whoever_takes_another_film_instead_and_goes_back_to_it_later_is_alone()
+    {
+        var (film, other) = (_jellyfin.AddFilm("chosen"), _jellyfin.AddFilm("other"));
+        await Play(film, _anna, _ben);
+        _jellyfin.Jellyfin.Begin(Guid.Parse(_anna), other);
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), other);
+        Pass(TimeSpan.FromHours(2));
+        _jellyfin.Jellyfin.Begin(Guid.Parse(_anna), film);
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film);
+
+        Assert.Equal(0, _jellyfin.CountSeen(_ben, film));
+    }
+
+    // Players name the film and beside it the version, and both are the same as long as nobody has chosen another one.
+    [Fact]
+    public async Task A_version_that_was_not_for_all_of_them_counts_for_nobody_else()
+    {
+        var film = _jellyfin.AddFilm("chosen", minutes: 100);
+        var hidden = _jellyfin.AddVersion(film, "not for Ben");
+        var longer = _jellyfin.AddVersion(film, "too long", minutes: 180);
+        var good = _jellyfin.AddVersion(film, "good");
+        _jellyfin.Hide(hidden, _ben);
+
+        foreach (var version in new[] { hidden, longer })
+        {
+            await PlayAs("kind=film&minutes=120", film, _anna, _ben);
+            _jellyfin.Jellyfin.End(Guid.Parse(_anna), film, version: version);
+            Assert.Equal(0, _jellyfin.CountSeen(_ben, film));
+        }
+
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film, version: good);
+        Assert.Equal(1, _jellyfin.CountSeen(_ben, film));
+    }
+
+    [Fact]
+    public async Task A_version_that_somebody_may_not_see_any_more_does_not_count_for_them()
+    {
+        var film = _jellyfin.AddFilm("chosen");
+        var other = _jellyfin.AddVersion(film, "other");
+        var dan = _sut.AddAccount("dan");
+        await Play(film, _anna, _ben, _kim, dan);
+        _jellyfin.Hide(other, _ben);
+        _jellyfin.Hide(film, _kim);
+
+        _jellyfin.Jellyfin.End(Guid.Parse(_anna), film, version: other);
+
+        Assert.Equal([0, 0, 1], new[] { _ben, _kim, dan }.Select(person => _jellyfin.CountSeen(person, film)));
+    }
+
+    // Jellyfin says of all of these but the last two that they were seen to their end.
+    [Theory]
+    [InlineData(4, 2.0, true, 0)]
+    [InlineData(4, 3.7, true, 1)]
+    [InlineData(100, null, true, 0)]
+    [InlineData(null, 50.0, true, 0)]
+    [InlineData(100, 90.0, true, 1)]
+    [InlineData(100, 89.0, false, 0)]
+    [InlineData(100, 95.0, false, 1)]
+    public async Task Only_what_was_certainly_seen_to_its_end_counts_for_the_others(int? minutes, double? place, bool isSeen, int count)
+    {
+        var film = _jellyfin.AddFilm("chosen", minutes: minutes);
+        await Play(film, _anna, _ben);
+
+        _jellyfin.Jellyfin.EndAt(place is { } known ? TimeSpan.FromMinutes(known).Ticks : null, Guid.Parse(_anna), film, isSeen);
+
+        Assert.Equal(count, _jellyfin.CountSeen(_ben, film));
+    }
+
+    [Theory]
+    [InlineData(80, 80, 1)]
+    [InlineData(80, 79, 0)]
+    [InlineData(100, 99, 0)]
+    [InlineData(100, 100, 1)]
+    public async Task Where_the_end_begins_is_what_Jellyfin_is_set_to(int percent, int place, int count)
+    {
+        _jellyfin.Settings.MaxResumePct = percent;
+        var film = _jellyfin.AddFilm("chosen", minutes: 100);
+        await Play(film, _anna, _ben);
+
+        _jellyfin.Jellyfin.EndAt((TimeSpan.FromMinutes(place) - TimeSpan.FromSeconds(percent == 100 ? 1 : 0)).Ticks, Guid.Parse(_anna), film);
+
+        Assert.Equal(count, _jellyfin.CountSeen(_ben, film));
+    }
+
+    [Fact]
     public async Task Whoever_leaves_has_no_part_in_what_is_playing()
     {
         var film = _jellyfin.AddFilm("chosen");
