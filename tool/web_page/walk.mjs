@@ -235,24 +235,47 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await isTaken('KeyF', { withControl: true, key: 'f' }), true);
     });
 
+    test('goes along with the buttons of the browser, and with media keys', async () => {
+      const { page, key, look, play, signIn, wait } = await open();
+      const ask = (action, more) => page.run(`self.offered.${action}(${JSON.stringify({ action, ...more })})`);
+      const isPaused = (isSo) => wait(isSo ? 'A pause' : 'The end of it', async () => (await look()).isPaused === isSo && 'so');
+      const say = () => page.run(`[navigator.mediaSession.metadata?.title, navigator.mediaSession.playbackState]`);
+      await signIn();
+      await play('Curtain Wall');
+      assert.deepEqual(await say(), ['Curtain Wall', 'playing']);
+      assert.equal(await page.run(`navigator.mediaSession.metadata.artwork[0].src.startsWith('blob:')`), true, 'no address of the server');
+      await ask('pause');
+      await isPaused(true);
+      await wait('A word about it', async () => (await say())[1] === 'paused');
+      await ask('play');
+      await isPaused(false);
+      await ask('seekto', { seekTime: 100 });
+      await wait('The place', async () => (await look()).at >= 100);
+      await ask('seekbackward', { seekOffset: 40 });
+      await wait('The place', async () => (await look()).at < 90);
+      await sleep(600);
+      await key('MediaPlayPause');
+      await isPaused(true);
+      // Some browsers hand on the same press in both ways.
+      await ask('play');
+      await sleep(300);
+      assert.equal((await look()).isPaused, true);
+      await page.run('history.back()');
+      await wait('Nothing of it any more', async () => (await say()).join() === ',none');
+    });
+
     for (const [name, { width, height }, isAll] of [
       ['all of a window', { width: 1600, height: 900 }, true],
       ['the upper part of a phone', { width: 390, height: 844 }, false],
     ]) {
       test(`plays a film in ${name}`, async () => {
-        const { page, site, findTitle, press, see, signIn, wait } = await open({ width, height });
+        const { page, site, play, signIn, wait } = await open({ width, height });
         await signIn();
-        await page.run(`location.hash = '${await findTitle('Curtain Wall')}'`);
-        // The first page of a phone can have a button of the same name.
-        await see('Favourite');
-        await press('Play');
-        const place = await wait('A film', () =>
-          page.run(`(() => {
-            const film = document.querySelector('video');
-            const { x, y, width, height } = film?.getBoundingClientRect() ?? {};
-            return film?.currentTime > 1 && { x, y, width, height };
-          })()`),
-        );
+        await play('Curtain Wall');
+        const place = await page.run(`(() => {
+          const { x, y, width, height } = document.querySelector('video').getBoundingClientRect();
+          return { x, y, width, height };
+        })()`);
         assert.deepEqual({ ...place, height: 0 }, { x: 0, y: 0, width, height: 0 });
         assert.equal(place.height === height, isAll);
         await page.run('history.back()');

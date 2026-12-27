@@ -15,11 +15,20 @@
     if (!ctrlKey && !metaKey) return false;
     return zooms.has(code) || '+-=_0'.includes(key) || key.toLowerCase() === 'q' || (metaKey && '[]'.includes(key));
   };
+  // A browser may hand on a key for what plays to its own controls and to the page. Whoever hears of it first has it, and
+  // `browser_controls.dart` looks at the same.
+  const isHeardTwice = ({ key }) => {
+    if (!key.startsWith('Media')) return false;
+    const { at, isKey } = self.everyfinPress ?? { isKey: true };
+    if (!isKey && performance.now() - at < 500) return true;
+    self.everyfinPress = { at: performance.now(), isKey: true };
+    return false;
+  };
   const taken = new Set();
   let hasControl = false;
   addEventListener('keydown', (event) => {
     hasControl = event.ctrlKey;
-    if (isOfBrowser(event)) {
+    if (isOfBrowser(event) || isHeardTwice(event)) {
       taken.add(event.code);
       event.stopImmediatePropagation();
     } else {

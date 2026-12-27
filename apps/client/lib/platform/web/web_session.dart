@@ -20,9 +20,11 @@ class WebSession implements PlayerSession {
     this._video,
     this._wanted, {
     required void Function() onSize,
+    required void Function() onPlayed,
     required void Function({required bool isDue}) onEnding,
     required void Function() onClosed,
   }) : _onSize = onSize,
+       _onPlayed = onPlayed,
        _onEnding = onEnding,
        _onClosed = onClosed {
     _video
@@ -70,6 +72,9 @@ class WebSession implements PlayerSession {
   final web.HTMLVideoElement _video;
   final Wanted _wanted;
   final void Function() _onSize;
+
+  /// Hears that somebody had it play by a button of the browser.
+  final void Function() _onPlayed;
 
   /// Hears that what follows has to begin, and that it was not to after all when somebody pauses or jumps just then.
   final void Function({required bool isDue}) _onEnding;
@@ -320,7 +325,7 @@ class WebSession implements PlayerSession {
   void _onPlay() {
     if (!_isPlayWanted && !_video.paused && !isDone) {
       _isPlayWanted = true;
-      _events.add(const PlayerReleased());
+      _onPlayed();
     }
   }
 

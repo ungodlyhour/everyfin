@@ -14,14 +14,23 @@ export const find = (name) => `(() => {
   const getName = (it) => it.getAttribute('aria-label') || (it.childElementCount ? '' : it.textContent);
   return [...all].find((it) => getName(it).split('\\n')[0] === ${JSON.stringify(name)});
 })()`;
-/** Which keys the page has taken from the browser. Its own listener comes first, and looks once all others are through. */
+/**
+ * Which keys the page has taken from the browser. Its own listener comes first, and looks once all others are through. And what
+ * it does when somebody presses a button that the browser has for what plays, such as "pause" on headphones.
+ */
 const early = `{
   self.keys = {};
   addEventListener('keydown', (event) => setTimeout(() => (self.keys[event.code] = event.defaultPrevented)), true);
+  self.offered = {};
+  const { setActionHandler } = MediaSession.prototype;
+  MediaSession.prototype.setActionHandler = function (action, handler) {
+    self.offered[action] = handler;
+    return setActionHandler.call(this, action, handler);
+  };
 }`;
 /** What the browser's own line calls a key that is held along with one. */
 const CONTROL = 2;
-const KEYS = { Enter: 13, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70 };
+const KEYS = { Enter: 13, ArrowUp: 38, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
 
 /**
  * [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address.
@@ -60,10 +69,44 @@ export async function openRig({ browser, account, files, folders, missing, start
     await act();
     await wait('Another page', () => page.run('!self.isLeft'));
   };
+  /** What the film on the page does. */
+  const look = () =>
+    page.run(`(() => {
+      const film = document.querySelector('video');
+      if (!film) return null;
+      const { currentTime: at, paused: isPaused, videoWidth: width, src, seeking: isJumping } = film;
+      return { at, isPaused, width, isInPieces: src.startsWith('blob:'), isJumping };
+    })()`);
+  /** Where the title [name] has its page. */
+  const findTitle = async (name, kind = 'Movie') => {
+    const ask = async (path) => {
+      const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
+      return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
+    };
+    const [{ Id }, { Items }] = await Promise.all([
+      ask('/System/Info/Public'),
+      ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`),
+    ]);
+    return `#title/${Id}/${Items[0].Id}`;
+  };
+  /** Opens the page of the title [name] and has it played, until it has for a second. */
+  const play = async (name, kind) => {
+    await page.run(`location.hash = '${await findTitle(name, kind)}'`);
+    // The page before it can have a button of the same name.
+    await see('Favourite');
+    await press('Play');
+    return wait(name, async () => {
+      const film = await look();
+      return film?.at > 1 && film;
+    });
+  };
   return {
     page,
     site,
     wait,
+    look,
+    findTitle,
+    play,
     see,
     press,
     key,
@@ -73,18 +116,6 @@ export async function openRig({ browser, account, files, folders, missing, start
     reload: () => leave(() => page.send('Page.reload')),
     goTo: (url) => leave(() => page.send('Page.navigate', { url })),
     getAddress: () => page.run('location.hash'),
-    /** Where the title [name] has its page. */
-    async findTitle(name, kind = 'Movie') {
-      const ask = async (path) => {
-        const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
-        return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
-      };
-      const [{ Id }, { Items }] = await Promise.all([
-        ask('/System/Info/Public'),
-        ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`),
-      ]);
-      return `#title/${Id}/${Items[0].Id}`;
-    },
     /** All but one of the people have the same password. */
     async signIn(name = account.username) {
       await press(name);

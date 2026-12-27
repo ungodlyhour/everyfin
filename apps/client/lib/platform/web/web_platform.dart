@@ -9,6 +9,7 @@ import '../../i18n.dart';
 import '../platform.dart';
 import 'ask_browser.dart';
 import 'browser_clock.dart';
+import 'browser_controls.dart';
 import 'browser_files.dart';
 import 'browser_name.dart';
 import 'browser_store.dart';
@@ -188,7 +189,7 @@ class WebPlatform implements ClientPlatform {
   OtherApps get otherApps => const NewTabs();
 
   @override
-  MediaControls? get mediaControls => null;
+  late final MediaControls? mediaControls = BrowserControls.find(player);
 
   @override
   SystemPlayer? get systemPlayer => null;

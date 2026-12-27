@@ -44,6 +44,9 @@ class WebPlayer implements VideoPlayer {
     ..preload = 'auto'
     ..style.position = 'fixed';
 
+  /// Buttons that a browser has for a video itself.
+  final presses = StreamController<ControlRequest>.broadcast();
+
   /// Safari only lets those play with sound that did something while somebody pressed, and a film takes a moment to begin.
   void _unlock() {
     for (final video in _videos) {
@@ -113,6 +116,7 @@ class WebPlayer implements VideoPlayer {
       video,
       wanted,
       onSize: _measure,
+      onPlayed: () => presses.add(const ControlPress(ControlButton.play)),
       onEnding: ({required isDue}) {
         if (session == _session) {
           isDue ? _next?.play().ignore() : _next?.rewind();
