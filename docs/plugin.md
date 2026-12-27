@@ -117,7 +117,7 @@ public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
 | `Do` | The job. When it is told to stop, it ends what it has begun within a moment, deletes what is half done, and throws as everything does that was stopped |
 | `CleanUp` | The same after a job has failed or the server was killed in the middle. Each job is noted in `data/everyfin/work.json` before it begins, and what could not be deleted stays there: it is tried again in quiet moments, and that job does not come again before it works |
 
-- **The server is quiet** (`Quiet`) when it has run for five minutes, scans nothing, does no task of its own, records nothing, and has 5 GB free on each disk that we write to. With less than 2 GB, Jellyfin does not start.
+- **The server is quiet** (`Quiet`) when it has run for five minutes, scans nothing, does no task of its own, records nothing, and has 5 GB free on each disk that we write to. With less than 2 GB, Jellyfin does not start. A TV service that says nothing for half a minute counts as recording, and nobody who presses play waits for it.
 - **Somebody watches** (`Watching`) when a player says so, or when a film goes out and nobody says anything: in private, as a copy, to an old app. Whoever pauses for five minutes, or takes nothing more of a film for as long, watches no more. Music does not count, unless it is downloaded as a file. `Began` is called the moment somebody presses play.
 - **What fails twice is left alone** until its file is another one. When something is wrong that is no fault of one job, it rests for ten minutes. Somebody who wants to watch is no failure.
 

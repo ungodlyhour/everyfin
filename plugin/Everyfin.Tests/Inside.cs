@@ -35,7 +35,7 @@ public sealed class Inside : IDisposable
             ("add_PlaybackStart", given => _started += (EventHandler<PlaybackProgressEventArgs>)given[0]!),
             ("add_PlaybackStopped", given => _stopped += (EventHandler<PlaybackStopEventArgs>)given[0]!));
         TaskManager = JellyfinStub.Create<ITaskManager>(("get_ScheduledTasks", _ => Tasks.Select(NewTask).ToArray()));
-        Tv = JellyfinStub.Create<ILiveTvManager>(("GetTimers", given => Task.FromResult(FindTimers((TimerQuery)given[0]!))));
+        Tv = JellyfinStub.Create<ILiveTvManager>(("GetTimers", given => FindTimers((TimerQuery)given[0]!, (CancellationToken)given[1]!)));
     }
 
     public StandingClock Clock { get; } = new();
@@ -55,6 +55,9 @@ public sealed class Inside : IDisposable
 
     /// <summary>How many channels are being recorded.</summary>
     public int Recordings { get; set; }
+
+    /// <summary>What its services for TV take their time for.</summary>
+    public Func<CancellationToken, Task>? AskingForRecordings { get; set; }
 
     public string At(string path) => Path.Combine(_folder.FullName, path);
 
@@ -77,6 +80,9 @@ public sealed class Inside : IDisposable
 
     private static IScheduledTaskWorker NewTask(TaskState state) => JellyfinStub.Create<IScheduledTaskWorker>(("get_State", _ => state));
 
-    private QueryResult<TimerInfoDto> FindTimers(TimerQuery asked) =>
-        new([.. Enumerable.Repeat(new TimerInfoDto(), asked.IsActive == true ? Recordings : Recordings + 1)]);
+    private async Task<QueryResult<TimerInfoDto>> FindTimers(TimerQuery asked, CancellationToken stop)
+    {
+        await (AskingForRecordings?.Invoke(stop) ?? Task.CompletedTask);
+        return new([.. Enumerable.Repeat(new TimerInfoDto(), asked.IsActive == true ? Recordings : Recordings + 1)]);
+    }
 }

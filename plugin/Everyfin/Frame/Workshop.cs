@@ -14,6 +14,8 @@ public sealed class Workshop : IDisposable
     /// <summary>What was tried so often in vain is left alone. That goes for a job that ended the server, too.</summary>
     private const int MostTries = 2;
 
+    private static readonly TimeSpan Glance = TimeSpan.FromMilliseconds(100);
+
     private readonly Quiet _quiet;
     private readonly Watching _watching;
     private readonly Kept _kept;
@@ -128,7 +130,7 @@ public sealed class Workshop : IDisposable
         try
         {
             var isFirst = !_all.Any(other => other.Order < work.Order && other.IsWaiting && other.MayWork(_watching));
-            return isFirst && await MayWork(work) && await DoWhileQuiet(work, stop);
+            return isFirst && await MayWork(work, stop) && await DoWhileQuiet(work, stop);
         }
         finally
         {
@@ -136,7 +138,27 @@ public sealed class Workshop : IDisposable
         }
     }
 
-    private async Task<bool> MayWork(Work work) => work.MayWork(_watching) && await _quiet.IsSo();
+    /// <summary>Jellyfin can take long to say whether it is quiet. Whoever presses play meanwhile does not wait for that.</summary>
+    private async Task<bool> MayWork(Work work, CancellationToken stop)
+    {
+        if (!work.MayWork(_watching))
+        {
+            return false;
+        }
+
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var quiet = _quiet.IsSo(enough.Token);
+        while (await Task.WhenAny(quiet, Task.Delay(Glance, CancellationToken.None)) != quiet)
+        {
+            if (!work.MayWork(_watching))
+            {
+                await enough.CancelAsync();
+                return false;
+            }
+        }
+
+        return await quiet && work.MayWork(_watching);
+    }
 
     private async Task<bool> DoWhileQuiet(Work work, CancellationToken stop)
     {
@@ -148,7 +170,7 @@ public sealed class Workshop : IDisposable
             while (!job.IsCompleted)
             {
                 await _news.WaitAsync(Pace, CancellationToken.None);
-                if (!job.IsCompleted && !await MayWork(work))
+                if (!job.IsCompleted && !await MayWork(work, stop))
                 {
                     break;
                 }

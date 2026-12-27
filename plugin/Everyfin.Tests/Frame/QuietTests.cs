@@ -18,10 +18,12 @@ public sealed class QuietTests : IDisposable
         _jellyfin.Clock.Pass(_sut.Head);
     }
 
+    private static CancellationToken Now => TestContext.Current.CancellationToken;
+
     public void Dispose() => _jellyfin.Dispose();
 
     [Fact]
-    public async Task It_is_quiet_when_nothing_goes_on() => Assert.True(await _sut.IsSo());
+    public async Task It_is_quiet_when_nothing_goes_on() => Assert.True(await _sut.IsSo(Now));
 
     [Fact]
     public async Task Not_in_the_first_five_minutes()
@@ -30,10 +32,10 @@ public sealed class QuietTests : IDisposable
         var sut = new Quiet(_jellyfin.Paths, library, _jellyfin.TaskManager, _jellyfin.Tv, _jellyfin.Clock);
 
         _jellyfin.Clock.Pass(TimeSpan.FromMinutes(4.9));
-        Assert.False(await sut.IsSo());
+        Assert.False(await sut.IsSo(Now));
 
         _jellyfin.Clock.Pass(TimeSpan.FromMinutes(0.1));
-        Assert.True(await sut.IsSo());
+        Assert.True(await sut.IsSo(Now));
     }
 
     [Fact]
@@ -41,7 +43,7 @@ public sealed class QuietTests : IDisposable
     {
         _isScanning = true;
 
-        Assert.False(await _sut.IsSo());
+        Assert.False(await _sut.IsSo(Now));
     }
 
     [Theory]
@@ -51,7 +53,7 @@ public sealed class QuietTests : IDisposable
     {
         _jellyfin.Tasks.Add(state);
 
-        Assert.False(await _sut.IsSo());
+        Assert.False(await _sut.IsSo(Now));
     }
 
     [Fact]
@@ -59,7 +61,30 @@ public sealed class QuietTests : IDisposable
     {
         _jellyfin.Recordings = 1;
 
-        Assert.False(await _sut.IsSo());
+        Assert.False(await _sut.IsSo(Now));
+    }
+
+    // Jellyfin waits for each of its services for TV, however long that takes.
+    [Fact]
+    public async Task Not_when_nobody_can_say_whether_something_is_recorded()
+    {
+        var answer = new TaskCompletionSource();
+        CancellationToken asked = default;
+        _jellyfin.AskingForRecordings = stop =>
+        {
+            asked = stop;
+            return answer.Task;
+        };
+
+        var looking = _sut.IsSo(Now);
+        Assert.False(looking.IsCompleted);
+        _jellyfin.Clock.Pass(TimeSpan.FromSeconds(30));
+
+        Assert.False(await looking.WaitAsync(TimeSpan.FromSeconds(10), Now));
+        Assert.True(asked.IsCancellationRequested);
+
+        answer.SetResult();
+        Assert.True(await _sut.IsSo(Now));
     }
 
     [Theory]
@@ -77,6 +102,6 @@ public sealed class QuietTests : IDisposable
         Directory.CreateSymbolicLink(_jellyfin.At(place), "/proc");
 
         Assert.False(_sut.HasRoom);
-        Assert.False(await _sut.IsSo());
+        Assert.False(await _sut.IsSo(Now));
     }
 }

@@ -108,6 +108,67 @@ public sealed class WorkshopTests : IDisposable
         Assert.Contains("\"times\": 0", ReadNote(), StringComparison.Ordinal);
     }
 
+    // Each time that it looks whether the server is quiet, it asks the services for TV, and one of those may be far away.
+    [Fact]
+    public async Task Whoever_presses_play_does_not_wait_for_a_TV_service_that_does_not_answer()
+    {
+        var work = new Fake("films", "a") { IsSlow = true };
+        var running = Start(NewSut(), work);
+        await work.Until(() => work.Now == "a");
+        var isAsked = false;
+        _jellyfin.AskingForRecordings = stop =>
+        {
+            isAsked = true;
+            return Task.Delay(Timeout.Infinite, stop);
+        };
+        await work.Until(() => isAsked);
+
+        _jellyfin.Play();
+        await work.Until(() => work.Stopped.Count == 1);
+
+        await End(running);
+    }
+
+    [Fact]
+    public async Task Nothing_begins_when_somebody_has_pressed_play_while_it_still_looked()
+    {
+        var answer = new TaskCompletionSource();
+        var isAsked = false;
+        _jellyfin.AskingForRecordings = _ =>
+        {
+            isAsked = true;
+            return answer.Task;
+        };
+        var work = new Fake("films", "a");
+        var running = Start(NewSut(), work);
+        await work.Until(() => isAsked);
+
+        _jellyfin.Play();
+        answer.SetResult();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, work.Looks);
+        await End(running);
+    }
+
+    [Fact]
+    public async Task The_end_of_the_server_does_not_wait_for_a_TV_service_either()
+    {
+        var isAsked = false;
+        _jellyfin.AskingForRecordings = _ =>
+        {
+            isAsked = true;
+            return Task.Delay(Timeout.Infinite, CancellationToken.None);
+        };
+        var work = new Fake("films", "a");
+        var running = Start(NewSut(), work);
+        await work.Until(() => isAsked);
+
+        await End(running);
+
+        Assert.Equal(0, work.Looks);
+    }
+
     [Fact]
     public async Task A_task_of_Jellyfin_ends_it_too()
     {

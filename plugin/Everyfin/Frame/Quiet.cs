@@ -14,6 +14,8 @@ public sealed class Quiet(IApplicationPaths paths, ILibraryManager library, ITas
 
     private const long LeastRoom = LeastRoomInGigabytes * 1_000_000_000L;
 
+    private static readonly TimeSpan TimeToAnswer = TimeSpan.FromSeconds(30);
+
     private readonly long _start = clock.GetTimestamp();
 
     // Each may be a disk of its own. Jellyfin puts subtitles and their fonts into the first two.
@@ -25,12 +27,31 @@ public sealed class Quiet(IApplicationPaths paths, ILibraryManager library, ITas
     /// <summary>So long after the start of the server nothing begins. A test may not want to wait.</summary>
     internal TimeSpan Head { get; set; } = TimeSpan.FromMinutes(5);
 
-    public async Task<bool> IsSo() =>
+    public async Task<bool> IsSo(CancellationToken stop) =>
         clock.GetElapsedTime(_start) >= Head
         && !library.IsScanRunning
         && tasks.ScheduledTasks.All(task => task.State == TaskState.Idle)
         && HasRoom
-        && await tv.GetTimers(new TimerQuery { IsActive = true }, CancellationToken.None).Then(recording => recording.Items.Count) == 0;
+        && !await IsRecording(stop);
+
+    /// <summary>Jellyfin asks each of its services for TV, which may be far away. One that does not answer may be recording.</summary>
+    private async Task<bool> IsRecording(CancellationToken stop)
+    {
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        try
+        {
+            var recordings = tv.GetTimers(new TimerQuery { IsActive = true }, enough.Token).Then(found => found.Items.Count);
+            return await recordings.WaitAsync(TimeToAnswer, clock, stop) > 0;
+        }
+        catch (TimeoutException)
+        {
+            return true;
+        }
+        finally
+        {
+            await enough.CancelAsync();
+        }
+    }
 
     private static long GetFree(string place)
     {
