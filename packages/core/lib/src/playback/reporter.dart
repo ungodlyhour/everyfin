@@ -365,9 +365,13 @@ class PlaybackReporter {
       }
       try {
         final stop = _mapStop(snapshot, way);
-        await (plan.isChannel ? _reportStopped(stop) : _reportPlace(stop));
-        if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
-          await _closeUnclaimed(channel);
+        try {
+          await (plan.isChannel ? _reportStopped(stop) : _reportPlace(stop));
+        } finally {
+          // That report does not name it, so this is its only way back, whether or not the server heard of the stop.
+          if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
+            await _closeUnclaimed(channel);
+          }
         }
         _strike(plan, way);
         if (snapshot.isLeftEarly) {
@@ -615,7 +619,7 @@ class PlaybackReporter {
   /// The server has said that it has the channel back. Of the end of a conversion it says nothing.
   void _strike(PlaybackPlan plan, _WayBack way) {
     final channel = plan.channel;
-    if (channel == null || way == _WayBack.conversion) {
+    if (channel == null || way == _WayBack.conversion || way == _WayBack.number) {
       return;
     }
 
@@ -673,8 +677,10 @@ class PlaybackReporter {
   );
 
   /// A report of its end would do nothing while someone else has it, because the server does not know that it is here.
-  Future<void> _closeUnclaimed(OpenChannel channel) =>
-      _client.mediaInfo.closeLiveStream(liveStreamId: channel.liveStreamId);
+  Future<void> _closeUnclaimed(OpenChannel channel) async {
+    await _client.mediaInfo.closeLiveStream(liveStreamId: channel.liveStreamId);
+    _kept?.strike(channel);
+  }
 
   PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way) => PlaybackStopInfo.of(
     itemId: snapshot.itemId,

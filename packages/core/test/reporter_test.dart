@@ -255,9 +255,9 @@ void main() {
       late HeldTimers timers;
       setUp(() => timers = HeldTimers());
 
-      Future<void> stop(Object? answer, {MediaSourceInfo source = _film}) async {
+      Future<void> stop(Object? answer, [PlaybackSnapshot? snapshot]) async {
         ctx.server.answers[_report] = answer;
-        timers.run(() => unawaited(ctx.sut.stop(_newSnapshot(source: source))));
+        timers.run(() => unawaited(ctx.sut.stop(snapshot ?? _newSnapshot())));
         await pumpEventQueue();
       }
 
@@ -292,10 +292,10 @@ void main() {
       });
 
       test('is told once of a channel, because the server counts that', () async {
-        await stop(500, source: _channel);
+        await stop(500, await ctx.startChannel(_channel));
         await timers.elapse(stopRetryDelays.first);
 
-        expect(ctx.server.changes, [_end, _report]);
+        expect(ctx.server.changes, [_end, _claim, _report]);
       });
     });
 
@@ -1167,6 +1167,20 @@ void main() {
         await ctx.sut.stop(snapshot);
 
         expect(ctx.report, isNot(contains('LiveStreamId')));
+        expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
+        expect(ctx.store.values, isEmpty);
+      });
+    }
+
+    for (final answer in _withoutAnswer) {
+      test('it goes back by its number also when the server does not hear where it stopped: $answer', () async {
+        final snapshot = _newSnapshot(source: _channel);
+        await timers.run(() => ctx.sut.claim(snapshot.plan));
+        await ctx.sut.start(snapshot);
+        ctx.server.answers[_report] = answer;
+
+        await ctx.sut.stop(snapshot);
+
         expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
         expect(ctx.store.values, isEmpty);
       });
