@@ -124,7 +124,9 @@ subtitles.listen((offer) => …);
 ```
 
 - A feature is one line in `PluginFeature`, with the versions that the app can talk to.
+- While `offer` is null, `answer.value?.stateOf(feature)` has the `state` of a feature that says one. For requests `off` means that people may connect Seerr by themselves, and `not_for_you` that they may not.
 - Whoever gets a 404 from a feature calls `session.plugin.ask()`.
+- Pictures of a feature want a sign-in like everything else. `pictureAt` takes it as `authorization` and sends it in the header, so no token gets into an address, a log or the name of a file.
 - Its name on the page Settings, Server is one line in `plugin_rows.dart`. That page shows an administrator the `on` that they are told themselves. So a feature that does something for others alone, such as a limit for children, says `true` to administrators while it is turned on.
 
 ### The rules

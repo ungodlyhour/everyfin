@@ -54,7 +54,7 @@ The column for phones is that of Android, tried on emulated ones. An iPhone and 
 
 ## Beyond the library
 
-The official app has none of this. It needs Seerr beside the server.
+The official app has none of this. It needs Seerr beside the server, which each person connects in the app, or an administrator once for everybody on the page of our plugin. In a browser only the second works.
 
 | Feature | TV | Phone and tablet |
 | --- | --- | --- |

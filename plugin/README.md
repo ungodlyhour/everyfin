@@ -24,7 +24,7 @@ If you use a proxy for your server, there is nothing to change: Everyfin has the
 
 ## Requests with Seerr
 
-With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. **The apps use this from the next version of Everyfin on.** Until then everybody connects Seerr in the app.
+With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. Whoever had connected Seerr in the app by themselves has nothing to do. An app older than this plugin goes on with its own connection.
 
 1. Seerr has to be 3.3 or newer, and set up with this Jellyfin.
 2. Open the page of Everyfin in the Dashboard. Enter the address at which your server finds Seerr. In containers that may be another one than in your browser, such as `http://seerr:5055`.

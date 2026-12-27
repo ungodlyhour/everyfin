@@ -912,12 +912,12 @@ On phones, tablets and TVs with Android, on an iPhone, an iPad and a Mac.
 
 ## Finding what is not there
 
-With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.
+With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected. A client reaches it in one of two ways: through the server (REQ-15), or by itself (REQ-1 to REQ-3).
 
 ### REQ-1: nothing without it
 
 - Without Seerr there is one row in the settings, and nothing else: no page, no row, no button, and no question to any address before someone opens that row.
-- It needs no plugin on the Jellyfin server and never a key of the administrator. With the plugin, one administrator can connect it for everybody (SRV-5).
+- It needs no plugin on the Jellyfin server and never a key of the administrator. With the plugin, one administrator can connect it for everybody (SRV-5, REQ-15).
 - Someone can leave it for themselves or for everyone on the device. What was requested stays requested. Who left it for themselves only comes back by connecting themselves, also after somebody else has left for everyone and connected again.
 
 **Check:** sign in on a server without Seerr and watch what the device asks for: nothing goes to port 5055. Connect, then disconnect for everyone, and start again.
@@ -1012,7 +1012,8 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-11: pictures
 
-- They come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server what the proxy in front of Seerr has to let through. It hands them on only when what comes is a picture: a proxy may let the API through and answer everything else with its page to sign in at.
+- Where the server asks Seerr for this person (REQ-15), pictures come through the server as well, on every device. Their address has no token in it.
+- Otherwise they come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server what the proxy in front of Seerr has to let through. It hands them on only when what comes is a picture: a proxy may let the API through and answer everything else with its page to sign in at.
 
 **Check:** with image caching on and off in Seerr, look at what the device asks for. Put a proxy in front of it that sends everything outside `/api/` to another page: there are pictures all the same. Take the internet away from the device.
 
@@ -1050,6 +1051,20 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Someone from whom nothing is kept causes no question about any of this.
 
 **Check:** give one person a blocked tag, one an allowed tag, one both, and take a library from another. For each of them search for a film they do not see, open it, press play on its card and hold OK. Open a series of which a season is missing, and request that. Look at Discover and at "Your requests". Do the same as someone who sees everything, and compare what their device asks the server with the version before.
+
+### REQ-15: set up by the server
+
+- Where an administrator has connected Seerr for everybody (SRV-5), that way comes first. Whoever signs in has Discover and the row in the search at once, with nothing to connect and no password. So does the web app, and so does a device away from home that only reaches the server. Everything else is as in REQ-4 to REQ-14, whichever way it comes.
+- Settings, Requests says "Set up by your server", and has a switch for people who do not want it. It is theirs on this device, and also stays off when the server turns requests off and on again. Whoever had disconnected by themselves before keeps it off.
+- Whoever is connected by themselves already goes over without a word. It is the same account in Seerr, so what they requested and what they may do stays, and what is on the screen as well. The client ends its own session there and deletes it.
+- Every state has its words, and nothing is offered that cannot work:
+  - Kept from this person: no page, no row and no button, and nobody can connect by themselves instead. The settings say that whoever runs the server decides that, or that it is the age limit (REQ-4).
+  - Unknown to Seerr, which lets nobody new in: Discover and the settings say that they have no account for requests yet and who can add them, and OK tries again. The search does not have the row.
+  - Seerr is away: as in REQ-5 and REQ-12.
+  - Turned off on the server: everybody may connect by themselves, as without the plugin. An administrator also reads there that they can connect it for everybody.
+- When the plugin goes, the client is as it is for a new person. The address it knew from before is offered again. In a browser there is no other way than through the server, so there the row in the settings goes as well.
+
+**Check:** connect by yourself on a TV. Then connect Seerr on the page of the plugin, leave the app and come back: Discover stays, the settings say "Set up by your server", and Seerr's log says that you were signed out. Request a film, take it back, and decide on one. Open the web app at another computer and do it there, and look at what the browser asks: nothing but the server. Leave somebody out on the page, turn off "Enable New Jellyfin Sign-In" in Seerr and come as somebody new, stop Seerr, and turn requests off on the page. Each time look at Discover, at the end of a search and at the settings. Turn the switch off, and see that it stays off after a new start.
 
 ## Photos and books
 
@@ -2448,7 +2463,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ## In a browser
 
-What a computer, a phone and a tablet have to do counts here as well, each at its size, except for what follows. The app says nothing about downloads, Chromecasts, voice search and requests with Seerr, which a page of a server cannot do or not yet.
+What a computer, a phone and a tablet have to do counts here as well, each at its size, except for what follows. The app says nothing about downloads, Chromecasts and voice search, which a page of a server cannot do or not yet. Requests it has only where the server asks Seerr for it (REQ-15).
 
 ### WEB-1: the start
 
@@ -2609,6 +2624,7 @@ What someone has taken along to where the server cannot be reached.
 - While Seerr is away, whoever asks hears that at once and not after a wait each time, and it works again within 15 seconds of its return. Nothing else in Jellyfin becomes slower.
 - Pictures of titles come through the server, so the service on the internet that has them does not learn who looks at them.
 - Without Seerr on that page the plugin asks nobody for anything.
+- What the client does with it is in REQ-15.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which sets up a new Seerr beside each Jellyfin and asks as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turns Seerr off in between. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
 

@@ -1400,7 +1400,7 @@ Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by defau
 
 ### Requests with Seerr
 
-Tried with Seerr 3.5.2 and Jellyseerr 2.7.3. The rules are in `packages/core/lib/src/requests`, and only `seerr_client.dart` there talks to it. A title that is not in the library is an ordinary item whose id begins with `tmdb-`, so rows, cards and grids take it as it is.
+Tried with Seerr 3.5.2 and Jellyseerr 2.7.3. The rules are in `packages/core/lib/src/requests`, and only `seerr_client.dart` there reads its answers. A title that is not in the library is an ordinary item whose id begins with `tmdb-`, so rows, cards and grids take it as it is.
 
 - Signing in with Quick Connect takes 0.2 seconds and nobody sees a code: Seerr asks Jellyfin for one, and the app approves it as the person who is signed in. Seerr has this since 3.4. Older ones, and servers with Quick Connect off, need the password once.
 - The session is a cookie. It lasts 30 days, and every call moves the end on without sending a new cookie, so the date in the cookie is of no use. It survives a restart of Seerr, and does not need Jellyfin.
@@ -1455,6 +1455,21 @@ The plugin asks Seerr for an app, with the key and the number of whoever asks. W
 - **It never follows a redirect**, because the key would go there too, and shows Seerr the key only after the address has answered as one.
 
 On a PC with Jellyfin 12.4 and all three on the same machine, half of 40 answers came within these times, straight from Seerr and through the server: who somebody is 7 and 15 ms, a row 6 and 17, a film 12 and 23, a series 17 and 28. A picture of 29 KB that was not kept took 35 ms. With Seerr turned off the first answer came after 5 seconds, with one that hangs after 8, and the next ones after 11 ms. Jellyfin's own answers took 10 ms meanwhile.
+
+In the app, `SeerrConnection` decides which way it is, and asks nobody for it: it follows what the plugin said about this person. Both ways end in the same `SeerrClient`, so there is one place that reads Seerr's answers. `SeerrThroughServer` stands where the line to Seerr was. It sends the questions to the server with the sign-in for Jellyfin, and turns the plugin's own refusals into those that `SeerrClient` knows.
+
+- **Whoever was connected goes over at once**, without waiting for a first answer. If Seerr cannot be reached that way, they hear that it is away, and going back to the old way would sign them in and out in turns.
+- **What is on its way straight to Seerr at that moment** may fail once. What is asked again goes the new way.
+- **Pictures come through the plugin on every device.** Only those that Seerr has kept already come quicker straight from it, and each device keeps what it has shown. The app's own store asked for 20 at once, none of which it had, seven times over. Half of the times all were there after this long:
+
+| | Posters (342 wide) | Backdrops (1280 wide) |
+| --- | --- | --- |
+| Through the plugin | 99 ms | 136 ms |
+| From Seerr's web page, the first time | 269 ms | 811 ms |
+| From Seerr's web page, again | 31 ms | 31 ms |
+| Straight from TMDB | 145 ms | 217 ms |
+
+  Everything ran on one PC. The server keeps its line to TMDB open, which a device has to open first.
 
 ### Faster channels with Dispatcharr
 
