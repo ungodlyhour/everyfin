@@ -2371,7 +2371,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Sign-ins and settings are never copied: neither to iCloud, nor to a computer, nor when somebody moves to a new device. That one begins signed out.
 - They stay when the app is signed again after its 7 days, and when a new version is installed over the old one.
 - The server lists the device as "iPhone" or "iPad", because iOS does not tell apps what their owner calls it.
-- The app asks for two permissions, each only once somebody wants what it is for: to reach devices on the local network (IOS-7), and to use the camera (PHN-33). iOS asks once. From then on only its settings change that, and it closes the app when somebody does so there.
+- The app asks for four permissions, each only once somebody wants what it is for: to reach devices on the local network (IOS-7), to use the camera (PHN-33), and to listen and turn speech into text (FND-3). iOS asks once. From then on only its settings change that, and it closes the app when somebody does so there.
 
 **Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Everyfin begins with its first page.
 
