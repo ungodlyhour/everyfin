@@ -344,7 +344,7 @@ class RemoteDevices {
         _control(link, link.session, _onCastProblem),
         choice,
         findInstead: () => coming.value?.instead,
-      );
+      ).whenComplete(link.giveUpRoom);
     } finally {
       if (choice == _choices) {
         coming.value = null;

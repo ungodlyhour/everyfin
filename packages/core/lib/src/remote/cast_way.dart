@@ -40,8 +40,9 @@ class CastWay implements OwnLink {
   /// Completes when the person is asked something, as nobody waits for their answer.
   var _asking = Completer<void>();
 
-  /// Whether they were asked already about what is to begin next.
+  /// Whether they were asked already about what is to begin next. See [giveUpRoom].
   bool _hasRoom = false;
+  bool _isClosed = false;
 
   /// Counts what it was asked to play or to stop. Only the last of that is worth another page.
   int _requests = 0;
@@ -59,18 +60,32 @@ class CastWay implements OwnLink {
       _clearing ??= _makeRoom(isChoosing: isChoosing).whenComplete(() => _clearing = null);
 
   Future<bool> _makeRoom({required bool isChoosing}) async {
-    final doubt = await _track(_findDoubt(_link, isChoosing: isChoosing));
-    if (doubt == null) {
-      return _hasRoom = true;
-    }
+    InsteadQuestion? last;
+    while (true) {
+      final doubt = await _track(_findDoubt(_link, isChoosing: isChoosing));
+      if (_isClosed) {
+        return false;
+      }
 
-    _asking.complete();
-    try {
-      return _hasRoom = await _ask(doubt);
-    } finally {
-      _asking = Completer();
+      if (doubt == null || last != null && doubt.isLike(last)) {
+        return _hasRoom = true;
+      }
+
+      _asking.complete();
+      try {
+        if (!await _ask(doubt)) {
+          return _hasRoom = false;
+        }
+      } finally {
+        _asking = Completer();
+      }
+      // Something else may have begun there since they were asked.
+      last = doubt;
     }
   }
+
+  /// What there was room for has begun, or never will. Whatever comes after that is asked about anew.
+  void giveUpRoom() => _hasRoom = false;
 
   /// The program may stand still after this, until [wake].
   Future<void> rest() async {
@@ -95,6 +110,7 @@ class CastWay implements OwnLink {
 
   @override
   void close() {
+    _isClosed = true;
     _requests++;
     _onTold = _onProblem = null;
     _link.close();

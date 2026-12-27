@@ -1818,14 +1818,14 @@ void main() {
     InsteadQuestion asked(CastContext ctx) => ctx.questions.last as InsteadQuestion;
 
     /// Somebody watches something at the address of the den, as far as the server knows.
-    void watch(CastContext ctx, {String user = 'u2'}) => ctx.server.answers['GET /Sessions'] = [
+    void watch(CastContext ctx, {String user = 'u2', String title = 'c'}) => ctx.server.answers['GET /Sessions'] = [
       {
         'Id': 's9',
         'Client': 'Android TV',
         'UserId': user,
         'UserName': 'Mum',
         'RemoteEndPoint': '::ffff:${den.address}',
-        'NowPlayingItem': newFilm('c'),
+        'NowPlayingItem': newFilm(title),
       },
       {
         'Id': 's10',
@@ -1967,6 +1967,91 @@ void main() {
 
       expect(ctx.questions, isEmpty);
       expect(ctx.page.itemId, 'e1');
+    });
+
+    check('is a question again when what plays here is over before the last is answered', (ctx) async {
+      final answer = Completer<bool>();
+      ctx.device.show('other');
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      ctx.answer = answer;
+      final done = ctx.choose();
+      await ctx.time.pass(second);
+      await ctx.player.stop();
+      answer.complete(true);
+      await ctx.time.pass(second);
+      expect(await done, isTrue);
+      expect((ctx.device.pageId, ctx.questions.length), ('other', 1));
+
+      ctx.answer = false;
+      await ctx.play(['a']);
+
+      expect((ctx.device.pageId, ctx.questions.length), ('other', 2));
+    });
+
+    check('is a question again when the title that it was about does not begin', (ctx) async {
+      ctx.device.show('other');
+      final instead = Instead(BaseItemDto(newFilm('b')), () async {});
+      unawaited(ctx.sut.cast(den, instead: instead));
+      await ctx.time.pass(second * 5);
+      expect(ctx.questions, hasLength(1));
+      ctx.device.show('other');
+      await ctx.time.pass(second);
+
+      ctx.answer = false;
+      await ctx.play(['a']);
+
+      expect((ctx.device.pageId, ctx.questions.length), ('other', 2));
+    });
+
+    check('is a question again when it is something else by the time that is answered', (ctx) async {
+      ctx.device.show('other');
+      await ctx.cast();
+      final answer = Completer<bool>();
+      ctx.answer = answer;
+      await ctx.play(['a']);
+      watch(ctx);
+
+      answer.complete(true);
+      ctx.answer = false;
+      await ctx.time.pass(second * 5);
+
+      expect((asked(ctx).person, ctx.questions.length, ctx.device.pageId), ('Mum', 2, 'other'));
+    });
+
+    for (final (what, change) in [
+      ('one title follows the other', (CastContext ctx) => watch(ctx, title: 'a')),
+      ('the server no longer says who watches', (CastContext ctx) => ctx.server.answers['GET /Sessions'] = const []),
+    ]) {
+      check('is no question again when $what meanwhile', (ctx) async {
+        ctx.device.show('other');
+        watch(ctx);
+        await ctx.cast();
+        final answer = Completer<bool>();
+        ctx.answer = answer;
+        await ctx.play(['a']);
+        change(ctx);
+
+        answer.complete(true);
+        await ctx.time.pass(second * 5);
+
+        expect((ctx.page.itemId, ctx.questions.length), ('a', 1));
+      });
+    }
+
+    check('is no question again once the device is let go of', (ctx) async {
+      ctx.device.show('other');
+      await ctx.cast();
+      final answer = Completer<bool>();
+      ctx.answer = answer;
+      await ctx.play(['a']);
+      watch(ctx);
+
+      ctx.sut.release();
+      answer.complete(true);
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.device.pageId, ctx.questions.length), ('other', 1));
     });
 
     check('is not answered by leaving the phone alone, and the question goes with the device', (ctx) async {
