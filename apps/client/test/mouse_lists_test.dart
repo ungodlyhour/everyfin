@@ -47,6 +47,7 @@ Future<TestContext> _openSeasons(WidgetTester tester) async {
     me: me,
     allowance: const Allowance(),
     ticked: const [],
+    is4k: false,
     canAsk4k: false,
   ).ignore();
   await ctx.settle();

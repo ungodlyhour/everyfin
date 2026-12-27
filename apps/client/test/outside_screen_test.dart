@@ -30,6 +30,9 @@ void main() {
     'tv': {'limit': 5, 'used': 5},
   };
 
+  const has4k = {'movie4kEnabled': true, 'series4kEnabled': true};
+  const with4k = 32 | 1024;
+
   group('says how it stands and offers what helps', () {
     final cases = [
       ('free', OutsideServer(), 'Not in your library.', ['Request']),
@@ -83,6 +86,32 @@ void main() {
         ),
         "Requested today. It's waiting for approval.",
         ['Take back', 'Approve'],
+      ),
+      (
+        'waiting for a yes, with 4K to be had',
+        OutsideServer(
+          permissions: with4k,
+          settings: has4k,
+          film: newMedia(2, requests: [newRequestAnswer(1)]),
+        ),
+        "Requested today. It's waiting for approval.",
+        ['Take back', 'Request in 4K'],
+      ),
+      (
+        'approved, with 4K to be had',
+        OutsideServer(
+          permissions: with4k,
+          settings: has4k,
+          film: newMedia(3, requests: [newRequestAnswer(2)]),
+        ),
+        'Approved. It comes as soon as it can be found.',
+        ['Request in 4K'],
+      ),
+      (
+        'free, for someone who may only ask for 4K',
+        OutsideServer(permissions: 2048, settings: has4k),
+        'Not in your library.',
+        ['Request in 4K'],
       ),
       (
         'asked for in 4K alone',
@@ -393,6 +422,19 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('someone who may only ask for 4K asks for that', (tester) async {
+    final server = OutsideServer(permissions: 2048, settings: has4k);
+    final ctx = await openOutside(tester, server);
+
+    await ctx.press([select]);
+
+    expect(server.sent, [
+      {'mediaType': 'movie', 'mediaId': 11, 'is4k': true},
+    ]);
+    expect(find.text('Not in your library. The 4K version is requested.'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('what was declined is asked about before it is asked for again', (tester) async {
     final server = OutsideServer(film: newMedia(1, requests: [newRequestAnswer(3)]));
     final ctx = await openOutside(tester, server);
@@ -457,6 +499,41 @@ void main() {
       expect(find.text('Seasons 1–3'), findsOneWidget);
       await ctx.finish();
     });
+
+    for (final (name, permissions, series) in [
+      (
+        'are chosen in 4K once all are requested',
+        with4k,
+        newMedia(
+          3,
+          requests: [
+            newRequestAnswer(2, askerId: 2, seasons: [1, 2, 3]),
+          ],
+        ),
+      ),
+      ('are chosen in 4K by someone who may ask for nothing else', 4096, null),
+    ]) {
+      testWidgets(name, (tester) async {
+        final server = OutsideServer(permissions: permissions, settings: has4k, series: series);
+        final ctx = await openOutside(tester, server, item: newOutsideSeries());
+        expect(ctx.buttons, ['Request in 4K…']);
+
+        await ctx.press([select]);
+        expect(find.text('Which seasons in 4K?'), findsOneWidget);
+        expect(find.text('In 4K'), findsNothing);
+        await ctx.press([select, right, select]);
+
+        expect(server.sent, [
+          {
+            'mediaType': 'tv',
+            'mediaId': 12,
+            'is4k': true,
+            'seasons': [1, 2, 3],
+          },
+        ]);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('start with the one that was pressed', (tester) async {
       final server = OutsideServer();

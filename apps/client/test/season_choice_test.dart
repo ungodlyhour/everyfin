@@ -26,6 +26,7 @@ class _Window {
     Allowance allowance = const Allowance(),
     List<int> ticked = const [],
     SeerrPerson person = me,
+    bool is4k = false,
     bool canAsk4k = false,
     int zoom = DisplayZoom.usual,
     Size? screen,
@@ -52,6 +53,7 @@ class _Window {
       me: person,
       allowance: allowance,
       ticked: ticked,
+      is4k: is4k,
       canAsk4k: canAsk4k,
     );
     await ctx.settle();
@@ -250,6 +252,22 @@ void main() {
     expect(find.text('Season 3 is requested'), findsOneWidget);
     await window.ctx.back();
     expect(await window.finish(), isNull);
+  });
+
+  testWidgets('asks for 4K alone when that is what is left', (tester) async {
+    final window = await _Window.open(
+      tester,
+      standings: const {1: Standing.there, 2: Standing.there},
+      standings4k: const {2: Standing.approved},
+      is4k: true,
+      ticked: const [1],
+    );
+
+    expect(find.text('Which seasons in 4K?'), findsOneWidget);
+    expect((window.isTicked('Season 1'), window.isTicked('Season 2')), (true, null));
+    expect(find.text('In 4K'), findsNothing);
+    await window.ctx.press([right, select]);
+    expect(await window.finish(), '1 in 4K');
   });
 
   testWidgets('knows 4K apart from the rest', (tester) async {

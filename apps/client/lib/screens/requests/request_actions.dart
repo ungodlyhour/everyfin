@@ -80,7 +80,7 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
       // For their own, taking it back is the same.
       if (entry.request.id != own?.id) _decision(context, entry, isApproved: false),
     ],
-    if (_canRequest(context, facts))
+    if (_canRequest(context, facts, is4k: false))
       ItemAction(
         label: switch (report.standing) {
           _ when item.type == BaseItemKind.series => t('request_seasons'),
@@ -90,31 +90,23 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
         icon: AppIcons.add,
         isMain: true,
         onSelect: () => requestTitle(context, facts),
-      ),
+      )
+    else if (_canRequest(context, facts, is4k: true))
+      _request4k(context, facts, isMain: _openStandings.contains(report.standing)),
     if (failed != null)
       ItemAction(label: t('try_again'), icon: AppIcons.refresh, onSelect: () => _retry(context, failed)),
     ...watchTrailer,
   ];
 }
 
-/// What is left to do about a film or series of ours, in the menu of its page: the film in 4K, and what became of
-/// requests for more of it.
+/// What is left to do about a film or series of ours, in the menu of its page: all of it in
+/// 4K, and what became of requests for more of it.
 List<ItemAction> ownPageActions(BuildContext context, OutsideFacts facts) {
-  final (:title, :me, :allowance) = facts;
+  final (:title, :me, allowance: _) = facts;
   final waiting = _findOwn(context, title);
   final failed = _findFailed(title.normal, me: me) ?? _findFailed(title.in4k, me: me);
-  final canAsk4k =
-      title.item.type == BaseItemKind.movie &&
-      _openStandings.contains(title.in4k.standing) &&
-      allowance.allows(1) &&
-      _findObstacle(context, title, is4k: true) == null;
   return [
-    if (canAsk4k)
-      ItemAction(
-        label: t('request_in_4k'),
-        icon: AppIcons.add,
-        onSelect: () => requestTitle(context, facts, is4k: true),
-      ),
+    if (_canRequest(context, facts, is4k: true)) _request4k(context, facts),
     if (waiting != null)
       ItemAction(
         label: t('request_take_back'),
@@ -125,6 +117,13 @@ List<ItemAction> ownPageActions(BuildContext context, OutsideFacts facts) {
       ItemAction(label: t('request_retry'), icon: AppIcons.refresh, onSelect: () => _retry(context, failed)),
   ];
 }
+
+ItemAction _request4k(BuildContext context, OutsideFacts facts, {bool isMain = false}) => ItemAction(
+  label: t(facts.title.item.type == BaseItemKind.series ? 'request_seasons_4k' : 'request_in_4k'),
+  icon: AppIcons.add,
+  isMain: isMain,
+  onSelect: () => requestTitle(context, facts, is4k: true),
+);
 
 /// For the end of the seasons we have: how many more can be asked for, or else how it stands with those that were.
 ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
@@ -235,12 +234,12 @@ Future<void> _retry(BuildContext context, TitleRequest request) {
   return _hold(context, () => requests.retry(request), done: t('request_done_now'));
 }
 
-bool _canRequest(BuildContext context, OutsideFacts facts) {
+bool _canRequest(BuildContext context, OutsideFacts facts, {required bool is4k}) {
   final (:title, me: _, :allowance) = facts;
   final isOpen = title.item.type == BaseItemKind.series
-      ? title.openSeasons(is4k: false).isNotEmpty
-      : _openStandings.contains(title.normal.standing);
-  return isOpen && allowance.allows(1) && _findObstacle(context, title) == null;
+      ? title.openSeasons(is4k: is4k).isNotEmpty
+      : _openStandings.contains(title.report(is4k: is4k).standing);
+  return isOpen && allowance.allows(1) && _findObstacle(context, title, is4k: is4k) == null;
 }
 
 /// Why this person can ask for none of it. Null when they can.
@@ -254,7 +253,7 @@ String? _findObstacle(BuildContext context, OutsideTitle title, {bool is4k = fal
 };
 
 /// Asks what has to be asked, and then for the title. For a series that is about the seasons in [ticked] first. With
-/// [is4k] a film is only wanted that way.
+/// [is4k] it is only wanted that way, which is all that some people may ask for.
 Future<void> requestTitle(
   BuildContext context,
   OutsideFacts facts, {
@@ -262,15 +261,16 @@ Future<void> requestTitle(
   bool is4k = false,
 }) async {
   final (:title, :me, allowance: _) = facts;
-  if (_findObstacle(context, title, is4k: is4k) case final String obstacle) {
+  final requests = SessionScope.of(context).requests;
+  final isOnly4k = is4k || !requests.canAsk(title.item) && requests.canAsk(title.item, is4k: true);
+  if (_findObstacle(context, title, is4k: isOnly4k) case final String obstacle) {
     return ServicesScope.of(context).toasts.show(Toast(obstacle));
   }
 
-  final requests = SessionScope.of(context).requests;
   final kind = title.item.outside!.kind;
   final answer = kind == OutsideKind.series
-      ? await _askSeasons(context, facts, ticked: ticked)
-      : await _askFilm(context, facts, is4k: is4k);
+      ? await _askSeasons(context, facts, ticked: ticked, is4k: isOnly4k)
+      : await _askFilm(context, facts, is4k: isOnly4k);
   if (answer == null || !context.mounted) {
     return;
   }
@@ -306,20 +306,25 @@ Future<SeasonAnswer?> _askFilm(BuildContext context, OutsideFacts facts, {requir
   );
 }
 
-Future<SeasonAnswer?> _askSeasons(BuildContext context, OutsideFacts facts, {required List<int> ticked}) {
+Future<SeasonAnswer?> _askSeasons(
+  BuildContext context,
+  OutsideFacts facts, {
+  required List<int> ticked,
+  required bool is4k,
+}) {
   final (:title, :me, :allowance) = facts;
   final Session(:requests, :seerr) = SessionScope.of(context);
-  final open = title.openSeasons(is4k: false);
+  final open = title.openSeasons(is4k: is4k);
   String question(List<int> seasons) =>
       t('request_question_seasons', {'seasons': describeSeasons(seasons), 'name': title.item.name ?? ''});
 
   if (open.isNotEmpty && !seerr.facts!.takesSingleSeasons) {
     final regular = [...open.where((number) => number > 0)];
     final seasons = regular.isEmpty ? open : regular;
-    return _confirmWhole(context, question: question(seasons), seasons: seasons, allowance: allowance);
+    return _confirmWhole(context, question: question(seasons), seasons: seasons, allowance: allowance, is4k: is4k);
   }
 
-  final canAsk4k = requests.canAsk(title.item, is4k: true);
+  final canAsk4k = !is4k && requests.canAsk(title.item, is4k: true);
   final isOnlyChoice =
       open.length == 1 &&
       open.toSet().containsAll(ticked) &&
@@ -331,10 +336,18 @@ Future<SeasonAnswer?> _askSeasons(BuildContext context, OutsideFacts facts, {req
           question: question(open),
           kind: OutsideKind.series,
           me: me,
-          choices: [false, if (canAsk4k) true],
+          choices: [is4k, if (canAsk4k) true],
           seasons: open,
         )
-      : chooseSeasons(context, title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k);
+      : chooseSeasons(
+          context,
+          title: title,
+          me: me,
+          allowance: allowance,
+          ticked: ticked,
+          is4k: is4k,
+          canAsk4k: canAsk4k,
+        );
 }
 
 /// The [choices] are whether it is in 4K.
@@ -363,6 +376,7 @@ Future<SeasonAnswer?> _confirmWhole(
   required String question,
   required List<int> seasons,
   required Allowance allowance,
+  required bool is4k,
 }) async {
   final isAllowed = allowance.allows(seasons.length);
   final isSure = await askQuestion(
@@ -374,9 +388,9 @@ Future<SeasonAnswer?> _confirmWhole(
             'seasons': plural('season_count', seasons.length),
             'left': formatNumber(allowance.left!),
           }),
-    answers: [if (isAllowed) (t('request'), true), (t('cancel'), false)],
+    answers: [if (isAllowed) (t(is4k ? 'request_in_4k' : 'request'), true), (t('cancel'), false)],
   );
-  return isSure ?? false ? (seasons: seasons, is4k: false) : null;
+  return isSure ?? false ? (seasons: seasons, is4k: is4k) : null;
 }
 
 Future<void> takeBack(BuildContext context, BaseItemDto item, TitleRequest request) async {

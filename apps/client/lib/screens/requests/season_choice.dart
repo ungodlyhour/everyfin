@@ -29,17 +29,18 @@ const _inset = 16.0;
 typedef SeasonAnswer = ({List<int> seasons, bool is4k});
 
 /// Asks which seasons someone wants. Starts with those in [ticked], or on the first of them that cannot be asked for,
-/// to say why. Null when they want none.
+/// to say why. With [canAsk4k] they choose the quality as well. Null when they want none.
 Future<SeasonAnswer?> chooseSeasons(
   BuildContext context, {
   required OutsideTitle title,
   required SeerrPerson me,
   required Allowance allowance,
   required List<int> ticked,
+  required bool is4k,
   required bool canAsk4k,
 }) => showOver(
   context,
-  (_) => _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k),
+  (_) => _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, is4k: is4k, canAsk4k: canAsk4k),
 );
 
 enum _Answer { request, in4k, cancel }
@@ -50,6 +51,7 @@ class _SeasonChoice extends StatefulWidget {
     required this.me,
     required this.allowance,
     required this.ticked,
+    required this.is4k,
     required this.canAsk4k,
   });
 
@@ -57,6 +59,7 @@ class _SeasonChoice extends StatefulWidget {
   final SeerrPerson me;
   final Allowance allowance;
   final List<int> ticked;
+  final bool is4k;
   final bool canAsk4k;
 
   @override
@@ -79,7 +82,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   final _side = FocusNode();
   bool _isOnSide = false;
   final _ticked = <int>{};
-  bool _is4k = false;
+  late bool _is4k = widget.is4k;
 
   /// In the list, where the first line stands for all of them.
   int _line = 0;
@@ -237,6 +240,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     return true;
   }
 
+  String get _question => t(widget.is4k ? 'request_which_seasons_4k' : 'request_which_seasons');
+
   double get _margin => _isLow ? 12 : 28;
 
   double get _sideWidth => _isLow ? 232 : 260;
@@ -255,7 +260,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     canFocus: false,
     onPress: _onPress,
     child: _isSheet
-        ? Panel(title: t('request_which_seasons'), foot: _buildFoot(), child: _buildOptions())
+        ? Panel(title: _question, foot: _buildFoot(), child: _buildOptions())
         : FadeTransition(
             opacity: ModalRoute.of(context)!.animation!,
             child: ColoredBox(
@@ -367,7 +372,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
         if (!_isLow)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: _inset),
-            child: Text(t('request_which_seasons'), style: TextStyles.title),
+            child: Text(_question, style: TextStyles.title),
           ),
         Expanded(
           child: Row(
