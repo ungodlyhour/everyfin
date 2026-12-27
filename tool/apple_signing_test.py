@@ -1,24 +1,32 @@
 #!/usr/bin/env python3
 """Checks what sign_apple.sh takes for Apple's shop, in which order it signs, and that nothing of the keys stays behind. Apple's tools
 are pretended, and the certificate is made for each run. On a Mac .github/workflows/check-apple.yml does the same with the real ones."""
-import datetime, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tempfile, unittest
+import datetime, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, unittest
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "toolchain"))
 import try_apple_keys as keys
 
-SIGN = HERE / "toolchain/sign_apple.sh"
+SIGN, PACK = HERE / "toolchain/sign_apple.sh", HERE / "toolchain/pack_mac.sh"
 WORKFLOWS = HERE.parent / ".github/workflows"
-# Both of Apple's tools are this one. It writes down what it was asked, and where the keychains of whoever asked are.
+# All of Apple's tools but the clock are this one. It writes down what it was asked, and where the keychains of whoever asked are. What it signs says so
+# from then on, and an image is a tar. Apple's clock answers by the letters in "clock", yes or no, over and over.
 PRETENDED = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 
 here = pathlib.Path(__file__).parent
 name, words = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
+if name == "ditto":
+    import shutil
+    shutil.copytree(*words, symlinks=True)
 with (here / "asked.jsonl").open("a") as file:
     file.write(json.dumps([os.environ["HOME"], name, *words]) + "\\n")
-if words[0] == "create-keychain":
+if name == "hdiutil":
+    import tarfile
+    with tarfile.open(words[-1], "x") as file:
+        file.add(words[words.index("-srcfolder") + 1], ".")
+elif words[0] == "create-keychain":
     pathlib.Path(words[-1]).write_text("keys")
 elif words[0] == "delete-keychain":
     pathlib.Path(words[-1]).unlink()
@@ -26,22 +34,77 @@ elif words[0] == "-dvv":
     print("Authority=Nobody", file=sys.stderr)
 elif "--entitlements" in words:
     (here / "rights.plist").write_bytes(pathlib.Path(words[words.index("--entitlements") + 1]).read_bytes())
+if "--timestamp" in words:
+    answers = (here / "clock").read_text()
+    (here / "clock").write_text(answers[1:] + answers[0])
+    if answers[0] == "n":
+        print("Everyfin.app: The timestamp service is not available.", file=sys.stderr)
+        sys.exit(1)
 if (here / "fails").exists() and (here / "fails").read_text() in words:
     print((here / "says").read_text() if (here / "says").exists() else "", file=sys.stderr)
     sys.exit(1)
+if "--sign" in words:
+    who, signed = words[words.index("--sign") + 1], pathlib.Path(words[-1])
+    if signed.is_dir():
+        (signed / "signature").write_text(who)
+    else:
+        mark = b"image signed by " if signed.suffix == ".dmg" else b"signed by "
+        signed.write_bytes(signed.read_bytes().partition(mark)[0] + mark + who.encode())
 '''
-CLOCK_AWAY = "Everyfin.app: The timestamp service is not available."
+# Time passes only while somebody sleeps.
+BEGIN = 1_800_000_000
+TIME = {
+    "date": '#!/bin/sh\ncat "${0%/*}/now"\n',
+    "sleep": '#!/bin/sh\nnow=$(cat "${0%/*}/now")\necho $((now + $1)) >"${0%/*}/now"\n',
+}
+CLOCK_AWAY = "The timestamp service is not available."
 
 
-class Signing(unittest.TestCase):
+def make_app_for_mac(app):
+    """As Xcode and our own player leave it: with signatures that say nobody."""
+    libraries, program = app / "Contents/Frameworks", app / "Contents/MacOS/Everyfin"
+    for part in ("App", "FlutterMacOS"):
+        (libraries / f"{part}.framework").mkdir(parents=True)
+        (libraries / f"{part}.framework/signature").write_text("-")
+    program.parent.mkdir()
+    for file in (program, libraries / "libavcodec.dylib", libraries / "libmpv.dylib", libraries / "App.framework/App"):
+        file.write_bytes(bytes.fromhex("cffaedfe0c000001") + b"signed by -")
+    (app / "Contents/Info.plist").write_text("no program")
+
+
+class Tools(unittest.TestCase):
     def setUp(self):
         self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.tools, self.rest, self.keys, self.app = (self.folder / name for name in ("tools", "rest", "keys", "Everyfin.app"))
         for folder in (self.tools, self.rest, self.keys):
             folder.mkdir()
-        for tool in ("security", "codesign", "sleep"):
-            (self.tools / tool).write_text(PRETENDED)
+        for tool, content in (dict.fromkeys(("security", "codesign", "ditto", "hdiutil"), PRETENDED) | TIME).items():
+            (self.tools / tool).write_text(content)
             (self.tools / tool).chmod(0o755)
+        self.set_clock("y")
+
+    def run_script(self, script, *words, **names):
+        environment = {"PATH": f"{self.tools}:{os.environ['PATH']}", "HOME": str(self.folder), "TMPDIR": str(self.rest), "APPLE_KEYS": str(self.keys)}
+        done = subprocess.run([shutil.which("bash"), script, *words], env=environment | names, capture_output=True, text=True, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def read_asked(self, tool):
+        log = self.tools / "asked.jsonl"
+        lines = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        return [(home, words) for home, name, *words in lines if name == tool]
+
+    def set_clock(self, answers):
+        (self.tools / "clock").write_text(answers)
+        (self.tools / "now").write_text(str(BEGIN))
+
+    def read_time(self):
+        """How many seconds have passed for the script."""
+        return int((self.tools / "now").read_text()) - BEGIN
+
+
+class Signing(Tools):
+    def setUp(self):
+        super().setUp()
         for part in ("App", "Flutter"):
             (self.app / f"Frameworks/{part}.framework").mkdir(parents=True)
         (self.app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": keys.NAME}))
@@ -50,14 +113,7 @@ class Signing(unittest.TestCase):
         keys.write_profile(self.keys, "tvos")
 
     def sign(self, system="ios", **names):
-        environment = {"PATH": f"{self.tools}:{os.environ['PATH']}", "HOME": str(self.folder), "TMPDIR": str(self.rest), "APPLE_KEYS": str(self.keys)}
-        done = subprocess.run([shutil.which("bash"), SIGN, self.app, system], env=environment | names, capture_output=True, text=True, timeout=60)
-        return done.returncode, done.stdout + done.stderr
-
-    def read_asked(self, tool):
-        log = self.tools / "asked.jsonl"
-        lines = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
-        return [(home, words) for home, name, *words in lines if name == tool]
+        return self.run_script(SIGN, self.app, system, **names)
 
     def test_signs_from_the_inside_out(self):
         for system in ("ios", "tvos"):
@@ -100,12 +156,11 @@ class Signing(unittest.TestCase):
         self.assertNotIn(str(self.folder), homes)
 
     def test_waits_for_the_clock_of_apple_but_not_for_ever(self):
-        (self.tools / "fails").write_text("--timestamp")
-        (self.tools / "says").write_text(CLOCK_AWAY)
+        self.set_clock("n")
 
         code, said = self.sign()
 
-        self.assertEqual((code, len(self.read_asked("sleep"))), (75, 9))
+        self.assertEqual((code, self.read_time()), (75, 9 * 60))
         self.assertIn(CLOCK_AWAY, said)
         self.assertEqual(list(self.rest.iterdir()), [])
 
@@ -172,13 +227,7 @@ class SigningForMac(Signing):
     def setUp(self):
         super().setUp()
         shutil.rmtree(self.app)
-        libraries, program = self.app / "Contents/Frameworks", self.app / "Contents/MacOS/Everyfin"
-        for part in ("App", "FlutterMacOS"):
-            (libraries / f"{part}.framework").mkdir(parents=True)
-        program.parent.mkdir()
-        for file in (program, libraries / "libavcodec.dylib", libraries / "libmpv.dylib", libraries / "App.framework/App"):
-            file.write_bytes(bytes.fromhex("cffaedfe0c000001"))
-        (self.app / "Contents/Info.plist").write_text("no program")
+        make_app_for_mac(self.app)
         keys.write_certificate(self.keys, kind=keys.DOWNLOAD)
 
     def sign(self, system="macos", **names):
@@ -251,6 +300,93 @@ class SigningForMac(Signing):
 
         self.assertEqual(code, 0, said)
         self.assertFalse(any("--timestamp" in words or "anchor apple" in word for _, words in self.read_asked("codesign") for word in words))
+
+
+def read_signatures(folder):
+    """Who has signed what, by its name."""
+    of_folders = {file.parent.name: file.read_text() for file in folder.rglob("signature")}
+    return of_folders | {file.name: file.read_bytes().partition(b"signed by ")[2].decode() for file in folder.rglob("*.dylib")}
+
+
+class Packing(Tools):
+    PARTS = ["App.framework", "Everyfin.app", "FlutterMacOS.framework", "libavcodec.dylib", "libmpv.dylib"]
+
+    def setUp(self):
+        super().setUp()
+        self.built = self.folder / "built"
+        self.app, self.image = self.built / "Everyfin.app", self.built / "everyfin-1.0.0.dmg"
+        make_app_for_mac(self.app)
+        keys.write_certificate(self.keys, kind=keys.DOWNLOAD)
+
+    def pack(self, **names):
+        return self.run_script(PACK, self.app, self.image, **names)
+
+    def read_image(self):
+        """Who has signed what is in it, and the image itself."""
+        content, _, who = self.image.read_bytes().partition(b"image signed by ")
+        with tempfile.TemporaryDirectory() as opened, tarfile.open(fileobj=io.BytesIO(content)) as file:
+            file.extractall(opened, filter="tar")
+            self.assertEqual(os.readlink(f"{opened}/Applications"), "/Applications")
+            return read_signatures(pathlib.Path(opened)), who.decode()
+
+    def check_signed_by_nobody(self):
+        self.assertEqual(read_signatures(self.app), dict.fromkeys(self.PARTS, "-"))
+        self.assertEqual(self.read_image(), (dict.fromkeys(self.PARTS, "-"), ""))
+        self.assertTrue(any("--verify" in words for _, words in self.read_asked("codesign")[-1:]))
+        self.check_nothing_stays_behind()
+
+    def check_nothing_stays_behind(self):
+        self.assertEqual({file.name for file in self.built.iterdir()}, {self.app.name, self.image.name})
+        self.assertEqual(list(self.rest.iterdir()), [])
+
+    def test_signs_the_app_and_the_image_around_it(self):
+        code, said = self.pack()
+
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("::warning::", said)
+        signatures, who = self.read_image()
+        self.assertRegex(who, "^[0-9A-F]{40}$")
+        self.assertEqual((signatures, read_signatures(self.app)), (dict.fromkeys(self.PARTS, who),) * 2)
+        self.check_nothing_stays_behind()
+
+    def test_signs_everything_or_nothing(self):
+        """Apple's clock goes away before the first signature, among the libraries, before the app, or before the image."""
+        for before in (0, 1, len(self.PARTS) - 1, len(self.PARTS)):
+            with self.subTest(before):
+                shutil.rmtree(self.built)
+                make_app_for_mac(self.app)
+                self.set_clock("y" * before + "n" * 100)
+
+                code, said = self.pack()
+
+                self.assertEqual(code, 0, said)
+                self.assertIn("::warning::Apple's clock is away", said)
+                self.check_signed_by_nobody()
+
+    def test_without_a_certificate_nobody_signs_it(self):
+        code, said = self.pack(APPLE_KEYS="")
+
+        self.assertEqual((code, self.read_asked("security")), (0, []), said)
+        self.assertNotIn("::warning::", said)
+        self.check_signed_by_nobody()
+
+    def test_makes_no_image_of_a_development_version(self):
+        self.image = ""
+        for changes in ({}, {"APPLE_KEYS": ""}):
+            with self.subTest(changes):
+                code, said = self.pack(**changes)
+
+                self.assertEqual((code, self.read_asked("hdiutil")), (0, []), said)
+                self.assertEqual(list(self.built.iterdir()), [self.app])
+
+    def test_stops_when_something_is_wrong(self):
+        (self.keys / "password").write_text("another one")
+
+        code, said = self.pack()
+
+        self.assertEqual(code, 1)
+        self.assertIn("The password does not open", said)
+        self.assertEqual(list(self.built.iterdir()), [self.app])
 
 
 class Page(unittest.TestCase):
