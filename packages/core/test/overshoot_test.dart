@@ -365,6 +365,28 @@ void main() {
       expect(sut.target.value, Duration.zero);
     });
 
+    test('gets a whole step further with the next press, and back from what is seen', () async {
+      await begin();
+      final timers = HeldTimers();
+      final sut = Scrubber(player: ctx.sut, profile: ctx.profile, steady: () => timers.elapsed);
+      Duration press(int direction) {
+        timers.run(() => sut.move(direction));
+        final target = sut.target.value!;
+        sut.cancel();
+        return target;
+      }
+
+      await ctx.sut.seekTo(_second * 300);
+      await ctx.wait(_second);
+      expect(ctx.sut.playback.position.value, _second * 296);
+
+      expect(press(1), _second * 330);
+      expect(press(-1), _second * 286);
+
+      await ctx.sut.seekBy(_second * 30);
+      expect(ctx.sut.playback.position.value, _second * 330);
+    });
+
     for (final (name, action) in [('asked to', SegmentAction.ask), ('that is always', SegmentAction.skip)]) {
       test('has passed over the intro, $name, and is not offered that again', () async {
         await begin(
@@ -410,6 +432,21 @@ void main() {
       expect(await _jump(ctx, 1101), [1098]);
       expect(ctx.player.current.log, contains('seek 1098'));
     });
+
+    for (final (name, rest) in [('quick ones', _moment), ('ones that wait for the picture', _second)]) {
+      test('adds up with the presses before, $name', () async {
+        final (ctx, _) = await play();
+        ctx.sut.position.value = ctx.player.current.position = _second * 18;
+
+        for (var press = 0; press < 3; press++) {
+          await ctx.press(_second * 10);
+          await ctx.time.pass(ctx.player.seekTime + rest);
+        }
+
+        expect(ctx.player.current.places.last, 48);
+        expect(ctx.sut.position.value, lessThan(_second * 50));
+      });
+    }
 
     test('goes on to the next piece when there is no other start ahead', () async {
       final (ctx, _) = await play();

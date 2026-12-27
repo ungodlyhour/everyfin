@@ -565,7 +565,7 @@ class QueuePlayer {
     return director?.seekTo(position) ?? playback.seekTo(position);
   }
 
-  Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
+  Future<void> seekBy(Duration offset) => seekTo(playback.startOf(offset) + offset);
 
   /// Goes there and plays on, also after a pause.
   Future<void> playFrom(Duration position) => _unpauseAfter(seekTo(position));

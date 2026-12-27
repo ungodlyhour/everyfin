@@ -148,7 +148,7 @@ class TvContext extends TestContext {
   Future<void> seek(Duration target) => time.run(() async => unawaited(sut.seekTo(target)));
 
   /// The same for one press.
-  Future<void> press(Duration step) => seek(sut.position.value + step);
+  Future<void> press(Duration step) => time.run(() async => unawaited(sut.seekBy(step)));
 }
 
 const tvCapabilities = PlaybackCapabilities(

@@ -32,6 +32,9 @@ class Scrubber extends LineMark {
   Duration get position => _playback.position.value;
 
   @override
+  Duration startOf(Duration skip) => _playback.startOf(skip);
+
+  @override
   bool get isPlaying => _playback.state.value.phase == PlaybackPhase.playing;
 
   @override

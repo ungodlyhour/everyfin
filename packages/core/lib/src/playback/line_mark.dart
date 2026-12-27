@@ -43,6 +43,9 @@ abstract class LineMark {
   /// What pulls at a mark that comes near, in the order in which they come.
   List<Duration> get edges;
 
+  /// Where a press by [skip] begins.
+  Duration startOf(Duration skip) => position;
+
   /// How far a press goes, 1 on or -1 back.
   Duration skipOf(int direction);
 
@@ -132,7 +135,7 @@ abstract class LineMark {
 
     final wanted = skip ?? skipOf(direction);
     if (_isEndless) {
-      jumpTo(position + wanted * direction);
+      jumpTo(startOf(wanted * direction) + wanted * direction);
       return;
     }
 
@@ -141,8 +144,8 @@ abstract class LineMark {
     _rung = isSkip ? null : _rungAfter(direction);
     _way = direction;
     _pressRest = rest ?? this.rest;
-    final step = _rung == null ? wanted : scrubSteps[_rung!];
-    _put((target.value ?? position) + step * direction, direction: direction);
+    final step = (_rung == null ? wanted : scrubSteps[_rung!]) * direction;
+    _put((target.value ?? startOf(step)) + step, direction: direction);
     _settle(_restAfterKey, least: least);
   }
 

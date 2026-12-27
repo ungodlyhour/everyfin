@@ -1022,7 +1022,11 @@ class Playback {
 
   bool get _isPauseWanted => isPaused.value && !isInterrupted;
 
-  Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
+  Future<void> seekBy(Duration offset) => seekTo(startOf(offset) + offset);
+
+  /// Where a skip by [offset] begins. One ahead goes on from where the last one was to go, or each would lose the seconds by
+  /// which the picture begins before that.
+  Duration startOf(Duration offset) => offset > Duration.zero ? place : position.value;
 
   /// Whether there is still more coming of a video that was being made when it was opened.
   bool get isComingIn => switch (_session) {
