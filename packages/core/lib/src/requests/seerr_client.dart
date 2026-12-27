@@ -368,12 +368,13 @@ class SeerrClient {
       BaseItemDto.of(id: outsideId(kind, value), type: BaseItemKind.studio, name: key),
   ];
 
-  /// Seasons of specials are left out where it does not take them, and so is what [viewer] has no business to know.
+  /// Seasons of specials are left out where it does not take them, and so is what the [viewer] has no business to know. Who
+  /// that is counts once the answer is here.
   Future<OutsideTitle> getTitle(
     OutsideRef title, {
     required LanguageTag language,
     bool hasSpecials = false,
-    SeerrPerson? viewer,
+    Future<SeerrPerson?> Function()? viewer,
   }) async {
     final path = _pathOf(title);
     final answer = await _ask(
@@ -384,7 +385,7 @@ class SeerrClient {
       // One with hundreds of episodes takes it long.
       timeout: title.kind == OutsideKind.series ? seerrSlowTimeout : seerrTimeout,
     );
-    return mapTitle(answer, title, language: language, hasSpecials: hasSpecials, viewer: viewer) ??
+    return mapTitle(answer, title, language: language, hasSpecials: hasSpecials, viewer: await viewer?.call()) ??
         (throw _nonsense(path));
   }
 

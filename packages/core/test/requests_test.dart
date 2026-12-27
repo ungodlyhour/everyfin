@@ -680,6 +680,22 @@ void main() {
       });
     }
 
+    test('that was declined for somebody else is free for whoever may not see that any more', () async {
+      final (:server, :sut, :connection, logger: _) = newContext({
+        'GET /api/v1/movie/9': newTitle(9, status: 1, requests: [newRequest(1, asker: 3, status: 3)]),
+      }, permissions: 16384);
+      await connection.refreshPerson();
+      final rights = Completer<Object?>();
+      server.answers['GET /api/v1/auth/me'] = rights;
+
+      final title = sut.getTitle(newOutside(9));
+      await pumpEventQueue();
+      rights.complete({...server.me, 'permissions': 0});
+
+      expect((await title).normal.standing, Standing.free);
+      expect(sut.reportOf(newOutside(9)).standing, Standing.free);
+    });
+
     test('comes with what someone may do by now, when they could not ask for it before', () async {
       final (:server, :sut, :connection, logger: _) = newContext({'GET /api/v1/movie/9': newTitle(9)}, permissions: 0);
       await connection.refreshPerson();

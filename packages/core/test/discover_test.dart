@@ -473,6 +473,7 @@ void main() {
       });
       await sut.load();
       await rowOf(sut, ShelfKind.ownRequests).ensure();
+      await pumpEventQueue();
       server.answers[_own] = const ServerUnreachable('');
 
       await sut.reloadRequests();

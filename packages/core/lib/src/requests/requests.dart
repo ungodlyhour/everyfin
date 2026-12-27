@@ -73,6 +73,9 @@ class Requests {
   int _turn = 0;
   final _changed = <String, int>{};
 
+  /// What this person may do, while that is asked for again.
+  Future<void>? _rights;
+
   /// Those on their way. Several parts of a page can want the same one, which is long.
   final _titles = <(OutsideRef, int), Future<OutsideTitle>>{};
 
@@ -329,7 +332,9 @@ class Requests {
   /// and what is in the library is found without Seerr as well.
   Future<OutsideTitle> getTitle(BaseItemDto item) async {
     final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
-    final rights = _connection.person == null || canAsk(item) ? null : _askForRights();
+    if (_connection.person != null && !canAsk(item)) {
+      _followRights();
+    }
     final OutsideTitle title;
     try {
       title = await _getTitle(item.outside!);
@@ -342,15 +347,14 @@ class Requests {
       return OutsideTitle(item: item, inLibrary: ours);
     }
 
-    final ours = await findInLibrary(title.item, asked: asked);
-    await rights;
-    return title.foundAs(ours, canBeKept: _canBeKept);
+    return title.foundAs(await findInLibrary(title.item, asked: asked), canBeKept: _canBeKept);
   }
 
   /// Who could not ask for anything may have been given the right since.
-  Future<void> _askForRights() => _connection.refreshPerson().onError<Exception>(
-    (error, _) => _logger.debug('Nobody knows what they may do now: $error'),
-  );
+  void _followRights() => _rights ??= _connection
+      .refreshPerson()
+      .onError<Exception>((error, _) => _logger.debug('Nobody knows what they may do now: $error'))
+      .whenComplete(() => _rights = null);
 
   Future<OutsideTitle> _getTitle(OutsideRef title) {
     final question = (title, _turn);
@@ -365,7 +369,11 @@ class Requests {
         title,
         language: language(),
         hasSpecials: _connection.facts?.hasSpecials ?? false,
-        viewer: _connection.person,
+        // Beside this it may be asked what they may see.
+        viewer: () async {
+          await _rights;
+          return _connection.person;
+        },
       ),
     );
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
