@@ -14,8 +14,7 @@ for (const file of WEB_SERVERS.split(':')) {
     const open = async (more) => (ctx = await openRig({ browser: WEB_BROWSER, account, files: WEB_FILES, ...more }));
     afterEach(async () => {
       const { page, site } = ctx;
-      const { origin } = new URL(site.address);
-      const strangers = page.asked.filter((url) => /^(https?|wss?):/.test(url) && !url.startsWith(origin));
+      const strangers = page.asked.filter((url) => /^(https?|wss?):/.test(url) && !site.known.some((it) => url.startsWith(it)));
       const wrong = page.problems.concat(page.logged.filter((line) => /Content Security Policy/i.test(line)));
       await ctx.close();
       assert.deepEqual({ strangers, wrong }, { strangers: [], wrong: [] });
@@ -36,7 +35,7 @@ for (const file of WEB_SERVERS.split(':')) {
       'WebAssembly': {},
       'JavaScript, for browsers without it': { start: '?js' },
       'JavaScript when the other one does not come': { missing: /^main\..*wasm$/ },
-      'a folder of a proxy': { folder: '/some/where' },
+      'a folder of a proxy': { folders: ['/some/where'] },
       'an address that nobody can read': { start: '#title/%ff/1' },
     })) {
       test(`starts and signs in: ${name}`, async () => {
@@ -70,6 +69,18 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await findPage(), 'asked');
       await press(account.username);
       await see(`PIN for ${account.username}`);
+    });
+
+    test('knows two servers at one address apart', async () => {
+      const { site, goTo, see, signIn, wait, page } = await open({ folders: ['/one', '/two'] });
+      await signIn();
+      await goTo(site.addresses[1]);
+      await wait('A page', () => page.run(`${isThere('Home')} || ${isThere(account.username)}`));
+      await see(account.username);
+      assert.equal(await page.run(isThere('Home')), false);
+      await signIn();
+      await goTo(site.addresses[0]);
+      await see('Home');
     });
 
     test('has an address for every page, for back, forward and once more', async () => {

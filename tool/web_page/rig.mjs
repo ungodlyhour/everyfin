@@ -23,11 +23,14 @@ const early = `{
 const CONTROL = 2;
 const KEYS = { Enter: 13, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70 };
 
-/** [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address. */
-export async function openRig({ browser, account, files, folder, missing, start = '', width = 1600, height = 900 }) {
-  const site = await openSite({ files, server: account.url, folder });
+/**
+ * [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address.
+ * For [folders] see `openSite`.
+ */
+export async function openRig({ browser, account, files, folders, missing, start = '', width = 1600, height = 900 }) {
+  const site = await openSite({ files, server: account.url, folders });
   if (missing) site.missing = missing;
-  const page = await openBrowser(browser, site.address + start, { width, height, early, more }).catch((problem) => {
+  const page = await openBrowser(browser, site.addresses[0] + start, { width, height, early, more }).catch((problem) => {
     site.close();
     throw problem;
   });
@@ -67,6 +70,7 @@ export async function openRig({ browser, account, files, folder, missing, start 
     type,
     isTyping,
     reload: () => leave(() => page.send('Page.reload')),
+    goTo: (url) => leave(() => page.send('Page.navigate', { url })),
     getAddress: () => page.run('location.hash'),
     /** Where the film [name] has its page. */
     async findFilm(name) {

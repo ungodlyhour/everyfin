@@ -11,6 +11,7 @@ import 'browser_name.dart';
 import 'browser_store.dart';
 import 'browser_window.dart';
 import 'fetch.dart';
+import 'server_around.dart';
 import 'server_page.dart';
 import 'web_player.dart';
 
@@ -19,14 +20,14 @@ class WebPlatform implements ClientPlatform {
   WebPlatform._({required this.store, required this.page, required BrowserAbilities abilities, required Logger logger})
     : _abilities = abilities,
       player = WebPlayer(logger),
-      spare = BrowserFiles(logger),
+      spare = BrowserFiles(logger, name: nameOfStore(Uri.base)),
       _light = ScreenLight(logger);
 
   /// The letters of all languages, see tool/toolchain/web_letters.py.
   static const licences = {'Noto': 'noto'};
 
   static Future<WebPlatform> load(Logger logger) async {
-    final store = BrowserStore(logger);
+    final store = BrowserStore(logger, name: nameOfStore(Uri.base));
     final (page, abilities) = await (
       ServerPage.open(store, connector: ServerConnector(WebTransport(), logger)),
       BrowserAbilities.ask(),

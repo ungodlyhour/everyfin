@@ -15,11 +15,17 @@ const plugin = readFileSync(new URL('../../plugin/Everyfin/WebController.cs', im
 /** `Policy` in the plugin, which stands there in pieces. */
 const policy = [...plugin.match(/string Policy =([^]*?);\n/)[1].matchAll(/"([^"]*)"/g)].map(([, piece]) => piece).join('');
 
-/** [files] is the built folder, [server] the address behind it, and [folder] where a proxy has put all of it: "" or "/some". */
-export async function openSite({ files, server, folder = '' }) {
+/**
+ * [files] is the built folder, [server] the address behind it, and [folders] where a proxy has put all of it: "" or "/some". The
+ * page opens in the first one. Without any, it comes from a place of its own that has nothing to do with the server.
+ */
+export async function openSite({ files, server, folders = [''] }) {
   const { hostname, port } = new URL(server);
-  const start = `${folder}/everyfin/`;
-  const pass = ({ method, url, headers }) => ask({ hostname, port, method, path: url.slice(folder.length), headers });
+  const isElsewhere = !folders.length;
+  const starts = isElsewhere ? ['/'] : folders.map((folder) => `${folder}/everyfin/`);
+  const folderOf = (path) => folders.find((folder) => path.startsWith(`${folder}/`));
+  const pass = ({ method, url, headers }) =>
+    ask({ hostname, port, method, path: url.slice(folderOf(url).length), headers });
   const site = {
     /** What the server was asked for. */
     asked: [],
@@ -29,9 +35,10 @@ export async function openSite({ files, server, folder = '' }) {
   };
   const door = createServer((request, response) => {
     const { pathname } = new URL(request.url, server);
-    if (!pathname.startsWith(start)) {
+    const start = starts.find((start) => pathname.startsWith(start));
+    if (!start) {
       site.asked.push(`${request.method} ${pathname}`);
-      if (!pathname.startsWith(`${folder}/`)) return response.writeHead(404).end();
+      if (folderOf(pathname) === undefined) return response.writeHead(404).end();
       const passed = pass(request);
       passed.on('error', () => response.destroy());
       passed.on('response', (answer) => answer.pipe(response.writeHead(answer.statusCode, answer.headers)));
@@ -45,7 +52,7 @@ export async function openSite({ files, server, folder = '' }) {
     const isPacked = existsSync(`${file}.br`);
     response.writeHead(200, {
       'Content-Type': types[extname(file)] || 'application/octet-stream',
-      'Content-Security-Policy': policy,
+      ...(!isElsewhere && { 'Content-Security-Policy': policy }),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-cache',
       ...(isPacked && { 'Content-Encoding': 'br' }),
@@ -67,6 +74,9 @@ export async function openSite({ files, server, folder = '' }) {
     passed.end();
   });
   await new Promise((done, fail) => door.once('error', fail).listen(0, '127.0.0.1', done));
-  site.address = `http://127.0.0.1:${door.address().port}${start}`;
+  const origin = `http://127.0.0.1:${door.address().port}`;
+  site.addresses = starts.map((start) => origin + start);
+  /** Whom the page may ask for something. */
+  site.known = isElsewhere ? [origin, server] : [origin];
   return site;
 }

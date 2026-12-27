@@ -4,20 +4,20 @@ import 'dart:js_interop';
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
-/// What the browser keeps for the address of the page. Where it keeps nothing, as in some private windows, all of it holds
-/// until the page is closed.
+/// What the browser keeps for the page. Where it keeps nothing, as in some private windows, all of it holds until the page is
+/// closed.
 class BrowserStore implements KeyValueStore {
-  BrowserStore(this._logger)
-    : _kept = _open(() => web.window.localStorage),
+  /// The [name] sets it apart from what other pages keep at the same address, see `nameOfStore`.
+  BrowserStore(this._logger, {required String name})
+    : _prefix = '$name:',
+      _kept = _open(() => web.window.localStorage),
       _ofTab = _open(() => web.window.sessionStorage);
-
-  /// Beside the server's own page, which keeps things at the same address.
-  static const _prefix = 'everyfin.';
 
   /// What each tab has for itself, so that two people can be in two of them. A new tab begins with what the last one had.
   static const _ownOfTab = {AccountStore.lastKey};
 
   final Logger _logger;
+  final String _prefix;
   final web.Storage? _kept;
   final web.Storage? _ofTab;
 
@@ -62,10 +62,11 @@ class BrowserStore implements KeyValueStore {
 
   @override
   Future<void> write(String key, String? value) async {
+    final name = '$_prefix$key';
     final stores = [_kept, if (_ownOfTab.contains(key)) _ofTab];
     try {
       for (final store in stores) {
-        value == null ? store!.removeItem('$_prefix$key') : store!.setItem('$_prefix$key', value);
+        value == null ? store!.removeItem(name) : store!.setItem(name, value);
       }
       _memory.remove(key);
     } on Object catch (error) {
@@ -75,7 +76,7 @@ class BrowserStore implements KeyValueStore {
     }
   }
 
-  static const _leftKey = '${_prefix}left_at';
+  late final _leftKey = '${_prefix}left_at';
 
   /// Notes that the page goes away now, for as long as there is this tab. Without anybody there the next one is as in a new
   /// tab: a browser can also bring this very page back, so there may be an older note.

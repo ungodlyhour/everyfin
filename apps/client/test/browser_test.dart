@@ -36,4 +36,20 @@ void main() {
     };
     pages.forEach((page, server) => test(page, () => expect(serverAround(Uri.parse(page))?.toString(), server)));
   });
+
+  test('each server at one address has a store of its own, whatever stands behind the page', () {
+    const pages = [
+      'https://home.example/one/everyfin/',
+      'https://home.example/one/everyfin/index.html?js#title/1/2',
+      'https://home.example/two/everyfin/',
+      'https://home.example/everyfin/',
+    ];
+
+    expect(pages.map((page) => nameOfStore(Uri.parse(page))), [
+      'everyfin:/one/everyfin/',
+      'everyfin:/one/everyfin/',
+      'everyfin:/two/everyfin/',
+      'everyfin:/everyfin/',
+    ]);
+  });
 }

@@ -2448,10 +2448,11 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 ### WEB-2: the server around the page
 
 - A page that a Jellyfin server hands out belongs to that server, also behind a proxy and in a folder of its address. Nobody types an address, nothing offers another server, and no other one is asked for anything.
+- Several servers can share an address, each in a folder of its own. Each has its own people there, and none knows of the others.
 - A page from elsewhere asks for the address of a server, and says that a browser cannot look for one.
 - It works with plain http in one's own network. What browsers allow only with https is left out there without a word, such as keeping the screen on.
 
-**Check:** `tool/test_web.sh` opens it at the root and in a folder of a proxy. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
+**Check:** `tool/test_web.sh` opens it at the root, in folders of a proxy, and from elsewhere. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
 
 ### WEB-3: signing in, and several people
 

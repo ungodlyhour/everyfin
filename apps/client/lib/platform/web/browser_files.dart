@@ -7,16 +7,17 @@ import 'package:web/web.dart' as web;
 
 /// Files in the database that a browser has for the page. That is there over plain HTTP too, where its folders for files are not.
 class BrowserFiles implements SpareFiles {
-  BrowserFiles(this._logger);
+  /// For [name], see `nameOfStore`.
+  BrowserFiles(this._logger, {required String name}) : _name = name;
 
-  static const _database = 'everyfin';
   static const _files = 'files';
 
   final Logger _logger;
+  final String _name;
   late final Future<web.IDBDatabase> _open = _openDatabase();
 
-  static Future<web.IDBDatabase> _openDatabase() async {
-    final asked = web.window.indexedDB.open(_database, 1);
+  Future<web.IDBDatabase> _openDatabase() async {
+    final asked = web.window.indexedDB.open(_name, 1);
     asked.addEventListener(
       'upgradeneeded',
       ((web.Event _) => (asked.result! as web.IDBDatabase).createObjectStore(_files)).toJS,
