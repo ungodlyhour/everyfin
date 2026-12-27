@@ -171,7 +171,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Have GitHub build the packages for every device, and keep them as a draft | `git tag v<version>`, then `git push origin v<version>` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV. A part of it is written in Rust, which comes in the container | `tool/build_android.sh` |
-| Build the app for LG TVs, once you have accepted [the contract of LG's NDK](https://github.com/lg-flutter-webos/ndk) | `WEBOS_NDK_ACCEPT_EULA=1 tool/setup.sh webos`, then `tool/build_webos.sh` |
+| Build the app for LG TVs. The first time makes Flutter's engine for them, which takes 12 GB of disk and up to an hour or two | `tool/setup.sh webos`, then `tool/build_webos.sh` |
 | Build the app for browsers, as a folder that any server can hand out. It needs `brotli` | `tool/setup.sh web`, then `tool/build_web.sh` |
 | Try that in a browser, with a private Jellyfin | `tool/test_web.sh .test-server/server.json` |
 | Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
@@ -185,6 +185,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Try the player of the web app with them, in a browser | `tool/test_web_player.sh`, and with `js` as JavaScript |
 | Try the player for LG TVs with them, on such a TV | `tool/test_webos_player.sh`, which explains itself |
 | Click in the app that was built for a Mac, on that Mac | `tool/test_mac_mouse.sh` |
+| Try the buttons, the pointer and the rest of an LG TV with the program around the app | `tool/test_webos.sh` |
 | Run the app for LG TVs on this PC, with a pretended TV around it | `tool/device/webos_on_pc.sh`, which explains itself |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |

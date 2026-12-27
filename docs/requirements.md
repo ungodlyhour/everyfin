@@ -1562,11 +1562,11 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### LGT-1: starting and leaving
 
-- The app is among the apps of the TV with its name and its icon. It is for TVs with webOS 26 or later.
+- The app is among the apps of the TV with its name and its icon. It plays on TVs with webOS 26 or later, and opens on some that are older (LGT-5).
 - From the press on that icon until the first page, the icon stands on the black background of the app (ENV-9). Nothing flashes in between.
 - Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
-- Started again while it runs, the app is as it was left.
-- Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, and after a newer version was put over the older one.
+- Started again while it runs, the app is as it was left. It never begins anew because of that.
+- Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, and after a newer version was put over the older one. That holds however the app came onto the TV.
 
 **Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew. Put a newer version over it: whoever was signed in still is.
 
@@ -1574,10 +1574,11 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - Everything can be done with the arrows, OK and Back, and also by pointing, pressing OK there and with the wheel. No remote of LG needs any other button.
 - The highlight goes along with the pointer, and nothing scrolls or opens because of it. OK does there what it does with the arrows: it opens the page of a title, wherever on its card the pointer is, and held down it opens its menu.
-- An arrow hides the pointer and goes on from what it was on. Moving the remote brings it back.
+- An arrow hides the pointer and goes on from what it was on. Moving the remote brings it back, however often that happens.
 - The wheel moves the page, the channels of the guide, and the pages of a book. A row that goes on has an arrow at its end while the pointer is on it, and the guide has arrows for earlier and later while somebody points. With the arrows alone every page looks as on other TVs.
 - Over a film the pointer brings the controls, and goes with them. OK on the picture pauses and goes on, however long it is held, and on the line it goes there. Held down on the line it takes the mark along, finer farther from the line as with a mouse (DSK-10), only that a hand in the air has more room near the line. Back in between leaves everything as it was.
-- Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them. The coloured buttons do nothing, as on other TVs.
+- Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them, whichever remote of LG it is. The coloured buttons do nothing, as on other TVs.
+- A button that the app does not know does nothing, and a development build writes its number into its log.
 
 **Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page. Point at a film in the second row, and hold OK: its menu opens. Play it, wait until the controls are gone, and move the remote: they are back, with the pointer.
 
@@ -1591,7 +1592,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### LGT-4: what belongs to the TV
 
-- The language, the clock and the time are those of the TV. In the lists of the server it is called "LG TV" and its model.
+- The language, the clock and the time are those of the TV. Another language there counts at once. In the lists of the server it is called "LG TV" and its model.
 - A running video keeps the screensaver of the TV away. Paused, it comes as set there.
 - What the TV can play is found out from the TV and from what LG says for its size of screen, never by its model: 4K, 8K, HDR, Dolby Vision and DTS only where it has them. A TV that answers nothing gets what every one of them plays, and nothing fails because of that.
 - A TV with little memory keeps fewer pictures, and loads them again more often.
@@ -1603,6 +1604,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Films, channels, recordings and music play as on the other TVs: from where someone stopped, with jumps, other sound, subtitles and another speed. A recording that is still being made plays from its beginning, and can be jumped through up to now.
 - The picture is shown whole, in its own shape. The app never freezes, whatever the TV or the server does with a video: going back works at once.
 - When the app is closed or left in the middle of a film, neither picture nor sound stays behind.
+- On a TV before webOS 26, version 11.2, nothing plays yet. The app opens there all the same, and whoever wants to play something is told so, with what the TV needs.
 
 **Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
 
