@@ -1,0 +1,188 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MediaBrowser.Common.Configuration;
+
+namespace Jellyfin.Plugin.Everyfin.Frame;
+
+/// <summary>
+/// The only place where the plugin keeps anything: what somebody has set in config/everyfin.json, which Jellyfin's backup takes along, what
+/// it notes by itself in data/everyfin, and what can be made again in everyfin/ of the cache. A file is written beside the old one and then
+/// takes its place, so no restart leaves half of one.
+/// </summary>
+public sealed class Kept(IApplicationPaths paths)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    private readonly Lock _turn = new();
+    private readonly string _settingsFile = Path.Combine(paths.ConfigurationDirectoryPath, "everyfin.json");
+    private readonly string _notes = Path.Combine(paths.DataPath, "everyfin");
+    private JsonObject? _settings;
+    private bool _isOver;
+
+    /// <summary>For what is large and can be made again. Whoever puts something there makes the folder, and stops when told to.</summary>
+    public string Cache { get; } = Path.Combine(paths.CachePath, "everyfin");
+
+    private string People => Path.Combine(_notes, "people");
+
+    /// <summary>What was set for a feature, or null.</summary>
+    /// <exception cref="InvalidDataException">The file is there and cannot be read. It stays as it is.</exception>
+    public T? GetSettings<T>(string feature)
+        where T : class
+    {
+        lock (_turn)
+        {
+            try
+            {
+                return Load()[feature].Deserialize<T>(Json);
+            }
+            catch (JsonException e)
+            {
+                throw new InvalidDataException($"{_settingsFile} cannot be read. Mend it and restart Jellyfin, or delete everything.", e);
+            }
+        }
+    }
+
+    public void SetSettings<T>(string feature, T settings)
+        where T : class
+    {
+        lock (_turn)
+        {
+            var changed = (JsonObject)Load().DeepClone();
+            changed[feature] = JsonSerializer.SerializeToNode(settings, Json);
+            Write(_settingsFile, changed);
+            _settings = changed;
+        }
+    }
+
+    /// <summary>What a feature has noted, for one person or for the server. Null when there is nothing, or nothing that can be read.</summary>
+    public T? GetNote<T>(string feature, Person? person = null)
+        where T : class
+    {
+        lock (_turn)
+        {
+            try
+            {
+                using var file = File.OpenRead(GetNoteFile(feature, person));
+                return JsonSerializer.Deserialize<T>(file, Json);
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException)
+            {
+                return null;
+            }
+        }
+    }
+
+    public void SetNote<T>(string feature, T note, Person? person = null)
+        where T : class
+    {
+        lock (_turn)
+        {
+            Write(GetNoteFile(feature, person), note);
+        }
+    }
+
+    /// <summary>Forgets what was noted for people who are gone.</summary>
+    internal void ForgetAllBut(IReadOnlySet<Guid> people)
+    {
+        lock (_turn)
+        {
+            // There is always somebody. An empty list means that Jellyfin has not read it yet.
+            if (people.Count == 0 || !Directory.Exists(People))
+            {
+                return;
+            }
+
+            foreach (var folder in Directory.GetDirectories(People))
+            {
+                if (!Guid.TryParse(Path.GetFileName(folder), out var id) || !people.Contains(id))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+        }
+    }
+
+    /// <summary>Deletes all of it, and keeps nothing more until Jellyfin starts again. Returns what could not be deleted.</summary>
+    internal IReadOnlyList<string> DeleteEverything()
+    {
+        lock (_turn)
+        {
+            _isOver = true;
+            _settings = [];
+            return [.. new[] { _settingsFile, GetBeside(_settingsFile), _notes, Cache }.Where(place => !TryDelete(place))];
+        }
+    }
+
+    private static bool TryDelete(string place)
+    {
+        try
+        {
+            if (Directory.Exists(place))
+            {
+                Directory.Delete(place, recursive: true);
+            }
+            else
+            {
+                File.Delete(place);
+            }
+
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string GetBeside(string file) => $"{file}.new";
+
+    private string GetNoteFile(string feature, Person? person) =>
+        Path.Combine(person is null ? _notes : Path.Combine(People, person.Id.ToString("N")), $"{feature}.json");
+
+    private JsonObject Load()
+    {
+        if (_settings is not null)
+        {
+            return _settings;
+        }
+
+        if (!File.Exists(_settingsFile))
+        {
+            return _settings = [];
+        }
+
+        return _settings = JsonNode.Parse(File.ReadAllText(_settingsFile)) as JsonObject ?? throw new JsonException("No object");
+    }
+
+    private void Write(string file, object content)
+    {
+        if (_isOver)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var beside = GetBeside(file);
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        try
+        {
+            using (var stream = new FileStream(beside, options))
+            {
+                JsonSerializer.Serialize(stream, content, Json);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(beside, file, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(beside);
+            throw;
+        }
+    }
+}

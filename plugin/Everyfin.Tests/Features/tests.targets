@@ -1,0 +1,17 @@
+<!--
+  Builds the features of the tests, together with a part that is there while they are built and nowhere afterwards. It stands for a part
+  of Jellyfin that a later one no longer has. The tests import this. tool/test_plugin_in_jellyfin.py puts it into the plugin itself.
+-->
+<Project>
+  <ItemGroup>
+    <Compile Remove="$(MSBuildThisFileDirectory)**/*.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)*/*.cs" Exclude="$(MSBuildThisFileDirectory)Gone/*.cs" />
+  </ItemGroup>
+  <Target Name="BuildWhatIsGone" BeforeTargets="CoreCompile" DependsOnTargets="FindReferenceAssembliesForReferences">
+    <Csc Sources="$(MSBuildThisFileDirectory)Gone/Gone.cs" References="@(ReferencePathWithRefAssemblies)" TargetType="library"
+      OutputAssembly="$(IntermediateOutputPath)Gone.dll" ToolExe="$(CscToolExe)" ToolPath="$(CscToolPath)" />
+    <ItemGroup>
+      <ReferencePathWithRefAssemblies Include="$(IntermediateOutputPath)Gone.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

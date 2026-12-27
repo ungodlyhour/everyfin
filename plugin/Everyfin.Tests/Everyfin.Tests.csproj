@@ -4,8 +4,8 @@
     <AssemblyName>Everyfin.Tests</AssemblyName>
     <RootNamespace>Jellyfin.Plugin.Everyfin.Tests</RootNamespace>
     <RollForward>Major</RollForward>
-    <!-- The names of tests are sentences. -->
-    <NoWarn>CA1707</NoWarn>
+    <!-- The names of tests are sentences, and they run in a container with Linux. -->
+    <NoWarn>$(NoWarn);CA1707;CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -15,5 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="web/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../examples/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="Features/tests.targets" />
 </Project>

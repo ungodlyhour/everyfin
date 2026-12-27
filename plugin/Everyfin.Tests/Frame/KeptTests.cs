@@ -1,0 +1,186 @@
+using System.Text.Json.Nodes;
+using Jellyfin.Plugin.Everyfin.Frame;
+using Xunit;
+
+namespace Jellyfin.Plugin.Everyfin.Tests.Frame;
+
+public sealed class KeptTests : IAsyncLifetime
+{
+    private const UnixFileMode OnlyTheServer = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    private readonly WebServer _server = new();
+    private readonly Person _kim = new(WebServer.Kim);
+    private readonly Person _dad = new(Guid.NewGuid());
+
+    private string SettingsFile => _server.At("config/everyfin.json");
+
+    public ValueTask InitializeAsync() => _server.InitializeAsync();
+
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
+
+    [Fact]
+    public void Nothing_is_there_at_first_and_reading_makes_nothing()
+    {
+        var sut = NewKept();
+
+        Assert.Null(sut.GetSettings<Thing>("a"));
+        Assert.Null(sut.GetNote<Thing>("a"));
+        Assert.Null(sut.GetNote<Thing>("a", _kim));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_server.At("config")));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_server.At("data")));
+    }
+
+    [Fact]
+    public void Settings_of_all_features_are_in_one_file_that_only_the_server_can_read()
+    {
+        var sut = NewKept();
+
+        sut.SetSettings("a", new Thing("first"));
+        sut.SetSettings("b", new Thing("second"));
+        sut.SetSettings("a", new Thing("third"));
+
+        var later = NewKept();
+        Assert.Equal(new("third"), later.GetSettings<Thing>("a"));
+        Assert.Equal(new("second"), later.GetSettings<Thing>("b"));
+        Assert.Equal([SettingsFile], Directory.EnumerateFileSystemEntries(_server.At("config")));
+        Assert.Equal(OnlyTheServer, File.GetUnixFileMode(SettingsFile));
+    }
+
+    [Theory]
+    [InlineData("{\"a\":{\"word\":")]
+    [InlineData("[]")]
+    [InlineData("{\"a\":[1]}")]
+    public void Settings_that_cannot_be_read_stay_as_they_are(string content)
+    {
+        File.WriteAllText(SettingsFile, content);
+        var sut = NewKept();
+
+        var problem = Assert.Throws<InvalidDataException>(() => sut.GetSettings<Thing>("a"));
+
+        Assert.StartsWith($"{SettingsFile} cannot be read.", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(content, File.ReadAllText(SettingsFile));
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_written_leaves_the_old_one_and_nothing_beside_it()
+    {
+        var sut = NewKept();
+        sut.SetNote("a", new Thing("old"));
+
+        // What cannot be put into words fails halfway, as a full disk does.
+        Assert.ThrowsAny<Exception>(() => sut.SetNote("a", new Endless()));
+
+        Assert.Equal(new("old"), sut.GetNote<Thing>("a"));
+        Assert.Equal([_server.At("data/everyfin/a.json")], Directory.EnumerateFiles(_server.At("data"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void Settings_that_cannot_be_saved_do_not_count()
+    {
+        var sut = NewKept();
+        sut.SetSettings("a", new Thing("old"));
+        File.SetUnixFileMode(_server.At("config"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        Assert.Throws<UnauthorizedAccessException>(() => sut.SetSettings("a", new Thing("new")));
+
+        File.SetUnixFileMode(_server.At("config"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Equal(new("old"), sut.GetSettings<Thing>("a"));
+    }
+
+    [Fact]
+    public void Each_person_has_notes_of_their_own()
+    {
+        var sut = NewKept();
+
+        sut.SetNote("a", new Thing("server"));
+        sut.SetNote("a", new Thing("kim"), _kim);
+
+        Assert.Equal((new Thing("server"), new Thing("kim"), null), (sut.GetNote<Thing>("a"), sut.GetNote<Thing>("a", _kim), sut.GetNote<Thing>("a", _dad)));
+        Assert.Equal(OnlyTheServer, File.GetUnixFileMode(_server.At($"data/everyfin/people/{_kim.Id:N}/a.json")));
+    }
+
+    [Fact]
+    public void A_note_that_cannot_be_read_is_none()
+    {
+        var sut = NewKept();
+        sut.SetNote("a", new Thing("whole"));
+        File.WriteAllText(_server.At("data/everyfin/a.json"), "{\"wo");
+
+        Assert.Null(sut.GetNote<Thing>("a"));
+    }
+
+    [Fact]
+    public void What_was_noted_of_somebody_goes_with_their_account()
+    {
+        var sut = NewKept();
+        sut.ForgetAllBut(new HashSet<Guid> { _kim.Id });
+        sut.SetNote("a", new Thing("server"));
+        sut.SetNote("a", new Thing("kim"), _kim);
+        sut.SetNote("a", new Thing("dad"), _dad);
+
+        sut.ForgetAllBut(new HashSet<Guid>());
+        Assert.NotNull(sut.GetNote<Thing>("a", _dad));
+
+        sut.ForgetAllBut(new HashSet<Guid> { _kim.Id });
+        Assert.Equal((new Thing("server"), new Thing("kim"), null), (sut.GetNote<Thing>("a"), sut.GetNote<Thing>("a", _kim), sut.GetNote<Thing>("a", _dad)));
+    }
+
+    [Fact]
+    public async Task The_server_forgets_who_is_gone_when_it_starts()
+    {
+        await using var server = new WebServer();
+        var kept = new Kept(server.Paths);
+        kept.SetNote("a", new Thing("kim"), _kim);
+        kept.SetNote("a", new Thing("dad"), _dad);
+
+        await server.InitializeAsync();
+        await server.AskAs("kim", "/everyfin/api/about");
+
+        Assert.Equal([server.At($"data/everyfin/people/{_kim.Id:N}")], Directory.EnumerateDirectories(server.At("data/everyfin/people")));
+    }
+
+    [Fact]
+    public void After_deleting_everything_nothing_is_written()
+    {
+        var sut = NewKept();
+        sut.SetSettings("a", new Thing("a"));
+        sut.SetNote("a", new Thing("kim"), _kim);
+        File.WriteAllText($"{SettingsFile}.new", "left by a crash");
+        Directory.CreateDirectory(sut.Cache);
+
+        Assert.Empty(sut.DeleteEverything());
+        sut.SetSettings("a", new Thing("b"));
+        sut.SetNote("a", new Thing("b"));
+
+        foreach (var folder in new[] { "config", "data", "cache" })
+        {
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_server.At(folder)));
+        }
+    }
+
+    [Fact]
+    public void What_could_not_be_deleted_is_named_and_the_rest_goes()
+    {
+        var sut = NewKept();
+        sut.SetSettings("a", new Thing("a"));
+        sut.SetNote("a", new Thing("a"));
+        File.SetUnixFileMode(_server.At("config"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        var left = sut.DeleteEverything();
+
+        File.SetUnixFileMode(_server.At("config"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Equal([SettingsFile], left);
+        Assert.False(Directory.Exists(_server.At("data/everyfin")));
+    }
+
+    private Kept NewKept() => new(_server.Paths);
+
+    private sealed record Thing(string Word);
+
+    private sealed class Endless
+    {
+        public string Word { get; } = new('a', 100_000);
+
+        public Endless Again => this;
+    }
+}

@@ -1,0 +1,176 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.Everyfin.Frame;
+
+/// <summary>
+/// The one service that Jellyfin gets from the plugin. It needs nothing that a Jellyfin could lack, because one that cannot be made ends the
+/// server. It makes, runs and ends the features, each behind its <see cref="GuardedFeature"/>.
+/// </summary>
+public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger, IEnumerable<Type> types) : IHostedService, IDisposable
+{
+    private const string Deleted = "Everything was deleted. It begins anew when Jellyfin starts again.";
+
+    private static readonly TimeSpan TimeToStop = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Day = TimeSpan.FromDays(1);
+
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Parts _parts = new(jellyfin);
+    private Task _made = Task.CompletedTask;
+    private GuardedFeature[] _all = [];
+
+    public static IEnumerable<Type> FindAll(Assembly plugin) =>
+        plugin.GetTypes().Where(type => type.IsDefined(typeof(FeatureAttribute), inherit: false)).OrderBy(type => type.FullName, StringComparer.Ordinal);
+
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        // The server does not wait for it, but whoever asks for a feature does.
+        _made = Task.Run(Make, CancellationToken.None);
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        Stop();
+        await WaitForWork();
+    }
+
+    public void Dispose() => _stop.Dispose();
+
+    /// <summary>What an app hears that asks for this person.</summary>
+    public async Task<JsonObject> Describe(Person person)
+    {
+        await _made;
+        return new()
+        {
+            ["plugin"] = typeof(Features).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
+            ["features"] = Collect(feature => feature.Describe(person)),
+        };
+    }
+
+    /// <summary>What the page of settings shows.</summary>
+    public async Task<JsonObject> GetSettings()
+    {
+        await _made;
+        return new() { ["features"] = Collect(feature => feature.GetSettings()) };
+    }
+
+    public async Task<(bool IsOn, string? Problem)> SaveSettings(string name, JsonElement settings) =>
+        await Find(name) is { } feature ? await feature.SaveSettings(settings) : (false, null);
+
+    /// <summary>
+    /// Ends every feature until Jellyfin starts again, and deletes what they have kept. Returns a sentence about what is left, or null.
+    /// </summary>
+    public async Task<string?> DeleteEverything()
+    {
+        await _made;
+        foreach (var feature in _all)
+        {
+            feature.End(Deleted);
+        }
+
+        await WaitForWork();
+        try
+        {
+            var left = _parts.GetRequiredService<Kept>().DeleteEverything();
+            return left.Count == 0 ? null : $"Could not be deleted: {string.Join(", ", left)}";
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Everyfin cannot delete what it has kept");
+            return "Nothing could be deleted. The log says why.";
+        }
+    }
+
+    internal async Task<GuardedFeature?> Find(string name)
+    {
+        await _made;
+        return _all.FirstOrDefault(feature => feature.Says.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Shows a request to every feature, until one refuses it. What this returns wants to know how it ended.</summary>
+    internal List<Func<ResourceExecutedContext?, Task>> Look(ResourceExecutingContext request)
+    {
+        var after = new List<Func<ResourceExecutedContext?, Task>>();
+        foreach (var feature in _all)
+        {
+            if (feature.Look(request) is { } one)
+            {
+                after.Add(one);
+            }
+
+            if (request.Result is not null)
+            {
+                break;
+            }
+        }
+
+        return after;
+    }
+
+    private JsonObject Collect(Func<GuardedFeature, JsonNode> ask) =>
+        new(_all.Select(feature => KeyValuePair.Create<string, JsonNode?>(feature.Says.Name, ask(feature))));
+
+    private void Make()
+    {
+        try
+        {
+            // Services are told of the end only once every open request is over, which is too late for whoever has something to end.
+            jellyfin.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(Stop);
+            var all = types.Select(type => new GuardedFeature(type, logger, _stop.Token)).ToArray();
+            foreach (var feature in all)
+            {
+                feature.Make(_parts, jellyfin);
+            }
+
+            _all = all;
+            _ = ForgetWhoIsGone();
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Everyfin goes on without its features");
+        }
+    }
+
+    private async Task ForgetWhoIsGone()
+    {
+        try
+        {
+            var (people, kept) = (_parts.GetRequiredService<People>(), _parts.GetRequiredService<Kept>());
+            using var timer = new PeriodicTimer(Day);
+            do
+            {
+                kept.ForgetAllBut(people.GetIds());
+            }
+            while (await timer.WaitForNextTickAsync(_stop.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            // The server ends.
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Everyfin cannot forget what it noted for people who are gone");
+        }
+    }
+
+    private void Stop()
+    {
+        try
+        {
+            _stop.Cancel();
+        }
+        catch (AggregateException e)
+        {
+            logger.LogWarning(e, "A feature of Everyfin failed when it was told to stop");
+        }
+    }
+
+    private Task<Task> WaitForWork() => Task.WhenAny(Task.WhenAll(_all.Select(feature => feature.Work)), Task.Delay(TimeToStop));
+}

@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.Loader;
 using MediaBrowser.Common.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests;
@@ -29,24 +30,23 @@ public sealed class TakenOffTests : IDisposable
     [Fact]
     public async Task The_page_is_gone_at_once_even_when_its_files_cannot_be_deleted()
     {
-        var plugin = (BasePlugin)_plugin.CreateInstance(typeof(Plugin).FullName!)!;
-
-        await CheckThatThePageGoes(plugin.OnUninstalling);
+        await CheckThatThePageGoes(server =>
+            ((BasePlugin)ActivatorUtilities.CreateInstance(server.Services, _plugin.GetType(typeof(Plugin).FullName!)!)).OnUninstalling());
 
         Assert.True(File.Exists(Path.Combine(_web, "index.html")));
     }
 
     [Fact]
     public Task The_page_is_gone_when_somebody_deletes_its_files_by_hand() =>
-        CheckThatThePageGoes(() => Directory.Delete(_web, recursive: true));
+        CheckThatThePageGoes(_ => Directory.Delete(_web, recursive: true));
 
-    private async Task CheckThatThePageGoes(Action takeOff)
+    private async Task CheckThatThePageGoes(Action<WebServer> takeOff)
     {
-        await using var sut = new WebServer(_plugin);
+        await using var sut = new WebServer([], _plugin);
         await sut.InitializeAsync();
         using var before = await sut.Ask("/everyfin/");
 
-        takeOff();
+        takeOff(sut);
 
         using var after = await sut.Ask("/everyfin/");
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);

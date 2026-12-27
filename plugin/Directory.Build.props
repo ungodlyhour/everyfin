@@ -8,6 +8,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- What writes into the log does so seldom, and nobody uses this from another language. -->
+    <NoWarn>$(NoWarn);CA1848;CA1716</NoWarn>
     <DebugType>none</DebugType>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Nothing of the packages goes out with ours, and what was found out about them since is no reason for a build to fail. -->

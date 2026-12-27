@@ -1,13 +1,17 @@
+using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Everyfin;
 
-/// <summary>What Jellyfin asks about the plugin. It has no settings, so it leaves no file with any behind.</summary>
+/// <summary>What Jellyfin asks about the plugin.</summary>
 public sealed class Plugin : BasePlugin, IHasWebPages
 {
-    public Plugin()
+    private readonly Features _features;
+
+    public Plugin(Features features)
     {
+        _features = features;
         var assembly = typeof(Plugin).Assembly;
         SetAttributes(assembly.Location, Path.GetDirectoryName(assembly.Location), assembly.GetName().Version);
     }
@@ -19,5 +23,9 @@ public sealed class Plugin : BasePlugin, IHasWebPages
     public IEnumerable<PluginPageInfo> GetPages() =>
         [new() { Name = Name, DisplayName = Name, EmbeddedResourcePath = "page.html", EnableInMainMenu = true, MenuIcon = "live_tv" }];
 
-    public override void OnUninstalling() => WebFolder.Close();
+    public override void OnUninstalling()
+    {
+        WebFolder.Close();
+        _features.DeleteEverything().GetAwaiter().GetResult();
+    }
 }

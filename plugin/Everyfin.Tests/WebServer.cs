@@ -1,38 +1,94 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Reflection;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jellyfin.Plugin.Everyfin.Frame;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests;
 
-/// <summary>A web server with nothing but the plugin in it, which hands out the folder "web" beside it.</summary>
+/// <summary>
+/// A web server with nothing but the plugin in it, which it takes as Jellyfin does. It hands out the folder "web" beside the plugin, and has a
+/// page of its own at /jellyfin.
+/// </summary>
 public sealed class WebServer : IAsyncLifetime
 {
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("everyfin-");
     private readonly WebApplication _app;
     private HttpClient? _client;
 
     public WebServer()
-        : this(typeof(WebController).Assembly)
+        : this([])
     {
     }
 
-    internal WebServer(Assembly plugin)
+    internal WebServer(Type[] features, Assembly? plugin = null, bool hasLostEverything = false)
     {
+        plugin ??= typeof(Plugin).Assembly;
+        Paths = JellyfinStub.Create<IApplicationPaths>(
+            ("get_ConfigurationDirectoryPath", _ => At("config")), ("get_DataPath", _ => At("data")), ("get_CachePath", _ => At("cache")));
+
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        if (!hasLostEverything)
+        {
+            builder.Services.AddSingleton(Paths);
+            builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", _ => null), ("get_UsersIds", _ => People)));
+        }
+
+        var registrator = (IPluginServiceRegistrator)plugin.CreateInstance(typeof(Registrator).FullName!)!;
+        registrator.RegisterServices(builder.Services, null!);
+        if (features.Length > 0)
+        {
+            builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features));
+        }
+
         builder.Services.AddResponseCompression();
-        builder.Services.AddControllers().AddApplicationPart(plugin);
-        builder.Logging.ClearProviders();
+        builder.Services.AddControllers().AddApplicationPart(plugin).AddApplicationPart(typeof(WebServer).Assembly);
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, SignIn>("test", null);
+        builder.Services.AddAuthorizationBuilder().AddPolicy("RequiresElevation", policy => policy.RequireRole("Administrator"));
+        builder.Logging.ClearProviders().AddProvider(Log);
         _app = builder.Build();
         _app.UseResponseCompression();
+        _app.UseAuthentication();
+        _app.UseAuthorization();
         _app.MapControllers();
     }
 
+    public static Guid Kim { get; } = new("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d");
+
+    /// <summary>Whose account there is.</summary>
+    public List<Guid> People { get; } = [Kim];
+
+    public IServiceProvider Services => _app.Services;
+
+    public ServerLog Log { get; } = new();
+
+    internal IApplicationPaths Paths { get; }
+
+    /// <summary>A folder or a file of this server, such as "config/everyfin.json".</summary>
+    public string At(string path) => Path.Combine(_folder.FullName, path);
+
     public async ValueTask InitializeAsync()
     {
+        foreach (var folder in new[] { "config", "data", "cache" })
+        {
+            _folder.CreateSubdirectory(folder);
+        }
+
         await _app.StartAsync();
         _client = new(new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.None })
         {
@@ -44,12 +100,17 @@ public sealed class WebServer : IAsyncLifetime
     {
         _client?.Dispose();
         await _app.DisposeAsync();
+        _folder.Delete(recursive: true);
     }
 
+    /// <summary>Ends it as Jellyfin does.</summary>
+    public Task Stop() => _app.StopAsync();
+
     /// <summary>Asks for an address, with headers as "Name: value".</summary>
-    public async Task<HttpResponseMessage> Ask(string address, string[]? headers = null, HttpMethod? method = null)
+    public async Task<HttpResponseMessage> Ask(string address, string[]? headers = null, HttpMethod? method = null, object? content = null)
     {
         using var request = new HttpRequestMessage(method ?? HttpMethod.Get, address);
+        request.Content = content is null ? null : JsonContent.Create(content);
         foreach (var header in headers ?? [])
         {
             var (name, value) = (header[..header.IndexOf(':')], header[(header.IndexOf(':') + 1)..].Trim());
@@ -57,5 +118,106 @@ public sealed class WebServer : IAsyncLifetime
         }
 
         return await _client!.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Begins to watch, until the answer is disposed of.</summary>
+    public Task<HttpResponseMessage> Watch() =>
+        _client!.GetAsync("/jellyfin/film", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+    /// <summary>Asks as somebody who is signed in, and returns the status with what the answer says.</summary>
+    internal async Task<(HttpStatusCode Status, JsonNode? Says)> AskAs(string who, string address, HttpMethod? method = null, object? content = null)
+    {
+        using var answer = await Ask(address, [$"X-Who: {who}"], method, content);
+        var text = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        return (answer.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
+    }
+
+    /// <summary>Takes whoever the header X-Who names at their word: "kim", "administrator" or "key".</summary>
+    private sealed class SignIn(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            string? who = Request.Headers["X-Who"];
+            if (who is null)
+            {
+                return Task.FromResult(AuthenticateResult.NoResult());
+            }
+
+            var claims = new ClaimsIdentity(
+                [new("Jellyfin-UserId", (who == "key" ? Guid.Empty : Kim).ToString("N")), new(ClaimTypes.Role, who == "kim" ? "User" : "Administrator")], "test");
+            return Task.FromResult(AuthenticateResult.Success(new(new(claims), "test")));
+        }
+    }
+}
+
+/// <summary>Stands for what Jellyfin itself answers.</summary>
+[Route("jellyfin")]
+public sealed class JellyfinController : ControllerBase
+{
+    [HttpGet]
+    public IActionResult Get() => Content("Jellyfin");
+
+    /// <summary>A film that somebody watches: it is open until they go.</summary>
+    [HttpGet("film")]
+    public async Task GetFilm()
+    {
+        await Response.Body.FlushAsync(HttpContext.RequestAborted);
+        await Task.Delay(Timeout.Infinite, HttpContext.RequestAborted).ContinueWith(_ => { }, TaskScheduler.Default);
+    }
+}
+
+/// <summary>Stands for a part of Jellyfin, and knows only what a test has told it.</summary>
+public class JellyfinStub : DispatchProxy
+{
+    private Dictionary<string, Func<object?[], object?>> _answers = [];
+
+    public static T Create<T>(params (string Method, Func<object?[], object?> Answer)[] answers)
+        where T : class
+    {
+        var stub = Create<T, JellyfinStub>();
+        ((JellyfinStub)(object)stub)._answers = answers.ToDictionary(one => one.Method, one => one.Answer);
+        return stub;
+    }
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _answers[targetMethod!.Name](args ?? []);
+}
+
+/// <summary>What the plugin has written into the log of the server.</summary>
+public sealed class ServerLog : ILoggerProvider, ILogger
+{
+    private readonly Lock _turn = new();
+    private readonly List<string> _lines = [];
+
+    public string[] Lines
+    {
+        get
+        {
+            lock (_turn)
+            {
+                return [.. _lines];
+            }
+        }
+    }
+
+    public ILogger CreateLogger(string categoryName) => categoryName.StartsWith("Jellyfin.Plugin.Everyfin", StringComparison.Ordinal)
+        ? this
+        : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        lock (_turn)
+        {
+            _lines.Add($"{formatter(state, exception)}: {exception?.Message}");
+        }
+    }
+
+    public void Dispose()
+    {
     }
 }
