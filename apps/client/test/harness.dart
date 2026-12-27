@@ -479,6 +479,19 @@ class FakeTitles implements TitleKeeping {
   Future<void> tellWaiting({required bool isWaiting}) async => waiting.add(isWaiting);
 }
 
+class FakeSurface implements RemoteSurface {
+  final _thumb = StreamController<ThumbNews>.broadcast(sync: true);
+
+  @override
+  Stream<ThumbNews> get thumb => _thumb.stream;
+
+  @override
+  SurfaceUse use = SurfaceUse.arrows;
+
+  void feel(ThumbPhase phase, ThumbSpot spot) =>
+      use == SurfaceUse.arrows ? null : _thumb.add((phase: phase, spot: spot));
+}
+
 class FakeFullScreen implements FullScreen {
   @override
   final isOn = Observable(false);
@@ -933,6 +946,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   final Observable<Rect?> windowButtons = Observable(null);
+
+  @override
+  FakeSurface? remoteSurface;
 
   @override
   FullScreen? fullScreen;

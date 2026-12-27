@@ -140,6 +140,9 @@ class IosPlatform implements ClientPlatform {
   Observable<Rect?> get windowButtons => _surroundings.windowButtons;
 
   @override
+  RemoteSurface? get remoteSurface => null;
+
+  @override
   FullScreen? get fullScreen => null;
 
   /// Only its owner changes how loud it is.

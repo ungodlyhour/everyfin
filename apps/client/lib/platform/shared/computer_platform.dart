@@ -82,6 +82,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   final Observable<Rect?> windowButtons = Observable(null);
 
   @override
+  RemoteSurface? get remoteSurface => null;
+
+  @override
   late final FullScreen fullScreen;
 
   @override

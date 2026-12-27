@@ -147,6 +147,9 @@ class AndroidPlatform implements ClientPlatform {
   late final Observable<Rect?> windowButtons = _hand?.surroundings.windowButtons ?? Observable(null);
 
   @override
+  RemoteSurface? get remoteSurface => null;
+
+  @override
   FullScreen? get fullScreen => null;
 
   @override

@@ -157,6 +157,9 @@ class WebosPlatform implements ClientPlatform {
   final Observable<Rect?> windowButtons = Observable(null);
 
   @override
+  RemoteSurface? get remoteSurface => null;
+
+  @override
   FullScreen? get fullScreen => null;
 
   @override

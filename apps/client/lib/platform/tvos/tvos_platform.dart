@@ -23,6 +23,7 @@ import '../shared/video_hole.dart';
 import 'kept_store.dart';
 import 'tvos_device.dart';
 import 'tvos_keyboard.dart';
+import 'tvos_surface.dart';
 
 /// An Apple TV has the player of an iPhone, and is used like every other TV.
 class TvosPlatform implements ClientPlatform {
@@ -32,6 +33,7 @@ class TvosPlatform implements ClientPlatform {
     required TvosFacts facts,
     required AppleAbilities abilities,
     required ApplePlayer videos,
+    required this.remoteSurface,
     required HttpClient http,
   }) : _device = device,
        _facts = facts,
@@ -55,6 +57,7 @@ class TvosPlatform implements ClientPlatform {
       facts: facts,
       abilities: abilities,
       videos: ApplePlayer(logger),
+      remoteSurface: TvosSurface(logger),
       http: http,
     );
   }
@@ -126,6 +129,9 @@ class TvosPlatform implements ClientPlatform {
 
   @override
   final Observable<Rect?> windowButtons = Observable(null);
+
+  @override
+  final RemoteSurface remoteSurface;
 
   @override
   FullScreen? get fullScreen => null;

@@ -247,6 +247,31 @@ abstract interface class VoiceInput {
   Future<void> stop();
 }
 
+/// What the touch surface of a remote is for.
+enum SurfaceUse {
+  /// A swipe is an arrow, and so is a press near the left or right edge.
+  arrows,
+
+  /// Whoever listens knows what a swipe means.
+  thumb,
+
+  /// And a press is OK, wherever that is.
+  thumbAndOk,
+}
+
+enum ThumbPhase { down, move, up }
+
+/// What a thumb on that surface does, and where. That it is lifted is not always told.
+typedef ThumbNews = ({ThumbPhase phase, ThumbSpot spot});
+
+/// The touch surface of a remote. Nobody has to look after it where a swipe is an arrow.
+abstract interface class RemoteSurface {
+  /// Nothing comes while a swipe is an arrow.
+  Stream<ThumbNews> get thumb;
+
+  set use(SurfaceUse use);
+}
+
 class PictureFailure implements Exception {
   const PictureFailure(this.reason);
 
@@ -534,6 +559,9 @@ abstract interface class ClientPlatform {
   /// Where the system has the buttons of the window in front of the app, in points of the screen. The value is null while
   /// they are nowhere there.
   Observable<Rect?> get windowButtons;
+
+  /// Null where the remote has only keys, or tells nobody what a thumb does there.
+  RemoteSurface? get remoteSurface;
 
   /// Null where the app always fills the screen.
   FullScreen? get fullScreen;
