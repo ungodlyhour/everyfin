@@ -1213,8 +1213,15 @@ class PictureServer implements HttpClient {
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAEElEQVR4nGMwSJgARwzIHAByGgkBW9L7BQAAAABJRU5ErkJggg==',
   );
 
+  static final _white = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAADklEQVR4nGP4jwQYkDkANvEX6SAXxcIAAAAASUVORK5CYII=',
+  );
+
   final requests = <Uri>[];
   bool isDown = false;
+
+  /// Whether every picture is nothing but white, which is the hardest one to read words over.
+  bool isWhite = false;
 
   /// Takes requests and never answers.
   bool isSilent = false;
@@ -1237,7 +1244,7 @@ class PictureServer implements HttpClient {
     }
 
     await hold?.future;
-    return _PictureRequest();
+    return _PictureRequest(isWhite ? _white : _picture);
   }
 
   @override
@@ -1245,19 +1252,27 @@ class PictureServer implements HttpClient {
 }
 
 class _PictureRequest implements HttpClientRequest {
+  _PictureRequest(this._picture);
+
+  final Uint8List _picture;
+
   @override
-  Future<HttpClientResponse> close() async => _PictureResponse();
+  Future<HttpClientResponse> close() async => _PictureResponse(_picture);
 
   @override
   Object? noSuchMethod(Invocation invocation) => null;
 }
 
 class _PictureResponse extends Stream<List<int>> implements HttpClientResponse {
+  _PictureResponse(this._picture);
+
+  final Uint8List _picture;
+
   @override
   int get statusCode => 200;
 
   @override
-  int get contentLength => PictureServer._picture.length;
+  int get contentLength => _picture.length;
 
   @override
   HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
@@ -1268,10 +1283,16 @@ class _PictureResponse extends Stream<List<int>> implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream.value(PictureServer._picture).listen(onData, onError: onError, onDone: onDone);
+  }) => Stream.value(_picture).listen(onData, onError: onError, onDone: onDone);
 
   @override
   Object? noSuchMethod(Invocation invocation) => null;
+}
+
+/// How well something can be read, from 1 to 21. Large letters need 3.
+double contrast(Color one, Color other) {
+  final [dark, light] = [one.computeLuminance(), other.computeLuminance()]..sort();
+  return (light + 0.05) / (dark + 0.05);
 }
 
 class TestContext {

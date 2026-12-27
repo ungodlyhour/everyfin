@@ -139,6 +139,46 @@ class _PictureState extends State<_Picture> {
   }
 }
 
+/// A name over the picture of a narrow page. Its last line stands where that is dark, and the more lines it has, the higher
+/// its first one is. So it brings a shade of its own there, from side to side.
+class ShadedName extends StatelessWidget {
+  const ShadedName({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Room.of(context).isNarrow ? CustomPaint(painter: _Shade(MediaQuery.sizeOf(context).width), child: child) : child;
+}
+
+class _Shade extends CustomPainter {
+  const _Shade(this.pageWidth);
+
+  /// Large letters can be read over a white picture with it.
+  static const _colour = Color(0x99000000 | Palette.ground);
+
+  /// Above and below the name, where it comes and goes.
+  static const _edge = 40.0;
+
+  final double pageWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = Rect.fromLTRB(-pageWidth, -_edge, pageWidth, size.height + _edge);
+    final edge = _edge / area.height;
+    final gradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: const [Palette.clear, _colour, _colour, Palette.clear],
+      stops: [0, edge, 1 - edge, 1],
+    );
+    canvas.drawRect(area, Paint()..shader = gradient.createShader(area));
+  }
+
+  @override
+  bool shouldRepaint(_Shade old) => old.pageWidth != pageWidth;
+}
+
 /// Goes up with the page where that scrolls under a line at its top. The rest of a picture would be a bright stripe there.
 class _WithPage extends StatelessWidget {
   const _WithPage({required this.child});

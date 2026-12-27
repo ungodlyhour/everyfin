@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../format.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'backdrop.dart';
 import 'facts_line.dart';
 import 'room.dart';
 import 'whole_words.dart';
@@ -65,7 +66,9 @@ class ItemHeading extends StatelessWidget {
       children: [
         if ((isEpisode ? item.seriesName : null) ?? item.name ?? '' case final name)
           if (_isWhole)
-            WholeWords(name, style: TextStyles.display, maxLines: Room.of(context).isWide ? 2 : 3)
+            ShadedName(
+              child: WholeWords(name, style: TextStyles.display, maxLines: Room.of(context).isWide ? 2 : 3),
+            )
           else
             LayoutBuilder(builder: (context, room) => _name(context, name, nameWidth ?? room.maxWidth)),
         if (second != null && second.isNotEmpty) ...[

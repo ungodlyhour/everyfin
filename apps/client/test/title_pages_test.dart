@@ -134,8 +134,12 @@ Future<TestContext> _open(
   Map<String, Object?> answers = const {},
   Size size = _phone,
   double textScale = 1,
+  bool isWhite = false,
 }) async {
   final ctx = TestContext(tester, {..._answers, 'GET /Items/${card['Id']}': card, ...answers});
+  if (isWhite) {
+    ctx.servePictures().isWhite = true;
+  }
   await ctx.start(phone: size, edges: _edges, textScale: textScale);
   ctx.services.hands!.useFinger();
   openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), BaseItemDto(card));
@@ -381,6 +385,33 @@ void main() {
       await ctx.finish();
     });
   }
+
+  group('a long name', () {
+    const name = 'Die unglaubliche Reise in einem verrückten Flugzeug';
+    final film = newFilm(
+      3,
+      extra: {
+        'Name': name,
+        'BackdropImageTags': ['b'],
+      },
+    );
+    Finder nameOf(String name) => find.descendant(of: find.byType(DetailsHeading), matching: find.text(name));
+
+    for (final size in const [Size(320, 568), Size(320, 640), _phone]) {
+      testWidgets('can be read over a white picture at $size, every line of it', (tester) async {
+        final ctx = await _open(tester, film, size: size, isWhite: true);
+        await ctx.settlePictures();
+        await ctx.settle();
+
+        final place = tester.getRect(nameOf(name));
+        final picture = await ctx.brightestIn(Rect.fromLTRB(80, 0, size.width - 80, place.top));
+        expect(picture.computeLuminance(), greaterThan(0.2));
+        final beside = await ctx.brightestIn(Rect.fromLTRB(2, place.top, place.left - 2, place.bottom));
+        expect(contrast(Palette.text, beside), greaterThan(3));
+        await ctx.finish();
+      });
+    }
+  });
 
   testWidgets('leaves out when it ends, and takes no fact apart, on a page that is narrow', (tester) async {
     final ctx = await _open(tester, _kinds['a film']!);

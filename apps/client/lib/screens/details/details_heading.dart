@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/backdrop.dart';
 import '../../components/facts_line.dart';
 import '../../components/markable.dart';
 import '../../components/room.dart';
@@ -268,7 +269,9 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   Widget _titleText() {
     final style = _name.length > _longName ? TextStyles.display.copyWith(fontSize: 34) : TextStyles.display;
     return Room.of(context).isNarrow
-        ? WholeWords(_name, style: style, maxLines: _mostNameLines)
+        ? ShadedName(
+            child: WholeWords(_name, style: style, maxLines: _mostNameLines),
+          )
         : Text(_name, style: style, maxLines: 2);
   }
 }

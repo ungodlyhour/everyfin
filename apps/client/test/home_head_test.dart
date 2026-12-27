@@ -13,6 +13,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_head.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,37 @@ void main() {
       expect(tester.getRect(words).right, lessThan(_tablet.width * 0.701));
       await ctx.finish();
     });
+
+    for (final size in const [Size(320, 568), Size(320, 640), _phone]) {
+      testWidgets('every line of a name can be read over a white picture at $size', (tester) async {
+        const name = 'Alice’s Adventures in Wonderland';
+        final ctx = TestContext(tester, {
+          'GET /UserItems/Resume': newPage([
+            newFilm(
+              1,
+              extra: {
+                'Name': name,
+                'BackdropImageTags': ['b'],
+              },
+            ),
+          ]),
+        });
+        ctx.servePictures().isWhite = true;
+        await ctx.start(phone: size);
+        await ctx.settlePictures();
+        await ctx.settle();
+
+        final words = tester.getRect(inHead(find.text(name)));
+        // Where the page is still as bright as it gets.
+        expect(
+          (await ctx.brightestIn(Rect.fromLTWH(0, 0, size.width, words.top))).computeLuminance(),
+          greaterThan(0.2),
+        );
+        final beside = await ctx.brightestIn(Rect.fromLTRB(2, words.top, words.left - 2, words.bottom));
+        expect(contrast(Palette.text, beside), greaterThan(3));
+        await ctx.finish();
+      });
+    }
 
     testWidgets('is what was begun last, with how much is left, and its row begins with the second', (tester) async {
       final ctx = await open(
