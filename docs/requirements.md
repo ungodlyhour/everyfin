@@ -1373,6 +1373,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 ### CST-10: what somebody else has on
 
 - When Everyfin's page already plays there for another person or another phone, choosing the device leaves it alone and opens its remote here.
+- When that page is newer than the app here, or says nothing, it is left alone as well. It has no remote here then, and something of one's own takes its place after the question.
 - What another person has cast can be paused, moved, turned down, given other tracks and stopped. There is no way to another title in their queue, nothing goes in line with it, and it cannot be taken along to this device.
 - Playing something of one's own there asks first (CST-1).
 

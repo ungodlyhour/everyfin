@@ -43,6 +43,9 @@ class PretendedEveryfinPage extends PretendedPage {
 
   /// Hears everything and says nothing.
   bool isDeaf = false;
+
+  /// How it speaks. An app that does not know that takes it for silent.
+  int version = 2;
   bool _isUp = false;
 
   /// Counts what Google's player was given. An order for another one it refuses, and what comes while it loads it keeps.
@@ -262,7 +265,7 @@ class PretendedEveryfinPage extends PretendedPage {
     _told = told;
     say(namespace, {
       'type': 'state',
-      'version': 2,
+      'version': version,
       'run': _wishes['run'],
       'owner': (_wishes['server'] as Json?)?['user'],
       'phase': phase,

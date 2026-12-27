@@ -184,7 +184,7 @@ void main() {
       unawaited(ctx.casts.signOut());
       await ctx.time.pass(second * 5);
 
-      expect((ctx.ours.phase, ctx.device.lines), ('playing', 0));
+      expect((ctx.device.page, ctx.ours.phase, ctx.device.lines), (ctx.ours, 'playing', 0));
       expect(ctx.ours.items, ['b']);
       expect(ctx.stops, isEmpty);
     });
@@ -197,7 +197,7 @@ void main() {
       unawaited(ctx.casts.signOut());
       await ctx.time.pass(second * 5);
 
-      expect(ctx.ours.phase, 'playing');
+      expect((ctx.device.page, ctx.ours.phase), (ctx.ours, 'playing'));
       expect(ctx.stops, isEmpty);
       expect(ctx.ended, ['cast-token-1']);
     });
@@ -211,10 +211,66 @@ void main() {
       unawaited(ctx.casts.signOut());
       await ctx.time.pass(second * 5);
 
-      expect(ctx.ours.phase, 'playing');
+      expect((ctx.device.page, ctx.ours.phase), (ctx.ours, 'playing'));
       expect(ctx.stops, ['a']);
       expect(ctx.ended, ['cast-token-1']);
       expect((ctx.devices['kitchen']!.page, ctx.refusedReports), (null, 0));
+    });
+
+    /// Their page is newer than the app here, which cannot tell what it has on.
+    Future<void> playUnheard(CastContext ctx) async {
+      await ctx.playElsewhere(['b']);
+      ctx.ours.version++;
+    }
+
+    checkPage('plays on when its page says nothing here, and ends only after a question', (ctx) async {
+      await playUnheard(ctx);
+      final done = ctx.choose();
+      await ctx.time.pass(second * 15);
+      expect(await done, isTrue);
+      expect((ctx.device.page, ctx.ours.phase, ctx.questions.length), (ctx.ours, 'playing', 0));
+
+      ctx.answer = false;
+      await ctx.play(['a']);
+      expect((ctx.ours.phase, ctx.questions.length), ('playing', 1));
+
+      ctx.answer = true;
+      await ctx.play(['a'], wait: second * 6);
+      expect((ctx.questions.last as InsteadQuestion).app, 'Everyfin');
+      expect((ctx.device.page, ctx.page.itemId), (ctx.page, 'a'));
+    });
+
+    checkPage('is asked about as often as somebody plays there when its page came later and says nothing', (ctx) async {
+      ctx.device.show('other');
+      await ctx.cast();
+      ctx.device.show('ours');
+      await ctx.time.pass(second);
+      await playUnheard(ctx);
+      ctx.answer = false;
+
+      for (var plays = 1; plays <= 2; plays++) {
+        await ctx.play(['a'], wait: second * 12);
+        expect((ctx.ours.phase, ctx.questions.length), ('playing', plays));
+      }
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+      expect((ctx.device.page, ctx.ours.phase, ctx.device.lines), (ctx.ours, 'playing', 0));
+      expect(ctx.ours.items, ['b']);
+    });
+
+    checkPage('plays on when somebody signs out here whose own film was on that page before', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      await playUnheard(ctx);
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 15);
+
+      expect((ctx.device.page, ctx.ours.phase, ctx.device.lines), (ctx.ours, 'playing', 0));
+      expect(ctx.ended, ['cast-token-1']);
     });
 
     checkPage('ends only after a question when something is to play or to come next', (ctx) async {

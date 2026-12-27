@@ -148,7 +148,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   /// What Google's player calls it.
   String? _name;
 
-  /// Something is on that was not sent from here.
+  /// Something is on that was not sent from here, or may be, on a page that was there before us and has yet to say so.
   bool _isInUse = false;
 
   /// Other phones are connected to the page as well.
@@ -223,7 +223,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   );
 
   @override
-  bool get isTheirs => _isOn && _isFound && _owner != sender.userId;
+  bool get isTheirs => _isOn ? _isFound && _owner != sender.userId : _isInUse;
 
   @override
   String? get title => _isOn ? _items[_index].name ?? _name : null;
@@ -570,7 +570,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _items = sent.items;
     _run = sent.run;
     _since = _steady();
-    _isJoining = true;
+    _isJoining = _isInUse = true;
     try {
       await _awaitWord();
     } finally {
@@ -584,6 +584,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     if (await carrier.join()) {
       // It may have said something before anybody asked for that.
       _hasSpoken = false;
+      _isInUse = true;
       await _awaitWord();
     }
   }
