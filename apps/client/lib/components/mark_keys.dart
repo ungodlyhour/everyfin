@@ -56,12 +56,22 @@ class MarkKeys extends StatelessWidget {
     _ => null,
   };
 
+  void _onFocusChange(bool hasFocus) {
+    if (!hasFocus) {
+      // That a key was let go is told to whoever has the focus by then.
+      mark
+        ..release(-1)
+        ..release(1);
+    }
+    onFocusChange(hasFocus);
+  }
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     focusNode: focusNode,
     onPress: _onPress,
     onRelease: _onRelease,
-    onFocusChange: onFocusChange,
+    onFocusChange: _onFocusChange,
     child: ObserveWhat(
       [mark.target],
       read: () => mark.target.value != null && !mark.isHeld,

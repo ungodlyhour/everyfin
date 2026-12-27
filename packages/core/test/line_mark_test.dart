@@ -116,7 +116,9 @@ void main() {
     test('goes there although nobody says that the key was let go', () {
       inTime(() {
         sut.press(1);
-        rest(900);
+        rest(firstRepeatTimeout.inMilliseconds - 1);
+        expect(sut.jumps, isEmpty, reason: 'it may still be held');
+        rest(1);
         expect(sut.jumps, [from + 30]);
         rest(5000);
         sut.release(1);
@@ -196,11 +198,9 @@ void main() {
             final told = placeAfter(1250) - from;
             expect(seconds(), inInclusiveRange(told - speed * 0.05, told + 0.001));
             rest(heldScrubDelay.inMilliseconds - 1);
-            // The film does not wait for the slowest: it is one skip further by the time the run begins.
-            final before = repeats.first > 900 ? 1 : 0;
-            expect(sut.jumps, hasLength(before));
+            expect(sut.jumps, isEmpty);
             rest(1);
-            expect(sut.jumps, hasLength(before + 1));
+            expect(sut.jumps, hasLength(1));
           });
         });
       }
@@ -534,6 +534,23 @@ void main() {
         expect(sut.jumps, [from + 10]);
       });
     });
+
+    for (final repeats in keyRepeats) {
+      test('goes there once after ${repeats.of} was held', () {
+        inTime(() {
+          HeldKey(
+            sut,
+            timers,
+            repeats: repeats,
+            skip: skip,
+            rest: Duration.zero,
+          ).hold(1, Duration(milliseconds: repeats.first + 1500));
+          expect(sut.jumps, isEmpty);
+          rest(heldScrubDelay.inMilliseconds);
+          expect(sut.jumps, hasLength(1));
+        });
+      });
+    }
 
     test('runs as any other, and rests as long after that', () {
       inTime(() {

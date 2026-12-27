@@ -754,6 +754,10 @@ const handScatter = Duration(milliseconds: 50);
 /// A remote repeats a held key more often than this. When nothing comes for longer, the word that it was let go is lost.
 const keyRepeatTimeout = Duration(milliseconds: 500);
 
+/// The first repeat comes later than those that follow: after 0.4 seconds on a TV, and with the slowest settings of a
+/// computer after almost two. Until then nobody knows whether a key is held.
+const firstRepeatTimeout = Duration(seconds: 2);
+
 /// How far a press goes once a held key has come near the place. Each turn takes the next smaller one. The first is one of
 /// the largest three, and no longer than what the key covered in [scrubStepReach].
 const scrubSteps = [

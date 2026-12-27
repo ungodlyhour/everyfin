@@ -309,10 +309,11 @@ Films, recordings, channels, songs, books that are read out and what another dev
 | LG | not known | not known | the tests take a slow and uneven one |
 | Windows | 250 to 1000 ms | 33 to 400 ms | what its settings allow |
 | Linux | 600 or 660 ms | 40 ms | the defaults of Sway and X.org |
+| Mac | up to 1800 ms | not looked up | what people report of its slowest setting |
 
 - **Letting go goes back by a quarter of a second**, to what was really on the screen then. `LineMark` keeps what it told of the run, so a picture that came late is no error of the hand. Without that everybody lands too far, by more the faster it was.
 - **A key that nobody lets go of** ends the run half a second after its last repeat, where that was. The app looks twice before it believes that, because a busy device hands over late what the remote said in time.
-- **The film waits while the key is down**, for half a second at the most. A first repeat can come later than the rest that follows a press, and the film would jump and then run.
+- **What plays waits while the key is down**, for the first repeat up to two seconds (`firstRepeatTimeout`). That comes later than the rest that follows a press, and for a song there is no such rest: it would jump and then run. Only where the word that a key was let go is lost does anybody wait that long.
 - **A frame costs a line and nothing more.** The mark is a `ValueListenable` that the painter of the line and the `Flow` above it repaint by (`MarkMotion`, `AboveMark`). Nothing is built or laid out for it. The time and the picture are told twenty times a second. While a key is held only one sheet of pictures is on its way, for where the mark is once that has come, because an unpacked one takes 23 MB.
 - **A hand on the line** is `LineHold`. Within 48 units of it (80 for a remote that points) the mark is under the hand. Beyond that a step to the side is worth less by the same factor for each unit, down to half a second at 0.6 of the way to the top. Since only the way to the side counts, the mark is no longer under the hand then, and glides back under it at the line. While it glides, no chapter catches it. A line on which each step is that small already, as that of a song, has none of this.
 - **Back and Escape** end a drag for good. Whoever ends it may be the page and not the line, so `LineMouse` asks before each step whether the mark is still held.

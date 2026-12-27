@@ -358,6 +358,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('a press counts at once when the next key leaves the line before it is let go', (tester) async {
+      final ctx = await listen(tester);
+      await tester.sendKeyDownEvent(right);
+      await tester.pump();
+      expect(jumps(ctx), isEmpty);
+      await sendKey(tester, down);
+      await tester.pump();
+      expect(jumps(ctx), ['seek 20']);
+      await tester.sendKeyUpEvent(right);
+      await ctx.settle(firstRepeatTimeout);
+      expect(jumps(ctx), hasLength(1));
+      await ctx.finish();
+    });
+
     testWidgets('a held key runs, and the song goes there once', (tester) async {
       final ctx = await listen(tester);
       await holdDown(ctx, right, const Duration(seconds: 2));

@@ -93,14 +93,14 @@ abstract class LineMark {
   /// One skip, for a button that says so.
   void move(int direction) => _press(direction, isSkip: true);
 
-  /// The key for one way, 1 or -1, went down. What plays waits until it is let go, or it would go there before a slow remote
-  /// says that the key is held. A line can have a [skip] and a [rest] of its own for its keys.
+  /// The key for one way, 1 or -1, went down. What plays waits until it is let go, or it would go there before a slow
+  /// keyboard says that the key is held. A line can have a [skip] and a [rest] of its own for its keys.
   void press(int direction, {Duration? skip, Duration? rest}) {
-    _press(direction, skip: skip, rest: rest, wait: keyRepeatTimeout);
+    _press(direction, skip: skip, rest: rest, least: firstRepeatTimeout);
     _down = isHeld ? null : direction;
   }
 
-  void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration wait = Duration.zero}) {
+  void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration least = Duration.zero}) {
     if (!canSeek || isHeld) {
       return;
     }
@@ -117,7 +117,7 @@ abstract class LineMark {
     _pressRest = rest ?? this.rest;
     final step = _rung == null ? wanted : scrubSteps[_rung!];
     _put((target.value ?? position) + step * direction, direction: direction);
-    _settle(_restAfterKey, wait: wait);
+    _settle(_restAfterKey, least: least);
   }
 
   /// That key is still down. The run goes by the time since the first of these, and not by how many come.
@@ -303,11 +303,12 @@ abstract class LineMark {
 
   bool _isLive(Duration place, int direction) => isComingIn && direction > 0 && last - place <= liveLag;
 
-  /// Goes to the mark after a [rest], and while the key is down up to [wait] later.
-  void _settle(Duration rest, {Duration wait = Duration.zero}) {
+  /// Goes to the mark after a [rest], and while the key is down after [least] at the earliest.
+  void _settle(Duration rest, {Duration least = Duration.zero}) {
     _restsUntil = _steady() + rest;
     _timer?.cancel();
-    rest + wait > Duration.zero ? _timer = Timer(rest + wait, _go) : _go();
+    final wait = rest > least ? rest : least;
+    wait > Duration.zero ? _timer = Timer(wait, _go) : _go();
   }
 
   /// Goes to the mark without waiting for the hand to rest.
