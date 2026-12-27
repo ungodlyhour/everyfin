@@ -79,10 +79,11 @@ internal sealed class RequestsFeature : Feature
         addresses.Get("1/picture/{size}/{file}", GetPicture);
     }
 
-    /// <summary>What is still asked when the server ends is not worth waiting for.</summary>
+    /// <summary>What is still asked when the server ends is not worth waiting for, and nothing is begun any more.</summary>
     public override Task Run(CancellationToken stop)
     {
         _serverStops = stop;
+        stop.Register(() => _setup.Seerr?.End());
         return Task.CompletedTask;
     }
 
@@ -135,7 +136,7 @@ internal sealed class RequestsFeature : Feature
             return "This is no address. One looks like this: http://192.168.1.10:5055";
         }
 
-        var before = _setup.Settings;
+        var (before, current) = _setup;
         if (key.Length == 0)
         {
             // The one that is there goes to no other address.
@@ -152,15 +153,21 @@ internal sealed class RequestsFeature : Feature
             return "This is no key.";
         }
 
-        var isKnown = (before.Address, before.Key) == (address, key);
-        // It may have been copied from one of its pages.
-        string[] candidates = isKnown ? [address] : [address, new Uri(address).GetLeftPart(UriPartial.Authority)];
+        if (current is not null && (before.Address, before.Key) == (address, key))
+        {
+            // It stays the same one, because it may be adding somebody.
+            await current.Check(_serverStops);
+            Keep(before with { Without = without }, current);
+            return null;
+        }
+
         string? problem = null;
-        foreach (var candidate in candidates.Distinct())
+        // It may have been copied from one of its pages.
+        foreach (var candidate in new[] { address, new Uri(address).GetLeftPart(UriPartial.Authority) }.Distinct())
         {
             var seerr = NewSeerr(candidate, key);
             problem = await seerr.Check(_serverStops);
-            if (problem is null || isKnown)
+            if (problem is null)
             {
                 Keep(new(candidate, key) { Without = without }, seerr);
                 return null;
@@ -172,8 +179,13 @@ internal sealed class RequestsFeature : Feature
 
     private void Keep(RequestsSettings settings, Seerr? seerr)
     {
+        var before = _setup.Seerr;
         _kept.SetSettings(Name, settings);
         _setup = new(settings, seerr);
+        if (before != seerr)
+        {
+            before?.End();
+        }
     }
 
     /// <summary>Without asking Seerr.</summary>

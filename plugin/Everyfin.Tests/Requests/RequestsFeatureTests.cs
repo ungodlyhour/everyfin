@@ -494,6 +494,48 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         Assert.DoesNotContain(nora, _seerr.People);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Nobody_is_added_once_it_is_turned_off_or_the_server_ends(bool isTurnedOff)
+    {
+        var nora = _sut.AddAccount("nora");
+        await Save();
+        _seerr.Forget();
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = what => what == "GET settings/public" ? slow.Task : Task.CompletedTask;
+        var asked = GetState(nora);
+        await Wait(() => _seerr.All.Any(one => one.What == "GET settings/public"));
+
+        await (isTurnedOff ? Save("", "") : _sut.Stop());
+        slow.SetResult();
+        await asked;
+        await GiveTime();
+
+        Assert.DoesNotContain(_seerr.All, one => one.What.StartsWith("POST", StringComparison.Ordinal));
+        Assert.DoesNotContain(nora, _seerr.People);
+    }
+
+    [Fact]
+    public async Task Somebody_new_is_added_once_also_when_something_is_saved_meanwhile()
+    {
+        var nora = _sut.AddAccount("nora");
+        await Save();
+        _seerr.Forget();
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = what => what.StartsWith("POST user/import", StringComparison.Ordinal) ? slow.Task : Task.CompletedTask;
+        var before = Ask(nora, "movie/19");
+        await Wait(() => _seerr.All.Any(one => one.What.StartsWith("POST user/import", StringComparison.Ordinal)));
+
+        Assert.Null(await Save(key: "", without: [_anna]));
+        var after = Ask(nora, "movie/19");
+        await GiveTime(after);
+        slow.SetResult();
+
+        Assert.All(await Task.WhenAll(before, after), answer => Assert.Equal((HttpStatusCode.OK, Film), answer));
+        Assert.Single(_seerr.All, one => one.What.StartsWith("POST user/import", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task While_Seerr_is_away_everybody_hears_that_at_once()
     {

@@ -14,8 +14,8 @@ internal sealed record SeerrAnswer(int Status, JsonNode? Says, SeerrPerson Reade
 
 /// <summary>
 /// The Seerr at one address, with its key. Nobody else in here talks to it. When an administrator sets another address or key, there is a new
-/// one of these, and everything that was known about people goes with the old one. Whatever cannot be asked is a
-/// <see cref="SeerrIsAwayException"/>.
+/// one of these, and everything that was known about people goes with the old one, which has its <see cref="End"/>. Whatever cannot be asked is
+/// a <see cref="SeerrIsAwayException"/>.
 /// </summary>
 internal sealed class Seerr(HttpClient http, string address, string key, Guid server, TimeProvider clock)
 {
@@ -41,15 +41,23 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private volatile Absence? _absence;
     private volatile Proof? _proof;
     private volatile bool _hasAnswered;
+    private volatile bool _hasEnded;
 
     /// <summary>How it stands, in a sentence. Null as long as nobody has asked anything.</summary>
     public string? State => _absence?.Why ?? (_hasAnswered ? "Connected." : null);
 
     private string NoSeerr => $"There is no Seerr at {address}.";
 
-    /// <summary>Whether it can be used for this Jellyfin. Returns a sentence about what is wrong, or null.</summary>
+    /// <summary>Nothing more is asked of it, also for somebody whom it was about to add. What it has been asked already goes on.</summary>
+    public void End() => _hasEnded = true;
+
+    /// <summary>
+    /// Whether it can be used for this Jellyfin, whatever it has said before. Returns a sentence about what is wrong, or null.
+    /// </summary>
     public async Task<string?> Check(CancellationToken stop)
     {
+        _absence = null;
+        _unknown.Clear();
         try
         {
             await GetFacts(stop);
@@ -217,6 +225,11 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private async Task<(int Status, JsonNode? Says)> SendOnce(
         HttpMethod method, string path, object? content, TimeSpan patience, CancellationToken stop, params (string Name, string Value)[] identity)
     {
+        if (_hasEnded)
+        {
+            throw new SeerrIsAwayException("This Seerr is no longer connected.");
+        }
+
         using var isOver = new CancellationTokenSource(patience, clock);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, isOver.Token);
         using var request = new HttpRequestMessage(method, $"{address}/api/v1/{path}");
