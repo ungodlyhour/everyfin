@@ -133,6 +133,21 @@ class ItemSource {
     return [for (final id in ids) ?found[id]];
   }
 
+  /// Whether the server refuses an item to this person. It lists one of a library that they do not see all the same when
+  /// it is asked for by its id, and only refuses it by itself.
+  Future<bool> isHidden(String id) async {
+    try {
+      await _client.userData.getItemUserData(itemId: id);
+      return false;
+    } on RequestRejected catch (error) {
+      if (error.statusCode != 404) {
+        rethrow;
+      }
+
+      return true;
+    }
+  }
+
   Future<({List<BaseItemDto> items, int total})> _getPage(
     ItemQuery query, {
     required int start,

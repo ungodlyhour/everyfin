@@ -8,6 +8,7 @@ import '../accounts/profile.dart';
 import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../library/item_source.dart';
 import '../library/library.dart';
 import '../library/library_change.dart';
 import '../music/media_tree.dart';
@@ -903,8 +904,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
   }
 
-  /// Which of [titles] are in libraries that this person does not see. The server lists them all the same when it is
-  /// asked for their IDs, and only refuses each by itself. An album or a season is in one library as a whole.
+  /// Which of [titles] are in libraries that this person does not see. An album or a season is in one library as a whole.
   Future<Set<String>> _findHidden(List<BaseItemDto> titles) async {
     final together = <String, Set<String>>{};
     for (final title in titles) {
@@ -912,13 +912,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
     final hidden = <String>{};
     for (final ids in together.values) {
-      try {
-        await _newClient()!.userData.getItemUserData(itemId: ids.first);
-      } on RequestRejected catch (error) {
-        if (error.statusCode != 404) {
-          rethrow;
-        }
-
+      if (await ItemSource(_newClient()!).isHidden(ids.first)) {
         hidden.addAll(ids);
       }
     }
