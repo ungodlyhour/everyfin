@@ -31,7 +31,7 @@ val keyFolder = wish("ANDROID_KEYS")?.let(::File)
 
 android {
     namespace = "org.everyfin"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
     // Of the system of a car, which has it itself. Nothing of it is in the app.
     useLibrary("android.car")

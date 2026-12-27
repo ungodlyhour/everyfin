@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "org.everyfin.cast"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 25
