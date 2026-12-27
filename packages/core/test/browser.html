@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>{{testName}}</title>
+  <script>
+    // Browsers let a timer that another one began wait for 4 ms at least, and the tests begin tens of thousands of them only
+    // to let everything else have its turn. Those that wait for nothing come as fast as in Dart itself.
+    const waiting = new Map(), turns = new MessageChannel(), {setTimeout: wait, clearTimeout: stop} = self;
+    let last = 0;
+    turns.port1.onmessage = ({data: id}) => {
+      const then = waiting.get(id);
+      waiting.delete(id);
+      then?.();
+    };
+    self.setTimeout = (then, time, ...rest) => {
+      if (time > 0) return wait(then, time, ...rest);
+      waiting.set(--last, () => then(...rest));
+      turns.port2.postMessage(last);
+      return last;
+    };
+    self.clearTimeout = (id) => waiting.delete(id) || stop(id);
+  </script>
+  {{testScript}}
+  <script src="packages/test/dart.js"></script>
+</head>
+</html>

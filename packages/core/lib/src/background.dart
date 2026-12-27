@@ -9,11 +9,3 @@ extension HeavyWork on Background {
   /// Does [work] elsewhere when it has a lot to go through. [work] may hold only plain data.
   Future<T> runHeavy<T>(int bytes, FutureOr<T> Function() work) async => bytes < _backgroundBytes ? work() : run(work);
 }
-
-/// For where nothing can be done elsewhere.
-class WorkInPlace implements Background {
-  const WorkInPlace();
-
-  @override
-  Future<T> run<T>(FutureOr<T> Function() work) async => work();
-}

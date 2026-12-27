@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:cast/cast.dart';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'cast_context.dart';
 
 /// What the app and the page say to each other. The page is tried with the same file.
-final _words = jsonDecode(File('../../tool/cast_page_words.json').readAsStringSync()) as Json;
+final _words = jsonDecode(readFile('../../tool/cast_page_words.json')) as Json;
 final _appWords = _words['app']! as Json;
 
 /// A test on a device that knows our own page, by an app that does. It is about our own line as well.

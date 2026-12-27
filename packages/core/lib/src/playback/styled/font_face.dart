@@ -34,7 +34,8 @@ class FontFace {
         for (final start in _findStarts(bytes))
           if (_Tables.read(bytes, start) case final _Tables tables) _Describer(tables).describe(),
       ];
-    } on RangeError {
+    } on ArgumentError {
+      // A place that is not there. Devices have a kind of their own for that, and browsers do not.
       return const [];
     }
   }

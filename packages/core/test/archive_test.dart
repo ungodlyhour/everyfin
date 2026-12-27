@@ -79,11 +79,12 @@ void main() {
       bytes.fillRange(5000, 5100, 0xff);
       final sut = await openZip(bytes);
 
-      final result = utf8.decode(await sut.read(sut.entries.single), allowMalformed: true);
+      final result = await sut.read(sut.entries.single);
 
-      expect(result, startsWith('word 0 word 1 '));
+      expect(utf8.decode(result.take(14).toList()), 'word 0 word 1 ');
     });
 
+    // In browsers these books are not packed as tightly as others.
     test('knows how much there is to unpack, also when the archive does not say', () async {
       final text = 'word ' * 20000;
       final packed = newZip({'one.txt': text});
@@ -91,7 +92,7 @@ void main() {
 
       expect((await sut.readPacked(sut.entries.single)).work, text.length);
       expect(PackedEntry(bytes: packed, size: 0, inflater: testInflater).work, greaterThan(packed.length));
-    });
+    }, testOn: 'vm');
 
     test('never unpacks more than it is allowed to', () async {
       final bomb = newZip({'zeros': Uint8List(1 << 20)});

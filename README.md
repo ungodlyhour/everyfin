@@ -162,6 +162,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | --- | --- |
 | Install the pinned toolchain | `tool/setup.sh` |
 | Check everything | `tool/check.sh` |
+| Run the tests of the shared rules in a browser, as WebAssembly or as JavaScript | `tool/test_in_browser.sh dart2wasm core`, which explains itself |
 | Build the app for Samsung TVs | `tool/build_tizen.sh` |
 | Build the packages for Samsung TVs, Linux and Android TV as for a release | `tool/release.sh` |
 | Say what is new in a version, for the page of the release and for the app | A line or two in [docs/news.md](docs/news.md) |

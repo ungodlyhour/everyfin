@@ -158,6 +158,7 @@ void main() {
       ctx.sut.queue.adopt([QueueEntry(id: 'g1', item: episode(ctx, 'e1'))], index: 0);
       ctx.sut.director = director;
       await ctx.sut.openPaused(from: Duration.zero);
+      await pumpEventQueue();
 
       await ctx.wait(Duration.zero);
       expect(ctx.sut.offer.value, isA<SkipOffer>());

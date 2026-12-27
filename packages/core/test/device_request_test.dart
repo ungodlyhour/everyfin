@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 
 const _id = '1a2b3c4d5e6f70811a2b3c4d5e6f7081';
@@ -74,7 +74,7 @@ void main() {
     });
 
     // tool/site_test.mjs has our page read the same ones.
-    final written = jsonDecode(File('../../tool/doorstep_codes.json').readAsStringSync()) as List<Object?>;
+    final written = jsonDecode(readFile('../../tool/doorstep_codes.json')) as List<Object?>;
     for (final {'server': server as String, 'code': code as String} in written.cast<Map<String, Object?>>()) {
       test('reads the code over our page for $server', () {
         final shown = _newRequest(

@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'adapters.dart';
+
 /// What a real Seerr answered, shortened: `titles`, `lists`, `people` and `requests`.
-Map<String, Object?> _read(String group) =>
-    jsonDecode(File('test/seerr/$group.json').readAsStringSync()) as Map<String, Object?>;
+Map<String, Object?> _read(String group) => jsonDecode(readFile('test/seerr/$group.json')) as Map<String, Object?>;
 
 /// By name, from whichever file has it.
 final Map<String, Map<String, Object?>> _recordings = {

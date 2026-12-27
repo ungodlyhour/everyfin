@@ -14,14 +14,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The tests of the client take the longest, once with each Flutter, so each has a computer of its own.
+  # The tests of the client take the longest, once with each Flutter, and so do those in a browser, once for each form of the web
+  # app. So each has a computer of its own.
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        parts: [test-client, test-client-3.50.4, -test-client -test-client-3.50.4]
+        parts:
+          - test-client
+          - test-client-3.50.4
+          - test-dart2wasm
+          - test-dart2js
+          - -test-client -test-client-3.50.4 -test-dart2wasm -test-dart2js
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

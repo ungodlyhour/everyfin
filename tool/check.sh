@@ -94,6 +94,10 @@ done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
+# The same rules once more as the web app has them, in both of its forms. Numbers, errors and what waits are not quite the same there.
+for compiler in dart2wasm dart2js; do
+  run "test-$compiler" bash -c "'$root/tool/test_in_browser.sh' $compiler jellyfin_api && '$root/tool/test_in_browser.sh' $compiler core"
+done
 # TVs draw with Impeller, which makes something else of letters behind the eye.
 # Flutter names its cache of compiled tests by the defines. Runs side by side need one each: a compiler that begins with
 # a cache half written by another can take all memory.

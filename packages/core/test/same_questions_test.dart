@@ -1,16 +1,16 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:core/src/downloads/copy_maker.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 import 'phones.dart';
 
 /// To the letter what a server was asked before a quality could have a codec and a size. A line that is meant to change is
-/// written anew from what this test says it got.
+/// written anew from what this test says it got. WRITE_KNOWN=yes does that.
 const _known = 'test/same_questions.txt';
 
 MediaSourceInfo _file(
@@ -123,9 +123,9 @@ void main() {
     }
 
     final got = asked.join('\n');
-    if (Platform.environment['WRITE_KNOWN'] != null) {
-      File(_known).writeAsStringSync('$got\n');
+    if (isWritingKnown) {
+      writeFile(_known, '$got\n');
     }
-    expect(const LineSplitter().convert(got), File(_known).readAsLinesSync());
+    expect(const LineSplitter().convert(got), const LineSplitter().convert(readFile(_known)));
   });
 }

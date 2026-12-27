@@ -1,4 +1,5 @@
 @Tags(['live'])
+@TestOn('vm')
 library;
 
 import 'package:core/core.dart';

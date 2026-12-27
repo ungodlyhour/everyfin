@@ -84,7 +84,7 @@ void main() {
     ctx.files.onRead = () => expect(connection.sendPort, isNotNull);
 
     expect((await show(ctx))?.file.events, hasLength(2000));
-  });
+  }, testOn: 'vm');
 
   for (final (name, video, color) in [
     ('has those of HD', {'ColorSpace': 'bt709'}, 0xFF1900),

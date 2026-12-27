@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fakes.dart';
 
 const _info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
@@ -15,10 +15,14 @@ final _home = Uri.parse('http://server');
 Account newAccount({String userId = 'u1', String token = 't1'}) =>
     Account(serverId: 's1', serverName: 'Home', userId: userId, userName: 'Zed', token: token);
 
+class _NoSpace implements Exception {
+  const _NoSpace();
+}
+
 /// Nothing fits on this TV any more.
 class _FullStore extends MemoryStore {
   @override
-  Future<void> write(String key, String? value) async => throw const FileSystemException('No space left');
+  Future<void> write(String key, String? value) async => throw const _NoSpace();
 }
 
 Matcher failsWith(ConnectFailure failure) =>
@@ -38,7 +42,7 @@ class _Nearby implements ServerDiscovery {
 
 void main() {
   group('addressCandidates', () {
-    final cases = jsonDecode(File('../../conformance/address_candidates.json').readAsStringSync()) as List<Object?>;
+    final cases = jsonDecode(readFile('../../conformance/address_candidates.json')) as List<Object?>;
     for (final entry in cases.cast<Map<String, Object?>>()) {
       test('expands "${entry['input']}"', () {
         expect(addressCandidates(entry['input']! as String).map((uri) => '$uri'), entry['expected']);
@@ -992,7 +996,7 @@ void main() {
 
     test('lets people in and changes between them when nothing can be stored', () async {
       final sut = AccountStore(_FullStore());
-      final isFull = throwsA(isA<FileSystemException>());
+      final isFull = throwsA(isA<_NoSpace>());
 
       await expectLater(sut.signIn(newAccount(), address: _home), isFull);
       expect(sut.active.value?.userId, 'u1');

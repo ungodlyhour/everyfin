@@ -717,17 +717,17 @@ void main() {
   });
 
   group('someone from a cast', () {
-    test('is one of ours when they are in the library', () async {
-      final (:server, :sut, connection: _, logger: _) = newContext({
+    test('is one of ours when they are in the library, however long the service takes', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /Items': {
           'Items': [newOurs('p', 6384, type: 'Person')],
         },
+        'GET /api/v1/person/6384': Completer<Object?>(),
       });
 
       final person = await sut.getPerson(newOutside(6384, kind: OutsideKind.person));
 
       expect(person.id, 'p');
-      expect(server.asked, isEmpty);
     });
 
     test('is one of ours also while the service is away', () async {
