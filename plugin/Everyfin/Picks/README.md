@@ -27,8 +27,8 @@ A title is
 {"id": "97a0…", "start": "97a0…", "versions": ["97a0…", "b41c…"], "why": {"genre": "Crime", "rating": 8.1}}
 ```
 
-- `start` is what begins: the film itself, or the first episode of a series.
-- `versions` are its files (`mediaSourceId`) that all of them may see and that are short enough. An app plays no other.
+- `start` is what begins: the film itself, or the first episode of a series. If that file is too long and another version of it is not, `start` is that version, so an app shows its length and not that of `id`.
+- `versions` are its files (`mediaSourceId`) that all of them may see and that are short enough. `start` is one of them. An app plays no other.
 - `why.genre` is one that all of them watch, and `null` when there is none. `why.rating` is that of the community, and may be `null`.
 - Everything else an app asks of Jellyfin, by the IDs.
 

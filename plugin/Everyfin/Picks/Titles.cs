@@ -14,7 +14,7 @@ internal sealed record Reader(IReadOnlySet<Guid> Titles, Taste Taste);
 /// <summary>Who chooses what together, how long it may be, and which series one of them has begun by now.</summary>
 internal sealed record Group(IReadOnlyList<User> People, Kind Kind, TimeSpan? Longest, IReadOnlySet<string> Begun);
 
-/// <summary>A title that suits all of them: what begins, and which of its files all of them may see.</summary>
+/// <summary>A title that suits all of them: which of its files all of them may see, and the one of them that begins.</summary>
 internal sealed record Offer(Guid Id, Guid Start, IReadOnlyList<Guid> Versions);
 
 /// <summary>What people can choose from, asked of Jellyfin.</summary>
@@ -52,7 +52,7 @@ internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMe
     public IEnumerable<Candidate> Look(Guid[] titles, Group group) =>
         Load(titles)
             .Where(title => title.HasImage(ImageType.Primary) && !group.Begun.Contains(title.GetPresentationUniqueKey()))
-            .Where(title => group.Kind == Kind.Series || Fits(title, group))
+            .Where(title => group.Kind == Kind.Series || Fits(title, group) || HasVersions(title))
             .Select(title => new Candidate(title.Id, title.GetPresentationUniqueKey(), title.Genres, title.CommunityRating));
 
     /// <summary>Asks Jellyfin once more whether a title suits everybody, and what of it begins. Null when it does not.</summary>
@@ -72,7 +72,7 @@ internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMe
         // Whoever has seen one version has seen the film, and Jellyfin 10.11 notes that with this one alone.
         var versions = GetVersions(begins);
         Guid[] suited = [.. versions.Where(version => IsForAll(version, group) && Fits(version, group)).Select(version => version.Id)];
-        return suited.Length > 0 && versions.All(version => IsNew(version, group)) ? new(found.Id, begins.Id, suited) : null;
+        return suited.Length > 0 && versions.All(version => IsNew(version, group)) ? new(found.Id, suited.Contains(begins.Id) ? begins.Id : suited[0], suited) : null;
     }
 
     /// <summary>Notes for somebody that they have seen a title, unless they may not see it any more or had seen it before.</summary>
@@ -86,6 +86,9 @@ internal sealed class Titles(ILibraryManager library, IUserDataManager data, IMe
 
     // What makes a title too long is not known of a series before its first episode is.
     private static bool Fits(BaseItem title, Group group) => group.Longest is not { } longest || title.RunTimeTicks <= longest.Ticks;
+
+    // One of them may be short enough, which only a closer look can tell. Jellyfin 12 does not list them, so the film has to stay for that.
+    private static bool HasVersions(BaseItem title) => title is Video { LocalAlternateVersions.Length: > 0 } or Video { LinkedAlternateVersions.Length: > 0 };
 
     private static bool IsForAll(BaseItem title, Group group) => group.People.All(title.IsVisibleStandalone);
 

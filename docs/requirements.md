@@ -2701,7 +2701,7 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-9: picking for several people
 
 - People who sit in front of one device can have the server find a film or a series for them. Each of them comes in with their own sign-in, and nobody can bring in somebody else.
-- What it proposes suits all of them: each may see it, by their libraries, age and tags, it is there with a poster, it is not longer than they want, and nobody has begun it. Whoever has seen one version of a film has seen it, and whoever has seen any episode has begun the series. That is so at the moment in which a title is shown and again when they press play, whatever has changed until then.
+- What it proposes suits all of them: each may see it, by their libraries, age and tags, it is there with a poster, it is not longer than they want, and nobody has begun it. If only another version of a film is short enough, that one begins. Whoever has seen one version of a film has seen it, and whoever has seen any episode has begun the series. That is so at the moment in which a title is shown and again when they press play, whatever has changed until then.
 - If one of them has a limit of time, nothing is longer than what they have left of the day, and what they watch together takes from it.
 - For a series it says which episode begins: the first one that is there, specials aside. A series of which somebody may not see that one is not proposed.
 - It says why, with a genre that all of them watch, and the rating. It never says who has seen something, who may not see it or whose limit counts, also when nothing is left.

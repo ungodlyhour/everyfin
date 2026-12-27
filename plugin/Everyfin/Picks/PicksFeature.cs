@@ -161,7 +161,7 @@ internal sealed class PicksFeature(
         }
 
         Guid[] others = [.. group.People.Select(one => one.Id).Where(one => one != person.Id)];
-        together.Add(device, person.Id, [offer.Start, .. offer.Versions], others);
+        together.Add(device, person.Id, offer.Versions, others);
         return Say(new { state = Ready, start = Write(offer.Start), versions = offer.Versions.Select(Write) });
     }
 

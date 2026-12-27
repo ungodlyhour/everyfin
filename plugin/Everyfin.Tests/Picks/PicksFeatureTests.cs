@@ -325,6 +325,27 @@ public sealed class PicksFeatureTests : IAsyncLifetime
         Assert.Equal([Write(film), Write(good)], played["versions"]!.AsArray().Select(version => (string?)version));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task A_film_that_takes_too_long_begins_in_the_version_that_does_not(bool listsVersions, bool isBeside)
+    {
+        _jellyfin.ListsVersions = listsVersions;
+        var film = _jellyfin.AddFilm("with everything in it", minutes: 150);
+        _jellyfin.AddVersion(film, "with even more", minutes: 180, isBeside);
+        var shorter = _jellyfin.AddVersion(film, "as in the cinema", minutes: 100, isBeside);
+        _jellyfin.AddVersion(_jellyfin.AddFilm("too long in any version", minutes: 150), "too long", minutes: 121, isBeside);
+        var round = await Open(_anna);
+
+        var title = Assert.Single((await Ask(_anna, $"/{round}/titles?kind=film&minutes=120"))["titles"]!.AsArray())!;
+
+        Assert.Equal((Write(film), Write(shorter)), ((string?)title["id"], (string?)title["start"]));
+        Assert.Equal(Write(shorter), (string?)Assert.Single(title["versions"]!.AsArray()));
+        Assert.Equal(Write(film), (string?)(await Ask(_anna, $"/{round}/titles?kind=film"))["titles"]!.AsArray().Single(one => (string?)one!["id"] == Write(film))!["start"]);
+    }
+
     [Fact]
     public async Task A_film_whose_first_version_is_not_for_all_is_the_one_that_is()
     {

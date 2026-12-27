@@ -1,10 +1,12 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +23,7 @@ internal sealed class Household : IPlace, IDisposable
     private readonly ILibraryManager _library;
     private readonly IUserDataManager _data;
     private readonly IMediaSourceManager _sources;
+    private readonly IServerConfigurationManager _settings;
     private readonly Dictionary<Guid, Guid[]> _versions = [];
 
     public Household()
@@ -36,11 +39,20 @@ internal sealed class Household : IPlace, IDisposable
         _data = JellyfinStub.Create<IUserDataManager>(("GetUserData", given => GetData(((User)given[0]!).Id, (BaseItem)given[1]!)));
         _sources = JellyfinStub.Create<IMediaSourceManager>(("GetStaticMediaSources", given =>
             GetVersions((BaseItem)given[0]!).Select(id => new MediaSourceInfo { Id = $"{id:N}" }).ToArray()));
+        _settings = JellyfinStub.Create<IServerConfigurationManager>(("get_Configuration", _ => Settings));
     }
 
     public Inside Jellyfin { get; } = new();
 
     public List<BaseItem> Titles { get; } = [];
+
+    public ServerConfiguration Settings { get; } = new();
+
+    /// <summary>Jellyfin 12 lists a film once, and 10.11 each of its versions.</summary>
+    public bool ListsVersions { get; set; } = true;
+
+    /// <summary>What happens whenever something is asked of the library.</summary>
+    public Action? Asking { get; set; }
 
     /// <summary>What was asked of the library.</summary>
     public List<InternalItemsQuery> Asked { get; } = [];
@@ -60,15 +72,15 @@ internal sealed class Household : IPlace, IDisposable
     private HashSet<(Guid Person, Guid Title)> Hidden { get; } = [];
 
     public void AddTo(IServiceCollection services) =>
-        services.AddSingleton(_library).AddSingleton(_data).AddSingleton(_sources).AddSingleton<ISessionManager>(Jellyfin.SessionManager);
+        services.AddSingleton(_library).AddSingleton(_data).AddSingleton(_sources).AddSingleton(_settings).AddSingleton<ISessionManager>(Jellyfin.SessionManager);
 
     public void Dispose() => Jellyfin.Dispose();
 
     public BaseItem AddFilm(string name, float? rating = null, int? minutes = 100, params string[] genres) =>
         Add(new Film(this), name, rating, minutes, genres);
 
-    /// <summary>Another file of a film.</summary>
-    public BaseItem AddVersion(BaseItem film, string name, int? minutes = 100)
+    /// <summary>Another file of a film, beside it or put together with it by hand.</summary>
+    public BaseItem AddVersion(BaseItem film, string name, int? minutes = 100, bool isBeside = true)
     {
         var version = Add(film is Part part ? NewPart(part.SeriesPresentationUniqueKey, part.ParentIndexNumber, part.IndexNumber) : new Film(this) as BaseItem, name, null, minutes, []);
         version.PresentationUniqueKey = film.PresentationUniqueKey;
@@ -76,6 +88,15 @@ internal sealed class Household : IPlace, IDisposable
         foreach (var one in all)
         {
             _versions[one] = all;
+        }
+
+        if (isBeside)
+        {
+            ((Video)film).LocalAlternateVersions = [.. ((Video)film).LocalAlternateVersions, $"{name}.mkv"];
+        }
+        else
+        {
+            ((Video)film).LinkedAlternateVersions = [.. ((Video)film).LinkedAlternateVersions, new() { ItemId = version.Id }];
         }
 
         return version;
@@ -136,6 +157,7 @@ internal sealed class Household : IPlace, IDisposable
 
     private BaseItem? Retrieve(Guid id)
     {
+        Asking?.Invoke();
         Read.Add(id);
         return Titles.Find(title => title.Id == id);
     }
@@ -144,12 +166,14 @@ internal sealed class Household : IPlace, IDisposable
 
     private IEnumerable<BaseItem> Find(InternalItemsQuery query)
     {
+        Asking?.Invoke();
         Asked.Add(query);
         Assert.False(query.IsVirtualItem);
         Assert.False(query.IsPlayed is not null && query.IncludeItemTypes.Contains(BaseItemKind.Series), "Jellyfin 10.11 needs seconds for this");
         var found = Titles.Where(title =>
             (query.ItemIds.Length == 0 || query.ItemIds.Contains(title.Id))
             && (query.IncludeItemTypes.Length == 0 || query.IncludeItemTypes.Contains(GetKind(title)))
+            && (ListsVersions || title is not Movie || title.PresentationUniqueKey == $"{title.Id:N}")
             && (query.User is null || !IsHidden(query.User.Id, title))
             && (query.IsPlayed is not { } isPlayed || GetData(query.User!.Id, title).Played == isPlayed)
             && (query.SeriesPresentationUniqueKey is not { } key || (title as Episode)?.SeriesPresentationUniqueKey == key)
