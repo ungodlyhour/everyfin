@@ -145,6 +145,7 @@ class ShelfRow extends StatelessWidget {
     restartOn: restartOn,
     idOf: (index) => items == null ? null : _itemAt(index)?.id ?? _allId,
     heirOf: heirOf,
+    cards: items,
     onSelect: _onSelect,
     onHold: _onItem(onHold, onAll: onHoldAll),
     onPlay: _onPlay,
@@ -190,6 +191,7 @@ class CardShelf extends StatefulWidget {
     this.onHighlight,
     this.idOf,
     this.heirOf,
+    this.cards,
     this.note,
     this.focusNode,
     this.isAutofocused = false,
@@ -224,6 +226,9 @@ class CardShelf extends StatefulWidget {
 
   /// See [CardRow.heirOf].
   final Object? Function(Object id)? heirOf;
+
+  /// See [CardRow.cards].
+  final List<Object?>? cards;
   final FocusNode? focusNode;
   final bool isAutofocused;
   final int initialIndex;
@@ -251,6 +256,7 @@ class _CardShelfState extends State<CardShelf> {
         restartOn: widget.restartOn,
         idOf: widget.idOf,
         heirOf: widget.heirOf,
+        cards: widget.cards,
         onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
         onSelect: widget.onSelect,
         onHold: widget.onHold,

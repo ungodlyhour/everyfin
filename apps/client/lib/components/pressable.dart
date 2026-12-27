@@ -48,7 +48,8 @@ class Pressable extends StatelessWidget {
 
   /// A double click opens a page once, see [FrontScreen.notePress].
   void _press(BuildContext context, TapUpDetails tap) {
-    if (!FrontScreen.notePress(context, at: tap.globalPosition, isTyping: isTyping)) {
+    final at = tap.globalPosition;
+    if (!FrontScreen.notePress(context, at: at, isTyping: isTyping) && !FrontScreen.pressBefore(context, at: at)) {
       _point(context, isClick: true);
       onPress!();
     }

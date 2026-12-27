@@ -284,7 +284,7 @@ class _RemoteAreaState extends State<RemoteArea> {
     }
 
     if (key != null) {
-      return widget.onPress(RemotePress(key, isRepeat: event is KeyRepeatEvent));
+      return _press(RemotePress(key, isRepeat: event is KeyRepeatEvent));
     }
 
     if (event.logicalKey == LogicalKeyboardKey.backspace && widget.onErase != null) {
@@ -336,9 +336,12 @@ class _RemoteAreaState extends State<RemoteArea> {
     }
     if (event is KeyUpEvent && (_hold?.isActive ?? false)) {
       _hold!.cancel();
-      return widget.onPress(const RemotePress(RemoteKey.select, isRepeat: false));
+      return _press(const RemotePress(RemoteKey.select, isRepeat: false));
     }
 
     return true;
   }
+
+  bool _press(RemotePress press) =>
+      (press.key == RemoteKey.select && !press.isRepeat && FrontScreen.pressBefore(context)) || widget.onPress(press);
 }

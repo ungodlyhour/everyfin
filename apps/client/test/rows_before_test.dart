@@ -27,6 +27,8 @@ List<String?> cardsOf(WidgetTester tester, String row) => [
     card.item.name,
 ];
 
+Finder cardOf(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
+
 /// The films that are asked about, which are all still there.
 Object? _seen(ApiRequest request) => newPage([
   for (final id in request.uri.queryParametersAll['ids'] ?? const <String>[]) {'Id': id, 'Type': 'Movie'},
@@ -86,6 +88,103 @@ void main() {
     await ctx.press([left]);
     expect(highlighted(tester), 'Film 31');
     await ctx.finish();
+  });
+
+  group('A press right after they have changed', () {
+    void expectOpen(String name) {
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      expect(find.text(name), findsWidgets);
+    }
+
+    Future<void> change(TestContext ctx, List<int> begun) async {
+      answer(ctx, _resume, newPage([...begun.map(newFilm)]));
+      await ctx.tester.pump();
+      await ctx.tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('opens the title that had the highlight, though it has left', (tester) async {
+      final ctx = await open(tester);
+      await change(ctx, const [22, 23]);
+      expect(highlighted(tester), 'Film 22');
+
+      await ctx.press([select]);
+
+      expectOpen('Film 21');
+      await ctx.finish();
+    });
+
+    testWidgets('opens what was beside that one, for whoever goes there first', (tester) async {
+      final ctx = await open(tester);
+      await change(ctx, const [23, 24]);
+
+      await tester.sendKeyEvent(right);
+      await ctx.press([select]);
+
+      expectOpen('Film 22');
+      await ctx.finish();
+    });
+
+    testWidgets('opens what the key went down on', (tester) async {
+      final ctx = await open(tester);
+      await tester.sendKeyDownEvent(select);
+      await change(ctx, const [22, 23]);
+      await tester.sendKeyUpEvent(select);
+      await ctx.settle();
+
+      expectOpen('Film 21');
+      await ctx.finish();
+    });
+
+    testWidgets('opens the title that had the highlight, though its row has left', (tester) async {
+      final ctx = await open(tester);
+      await change(ctx, const []);
+      expect(titles(tester), ['New in Films']);
+
+      await ctx.press([select]);
+
+      expectOpen('Film 21');
+      await ctx.finish();
+    });
+
+    testWidgets('opens the card that was under the mouse or the finger', (tester) async {
+      final ctx = await open(tester, window: const Size(1280, 800));
+      final place = tester.getCenter(cardOf('Film 22'));
+      await change(ctx, const [30, 21, 22, 23]);
+      expect(tester.getCenter(cardOf('Film 22')), isNot(place));
+
+      await tester.tapAt(place);
+      await ctx.settle();
+
+      expectOpen('Film 22');
+      await ctx.finish();
+    });
+
+    testWidgets('does nothing where another row has come under the finger', (tester) async {
+      final ctx = await open(tester, begun: const [21], phone: const Size(390, 844));
+      final place = tester.getCenter(cardOf('Film 1'));
+      await change(ctx, const [21, 22, 23]);
+      expect(tester.getRect(cardOf('Film 22')).contains(place), isTrue);
+
+      await tester.tapAt(place);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, isEmpty);
+
+      await tester.tapAt(place);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, isNotEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('and a little later is for what is there now', (tester) async {
+      final ctx = await open(tester);
+      await change(ctx, const [22, 23]);
+      await ctx.settle();
+
+      await ctx.press([select]);
+
+      expectOpen('Film 22');
+      await ctx.finish();
+    });
   });
 
   testWidgets('are not read before somebody has given their PIN', (tester) async {

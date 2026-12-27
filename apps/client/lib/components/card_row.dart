@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
@@ -34,6 +35,7 @@ class CardRow extends StatefulWidget {
     this.margins,
     this.idOf,
     this.heirOf,
+    this.cards,
   });
 
   final int count;
@@ -43,6 +45,10 @@ class CardRow extends StatefulWidget {
 
   /// Which card has the highlight after one that has left the row. Without one it stays in the same place.
   final Object? Function(Object id)? heirOf;
+
+  /// What [idOf] and [onSelect] are about, where others come with another list. Then a press right after that is for the
+  /// card that was there before.
+  final List<Object?>? cards;
 
   /// Width of one card with the gap after it.
   final double extent;
@@ -130,12 +136,40 @@ class _CardRowState extends State<CardRow> {
       _noteCard();
     }
     _follow();
+    if (old.cards != null && old.cards != widget.cards && old.restartOn == widget.restartOn) {
+      _noteChange(old, before: before);
+    }
     if (_index != before) {
       _isLoading(old) ? _startList() : WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
     }
     if (_hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
     }
+  }
+
+  /// Whoever goes on from the card that had the highlight goes by those that were beside it.
+  void _noteChange(CardRow old, {required int before}) {
+    final index = _index;
+    final offset = _shownOffset;
+    FrontScreen.noteChange(context, (at) {
+      final was = at == null ? before + _index - index : _cardAt(at, offset);
+      final now = at == null ? _index : _cardAt(at, _shownOffset);
+      if (was < 0 || was >= old.count || old.idOf!(was) == widget.idOf!(now)) {
+        return false;
+      }
+
+      old.onSelect(was);
+      return true;
+    });
+  }
+
+  double get _shownOffset => _scroll.hasClients ? _scroll.offset : 0;
+
+  int _cardAt(Offset place, double offset) {
+    final box = context.findRenderObject()! as RenderBox;
+    final x = box.globalToLocal(place).dx;
+    final start = Directionality.of(context) == TextDirection.ltr ? x : box.size.width - x;
+    return (start + offset - _margins.start) ~/ widget.extent;
   }
 
   /// Things leave the row, such as a film once watched, and others come before the highlighted one.

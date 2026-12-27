@@ -19,6 +19,7 @@ import '../components/spinner.dart';
 import '../components/while_in_front.dart';
 import '../format.dart';
 import '../i18n.dart';
+import '../input/front_screen.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import 'item_menu.dart';
@@ -86,6 +87,11 @@ class _ShelvesViewState extends State<ShelvesView> {
   /// What takes the place of something with the remote has it from the start, and is not told.
   late final _hasFocus = ValueNotifier(widget.focusNode?.hasFocus ?? false);
 
+  /// What is on the screen: the rows, what is told of above them, and what had the highlight last in one of the rows.
+  List<Shelf> _rows = const [];
+  BaseItemDto? _lead;
+  ({Shelf shelf, FocusNode node, BaseItemDto item})? _highlighted;
+
   @override
   void dispose() {
     _hasFocus.dispose();
@@ -118,17 +124,39 @@ class _ShelvesViewState extends State<ShelvesView> {
   /// What waits is there to be decided. A song in a playlist starts the playlist there. Everywhere else it is where a
   /// mix starts.
   void _openIn(Shelf shelf, BaseItemDto item) {
-    if (shelf.kind == ShelfKind.waitingRequests) {
-      return unawaited(decideOn(context, item, SessionScope.of(context).discover.waitingFor(item)!));
+    final waiting = shelf.kind == ShelfKind.waitingRequests ? SessionScope.of(context).discover.waitingFor(item) : null;
+    if (waiting != null) {
+      return unawaited(decideOn(context, item, waiting));
     }
 
     final playlist = shelf.subject?.type == BaseItemKind.playlist ? shelf.subject : null;
-    if (playlist == null || !item.isSong) {
+    final index = shelf.items.value?.indexOf(item) ?? -1;
+    if (playlist == null || !item.isSong || index < 0) {
       return _open(item);
     }
 
-    final index = shelf.items.value?.indexOf(item) ?? 0;
     unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(playlist.id!, index: index)));
+  }
+
+  /// Rows that come and go move others, and what is above them may turn to something else. In that moment select still
+  /// opens what has gone, and a mouse or a finger rather nothing than something else.
+  void _noteChange(List<Shelf> rows) {
+    final (before, lead) = (_rows, _lead);
+    _rows = rows;
+    _lead = widget.lead?.item;
+    final hasOtherLead = lead != null && lead.id != _lead?.id;
+    if (!hasOtherLead && before.indexed.every((row) => rows.elementAtOrNull(row.$1) == row.$2)) {
+      return;
+    }
+
+    final highlighted = (_highlighted?.node.hasFocus ?? false) ? _highlighted : null;
+    final gone = rows.contains(highlighted?.shelf) ? null : highlighted;
+    FrontScreen.noteChange(context, (at) {
+      if (at == null && gone != null) {
+        _openIn(gone.shelf, gone.item);
+      }
+      return at != null || gone != null || highlighted == null && hasOtherLead;
+    });
   }
 
   bool _isLeading(Shelf shelf) => shelf == widget.lead?.shelf;
@@ -144,33 +172,36 @@ class _ShelvesViewState extends State<ShelvesView> {
       canFocus: false,
       onPress: _onPress,
       onFocusChange: (hasFocus) => _hasFocus.value = hasFocus,
-      child: Observe(
-        widget.shelves.visible,
-        builder: (context, visible) => Stack(
-          children: [
-            Positioned.fill(
-              child: PullToLoad(
-                onLoad: _renew,
-                child: SectionColumn(
-                  firstNode: widget.focusNode,
-                  isAutofocused: widget.isAutofocused,
-                  isLazy: widget.isLazy,
-                  peek: widget.peek,
-                  sections: [...widget.above, for (final shelf in _shown(visible ?? const [])) _section(shelf)],
-                ),
-              ),
-            ),
-            if (widget.above.isEmpty && (visible == null || visible.isEmpty))
-              Positioned.fill(
-                child: visible == null
-                    ? const Center(child: Spinner())
-                    : ValueListenableBuilder(valueListenable: _hasFocus, builder: _message),
-              ),
-          ],
-        ),
-      ),
+      child: Observe(widget.shelves.visible, builder: _build),
     ),
   );
+
+  Widget _build(BuildContext context, List<Shelf>? visible) {
+    final rows = [..._shown(visible ?? const [])];
+    _noteChange(rows);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: PullToLoad(
+            onLoad: _renew,
+            child: SectionColumn(
+              firstNode: widget.focusNode,
+              isAutofocused: widget.isAutofocused,
+              isLazy: widget.isLazy,
+              peek: widget.peek,
+              sections: [...widget.above, for (final shelf in rows) _section(shelf)],
+            ),
+          ),
+        ),
+        if (widget.above.isEmpty && (visible == null || visible.isEmpty))
+          Positioned.fill(
+            child: visible == null
+                ? const Center(child: Spinner())
+                : ValueListenableBuilder(valueListenable: _hasFocus, builder: _message),
+          ),
+      ],
+    );
+  }
 
   Widget _message(BuildContext context, bool hasFocus, Widget? _) {
     final failure = widget.shelves.failure;
@@ -212,7 +243,10 @@ class _ShelvesViewState extends State<ShelvesView> {
             focusNode: node,
             isAutofocused: isAutofocused,
             artwork: shapeOf(shelf) == CardShape.wide ? widget.wideArtwork : null,
-            onHighlight: widget.onHighlight,
+            onHighlight: (item) {
+              _highlighted = (shelf: shelf, node: node, item: item);
+              widget.onHighlight?.call(item);
+            },
             onSelect: (item) => _openIn(shelf, item),
             onShowAll: () => widget.onOpen?.call(null),
           ),

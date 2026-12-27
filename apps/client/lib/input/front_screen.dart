@@ -20,9 +20,20 @@ class FrontScreen extends StatefulWidget {
   static bool notePress(BuildContext context, {Offset? at, required bool isTyping}) =>
       context.findAncestorStateOfType<_FrontScreenState>()?._notePress(at, isTyping: isTyping) ?? false;
 
+  /// Notes that something inside [context] has just changed. For a moment, [onPress] gets each press there first: with its
+  /// place in the window, or none for select. It returns whether the press was for what was there before.
+  static void noteChange(BuildContext context, bool Function(Offset? at) onPress) =>
+      context.findAncestorStateOfType<_FrontScreenState>()?._noteChange(context, onPress);
+
+  /// Gives a press to what was there a moment ago, see [noteChange]. Returns whether that was something else.
+  static bool pressBefore(BuildContext context, {Offset? at}) =>
+      context.findAncestorStateOfType<_FrontScreenState>()?._pressBefore(context, at) ?? false;
+
   @override
   State<FrontScreen> createState() => _FrontScreenState();
 }
+
+typedef _Change = ({BuildContext context, bool Function(Offset? at) onPress, Timer end});
 
 class _FrontScreenState extends State<FrontScreen> {
   /// The press that let someone in counts as well. They get pages of their own, which know nothing of it.
@@ -30,6 +41,9 @@ class _FrontScreenState extends State<FrontScreen> {
   late final Hands? _hands = Hands.of(context);
   ModalRoute<void>? _pressedOn;
   bool _wasTyping = false;
+
+  /// The oldest first.
+  final _changes = <_Change>[];
 
   static Timer _startPress() => Timer(doublePressDelay, () {});
 
@@ -42,6 +56,9 @@ class _FrontScreenState extends State<FrontScreen> {
   @override
   void dispose() {
     _lastPress.cancel();
+    for (final change in _changes) {
+      change.end.cancel();
+    }
     FocusManager.instance.removeListener(_takeBack);
     super.dispose();
   }
@@ -63,6 +80,18 @@ class _FrontScreenState extends State<FrontScreen> {
     // Only the second half of a double press is left over. Whoever goes on pressing means it.
     _pressedOn = front;
     return wasJustPressed;
+  }
+
+  void _noteChange(BuildContext context, bool Function(Offset? at) onPress) =>
+      _changes.add((context: context, onPress: onPress, end: Timer(reactionTime, () => _changes.removeAt(0))));
+
+  bool _pressBefore(BuildContext pressed, Offset? place) =>
+      [..._changes].any((change) => _isInside(pressed, change.context) && change.onPress(place));
+
+  static bool _isInside(BuildContext one, BuildContext other) {
+    var isInside = false;
+    one.visitAncestorElements((element) => !(isInside = element == other));
+    return isInside;
   }
 
   /// Keys have no place, and are together with other keys.
