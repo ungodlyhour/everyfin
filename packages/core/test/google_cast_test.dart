@@ -48,6 +48,24 @@ void main() {
       expect(ctx.ours.phase, 'playing');
     });
 
+    checkGoogle('leaves that asleep when they stop wanting it while a device is looked at', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.stop();
+      ctx.restart();
+      ctx.sut.start();
+      ctx.device.leavePage();
+      ctx.lineTime = second;
+      unawaited(ctx.choose());
+      await ctx.time.pass(second ~/ 2);
+      final calls = ctx.google.calls;
+
+      ctx.isOn.value = false;
+      await ctx.time.pass(minute);
+
+      expect((ctx.google.calls, ctx.google.quits), (calls, 1));
+    });
+
     checkGoogle('leaves that asleep for a speaker', (ctx) async {
       expect(await ctx.cast(speaker), isTrue);
 
@@ -102,7 +120,9 @@ void main() {
       expect(ctx.news, ['connecting', 'ready', 'starting', 'ready']);
     });
 
-    checkGoogle('with a word to our page, which is there by then, that has the first title as well, and once', (ctx) async {
+    checkGoogle('with a word to our page, which is there by then, that has the first title as well, and once', (
+      ctx,
+    ) async {
       ctx.device.isActiveInput = false;
       ctx.google.canSay = false;
       expect(await ctx.cast(), isTrue);

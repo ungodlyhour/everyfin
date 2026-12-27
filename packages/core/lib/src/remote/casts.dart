@@ -505,6 +505,11 @@ class Casts {
         return kept._place;
       }
 
+      if (!isOn.value) {
+        // They have switched it off since, and asking would wake Google's code again.
+        return _theirs;
+      }
+
       if (await carrier.knows(_ownPage)) {
         return (id: _ownPage, isOwn: true);
       }

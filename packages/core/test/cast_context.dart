@@ -319,6 +319,7 @@ class CastContext {
   /// Where films are, as the page has told the server.
   final places = <String, Duration>{};
   int refusedReports = 0;
+  Duration lineTime = Duration.zero;
   Duration reportTime = Duration.zero;
 
   /// How often the server was told that a title stops, by whomever.
@@ -514,6 +515,7 @@ class CastContext {
           : CastStage(
               open: () async {
                 lines++;
+                await _wait(lineTime);
                 return devices[device.id]!.connect();
               },
               check: (_) => finding,
