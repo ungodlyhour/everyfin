@@ -20,6 +20,18 @@ extension PolicyFacts on UserPolicy {
 
   /// Which libraries this person sees, to be compared. Null for someone who sees all of them.
   String? get libraryLimit => enableAllFolders ?? true ? null : jsonEncode([...enabledFolders]..sort());
+
+  /// All that decides what this person can see, to be compared.
+  String get limit => jsonEncode([
+    isAdministrator,
+    maxParentalRating,
+    maxParentalSubRating,
+    for (final list in [blockedTags, allowedTags, blockedMediaFolders, blockedChannels]) [...list]..sort(),
+    [for (final item in blockUnratedItems) item.value]..sort(),
+    libraryLimit,
+    if (!(enableAllChannels ?? true)) [...enabledChannels]..sort(),
+    enableLiveTvAccess,
+  ]);
 }
 
 /// What the server keeps about the person signed in: what they may do, and the

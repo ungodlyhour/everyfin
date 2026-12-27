@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -143,24 +142,9 @@ class TitleNames {
     }
   }
 
-  String? _describeLimit() => switch (_profile.policy) {
-    final UserPolicy policy => jsonEncode([
-      policy.isAdministrator,
-      policy.maxParentalRating,
-      policy.maxParentalSubRating,
-      for (final list in [policy.blockedTags, policy.allowedTags, policy.blockedMediaFolders, policy.blockedChannels])
-        [...list]..sort(),
-      [for (final item in policy.blockUnratedItems) item.value]..sort(),
-      policy.libraryLimit,
-      if (!(policy.enableAllChannels ?? true)) [...policy.enabledChannels]..sort(),
-      policy.enableLiveTvAccess,
-    ]),
-    null => null,
-  };
-
   void _onPerson() {
     _knownAt = _now();
-    final limit = _describeLimit();
+    final limit = _profile.policy?.limit;
     if (limit != _limit) {
       _limit = limit;
       revision.value++;
