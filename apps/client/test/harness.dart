@@ -15,6 +15,7 @@ import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/input/back.dart';
 import 'package:client/input/hands.dart';
+import 'package:client/platform/browser_page.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/running.dart';
 import 'package:client/scope.dart';
@@ -690,6 +691,43 @@ class FakePictureChooser implements PictureChooser {
 }
 
 /// Another app, which opens what a test says.
+/// The page of a browser, which says what it has been told.
+class FakeBrowserPage implements BrowserPage {
+  FakeBrowserPage({this.address = '', this.server, this.away});
+
+  /// What the app is opened with.
+  final String address;
+
+  @override
+  final ServerInfo? server;
+
+  @override
+  final Duration? away;
+
+  final otherTab = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get changesInStore => otherTab.stream;
+  late Future<void> Function() goBack;
+  late void Function(String address) open;
+  List<OpenPage> pages = const [];
+
+  /// One for each page, the one in front last.
+  List<String> get addresses => [for (final page in pages) page.address];
+
+  @override
+  void begin({required Future<void> Function() goBack, required void Function(String address) open}) {
+    this.goBack = goBack;
+    this.open = open;
+    if (address.isNotEmpty) {
+      open(address);
+    }
+  }
+
+  @override
+  void show(List<OpenPage> pages) => this.pages = pages;
+}
+
 class FakeLinks implements AppLinks {
   /// What the app was opened with.
   String? first;
@@ -1012,6 +1050,10 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeLinks links = FakeLinks();
+
+  /// Set before the start.
+  @override
+  FakeBrowserPage? page;
 
   /// Set before the start, or else the TV lets nobody put anything there.
   @override

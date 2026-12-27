@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -5,11 +7,18 @@ import 'package:flutter/widgets.dart';
 import '../scope.dart';
 
 /// Leaves what is in front, as the Back key of a remote does: this is the message a TV sends for it.
-void goBack() => ServicesBinding.instance.channelBuffers.push(
-  SystemChannels.navigation.name,
-  SystemChannels.navigation.codec.encodeMethodCall(const MethodCall('popRoute')),
-  (_) {},
-);
+void goBack() => unawaited(goBackAndWait());
+
+/// The same, and completes once whatever was in front has gone or has used it for something else.
+Future<void> goBackAndWait() {
+  final done = Completer<void>();
+  ServicesBinding.instance.channelBuffers.push(
+    SystemChannels.navigation.name,
+    SystemChannels.navigation.codec.encodeMethodCall(const MethodCall('popRoute')),
+    (_) => done.complete(),
+  );
+  return done.future;
+}
 
 /// Leaves everything that is in front of the first page, and goes to its start. A page that keeps Back for itself, because
 /// something on it was begun, is asked as with [goBack].

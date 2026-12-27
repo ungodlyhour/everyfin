@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../i18n.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
@@ -170,6 +171,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = HostLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   @override
   Car? get car => _car;

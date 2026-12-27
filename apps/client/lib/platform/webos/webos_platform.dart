@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
@@ -208,6 +209,9 @@ class WebosPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = WebosLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   @override
   StartPage? get startPage => null;

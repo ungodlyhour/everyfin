@@ -231,7 +231,15 @@ class _TabsState extends State<_Tabs> {
 
   int get _homeIndex => _indexOf(_homeId);
 
-  int get _firstIndex => widget.isAway ? _indexOf(_hereId) : _homeIndex;
+  /// What the browser around the app has in its address. Null where there is none.
+  late final Observable<String?>? _place = ServicesScope.of(context).pages?.place;
+
+  int get _firstIndex => widget.isAway ? _indexOf(_hereId) : _findPlace();
+
+  int _findPlace() => switch (_indexOf(_place?.value ?? _homeId)) {
+    < 0 => _homeIndex,
+    final index => index,
+  };
 
   int _indexOf(String id) => _tabs.indexWhere((tab) => tab.id == id);
 
@@ -392,6 +400,7 @@ class _TabsState extends State<_Tabs> {
       }),
       ?_platform.titles?.isAskedFor.listen((_) => _showHere()),
       _session.preferences.thirdPlace.listen((_) => setState(_dropPages)),
+      ?_place?.listen((_) => _findPlace() == _index ? null : _open(_findPlace())),
       _session.seerr.state.listen((_) {
         setState(_renewTabs);
         _countWaiting();
@@ -475,6 +484,7 @@ class _TabsState extends State<_Tabs> {
         _index = index;
         _dropPages();
       });
+      _place?.value = index == _homeIndex ? null : _tabs[index].id;
       if (_leadsOut != hasLedOut) {
         // [PopScope] says so too, but only once the page is drawn. Someone may press Back before that.
         NavigationNotification(canHandlePop: !_leadsOut).dispatch(context);

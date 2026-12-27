@@ -91,9 +91,10 @@ Future<void> managePeople(BuildContext context) {
 
 /// In a hand this is about the server that everyone here is on, if there is only one. The way to another one is there.
 void addPerson(BuildContext context) {
-  final servers = {for (final account in ServicesScope.of(context).accounts.all.value) account.serverId: account};
+  final Services(:accounts, :platform) = ServicesScope.of(context);
+  final servers = {for (final account in accounts.all.value) account.serverId: account};
   unawaited(
-    StepPage.suits(context) && servers.length == 1
+    (StepPage.suits(context) || platform.page?.server != null) && servers.length == 1
         ? signInOnServerOf(context, servers.values.single)
         : Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false)),
   );

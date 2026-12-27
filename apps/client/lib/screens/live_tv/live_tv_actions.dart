@@ -24,10 +24,11 @@ import 'recording_options.dart';
 import 'series_rule_screen.dart';
 
 void openChannel(BuildContext context, String channelId) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(ChannelScreen(channelId: channelId))));
+    unawaited(Navigator.of(context).push(screenRoute<void>(ChannelScreen(channelId: channelId), itemId: channelId)));
 
-void openProgramme(BuildContext context, String programmeId) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(ProgrammeScreen(programmeId: programmeId))));
+void openProgramme(BuildContext context, String programmeId) => unawaited(
+  Navigator.of(context).push(screenRoute<void>(ProgrammeScreen(programmeId: programmeId), itemId: programmeId)),
+);
 
 void openSeriesRule(BuildContext context, String ruleId) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(SeriesRuleScreen(ruleId: ruleId))));

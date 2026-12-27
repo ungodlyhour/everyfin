@@ -277,6 +277,9 @@ class _SignInByHandState extends State<SignInByHand> {
 
   bool _isMissing(UserDto person) => _services.accounts.find('${_door.server.id}/${person.id}') == null;
 
+  /// A page that a server hands out asks no other one.
+  bool get _canChangeServer => _services.platform.page?.server == null;
+
   /// Which server this is about, and the way to another one.
   Widget _buildServer() => Wrap(
     alignment: WrapAlignment.spaceBetween,
@@ -291,15 +294,16 @@ class _SignInByHandState extends State<SignInByHand> {
           Flexible(child: Text(_door.server.baseUrl.authority, style: TextStyles.small)),
         ],
       ),
-      // Its word ends in line with what is below it.
-      Transform.translate(
-        offset: Offset(Directionality.of(context) == TextDirection.ltr ? _inset : -_inset, 0),
-        child: ButtonRow(
-          isQuiet: true,
-          inset: _inset,
-          actions: [RowAction(label: t('another_server'), onSelect: _goToOtherServer)],
+      if (_canChangeServer)
+        // Its word ends in line with what is below it.
+        Transform.translate(
+          offset: Offset(Directionality.of(context) == TextDirection.ltr ? _inset : -_inset, 0),
+          child: ButtonRow(
+            isQuiet: true,
+            inset: _inset,
+            actions: [RowAction(label: t('another_server'), onSelect: _goToOtherServer)],
+          ),
         ),
-      ),
     ],
   );
 

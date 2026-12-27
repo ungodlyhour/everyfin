@@ -6,6 +6,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/apple_capabilities.dart';
 import '../shared/apple_clock.dart';
@@ -188,6 +189,9 @@ class TvosPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = HostLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   /// tvOS has its titles above the first row of apps only from a second program within the app.
   @override

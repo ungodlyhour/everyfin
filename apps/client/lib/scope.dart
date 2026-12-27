@@ -13,6 +13,8 @@ import 'i18n.dart';
 import 'icons.dart';
 import 'input/hands.dart';
 import 'media_words.dart';
+import 'page_keeper.dart';
+import 'platform/browser_page.dart';
 import 'platform/platform.dart';
 import 'platform/screen_keeper.dart';
 
@@ -56,6 +58,7 @@ class Services {
     );
     accounts = AccountStore(
       platform.store,
+      away: platform.page?.away,
       use: platform.use,
       network: platform.network,
       isAskingWho: () => preferences.isAskingWho.value,
@@ -70,6 +73,8 @@ class Services {
       unawaited(_forgetFiles());
     });
     platform.links.begin(_onLink);
+    pages?.begin();
+    platform.page?.changesInStore.listen((key) => key == AccountStore.accountsKey ? accounts.reread() : null);
     journal
       ..now = now
       ..hidden = _findSecrets;
@@ -91,6 +96,17 @@ class Services {
 
   /// The same for a title, until it opens.
   final titleWish = Observable<TitleWish?>(null);
+
+  /// Null where the app is no page of a browser.
+  late final PageKeeper? pages = switch (platform.page) {
+    final BrowserPage page => PageKeeper(
+      page,
+      wayOut: platform.wayOut!,
+      findServer: () => findSession()?.account.serverId,
+      onTitle: _wish,
+    ),
+    null => null,
+  };
 
   /// For the service that gets what is missing, whose clock may be another one than the server's.
   final ApiTransport requestsTransport;
@@ -159,11 +175,13 @@ class Services {
     if (DeviceRequest.tryParse(address) case final DeviceRequest request) {
       guestRequest.value = request;
     } else if (TitleAddress.tryParse(address) case final TitleAddress title) {
-      titleWish.value = (address: title, at: clock.steadyNow());
+      _wish(title);
     } else {
       logger.debug('Another app wants something that nothing here opens');
     }
   }
+
+  void _wish(TitleAddress title) => titleWish.value = (address: title, at: clock.steadyNow());
 
   /// The last press counts from now on, because it has just brought the app back or goes on still.
   void renewPress() => _lastPress = clock.steady;

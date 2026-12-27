@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app_icon.dart';
+import 'browser_page.dart';
 
 /// Pictures from servers. Those that are kept stay on this device as long as there is room.
 abstract interface class PictureStore {
@@ -583,6 +584,9 @@ abstract interface class ClientPlatform {
   VoiceInput? get voiceInput;
 
   AppLinks get links;
+
+  /// Null where the app is no page of a browser.
+  BrowserPage? get page;
 
   /// Null where the system has none, or lets no app put anything there.
   StartPage? get startPage;

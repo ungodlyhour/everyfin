@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/apple_capabilities.dart';
 import '../shared/apple_clock.dart';
@@ -196,6 +197,9 @@ class IosPlatform implements ClientPlatform {
   /// Only those of our own. Apple lets others, such as those of a page, open an app only with a paid membership.
   @override
   final AppLinks links = HostLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   @override
   StartPage? get startPage => null;

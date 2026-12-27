@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import 'computer.dart';
 import 'computer_sleep.dart';
@@ -145,6 +146,9 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = HostLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   @override
   StartPage? get startPage => null;

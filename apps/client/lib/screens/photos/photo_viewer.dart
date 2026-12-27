@@ -49,7 +49,8 @@ Future<void> openPhotos(
 
 /// Fills the screen, and a finger pulls it down again. The way back is only there with everything else that lies over a
 /// picture, so the viewer has it.
-Route<void> photoRoute(PhotoViewer viewer) => screenRoute(viewer, hasCorner: false, hasArrow: false, way: PageWay.over);
+Route<void> photoRoute(PhotoViewer viewer) =>
+    screenRoute(viewer, hasCorner: false, hasArrow: false, way: PageWay.over, itemId: viewer.first?.id);
 
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({super.key, required this.load, this.first, this.isRunning = false, this.onMove});

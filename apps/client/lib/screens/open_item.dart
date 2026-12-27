@@ -56,7 +56,7 @@ void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}
 /// The page about an item, for someone who only wants to look at it. Never plays anything.
 Route<void> pageOf(BuildContext context, BaseItemDto item) => switch (_screenFor(context, item)) {
   final PhotoViewer viewer => photoRoute(viewer),
-  final screen => screenRoute(screen),
+  final screen => screenRoute(screen, itemId: item.isOutside ? null : item.id),
 };
 
 /// Opens any list as a page of its own, such as everything with one tag.

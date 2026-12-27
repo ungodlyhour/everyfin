@@ -23,7 +23,7 @@ enum PageWay {
 /// A page of the app. Under a finger it moves, and can be pulled back to where it came from. Everywhere else pages fade into
 /// each other: sliding whole screens is too much for older TVs.
 class PageChange<T> extends PageRoute<T> with PulledRoute<T> {
-  PageChange({required this.way, required this.page});
+  PageChange({required this.way, required this.page, super.settings});
 
   /// How far a page gives way to the one that comes over it.
   static const _givesWay = 0.25;

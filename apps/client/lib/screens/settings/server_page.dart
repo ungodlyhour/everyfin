@@ -109,6 +109,30 @@ class _ServerPageState extends State<ServerPage> {
     _ => t('address_away'),
   };
 
+  List<SettingRow> _listAddresses(List<Uri> addresses) => [
+    if (addresses.length == 1)
+      SettingRow(
+        label: t('server_address'),
+        detail: () => '${addresses.single}',
+        icon: AppIcons.server,
+        onSelect: (_) => _changeAddress(addresses.single),
+      )
+    else
+      for (final address in addresses)
+        SettingRow(
+          label: '$address',
+          detail: () => _describeUse(address),
+          icon: AppIcons.server,
+          onSelect: (_) => _removeAddress(address),
+        ),
+    SettingRow(
+      label: t('address_add'),
+      detail: () => t('address_add_detail'),
+      icon: AppIcons.add,
+      onSelect: (_) => _addAddress(),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) =>
       ObserveAll([_addresses.all, _session.plugin.answer, _session.profile.user], builder: _buildPage);
@@ -120,27 +144,7 @@ class _ServerPageState extends State<ServerPage> {
       detail: [_version, _place].where((part) => part.isNotEmpty).join(' · '),
       rows: [
         SettingRow(label: t('speed'), detail: () => _speed, icon: AppIcons.speed, onSelect: (_) => _measure()),
-        if (addresses.length == 1)
-          SettingRow(
-            label: t('server_address'),
-            detail: () => '${addresses.single}',
-            icon: AppIcons.server,
-            onSelect: (_) => _changeAddress(addresses.single),
-          )
-        else
-          for (final address in addresses)
-            SettingRow(
-              label: '$address',
-              detail: () => _describeUse(address),
-              icon: AppIcons.server,
-              onSelect: (_) => _removeAddress(address),
-            ),
-        SettingRow(
-          label: t('address_add'),
-          detail: () => t('address_add_detail'),
-          icon: AppIcons.add,
-          onSelect: (_) => _addAddress(),
-        ),
+        if (ServicesScope.of(context).platform.page?.server == null) ..._listAddresses(addresses),
         ?keeperRow(context),
         ...pluginRows(_session),
       ],

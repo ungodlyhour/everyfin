@@ -8,6 +8,7 @@ import 'package:video_player_videohole/video_player_platform_interface.dart' sho
 
 import '../../constants.dart';
 import '../../dev/held.dart';
+import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
@@ -235,6 +236,9 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = TizenLinks();
+
+  @override
+  BrowserPage? get page => null;
 
   @override
   StartPage? get startPage => null;

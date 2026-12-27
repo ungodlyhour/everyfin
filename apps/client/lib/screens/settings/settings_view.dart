@@ -65,6 +65,8 @@ class _SettingsViewState extends State<SettingsView> {
   List<_Subject> _listSubjects() {
     final services = ServicesScope.of(context);
     final session = SessionScope.of(context);
+    // A page that a server hands out can ask nobody else, so neither another address nor a service for requests.
+    final isServerChosen = services.platform.page?.server == null;
     return [
       (
         page: _pageRow('profile', AppIcons.person, const ProfilePage()),
@@ -106,7 +108,7 @@ class _SettingsViewState extends State<SettingsView> {
           page: _pageRow('screensaver', AppIcons.screensaver, const ScreensaverPage()),
           rows: (context, _) => ScreensaverPage.rowsIn(context),
         ),
-      (page: _requestsRow(session), rows: null),
+      if (isServerChosen) (page: _requestsRow(session), rows: null),
       (
         page: SettingRow(
           label: t('server'),
@@ -118,8 +120,7 @@ class _SettingsViewState extends State<SettingsView> {
         rows: (_, _) => [
           for (final (key, icon) in [
             ('speed', AppIcons.speed),
-            ('server_address', AppIcons.server),
-            ('address_add', AppIcons.add),
+            if (isServerChosen) ...[('server_address', AppIcons.server), ('address_add', AppIcons.add)],
           ])
             SettingRow(label: t(key), icon: icon, onSelect: _opens(const ServerPage())),
           ?keeperRow(context),

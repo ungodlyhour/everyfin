@@ -34,6 +34,7 @@ import 'screens/music/music_strip.dart';
 import 'screens/people_screen.dart';
 import 'screens/screen_corner.dart';
 import 'screens/remote/remote_host.dart';
+import 'screens/sign_in_screen.dart';
 import 'theme.dart';
 
 final rootBoundary = GlobalKey();
@@ -100,6 +101,9 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   void _change() {
     _services.toasts.startOver();
+    if (_session != null) {
+      _services.pages?.startOver();
+    }
     setState(_enter);
   }
 
@@ -183,9 +187,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                                 child: _withMenus(
                                   session == null
                                       ? _navigate(
-                                          _services.accounts.all.value.isEmpty
-                                              ? const ConnectScreen()
-                                              : const PeopleScreen(),
+                                          _services.accounts.all.value.isEmpty ? _connect() : const PeopleScreen(),
                                         )
                                       : SessionScope(
                                           session: session,
@@ -215,6 +217,12 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     );
   }
 
+  /// Nobody is asked for a server where there can only be one.
+  Widget _connect() => switch (_services.platform.page?.server) {
+    final ServerInfo server => SignInScreen(server: server),
+    null => const ConnectScreen(),
+  };
+
   Widget _whenParked(Widget child) => switch (_services.platform.car) {
     final Car car => ParkedGate(car: car.state, child: child),
     null => child,
@@ -238,6 +246,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
               if (devBridgeUrl.isNotEmpty) PageObserver(),
               if (_services.hands case final Hands hands) HandsOnPages(hands),
               if (_services.platform.wayOut != null) _WayBackOfPages(_setWayBack),
+              ?_services.pages?.observe(),
             ],
             // What the first page has at its lower edge, it puts there itself.
             onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasCast: true, hasStrip: false),
@@ -267,6 +276,8 @@ class _WayBackOfPages extends NavigatorObserver {
 ///
 /// Where it comes from is [way]. Without one, what fills the screen stays where it is. It has the way back at its corner,
 /// unless it says itself when that [hasArrow]. All of it follows the language, unless it has a [direction] of its own.
+///
+/// A page about something on the server has its [itemId], which leads to it again. See [PageKeeper].
 Route<T> screenRoute<T>(
   Widget screen, {
   bool hasCorner = true,
@@ -276,6 +287,7 @@ Route<T> screenRoute<T>(
   bool hasArrow = true,
   PageWay? way,
   TextDirection? direction,
+  String? itemId,
 }) {
   final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, hasCast: hasCast ?? hasPerson, child: screen) : screen;
   final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, isDown: way == PageWay.below, child: page) : page;
@@ -283,6 +295,7 @@ Route<T> screenRoute<T>(
       ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow)
       : withArrow;
   return PageChange(
+    settings: RouteSettings(name: itemId),
     way: way ?? (hasCorner ? PageWay.side : PageWay.none),
     page: direction == null ? whole : Directionality(textDirection: direction, child: whole),
   );
