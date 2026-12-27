@@ -87,6 +87,14 @@ void main() {
       expect((await ask(sut, '/Items/c1/PlaybackInfo', method: 'POST')).statusCode, 200);
     });
 
+    test('asks once more for what was lost on the way', () async {
+      expect((await ask(WebTransport(), '/dropped')).statusCode, 200);
+    });
+
+    test('does not do again what the server may have done', () async {
+      await expectLater(ask(WebTransport(), '/dropped', method: 'POST'), throwsA(isA<ServerUnreachable>()));
+    });
+
     test('says that nobody is there, and not what somebody searched for', () async {
       await expectLater(
         ask(WebTransport(), '/gone?searchTerm=secret'),

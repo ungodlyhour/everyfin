@@ -21,6 +21,9 @@ Future<void> hybridMain(StreamChannel<Object?> channel) async {
   await orders.cancel();
 }
 
+/// Those who have lost an answer half way. The next one comes.
+final _lost = <StreamChannel<Object?>>{};
+
 Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<WebSocket> lines) async {
   final response = request.response;
   if (WebSocketTransformer.isUpgradeRequest(request)) {
@@ -49,6 +52,9 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
       await Future<void>.delayed(const Duration(milliseconds: 300));
     case '/gone':
       return (await response.detachSocket(writeHeaders: false)).destroy();
+    case '/dropped' when _lost.add(channel):
+      response.contentLength = 1;
+      return (await response.detachSocket()).destroy();
     case '/moved':
       response
         ..statusCode = HttpStatus.found

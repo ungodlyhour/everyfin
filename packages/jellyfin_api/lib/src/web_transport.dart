@@ -9,6 +9,10 @@ import 'client.dart';
 
 const _responseTimeout = Duration(seconds: 30);
 
+/// A browser drops everything on its way when the computer comes to another network, if only one for containers or a VPN.
+/// After this long it has settled.
+const _settling = Duration(milliseconds: 300);
+
 /// What a browser still sends for a page that is gone may have 64 kB, headers included.
 const _partingBytes = 32 * 1024;
 
@@ -32,7 +36,7 @@ class WebTransport implements ApiTransport {
     final ending = web.AbortController();
     final end = isOpening ? null : Timer(_patience, () => ending.abort());
     try {
-      return await _send(request, ending.signal);
+      return await _sendAgain(request, ending.signal);
     } on ApiException {
       rethrow;
     } on Object catch (error) {
@@ -42,6 +46,20 @@ class WebTransport implements ApiTransport {
     } finally {
       end?.cancel();
     }
+  }
+
+  /// Once more when it was a question, which can be asked twice.
+  Future<ApiResponse> _sendAgain(ApiRequest request, web.AbortSignal signal) async {
+    try {
+      return await _send(request, signal);
+    } on Object {
+      if (request.method != 'GET' || signal.aborted) {
+        rethrow;
+      }
+    }
+
+    await Future<void>.delayed(_settling);
+    return _send(request, signal);
   }
 
   Future<ApiResponse> _send(ApiRequest request, web.AbortSignal signal) async {
