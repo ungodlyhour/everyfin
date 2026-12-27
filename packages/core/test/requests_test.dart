@@ -238,6 +238,61 @@ void main() {
     }
   });
 
+  group('a list that comes in the language of the service', () {
+    const popular = 'GET /api/v1/discover/movies';
+    const facts = 'GET /api/v1/settings/public';
+    const own = 'GET /api/v1/user/2/settings/main';
+    Map<String, Object?> speaking(String locale) => {...recordedBody('settings-public'), 'locale': locale};
+    Map<String, Object?> newTranslated(int number) => {...newTitle(number), 'title': 'Home $number'};
+
+    for (final (chosen, service, person) in [('by its owner', 'de', null), ('by this person', 'en', 'de')]) {
+      test('has the names of its titles in ours, when another was chosen $chosen', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          facts: speaking(service),
+          own: {'locale': person},
+          popular: newPage([newCard(1), newCard(2, status: 3), newCard(3)]),
+          'GET /api/v1/movie/1': newTranslated(1),
+          'GET /api/v1/movie/2': newTranslated(2),
+          'GET /api/v1/movie/3': 500,
+        });
+
+        final films = await sut.newList(SeerrList.popularFilms).take(20);
+
+        expect(films.map((film) => film.name), ['Home 1', 'Home 2', 'Title 3']);
+        expect(server.to('/api/v1/movie/1').single.uri.queryParameters['language'], 'en');
+      });
+    }
+
+    for (final (name, list, service, person) in [
+      ('is ours', SeerrList.popularFilms, 'en', null),
+      ('is ours for this person', SeerrList.popularFilms, 'de', 'en'),
+      ('does not matter', SeerrList.trending, 'de', null),
+    ]) {
+      test('asks for no title when that $name', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          facts: speaking(service),
+          own: {'locale': person},
+          popular: newPage([newCard(1)]),
+          'GET /api/v1/discover/trending': newPage([newCard(1)]),
+        });
+
+        expect(await sut.newList(list).take(20), hasLength(1));
+        expect(server.asked.where((call) => call.startsWith('GET /movie')), isEmpty);
+      });
+    }
+
+    test('stays as it is when its titles cannot be had', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        facts: speaking('de'),
+        popular: newPage([for (var number = 1; number <= 20; number++) newCard(number)]),
+        for (var number = 1; number <= 20; number++) 'GET /api/v1/movie/$number': 500,
+      });
+
+      expect(await sut.newList(SeerrList.popularFilms).take(20), hasLength(20));
+      expect(server.asked.where((call) => call.startsWith('GET /movie')), hasLength(titlesAtOnce));
+    });
+  });
+
   test('a row of titles has no people in it', () async {
     final (server: _, :sut, connection: _, logger: _) = newContext({
       'GET /api/v1/discover/trending': newPage([

@@ -78,6 +78,7 @@ class SeerrFacts {
     this.hasSpecials = false,
     this.hidesThere = false,
     this.hidesRequested = false,
+    this.language,
   });
 
   final Uri baseUrl;
@@ -92,6 +93,9 @@ class SeerrFacts {
   /// What the rows should leave out.
   final bool hidesThere;
   final bool hidesRequested;
+
+  /// For whoever has not chosen another one there.
+  final LanguageTag? language;
 }
 
 /// Its rights, by their bits. Whoever has [admin] has all of them.
@@ -180,8 +184,8 @@ class SeerrList {
   final String _path;
   final Map<String, String> _parameters;
 
-  /// For these two lists, the language is the one a title was made in.
-  bool get _takesLanguage => _path != _films && _path != _series;
+  /// For these two lists, the language is the one a title was made in. They come in the one that was chosen there.
+  bool get takesLanguage => _path != _films && _path != _series;
 }
 
 /// A row someone set up there. Only rows of titles have a [list].
@@ -286,6 +290,13 @@ class SeerrClient {
 
   Future<void> signOut() => _ask('POST', '/auth/logout');
 
+  /// The language someone has chosen for themselves there. Null for none.
+  Future<LanguageTag?> getLanguage(int personId) async =>
+      mapLanguage(await _ask('GET', '/user/$personId/settings/main'));
+
+  /// Whether a title has the same texts in both.
+  static bool isSameLanguage(LanguageTag a, LanguageTag b) => _codeOf(a) == _codeOf(b);
+
   Future<({List<OutsideCard> cards, int pages})> getCards(
     SeerrList list, {
     required int page,
@@ -294,7 +305,7 @@ class SeerrClient {
     await _ask(
       'GET',
       list._path,
-      query: {...list._parameters, 'page': '$page', if (list._takesLanguage) 'language': _codeOf(language)},
+      query: {...list._parameters, 'page': '$page', if (list.takesLanguage) 'language': _codeOf(language)},
       refusals: _noList,
       timeout: list._path == '/search' ? seerrSearchTimeout : seerrTimeout,
     ),

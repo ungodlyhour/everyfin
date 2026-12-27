@@ -169,15 +169,48 @@ class Requests {
     required bool Function(OutsideCard card) isWanted,
   }) => PagedList(
     pageSize: shelfLimit,
-    load: _Gathering(
-      isWanted: isWanted,
-      load: (page) async {
-        final answer = await _getCards(list, page: page);
-        await onCards(answer.cards);
-        return answer;
-      },
-    ).load,
+    load: _Gathering((page) async {
+      final isForeign = _isForeign(list);
+      final (:cards, :pages) = await _getCards(list, page: page);
+      await onCards(cards);
+      final wanted = [...cards.where(isWanted)];
+      return (cards: await isForeign ? await _translate(wanted) : wanted, pages: pages);
+    }).load,
   );
+
+  /// Whether [list] comes in another language than everything else here.
+  Future<bool> _isForeign(SeerrList list) async {
+    if (list.takesLanguage) {
+      return false;
+    }
+
+    LanguageTag? own;
+    try {
+      own = await _connection.runWithoutPictures((service) => service.getLanguage(_connection.person!.id));
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows which language they have chosen there: $error');
+    }
+    final theirs = own ?? _connection.facts?.language;
+    return theirs != null && !SeerrClient.isSameLanguage(theirs, language());
+  }
+
+  /// The same titles with their names, texts and pictures in our language. Each of them is a question of its own. Once
+  /// none can be had, the rest stays as it is.
+  Future<List<OutsideCard>> _translate(List<OutsideCard> foreign) async {
+    final translated = <OutsideCard>[];
+    for (final some in portionsOf(foreign, titlesAtOnce)) {
+      final items = await Future.wait(some.map((card) => cards.get(card.item.outside!)));
+      if (items.every((item) => item.name == null)) {
+        break;
+      }
+
+      translated.addAll([
+        for (final (index, item) in items.indexed)
+          item.name == null ? some[index] : (item: item, report: some[index].report),
+      ]);
+    }
+    return [...translated, ...foreign.skip(translated.length)];
+  }
 
   Future<({List<OutsideCard> cards, int pages})> _getCards(SeerrList list, {required int page}) async {
     final asked = _turn;
@@ -753,10 +786,8 @@ class Requests {
 /// Fills pages from those of the service, of which some leave little once everything is left out that should be. A page
 /// with a gap would show an empty card.
 class _Gathering {
-  _Gathering({required this.isWanted, required Future<({List<OutsideCard> cards, int pages})> Function(int page) load})
-    : _load = load;
+  _Gathering(this._load);
 
-  final bool Function(OutsideCard card) isWanted;
   final Future<({List<OutsideCard> cards, int pages})> Function(int page) _load;
   final _found = <BaseItemDto>[];
   final _seen = <String?>{};
@@ -778,7 +809,7 @@ class _Gathering {
       _isOver = _next++ >= pages;
       _found.addAll([
         for (final card in cards)
-          if (isWanted(card) && _seen.add(card.item.id)) card.item,
+          if (_seen.add(card.item.id)) card.item,
       ]);
     }
     _isOver = _isOver || _found.length < end;

@@ -43,7 +43,14 @@ SeerrFacts mapFacts(Object? json, {required Uri baseUrl}) => SeerrFacts(
   hasSpecials: _read<bool>(json, 'enableSpecialEpisodes') ?? false,
   hidesThere: _read<bool>(json, 'hideAvailable') ?? false,
   hidesRequested: _read<bool>(json, 'hideRequested') ?? false,
+  language: mapLanguage(json),
 );
+
+/// The one that was chosen there. Null for none.
+LanguageTag? mapLanguage(Object? json) => switch (_text(json, 'locale')) {
+  final locale? => LanguageTag.parse(locale),
+  null => null,
+};
 
 /// Why nobody can sign in there with an account of a Jellyfin server.
 Refusal? findObstacle(Object? json) => switch ((_read<bool>(json, 'initialized'), _number(json, 'mediaServerType'))) {
