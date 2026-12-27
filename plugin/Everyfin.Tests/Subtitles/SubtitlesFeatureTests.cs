@@ -72,13 +72,13 @@ public sealed class SubtitlesFeatureTests : IDisposable
         await using var server = new WebServer([typeof(SubtitlesFeature), typeof(Hurry.HurryFeature)], jellyfin: _jellyfin);
         await server.InitializeAsync();
 
-        for (var left = 500; _jellyfin.ListFiles(film).Length == 0; left--)
+        string[] ready = ["1.srt: words", "1.srt.meta: note"];
+        for (var left = 500; !_jellyfin.ListFiles(film).SequenceEqual(ready); left--)
         {
-            Assert.True(left > 0, string.Join(Environment.NewLine, server.Log.Lines));
+            Assert.True(left > 0, string.Join(Environment.NewLine, [.. _jellyfin.ListFiles(film), .. server.Log.Lines]));
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(["1.srt: words", "1.srt.meta: note"], _jellyfin.ListFiles(film));
         Assert.Empty(server.Log.Lines);
     }
 
