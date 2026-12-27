@@ -324,7 +324,7 @@ Films, recordings, channels, songs, books that are read out and what another dev
 | --- | --- | --- | --- |
 | Android, Fire TV | 400 ms, 500 up to Android 10 | 50 ms, of which our host lets through every other | `ViewConfiguration` of Android, and seen on emulators |
 | Apple TV | 400 ms | 80 ms | the engine's `TvRemoteConfig` |
-| Samsung | the TV decides | the TV decides, taken for 100 ms | read in the source of the engine, not measured |
+| Samsung | 350 ms | 108 ms | the setting that a TV of 2021 names itself |
 | LG | not known | not known | the tests take a slow and uneven one |
 | Windows | 250 to 1000 ms | 33 to 400 ms | what its settings allow |
 | Linux | 600 or 660 ms | 40 ms | the defaults of Sway and X.org |

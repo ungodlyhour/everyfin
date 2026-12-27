@@ -10,8 +10,8 @@ typedef KeyRepeats = ({String of, int first, List<int> gaps});
 /// - Android: 400 ms (500 until Android 10) and then every 50, `ViewConfiguration` in AOSP. Our host lets every other one
 ///   through, so 100. Seen on emulators with Android 9 and 16. Fire TV and the Philips are Android.
 /// - Apple TV: 400 ms and then every 80, `TvRemoteConfig` of flutter-tvos 3.50.4-tvos.1.14.0.
-/// - Samsung: the TV repeats the key itself (`tizen_window_ecore_wl2.cc` of the embedder), and nobody has written down how
-///   often. All that went by it was made for 100 ms.
+/// - Samsung: the TV repeats the key itself (`tizen_window_ecore_wl2.cc` of the embedder). A TV of 2021 says that it does
+///   so after 350 ms and then every 108.
 /// - LG: neither written down nor measured. The slow one here is a guess, with gaps as uneven as those of a weak remote.
 /// - Windows: 250 to 1000 ms and then every 33 to 400, `SPI_SETKEYBOARDDELAY` and `SPI_SETKEYBOARDSPEED`. X.org: 660 and
 ///   40, `XkbSetAutoRepeatRate`. Sway: 600 and 40, `sway-input(5)`.
@@ -20,7 +20,7 @@ const keyRepeats = <KeyRepeats>[
   (of: 'Android', first: 400, gaps: [100]),
   (of: 'Android 9', first: 500, gaps: [100]),
   (of: 'an Apple TV', first: 400, gaps: [80]),
-  (of: 'a Samsung TV', first: 400, gaps: [100]),
+  (of: 'a Samsung TV', first: 350, gaps: [108]),
   (of: 'a slow and uneven remote', first: 500, gaps: [90, 210, 130, 380, 60]),
   (of: 'a keyboard at its fastest', first: 250, gaps: [33]),
   (of: 'a keyboard at its slowest', first: 1000, gaps: [400]),
