@@ -92,6 +92,7 @@ class DownloadWish {
 
   DownloadWish copyWith({
     List<BaseItemDto>? titles,
+    BaseItemDto? holder,
     List<BaseItemDto>? parents,
     Set<String>? refused,
     Set<String>? unasked,
@@ -103,7 +104,7 @@ class DownloadWish {
     kind: kind,
     titles: titles ?? this.titles,
     addedAt: addedAt,
-    holder: holder,
+    holder: holder ?? this.holder,
     parents: parents ?? this.parents,
     refused: refused ?? this.refused,
     unasked: unasked ?? this.unasked,
@@ -116,10 +117,15 @@ class DownloadWish {
   /// The same with something else in the place of each title, wherever it is known. This one itself when [change] returns
   /// them as they are.
   DownloadWish map(BaseItemDto Function(BaseItemDto title) change) {
+    final holder = [?this.holder].map(change).firstOrNull;
     final (titles, parents) = ([...this.titles.map(change)], [...this.parents.map(change)]);
     final replaced = [...this.replaced.map(change)];
-    final isSame = _isSame(titles, this.titles) && _isSame(parents, this.parents) && _isSame(replaced, this.replaced);
-    return isSame ? this : copyWith(titles: titles, parents: parents, replaced: replaced);
+    final isSame =
+        identical(holder?.json, this.holder?.json) &&
+        _isSame(titles, this.titles) &&
+        _isSame(parents, this.parents) &&
+        _isSame(replaced, this.replaced);
+    return isSame ? this : copyWith(titles: titles, holder: holder, parents: parents, replaced: replaced);
   }
 
   static bool _isSame(List<BaseItemDto> a, List<BaseItemDto> b) =>

@@ -37,6 +37,23 @@ void main() {
   );
   Future<String?> findNext() async => (await ctx.run(() => library().getSeriesNextUp('series')))?.id;
 
+  /// How many are left in it, and whether it is watched, as its picture shows it.
+  (int, bool) look(String id) {
+    final item = ctx.of().find(id)!;
+    return (item.unplayedCount, item.isPlayed);
+  }
+
+  test('a season that was chosen hears of what was watched elsewhere', () async {
+    home.addSeries(episodes: 3);
+    await ctx.open();
+    await ctx.take('season1', kind: DownloadKind.whole);
+    expect(look('season1'), (3, false));
+    home.mark('s1e1', {'Played': true});
+    await ctx.run(ctx.of().refresh);
+    expect(look('season1'), (2, false));
+    expect(look('series'), (5, false));
+  });
+
   group('what comes next in a series, without the server', () {
     // As the servers 10.11 and 12.4 say it of the same series, see the live test.
     for (final (name, :watched, :begun, :next) in [
