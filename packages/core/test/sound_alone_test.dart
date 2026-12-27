@@ -125,6 +125,24 @@ void main() {
   }
 
   group('the sound of a file', () {
+    test('goes on at the very spot after a long pause, as the server would have to make it anew', () async {
+      for (final kept in [null, const Duration(seconds: 12)]) {
+        final ctx = _newContext();
+        await ctx.listen(from: _minute * 5);
+        ctx.player.current.arrival = Arrival(kept: kept);
+        await ctx.goOn(const Duration(milliseconds: 500));
+        await ctx.goOn(_minute);
+        final left = ctx.sut.playback.position.value;
+
+        await ctx.sut.pause();
+        await ctx.wait(_minute * 30);
+        await ctx.sut.unpause();
+
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ctx.sut.playback.position.value, left);
+      }
+    });
+
     test('comes by itself from the place on, without a word about the picture', () async {
       final ctx = _newContext();
 

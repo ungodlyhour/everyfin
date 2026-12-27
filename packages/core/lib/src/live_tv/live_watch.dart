@@ -17,6 +17,7 @@ class LiveWatch {
       _now = now {
     player.state.listen(_onQueue);
     player.playback.state.listen(_onPlayback);
+    player.findProgrammeStart = _findProgrammeStart;
     _onQueue(player.state.value);
   }
 
@@ -60,6 +61,12 @@ class LiveWatch {
 
   /// The time that belongs to a place in the video.
   DateTime timeOf(Duration position) => _now().subtract(_playback.reach.value - position);
+
+  /// Where the programme that the picture is from begins in the video.
+  Duration? _findProgrammeStart() {
+    final begun = channel.value == null ? null : _guide.lookAt(channel.value!.id!, shownAt).now.programme?.start;
+    return begun == null ? null : _playback.reach.value - _now().difference(begun);
+  }
 
   /// Goes up or down the list of channels, and around its ends. Several presses in a row tune in once.
   Future<void> step(int by) async {
@@ -164,6 +171,9 @@ class LiveWatch {
     if (state.isLive && state.phase == PlaybackPhase.paused) {
       // While paused, the server keeps the tuner and writes everything to its disk.
       _pauseLimit = Timer(livePauseLimit, () => unawaited(_playback.suspend()));
+      if (channel.value case final BaseItemDto channel) {
+        unawaited(_guide.loadNext([channel.id!], shownAt));
+      }
     }
   }
 }

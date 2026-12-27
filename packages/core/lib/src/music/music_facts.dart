@@ -22,6 +22,9 @@ extension MusicFacts on BaseItemDto {
     _ => false,
   };
 
+  /// Has no thread that anyone could lose.
+  bool get isTune => isMusic || type == BaseItemKind.musicVideo || channelType == ChannelType.radio;
+
   /// Is only listened to, so it plays on while other things are on screen. Audiobooks are too.
   bool get isHeard => mediaType == MediaType.audio;
 

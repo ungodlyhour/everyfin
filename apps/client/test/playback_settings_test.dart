@@ -93,13 +93,28 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes back a little after a long pause until this person says otherwise', (tester) async {
+      final ctx = await open(tester, 'Playback');
+      final PersonPreferences(:isSteppingBack, :resumeStepBack) = ctx.session.preferences;
+      expect(isSteppingBack.value, isTrue);
+
+      await ctx.choose('Go back after a long pause');
+      await ctx.shoot('playback-pause');
+
+      expect(isSteppingBack.value, isFalse);
+      expect(resumeStepBack.value, 0);
+      expect(find.text('Off  ·  Up to 10 seconds, to pick up the thread'), findsOneWidget);
+      expect(find.text('Go back when you reopen a video'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says nothing of a screen that has only one rate', (tester) async {
       final ctx = await open(tester, 'Playback');
 
       await ctx.press([for (var i = 0; i < 20; i++) down]);
 
       expect(ctx.isHighlighted('What this TV can play'), isTrue);
-      expect(find.text('Go back when resuming'), findsOneWidget);
+      expect(find.text('Go back when you reopen a video'), findsOneWidget);
       for (final row in ['Match the screen to the film', _smallWindow, _levels]) {
         expect(find.text(row), findsNothing);
       }

@@ -468,6 +468,17 @@ const sleepExtension = Duration(minutes: 10);
 /// A sleep timer that is over for longer than this was not looked at when it should have stopped something.
 const sleepGrace = Duration(minutes: 1);
 
+/// How much of a video is seen again after a pause that took this long or longer. After a shorter one it goes on at the
+/// very spot. The last is the most there ever is.
+const pauseStepBacks = [
+  (pause: Duration(minutes: 1), back: Duration(seconds: 3)),
+  (pause: Duration(minutes: 5), back: Duration(seconds: 6)),
+  (pause: Duration(minutes: 20), back: Duration(seconds: 10)),
+];
+
+/// Less than this helps nobody to find back into a film.
+const leastStepBack = Duration(seconds: 2);
+
 /// Previous starts the same item again from here on.
 const restartLimit = Duration(seconds: 5);
 

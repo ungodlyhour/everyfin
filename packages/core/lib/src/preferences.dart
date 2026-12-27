@@ -315,6 +315,7 @@ class PersonPreferences {
         for (final number in _otherLanguages) Setting.code(store, '$accountId/subtitle_language_$number'),
       ],
       resumeStepBack = Setting.number(store, '$accountId/resume_step_back', initial: 0),
+      isSteppingBack = Setting.flag(store, '$accountId/pause_step_back', initial: true),
       hdrBrightness = Setting.number(store, '$accountId/hdr_brightness', initial: 60),
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
       isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
@@ -451,6 +452,9 @@ class PersonPreferences {
 
   /// How many seconds to see again of a video that was left a while ago.
   final Setting<int> resumeStepBack;
+
+  /// Whether to see a little again after a long pause, see [pauseStepBacks].
+  final Setting<bool> isSteppingBack;
   final Map<MediaSegmentType, Setting<SegmentAction>> _segmentActions;
 
   Setting<SegmentAction> segmentAction(MediaSegmentType type) => _segmentActions[type]!;

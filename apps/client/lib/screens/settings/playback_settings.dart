@@ -82,6 +82,12 @@ class PlaybackSettings extends StatelessWidget {
       ],
       _skipRow(profile.skipBackSetting, label: t('skip_back')),
       _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
+      SettingRow.flag(
+        person.isSteppingBack,
+        label: t('pause_step_back'),
+        icon: AppIcons.pause,
+        about: t('pause_step_back_about', {'time': plural('seconds', pauseStepBacks.last.back.inSeconds)}),
+      ),
       SettingRow.choice(
         person.resumeStepBack,
         label: t('resume_step_back'),

@@ -46,6 +46,7 @@ class FollowingSettings implements KeyValueStore {
     'next_up_days',
     'offer_next',
     'page_colours',
+    'pause_step_back',
     'photo_order',
     'pinned_rows',
     'resume_step_back',

@@ -101,7 +101,7 @@ class QueuePlayer {
        _logger = logger,
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
-    playback.releases.listen((_) => director == null && playback.isInterrupted ? unawaited(playback.play()) : null);
+    playback.releases.listen((_) => director == null && playback.isInterrupted ? unawaited(_carryOn()) : null);
     queue.state.listen(_onQueue);
     isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));
@@ -245,6 +245,9 @@ class QueuePlayer {
     _ => false,
   };
 
+  /// Where the programme begins that the picture of a channel is from, as far as anyone knows.
+  Duration? Function()? findProgrammeStart;
+
   /// Whether there is a [director], for whoever has to know when that changes.
   final isDirected = Observable(false);
 
@@ -258,6 +261,7 @@ class QueuePlayer {
     queue.director = director;
     isDirected.value = director != null;
     if (director != null) {
+      _lookBack();
       unawaited(playback.setSpeed(1));
       return;
     }
@@ -451,6 +455,7 @@ class QueuePlayer {
   /// themselves where the others are.
   Future<void> showAgain() async {
     if (hasVideo && director == null && !playback.state.value.isLive) {
+      _lookBack();
       await playback.showAgain();
     }
   }
@@ -466,12 +471,49 @@ class QueuePlayer {
     }
 
     if (hasFailed) {
+      _lookBack();
       // It would open paused after a press on pause since.
       await playback.play();
       return retry();
     }
 
-    await (director?.unpause() ?? playback.play());
+    await (director?.unpause() ?? _carryOn());
+  }
+
+  /// Whoever goes on after a pause by themselves comes through here, whatever they pressed and whatever had paused it.
+  Future<void> _carryOn() {
+    _lookBack();
+    return playback.play();
+  }
+
+  /// After a pause of a while it goes on a little before the place where it was left. Asked for again and again during the
+  /// pause, so that nobody has to wait for that later.
+  void _lookBack() {
+    final earliest = _findEarliest();
+    final back = pauseStepBacks.where((step) => playback.rested >= step.pause).lastOrNull?.back;
+    if (earliest == null || back == null) {
+      return unawaited(playback.returnTo(null));
+    }
+
+    final position = playback.position.value;
+    final most = position - pauseStepBacks.last.back;
+    final from = earliest > most ? earliest : most;
+    final place = position - back > from ? position - back : from;
+    final isWorthIt = position - place >= leastStepBack;
+    unawaited(playback.returnTo(isWorthIt ? place : null, earliest: from));
+  }
+
+  /// How far back somebody may find themselves after a pause, see [Playback.watchedFrom]. Null for nowhere but where they
+  /// were: with music, and in a group, which stays together.
+  Duration? _findEarliest() {
+    final PlaybackState(:item, :isLive) = playback.state.value;
+    final from = playback.watchedFrom;
+    if (from == null || item == null || item.isTune || director != null || !_person.isSteppingBack.value) {
+      return null;
+    }
+
+    final begun = isLive ? findProgrammeStart?.call() : null;
+    return begun != null && begun > from ? begun : from;
   }
 
   /// The next episode then waits to be asked.
@@ -491,12 +533,8 @@ class QueuePlayer {
       return unpause();
     }
 
-    if (director == null) {
-      _wishes++;
-      return playback.togglePause();
-    }
-
-    return playback.state.value.phase == PlaybackPhase.playing ? pause() : unpause();
+    final isOn = director == null ? !playback.isPaused.value : playback.state.value.phase == PlaybackPhase.playing;
+    return isOn ? pause() : unpause();
   }
 
   /// What plays here waits for the [work], such as listening to somebody, and goes on after it. Another device does not:
@@ -514,7 +552,7 @@ class QueuePlayer {
       // Unless somebody has ended it, or gone on to something else.
       final PlaybackState(phase: now, item: open) = playback.state.value;
       if (now == PlaybackPhase.paused && open?.id == item?.id) {
-        await playback.play();
+        await _carryOn();
       }
     }
   }
@@ -825,6 +863,7 @@ class QueuePlayer {
       return _openAgain(isPaused: director != null || playback.isPaused.value);
     }
 
+    _lookBack();
     await playback.retry();
   }
 
@@ -981,7 +1020,7 @@ class QueuePlayer {
       _hidden = null;
       hidden.complete(isSoon);
       if (_isMusicCut && isSoon) {
-        unawaited(playback.play());
+        unawaited(_carryOn());
       }
     }
   }
@@ -1128,6 +1167,9 @@ class QueuePlayer {
     }
 
     _count();
+    if (playback.state.value.phase == PlaybackPhase.paused) {
+      _lookBack();
+    }
     await playback.tick();
     _followOffers();
     _followSong();

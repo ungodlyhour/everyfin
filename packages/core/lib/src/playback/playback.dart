@@ -168,6 +168,12 @@ class PlaybackState {
 /// Subtitles that come out of the file that plays, for as long as somebody listens. The [index] is that of the server.
 typedef _Inner = ({int index, InnerTrack track, Stream<List<InnerPiece>> pieces});
 
+/// Where to go on after a pause, see [Playback.returnTo].
+typedef _WayBack = ({Duration to, Duration earliest});
+
+/// See [Playback._jumpTo].
+typedef _Wanted = ({Duration to, Duration early, Duration late, bool isUnasked});
+
 /// Plays one item from start to stop, including everything that goes wrong.
 ///
 /// Whoever shows the video calls [tick] about twice a second.
@@ -208,6 +214,7 @@ class Playback {
     for (final change in <Observable<Object?>>[state, position, isSeeking]) {
       change.listen((_) => _keepTime());
     }
+    isPaused.listen((isPaused) => _restsSince ??= isPaused ? _now() : null);
     subtitleLook?.listen((_) => unawaited(_changeLook()));
   }
 
@@ -358,8 +365,24 @@ class Playback {
   final _unheard = <String?>{};
   Duration _openedAt = Duration.zero;
   DateTime? _startedAt;
-  Duration? _seekTarget;
+  _Wanted? _seekTarget;
   DateTime? _soughtAt;
+
+  /// Since when nobody has seen it move, because it is paused, out of sight or has failed. Null while it plays.
+  DateTime? _restsSince;
+
+  /// Where the part begins that was watched in one go up to here. Null after a jump, until the picture moves there.
+  Duration? _watchedFrom;
+
+  /// See [returnTo]. What was asked for, and what came of it. With [isThere] the player waits at that place already.
+  _WayBack? _wayBack;
+  ({Duration to, bool isThere, Duration kept})? _return;
+
+  /// The jump that leads there, while it is under way.
+  Future<void>? _returning;
+
+  /// Where the player begins while it is opened again, when that is before the place where it was left.
+  Duration? _aim;
 
   /// Counts seeks, so that a position read before one is not taken for the one after.
   int _seeks = 0;
@@ -540,6 +563,8 @@ class Playback {
     // The versions of a film share some of it, and only that of one is known.
     _marks = item.mediaSources.length > 1 ? null : item.userData;
     position.value = reach.value = from;
+    _watchedFrom = null;
+    _forgetReturn();
     subtitleOffset.value = Duration.zero;
     _areSubtitlesDrawnIn = false;
     _dropStyled();
@@ -748,6 +773,153 @@ class Playback {
   bool _hasCopy(BaseItemDto? item, MediaSourceInfo? source) =>
       item != null && source != null && _planner.findCopy(item.id!, source) != null;
 
+  /// For how long nobody has seen it move, whoever paused it.
+  Duration get rested => switch (_restsSince) {
+    final since? => _now().difference(since),
+    null => Duration.zero,
+  };
+
+  /// How far back it can go without showing anything that was jumped over, and without the server making anything that it
+  /// has not made for this player. Null right after a jump.
+  Duration? get watchedFrom => switch (_watchedFrom) {
+    final from? when _isStarted && _openedAt > from => _openedAt,
+    final from => from,
+  };
+
+  /// Has it go on from [place] the next time it plays, or from close to there, but from nowhere before [earliest]. Until
+  /// then everybody is told that it is where it was paused. Null leaves it there.
+  ///
+  /// Nobody is to wait for this. A player that still has what it played goes there once it is to play. Any other does so at
+  /// once, while it is paused.
+  Future<void> returnTo(Duration? place, {Duration earliest = Duration.zero}) async {
+    if (place == null) {
+      final isAway = _returning != null || (_return?.isThere ?? false);
+      _forgetReturn();
+      return isAway && _isStarted ? _beginReturn(position.value) : null;
+    }
+
+    // Where a programme of a channel begins is only known roughly, and a little differently each time.
+    bool isSame(Duration one, Duration other) => (one - other).abs() < leastStepBack;
+    final known = _wayBack;
+    final isKnown = known != null && isSame(known.to, place) && isSame(known.earliest, earliest);
+    if (isKnown || isSeeking.value) {
+      return;
+    }
+
+    final wayBack = _wayBack = (to: place, earliest: earliest);
+    final session = _isStarted ? _session : null;
+    if (session == null || _isJumpDear) {
+      return;
+    }
+
+    final kept = await _findKept(session);
+    final start = await _findReturn(wayBack, session: session, limit: pieceListLimit);
+    final isOver = session != _session || wayBack != _wayBack || state.value.phase != PlaybackPhase.paused;
+    if (isOver || isSeeking.value || start == null) {
+      return;
+    }
+
+    // Once it has left the place, it has to be sent wherever it is to be.
+    final isThere = (_return?.isThere ?? false) || position.value - start > kept;
+    _return = (to: start, isThere: isThere, kept: kept);
+    if (isThere) {
+      await _beginReturn(start);
+    }
+  }
+
+  /// One that is under way ends at the [place] as well, and is over only then.
+  Future<void> _beginReturn(Duration place) async {
+    _backTo = null;
+    final going = _jumpTo(place, isUnasked: true);
+    await (_returning ??= going.whenComplete(() => _returning = null));
+  }
+
+  /// Has whoever goes on be where [returnTo] said. Someone waits for that, so only a jump that is under way is waited for,
+  /// and it goes no further than to what the player still has. Nothing happens to someone who pauses again meanwhile.
+  Future<void> _goBack(PlayerSession session) async {
+    bool isOver() => session != _session || state.value.phase != PlaybackPhase.playing;
+    if (_returning case final going?) {
+      // The old place would be heard first.
+      await going;
+    }
+
+    final (wayBack, back, seeks) = (_wayBack, _return, _seeks);
+    if (isOver() || wayBack == null) {
+      return;
+    }
+
+    if (_isJumpDear) {
+      return _forgetReturn();
+    }
+
+    if (back != null && back.isThere) {
+      _forgetReturn();
+      position.value = back.to;
+      return _showSubtitle();
+    }
+
+    final left = position.value;
+    final reached = left - (back?.kept ?? await _findKept(session));
+    // The file of a book is small, wherever in it.
+    final isSmall = _plan?.method == PlayMethod.directPlay && (state.value.item?.isHeard ?? false);
+    bool isQuick(Duration place) => isSmall || place >= reached;
+    // Nobody has asked before where the device had stopped the app during the pause, as it does with a book in a pocket.
+    final place = back?.to ?? (isQuick(wayBack.to) ? await _findReturn(wayBack, session: session) : null);
+    if (isOver() || seeks != _seeks) {
+      return;
+    }
+
+    _forgetReturn();
+    if (place == null || !isQuick(place)) {
+      return;
+    }
+
+    final first = wayBack.earliest > reached ? wayBack.earliest : reached;
+    final latest = left - leastStepBack;
+    // From here on it has gone on, also for someone who pauses before it is there.
+    _restsSince = null;
+    position.value = place;
+    _backTo = null;
+    await _jumpTo(
+      place,
+      isUnasked: true,
+      early: _isAnywhereFine && first < place ? place - first : Duration.zero,
+      late: _isAnywhereFine && latest > place ? latest - place : Duration.zero,
+    );
+    await locate();
+  }
+
+  Future<Duration> _findKept(PlayerSession session) async => (await session.getArrival()).kept ?? Duration.zero;
+
+  /// Whether the server would have to help with a jump, or begin anew for it.
+  bool get _isJumpDear => _isHelpWanted || (_plan?.isOneWay ?? false);
+
+  /// Whether a jump may lead anywhere, and not only to where a piece begins.
+  bool get _isAnywhereFine => _plan?.method == PlayMethod.directPlay || _planner.landsExactly || !_isPictureWanted;
+
+  /// Where a piece begins there is a whole picture, which can be shown at once. And a player that begins with whole pieces
+  /// takes the next when it is sent into one, which may be after the place where it was paused. Null where no piece fits, or
+  /// where nobody knows them within the [limit].
+  Future<Duration?> _findReturn(_WayBack wayBack, {PlayerSession? session, Duration limit = Duration.zero}) async {
+    final (:to, :earliest) = wayBack;
+    if (_isAnywhereFine) {
+      return to;
+    }
+
+    final latest = position.value - leastStepBack;
+    final pieces = session is GrowingSession
+        ? session.newest(reach.value - earliest)
+        : await _findPieces(_plan).timeout(limit, onTimeout: () => const []);
+    final starts = pieces.map((piece) => piece.start).where((start) => start >= earliest && start <= latest);
+    Duration? nearest;
+    for (final start in starts) {
+      nearest = nearest == null || (start - to).abs() < (nearest - to).abs() ? start : nearest;
+    }
+    return nearest;
+  }
+
+  void _forgetReturn() => _wayBack = _return = _aim = null;
+
   Future<void> play() async {
     final wasInterrupted = isInterrupted;
     interruption.value = null;
@@ -760,13 +932,21 @@ class Playback {
       return;
     }
 
-    if (_session == null) {
+    final session = _session;
+    if (session == null) {
       return _open();
     }
 
     _movedAt = _seenAt = _now();
     _set(phase: PlaybackPhase.playing);
     _showSubtitle();
+    if (_wayBack != null || _returning != null) {
+      await _goBack(session);
+      if (session != _session || state.value.phase != PlaybackPhase.playing) {
+        return;
+      }
+    }
+    _restsSince = null;
     await _command((session) => session.play());
     await _applySpeed();
     _reportProgress();
@@ -798,8 +978,6 @@ class Playback {
     _set(phase: PlaybackPhase.paused);
     _subtitleTurn?.cancel();
   }
-
-  Future<void> togglePause() => isPaused.value ? play() : pause();
 
   /// Whether the device paused it, and nobody has asked for anything since.
   bool get isInterrupted => interruption.value != null;
@@ -878,6 +1056,8 @@ class Playback {
     }
 
     _backTo = landing < position.value && !canEndLater ? landing : null;
+    _watchedFrom = null;
+    _forgetReturn();
     position.value = landing;
     _moved = Duration.zero;
     _showSubtitle();
@@ -890,9 +1070,16 @@ class Playback {
     }
   }
 
-  Future<void> _jumpTo(Duration target) async {
+  /// Nobody is to notice one that is [isUnasked], so nothing else changes for it, also when nothing comes of it.
+  /// It may end up to [early] before the place, or up to [late] after it, where that is quicker.
+  Future<void> _jumpTo(
+    Duration target, {
+    bool isUnasked = false,
+    Duration early = Duration.zero,
+    Duration late = Duration.zero,
+  }) async {
     _seeks++;
-    _seekTarget = target;
+    _seekTarget = (to: target, early: early, late: late, isUnasked: isUnasked);
     _soughtAt = _now();
     if (isSeeking.value) {
       if (_session case final GrowingSession session) {
@@ -901,7 +1088,7 @@ class Playback {
       return;
     }
 
-    if (_isHelpWanted && (_watched < knownAfter || _isOneOf(containersReadInOrder))) {
+    if (!isUnasked && _isHelpWanted && (_watched < knownAfter || _isOneOf(containersReadInOrder))) {
       return _openIndexed();
     }
 
@@ -917,18 +1104,18 @@ class Playback {
         break;
       }
 
-      final next = _backTo == null ? wanted : await _findStart(wanted);
+      final next = _backTo == null ? wanted.to : await _findStart(wanted.to);
       if (session != _session || _seekTarget != wanted) {
         continue;
       }
 
-      if (position.value == wanted) {
+      if (position.value == wanted.to) {
         position.value = next;
       }
       _seekTarget = null;
       final begun = _movedAt = _now();
       _noteJump(session!, to: next);
-      final hasArrived = await _command((session) => session.seek(next));
+      final hasArrived = await _command((session) => session.seek(next, early: wanted.early, late: wanted.late));
       if (session != _session) {
         return;
       }
@@ -937,12 +1124,13 @@ class Playback {
       // On its way there the picture could not move.
       _movedAt = _seenAt = _now();
       if (!hasArrived && _seekTarget == null) {
-        if (_canRepackage) {
+        if (_canRepackage && !wanted.isUnasked) {
           return _repackage('refuses to go to $next');
         }
 
+        _return = null;
         await locate();
-      } else if (session is GrowingSession && _seekTarget == null) {
+      } else if (session is GrowingSession && _seekTarget == null && _return == null) {
         // Less may have come than was due, and then it went less far.
         position.value = session.position;
       }
@@ -1651,6 +1839,8 @@ class Playback {
     _attempt++;
     interruption.value = null;
     isPaused.value = false;
+    _restsSince = _watchedFrom = null;
+    _forgetReturn();
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
     unawaited(_reporter.end());
@@ -1744,6 +1934,7 @@ class Playback {
 
     if (isNews && current != position.value) {
       _moved += current - position.value;
+      _watchedFrom ??= position.value;
       position.value = current;
       _watched += _now().difference(_seenAt!);
       unawaited(_noteDrought(session));
@@ -2122,6 +2313,7 @@ class Playback {
       return;
     }
 
+    _return = _aim = null;
     final wanted = position.value;
     final attempt = ++_attempt;
     bool isStale() => attempt != _attempt;
@@ -2143,6 +2335,7 @@ class Playback {
 
     if (state.value.isLive) {
       position.value = reach.value = Duration.zero;
+      _watchedFrom = _wayBack = null;
     }
 
     // Again when the line changed meanwhile. What the server has said beforehand is for this one.
@@ -2193,7 +2386,15 @@ class Playback {
       }
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
-      final place = position.value;
+      if (_wayBack case final wayBack? when !_isHelpWanted) {
+        final aim = await _findReturn(wayBack, limit: pieceListLimit);
+        if (isStale()) {
+          return;
+        }
+
+        _aim = wayBack == _wayBack ? aim : null;
+      }
+      final place = _goal;
       final start = await _findBeginning(place, from: place == wanted ? from : null);
       if (isStale()) {
         return;
@@ -2206,7 +2407,7 @@ class Playback {
 
         final opened = await _openPlayer(
           plan,
-          start: position.value == place ? start : await _findBeginning(position.value),
+          start: _goal == place ? start : await _findBeginning(_goal),
           isListHere: given != null,
           isSecondTry: isSecondTry,
         );
@@ -2251,7 +2452,7 @@ class Playback {
         return await _openIndexed();
       }
 
-      final isStillWanted = position.value == wanted;
+      final isStillWanted = _goal == wanted;
       final beginning = _begin(session, isStale, told: told, from: isStillWanted && from != null ? _openedAt : null);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
@@ -2324,6 +2525,14 @@ class Playback {
     _isStarted = true;
     _refusals = 0;
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
+    _restsSince = isPaused.value ? _restsSince : null;
+    final aim = _aim;
+    _forgetReturn();
+    if (aim != null && isPaused.value) {
+      _wayBack = (to: aim, earliest: aim);
+      _return = (to: aim, isThere: true, kept: Duration.zero);
+    }
+    position.value = isPaused.value ? position.value : aim ?? position.value;
     _set(phase: isPaused.value ? PlaybackPhase.paused : PlaybackPhase.playing, plan: _plan);
     unawaited(_reporter.start(_snapshot(_plan!)));
     if (_isChoiceUntold) {
@@ -2334,8 +2543,8 @@ class Playback {
       _notices.add(PlaybackNotice.startMissed);
     }
     // A seek made while loading moved the position after it was used.
-    if (position.value != _openedAt) {
-      unawaited(_jumpTo(position.value));
+    if ((aim ?? position.value) != _openedAt) {
+      unawaited(_jumpTo(aim ?? position.value));
     }
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
@@ -2388,17 +2597,20 @@ class Playback {
     return isUnaided || isMadeOnTheWay ? convertedSeekLimit : seekLimit;
   }
 
+  /// Where the video that is being opened goes on.
+  Duration get _goal => _aim ?? position.value;
+
   /// [told] is where the player was told that it will begin, and may have.
   Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? told, Duration? from}) async {
     if (session is! GrowingSession) {
-      final wanted = _backTo = position.value;
+      final wanted = _backTo = _goal;
       _openedAt = from ?? await _findStart(wanted);
       if (isStale()) {
         return;
       }
 
-      if (position.value == wanted) {
-        position.value = _openedAt;
+      if (_goal == wanted) {
+        _aim == null ? position.value = _openedAt : _aim = _openedAt;
       }
       if (_openedAt > Duration.zero || (told ?? Duration.zero) > Duration.zero) {
         _noteJump(session, to: _openedAt);
@@ -2805,6 +3017,7 @@ class Playback {
 
   Future<void> _fail(Exception error) async {
     _attempt++;
+    _restsSince ??= _now();
     _set(
       phase: PlaybackPhase.failed,
       problem: switch (error) {
@@ -3404,7 +3617,9 @@ class Playback {
   void _showSubtitle([Duration? at]) {
     _subtitleTurn?.cancel();
     final offset = subtitleOffset.value;
-    _shownAt = at ?? position.value;
+    final back = _return;
+    final waitsAt = back != null && back.isThere ? back.to : null;
+    _shownAt = at ?? waitsAt ?? position.value;
     final moment = _shownAt + offset;
     final first = _subtitles?.at(moment);
     final second = _secondSubtitles?.at(moment);

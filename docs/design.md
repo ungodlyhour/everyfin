@@ -343,6 +343,25 @@ Films, recordings, channels, songs, books that are read out and what another dev
   - Such a mark waits for OK, because a thumb touches the surface without meaning to. After a pause the video plays on only once it is there, or the old place would be heard first. Whoever pauses it or goes on to something else meanwhile has the last word (`QueuePlayer.playFrom`).
 - **Back and Escape** end a drag for good. Whoever ends it may be the page and not the line, so `LineMouse` asks before each step whether the mark is still held.
 
+### Going back after a pause
+
+After a pause of a minute or more a video goes back by 3 to 10 seconds (`pauseStepBacks`). `QueuePlayer` decides whether and how far, because every press on play comes through there. `Playback.returnTo` gets there without anyone waiting for it.
+
+- **A player that still has it goes back when play is pressed.** The picture that somebody paused to look at stays until then. `Arrival.kept` says how much a player still has of what it played. Any other goes back while the video is paused, once a minute is over and again after five and after twenty.
+- **It never goes back to before the place where the player was opened.** There the server would have to convert anew. Behind that it has all the pieces it made: after 70 seconds of pause they came within 10 to 35 ms, and no second ffmpeg ran (12.4, a film from its 25th second and from its tenth minute, converted and repackaged). One piece from before that place started another ffmpeg each time, and took 0.1 to 2.4 seconds. The app with Media3 paused such films for 0, 2, 6 and 25 minutes by a clock that was set on, with 12 seconds kept and with none: one ffmpeg in all, and the server had the place of the pause until play was pressed. Jellyfin throws away only what lies 12 minutes back, and only where its owner has chosen that.
+- **In pieces it goes to where one begins, to the nearest.** That picture is whole and there at once. Samsung's player takes the next piece when it is sent into the middle of one, and might then go ahead instead of back. In a file, Media3 and AVPlayer may begin at any whole picture between 10 and 2 seconds back.
+- **Until it goes on, the place is the one where it was left**: for the clock, for the server, and for the next try after one that failed. Where the player waits or begins is something else (`_return`, `_aim`). In a first version it was one and the same, and an outage with a try every few seconds went back a little further with each.
+- **Not where the server sends the sound of a film alone** (`SoundSession`). That has no way back, so it would be made anew.
+- **Not after a video that only waited for the line.** What has come in by then is worth more than the thread, and a player that keeps nothing would throw it away.
+
+| Player | What it keeps | What going back costs from the press on |
+| --- | --- | --- |
+| Media3 | 12 seconds, so that a whole piece fits, but never more than a quarter of its memory, which stays as large as it was. A device with 1 GB keeps all of that up to 7 Mbit/s, and one with 3 GB up to 17. Nothing where it comes to less than 4 seconds, from 22 and 52 Mbit/s on: there what lies ahead is worth more, and the smallest step would not fit | 0.05 to 0.16 s instead of 0.02 to 0.05, in an emulator, the same for a file, a repackaged and a converted film. With nothing kept 0.04 to 0.11 |
+| libmpv | 115 MiB, which is 12 seconds of 80 Mbit/s. It was 50 | 0 to 0.15 s more, on a PC, the same for all three |
+| AVPlayer | What it likes. It says how much that is | Not measured yet |
+| Browsers | What they like, and they say how much that is | Not measured yet |
+| Samsung's, LG's | Nothing, and nobody can ask for it | Nothing, because it has happened before. The jump itself takes about a second |
+
 ### When the device takes the sound away
 
 On Android a call, another app or pulled out headphones pause the player without anyone asking. To our own code that looked like a picture that stands still, which is opened again after 15 seconds. So a player says it (`PlayerInterrupted`), and says when it may go on (`PlayerReleased`).

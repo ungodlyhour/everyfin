@@ -32,6 +32,7 @@ class FakeSession implements PlayerSession {
   final _events = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
   Arrival arrival = const Arrival();
+  Completer<void>? holdArrival;
   Completer<void>? holdSeek;
 
   /// How far from the place the last jump might have ended.
@@ -149,7 +150,10 @@ class FakeSession implements PlayerSession {
   Future<PlayedSound?> getPlayedSound() async => null;
 
   @override
-  Future<Arrival> getArrival() async => arrival;
+  Future<Arrival> getArrival() async {
+    await holdArrival?.future;
+    return arrival;
+  }
 
   @override
   Future<void> setBitrate(int bitrate) async => log.add('bitrate $bitrate');

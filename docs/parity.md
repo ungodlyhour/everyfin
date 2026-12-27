@@ -11,6 +11,7 @@ The column for phones is that of Android, tried on emulated ones. An iPhone and 
 | Direct play, repackaging and conversion, chosen by what the device says it can play | Yes | Yes, asked of the phone itself |
 | HDR10, HDR10+, HLG, and Dolby Vision as HDR or converted | Yes | Yes, where its screen shows it. Nobody has seen it on a real phone yet |
 | Resume, start over, next episode, "still watching?" | Yes | Yes |
+| Going back a little after a long pause | Yes | Yes |
 | The list of what is lined up, for episodes and playlists: going to one, moving, taking out | Yes | Yes, pulled with a finger |
 | Skipping intros, recaps, credits, previews and commercials | Yes | Yes |
 | Chapters and preview pictures while scrubbing | Yes | Yes |
