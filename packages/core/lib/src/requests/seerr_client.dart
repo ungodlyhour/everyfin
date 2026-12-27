@@ -48,6 +48,7 @@ enum Refusal {
   gone,
   noDetails,
   noList,
+  noMatch,
   silent,
 }
 
@@ -415,8 +416,23 @@ class SeerrClient {
   Future<({Allowance films, Allowance seasons})> getAllowances(int personId) async =>
       mapAllowances(await _ask('GET', '/user/$personId/quota'));
 
-  /// [seasons] is empty for a film.
-  Future<TitleRequest> ask(OutsideRef title, {required bool is4k, List<int> seasons = const []}) async {
+  /// The series that Sonarr knows by the name of this one.
+  Future<List<SeriesMatch>> getMatches(int number) async {
+    // It answers the same when there is none and when Sonarr is away.
+    const refusals = {404: Refusal.noMatch, 500: Refusal.noMatch};
+    final matches = mapMatches(
+      await _ask('GET', '/service/sonarr/lookup/$number', refusals: refusals, timeout: seerrSlowTimeout),
+    );
+    return matches.isEmpty ? throw const SeerrRefused(Refusal.noMatch) : matches;
+  }
+
+  /// [seasons] is empty for a film. A [match] says which series it is.
+  Future<TitleRequest> ask(
+    OutsideRef title, {
+    required bool is4k,
+    List<int> seasons = const [],
+    SeriesMatch? match,
+  }) async {
     final isFilm = title.kind == OutsideKind.film;
     final answer = await _act(
       'POST',
@@ -426,6 +442,7 @@ class SeerrClient {
         'mediaId': title.number,
         'is4k': is4k,
         if (!isFilm) 'seasons': seasons,
+        'tvdbId': ?match?.number,
       },
       refusals: const {202: Refusal.nothingLeft, 409: Refusal.taken, 500: Refusal.noDetails},
     );

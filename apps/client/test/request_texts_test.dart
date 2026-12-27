@@ -104,11 +104,6 @@ void main() {
         standingAt(Standing.declined, request: newRequest(status: RequestStatus.declined)),
         'Declined yesterday.',
       ),
-      (
-        'a series that cannot be found',
-        OutsideTitle(item: series, canBeFetched: false),
-        "This series can't be requested. Its number at TheTVDB isn't known.",
-      ),
       ('free', OutsideTitle(item: film), 'Not in your library.'),
       ('free, and not out yet', OutsideTitle(item: later), 'Not in your library. Comes out on 5 March 2027.'),
       (

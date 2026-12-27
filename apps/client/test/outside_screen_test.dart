@@ -672,6 +672,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('are preceded by which series it is, when only a person can tell', (tester) async {
+      final server = OutsideServer(number: null);
+      final ctx = await openOutside(tester, server, item: newOutsideSeries());
+
+      await ctx.press([select]);
+      expect(find.text('Which series is it?'), findsOneWidget);
+      expect(find.text('2010 · A ferry never arrives.'), findsOneWidget);
+      await ctx.shoot('series-match');
+      await ctx.back();
+      expect(find.text('Which seasons?'), findsNothing);
+
+      await ctx.press([select]);
+      await ctx.press([down, select]);
+      expect(find.text('Which seasons?'), findsOneWidget);
+      await ctx.press([select, right, select]);
+      expect(server.sent.single, containsPair('tvdbId', 113));
+      await ctx.finish();
+    });
+
     final obstacles = [
       ('someone who may not ask', OutsideServer(permissions: 0), "Your account isn't allowed to do that"),
       (
@@ -681,11 +700,6 @@ void main() {
           policy: withTags,
         ),
         "It's on your server, but not shared with you.",
-      ),
-      (
-        'a series nobody can look up',
-        OutsideServer(number: null),
-        "This series can't be requested. Its number at TheTVDB isn't known.",
       ),
     ];
     for (final (name, server, reason) in obstacles) {

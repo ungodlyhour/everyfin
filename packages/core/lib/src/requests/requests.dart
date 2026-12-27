@@ -527,10 +527,17 @@ class Requests {
     return allowance;
   }
 
+  /// What a series can be that the service could not match by itself.
+  Future<List<SeriesMatch>> getMatches(OutsideTitle title) =>
+      _connection.run((service) => service.getMatches(title.item.outside!.number));
+
   /// Completes when it is asked for, also by a press before this one of which the answer got lost.
-  Future<void> ask(OutsideTitle title, {required bool is4k, List<int> seasons = const []}) async {
+  Future<void> ask(OutsideTitle title, {required bool is4k, List<int> seasons = const [], SeriesMatch? match}) async {
     try {
-      await _change(title.item.outside!, (service) => _send(service, title, is4k: is4k, seasons: seasons));
+      await _change(
+        title.item.outside!,
+        (service) => _send(service, title, is4k: is4k, seasons: seasons, match: match),
+      );
     } on Exception catch (error) {
       final refusal = switch (error) {
         SeerrRefused(reason: Refusal.taken) => Refusal.taken,
@@ -548,7 +555,13 @@ class Requests {
   }
 
   /// More seasons go into their request that still waits, so that whoever decides sees one.
-  Future<void> _send(SeerrClient service, OutsideTitle title, {required bool is4k, required List<int> seasons}) async {
+  Future<void> _send(
+    SeerrClient service,
+    OutsideTitle title, {
+    required bool is4k,
+    required List<int> seasons,
+    required SeriesMatch? match,
+  }) async {
     final ref = title.item.outside!;
     final waiting = ref.kind == OutsideKind.series ? ownWaiting(title.report(is4k: is4k)) : null;
     if (waiting != null) {
@@ -561,7 +574,7 @@ class Requests {
         }
       }
     }
-    _compare(await service.ask(ref, is4k: is4k, seasons: seasons), seasons);
+    _compare(await service.ask(ref, is4k: is4k, seasons: seasons, match: match), seasons);
   }
 
   /// It leaves out what someone else has asked for meanwhile, without a word.

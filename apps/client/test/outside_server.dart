@@ -82,7 +82,7 @@ class OutsideServer {
   final Map<int, String> seasonNames;
   final String release;
 
-  /// Of the series at TheTVDB.
+  /// Of the series at TheTVDB. Without it Sonarr finds two by its name.
   final int? number;
 
   /// How it stands with each.
@@ -163,6 +163,10 @@ class OutsideServer {
       ],
     },
     'GET /api/v1/tv/12/recommendations': {'results': <Object?>[]},
+    'GET /api/v1/service/sonarr/lookup/12': const [
+      {'tvdbId': 112, 'title': 'Harbour Lights', 'year': 1994, 'overview': 'Four sisters keep a lighthouse.'},
+      {'tvdbId': 113, 'title': 'Harbour Lights', 'year': 2010, 'overview': 'A ferry never arrives.'},
+    ],
     'GET /api/v1/person/21': {
       'id': 21,
       'name': 'Ida Berg',

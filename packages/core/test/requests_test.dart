@@ -1031,6 +1031,42 @@ void main() {
       await expectLater(sut.ask(film, is4k: false), refuses(Refusal.silent));
     });
 
+    group('of a series that Sonarr has to be told about', () {
+      const lookup = 'GET /api/v1/service/sonarr/lookup/9';
+      final series = OutsideTitle(item: newOutside(9, kind: OutsideKind.series), isMatched: false);
+
+      test('says which one it is', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          lookup: [
+            {'tvdbId': 5, 'title': 'Ashfall', 'year': 2026},
+          ],
+          _ask: ApiResponse(201, newRequest(1, seasons: [1])),
+          'GET /api/v1/tv/9': newTitle(9),
+        });
+
+        final [match] = await sut.getMatches(series);
+        await sut.ask(series, is4k: false, seasons: [1], match: match);
+
+        expect(server.to('/api/v1/request').single.body, containsPair('tvdbId', 5));
+      });
+
+      // It has the same answer for no Sonarr, one that is away, and nothing by that name.
+      for (final (state, answer) in <(String, Object?)>[
+        (
+          'finds nothing',
+          const ApiResponse(500, {'message': 'Something went wrong trying to fetch series information'}),
+        ),
+        ('is not there', const ApiResponse(404, {'message': 'No sonarr server has been setup'})),
+        ('finds nothing that has a number', const <Object?>[]),
+      ]) {
+        test('cannot be done while it $state', () async {
+          final (server: _, :sut, connection: _, logger: _) = newContext({lookup: answer});
+
+          await expectLater(sut.getMatches(series), refuses(Refusal.noMatch));
+        });
+      }
+    });
+
     group('of a series', () {
       OutsideTitle newSeries({int asker = 2, bool is4k = false}) => OutsideTitle(
         item: newOutside(9, kind: OutsideKind.series),

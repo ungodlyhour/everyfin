@@ -120,6 +120,9 @@ extension RequestStanding on RequestEntry {
 /// A card, and how it stands with it.
 typedef OutsideCard = ({BaseItemDto item, Report report});
 
+/// A series Sonarr finds by its name.
+typedef SeriesMatch = ({int number, String name, int? year, String? overview});
+
 /// Everything the page of a title shows.
 class OutsideTitle {
   const OutsideTitle({
@@ -128,7 +131,7 @@ class OutsideTitle {
     this.in4k = const Report(),
     this.seasons = const [],
     this.collection,
-    this.canBeFetched = true,
+    this.isMatched = true,
     this.inLibrary,
     this.canBeKept = false,
   });
@@ -144,8 +147,8 @@ class OutsideTitle {
   /// The number of the collection a film belongs to.
   final int? collection;
 
-  /// Sonarr finds a series only by its number at TheTVDB.
-  final bool canBeFetched;
+  /// Whether its number at TheTVDB is known, by which Sonarr gets a series. Otherwise whoever asks says which one it is.
+  final bool isMatched;
 
   /// Our own item, when this person can see it. Its page opens instead.
   final BaseItemDto? inLibrary;
@@ -174,7 +177,7 @@ class OutsideTitle {
         in4k: in4k,
         seasons: seasons,
         collection: collection,
-        canBeFetched: canBeFetched,
+        isMatched: isMatched,
         inLibrary: ours,
         canBeKept: canBeKept,
       );

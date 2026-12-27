@@ -42,6 +42,7 @@ String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.gone => t('request_error_gone'),
   Refusal.noDetails => t('request_error_details'),
   Refusal.noList => t('request_error_list'),
+  Refusal.noMatch => t('request_error_no_match'),
   Refusal.silent => t('request_error_silent'),
 };
 
@@ -145,7 +146,6 @@ String describeStanding(
       }),
       ?usedUp,
     ].join(' '),
-    Standing.free when isSeries && !title.canBeFetched => t('request_no_number'),
     Standing.free when usedUp != null => usedUp,
     Standing.free => _join([
       // Only the version in 4K can be there by now.

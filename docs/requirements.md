@@ -961,6 +961,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - At most one question, and only when there is something to choose or the request cannot be taken back because nobody has to approve it. 4K is only offered where both the server and the person can.
 - The two versions have nothing to do with each other. Once the ordinary one is requested, or for someone who may not request it, the button is "Request in 4K".
 - For a film or series that is in the library, the menu of its page offers it in 4K under the same rules, and there it can be taken back as well.
+- For a series that Seerr cannot match by itself, the first question is which one it is, from those that Sonarr finds by its name. Whoever asks for more of it later is not asked again.
 - Limits are shown before someone presses. With none left there is no button, but the day the next one is possible.
 - Every refusal has its reason. When it is a missing right, the button goes, and whoever is given the right finds it on the next title they open. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
 - The highlight stays. One's own request can be taken back as long as it waits.

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/dialog.dart';
+import '../../components/option_menu.dart';
 import '../../components/question.dart';
 import '../../components/request_mark.dart';
 import '../../components/toasts.dart';
@@ -278,7 +279,6 @@ String? _findObstacle(BuildContext context, OutsideTitle title, {bool is4k = fal
   Report(standing: Standing.blocked) => t('request_blocked'),
   Report(isThere: true, serverId: _?) when title.inLibrary == null && title.openSeasons(is4k: is4k).isEmpty =>
     describeAbsence(title),
-  _ when !title.canBeFetched => t('request_no_number'),
   _ => null,
 };
 
@@ -297,6 +297,14 @@ Future<void> requestTitle(
     return ServicesScope.of(context).toasts.show(Toast(obstacle));
   }
 
+  SeriesMatch? match;
+  if (!title.isMatched) {
+    match = await _askMatch(context, title);
+    if (match == null || !context.mounted) {
+      return;
+    }
+  }
+
   final kind = title.item.outside!.kind;
   final answer = kind == OutsideKind.series
       ? await _askSeasons(context, facts, ticked: ticked, is4k: isOnly4k)
@@ -308,9 +316,33 @@ Future<void> requestTitle(
   final isAtOnce = me.isApprovedAtOnce(kind, is4k: answer.is4k);
   await _hold(
     context,
-    () => requests.ask(title, is4k: answer.is4k, seasons: answer.seasons),
+    () => requests.ask(title, is4k: answer.is4k, seasons: answer.seasons, match: match),
     done: t(isAtOnce ? 'request_done_now' : 'request_done_waits'),
   );
+}
+
+/// Which series is meant, where the service could not tell by itself.
+Future<SeriesMatch?> _askMatch(BuildContext context, OutsideTitle title) async {
+  final requests = SessionScope.of(context).requests;
+  var matches = const <SeriesMatch>[];
+  final areKnown = await _hold(context, () async => matches = await requests.getMatches(title));
+  if (!areKnown || !context.mounted) {
+    return null;
+  }
+
+  final chosen = await showOptions(
+    context,
+    title: t('request_which_series'),
+    options: [
+      for (final match in matches)
+        Option(
+          value: match,
+          label: match.name,
+          detail: match.year == null ? match.overview : [match.year, ?match.overview].join(' · '),
+        ),
+    ],
+  );
+  return chosen?.value;
 }
 
 /// Only asks when there is something to choose, or when a slip could not be taken back.

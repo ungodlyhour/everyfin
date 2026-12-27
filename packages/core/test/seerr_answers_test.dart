@@ -358,7 +358,7 @@ void main() {
       expect(item.premiereDay, DateTime(1999, 3, 31));
       expect(item.status, isNull);
       expect(title.collection, 2344);
-      expect(title.canBeFetched, isTrue);
+      expect(title.isMatched, isTrue);
       expect(title.seasons, isEmpty);
 
       final [neo, ...] = item.castAndCrew;
@@ -439,9 +439,15 @@ void main() {
       expect(numbers(hasSpecials: true), [1, 0]);
     });
 
-    test('of a series without its number at TheTVDB cannot be fetched', () {
-      expect(readTitle('series-missing').canBeFetched, isTrue);
-      expect(readTitle('series-bare').canBeFetched, isFalse);
+    test('of a series knows whether Sonarr can find it', () {
+      const series = (kind: OutsideKind.series, number: 1);
+      bool isMatched(Map<String, Object?> media) =>
+          mapTitle({'id': 1, 'mediaInfo': media}, series, language: _english, hasSpecials: false)!.isMatched;
+
+      expect(readTitle('series-missing').isMatched, isTrue);
+      expect(readTitle('series-bare').isMatched, isFalse);
+      // Whoever asked for it first has said which one it is.
+      expect((isMatched(const {'tvdbId': 5}), isMatched(const {'tvdbId': null})), (true, false));
     });
 
     test('has only trailers, as links that YouTube knows', () {
@@ -485,6 +491,22 @@ void main() {
     test('is read from what was recorded', () {
       expect(mapCredits(recordedBody('person-credits')), isNotEmpty);
     });
+  });
+
+  test('the series that Sonarr finds by a name are those with a name and a number', () {
+    final matches = mapMatches([
+      {'tvdbId': 5, 'title': 'Ashfall', 'year': 2026, 'overview': 'A mountain wakes up.'},
+      {'tvdbId': 6, 'title': 'Ashfall', 'year': 0},
+      {'tvdbId': 0, 'title': 'Nothing yet'},
+      {'title': 'Without a number'},
+      'nonsense',
+    ]);
+
+    expect(matches, [
+      (number: 5, name: 'Ashfall', year: 2026, overview: 'A mountain wakes up.'),
+      (number: 6, name: 'Ashfall', year: null, overview: null),
+    ]);
+    expect(mapMatches(null), isEmpty);
   });
 
   test('someone from a cast is filled like our own people', () {

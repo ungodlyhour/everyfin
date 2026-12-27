@@ -199,9 +199,26 @@ OutsideTitle? mapTitle(
     in4k: mapReport(media, title: title, is4k: true, viewer: viewer),
     seasons: _mapSeasons(json, hasSpecials: hasSpecials),
     collection: _number(_read<Map<String, Object?>>(json, 'collection'), 'id'),
-    canBeFetched: isFilm || _number(_read<Map<String, Object?>>(json, 'externalIds'), 'tvdbId') != null,
+    isMatched: isFilm || [_read<Map<String, Object?>>(json, 'externalIds'), media].any(_isMatched),
   );
 }
+
+bool _isMatched(Object? json) => (_number(json, 'tvdbId') ?? 0) > 0;
+
+List<SeriesMatch> mapMatches(Object? json) => [
+  if (json is List<Object?>)
+    for (final series in json.where(_isMatched))
+      if (_text(series, 'title') case final name?)
+        (
+          number: _number(series, 'tvdbId')!,
+          name: name,
+          year: switch (_number(series, 'year')) {
+            0 => null,
+            final year => year,
+          },
+          overview: _text(series, 'overview'),
+        ),
+];
 
 /// The one of [country], or else the American one, which is known for most titles.
 String? _findAgeRating(Object? json, {required bool isFilm, required String? country}) {
