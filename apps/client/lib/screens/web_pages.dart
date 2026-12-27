@@ -24,7 +24,8 @@ Uri _serverPage(BuildContext context, String place) =>
 /// Where our plugin is set up.
 Uri pluginPage(BuildContext context) => _serverPage(context, '/configurationpage?name=$appName');
 
-/// The way to the pages where the server is looked after, for whoever does that. Null for all others.
+/// The way to the pages where the server is looked after, for whoever does that. Null for all others. They keep a sign-in of
+/// their own, also in a browser where the app comes from the same server.
 SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.isAdministrator && hasBrowser(context)
     ? SettingRow(
         label: t('server_manage'),
@@ -34,7 +35,17 @@ SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.
       )
     : null;
 
-/// The same for the texts and pictures of one title.
+/// The way to Jellyfin's own page, where the app has come to somebody in its place. Null everywhere else.
+SettingRow? ownPageRow(BuildContext context) => ServicesScope.of(context).platform.page?.server == null
+    ? null
+    : SettingRow(
+        label: t('server_own_page'),
+        detail: () => t('server_own_page_detail'),
+        icon: AppIcons.world,
+        onSelect: (context) => openPage(context, SessionScope.of(context).client.resolve('/web/')),
+      );
+
+/// The way to the texts and pictures of one title there, for whoever looks after the server.
 ItemAction? editAction(BuildContext context, BaseItemDto item) =>
     SessionScope.of(context).profile.isAdministrator && item.canRefresh && hasBrowser(context)
     ? ItemAction(

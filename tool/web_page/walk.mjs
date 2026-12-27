@@ -73,6 +73,19 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await look(), lit);
     });
 
+    test("leads to Jellyfin's own pages in the folder of the server", async () => {
+      const { page, site, signIn, press } = await open({ folders: ['/some/where'] });
+      await signIn();
+      // Not opened, because nobody looks at another tab here.
+      await page.run('self.opened = []; HTMLAnchorElement.prototype.click = function () { self.opened.push([this.href, this.target, this.rel]); }');
+      await press('Settings');
+      await press('Server');
+      await press('Look after this server');
+      await press("Jellyfin's own page");
+      const own = site.addresses[0].replace('everyfin/', 'web/');
+      assert.deepEqual(await page.run('self.opened'), [`${own}#/dashboard`, own].map((address) => [address, '_blank', 'noopener noreferrer']));
+    });
+
     test('says so when it cannot start', async () => {
       const { page, wait } = await open({ missing: /^main\./ });
       await wait('A word about it', () => page.run(`document.querySelector('#start.failed button')?.textContent === 'Try again'`));

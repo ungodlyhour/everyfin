@@ -22,6 +22,7 @@ void main() {
     bool isKeeper = false,
     bool isInHand = true,
     bool hasApps = true,
+    bool isPage = false,
     Map<String, Object?> extra = const {},
   }) async {
     final film = newFilm(1, extra: extra);
@@ -35,6 +36,13 @@ void main() {
     });
     if (hasApps) {
       ctx.platform.otherApps = FakeApps();
+    }
+    if (isPage) {
+      ctx.platform
+        ..page = FakeBrowserPage(
+          server: ServerInfo(id: 's1', name: 'Home', version: '12.4.0', baseUrl: Uri.parse('http://server')),
+        )
+        ..wayOut = Observable(false);
     }
     await ctx.start(phone: isInHand ? phoneSize : null, edges: phoneEdges);
     return ctx;
@@ -129,7 +137,25 @@ void main() {
 
       expect(ctx.rows, contains('Add another address'));
       expect(ctx.rows, isNot(contains('Look after this server')));
+      expect(ctx.rows, isNot(contains("Jellyfin's own page")));
       await ctx.finish();
     });
+
+    for (final isKeeper in [true, false]) {
+      testWidgets('have another one for ${isKeeper ? 'whoever looks after it' : 'everybody'} in a browser', (
+        tester,
+      ) async {
+        final ctx = await open(tester, isKeeper: isKeeper, isPage: true);
+        ctx.session.places.add(Place.settings);
+        await ctx.settle();
+        await ctx.tapRow('Server');
+        expect(ctx.rows.contains('Look after this server'), isKeeper);
+
+        await ctx.tapRow("Jellyfin's own page");
+
+        expect(ctx.platform.otherApps!.opened, [Uri.parse('http://server/web/')]);
+        await ctx.finish();
+      });
+    }
   });
 }

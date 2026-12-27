@@ -2559,7 +2559,8 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - A page from elsewhere asks for the address of a server, and says that a browser cannot look for one.
 - It works with plain http in one's own network. What browsers allow only with https is left out there without a word, such as keeping the screen on.
 
-**Check:** `tool/test_web.sh` opens it at the root, in folders of a proxy, and from elsewhere. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
+- Settings, Server leads everybody to Jellyfin's own page, and whoever looks after the server to its dashboard as well (PHN-35). Both open in a new tab, because the app and what it plays go on meanwhile. That page has a sign-in of its own, and both lines say so before anybody goes. Whoever is signed in there already is not asked.
+**Check:** `tool/test_web.sh` opens it at the root, in folders of a proxy, and from elsewhere, and presses both lines. Open `<server>/everyfin/` on another computer in the network, with http and the name of the server, sign in and play a film.
 
 ### WEB-3: signing in, and several people
 

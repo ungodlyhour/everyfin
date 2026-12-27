@@ -137,6 +137,7 @@ class _SettingsViewState extends State<SettingsView> {
           ])
             SettingRow(label: t(key), icon: icon, onSelect: _opens(const ServerPage())),
           ?keeperRow(context),
+          ?ownPageRow(context),
           ...pluginRows(session),
         ],
       ),

@@ -146,6 +146,7 @@ class _ServerPageState extends State<ServerPage> {
         SettingRow(label: t('speed'), detail: () => _speed, icon: AppIcons.speed, onSelect: (_) => _measure()),
         if (ServicesScope.of(context).platform.page?.server == null) ..._listAddresses(addresses),
         ?keeperRow(context),
+        ?ownPageRow(context),
         ...pluginRows(_session),
       ],
     );
