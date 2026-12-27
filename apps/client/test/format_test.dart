@@ -1,3 +1,4 @@
+import 'package:client/download_words.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:core/core.dart';
@@ -17,6 +18,14 @@ void main() {
   });
 
   final noon = DateTime(2026, 6, 10, 12);
+
+  test('download progress says when less than a minute is left', () {
+    String detail(int seconds) =>
+        describeProgress(received: 3000000, total: 4000000, isGuess: false, left: Duration(seconds: seconds));
+
+    expect(detail(59), '3 of 4 MB · less than a minute');
+    expect(detail(60), '3 of 4 MB · 1 min');
+  });
 
   test('days next to today have a name', () {
     expect(describeDay(DateTime(2026, 6, 9, 23), today: noon), 'Yesterday');
