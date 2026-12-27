@@ -1015,6 +1015,7 @@
   "player_notice_codec": "Your server is too slow for {codec}, so it sends another format",
   "player_notice_delivery": "Your server is converting this video",
   "player_notice_draw_in_subtitles": "Under Subtitles you can have them drawn into the video instead",
+  "player_notice_press": "This browser plays nothing before you have pressed something. Press Play.",
   "player_notice_quality": "Slow connection, so the quality was lowered",
   "player_notice_speed": "This can only play at normal speed",
   "player_notice_start": "This couldn't start at that point. Rewind to get there",

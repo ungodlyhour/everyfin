@@ -525,6 +525,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.subtitlesFailed => _withWayOut(t('player_notice_subtitles')),
     PlaybackNotice.speedRefused => t('player_notice_speed'),
     PlaybackNotice.startMissed => t('player_notice_start'),
+    PlaybackNotice.pressMissing => t('player_notice_press'),
   });
 
   String _withWayOut(String notice) =>

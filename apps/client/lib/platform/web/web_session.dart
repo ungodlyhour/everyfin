@@ -250,7 +250,7 @@ class WebSession implements PlayerSession {
   void _onPlayRefused(Object error) {
     if (_isPlayWanted && !isDone && '$error'.contains('NotAllowed')) {
       _isPlayWanted = false;
-      _events.add(const PlayerInterrupted());
+      _events.add(const PlayerInterrupted(needsPress: true));
     }
   }
 

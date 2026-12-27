@@ -27,11 +27,14 @@ class PlayerFailed extends PlayerEvent {
 /// The device paused it by itself, because someone calls, another app plays or the headphones were pulled out. Said
 /// again whenever the device does not let it play after [PlayerSession.play]. A pause that was asked for is not said.
 class PlayerInterrupted extends PlayerEvent {
-  const PlayerInterrupted({this.isBrief = false});
+  const PlayerInterrupted({this.isBrief = false, this.needsPress = false});
 
   /// Whether the device means to give the sound back, as during a call. Not so once another app took over for good, or
   /// the headphones are gone: going on by itself then would surprise everyone in the room.
   final bool isBrief;
+
+  /// Whether the device lets nothing be heard before somebody has pressed something, as browsers do.
+  final bool needsPress;
 }
 
 /// The device lets it play again after [PlayerInterrupted]. Only said where the device wants what played to go on, as

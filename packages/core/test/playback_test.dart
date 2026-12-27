@@ -1355,6 +1355,17 @@ void main() {
       expect(ctx.phase, PlaybackPhase.paused);
     });
 
+    test('says so when it only waits for somebody to press something', () async {
+      final ctx = await given();
+      await ctx.sut.play();
+
+      ctx.player.current.emit(const PlayerInterrupted(needsPress: true));
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.notices, [PlaybackNotice.pressMissing]);
+    });
+
     test('going on asks the device, which may say no again', () async {
       final ctx = await given();
 

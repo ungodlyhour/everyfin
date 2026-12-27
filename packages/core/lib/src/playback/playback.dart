@@ -51,6 +51,9 @@ enum PlaybackNotice {
   subtitlesFailed,
   speedRefused,
   startMissed,
+
+  /// See [PlayerInterrupted.needsPress].
+  pressMissing,
 }
 
 /// What is known about a video in HDR on this screen.
@@ -3053,6 +3056,9 @@ class Playback {
     interruption.value = event;
     isPaused.value = true;
     _isCatchingUp = false;
+    if (event.needsPress) {
+      _notices.add(PlaybackNotice.pressMissing);
+    }
     if (state.value.phase == PlaybackPhase.playing) {
       _showPaused();
       _reportProgress();
