@@ -49,3 +49,20 @@ resource "cloudflare_dns_record" "dmarc" {
   content = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""
   ttl     = 1
 }
+
+# A Jellyfin server with free films, which those who look at the app for a shop can sign in to. Where it stands is not written
+# here. "proxied" stays off, because Cloudflare does not want whole films to go through its network.
+variable "demo_server" {
+  description = "The name that the demo server's place already has."
+  type        = string
+  sensitive   = true
+}
+
+resource "cloudflare_dns_record" "demo" {
+  zone_id = local.everyfin_org
+  name    = "demo.everyfin.org"
+  type    = "CNAME"
+  content = var.demo_server
+  proxied = false
+  ttl     = 1
+}
