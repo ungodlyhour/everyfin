@@ -32,6 +32,9 @@ private val ENDS = 36..37
 private const val UNIT_BEGINS = 1
 private const val BEGINNING_BYTES = 4
 
+/** Room for a large picture in 4K. It grows for one that takes more. */
+private const val LARGE_PICTURE = 4 shl 20
+
 private const val TWO_LAYERS = "dvhe.07"
 private const val ONE_LAYER = "dvhe.08"
 
@@ -148,6 +151,14 @@ class FirstLayer(private val choose: (Format) -> Layers) {
         override fun getUnderlyingImplementation(): Extractor = inner.underlyingImplementation
     }
 
+    /**
+     * Messages with HDR10+ in the first picture, and what comes [behind] them. A decoder for HDR10 gets them and one for Dolby
+     * Vision does not, and which of the two it is shows at the end of that picture.
+     */
+    private class Waiting(val messages: ParsableByteArray) {
+        val behind = ParsableByteArray(ByteArray(LARGE_PICTURE), 0)
+    }
+
     /** What happens to the unit that comes in now. */
     private enum class Now { NOT_KNOWN, PASSED_ON, LEFT_OUT, HELD }
 
@@ -169,6 +180,7 @@ class FirstLayer(private val choose: (Format) -> Layers) {
 
         /** For as long as nobody knows whether its two layers are there. */
         private var undecided: Format? = null
+        private val waiting = mutableListOf<Waiting>()
 
         // Of the picture that comes in now.
         private var now = Now.PASSED_ON
@@ -182,6 +194,7 @@ class FirstLayer(private val choose: (Format) -> Layers) {
         fun begin() {
             now = Now.PASSED_ON
             held.reset(0)
+            waiting.clear()
             hasSecond = false
             hasExplanation = false
             isExplained = false
@@ -209,7 +222,7 @@ class FirstLayer(private val choose: (Format) -> Layers) {
         }
 
         override fun sampleData(input: DataReader, length: Int, mayEnd: Boolean, part: Int): Int {
-            if (now == Now.PASSED_ON) {
+            if (now == Now.PASSED_ON && waiting.isEmpty()) {
                 return track.sampleData(input, length, mayEnd, part)
             }
 
@@ -251,8 +264,8 @@ class FirstLayer(private val choose: (Format) -> Layers) {
             }
             when (now) {
                 Now.LEFT_OUT -> data.skipBytes(length)
-                Now.HELD -> hold(data, length)
-                else -> return track.sampleData(data, length, part)
+                Now.HELD -> held.add(data, length)
+                else -> return pass(data, length, part)
             }
             missing += length
         }
@@ -279,15 +292,14 @@ class FirstLayer(private val choose: (Format) -> Layers) {
             passBeginning(part)
         }
 
-        private fun passBeginning(part: Int = TrackOutput.SAMPLE_DATA_PART_MAIN) {
-            beginning.position = 0
-            track.sampleData(beginning, BEGINNING_BYTES, part)
+        private fun pass(data: ParsableByteArray, length: Int, part: Int = TrackOutput.SAMPLE_DATA_PART_MAIN) {
+            val last = waiting.lastOrNull() ?: return track.sampleData(data, length, part)
+            last.behind.add(data, length)
         }
 
-        private fun hold(data: ParsableByteArray, length: Int) {
-            val size = held.limit()
-            held.setLimit(size + length)
-            data.readBytes(held.data, size, length)
+        private fun passBeginning(part: Int = TrackOutput.SAMPLE_DATA_PART_MAIN) {
+            beginning.position = 0
+            pass(beginning, BEGINNING_BYTES, part)
         }
 
         /** Nothing that has to be changed is as long as this, so it is damaged, or something else. */
@@ -308,17 +320,25 @@ class FirstLayer(private val choose: (Format) -> Layers) {
                 missing += BEGINNING_BYTES
             } else if (now == Now.HELD && kind == ABOUT_PICTURE) {
                 rewriter.rewrite(held)
-            } else if (now == Now.HELD && hideHdr10Plus(held.data, held.limit())) {
-                give(held)
+            } else if (now == Now.HELD && undecided != null && hasHdr10Plus(held.data, held.limit())) {
+                waiting += Waiting(ParsableByteArray(held.data.copyOf(held.limit())))
+            } else if (now == Now.HELD) {
+                giveMessages(held)
             }
             held.reset(0)
             now = Now.PASSED_ON
         }
 
+        private fun giveMessages(unit: ParsableByteArray) {
+            if (layers != Layers.REWRITTEN || hideHdr10Plus(unit.data, unit.limit())) {
+                give(unit)
+            }
+        }
+
         private fun give(unit: ParsableByteArray) {
             passBeginning()
             unit.position = 0
-            track.sampleData(unit, unit.limit())
+            pass(unit, unit.limit())
             missing -= BEGINNING_BYTES + unit.limit()
         }
 
@@ -360,6 +380,22 @@ class FirstLayer(private val choose: (Format) -> Layers) {
             layers = found
             hasGivenMore = isAsChosen
             track.format(film.showing(found))
+            val all = waiting.toList()
+            waiting.clear()
+            for (part in all) {
+                giveMessages(part.messages)
+                pass(part.behind, part.behind.limit())
+            }
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+private fun ParsableByteArray.add(data: ParsableByteArray, length: Int) {
+    val size = limit()
+    if (size + length > capacity()) {
+        ensureCapacity(maxOf(size + length, 2 * capacity()))
+    }
+    setLimit(size + length)
+    data.readBytes(this.data, size, length)
 }

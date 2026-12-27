@@ -360,10 +360,15 @@ class FirstLayerTest {
         assertArrayEquals(wholeOf(first, RPU.expected, end), queue.pictures[2])
     }
 
+    private val colours = "4e01891833c286c41d4c0bb884d03e803d13404200989680000003000180".hexToByteArray()
+    private val hdr10Plus = "4e010431b5003c000104014000008080".hexToByteArray()
+
+    /** Together with the brightness of the film in one unit, and what becomes of that beside Dolby Vision. */
+    private val shared = "4e01040ab5003c00010401400001900403e8009680".hexToByteArray()
+    private val hidden = "4e01050ab5003c00010401400001900403e8009680".hexToByteArray()
+
     @Test
     fun `beside Dolby Vision there is no HDR10+, and in HDR10 it stays`() {
-        val colours = "4e01891833c286c41d4c0bb884d03e803d13404200989680000003000180".hexToByteArray()
-        val hdr10Plus = "4e010431b5003c000104014000008080".hexToByteArray()
         val picture = newPicture(RPU.ofDisc, colours, hdr10Plus)
 
         openForOneLayer()
@@ -374,6 +379,50 @@ class FirstLayerTest {
         open(newFilm())
         file.send(*picture)
         assertArrayEquals(wholeOf(colours, hdr10Plus, first), queue.pictures.removeAt(0))
+    }
+
+    /** As long as one in 4K can be. */
+    private val large = newUnit(WHOLE, 3_000_000)
+
+    @Test
+    fun `a film that turns out to be HDR10 has HDR10+ from its first picture on`() {
+        val second = arrayOf(newUnit(SECOND_LAYER, 9_000), RPU.ofDisc.copyOf(100))
+        for (header in listOf(0, 2)) {
+            for ((layers, more) in listOf(Layers.MISSING to emptyArray(), Layers.FIRST to second)) {
+                file.headerBytes = header
+                openForOneLayer()
+
+                file.send(colours, shared, hdr10Plus, first, large, *more)
+                file.send(hdr10Plus, first)
+
+                assertEquals(layers, queue.format!!.layers)
+                assertArrayEquals("$header, $layers", wholeOf(colours, shared, hdr10Plus, first, large), queue.pictures.removeAt(0))
+                assertArrayEquals(wholeOf(hdr10Plus, first), queue.pictures.removeAt(0))
+            }
+        }
+    }
+
+    @Test
+    fun `a film in Dolby Vision has no HDR10+ from its first picture on`() {
+        openForOneLayer()
+
+        repeat(2) { file.send(colours, shared, hdr10Plus, first, large, RPU.ofDisc, newUnit(END, 2)) }
+
+        val expected = wholeOf(colours, hidden, first, large, RPU.expected, newUnit(END, 2))
+        queue.pictures.forEach { assertArrayEquals(expected, it) }
+        assertEquals(2, queue.pictures.size)
+    }
+
+    @Test
+    fun `a jump in the middle of a first picture with HDR10+ leaves nothing of it behind`() {
+        val opened = openForOneLayer()
+        file.begin(hdr10Plus)
+        file.begin(large)
+
+        opened.seek(0, 0)
+        file.send(*newPicture(RPU.ofDisc))
+
+        assertArrayEquals(wholeOf(first, RPU.expected), queue.pictures.single())
     }
 
     @Test

@@ -49,6 +49,16 @@ class Hdr10PlusTest {
     }
 
     @Test
+    fun `finds it in any place, and nothing else`() {
+        for (messages in listOf(arrayOf(HDR10_PLUS), arrayOf(COLOURS, HDR10_PLUS), arrayOf(HDR10_PLUS, BRIGHTNESS))) {
+            assertTrue(hasHdr10Plus(unitOf(*messages), unitOf(*messages).size))
+        }
+        for (messages in listOf(arrayOf(COLOURS, BRIGHTNESS), arrayOf(HIDDEN), arrayOf())) {
+            assertFalse(hasHdr10Plus(unitOf(*messages), unitOf(*messages).size))
+        }
+    }
+
+    @Test
     fun `reads no further than the unit goes, however damaged`() {
         val whole = unitOf(COLOURS, HDR10_PLUS, "ff".repeat(9))
         for (length in 0..whole.size) {

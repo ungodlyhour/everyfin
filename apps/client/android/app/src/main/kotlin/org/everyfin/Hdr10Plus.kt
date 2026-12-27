@@ -52,25 +52,40 @@ private class Messages(private val unit: ByteArray, length: Int) {
     }
 }
 
-/**
- * Some chips show nothing at all, or everything in purple, when a film has both Dolby Vision and HDR10+:
- * https://github.com/androidx/media/issues/1895. A decoder for Dolby Vision has no use for the latter. So where other messages
- * share a [unit] with it, it becomes one that everybody passes over. Says whether there are any others.
- */
-fun hideHdr10Plus(unit: ByteArray, length: Int): Boolean {
+/** Calls [onMessage] for each message of a [unit] with where its kind stands, and whether it is HDR10+. */
+private inline fun readMessages(unit: ByteArray, length: Int, onMessage: (kindAt: Int, isHdr10Plus: Boolean) -> Unit) {
     val messages = Messages(unit, length)
-    var hasOthers = !messages.hasMore
     while (messages.hasMore) {
         val kindAt = messages.at
         val kind = messages.readNumber()
         val size = messages.readNumber()
         val begin = messages.at
         messages.skip(size)
-        if (kind == REGISTERED && HDR10_PLUS.indices.all { unit.getOrNull(begin + it) == HDR10_PLUS[it] }) {
+        onMessage(kindAt, kind == REGISTERED && HDR10_PLUS.indices.all { unit.getOrNull(begin + it) == HDR10_PLUS[it] })
+    }
+}
+
+fun hasHdr10Plus(unit: ByteArray, length: Int): Boolean {
+    var isFound = false
+    readMessages(unit, length) { _, isHdr10Plus -> isFound = isFound || isHdr10Plus }
+    return isFound
+}
+
+/**
+ * Some chips show nothing at all, or everything in purple, when a film has both Dolby Vision and HDR10+:
+ * https://github.com/androidx/media/issues/1895. A decoder for Dolby Vision has no use for the latter. So where other messages
+ * share a [unit] with it, it becomes one that everybody passes over. Says whether there are any others.
+ */
+fun hideHdr10Plus(unit: ByteArray, length: Int): Boolean {
+    var isHidden = false
+    var hasOthers = false
+    readMessages(unit, length) { kindAt, isHdr10Plus ->
+        if (isHdr10Plus) {
             unit[kindAt] = UNREGISTERED.toByte()
+            isHidden = true
         } else {
             hasOthers = true
         }
     }
-    return hasOthers
+    return hasOthers || !isHidden
 }
