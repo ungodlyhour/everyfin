@@ -148,7 +148,7 @@ class Services {
   final playerTurns = PlayerTurns();
   late final screen = ScreenKeeper(platform);
   late final Hands? hands = platform.isNear || platform.isPointedAt ? Hands(platform.atHand.value) : null;
-  final openStreams = OpenStreams();
+  final _openStreams = <String, OpenStreams>{};
   final _checking = <String, Future<void>>{};
 
   /// Whoever has opened the app has pressed something for that.
@@ -326,6 +326,9 @@ class Services {
     await platform.store.flush();
   }
 
+  /// What the server of [account] keeps open for whoever is on this device.
+  OpenStreams openStreamsOf(Account account) => _openStreams.putIfAbsent(account.serverId, OpenStreams.new);
+
   /// Ends a sign-in on the server too, but signs out here even when that fails. The server hears of it once it has
   /// back what it opened, which can take minutes for a channel that nobody waited for. [casts] are those of [account],
   /// when they are there already.
@@ -336,7 +339,7 @@ class Services {
     await theirs?.signOut().timeout(lastReportLimit, onTimeout: () {});
     if (!account.isSignedOut) {
       unawaited(
-        openStreams
+        openStreamsOf(account)
             .whenReturned(account.token)
             .then((_) => client.session.reportSessionEnded())
             .onError<Exception>((error, _) => logger.debug('Server did not end the session: $error')),
@@ -899,13 +902,13 @@ class Session {
           logger: _services.logger,
           queue: queue,
           now: _services.clock.steadyNow,
-          streams: _services.openStreams,
+          streams: _services.openStreamsOf(account),
           kept: _services.platform.isAlone
               ? KeptChannel(
                   store: _services.platform.store,
                   accountId: account.id,
                   userId: account.userId,
-                  streams: _services.openStreams,
+                  streams: _services.openStreamsOf(account),
                   isKnown: _isSignedIn,
                   logger: _services.logger,
                 )
@@ -917,7 +920,7 @@ class Session {
         background: _services.background,
         logger: _services.logger,
         turns: _services.playerTurns,
-        streams: _services.openStreams,
+        streams: _services.openStreamsOf(account),
         relay: _services.platform.relay,
         ranges: _services.shownRanges,
         refused: _services.refusedFiles,

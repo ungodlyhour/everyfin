@@ -276,7 +276,6 @@ class TestContext {
     PlayerTurns? turns,
     OpenStreams? streams,
     KeptChannel? kept,
-    String address = 'http://server',
     ServerRoute? route,
     this.relay,
     this.capabilities = testCapabilities,
@@ -345,7 +344,7 @@ class TestContext {
         ],
       },
     });
-    final client = server.client(address: address, route: route);
+    final client = server.client(route: route);
     sut = Playback(
       background: testBackground,
       client: client,

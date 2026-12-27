@@ -7,8 +7,9 @@ import 'planner.dart';
 
 typedef _OpenStream = ({JellyfinClient client, Future<void> isBack});
 
-/// What servers keep open for this app, such as the tuner of a channel, or are still busy opening. Everyone who uses
-/// the app shares it, because the tuner that the last person left may be the only one the server has.
+/// What a server keeps open for this app, such as the tuner of a channel, or is still busy opening. Everyone who uses the
+/// app with that server shares it, because the tuner that the last person left may be the only one the server has. Another
+/// server has one of its own: it may give its channels the same numbers.
 class OpenStreams {
   final _open = <_OpenStream>{};
 
@@ -18,14 +19,14 @@ class OpenStreams {
   /// The channels that this run of the app has opened. What an earlier one has left open is not among them.
   final channels = <OpenChannel>{};
 
-  /// The live streams that a server is still to take back by itself, each with the time it has for that.
+  /// The live streams that the server is still to take back by itself, each with the time it has for that.
   final _leftToServer = <String, ({OpenChannel channel, Timer timer, DateTime until})>{};
 
   /// Completes when it is clear whether a conversion of an earlier run was still running, or cannot be found out in time.
   /// One that begins meanwhile would look the same.
   Future<void> isLeftClear = Future.value();
 
-  /// Whether no player has asked a server to convert anything since the app began.
+  /// Whether no player has asked the server to convert anything since the app began.
   bool isUntouched = true;
 
   /// The server takes a live stream back by itself, but only for as long as this device does not say that it has the same one
@@ -67,11 +68,8 @@ class OpenStreams {
     unawaited(stream.isBack.whenComplete(() => streams.remove(stream)));
   }
 
-  /// What may come back soon on a server, for whoever wants something opened there.
-  Set<Future<void>> awaitedOn(Uri server) => {
-    for (final (:client, :isBack) in _awaited)
-      if (client.baseUrl == server) isBack,
-  };
+  /// What may come back soon, for whoever wants something opened.
+  Set<Future<void>> get awaited => {for (final stream in _awaited) stream.isBack};
 
   /// Completes when a sign-in has nothing left to give back. Without it the server would not take anything back.
   Future<void> whenReturned(String? token) => Future.wait([

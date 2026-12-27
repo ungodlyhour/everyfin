@@ -2978,7 +2978,7 @@ class Playback {
   /// Whoever watches waits only for so long. The request itself goes on, because nothing but its answer tells what to
   /// give back.
   Future<PlaybackPlan?> _prepare(PlaybackRequest request, bool Function() isStale) {
-    final others = _streams.awaitedOn(_client.baseUrl);
+    final others = _streams.awaited;
     var isLate = false;
     final answer = _ask(request, others: others, isStale: () => isLate || isStale());
     final inTime = answer.timeout(
