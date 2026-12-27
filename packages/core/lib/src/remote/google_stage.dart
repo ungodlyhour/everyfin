@@ -20,6 +20,7 @@ class GoogleStage implements CastCarrier {
        _logger = logger;
 
   static const _gone = CastFailure(CastFailureKind.refused, 'The page is gone');
+  static const _left = CastFailure(CastFailureKind.unreachable, 'The device is left');
 
   final CastNeighbour _device;
   final GoogleCast _google;
@@ -164,12 +165,17 @@ class GoogleStage implements CastCarrier {
   }
 
   Future<void> _start() async {
+    if (_isLeft) {
+      // Google's code has one session for everybody, and by now that may be the one of somebody else.
+      throw _left;
+    }
+
     final session = await _google.start(_device, limit: castReachLimit, onSaid: _hear, onChanged: _change);
     _isFound = session.wasThere;
     if (_isLeft) {
       // Nobody is left who could end it later.
       _isFound ? session.leave() : session.end().ignore();
-      throw const CastFailure(CastFailureKind.unreachable, 'The device is left');
+      throw _left;
     }
     _session = session;
   }

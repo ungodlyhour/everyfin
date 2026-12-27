@@ -149,6 +149,20 @@ void main() {
       expect(ctx.remote.item!.id, 'a');
     });
 
+    checkGoogle('that only gets there after somebody else has cast leaves that alone', (ctx) async {
+      await comeBack(ctx, meanwhile: () => ctx.google.findTime = second * 14, wait: second);
+      ctx.google.findTime = second;
+      ctx.sut.stop();
+      ctx.restart(userId: 'mum');
+      await ctx.cast(kitchen);
+      await ctx.play(['b']);
+      expect((ctx.google.starts, ctx.remote.item!.id), (2, 'b'));
+
+      await ctx.time.pass(second * 6);
+
+      expect((ctx.google.starts, ctx.device.lines, ctx.devices['kitchen']!.lines), (2, 0, 1));
+    });
+
     checkGoogle('asks nothing of Google when our page is gone', (ctx) async {
       await comeBack(ctx, meanwhile: ctx.device.leavePage);
 
