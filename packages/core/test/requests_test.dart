@@ -561,6 +561,25 @@ void main() {
       expect(server.to('/Items').first.uri.queryParameters['includeItemTypes'], 'Movie');
     });
 
+    for (final (who, permissions, asker, standing) in [
+      ('somebody else', 32, 3, Standing.free),
+      ('somebody else, for whoever may see that', 32 | 16384, 3, Standing.declined),
+      ('them', 32, 2, Standing.declined),
+    ]) {
+      test('that was declined for $who is ${standing.name}', () async {
+        final requests = [newRequest(1, asker: asker, status: 3)];
+        final (server: _, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/movie/9': newTitle(9, status: 1, requests: requests),
+        }, permissions: permissions);
+
+        final title = await sut.getTitle(newOutside(9));
+
+        expect(title.normal.standing, standing);
+        expect(title.normal.requests, hasLength(standing == Standing.free ? 0 : 1));
+        expect(sut.reportOf(newOutside(9)).standing, standing);
+      });
+    }
+
     test('comes with what someone may do by now, when they could not ask for it before', () async {
       final (:server, :sut, :connection, logger: _) = newContext({'GET /api/v1/movie/9': newTitle(9)}, permissions: 0);
       await connection.refreshPerson();

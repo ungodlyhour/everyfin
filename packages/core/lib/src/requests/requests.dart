@@ -295,7 +295,12 @@ class Requests {
   Future<OutsideTitle> _askForTitle(OutsideRef title) async {
     final asked = _turn;
     final answer = await _connection.run(
-      (service) => service.getTitle(title, language: language(), hasSpecials: _connection.facts?.hasSpecials ?? false),
+      (service) => service.getTitle(
+        title,
+        language: language(),
+        hasSpecials: _connection.facts?.hasSpecials ?? false,
+        viewer: _connection.person,
+      ),
     );
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
     _collections[title] = answer.collection;

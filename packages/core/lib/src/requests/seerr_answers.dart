@@ -168,7 +168,13 @@ int? _countSeasons(Object? json) {
   return count == 0 ? null : count;
 }
 
-OutsideTitle? mapTitle(Object? json, OutsideRef title, {required LanguageTag language, required bool hasSpecials}) {
+OutsideTitle? mapTitle(
+  Object? json,
+  OutsideRef title, {
+  required LanguageTag language,
+  required bool hasSpecials,
+  SeerrPerson? viewer,
+}) {
   if (_number(json, 'id') == null) {
     return null;
   }
@@ -183,8 +189,8 @@ OutsideTitle? mapTitle(Object? json, OutsideRef title, {required LanguageTag lan
       people: _mapPeople(json),
       trailers: _mapTrailers(json),
     ),
-    normal: mapReport(media, title: title, is4k: false),
-    in4k: mapReport(media, title: title, is4k: true),
+    normal: mapReport(media, title: title, is4k: false, viewer: viewer),
+    in4k: mapReport(media, title: title, is4k: true, viewer: viewer),
     seasons: _mapSeasons(json, hasSpecials: hasSpecials),
     collection: _number(_read<Map<String, Object?>>(json, 'collection'), 'id'),
     canBeFetched: isFilm || _number(_read<Map<String, Object?>>(json, 'externalIds'), 'tvdbId') != null,
@@ -310,12 +316,15 @@ const _requestStatuses = {
 const _telling = [Standing.loading, Standing.waiting, Standing.approved, Standing.failed];
 
 /// How it stands with a title in one quality. The requests come before the number of the title, which can stay as it was
-/// after one was taken back.
-Report mapReport(Object? media, {required OutsideRef title, required bool is4k}) {
+/// after one was taken back. That somebody else was refused is nothing for a [viewer] who may not see their requests.
+Report mapReport(Object? media, {required OutsideRef title, required bool is4k, SeerrPerson? viewer}) {
   final suffix = is4k ? '4k' : '';
   final files = _list(media, 'downloadStatus$suffix');
   final download = _mapDownload(files);
-  final requests = _mapRequests(media, title: title, is4k: is4k);
+  final requests = [
+    for (final request in _mapRequests(media, title: title, is4k: is4k))
+      if (request.status != RequestStatus.declined || (viewer?.canSee(request) ?? true)) request,
+  ];
   final number = _number(media, 'status$suffix');
   final asked = [for (final request in requests) ?_standingOf(request.status, isLoading: download != null)];
   return Report(

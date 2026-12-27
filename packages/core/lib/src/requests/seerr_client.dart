@@ -143,6 +143,8 @@ class SeerrPerson {
 
   bool get canSeeOthers => _has(_Right.manageRequests | _Right.viewRequests);
 
+  bool canSee(TitleRequest request) => request.askerId == id || canSeeOthers;
+
   /// Whether they have one of these [rights].
   bool _has(int rights) => permissions & (rights | _Right.admin) != 0;
 }
@@ -354,8 +356,13 @@ class SeerrClient {
       BaseItemDto.of(id: outsideId(kind, value), type: BaseItemKind.studio, name: key),
   ];
 
-  /// Seasons of specials are left out where it does not take them.
-  Future<OutsideTitle> getTitle(OutsideRef title, {required LanguageTag language, bool hasSpecials = false}) async {
+  /// Seasons of specials are left out where it does not take them, and so is what [viewer] has no business to know.
+  Future<OutsideTitle> getTitle(
+    OutsideRef title, {
+    required LanguageTag language,
+    bool hasSpecials = false,
+    SeerrPerson? viewer,
+  }) async {
     final path = _pathOf(title);
     final answer = await _ask(
       'GET',
@@ -365,7 +372,8 @@ class SeerrClient {
       // One with hundreds of episodes takes it long.
       timeout: title.kind == OutsideKind.series ? seerrSlowTimeout : seerrTimeout,
     );
-    return mapTitle(answer, title, language: language, hasSpecials: hasSpecials) ?? (throw _nonsense(path));
+    return mapTitle(answer, title, language: language, hasSpecials: hasSpecials, viewer: viewer) ??
+        (throw _nonsense(path));
   }
 
   Future<List<OutsideCard>> getCollection(int number, {required LanguageTag language}) async =>

@@ -981,7 +981,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Whoever may decide sees on the tab how many requests wait. OK on one that waits asks, with who would like what, and since when. Approving is the first answer, so that it takes two presses. Afterwards the card is gone at once and the next one has the highlight, also while the list is still asked for.
 - The page of a title and the menu of its card offer the same. Where a request is only about some seasons, or about 4K, the button says so.
 - What someone else decided meanwhile is said, and it is asked for again. When the answer never came, the request still waits.
-- Everyone else sees on the page of a title only that somebody requested it, and not who.
+- Everyone else sees on the page of a title only that somebody requested it, and not who. That a request of somebody else was declined is between them and whoever may see the requests of others: for everyone else the title is as free as before.
 
 **Check:** let three people request something and decide on all three from the couch. Decide one in the browser first, then the same one on the TV. Look at the page of a title that waits as someone who does not decide.
 
