@@ -109,4 +109,19 @@ Future<void> _try() async {
       expect((await session.getPosition()).inMilliseconds, lessThan(2000));
     },
   );
+
+  test('A film in pieces that is paused says so when none come from where somebody goes', () async {
+    final server = await FarVideos.serve();
+    addTearDown(server.close);
+    final session = await open(server, 'far.m3u8');
+    await session.prepare();
+    final news = session.events.first;
+    server.isEmpty = true;
+    await server.countAsked();
+
+    // It never has that much waiting.
+    await expectLater(session.seek(const Duration(seconds: 40)), throwsA(isA<PlayerException>()));
+
+    expect(await news.timeout(const Duration(seconds: 1)), isA<PlayerFailed>());
+  });
 }

@@ -151,8 +151,9 @@ abstract interface class PlayerSession {
 
   Future<void> pause();
 
-  /// Completes when the picture is there. Throws [PlayerException] rather than wait forever, or be somewhere else. Of a
-  /// video that is still being made a player may not know everything yet that the server has.
+  /// Completes when the picture is there. Throws [PlayerException] rather than wait forever, or be somewhere else. A player
+  /// that does not go on at all after that says [PlayerFailed] as well. Of a video that is still being made it may not know
+  /// everything yet that the server has.
   ///
   /// It may end up to [early] before that, or up to [late] after it, where a picture is whole that needs no other. A player
   /// for which that is no quicker goes to the very place.

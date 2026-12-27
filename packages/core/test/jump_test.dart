@@ -657,6 +657,25 @@ void main() {
     });
   });
 
+  for (final isPaused in [false, true]) {
+    test('a jump that ends the player leads there in a new one, which ${isPaused ? 'waits' : 'plays'}', () async {
+      final ctx = TestContext(isDirect: false);
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+      await (isPaused ? ctx.sut.pause() : null);
+      final last = ctx.player.current..canSeek = false;
+      last.onSeek = () => last.emit(const PlayerFailed('Nothing comes from there'));
+
+      await ctx.sut.seekTo(_minute * 10);
+      await ctx.settle();
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, contains('seek 600'));
+      expect(ctx.player.current.log, isPaused ? isNot(contains('play')) : contains('play'));
+      expect(ctx.sut.position.value, _minute * 10);
+    });
+  }
+
   group('a jump back in a video that comes in pieces of six seconds', () {
     (TestContext, FakeRelay) newContext({PlaybackCapabilities capabilities = testCapabilities}) {
       final relay = FakeRelay()

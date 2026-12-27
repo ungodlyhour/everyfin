@@ -158,7 +158,7 @@ class WebSession implements PlayerSession {
     }
   }
 
-  /// Whoever waits hears of it, and otherwise it is said once.
+  /// Said once. Whoever waits hears of it as well, but takes it for a place that nobody gets to, with everything else in order.
   void _fail(PlayerException problem, {bool isDecoderLost = false}) {
     if (isDone) {
       return;
@@ -166,7 +166,7 @@ class WebSession implements PlayerSession {
 
     _problem = problem;
     _stopWatching();
-    if (_isReady && _waits.isEmpty) {
+    if (_isReady) {
       _events.add(PlayerFailed(problem.reason, isRefusal: problem.isRefusal, isDecoderLost: isDecoderLost));
     }
     _endWaits(problem);
