@@ -14,7 +14,7 @@ import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_head.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -69,6 +69,24 @@ void main() {
   }
 
   group('the head of home', () {
+    testWidgets('a long name is there whole on the smallest phone', (tester) async {
+      final ctx = await open(
+        tester,
+        phone: const Size(320, 568),
+        answers: {
+          'GET /UserItems/Resume': newPage([
+            newFilm(1, extra: {'Name': 'Alice’s Adventures in Wonderland'}),
+            newFilm(2),
+          ]),
+        },
+      );
+
+      final name = inHead(find.text('Alice’s Adventures in Wonderland'));
+      expect(tester.renderObject<RenderParagraph>(name).didExceedMaxLines, isFalse);
+      expect(tester.getRect(inHead(find.byType(ButtonRow))).bottom, lessThan(568 / 2));
+      await ctx.finish();
+    });
+
     testWidgets('is what was begun last, with how much is left, and its row begins with the second', (tester) async {
       final ctx = await open(
         tester,

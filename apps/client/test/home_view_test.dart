@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/button_row.dart';
+import 'package:client/components/facts_line.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/places_bar.dart';
@@ -9,6 +10,7 @@ import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/constants.dart';
 import 'package:client/theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +122,50 @@ void main() {
         final heading = tester.getRect(find.byType(ItemHeading));
         expect(heading.right, lessThanOrEqualTo(window.width));
         expect(heading.bottom, lessThan(tester.getRect(find.byType(ShelfTitle).first).top));
+        await ctx.finish();
+      });
+    }
+
+    for (final (window, zoom) in const [
+      (Size(1280, 800), 100),
+      (Size(1440, 900), 100),
+      (Size(1440, 900), 150),
+      (Size(1100, 700), 100),
+      (Size(820, 1180), 100),
+    ]) {
+      testWidgets('has its whole name there, and nothing below that moves, in $window at $zoom %', (tester) async {
+        const names = [
+          'Spring',
+          'Elephants Dream and Short Films',
+          'Die unglaubliche Reise in einem verrückten Flugzeug',
+          'Borat: Kulturelle Lernung von Amerika, um Benefiz für glorreiche Nation von Kasachstan zu machen',
+          'ألف ليلة وليلة: مغامرات علاء الدين والمصباح السحري في بغداد القديمة',
+        ];
+        final ctx = TestContext(tester, {
+          _settings: newSections(const ['resume']),
+          'GET /UserItems/Resume': newPage([
+            for (final (index, name) in names.indexed) newFilm(index, extra: {'Name': name}),
+          ]),
+        });
+        await ctx.start(window: window);
+        ctx.session.preferences.zoom.value = zoom;
+        await ctx.settle();
+        final heading = find.byType(ItemHeading);
+        final facts = find.descendant(of: heading, matching: find.byType(FactsLine));
+        final places = find.descendant(of: find.byType(ButtonRow).first, matching: find.byType(Text));
+
+        final tops = <double>{};
+        for (final name in names) {
+          final words = find.descendant(of: heading, matching: find.text(name));
+          final place = tester.getRect(words);
+          expect(tester.renderObject<RenderParagraph>(words).didExceedMaxLines, isFalse, reason: name);
+          expect(place.top, greaterThan(tester.getRect(places.first).bottom), reason: name);
+          expect(place.right, lessThanOrEqualTo(window.width * 0.9), reason: name);
+          tops.add(tester.getTopLeft(facts).dy - place.bottom);
+          tops.add(tester.getTopLeft(facts).dy);
+          await ctx.press([right]);
+        }
+        expect(tops, hasLength(2));
         await ctx.finish();
       });
     }

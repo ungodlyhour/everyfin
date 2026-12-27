@@ -769,10 +769,11 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 ### NAV-5: names that are too long
 
 - A name that does not fit under its card ends in dots. Under the card with the highlight it runs past once someone has rested there for a second: slowly to its end, where it waits a moment, and back to its start. After that it is still again. The line below it, such as the name of an episode, does the same, and so does the highlighted choice of a menu: the name of a file or a track says what it is at its end.
+- Above the rows of the first page a long name takes the room beside it. It gets smaller before it is cut off, and a very long one has two lines. Nothing below the name moves because of it when the highlight goes on. With a finger, and in a narrow window, it goes on in more lines: three on a phone, and two on a tablet.
 - Only what does not fit moves, and only where the highlight is. A name starts where it is read from: one in Arabic at the right, also in an app in English.
 - Nothing moves with a screen reader, or when the device asks for less movement.
 
-**Check:** rest on a film with a long name in a row and in a library, and read it to its end. Go to the next card halfway: the first one shows its start again. Stay on a card for a minute and see that nothing moves any more. Search for subtitles and rest on a result with a long name. Do the same with the screen reader on.
+**Check:** rest on a film with a long name in a row and in a library, and read it to its end. Go to the next card halfway: the first one shows its start again. Stay on a card for a minute and see that nothing moves any more. Search for subtitles and rest on a result with a long name. Do the same with the screen reader on. Highlight a film with a short name on the first page, then one with a long name and one whose name is a whole sentence: each is there whole, and the line below it stays where it is.
 
 ## Titles and lists
 

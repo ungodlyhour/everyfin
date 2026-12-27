@@ -8,20 +8,32 @@ import '../format.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'facts_line.dart';
+import 'room.dart';
+import 'whole_words.dart';
 
 /// Title, facts and summary of one item.
 class ItemHeading extends StatelessWidget {
-  /// As much of it as there is room for.
-  const ItemHeading({super.key, required this.item}) : facts = null, hasOverview = true, _isWhole = false;
+  /// As much of it as there is room for. Below the name nothing moves from one item to the next because of how long that is.
+  const ItemHeading({super.key, required this.item, this.nameWidth})
+    : facts = null,
+      hasOverview = true,
+      _isWhole = false;
 
   /// As high as it has to be, for a page that scrolls.
   const ItemHeading.whole({super.key, required this.item, required this.facts, required this.hasOverview})
-    : _isWhole = true;
+    : nameWidth = null,
+      _isWhole = true;
 
+  /// What long names shrink to at most, before they are cut off.
+  static const _smallestName = 0.65;
   static const _overviewLines = 2;
   static const _overviewSpace = 10.0;
 
   final BaseItemDto item;
+
+  /// How far a name may go where that is wider than the rest should be. One that is too long for it even in smaller letters
+  /// has two lines then, of which the first begins above the heading.
+  final double? nameWidth;
 
   /// All that is known, unless told otherwise.
   final List<ShortFact>? facts;
@@ -48,12 +60,11 @@ class ItemHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          (isEpisode ? item.seriesName : null) ?? item.name ?? '',
-          style: TextStyles.display,
-          maxLines: _isWhole ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        if ((isEpisode ? item.seriesName : null) ?? item.name ?? '' case final name)
+          if (_isWhole)
+            WholeWords(name, style: TextStyles.display, maxLines: Room.of(context).isNarrow ? 3 : 2)
+          else
+            LayoutBuilder(builder: (context, room) => _name(context, name, max(room.maxWidth, nameWidth ?? 0))),
         if (second != null && second.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(second, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -70,6 +81,28 @@ class ItemHeading extends StatelessWidget {
               ),
             ),
       ],
+    );
+  }
+
+  /// Stands on the same line whatever its size.
+  Widget _name(BuildContext context, String name, double width) {
+    final style = TextStyles.display;
+    return SizedBox(
+      height: (MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!).ceilToDouble(),
+      child: OverflowBox(
+        alignment: AlignmentDirectional.bottomStart,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        maxWidth: width,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.bottomStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width / _smallestName),
+            child: Text(name, style: style, maxLines: nameWidth == null ? 1 : 2, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
     );
   }
 
