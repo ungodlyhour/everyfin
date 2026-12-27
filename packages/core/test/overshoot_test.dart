@@ -26,6 +26,7 @@ void main() {
     for (final (to, every, places) in [
       (1101, 5, [1105, 1100]),
       (1102, 5, [1105, 1100]),
+      (1103, 5, [1105]),
       (1104, 5, [1105]),
       (1105, 5, [1105]),
       (2871, 10, [2880, 2870]),
@@ -180,6 +181,50 @@ void main() {
   });
 
   group('a press ahead', () {
+    for (var late = 0; late < 500; late += 50) {
+      test('gets ahead when the player is asked where it is $late ms later than usual', () async {
+        final ctx = await TvContext.play(
+          until: _second * 20 + Duration(milliseconds: late),
+          prepare: (tv) => tv.every = _second * 15,
+        );
+        ctx.sut.position.value = ctx.player.current.position = _second * 30;
+
+        await ctx.press(_second * 10);
+        await ctx.time.pass(_second * 3);
+
+        expect(ctx.player.current.places, [45, 30, 45]);
+      });
+    }
+
+    group('gets ahead after all from where a picture starts, one every 15 seconds,', () {
+      Future<TvContext> press({Duration echo = const Duration(milliseconds: 300)}) async {
+        final ctx = await TvContext.play(
+          prepare: (tv) => tv
+            ..every = _second * 15
+            ..echo = echo,
+        );
+        ctx.sut.position.value = ctx.player.current.position = _second * 30;
+        await ctx.press(_second * 10);
+        return ctx;
+      }
+
+      test('when the player takes long to say where it is', () async {
+        final ctx = await press(echo: _second * 2);
+        await ctx.time.pass(_second * 10);
+
+        expect(ctx.player.current.places, [45, 30, 45]);
+      });
+
+      test('when the line gets slow after the first jump', () async {
+        final ctx = await press();
+        await ctx.time.pass(ctx.player.seekTime);
+        ctx.player.seekTime = _second * 2;
+        await ctx.time.pass(_second * 10);
+
+        expect(ctx.player.current.places, [45, 30, 45]);
+      });
+    });
+
     for (final every in [2, 5, 10, 15]) {
       for (final step in [2, 5, 10, 30]) {
         test('of $step seconds always gets ahead when pictures can start every $every', () async {

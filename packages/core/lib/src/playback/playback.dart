@@ -1154,8 +1154,10 @@ class Playback {
 
       final took = _now().difference(begun);
       _logger.debug('Seek to $next took ${took.inMilliseconds} ms');
-      if (_ahead case (:final from, :final to, left: _) when took > repeatLimit && _seekTarget == null) {
-        _ahead = (from: from, to: to, left: 0);
+      final isSlow = took > repeatLimit && _seekTarget == null;
+      if (_ahead case (:final from, :final to, left: > 1) when isSlow) {
+        // Another would take as long, and is only worth that for getting ahead at all.
+        _ahead = (from: from, to: to, left: 1);
       }
       // On its way there the picture could not move.
       _movedAt = _seenAt = _now();
@@ -1295,15 +1297,24 @@ class Playback {
 
   /// Whether a jump ahead ended past the place it was made for, although the picture can start before that and still be
   /// ahead. Or it ended no further than where it began: that is so when the jump before went further than this one was to
-  /// go, and in a file with even fewer places to start.
+  /// go, and in a file with even fewer places to start. The first place that the player names after the jump decides.
   bool _isBeside(Duration current) {
     final ahead = _ahead;
     if (ahead == null || ahead.left == 0 || _jump == null || current == ahead.to) {
       return false;
     }
 
-    final isPast = ahead.left > 1 && current > ahead.to + _played + lateLimit && current - picturesApart > ahead.from;
-    return isPast || current - _played <= ahead.from;
+    // The picture may have moved since the jump, although the player went on naming the place it was sent to.
+    final landing = current - _now().difference(_movedAt!) * pace;
+    final isPast = ahead.left > 1 && landing > ahead.to + lateLimit && landing - picturesApart > ahead.from;
+    return isPast || (landing <= ahead.from && current < ahead.to);
+  }
+
+  /// Has the player stay where the last jump ahead has ended.
+  void _leaveJump() {
+    if (_ahead case (:final from, :final to, left: _)) {
+      _ahead = (from: from, to: to, left: 0);
+    }
   }
 
   /// Coming from [current], on the other side now, the player ends on this one. One that comes from behind gets ahead, and
@@ -1325,16 +1336,16 @@ class Playback {
 
     for (var look = 0; look < landingLooks && !isOver(); look++) {
       final current = await _askPosition(session);
-      if (isOver()) {
+      if (isOver() || current == null) {
         return;
       }
 
-      if (current != null && _isBeside(current)) {
+      if (_isBeside(current)) {
         return _repeatJump(current);
       }
 
       if (current != _ahead!.to) {
-        return;
+        return _leaveJump();
       }
 
       await Future<void>.delayed(landingRest);
@@ -2021,6 +2032,9 @@ class Playback {
         return unawaited(_repeatJump(current));
       }
 
+      if (current != _ahead?.to) {
+        _leaveJump();
+      }
       final wasAstray = _isAstray;
       final isFarOff = _isFarOff(current);
       _isAstray = isFarOff || _isLate(current);
