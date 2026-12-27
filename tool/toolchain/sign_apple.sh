@@ -115,4 +115,5 @@ fi
 codesign --verify --deep --strict "$signed"
 [[ ${TRY_SIGNING:-} == yes ]] || codesign --verify --deep --strict -R="$from_apple" "$signed" ||
   fail "The signature does not lead to Apple. The certificate between the two, \"$between\", is missing in distribution.p12"
-echo "$(basename "$signed") is signed by $(codesign -dvv "$signed" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+# The certificate has its owner's name in it, and everybody can read GitHub's logs.
+echo "$(basename "$signed") is signed by $(codesign -dvv "$signed" 2>&1 | sed -n 's/^Authority=\([^:]*\).*/\1/p' | head -1)"

@@ -37,7 +37,7 @@ elif words[0] == "create-keychain":
 elif words[0] == "delete-keychain":
     pathlib.Path(words[-1]).unlink()
 elif words[0] == "-dvv":
-    print("Authority=Nobody", file=sys.stderr)
+    print("Authority=Apple Distribution: Jane Doe (TRY4567890)", file=sys.stderr)
 elif "--entitlements" in words:
     (here / "rights.plist").write_bytes(pathlib.Path(words[words.index("--entitlements") + 1]).read_bytes())
 if "--timestamp" in words:
@@ -140,6 +140,12 @@ class Signing(Tools):
                 self.assertTrue(all("--timestamp" in words for words in signed))
                 self.assertEqual((self.app / "embedded.mobileprovision").read_bytes(), (self.keys / f"{system}.mobileprovision").read_bytes())
                 self.assertTrue(any("-R=anchor apple generic" in words for _, words in self.read_asked("codesign")))
+
+    def test_tells_a_public_log_no_name(self):
+        code, said = self.sign()
+        self.assertEqual(code, 0, said)
+        self.assertIn("is signed by Apple Distribution\n", said)
+        self.assertNotIn("Jane Doe", said)
 
     def test_asks_apple_nothing_for_a_try(self):
         code, said = self.sign(TRY_SIGNING="yes")
