@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Security.Claims;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -16,8 +18,8 @@ public sealed class Watching
     private readonly ISessionManager _sessions;
     private readonly TimeProvider _clock;
 
-    /// <summary>The titles that go out, and when the last bit of each did.</summary>
-    private readonly ConcurrentDictionary<Guid, long> _loads = new();
+    /// <summary>What goes out, and when the last bit of it did.</summary>
+    private readonly ConcurrentDictionary<Load, long> _loads = new();
 
     public Watching(ISessionManager sessions, TimeProvider clock)
     {
@@ -44,10 +46,11 @@ public sealed class Watching
 
         // What has no title, such as a channel, is one for all.
         _ = Guid.TryParse(request.RouteData.Values["itemId"] as string, out var title);
-        var isNew = !_loads.TryGetValue(title, out var last) || !IsRecent(last);
-        Note(title);
+        var load = Load.Of(title, request.HttpContext);
+        var isNew = !_loads.TryGetValue(load, out var last) || !IsRecent(last);
+        Note(load);
         var answer = request.HttpContext.Response;
-        answer.Body = new Outflow(answer.Body, () => Note(title));
+        answer.Body = new Outflow(answer.Body, () => Note(load));
         if (isNew)
         {
             ForgetOld();
@@ -79,14 +82,14 @@ public sealed class Watching
 
     private bool IsRecent(long last) => _clock.GetElapsedTime(last) < Patience;
 
-    private void Note(Guid title) => _loads[title] = _clock.GetTimestamp();
+    private void Note(Load load) => _loads[load] = _clock.GetTimestamp();
 
-    // Who tells of the end watches no more from then on.
+    // Who tells of the end watches no more from then on. Somebody else may have the same film, and say nothing.
     private void Forget(PlaybackStopEventArgs stopped)
     {
-        if (stopped.Item is { } title)
+        foreach (var load in _loads.Keys.Where(load => load.IsOf(stopped)))
         {
-            _loads.TryRemove(title.Id, out _);
+            _loads.TryRemove(load, out _);
         }
     }
 
@@ -96,5 +99,20 @@ public sealed class Watching
         {
             _loads.TryRemove(load);
         }
+    }
+
+    /// <summary>A film that goes out, and to whom: by the device, and by the number that the server gave the playback. Some apps send neither.</summary>
+    private sealed record Load(Guid Title, string? Device, string? Playback)
+    {
+        public static Load Of(Guid title, HttpContext request)
+        {
+            string? device = request.Request.Query["DeviceId"];
+            return new(title, string.IsNullOrEmpty(device) ? request.User.FindFirstValue("Jellyfin-DeviceId") : device, request.Request.Query["PlaySessionId"]);
+        }
+
+        public bool IsOf(PlaybackStopEventArgs stopped) =>
+            stopped.Item?.Id == Title && (IsSame(Device, stopped.DeviceId) || IsSame(Playback, stopped.PlaySessionId));
+
+        private static bool IsSame(string? one, string? other) => !string.IsNullOrEmpty(one) && one == other;
     }
 }

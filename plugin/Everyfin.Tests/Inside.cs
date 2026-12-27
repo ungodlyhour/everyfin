@@ -74,7 +74,9 @@ public sealed class Inside : IDisposable
         return session;
     }
 
-    public void Stop(Guid title) => _stopped?.Invoke(this, new() { Item = new Movie { Id = title } });
+    /// <summary>A player says that it has ended.</summary>
+    public void Stop(Guid title, string device = "phone", string? playback = null) =>
+        _stopped?.Invoke(this, new() { Item = new Movie { Id = title }, DeviceId = device, PlaySessionId = playback });
 
     public void Dispose() => _folder.Delete(recursive: true);
 

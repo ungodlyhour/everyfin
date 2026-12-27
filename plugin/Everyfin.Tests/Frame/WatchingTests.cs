@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Hurry;
@@ -136,15 +137,40 @@ public sealed class WatchingTests : IDisposable
         Assert.Equal(2, _began);
     }
 
-    [Fact]
-    public void Whoever_tells_of_the_end_watches_no_more()
+    // By the device in the address, by that of the sign-in, or by the number that the server gave the playback.
+    [Theory]
+    [InlineData("?deviceId=phone", null)]
+    [InlineData("?DeviceId=phone&PlaySessionId=earlier", null)]
+    [InlineData("?DeviceId=cast&PlaySessionId=now", null)]
+    [InlineData("", "phone")]
+    [InlineData("?DeviceId=phone", "sender")]
+    public void Whoever_tells_of_the_end_watches_no_more(string query, string? signedIn)
     {
-        _sut.Look(NewRequest("Videos", "GetVideoStream"));
+        _sut.Look(NewRequest("Videos", "GetVideoStream", query, signedIn));
 
-        _jellyfin.Stop(Guid.NewGuid());
+        _jellyfin.Stop(Guid.NewGuid(), "phone", "now");
         Assert.True(_sut.IsSomebody);
 
-        _jellyfin.Stop(Title);
+        _jellyfin.Stop(Title, "phone", "now");
+        Assert.False(_sut.IsSomebody);
+    }
+
+    // They may do so in private. Nothing says whose the last one is, so it counts for its five minutes.
+    [Theory]
+    [InlineData("?DeviceId=tablet", null)]
+    [InlineData("", "tablet")]
+    [InlineData("?DeviceId=tablet&PlaySessionId=other", null)]
+    [InlineData("?DeviceId=&PlaySessionId=", "")]
+    [InlineData("", null)]
+    public void Somebody_else_with_the_same_film_goes_on(string query, string? signedIn)
+    {
+        _sut.Look(NewRequest("Videos", "GetVideoStream", "?DeviceId=phone"));
+        _sut.Look(NewRequest("Videos", "GetVideoStream", query, signedIn));
+
+        _jellyfin.Stop(Title, "phone");
+        Assert.True(_sut.IsSomebody);
+
+        _jellyfin.Clock.Pass(_sut.Patience);
         Assert.False(_sut.IsSomebody);
     }
 
@@ -178,11 +204,18 @@ public sealed class WatchingTests : IDisposable
         Assert.Equal(isWatching, (bool)says!["isSomebody"]!);
     }
 
-    private static ResourceExecutingContext NewRequest(string controller, string action)
+    private static ResourceExecutingContext NewRequest(string controller, string action, string query = "", string? device = null)
     {
         var route = new RouteData();
         route.Values["itemId"] = Title.ToString("N");
         var about = new ControllerActionDescriptor { ControllerName = controller, ActionName = action };
-        return new(new ActionContext(new DefaultHttpContext(), route, about), Array.Empty<IFilterMetadata>(), []);
+        var http = new DefaultHttpContext();
+        http.Request.QueryString = new(query);
+        if (device is not null)
+        {
+            http.User = new(new ClaimsIdentity([new("Jellyfin-DeviceId", device)]));
+        }
+
+        return new(new ActionContext(http, route, about), Array.Empty<IFilterMetadata>(), []);
     }
 }
