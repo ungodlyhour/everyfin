@@ -4,8 +4,10 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_line.dart';
 import 'fakes.dart';
+import 'memory_files.dart';
 
 const _settings = '/DisplayPreferences/usersettings';
 
@@ -75,6 +77,15 @@ void main() {
         now: clock ?? () => now,
       ),
       kept: KeptViews(store: store, accountId: 'u1', isKnown: () => isKnown?.call() ?? true),
+      keptRows: KeptRows(
+        client: client,
+        files: MemoryFiles(),
+        accountId: 'u1',
+        profile: profile,
+        background: testBackground,
+        isKnown: () => true,
+        logger: logger,
+      ),
     );
     return (sut: sut, server: server, library: library, profile: profile, preferences: preferences);
   }

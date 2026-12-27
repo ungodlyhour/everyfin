@@ -81,6 +81,7 @@ class SessionKeeper {
     _session.syncPlay.start();
     _session.devices.start();
     _session.names.start(isBusy: () => _player.hasVideo || !_isSeen());
+    _session.keptRows.start(isBusy: () => _player.hasVideo);
     _comeBackToCast();
   }
 
@@ -93,6 +94,7 @@ class SessionKeeper {
       stop();
     }
     _session.names.stop();
+    _session.keptRows.stop();
     _session.devices.stop();
     _session.syncPlay.stop();
     _session.commands.stop();

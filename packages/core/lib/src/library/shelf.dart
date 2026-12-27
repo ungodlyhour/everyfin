@@ -288,6 +288,12 @@ class Shelves {
   LibraryChange? _noted;
   var _answer = Completer<void>();
 
+  /// All of them, also those that are left out.
+  Iterable<Shelf> get all => _all;
+
+  /// Changes with whatever is in one of them, and with which there are.
+  final revision = Observable(0);
+
   /// Null until there is something to show, or nothing to wait for.
   final visible = Observable<List<Shelf>?>(null);
 
@@ -416,6 +422,7 @@ class Shelves {
 
   /// A row waits for those above it, so that nothing on screen moves down.
   void _update() {
+    revision.value++;
     lead.value = _findLead();
     final ready = _all.takeWhile((shelf) => shelf._takesPlace || shelf.items.value != null).toList();
     // One message says more than the same one in every row that keeps its place.

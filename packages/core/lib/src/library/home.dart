@@ -14,6 +14,7 @@ import 'home_suggestions.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'keep_watching.dart';
+import 'kept_rows.dart';
 import 'kept_views.dart';
 import 'library.dart';
 import 'shelf.dart';
@@ -77,13 +78,15 @@ class Home {
     required Logger logger,
     required LiveTv liveTv,
     required KeptViews kept,
+    required KeptRows keptRows,
   }) : _client = client,
        _library = library,
        _profile = profile,
        _preferences = preferences,
        _logger = logger,
        _liveTv = liveTv,
-       _kept = kept {
+       _kept = kept,
+       _keptRows = keptRows {
     library.revision.listen((_) => _onChange());
     liveTv.revision.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
     _arrangement = _describe(profile.user.value);
@@ -107,6 +110,7 @@ class Home {
   final Logger _logger;
   final LiveTv _liveTv;
   final KeptViews _kept;
+  final KeptRows _keptRows;
   final shelves = Shelves();
   late final _source = ItemSource(_client, fields: _fields);
 
@@ -139,6 +143,9 @@ class Home {
 
   /// The one someone opened last, for whoever goes on from there to search.
   final lastLibrary = Observable<BaseItemDto?>(null);
+
+  /// What stood here last time, until it is known who may see it.
+  Future<RowsBefore?>? _before;
 
   List<BaseItemDto>? _views;
   int _attempt = 0;
@@ -182,7 +189,11 @@ class Home {
   /// Asks which libraries there are, and shows the rows for them.
   Future<List<BaseItemDto>> loadViews() async {
     final attempt = ++_attempt;
-    final views = await _library.getViews();
+    final answer = _library.getViews();
+    if (_views == null) {
+      _before = _keptRows.recall();
+    }
+    final views = await answer;
     if (attempt == _attempt) {
       unawaited(_kept.write(views));
       unawaited(show(views));
@@ -194,8 +205,19 @@ class Home {
   Future<void> show(List<BaseItemDto> views) async {
     await _profile.load();
     _views = views;
+    _keptRows.follow(shelves);
     _arrange();
+    unawaited(_showBefore());
     unawaited(_suggest());
+  }
+
+  /// The rows are asked for already. Until they answer, they have what they had last time.
+  Future<void> _showBefore() async {
+    final before = await _before;
+    _before = null;
+    if (before?.shownTo(_profile.policy) case final RowItems rows) {
+      shelves.recall(rows);
+    }
   }
 
   /// Programmes end while nobody touches anything, and so do days.

@@ -24,7 +24,7 @@ void main() {
     await ctx.settle(namesDelay);
     await ctx.settle();
     expect(ctx.session.names.index!.find('fer').hits.single.title.name, 'The Ferry');
-    expect(ctx.platform.spare.files.keys, [_file]);
+    expect(ctx.platform.spare.files.keys, contains(_file));
 
     await ctx.session.signOut();
     await ctx.settle();

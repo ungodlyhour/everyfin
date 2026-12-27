@@ -99,6 +99,9 @@ const suggestedSeriesLimit = 3;
 const suggestionMinimum = 3;
 const homeSuggestionLimit = 4;
 
+/// How long nothing has changed on the home screen before it is written down for the next start.
+const keptRowsDelay = Duration(seconds: 5);
+
 /// When a new day starts. An evening that goes on past midnight is still the same one.
 const dayStart = Duration(hours: 4);
 const pageSize = 60;

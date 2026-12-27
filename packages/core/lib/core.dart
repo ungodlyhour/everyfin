@@ -68,6 +68,7 @@ export 'src/library/item_query.dart';
 export 'src/library/item_trailers.dart';
 export 'src/library/keep_watching.dart';
 export 'src/library/kept_lists.dart';
+export 'src/library/kept_rows.dart';
 export 'src/library/kept_views.dart';
 export 'src/library/library.dart';
 export 'src/library/library_arrangement.dart';

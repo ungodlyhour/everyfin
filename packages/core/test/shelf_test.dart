@@ -287,11 +287,14 @@ void main() {
 
       answers['b']!.complete([newItem('4'), newItem('2')]);
       await pumpEventQueue();
-      expect([for (final id in answers.keys) itemsOf(id)], [
-        ['1'],
-        ['4', '2'],
-        ['3'],
-      ]);
+      expect(
+        [for (final id in answers.keys) itemsOf(id)],
+        [
+          ['1'],
+          ['4', '2'],
+          ['3'],
+        ],
+      );
       answers['a']!.complete(const []);
       await pumpEventQueue();
       expect(shown(sut), ['b', 'c']);

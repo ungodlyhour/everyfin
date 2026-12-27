@@ -67,7 +67,7 @@ class Services {
     accounts.all.listen((_) {
       _noteSecrets();
       _forgetServers();
-      unawaited(_forgetNames());
+      unawaited(_forgetFiles());
     });
     platform.links.begin(_onLink);
     journal
@@ -181,10 +181,10 @@ class Services {
     for (final host in {..._hosts, ...accounts.hosts}) serverNamed(host): 'server',
   };
 
-  /// Nobody searches in what somebody else had.
-  Future<void> _forgetNames() => platform.spare.keepOnly({
+  /// Nobody searches in what somebody else had, or finds it on their home screen.
+  Future<void> _forgetFiles() => platform.spare.keepOnly({
     for (final account in accounts.all.value)
-      if (!account.isSignedOut) TitleNames.fileOf(account.id),
+      if (!account.isSignedOut) ...[TitleNames.fileOf(account.id), KeptRows.fileOf(account.id)],
   });
 
   Set<String> _findServers() => {for (final account in accounts.all.value) account.serverId};
@@ -378,6 +378,9 @@ class Session {
   /// Whether this person is still on this device. If not, nothing of theirs may come back to it.
   bool _isKnown() => _services.accounts.find(account.id) != null;
 
+  /// Whether they are signed in here as well.
+  bool _isSignedIn() => !(_services.accounts.find(account.id)?.isSignedOut ?? true);
+
   /// The server has to hear where they stopped while it still knows them.
   Future<void> signOut() async {
     await untilReported(player.close());
@@ -477,6 +480,18 @@ class Session {
     logger: _services.logger,
     liveTv: liveTv,
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
+    keptRows: keptRows,
+  );
+
+  /// What stood there last time. From the server itself, because only that knows what they may see.
+  late final keptRows = KeptRows(
+    client: _services.clientOf(account),
+    files: _services.platform.spare,
+    accountId: account.id,
+    profile: profile,
+    background: _services.background,
+    isKnown: _isSignedIn,
+    logger: _services.logger,
   );
 
   /// What they can find while they type. From the server itself, because what is on this device has a search of its own.
@@ -486,7 +501,7 @@ class Session {
     background: _services.background,
     accountId: account.id,
     profile: profile,
-    isKnown: () => !(_services.accounts.find(account.id)?.isSignedOut ?? true),
+    isKnown: _isSignedIn,
     now: _services.now,
     logger: _services.logger,
   );

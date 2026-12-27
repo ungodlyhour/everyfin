@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'adapters.dart';
 import 'fake_line.dart';
 import 'fakes.dart';
+import 'memory_files.dart';
 
 /// Answers questions about music, audiobooks and videos the way the server does, out of [items].
 class FakeMusic extends FakeServer {
@@ -336,6 +338,15 @@ MediaVideos newVideos({required JellyfinClient client, required Library library,
     logger: logger,
     liveTv: liveTv,
     kept: KeptViews(store: store, accountId: userId, isKnown: () => true),
+    keptRows: KeptRows(
+      client: client,
+      files: MemoryFiles(),
+      accountId: userId,
+      profile: profile,
+      background: testBackground,
+      isKnown: () => true,
+      logger: logger,
+    ),
   );
   return MediaVideos(client: client, library: library, liveTv: liveTv, findHome: () => home);
 }
