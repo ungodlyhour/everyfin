@@ -18,12 +18,20 @@
     body { font: 18px/1.5 system-ui, sans-serif; }
     #start { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center;
       justify-content: center; gap: 28px; padding: 24px; box-sizing: border-box; background: BACKGROUND; text-align: center; }
-    #start svg { width: min(132px, 32vmin); height: auto; animation: wait 2.4s ease-in-out .6s infinite; }
-    #start.failed svg { animation: none; opacity: .5; }
+    #start svg { width: min(132px, 32vmin); height: auto; }
+    #start.failed svg { opacity: .5; }
     #start p { margin: 0; max-width: 34em; }
     #start button { font: inherit; padding: 10px 26px; border: 0; border-radius: 10px; background: #f4f4f6; color: #111; }
-    @keyframes wait { 50% { opacity: .55; transform: scale(.96); } }
-    @media (prefers-reduced-motion: reduce) { #start svg { animation: none; } }
+    @keyframes small { 18%, 24% { opacity: .12; } 38% { opacity: 1; } }
+    @keyframes middle { 18%, 40% { opacity: .12; } 54% { opacity: 1; } }
+    @keyframes large { 18%, 56% { opacity: .12; } 70% { opacity: 1; } }
+    /* While it takes long, the fins come out one after the other. The icon draws the largest of them first. */
+    @media (prefers-reduced-motion: no-preference) {
+      #start:not(.failed) path:nth-of-type(-n+3) { animation: 2.1s ease-in-out .6s infinite var(--fin); }
+      #start path:nth-of-type(3) { --fin: small; }
+      #start path:nth-of-type(2) { --fin: middle; }
+      #start path:nth-of-type(1) { --fin: large; }
+    }
   </style>
 </head>
 <body>

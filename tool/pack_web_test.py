@@ -93,6 +93,12 @@ class PackWebTest(unittest.TestCase):
             self.assertTrue(any(name.startswith(known[part]) for name in made), part)
         self.assertNotIn("sourceMappingURL", start)
 
+    def test_the_first_three_shapes_of_the_icon_are_its_fins(self):
+        """The page brings them out by their place, from the last to the first."""
+        colours = json.loads((pathlib.Path(__file__).parent / "icon.json").read_text())["colours"]["sunset"]
+        shapes = re.findall(r'<path [^>]*fill="([^"]*)"', (pack_web.PAGE / "icon.svg").read_text())
+        self.assertEqual(shapes[:3], [colours[f"{size}Fin"] for size in ("large", "middle", "small")])
+
     def test_refuses_parts_that_it_does_not_know(self):
         self.write("main.dart.js_1.part.js", "")
         self.assertRaises(SystemExit, self.make)
