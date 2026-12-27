@@ -46,6 +46,7 @@ enum Refusal {
   decided,
   gone,
   noDetails,
+  noList,
   silent,
 }
 
@@ -290,7 +291,7 @@ class SeerrClient {
       'GET',
       list._path,
       query: {...list._parameters, 'page': '$page', if (list._takesLanguage) 'language': _codeOf(language)},
-      refusals: _noDetails,
+      refusals: _noList,
       timeout: list._path == '/search' ? seerrSearchTimeout : seerrTimeout,
     ),
   );
@@ -338,7 +339,7 @@ class SeerrClient {
         'GET',
         kind == OutsideKind.filmGenre ? '/genres/movie' : '/genres/tv',
         query: {'language': _codeOf(language)},
-        refusals: _noDetails,
+        refusals: _noList,
       ),
       kind,
     ),
@@ -448,6 +449,7 @@ class SeerrClient {
 
   /// It answers the same for a title that does not exist and when it cannot look one up.
   static const _noDetails = {500: Refusal.noDetails};
+  static const _noList = {500: Refusal.noList};
 
   /// The first way a small picture comes. That it hands them on is a setting which few people switch on. A proxy may
   /// have a page to sign in at instead.

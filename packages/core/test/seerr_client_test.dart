@@ -293,6 +293,14 @@ void main() {
       await expectLater(sut.getTitle(film, language: _english), refuses(Refusal.noDetails));
     });
 
+    test('of a list is about the list', () async {
+      const refused = ApiResponse(500, {'message': 'Unable to retrieve trending items.'});
+      final (server: _, :sut, cookies: _) = newClient({'GET /discover/trending': refused, 'GET /genres/tv': refused});
+
+      await expectLater(sut.getCards(SeerrList.trending, page: 1, language: _english), refuses(Refusal.noList));
+      await expectLater(sut.getSubjects(OutsideKind.seriesGenre, language: _english), refuses(Refusal.noList));
+    });
+
     test('of something thrown away at once is about its details', () async {
       final (server: _, :sut, cookies: _) = newClient({
         'POST /request': const ApiResponse(201, {'status': 2, 'type': 'tv', 'is4k': false}),

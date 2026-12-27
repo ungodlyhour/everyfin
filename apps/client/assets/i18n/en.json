@@ -1140,6 +1140,7 @@
   "request_error_details": "Its details couldn't be found. Try again in a moment",
   "request_error_gone": "This request is no longer there",
   "request_error_limit": "That's more than you may request at the moment",
+  "request_error_list": "This list can't be loaded right now",
   "request_error_no_seasons": "Those seasons are already there or requested",
   "request_error_partly_taken": "Requested, except for the seasons that someone else has just requested",
   "request_error_silent": "That didn't get through. Try again",

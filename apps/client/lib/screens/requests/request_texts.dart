@@ -34,6 +34,7 @@ String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.decided => t('request_error_decided'),
   Refusal.gone => t('request_error_gone'),
   Refusal.noDetails => t('request_error_details'),
+  Refusal.noList => t('request_error_list'),
   Refusal.silent => t('request_error_silent'),
 };
 
