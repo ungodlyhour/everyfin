@@ -339,7 +339,7 @@ Films, recordings, channels, songs, books that are read out and what another dev
   - Lifted at more than one width in a second, the mark glides on, and has a third of its speed left after 300 ms (`ThumbGlide`). Its place is a formula of the time, so a slow device shows fewer pictures of the same way. A thumb of which nothing was heard for 60 ms has stopped, and then nothing glides.
   - OK counts from where the mark was 100 ms before, for that is how long a thumb slips while it presses.
   - One swipe used to be one arrow, and half of a film of two hours was 120 of them. Now it takes six, and five to six seconds, to within ten seconds of the place. A pretended person did that, who misses the way and the time of each swipe by a seventh.
-  - Such a mark waits for OK, because a thumb touches the surface without meaning to. After a pause the video plays on only once it is there, or the old place would be heard first.
+  - Such a mark waits for OK, because a thumb touches the surface without meaning to. After a pause the video plays on only once it is there, or the old place would be heard first. Whoever pauses it or goes on to something else meanwhile has the last word (`QueuePlayer.playFrom`).
 - **Back and Escape** end a drag for good. Whoever ends it may be the page and not the line, so `LineMouse` asks before each step whether the mark is still held.
 
 ### When the device takes the sound away

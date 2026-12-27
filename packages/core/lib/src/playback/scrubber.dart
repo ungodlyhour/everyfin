@@ -62,14 +62,7 @@ class Scrubber extends LineMark {
   Duration landingFor(Duration place) => _playback.landingFor(place);
 
   @override
-  void jumpTo(Duration place) => unawaited(_jumpTo(place, hasToPlay: _hasToPlay));
-
-  Future<void> _jumpTo(Duration place, {required bool hasToPlay}) async {
-    await _player.seekTo(place);
-    if (hasToPlay) {
-      await _player.unpause();
-    }
-  }
+  void jumpTo(Duration place) => unawaited(_hasToPlay ? _player.playFrom(place) : _player.seekTo(place));
 
   @override
   void jumpToLive() {

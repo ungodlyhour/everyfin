@@ -172,6 +172,9 @@ class QueuePlayer {
   /// Every request to play takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
 
+  /// Goes up whenever somebody says whether it plays. What was to decide that later on then does so no more.
+  int _wishes = 0;
+
   /// Goes up with everything someone asks to play, and when they stop. Whoever has to look something up first takes a
   /// number with [ask], and plays only while nobody has asked for anything since.
   final asked = Observable(0);
@@ -457,6 +460,7 @@ class QueuePlayer {
 
   /// Goes on with whatever waits: a video that is paused, the next episode, or what failed.
   Future<void> unpause() async {
+    _wishes++;
     if (state.value.phase == QueuePhase.upNext) {
       return next();
     }
@@ -472,6 +476,7 @@ class QueuePlayer {
 
   /// The next episode then waits to be asked.
   Future<void> pause() async {
+    _wishes++;
     if (state.value.phase == QueuePhase.upNext) {
       final QueuePlayerState(:item, :isAskingToGoOn) = state.value;
       state.value = QueuePlayerState(phase: QueuePhase.upNext, item: item, isAskingToGoOn: isAskingToGoOn);
@@ -487,6 +492,7 @@ class QueuePlayer {
     }
 
     if (director == null) {
+      _wishes++;
       return playback.togglePause();
     }
 
@@ -523,6 +529,19 @@ class QueuePlayer {
 
   Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
 
+  /// Goes there and plays on, also after a pause.
+  Future<void> playFrom(Duration position) => _unpauseAfter(seekTo(position));
+
+  /// Not before the [jump] is over, or the old place would be heard first. By then somebody may have paused it, or gone on
+  /// to something else.
+  Future<void> _unpauseAfter(Future<void> jump) async {
+    final (wishes, attempt) = (_wishes, _attempt);
+    await jump;
+    if (wishes == _wishes && attempt == _attempt) {
+      await unpause();
+    }
+  }
+
   /// Goes to what is broadcast now.
   Future<void> catchUp() async {
     if (director != null && playback.state.value.isLive) {
@@ -535,8 +554,7 @@ class QueuePlayer {
       return retry();
     }
 
-    await (director?.seekTo(playback.reach.value) ?? playback.catchUp());
-    await unpause();
+    await _unpauseAfter(director?.seekTo(playback.reach.value) ?? playback.catchUp());
   }
 
   Future<void> next() {
@@ -937,6 +955,7 @@ class QueuePlayer {
 
   /// The TV takes the player away from hidden apps, so give it back in good order.
   Future<void> suspend() async {
+    _wishes++;
     leave();
     if (_hidden == null) {
       _hidden = Completer();

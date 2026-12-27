@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -298,6 +300,52 @@ void main() {
       expect(ctx.sut.playback.isPaused.value, isFalse);
     });
 
+    for (final (name, change) in <(String, Future<void> Function())>[
+      ('somebody pauses it', () => ctx.sut.pause()),
+      (
+        'somebody plays it and thinks better of it',
+        () async {
+          await ctx.sut.togglePause();
+          await ctx.sut.togglePause();
+        },
+      ),
+      ('the app goes out of sight', () => ctx.sut.suspend()),
+    ]) {
+      test('it stays paused when $name before it is there', () async {
+        await ctx.sut.pause();
+        final way = ctx.player.current.holdSeek = Completer();
+        await sweepAndPress();
+        await change();
+        await pumpEventQueue();
+        final sessions = ctx.player.sessions.length;
+        ctx.player.sessions.first.log.clear();
+
+        way.complete();
+        await pumpEventQueue();
+
+        expect(ctx.sut.playback.isPaused.value, isTrue);
+        expect(ctx.player.sessions.first.log, isNot(contains('play')));
+        expect(ctx.player.sessions, hasLength(sessions));
+      });
+    }
+
+    test('it does not play the next title, which somebody has paused, before it is there', () async {
+      await ctx.sut.pause();
+      final way = ctx.player.current.holdSeek = Completer();
+      await sweepAndPress();
+      unawaited(ctx.sut.next());
+      await pumpEventQueue();
+      await ctx.sut.pause();
+      expect(ctx.playing, 'e2');
+      ctx.player.current.log.clear();
+
+      way.complete();
+      await pumpEventQueue();
+
+      expect(ctx.sut.playback.isPaused.value, isTrue);
+      expect(ctx.player.current.log, isNot(contains('play')));
+    });
+
     test('OK only goes there while it plays', () async {
       await sweepAndPress();
 
@@ -424,6 +472,19 @@ void main() {
         });
       });
     }
+
+    test('whoever pauses on the way to live gets a pause', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(minutes: 1), relay: newRelay());
+        final jump = live.queuePlayer.catchUp();
+        await live.queuePlayer.pause();
+        await arrive();
+        await jump;
+
+        expect(playback.isPaused.value, isTrue);
+        expect(live.player.current.log, isNot(contains('play')));
+      });
+    });
 
     test('lets a mouse point only at what is there, with live at the end', () async {
       await timers.run(() async {

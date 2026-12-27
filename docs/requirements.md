@@ -1550,7 +1550,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Play/Pause pauses and goes on, once for each press, also with the controls out of sight. On the home page of the TV it pauses a song of ours.
 - With nothing over a video, a swipe brings its line and does no more, so nobody gets anywhere by accident. A thumb that only lies there or brushes the surface does nothing at all.
 - On the line a swipe to the side takes the mark along. Slowly, half a minute goes by over the width of the surface, and fast up to a quarter of the video. One that is lifted while it is fast glides on a little, and a touch stops it. A mark that waits under a resting thumb stands still.
-- The video goes there on OK and at no other time, and plays on from there also after a pause. What the thumb does in the tenth of a second before OK does not count, because no thumb presses without slipping. Back forgets the mark. So do the way to the buttons, and ten seconds without a touch while the video plays, which begin anew after a pause.
+- The video goes there on OK and at no other time, and plays on from there also after a pause, unless somebody pauses it again on the way. What the thumb does in the tenth of a second before OK does not count, because no thumb presses without slipping. Back forgets the mark. So do the way to the buttons, and ten seconds without a touch while the video plays, which begin anew after a pause.
 - After a swipe a press on the ring is for coming closer, as after a held key (PLY-1). The first is 10 seconds, and each turn makes them shorter.
 - Up and down on the line, and everywhere else in the app, a swipe is an arrow. While VoiceOver reads, swipes belong to that.
 
