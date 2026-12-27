@@ -1011,6 +1011,7 @@
   "playlist_everyone": "Everyone on this server",
   "playlist_name": "Name of the playlist",
   "playlists": "Playlists",
+  "plays_as": "plays as {person}",
   "plugin_cancelled": "Installing {name} was cancelled",
   "plugin_failed": "{name} couldn't be installed",
   "plugin_installed": "{name} is installed",

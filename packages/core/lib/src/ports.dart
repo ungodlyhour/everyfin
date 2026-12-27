@@ -133,6 +133,9 @@ typedef CastNeighbour = ({
 
   /// Otherwise there is only sound.
   bool hasPicture,
+
+  /// What it says is on there, such as the name of an app. Empty when it says nothing.
+  String playing,
 });
 
 /// Looks for Chromecasts and speakers in the networks that this device is in.

@@ -23,11 +23,35 @@ const minute = Duration(minutes: 1);
 /// Can be read, and shows nothing.
 const _proof = '12130a097369676e61747572651206646576696365';
 
-const den = (id: 'den', name: 'Den', model: 'Chromecast', address: '192.168.1.7', port: 8009, hasPicture: true);
-const kitchen = (id: 'kitchen', name: 'Kitchen', model: '', address: '192.168.1.8', port: 8009, hasPicture: true);
+const den = (
+  id: 'den',
+  name: 'Den',
+  model: 'Chromecast',
+  address: '192.168.1.7',
+  port: 8009,
+  hasPicture: true,
+  playing: '',
+);
+const kitchen = (
+  id: 'kitchen',
+  name: 'Kitchen',
+  model: '',
+  address: '192.168.1.8',
+  port: 8009,
+  hasPicture: true,
+  playing: '',
+);
 
 /// A speaker, which is where the kitchen is.
-const speaker = (id: 'kitchen', name: 'Kitchen', model: '', address: '192.168.1.8', port: 8009, hasPicture: false);
+const speaker = (
+  id: 'kitchen',
+  name: 'Kitchen',
+  model: '',
+  address: '192.168.1.8',
+  port: 8009,
+  hasPicture: false,
+  playing: '',
+);
 
 Json newFilm(String id, {int minutes = 40, String type = 'Movie'}) => {
   'Id': id,

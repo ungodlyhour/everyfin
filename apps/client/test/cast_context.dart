@@ -9,8 +9,24 @@ import '../../../packages/cast/test/pretended_everyfin_page.dart';
 import '../../../packages/cast/test/pretended_jellyfin_page.dart';
 import 'harness.dart';
 
-const den = (id: 'den', name: 'Den', model: 'Chromecast', address: '192.168.1.7', port: 8009, hasPicture: true);
-const kitchen = (id: 'kitchen', name: 'Kitchen', model: 'Mini', address: '192.168.1.8', port: 8009, hasPicture: false);
+const den = (
+  id: 'den',
+  name: 'Den',
+  model: 'Chromecast',
+  address: '192.168.1.7',
+  port: 8009,
+  hasPicture: true,
+  playing: '',
+);
+const kitchen = (
+  id: 'kitchen',
+  name: 'Kitchen',
+  model: 'Mini',
+  address: '192.168.1.8',
+  port: 8009,
+  hasPicture: false,
+  playing: '',
+);
 
 /// Can be read, and shows nothing.
 final emptyProof = hex('12130a097369676e61747572651206646576696365');

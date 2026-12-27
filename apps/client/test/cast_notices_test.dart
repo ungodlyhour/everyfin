@@ -27,7 +27,15 @@ void main() {
       hear(newCast('one', name: 'Living room').notice);
 
       expect(sut.neighbours, [
-        (id: 'one', name: 'Living room', model: 'Chromecast', address: '192.168.1.20', port: 8009, hasPicture: true),
+        (
+          id: 'one',
+          name: 'Living room',
+          model: 'Chromecast',
+          address: '192.168.1.20',
+          port: 8009,
+          hasPicture: true,
+          playing: '',
+        ),
       ]);
     });
 
@@ -244,6 +252,11 @@ void main() {
       });
     }
 
+    test('says what is on there', () {
+      expect(read({'rs': 'YouTube'})?.playing, 'YouTube');
+      expect(read(const {})?.playing, '');
+    });
+
     test('goes by the model when there is no name', () {
       expect(read({'fn': ' ', 'md': 'Nest Audio'})?.name, 'Nest Audio');
     });
@@ -264,7 +277,7 @@ void main() {
 
   group('CastRoll', () {
     CastNeighbour newNeighbour(String id, {String name = 'Kitchen', String address = '192.168.1.20'}) =>
-        (id: id, name: name, model: '', address: address, port: 8009, hasPicture: true);
+        (id: id, name: name, model: '', address: address, port: 8009, hasPicture: true, playing: '');
 
     late CastRoll sut;
     setUp(() => sut = CastRoll());

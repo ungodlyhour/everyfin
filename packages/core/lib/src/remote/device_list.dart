@@ -53,19 +53,27 @@ class OtherCast extends OtherDevice {
 class DeviceList {
   List<OtherDevice> _shown = const [];
 
-  /// Those that are there by now, in the order to show them. A TV on which an app is open is there once, as that app: it can
-  /// do more.
-  List<OtherDevice> update({required List<SessionInfoDto> apps, required List<CastNeighbour> casts}) {
+  /// Those that are there by now, in the order to show them. A TV on which an app of [userId] is open is there once, as that
+  /// app: it can do more. With the app of somebody else it is there twice, because what goes to that counts as theirs.
+  List<OtherDevice> update({
+    required String userId,
+    required List<SessionInfoDto> apps,
+    required List<CastNeighbour> casts,
+  }) {
     final open = [for (final session in apps) OtherApp(session)];
-    final screens = {for (final app in open) ?app.screen};
+    final own = {
+      for (final app in open)
+        if (app.session.userId == userId) ?app.screen,
+    };
     final left = [
       ...open,
       for (final device in casts.map(OtherCast.new))
-        if (!screens.contains(device.screen)) device,
+        if (!own.contains(device.screen)) device,
     ];
+    final known = {for (final shown in _shown) shown.id};
     final kept = <OtherDevice>[];
     for (final shown in _shown) {
-      final index = _findPlace(shown, left);
+      final index = _findPlace(shown, left, known: known);
       if (index >= 0) {
         kept.add(left.removeAt(index));
       }
@@ -73,13 +81,17 @@ class DeviceList {
     return _shown = [...kept, ...left];
   }
 
-  /// Where [shown] is in [there], or what has come in its place on the same TV.
-  static int _findPlace(OtherDevice shown, List<OtherDevice> there) {
+  /// Where [shown] is in [there], or what has come in its place on the same TV. Whatever is [known] has a place already.
+  static int _findPlace(OtherDevice shown, List<OtherDevice> there, {required Set<String> known}) {
     final index = there.indexWhere((other) => other.id == shown.id);
     return index >= 0
         ? index
         : there.indexWhere(
-            (other) => other.runtimeType != shown.runtimeType && other.screen != null && other.screen == shown.screen,
+            (other) =>
+                other.runtimeType != shown.runtimeType &&
+                other.screen != null &&
+                other.screen == shown.screen &&
+                !known.contains(other.id),
           );
   }
 }

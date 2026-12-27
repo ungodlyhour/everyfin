@@ -871,7 +871,15 @@ void main() {
     });
 
     check('has it told also when nothing of the name of the device is left for the server', (ctx) async {
-      const greek = (id: 'den', name: 'Σαλόνι', model: '', address: '192.168.1.7', port: 8009, hasPicture: true);
+      const greek = (
+        id: 'den',
+        name: 'Σαλόνι',
+        model: '',
+        address: '192.168.1.7',
+        port: 8009,
+        hasPicture: true,
+        playing: '',
+      );
       await ctx.cast(greek);
       await ctx.play(['song1']);
       ctx.page.isBroken = true;

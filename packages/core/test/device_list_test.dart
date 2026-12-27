@@ -4,15 +4,15 @@ import 'package:test/test.dart';
 
 import 'cast_context.dart' show den, kitchen, speaker;
 
-SessionInfoDto newApp(String id, {String? address}) =>
-    SessionInfoDto.of(id: id, deviceName: 'App $id', remoteEndPoint: address);
+SessionInfoDto newApp(String id, {String? address, String userId = 'u1'}) =>
+    SessionInfoDto.of(id: id, deviceName: 'App $id', remoteEndPoint: address, userId: userId);
 
 void main() {
   late DeviceList sut;
   setUp(() => sut = DeviceList());
 
   List<String> show({List<SessionInfoDto> apps = const [], List<CastNeighbour> casts = const []}) => [
-    for (final device in sut.update(apps: apps, casts: casts)) device.id,
+    for (final device in sut.update(userId: 'u1', apps: apps, casts: casts)) device.id,
   ];
 
   test('has the apps first and then what was found', () {
@@ -34,8 +34,16 @@ void main() {
   });
 
   test('keeps two with one name apart', () {
-    final (:id, :name, :model, :address, :port, :hasPicture) = den;
-    final twin = (id: 'twin', name: name, model: model, address: '$address$id', port: port, hasPicture: hasPicture);
+    final (:id, :name, :model, :address, :port, :hasPicture, playing: _) = den;
+    final twin = (
+      id: 'twin',
+      name: name,
+      model: model,
+      address: '$address$id',
+      port: port,
+      hasPicture: hasPicture,
+      playing: '',
+    );
 
     expect(show(casts: [den, twin]), ['den', 'twin']);
     expect(show(casts: [twin, den]), ['den', 'twin']);
@@ -53,6 +61,14 @@ void main() {
     });
   }
 
+  test('has a TV twice where somebody else is signed in, and moves neither when they go', () {
+    final app = newApp('tv', address: den.address, userId: 'u2');
+
+    expect(show(apps: [app], casts: [kitchen, den]), ['tv', 'kitchen', 'den']);
+    expect(show(casts: [kitchen, den]), ['kitchen', 'den']);
+    expect(show(apps: [app], casts: [kitchen, den]), ['kitchen', 'den', 'tv']);
+  });
+
   test('leaves a TV where it is when an app is opened or closed there', () {
     final app = newApp('tv', address: den.address);
     show(casts: [den, kitchen]);
@@ -62,8 +78,16 @@ void main() {
   });
 
   test('keeps a group of speakers that a TV belongs to, which has the address of that', () {
-    final (:id, :name, :model, address: _, :port, :hasPicture) = speaker;
-    final group = (id: id, name: name, model: model, address: den.address, port: port, hasPicture: hasPicture);
+    final (:id, :name, :model, address: _, :port, :hasPicture, playing: _) = speaker;
+    final group = (
+      id: id,
+      name: name,
+      model: model,
+      address: den.address,
+      port: port,
+      hasPicture: hasPicture,
+      playing: '',
+    );
     final app = newApp('tv', address: den.address);
 
     expect(show(casts: [den, group]), ['den', 'kitchen']);

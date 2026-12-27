@@ -31,7 +31,15 @@ void checkPage(String description, Future<void> Function(CastContext ctx) body) 
   );
 }
 
-const _hub = (id: 'den', name: 'Den', model: 'Google Nest Hub', address: '192.168.1.7', port: 8009, hasPicture: true);
+const _hub = (
+  id: 'den',
+  name: 'Den',
+  model: 'Google Nest Hub',
+  address: '192.168.1.7',
+  port: 8009,
+  hasPicture: true,
+  playing: '',
+);
 
 void main() {
   test('every word is as the page takes it', () {

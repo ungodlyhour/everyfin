@@ -64,7 +64,17 @@ void main() {
 
     expect(heard, [
       isEmpty,
-      [(id: 'one', name: 'one', model: 'Chromecast', address: '192.168.1.20', port: 8009, hasPicture: true)],
+      [
+        (
+          id: 'one',
+          name: 'one',
+          model: 'Chromecast',
+          address: '192.168.1.20',
+          port: 8009,
+          hasPicture: true,
+          playing: '',
+        ),
+      ],
     ]);
   });
 
@@ -91,6 +101,7 @@ void main() {
       address: '192.168.1.20',
       port: 8009,
       hasPicture: false,
+      playing: '',
     ));
   });
 

@@ -32,6 +32,7 @@ class LookCasts {
         address: '127.0.0.${index + 2}',
         port: 8009,
         hasPicture: hasPicture,
+        playing: '',
       );
       _devices[neighbour] = device
         ..proof = emptyProof

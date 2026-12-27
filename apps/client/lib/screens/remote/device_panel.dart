@@ -253,6 +253,7 @@ class _DevicePanelState extends State<_DevicePanel> {
     final RemoteDevices(:coming, :current, :casting) = widget.devices;
     final used = coming.value?.device ?? (current.value == null ? null : casting.value?.device);
     return _list.update(
+      userId: _userId,
       apps: apps,
       casts: [if (used != null && !_casts.any((device) => device.id == used.id)) used, ..._casts],
     );
@@ -304,7 +305,8 @@ class _DevicePanelState extends State<_DevicePanel> {
           : switch (device) {
               OtherApp(:final session) => [
                 ?session.client,
-                if (session.userId != _userId) ?session.userName,
+                if (session case SessionInfoDto(:final userId, :final String userName) when userId != _userId)
+                  _services.platform.isNear ? t('plays_as', {'person': userName}) : userName,
                 ?session.nowPlayingItem?.name,
               ],
               OtherCast(:final device) => [
@@ -314,7 +316,9 @@ class _DevicePanelState extends State<_DevicePanel> {
                   device.model,
                 if (widget.devices.current.value case final RemotePlayer remote
                     when remote.session.value.id == device.id)
-                  ?remote.item?.name,
+                  ?remote.item?.name
+                else if (device.playing.isNotEmpty)
+                  device.playing,
               ],
             }.join('  ·  '),
       icon: AppIcons.cast,

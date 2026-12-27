@@ -27,7 +27,15 @@ const _edges = EdgeInsets.only(top: 47, bottom: 34);
 const _titleOfList = 'Play on another device';
 const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
 
-const _attic = (id: 'attic', name: 'Attic', model: 'Chromecast', address: '192.168.1.9', port: 8009, hasPicture: true);
+const _attic = (
+  id: 'attic',
+  name: 'Attic',
+  model: 'Chromecast',
+  address: '192.168.1.9',
+  port: 8009,
+  hasPicture: true,
+  playing: '',
+);
 
 class _Netflix extends PretendedPage {
   _Netflix() : super('Netflix');
@@ -152,7 +160,7 @@ void main() {
       final many = [
         den,
         for (var i = 2; i <= 9; i++)
-          (id: 'c$i', name: 'Cast $i', model: '', address: '192.168.1.2$i', port: 8009, hasPicture: true),
+          (id: 'c$i', name: 'Cast $i', model: '', address: '192.168.1.2$i', port: 8009, hasPicture: true, playing: ''),
       ];
 
       for (var count = 2; count <= many.length; count++) {
@@ -229,9 +237,47 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says what else is on there', (tester) async {
+      final ctx = await newContext(tester);
+      final (:id, :name, :model, :address, :port, :hasPicture, playing: _) = den;
+      await openList(
+        ctx,
+        found: [
+          (id: id, name: name, model: model, address: address, port: port, hasPicture: hasPicture, playing: 'YouTube'),
+        ],
+      );
+
+      expect(detailOf(tester, 'Den'), 'Chromecast  ·  YouTube');
+      await ctx.finish();
+    });
+
+    testWidgets('has a TV twice where somebody else is signed in, and says for whom that would play', (tester) async {
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [
+            {...newDevice(), 'RemoteEndPoint': den.address, 'UserId': 'u2', 'UserName': 'Mum'},
+          ],
+        },
+      );
+      await openList(ctx);
+
+      expect(rowsOf(tester), ['This phone', 'Bedroom', 'Den']);
+      expect(detailOf(tester, 'Bedroom'), 'Jellyfin Web  ·  plays as Mum');
+      await ctx.finish();
+    });
+
     testWidgets('tells two with one name apart by what they are', (tester) async {
       final ctx = await newContext(tester);
-      const twin = (id: 'twin', name: 'Den', model: 'Hub', address: '192.168.1.9', port: 8009, hasPicture: true);
+      const twin = (
+        id: 'twin',
+        name: 'Den',
+        model: 'Hub',
+        address: '192.168.1.9',
+        port: 8009,
+        hasPicture: true,
+        playing: '',
+      );
       await openList(ctx, found: const [den, twin]);
 
       final details = [for (final row in tester.widgetList<OptionRow>(find.byType(OptionRow))) row.option.detail];
@@ -602,6 +648,27 @@ void main() {
       await choose(ctx);
       await tap(ctx, find.text('Play there'), wait: connected);
       expect(ctx.playing, 'm1');
+      await ctx.finish();
+    });
+
+    testWidgets('has a question that also names who watches', (tester) async {
+      final watching = {
+        ...newDevice(item: newPlayingFilm(2)),
+        'RemoteEndPoint': den.address,
+        'UserId': 'u2',
+        'UserName': 'Mum',
+      };
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [watching],
+        },
+      );
+      await watchNetflix(ctx);
+      await openListFor(ctx, 1);
+      await choose(ctx);
+
+      expect(find.text('Mum is playing Film 2 on Den.'), findsOneWidget);
       await ctx.finish();
     });
   });

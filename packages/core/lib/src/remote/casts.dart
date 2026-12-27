@@ -68,6 +68,7 @@ class _Kept {
         address: json['address']! as String,
         port: json['port']! as int,
         hasPicture: json['hasPicture']! as bool,
+        playing: '',
       ),
       sent: CastSent(
         [for (final id in (json['items']! as List).cast<String>()) BaseItemDto.of(id: id)],

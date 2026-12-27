@@ -33,6 +33,7 @@ CastNeighbour? readCastTexts(Map<String, String> texts, {required String address
     address: address,
     port: port,
     hasPicture: (int.tryParse(read('ca')) ?? _showsPictures) & _showsPictures != 0,
+    playing: read('rs'),
   );
 }
 

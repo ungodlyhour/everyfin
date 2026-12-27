@@ -240,7 +240,15 @@ void main() => withServer('cast-page', (find) {
   // Of the second name the page leaves nothing.
   for (final name in [den.name, 'Σαλόνι']) {
     test('a stop that the page of $name writes in a way of its own reaches the server, and counts once', () async {
-      final neighbour = (id: 'den', name: name, model: '', address: '127.0.0.1', port: 8009, hasPicture: true);
+      final neighbour = (
+        id: 'den',
+        name: name,
+        model: '',
+        address: '127.0.0.1',
+        port: 8009,
+        hasPicture: true,
+        playing: '',
+      );
       final film = films.first;
       await keepState(film);
       final remote = control(await cast(neighbour));

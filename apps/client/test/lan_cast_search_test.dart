@@ -75,7 +75,15 @@ void main() {
 
     await lists.moveNext();
     expect(lists.current, [
-      (id: 'one', name: 'Living room', model: 'Chromecast', address: '127.0.77.1', port: 8009, hasPicture: true),
+      (
+        id: 'one',
+        name: 'Living room',
+        model: 'Chromecast',
+        address: '127.0.77.1',
+        port: 8009,
+        hasPicture: true,
+        playing: '',
+      ),
     ]);
   });
 

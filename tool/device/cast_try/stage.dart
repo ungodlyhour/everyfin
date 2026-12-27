@@ -445,6 +445,7 @@ class Stage {
       address: _address.address,
       port: port,
       hasPicture: true,
+      playing: '',
     ));
     _checkHere();
     // The app would wait for its first film with that. Here all that is on belongs to somebody, so this has to know its own.
