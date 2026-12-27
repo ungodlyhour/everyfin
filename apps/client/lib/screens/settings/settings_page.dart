@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
+import '../../components/edges.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
 import '../../components/option_menu.dart';
@@ -78,7 +79,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final list = KeyedSubtree(key: _list, child: widget.child);
+    final list = KeyedSubtree(
+      key: _list,
+      child: EndsAboveFoot(child: widget.child),
+    );
     return ColoredBox(
       color: Palette.background,
       child: Room.of(context).isTight

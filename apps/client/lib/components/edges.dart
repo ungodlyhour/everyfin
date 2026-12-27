@@ -187,6 +187,24 @@ class FadeUnderTop extends StatelessWidget {
   );
 }
 
+/// Has a list that goes on to the foot of the screen end a little above that, where nothing of the system does.
+class EndsAboveFoot extends StatelessWidget {
+  const EndsAboveFoot({super.key, required this.child});
+
+  static const _space = 24.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final sides = MediaQuery.viewPaddingOf(context);
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(viewPadding: sides.copyWith(bottom: max(_space, sides.bottom))),
+      child: child,
+    );
+  }
+}
+
 /// Lets a page go out where it scrolls under something at an edge, instead of cutting it off there.
 class EdgeFade extends StatelessWidget {
   const EdgeFade.above({super.key, required this.length}) : ground = Palette.background, _isAbove = true;

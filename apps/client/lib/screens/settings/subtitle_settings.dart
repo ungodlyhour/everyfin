@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/edges.dart';
 import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
@@ -112,7 +113,7 @@ class _SubtitleSettingsState extends State<SubtitleSettings> {
                   child: Text(t('subtitles'), style: TextStyles.title),
                 ),
                 const SizedBox(height: 24),
-                Expanded(child: list),
+                Expanded(child: EndsAboveFoot(child: list)),
               ],
             ),
           ),

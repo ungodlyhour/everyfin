@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
 import '../../components/desk_field.dart';
+import '../../components/edges.dart';
 import '../../components/keyboard_room.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
@@ -50,6 +51,9 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
+  /// All ten are on a TV at once, with room below the last one.
+  static const _rowHeight = 60.0;
+
   final _typed = TextEditingController();
   final _field = FocusNode();
 
@@ -211,13 +215,20 @@ class _SettingsViewState extends State<SettingsView> {
       : _buildFrame(
           context,
           top: Room.of(context).topBar,
-          child: SettingList(focusNode: widget.focusNode, rows: [for (final subject in _listSubjects()) subject.page]),
+          child: SettingList(
+            focusNode: widget.focusNode,
+            rowHeight: _rowHeight,
+            rows: [for (final subject in _listSubjects()) subject.page],
+          ),
         );
 
   Widget _buildFrame(BuildContext context, {required double top, double inset = 0, required Widget child}) => Container(
     alignment: Alignment.topCenter,
     padding: Room.marginsOf(context, inset: inset).copyWith(top: top),
-    child: SizedBox(width: SettingsPage.width, child: child),
+    child: SizedBox(
+      width: SettingsPage.width,
+      child: EndsAboveFoot(child: child),
+    ),
   );
 
   Widget _buildWithField(BuildContext context) {

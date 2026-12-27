@@ -81,10 +81,17 @@ class SettingRow {
 
 /// Settings under each other, always showing what is in force.
 class SettingList extends StatefulWidget {
-  const SettingList({super.key, required this.rows, this.focusNode, this.search});
+  const SettingList({
+    super.key,
+    required this.rows,
+    this.focusNode,
+    this.rowHeight = OptionList.defaultRowHeight,
+    this.search,
+  });
 
   final List<SettingRow> rows;
   final FocusNode? focusNode;
+  final double rowHeight;
 
   /// See [OptionList.search].
   final String? search;
@@ -130,6 +137,7 @@ class _SettingListState extends State<SettingList> {
   Widget build(BuildContext context) => OptionList<int>(
     focusNode: widget.focusNode,
     isAutofocused: true,
+    rowHeight: widget.rowHeight,
     search: widget.search,
     onSelect: (option) => widget.rows[option.value].onSelect(context),
     options: [

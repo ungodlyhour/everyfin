@@ -1181,6 +1181,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - With a keyboard, Ctrl or Cmd with plus and minus goes a level up or down, and with 0 back to what it was at the beginning, on any device and on every screen, also over a video and in a menu. The level then shows in the corner for a moment. Without Ctrl these keys do what they did, such as typing the number of a channel.
 - What someone chose stays chosen when the window gets too small for it. Everything is then as large as fits, and as chosen once there is room again.
 - Nothing is cut off at any level. With less room fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it. With more room, rows and descriptions get no wider than can be read across.
+- The last line of the settings, and of each page of them, keeps clear of the lower edge of the screen, because some TVs cut a little off there. On a TV at 100 % all subjects are in sight at once.
 - The highlight stays on what it was on when the level changes. A book and lyrics without times stay at the same words, also when the level changes while they load.
 - Subtitles belong to the picture. A lower level never makes them smaller than on a TV at 100 %, and in a window they are as large as the picture asks for, at any level that leaves a page as large as on a TV. A higher level than that makes them grow with everything else. They break at the same words at every level, and have a size of their own on top of that.
 
