@@ -9,6 +9,7 @@ import 'thumbs.dart';
 /// A thumb on the touch surface of a remote, with a line that has the focus. The film is two hours long, and at 20:00.
 void main() {
   const from = 20 * 60;
+  final jerk = ThumbRecording.through('a jerk', const [(0, 0, 0), (16, 0.12, 0), (33, 0.26, 0), (50, 0.4, 0)]);
   late HeldTimers timers;
   late FakeLine sut;
   late HeldKey key;
@@ -246,6 +247,76 @@ void main() {
         key.hold(1, const Duration(milliseconds: 700), isLetGo: false);
         feel(ThumbRecording('a drift', const [(0, 0, 0), (100, 0.4, 0)]));
         expect(sut.isByThumb, isFalse);
+      });
+    });
+  });
+
+  group('a ring of which nobody says that it was let go', () {
+    const moment = Duration(milliseconds: 90);
+
+    test('keeps no thumb from the line once the film has gone there', () {
+      inTime(() {
+        key.hold(1, moment, isLetGo: false);
+        rest(firstRepeatTimeout);
+        expect(sut.jumps, [from + 30]);
+
+        expect(feel(ThumbRecording.fast, isOnLine: false), [ThumbSwipe.along]);
+        feel(ThumbRecording.slow);
+        expect(sut.isByThumb, isTrue);
+      });
+    });
+
+    test('nor from a mark that waits for OK', () {
+      inTime(() {
+        sut.isPlaying = false;
+        feel(ThumbRecording.slow);
+        key.hold(1, moment, isLetGo: false);
+        rest(firstRepeatTimeout);
+        final place = seconds()!;
+
+        feel(ThumbRecording.slow);
+        expect(seconds(), greaterThan(place + 5));
+      });
+    });
+
+    test('nor after a run, as soon as that is over', () {
+      inTime(() {
+        key.hold(1, const Duration(seconds: 1), isLetGo: false);
+        rest(keyRepeatTimeout + scrubTelling * 2);
+        expect(sut.sign.value, isNull);
+        final place = seconds()!;
+
+        feel(ThumbRecording.slow);
+        expect(seconds(), greaterThan(place + 5));
+      });
+    });
+
+    test('ends its run by itself, and a thumb that comes before that does nothing', () {
+      inTime(() {
+        key.hold(1, const Duration(seconds: 1), isLetGo: false);
+        rest(keyRepeatTimeout);
+        expect(sut.sign.value, isNotNull);
+
+        feel(jerk);
+        rest(scrubTelling * 2);
+        expect(sut.isByThumb, isFalse);
+        expect((sut.sign.value, sut.running), (null, null));
+        rest(heldScrubDelay);
+        expect(sut.jumps, hasLength(1));
+      });
+    });
+
+    test('moves nothing any more when it is heard of after all', () {
+      inTime(() {
+        key.hold(1, moment, isLetGo: false);
+        rest(firstRepeatTimeout);
+        feel(ThumbRecording.slow);
+        final place = seconds();
+
+        sut.repeat(1);
+        rest(const Duration(milliseconds: 400));
+        expect(sut.sign.value, isNull);
+        expect(seconds(), place);
       });
     });
   });

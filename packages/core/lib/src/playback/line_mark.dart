@@ -86,6 +86,9 @@ abstract class LineMark {
   /// The way of the key that is down. A key does nothing more after OK and Back until it is pressed again.
   int? _down;
 
+  /// When that key has to be heard of again. After this the word that it was let go is lost.
+  Duration _downUntil = Duration.zero;
+
   HeldRun? _run;
   Duration _repeatedAt = Duration.zero;
   bool _isSilent = false;
@@ -118,6 +121,7 @@ abstract class LineMark {
   void press(int direction, {Duration? skip, Duration? rest}) {
     _press(direction, skip: skip, rest: rest, least: firstRepeatTimeout);
     _down = isHeld ? null : direction;
+    _downUntil = _steady() + firstRepeatTimeout;
   }
 
   void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration least = Duration.zero}) {
@@ -155,6 +159,7 @@ abstract class LineMark {
 
     final now = _steady();
     _repeatedAt = now;
+    _downUntil = now + keyRepeatTimeout;
     if (_run == null) {
       _run = HeldRun(from: target.value ?? position, direction: direction, since: now, length: length);
       _told.clear();
@@ -282,7 +287,12 @@ abstract class LineMark {
   void touch(ThumbSpot spot) {
     _forgetLast();
     _endSweep();
-    _thumb = ThumbTouch(spot, at: _steady())..isSpent = _down != null;
+    final now = _steady();
+    // A run finds that out by itself, and more carefully.
+    if (_run == null && now >= _downUntil) {
+      _down = null;
+    }
+    _thumb = ThumbTouch(spot, at: now)..isSpent = _down != null;
   }
 
   /// That thumb has moved. Only [isOnLine] does it take the mark along. Returns what else it means, once until the next
