@@ -4,11 +4,16 @@ import 'package:client/components/item_card.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/details/details_heading.dart';
 import 'package:client/screens/details/season_screen.dart';
+import 'package:client/screens/details/story.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -126,6 +131,32 @@ void main() {
       test(name, () => expect([for (final fact in describeFacts(BaseItemDto(item), now: now)) fact.text], facts));
     }
   });
+
+  for (final (page, size, isWhole) in const [
+    ('a TV', null, true),
+    ('a small window', Size(1100, 700), true),
+    ('a phone', Size(390, 844), false),
+  ]) {
+    testWidgets('the licence below a story is read on $page, or the story says that there is more', (tester) async {
+      const words = 'A gentle giant of a rabbit has had enough of three bullies in his meadow, and plans his answer.';
+      const licence =
+          '© Blender Foundation, studio.blender.org. License: Creative Commons Attribution 3.0 '
+          '(creativecommons.org/licenses/by/3.0/). Changed: made smaller.';
+      final ctx = TestContext(tester, {
+        'GET /Items/m1': newFilm(1, extra: {'Overview': '$words\r\n\r\n$licence'}),
+      });
+      await ctx.start(phone: isWhole ? null : size, window: isWhole ? size : null);
+      openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newFilm(1)));
+      await ctx.settle();
+
+      final story = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(Story), matching: find.byType(RichText)),
+      );
+      expect(story.text.toPlainText(), '$words $licence');
+      expect(story.didExceedMaxLines, !isWhole);
+      await ctx.finish();
+    });
+  }
 
   testWidgets('an episode comes with the tracks chosen for its series, and says so', (tester) async {
     final sources = [_newSource('e11', name: 'one')];

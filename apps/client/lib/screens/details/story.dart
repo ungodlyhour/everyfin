@@ -4,7 +4,9 @@ import '../../components/single_stop.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
 
-/// The start of a longer text. Select opens the rest.
+/// The start of a longer text. Select opens the rest. Its paragraphs follow each other in the same line here. So as much of
+/// it as possible is there, such as whose film it is, and three dots say so when there is more: after the end of a
+/// paragraph there would be none.
 class Story extends StatelessWidget {
   const Story({
     super.key,
@@ -17,6 +19,7 @@ class Story extends StatelessWidget {
   /// Room around the text for the highlight. Whatever is above lines up with it.
   static const inset = 14.0;
   static const _space = 8.0;
+  static final _breaks = RegExp(r'\s*\n\s*');
 
   /// What it takes at most.
   static double heightFor(BuildContext context, int lineCount) =>
@@ -31,7 +34,7 @@ class Story extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = this.text ?? '';
+    final text = (this.text ?? '').replaceAll(_breaks, ' ');
     // Pressing what is around it does not open it.
     return Semantics(
       container: true,
