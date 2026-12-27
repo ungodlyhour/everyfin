@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../ports.dart';
 import 'cast_page.dart';
+import 'device_list.dart';
 
 /// What the server knows about whatever plays on Chromecasts for one person.
 class CastServer {
@@ -37,6 +38,18 @@ class CastServer {
       return (await _findPages(null, deviceId: deviceId)).firstOrNull?.nowPlayingItem?.id;
     } on ApiException catch (error) {
       _logger.debug('Could not ask the server what plays on the Chromecast: $error');
+      return null;
+    }
+  }
+
+  /// Who watches at [address] at home, and what, as far as this person may know that. Of several that is the last one.
+  Future<SessionInfoDto?> findWatcher(String address) async {
+    try {
+      return (await _client.session.getSessions())
+          .where((session) => session.nowPlayingItem != null && OtherApp(session).screen == address)
+          .lastOrNull;
+    } on ApiException catch (error) {
+      _logger.debug('Could not ask the server who watches there: $error');
       return null;
     }
   }

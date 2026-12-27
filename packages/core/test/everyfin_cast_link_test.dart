@@ -113,6 +113,158 @@ void main() {
     }, ownPage: '');
   });
 
+  group('what somebody else has cast', () {
+    checkPage('has its remote here once the device is chosen, and goes on', (ctx) async {
+      await ctx.playElsewhere(['b', 'c']);
+
+      expect(await ctx.cast(), isTrue);
+
+      expect((ctx.remote.item!.id, ctx.remote.item!.name, ctx.remote.isTheirs), ('b', 'Film b', true));
+      expect((ctx.remote.isPlaying, ctx.remote.isWaiting), (true, false));
+      expect(ctx.remote.position, greaterThan(second * 3));
+      expect(ctx.remote.duration, minute * 40);
+      expect(ctx.remote.audioStreams, hasLength(2));
+      expect(ctx.questions, isEmpty);
+      expect(ctx.ours.play['credentials'], 'token-of-u2');
+      expect(ctx.tokens, isNot(contains('cast-token-1')));
+      expect(ctx.news, ['connecting', 'ready']);
+    });
+
+    checkPage('can be paused, moved, turned down and stopped, and has other tracks', (ctx) async {
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+
+      unawaited(ctx.remote.pause());
+      await ctx.time.pass(second);
+      expect(ctx.ours.phase, 'paused');
+      unawaited(ctx.remote.seekTo(minute * 20));
+      unawaited(ctx.remote.setVolume(20));
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 2);
+      expect(ctx.ours.place, greaterThanOrEqualTo(20 * 60));
+      expect((ctx.device.level, ctx.ours.audio), (0.2, 2));
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+      expect(ctx.ours.phase, 'ready');
+      expect(ctx.remote.item, isNull);
+      expect(ctx.questions, isEmpty);
+    });
+
+    checkPage('has no other title, and stays there when somebody here goes on without it', (ctx) async {
+      await ctx.playElsewhere(['b', 'c']);
+      await ctx.cast();
+
+      expect((ctx.remote.hasNext, ctx.remote.queue.value.items.length), (false, 1));
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second);
+      expect(ctx.ours.asked.last['type'], 'LOAD');
+      expect(ctx.sut.canTakeBack, isFalse);
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second * 5);
+      expect((ctx.ours.phase, ctx.ours.items[ctx.ours.index]), ('playing', 'b'));
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.device.lines, 0);
+      expect(ctx.store.values.keys.where((key) => key.endsWith('/castDevice')), isEmpty);
+    });
+
+    checkPage('ends only after a question when something is to play or to come next', (ctx) async {
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+      ctx.answer = false;
+
+      await ctx.play(['a']);
+      await ctx.remote.add([BaseItemDto(newFilm('c'))], isNext: true);
+      await ctx.time.pass(second);
+
+      expect(ctx.questions, hasLength(2));
+      final question = ctx.questions.first as InsteadQuestion;
+      expect((question.name, question.title, question.device), ('Den', 'Film b', den));
+      expect(ctx.ours.items, ['b']);
+      expect((ctx.remote.item!.id, ctx.remote.isPlaying), ('b', true));
+
+      ctx.answer = true;
+      await ctx.play(['a']);
+      expect(ctx.ours.items, ['a']);
+      expect(ctx.ours.play['credentials'], 'cast-token-1');
+      expect((ctx.remote.item!.id, ctx.remote.isTheirs), ('a', false));
+      await ctx.play(['c']);
+      expect(ctx.questions, hasLength(3));
+    });
+
+    checkPage('is there also when it comes later, and while nothing of this person is on', (ctx) async {
+      await ctx.cast();
+      expect(ctx.remote.item, isNull);
+
+      await ctx.playElsewhere(['b']);
+      expect((ctx.remote.item!.id, ctx.remote.isTheirs), ('b', true));
+      await ctx.playElsewhere(['c'], owner: 'u3', run: 'another');
+      expect((ctx.remote.item!.id, ctx.remote.isTheirs), ('c', true));
+      ctx.ours.finish();
+      await ctx.time.pass(remoteGapLimit + second);
+
+      expect(ctx.remote.item, isNull);
+      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+    });
+
+    checkPage('is no trouble here when it goes, or its server does', (ctx) async {
+      await ctx.playElsewhere(['b']);
+      await ctx.cast();
+      ctx.ours.fail('serverAway');
+      await ctx.time.pass(second);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('b', true));
+
+      ctx.ours.fail('signedOut');
+      await ctx.time.pass(second * 25);
+      expect(ctx.remote.item, isNull);
+      await ctx.playElsewhere(['c'], run: 'another');
+      ctx.device.leavePage();
+      await ctx.time.pass(second * 25);
+
+      expect(ctx.sut.current.value, isNotNull);
+      expect(ctx.remote.item, isNull);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+      await ctx.play(['a'], wait: second * 6);
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    checkPage('is all theirs when they cast it with another phone', (ctx) async {
+      await ctx.playElsewhere(['b', 'c'], owner: 'u1');
+      await ctx.cast();
+
+      expect((ctx.remote.isTheirs, ctx.remote.hasNext, ctx.sut.canTakeBack), (false, true, true));
+      expect(ctx.remote.queue.value.items.map((item) => item.name), ['Film b', 'Film c']);
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 2);
+      expect(ctx.ours.index, 1);
+      await ctx.remote.add([BaseItemDto(newFilm('a'))], isNext: false);
+      await ctx.time.pass(second);
+      expect(ctx.ours.items, ['b', 'c', 'a']);
+      expect(ctx.questions, isEmpty);
+
+      await ctx.play(['a']);
+      expect(ctx.questions, isEmpty);
+      expect(ctx.ours.items, ['a']);
+    });
+
+    checkPage('is not taken for what this person has left there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      await ctx.playElsewhere(['b']);
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(remoteGapLimit + second);
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.ours.phase, 'playing');
+      expect(ctx.device.lines, 0);
+    });
+  });
+
   group('choosing a device', () {
     checkOurs('that knows our page has it there, and says the same steps', (ctx) async {
       expect(await ctx.cast(), isTrue);
@@ -267,7 +419,7 @@ void main() {
 
       expect(await ctx.cast(), isFalse);
 
-      expect(ctx.questions, 1);
+      expect(ctx.questions, hasLength(1));
       expect(ctx.pages, isEmpty);
       expect(ctx.device.page, isNull);
       expect(ctx.ourPages.expand((page) => page.asked), isEmpty);

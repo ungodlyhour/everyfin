@@ -62,6 +62,15 @@ abstract interface class CastLink implements RemoteLink {
   /// titles nothing may be on for a moment, so [patience] is how long to wait for the next one.
   Future<bool> join(CastSent sent, {required Duration patience});
 
+  /// Looks what is on the page, whoever has put that there, and starts nothing.
+  Future<void> meet();
+
+  /// Whether what is on there is not from this person.
+  bool get isTheirs;
+
+  /// What is on there, as far as the page tells everybody.
+  String? get title;
+
   /// From now on the page tells us how it is.
   Future<void> greet();
 

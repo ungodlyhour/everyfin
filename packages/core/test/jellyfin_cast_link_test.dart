@@ -1525,7 +1525,7 @@ void main() {
       ctx.device.cutLines();
       await ctx.time.pass(second * 30);
 
-      expect(ctx.questions, 0);
+      expect(ctx.questions, isEmpty);
       expect(ctx.told, ['PlayNow']);
       expect(ctx.news.last, 'gone!');
     });

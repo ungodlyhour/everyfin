@@ -97,6 +97,8 @@ class PretendedEveryfinPage extends PretendedPage {
       asked.add(words);
     }
     if (words case {'type': 'LOAD', 'customData': {'items': final List<Object?> items, 'index': final int index}}) {
+      _close();
+      phase = 'opening';
       play = words;
       this.items = [...items.cast<String>()];
       final tracks = _wishes['tracks']! as Json;
@@ -148,6 +150,10 @@ class PretendedEveryfinPage extends PretendedPage {
       if (session > 0)
         {
           'mediaSessionId': session,
+          'media': {
+            'contentId': '$session',
+            'metadata': {'title': 'Film ${items[index]}'},
+          },
           'playerState': switch (phase) {
             'playing' => 'PLAYING',
             'paused' => 'PAUSED',

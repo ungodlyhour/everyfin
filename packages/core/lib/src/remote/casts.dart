@@ -251,9 +251,49 @@ class Casts {
 
   CastWay _lead(CastLink link, _Cast cast) => _way = CastWay(
     link,
+    findDoubt: (link, {required isChoosing}) => _findDoubt(link, cast, isChoosing: isChoosing),
+    ask: (question) => asker?.call(question) ?? Future.value(true),
     goWithout: (link) => _goWithout(link, cast),
     onFailed: (error) => _tell(_link!, cast, trouble: _findTrouble(error)),
   );
+
+  /// What would end if something of this person began there now. Null when that is nothing, or nobody knows of it.
+  Future<InsteadQuestion?> _findDoubt(CastLink link, _Cast cast, {required bool isChoosing}) async {
+    final CastLink(:carrier) = link;
+    final _Cast(:device, :page) = cast;
+    bool isIdle() => carrier.hasPage && !link.isTheirs && !(isChoosing && link.session.nowPlayingItem != null);
+    if (isIdle()) {
+      return null;
+    }
+
+    final watching = _server.findWatcher(device.address).timeout(castSilence, onTimeout: () => null)..ignore();
+    CastShown? shown;
+    try {
+      shown = carrier.hasPage ? null : (await carrier.look()).shown;
+      if (shown?.id == page!.id) {
+        // Somebody has put it there since.
+        await link.meet();
+      }
+    } on Exception catch (error) {
+      _logger.debug('Could not look at what is on the Chromecast: $error');
+    }
+    if (isIdle()) {
+      return null;
+    }
+
+    final watcher = await watching;
+    if (!carrier.hasPage && shown == null && watcher == null) {
+      return null;
+    }
+
+    return InsteadQuestion(
+      device.name,
+      device: device,
+      app: shown?.name ?? (carrier.hasPage ? (page!.isOwn ? _client.identity.client : 'Jellyfin') : watcher?.client),
+      title: link.title ?? watcher?.nowPlayingItem?.name,
+      person: watcher?.userId == _account.userId ? null : watcher?.userName,
+    );
+  }
 
   /// Has the page there for what is about to begin. Returns whether it came, and otherwise [news] says why not.
   Future<bool> prepare(CastWay way) async {
@@ -552,10 +592,14 @@ class Casts {
   Future<void> _look(CastLink link, _Cast cast) async {
     final looking = link.carrier.look()..ignore();
     await link.carrier.vouch();
+    final (:shown, :isFree) = await looking;
+    if (shown?.id == cast.page!.id) {
+      await link.meet();
+    }
     final kept = _readKept();
     // What was sent there is over, and so is its sign-in when this lets go of the device.
     _letIn = kept?.device.id == cast.device.id ? cast : _letIn;
-    cast.isFree = (await looking).isFree && (kept == null || kept.device.id == cast.device.id);
+    cast.isFree = isFree && (kept == null || kept.device.id == cast.device.id);
   }
 
   /// Has the server let the device in, once each time that it is chosen.

@@ -189,6 +189,19 @@ void main() {
     });
   }
 
+  testWidgets('a TV asks nothing when something else is on there', (tester) async {
+    final ctx = await newContext(tester, devices: [newDevice(item: newPlayingFilm(2))]);
+    await ctx.play(newFilm(3));
+
+    await tester.tap(find.text('More'));
+    await ctx.settle();
+    await pick(ctx, 'Play on another device');
+    await ctx.press([down, select]);
+
+    expect(ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll['itemIds'], ['m3']);
+    await ctx.finish();
+  });
+
   testWidgets('what plays here moves there, and back again', (tester) async {
     final ctx = await newContext(tester);
     await ctx.play(newFilm(3), from: const Duration(minutes: 5));

@@ -67,6 +67,7 @@ double toSeconds(Duration time) => time.inMilliseconds / Duration.millisecondsPe
 class EveryfinState {
   const EveryfinState._({
     required this.run,
+    required this.owner,
     required this.phase,
     required this.trouble,
     required this.offer,
@@ -85,6 +86,7 @@ class EveryfinState {
     (namespace: everyfinNamespace, words: {'type': 'state', 'version': _version} && final Json words) =>
       EveryfinState._(
         run: words._find('run'),
+        owner: words._find('owner'),
         phase: EveryfinPhase.values.asNameMap()[words['phase']] ?? EveryfinPhase.opening,
         trouble: words._find('trouble'),
         offer: PersonPreferences.segmentTypes.where((type) => type.value == words['offer']).firstOrNull,
@@ -106,6 +108,9 @@ class EveryfinState {
 
   /// Null when nobody has sent anything yet.
   final String? run;
+
+  /// Whoever has sent it, by their ID at the server.
+  final String? owner;
   final EveryfinPhase phase;
 
   /// `serverAway`, `signedOut`, `notAllowed` or `cannotPlay`.

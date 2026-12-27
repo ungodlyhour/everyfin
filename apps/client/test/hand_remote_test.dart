@@ -387,6 +387,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks before a film from here takes the place of what is on', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.play(newFilm(3));
+      final choice = ctx.session.devices.choose(SessionInfoDto(newTv(item: newPlayingFilm(2))));
+      await ctx.settle();
+
+      expect(find.text('Play yours instead?'), findsOneWidget);
+      expect(find.text('Film 2 is playing on Bedroom.'), findsOneWidget);
+      await tap(ctx, find.text('Cancel'));
+
+      expect((await choice).isMade, isFalse);
+      expect(ctx.server.to('/Sessions/s2/Playing'), isEmpty);
+      expect(ctx.session.player.isIdle, isFalse);
+      await ctx.finish();
+    });
+
     testWidgets('goes on here from the same place, and stops there', (tester) async {
       final ctx = await control(tester);
       await say(ctx, [newTv()]);

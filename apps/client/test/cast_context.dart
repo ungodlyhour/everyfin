@@ -124,6 +124,25 @@ class CastContext extends TestContext {
     expect((await choice).isMade, isTrue);
   }
 
+  /// Mum has films [ids] on in the den with her own phone, on our page.
+  Future<void> playElsewhere(List<String> ids) async {
+    device.show('ours');
+    await settle();
+    ours.hear('other', mediaNamespace, {
+      'type': 'LOAD',
+      'currentTime': 0,
+      'media': {'contentId': ids.first},
+      'customData': {
+        'run': 'theirs',
+        'server': {'address': 'http://server', 'user': 'u2'},
+        'items': ids,
+        'index': 0,
+        'tracks': const <String, Object?>{},
+      },
+    });
+    await settle(const Duration(seconds: 2));
+  }
+
   /// Time for whoever was here to be gone, and for the line to be cut, which is outside the test's clock.
   Future<void> leave() async {
     await settle(const Duration(seconds: 5));

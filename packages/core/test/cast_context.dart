@@ -333,7 +333,7 @@ class CastContext {
   bool isStreamless = false;
 
   ProofFinding finding = ProofFinding.genuine;
-  int questions = 0;
+  final questions = <RemoteQuestion>[];
 
   /// Whether they want any of it.
   final isOn = Observable(true);
@@ -522,7 +522,7 @@ class CastContext {
   }
 
   Future<bool> _ask(RemoteQuestion question) async {
-    questions++;
+    questions.add(question);
     return switch (answer) {
       final Completer<bool> later => later.future,
       final Object answer => answer as bool,
@@ -556,6 +556,36 @@ class CastContext {
       player.playAll([for (final id in ids) BaseItemDto(newTitle(id))], start: start, from: from, tracks: tracks),
     );
     await time.pass(wait);
+  }
+
+  /// Another phone has films [ids] on in the den, with our page and for the person with the ID [owner].
+  Future<void> playElsewhere(List<String> ids, {String owner = 'u2', String run = 'theirs'}) async {
+    tokens.add('token-of-$owner');
+    if (device.pageId != 'ours') {
+      device.show('ours');
+      await time.pass(second);
+    }
+    final sender = CastSender(
+      server: Uri.parse('http://server'),
+      serverId: 's1',
+      userId: owner,
+      token: 'token-of-$owner',
+      device: den.name,
+      deviceId: 'cast-of-$owner',
+      bitrate: castBitrate,
+    );
+    final load = writeLoad(
+      run: run,
+      sender: sender,
+      version: '1',
+      items: ids,
+      index: 0,
+      from: Duration.zero,
+      tracks: const TrackChoice(),
+      wishes: const CastWishes(),
+    );
+    ours.hear('other', mediaNamespace, load);
+    await time.pass(second * 2);
   }
 
   /// What the device was asked to do by itself, such as `LAUNCH`.

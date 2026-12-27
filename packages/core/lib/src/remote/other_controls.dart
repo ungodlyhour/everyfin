@@ -15,11 +15,13 @@ extension OtherControls on RemotePlayer {
 
   /// Whether anything comes after what is on. Where nobody knows the queue, an episode or a song mostly has others around it.
   bool get hasNext =>
-      isChannel ? can(GeneralCommandType.channelUp) : queue.value.index + 1 < queue.value.items.length || _hasUnknown;
+      !isTheirs &&
+      (isChannel ? can(GeneralCommandType.channelUp) : queue.value.index + 1 < queue.value.items.length || _hasUnknown);
 
   /// Going back to its start is what this does first in music.
   bool get hasPrevious =>
-      isChannel ? can(GeneralCommandType.channelDown) : queue.value.index > 0 || item!.isHeard || _hasUnknown;
+      !isTheirs &&
+      (isChannel ? can(GeneralCommandType.channelDown) : queue.value.index > 0 || item!.isHeard || _hasUnknown);
 
   bool get _hasUnknown => !queue.value.isWhole && (item!.isHeard || item!.type == BaseItemKind.episode);
 

@@ -1228,6 +1228,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Can be chosen from the menu of the person, from the menu of a title, and while something plays. Then everything someone plays goes to that device, until they choose this one again.
 - What plays here moves there with its queue, at the same place and with the same tracks. The menu of the song or book that plays does the same. "Continue here" brings it back.
+- When something plays there already and what plays here would take its place, a phone, a tablet and a computer ask first and say what is on and who watches it. A TV takes over without a question.
 - While a device is chosen there is a button at the top of the first screen, which leads to its controls. On phones, tablets with a touchscreen and small windows it stands at the lower edge instead, and the controls have the form of a remote (PHN-28).
 - The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
@@ -1288,6 +1289,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - They are looked for exactly while the list is open and somebody sees it. When none has been found after eight seconds, the list says that they have to be in the same network. Where the system does not let the app look, it says that, with the way to the settings.
 - Choosing one ends nothing there. With nothing on here it is only remembered, and whatever is played next goes to it. Its page then comes with that title. A Chromecast that says itself that it shows its own idle screen gets the page at once, so that the first film does not wait for it. A TV that does not say so gets nothing, as somebody may be watching something else on it.
 - The one that was chosen says in its line how far it is, and the list closes once it is there. Whoever closes it earlier hears at the edge of the page how it went, also after others that did not answer, and what plays here plays on until then. Choosing it again on its way for another film sends that one, and nothing begins here meanwhile.
+- Before anything of one's own ends what is on there, the app asks, with what it knows of it: the name of the app, the title, and who watches it where the server lists that at the address of the device. That goes for the film that moves there on choosing, and for the first one after that. After a no everything stays as it was. Whatever somebody has begun there themselves is replaced without a question.
 - A device that cannot show that it is a real one is asked about once each time it is chosen. It gets nothing before a yes.
 
 **Check:** with a Chromecast and a speaker at home, open the list over a film: both appear within a few seconds. Choose the Chromecast: the film goes on there from the same second, and its remote is open here. Open the Jellyfin app on a TV with Google Cast: it is in the list once. Switch the Wi-Fi of the phone off, open the list, and wait for the sentence. Pull the plug of the Chromecast and choose it before it goes from the list. With six or more devices at home, hold a thumb over the first one while the others turn up: it stays there. While a film plays on one of them, send another to a speaker from its menu: the list says why not.
@@ -1366,6 +1368,14 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - The switch of CST-2 is for this page as well.
 
 **Check:** the tests in `packages/core/test/everyfin_cast_link_test.dart` and `apps/client/test/cast_own_page_test.dart`, with a pretended device that has both pages. On a TV that was named to Google: choose it, and see our page there. Hold the mark on the line of the phone and move it: the picture on the TV follows. Skip an intro from the phone. Pause with the remote of the TV: the phone shows it. Choose a device that was not named to Google: Jellyfin's page comes as quickly as before, and nothing is said.
+
+### CST-10: what somebody else has on
+
+- When Everyfin's page already plays there for another person or another phone, choosing the device leaves it alone and opens its remote here.
+- What another person has cast can be paused, moved, turned down, given other tracks and stopped. There is no way to another title in their queue, nothing goes in line with it, and it cannot be taken along to this device.
+- Playing something of one's own there asks first (CST-1).
+
+**Check:** cast a film as one person, and choose the same TV on the phone of another: the film plays on, and its remote is there. Pause it from there. There is no "Next", no queue and no "Continue on this phone". Play another film: the question names the first one. Say no, and it plays on.
 
 ## On Android TV
 

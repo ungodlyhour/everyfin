@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../../packages/cast/test/pretended_device.dart';
 import 'cast_context.dart';
 import 'fingers.dart';
 import 'harness.dart';
@@ -27,6 +28,13 @@ const _titleOfList = 'Play on another device';
 const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
 
 const _attic = (id: 'attic', name: 'Attic', model: 'Chromecast', address: '192.168.1.9', port: 8009, hasPicture: true);
+
+class _Netflix extends PretendedPage {
+  _Netflix() : super('Netflix');
+
+  @override
+  void hear(String sender, String namespace, Json words) {}
+}
 
 void main() {
   Future<CastContext> newContext(
@@ -554,6 +562,46 @@ void main() {
       await tap(ctx, find.text('Play there'), wait: connected);
 
       expect(ctx.session.devices.current.value!.name, 'Den');
+      await ctx.finish();
+    });
+  });
+
+  group('a Chromecast that somebody uses', () {
+    const instead = 'Play yours instead?';
+
+    Future<void> watchNetflix(CastContext ctx) async {
+      ctx.device.pages['netflix'] = () => _Netflix();
+      ctx.device.show('netflix');
+      await ctx.settle();
+    }
+
+    testWidgets('is chosen without ending anything there', (tester) async {
+      final ctx = await newContext(tester);
+      await watchNetflix(ctx);
+      await openList(ctx);
+
+      await choose(ctx);
+
+      expect(find.text(instead), findsNothing);
+      expect(ctx.device.pageId, 'netflix');
+      expect(ctx.session.devices.current.value!.name, 'Den');
+      await ctx.finish();
+    });
+
+    testWidgets('is asked about before a film goes there', (tester) async {
+      final ctx = await newContext(tester);
+      await watchNetflix(ctx);
+      await openListFor(ctx, 1);
+      await choose(ctx);
+
+      expect(find.text(instead), findsOneWidget);
+      expect(find.text('Netflix is playing on Den.'), findsOneWidget);
+      await tap(ctx, find.text('Cancel'));
+      expect(ctx.device.pageId, 'netflix');
+
+      await choose(ctx);
+      await tap(ctx, find.text('Play there'), wait: connected);
+      expect(ctx.playing, 'm1');
       await ctx.finish();
     });
   });

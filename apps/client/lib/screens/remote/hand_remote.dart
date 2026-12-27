@@ -566,8 +566,8 @@ class HandTransport extends StatelessWidget {
     final profile = SessionScope.of(context).profile;
     final canSeek = remote.playState.canSeek ?? false;
     final isSong = remote.item?.isSong ?? false;
-    final previous = _tool(AppIcons.previous, t('previous'), remote.previous, size: size);
-    final next = _tool(AppIcons.next, t('next'), remote.next, size: size);
+    final previous = _tool(AppIcons.previous, t('previous'), remote.isTheirs ? null : remote.previous, size: size);
+    final next = _tool(AppIcons.next, t('next'), remote.isTheirs ? null : remote.next, size: size);
     final back = _skip(profile.skipBackLength, isForward: false, canSeek: canSeek, size: size);
     final forward = _skip(profile.skipForwardLength, isForward: true, canSeek: canSeek, size: size);
     final subtitles = _tool(AppIcons.subtitles, t('subtitles'), onSubtitles, size: size);

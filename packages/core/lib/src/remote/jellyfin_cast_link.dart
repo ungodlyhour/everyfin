@@ -196,8 +196,14 @@ class JellyfinCastLink implements CastLink {
     return id != null && _items.any((item) => item.id == id && item.isSong);
   }
 
-  /// Somebody else has something on.
-  bool get _isTheirs => _playing.phase != CastPhase.idle && !_isOurs;
+  /// Something is on that was not sent from here.
+  bool get _isInUse => _playing.phase != CastPhase.idle && !_isOurs;
+
+  @override
+  bool get isTheirs => _film == null && _isInUse;
+
+  @override
+  String? get title => (_film == null ? null : _items[_film!.index].name) ?? _playing.item?.name;
 
   /// Whether what is on was sent from here. Then our token is in its address, unless that leads past the server.
   bool get _isOurs => switch (_playing.address) {
@@ -653,6 +659,14 @@ class JellyfinCastLink implements CastLink {
 
     await _until(() => _film != null, limit: patience);
     return _film != null;
+  }
+
+  @override
+  Future<void> meet() async {
+    if (await carrier.join()) {
+      _playing.assume();
+      await _isAnswering();
+    }
   }
 
   /// Something loads there, which is what was on last or what the page has gone on with since. The server may know that by
@@ -1149,7 +1163,7 @@ class JellyfinCastLink implements CastLink {
       await _awaitReport(played, until: until);
     }
     // A device that hangs does not keep its sign-in.
-    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(carrier.leave) : carrier.clear()].wait;
+    await [_onLeft(isDone: true), isPageKept || _isInUse ? Future.sync(carrier.leave) : carrier.clear()].wait;
   }
 
   /// The page tells the server where a title stopped after it has told us, and has to be let in for that. Returns whether

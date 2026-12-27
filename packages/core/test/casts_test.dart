@@ -27,7 +27,7 @@ void main() {
       expect(ctx.remote.name, 'Den');
       expect(ctx.remote.item, isNull);
       expect(ctx.told, isEmpty);
-      expect(ctx.questions, 0);
+      expect(ctx.questions, isEmpty);
     });
 
     check('takes along what plays here, and plays here until the page is told', (ctx) async {
@@ -164,7 +164,7 @@ void main() {
         ctx.finding = finding;
 
         expect(await ctx.cast(), isTrue);
-        expect(ctx.questions, 0);
+        expect(ctx.questions, isEmpty);
       });
     }
 
@@ -182,7 +182,7 @@ void main() {
         final done = ctx.choose();
         await ctx.time.pass(minute);
 
-        expect(ctx.questions, 1);
+        expect(ctx.questions, hasLength(1));
         expect(ctx.server.changes, isEmpty);
         expect(ctx.told, isEmpty);
         expect(ctx.news, ['connecting']);
@@ -200,7 +200,7 @@ void main() {
 
       expect(await ctx.cast(), isFalse);
 
-      expect(ctx.questions, 1);
+      expect(ctx.questions, hasLength(1));
       expect(ctx.news, ['connecting', '-']);
       expect(ctx.device.page, isNull);
       expect(ctx.server.changes, isEmpty);
@@ -1118,7 +1118,7 @@ void main() {
       await ctx.time.pass(second);
 
       expect(ctx.remote.item!.id, 'a');
-      expect(ctx.questions, 1);
+      expect(ctx.questions, hasLength(1));
     });
 
     check('forgets it when it is over, and ends its sign-in', (ctx) async {
@@ -1777,6 +1777,181 @@ void main() {
       await ctx.time.pass(second * 8);
 
       expect((ctx.page.itemId, ctx.device.lines), ('a', 0));
+    });
+  });
+
+  group('something that is on there', () {
+    InsteadQuestion asked(CastContext ctx) => ctx.questions.last as InsteadQuestion;
+
+    /// Somebody watches something at the address of the den, as far as the server knows.
+    void watch(CastContext ctx, {String user = 'u2'}) => ctx.server.answers['GET /Sessions'] = [
+      {
+        'Id': 's9',
+        'Client': 'Android TV',
+        'UserId': user,
+        'UserName': 'Mum',
+        'RemoteEndPoint': '::ffff:${den.address}',
+        'NowPlayingItem': newFilm('c'),
+      },
+      {
+        'Id': 's10',
+        'UserId': 'u3',
+        'UserName': 'Dad',
+        'RemoteEndPoint': kitchen.address,
+        'NowPlayingItem': newFilm('b'),
+      },
+    ];
+
+    check('is no question when nothing is to play', (ctx) async {
+      ctx.device.show('other');
+
+      expect(await ctx.cast(), isTrue);
+
+      expect(ctx.questions, isEmpty);
+      expect(ctx.device.pageId, 'other');
+    });
+
+    check('ends only after a question with its name, for what plays here', (ctx) async {
+      ctx.device.show('other');
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      ctx.answer = false;
+
+      expect(await ctx.cast(), isFalse);
+
+      expect((asked(ctx).name, asked(ctx).app, asked(ctx).person), ('Den', ctx.device.page!.name, null));
+      expect(ctx.missed, isNull);
+      expect(ctx.player.isIdle, isFalse);
+      expect((ctx.device.pageId, ctx.device.lines), ('other', 0));
+      expect((ctx.sut.current.value, ctx.last, ctx.tokens.length), (null, null, 1));
+
+      ctx.answer = true;
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.questions, hasLength(2));
+      expect((ctx.page.itemId, ctx.player.isIdle), ('e1', true));
+    });
+
+    check('and for a title that is to begin there', (ctx) async {
+      ctx.device.show('other');
+      ctx.answer = false;
+
+      expect(await ctx.choose(den, BaseItemDto(newFilm('b'))), isFalse);
+
+      expect(ctx.questions, hasLength(1));
+      expect((ctx.device.pageId, ctx.player.isIdle), ('other', true));
+    });
+
+    check('and for the first title that is played there later, once', (ctx) async {
+      ctx.device.show('other');
+      await ctx.cast();
+      ctx.answer = false;
+      await ctx.play(['a']);
+      expect((ctx.device.pageId, ctx.questions.length, ctx.remote.item), ('other', 1, null));
+
+      ctx.answer = true;
+      await ctx.play(['a'], wait: second * 5);
+      await ctx.play(['b']);
+
+      expect((ctx.page.itemId, ctx.questions.length), ('b', 2));
+    });
+
+    check('is asked about with whoever watches, also when only the server knows of it', (ctx) async {
+      ctx.device.isActiveInput = false;
+      watch(ctx);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 6);
+
+      expect((asked(ctx).person, asked(ctx).title, asked(ctx).app), ('Mum', 'Film c', 'Android TV'));
+      expect(ctx.page.itemId, 'a');
+    });
+
+    check('is asked about once for two films that are chosen one after the other', (ctx) async {
+      final answer = Completer<bool>();
+      ctx.device.isActiveInput = false;
+      watch(ctx);
+      await ctx.cast();
+      ctx.sut.asker = (question) {
+        ctx.questions.add(question);
+        return answer.future;
+      };
+      await ctx.play(['a'], wait: second * 6);
+      await ctx.play(['b'], wait: second * 6);
+      expect(ctx.questions, hasLength(1));
+
+      answer.complete(true);
+      await ctx.time.pass(second * 6);
+
+      expect((ctx.page.itemId, ctx.questions.length), ('b', 1));
+    });
+
+    check('of this person themselves has no name of theirs', (ctx) async {
+      ctx.device.isActiveInput = false;
+      watch(ctx, user: 'u1');
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 6);
+
+      expect((asked(ctx).person, asked(ctx).title), (null, 'Film c'));
+    });
+
+    check('does not wait long for a server that does not say who watches', (ctx) async {
+      ctx.device.isActiveInput = false;
+      await ctx.cast();
+      ctx.server.answers['GET /Sessions'] = Completer<Object?>();
+
+      await ctx.play(['a'], wait: second * 2);
+
+      expect(ctx.questions, isEmpty);
+      expect(ctx.deviceWords(), contains('LAUNCH'));
+    });
+
+    check('of their own is a question while a device is chosen, and none after that', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      ctx.answer = false;
+
+      expect(await ctx.cast(), isFalse);
+      expect((asked(ctx).app, asked(ctx).person, ctx.page.itemId), ('Jellyfin', null, 'a'));
+
+      await ctx.player.stop();
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.remote.item!.id, 'a');
+      await ctx.play(['b']);
+      expect((ctx.page.itemId, ctx.questions.length), ('b', 1));
+    });
+
+    check('is no question where the page of Jellyfin has nothing on', (ctx) async {
+      ctx.device.show(jellyfinCastPage);
+      await ctx.time.pass(second);
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+
+      expect(await ctx.cast(), isTrue);
+
+      expect(ctx.questions, isEmpty);
+      expect(ctx.page.itemId, 'e1');
+    });
+
+    check('is not answered by leaving the phone alone, and the question goes with the device', (ctx) async {
+      ctx.device.show('other');
+      await ctx.cast();
+      final answer = ctx.answer = Completer<bool>();
+      await ctx.play(['a']);
+      var isResting = false;
+      unawaited(ctx.sut.rest().then((_) => isResting = true));
+      await ctx.time.pass(second);
+      expect((isResting, ctx.device.lines), (true, 0));
+
+      ctx.sut
+        ..wake()
+        ..release();
+      answer.complete(true);
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.device.pageId, 'other');
     });
   });
 

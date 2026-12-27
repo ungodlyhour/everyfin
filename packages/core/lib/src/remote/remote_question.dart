@@ -3,13 +3,33 @@ import '../ports.dart';
 /// What somebody is asked before anything happens on another device.
 sealed class RemoteQuestion {
   const RemoteQuestion();
+
+  /// Null when it is an app that is signed in to the server.
+  CastNeighbour? get device;
 }
 
 /// It cannot show that it is real.
 class DoubtQuestion extends RemoteQuestion {
   const DoubtQuestion(this.device);
 
+  @override
   final CastNeighbour device;
+}
+
+/// Something is on there that would end.
+class InsteadQuestion extends RemoteQuestion {
+  const InsteadQuestion(this.name, {this.device, this.app, this.title, this.person});
+
+  /// Of the device.
+  final String name;
+
+  @override
+  final CastNeighbour? device;
+
+  /// What is on there, as far as anybody knows: the name of the app, the title, and who else watches it.
+  final String? app;
+  final String? title;
+  final String? person;
 }
 
 /// Asks the person, and says whether they want it.

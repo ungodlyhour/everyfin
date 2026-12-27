@@ -141,8 +141,15 @@ class EveryfinCastLink implements CastLink, OwnLink {
   String? _stopping;
   bool _isTold = true;
 
-  /// Somebody else has something on.
-  bool _isTheirs = false;
+  /// Whether what is on was found there, sent from somewhere else, and by whom.
+  bool _isFound = false;
+  String? _owner;
+
+  /// What Google's player calls it.
+  String? _name;
+
+  /// Something is on that was not sent from here.
+  bool _isInUse = false;
   bool _isJoining = false;
 
   /// Whether anything of the queue got anywhere, and whether that takes too long.
@@ -204,7 +211,14 @@ class EveryfinCastLink implements CastLink, OwnLink {
               : CastStep.starting,
         );
 
-  void _tell() => _onTold?.call(session, isHeld: _isOn && !_isMoving, offer: _isMoving ? _state?.offer : null);
+  void _tell() =>
+      _onTold?.call(session, isHeld: _isOn && !_isMoving, offer: _isMoving ? _state?.offer : null, isTheirs: isTheirs);
+
+  @override
+  bool get isTheirs => _isOn && _isFound && _owner != sender.userId;
+
+  @override
+  String? get title => _isOn ? _items[_index].name ?? _name : null;
 
   @override
   SessionInfoDto get session {
@@ -218,7 +232,9 @@ class EveryfinCastLink implements CastLink, OwnLink {
       if (_isOn) ...{
         'NowPlayingItem': _describe(_items[_index]),
         'NowPlayingQueue': [
-          for (final (index, item) in _items.indexed) {'Id': item.id, 'PlaylistItemId': '$index'},
+          for (final (index, item) in _items.indexed)
+            // Only whoever sent a queue goes from one of its titles to another.
+            if (!isTheirs || index == _index) {'Id': item.id, 'PlaylistItemId': '$index'},
         ],
         'PlaylistItemId': '$_index',
       },
@@ -235,6 +251,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   /// The page knows which tracks there are and how long it is, and the title only what it had where it was chosen.
   Json _describe(BaseItemDto item) => {
     if (_end > Duration.zero) 'RunTimeTicks': _end.inTicks,
+    if (_isFound) 'Name': ?_name,
     ...item.json,
     if (_wish == null && _title.streams.isNotEmpty) 'MediaStreams': _title.streams,
   };
@@ -260,6 +277,13 @@ class EveryfinCastLink implements CastLink, OwnLink {
     )) {
       _session = session;
     }
+    if (said case (
+      namespace: mediaNamespace,
+      words: {'status': [{'media': {'metadata': {'title': final String name}}}]},
+    ) when name != _name) {
+      _name = name;
+      _isFound ? _tell() : null;
+    }
     final state = EveryfinState.read(said);
     if (state == null) {
       return;
@@ -280,19 +304,52 @@ class EveryfinCastLink implements CastLink, OwnLink {
     if (isStopping) {
       _isTold = state.isTold && state.phase == EveryfinPhase.ready;
     }
-    _isTheirs = !isStopping && state.phase != EveryfinPhase.ready;
-    if (_state == null || _left != null) {
+    _isInUse = !isStopping && state.phase != EveryfinPhase.ready;
+    if (_left != null) {
       return;
     }
 
-    _run = null;
+    if (_state != null && !_isFound) {
+      _run = null;
+      _forget();
+      return _lose();
+    }
+
+    // What was sent from here is about to begin, or was asked for by name.
+    if (_isJoining || _wish != null && _state == null) {
+      return;
+    }
+
+    if (_isInUse) {
+      return _adopt(state);
+    }
+
+    if (_state != null) {
+      _forget();
+      _sayHow();
+      _tell();
+    }
+  }
+
+  /// Goes on with what was sent from somewhere else.
+  void _adopt(EveryfinState state) {
+    if (state.items == null) {
+      // It says that only once, except to whoever asks.
+      return greet().onError<CastFailure>((error, _) => _logger.debug('Could not greet the page: $error')).ignore();
+    }
+
     _forget();
-    _lose();
+    _isFound = true;
+    _owner = state.owner;
+    _run = state.run;
+    _items = const [];
+    _title = _untitled;
+    _take(state);
   }
 
   void _take(EveryfinState state) {
     final last = _state;
-    _isTheirs = false;
+    _isInUse = false;
     _isTold = state.isTold;
     if (state.items case final List<String> ids) {
       final known = {for (final item in _items) item.id: item};
@@ -331,17 +388,19 @@ class EveryfinCastLink implements CastLink, OwnLink {
         : (tracks: state.tracks, end: state.end, streams: state.streams ?? last.streams);
   }
 
-  /// When the server is back the page goes on by itself. After any other trouble it does nothing more.
+  /// When the server is back the page goes on by itself. After any other trouble it does nothing more. What is wrong for
+  /// somebody else is on the television, and no news here.
   void _onFailed(EveryfinState state, {required bool isNew}) {
     final trouble = switch (state.trouble) {
       'serverAway' => CastTrouble.outOfReach,
       'signedOut' => CastTrouble.signedOut,
       _ => _hasMoved ? CastTrouble.stopped : CastTrouble.gaveUp,
     };
+    final isOurs = !isTheirs;
     if (trouble != CastTrouble.outOfReach) {
       _forget();
     }
-    if (isNew && !_isJoining) {
+    if (isNew && isOurs && !_isJoining) {
       _logger.debug('The page on the Chromecast says ${state.trouble}');
       _onTrouble(trouble);
     }
@@ -357,12 +416,12 @@ class EveryfinCastLink implements CastLink, OwnLink {
   }
 
   /// What was sent and what of it is on, for whoever comes back.
-  void _keep() => _onSent(CastSent(_items, index: _index, from: _place, run: _run));
+  void _keep() => _isFound ? null : _onSent(CastSent(_items, index: _index, from: _place, run: _run));
 
   /// Looks after what was sent until it moves. While the line is cut nobody knows whether it does.
   void _watch() {
     _patience?.cancel();
-    if (!_isOn || _hasMoved || _isLate || _isAway || _state?.phase == EveryfinPhase.trouble) {
+    if (!_isOn || _isFound || _hasMoved || _isLate || _isAway || _state?.phase == EveryfinPhase.trouble) {
       return;
     }
 
@@ -412,16 +471,19 @@ class EveryfinCastLink implements CastLink, OwnLink {
   }
 
   void _onCleared() {
-    final wasOn = _isOn;
+    final (wasOn, wasFound) = (_isOn, _isFound);
     _forgetPage();
     // With nothing on, the page is only put there again for the next film. What was over while nobody looked is no news.
-    if (wasOn) {
+    if (wasOn && wasFound) {
+      _sayHow();
+      _tell();
+    } else if (wasOn) {
       _isAsleep ? _onProblem?.call(RemotePlayerProblem.gone) : _lose();
     }
   }
 
   void _forgetPage() {
-    _hasSpoken = _isTheirs = false;
+    _hasSpoken = _isInUse = false;
     _isTold = true;
     _session = null;
     _run = null;
@@ -508,6 +570,15 @@ class EveryfinCastLink implements CastLink, OwnLink {
     return _isOn;
   }
 
+  @override
+  Future<void> meet() async {
+    if (await carrier.join()) {
+      // It may have said something before anybody asked for that.
+      _hasSpoken = false;
+      await _awaitWord();
+    }
+  }
+
   // What is asked of the page
 
   @override
@@ -540,6 +611,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _since = askedAt ?? _steady();
     askedAt = null;
     _stopping = _trouble = null;
+    _isFound = false;
     _run = run;
     _items = part;
     _at = start;
@@ -635,7 +707,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   Future<void> _step(int by) async {
     final from = _index;
     final index = from + by;
-    if (!_isOn || index < 0 || index >= _items.length) {
+    if (!_isOn || isTheirs || index < 0 || index >= _items.length) {
       return;
     }
 
@@ -840,7 +912,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     // The page has to be let in for that.
     await _awaitReport(limit: castReportLimit);
     // A device that hangs does not keep its sign-in.
-    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(carrier.leave) : carrier.clear()].wait;
+    await [_onLeft(isDone: true), isPageKept || _isInUse ? Future.sync(carrier.leave) : carrier.clear()].wait;
   }
 
   /// Until the page has told the server where the last title stopped.

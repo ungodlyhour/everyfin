@@ -13,6 +13,7 @@ import '../ports.dart';
 import '../realtime/server_events.dart';
 import '../sync_play/sync_play.dart';
 import 'cast_news.dart';
+import 'cast_way.dart';
 import 'casts.dart';
 import 'playing_elsewhere.dart';
 import 'remote_link.dart';
@@ -96,6 +97,7 @@ class RemoteDevices {
 
   /// Null where nothing plays on Chromecasts from here.
   final Casts? _casts;
+  RemoteAsker? _asker;
   late final _news = SessionNews(events: _events);
 
   /// How it goes with a Chromecast that was chosen, from the first moment on, and what went wrong with it. Null when none
@@ -114,7 +116,10 @@ class RemoteDevices {
   };
 
   /// Asks the person before anything happens on another device that they may not want. Null while nobody is there.
-  set asker(RemoteAsker? asker) => _casts?.asker = asker;
+  set asker(RemoteAsker? asker) {
+    _asker = asker;
+    _casts?.asker = asker;
+  }
 
   /// The device chosen. Null while this one plays.
   final current = Observable<RemotePlayer?>(null);
@@ -253,6 +258,10 @@ class RemoteDevices {
   /// Plays there from now on, starting with what plays here. That only ends when something else is to begin there
   /// [instead].
   Future<DeviceChoice> choose(SessionInfoDto device, {Instead? instead}) async {
+    if (!await _mayBegin(device, instead)) {
+      return const DeviceChoice.missed();
+    }
+
     final choice = _chooseAnew();
     await _syncPlay.leave();
     if (choice != _choices) {
@@ -261,6 +270,22 @@ class RemoteDevices {
 
     _drop(isChosen: true);
     return _playOn(_control(_linkTo(device), device, _onProblem), choice, findInstead: () => instead);
+  }
+
+  /// Whether anything that would begin there may end what is on.
+  Future<bool> _mayBegin(SessionInfoDto device, Instead? instead) async {
+    final SessionInfoDto(:deviceName, :client, :nowPlayingItem, :userId, :userName) = device;
+    if (nowPlayingItem == null || instead == null && _player.isIdle) {
+      return true;
+    }
+
+    final question = InsteadQuestion(
+      deviceName ?? '',
+      app: client,
+      title: nowPlayingItem.name,
+      person: userId == _userId ? null : userName,
+    );
+    return await _asker?.call(question) ?? true;
   }
 
   ServerLink _linkTo(SessionInfoDto device) => ServerLink(
@@ -305,9 +330,7 @@ class RemoteDevices {
 
       _drop(isChosen: true);
       final link = await _casts!.open(cast.device);
-      final isWanted = link != null && choice == _choices;
-      // What plays here plays on until something else can begin there.
-      final isReady = isWanted && (coming.value?.instead == null || await _casts.prepare(link));
+      final isReady = link != null && choice == _choices && await _makeReady(link);
       if (choice != _choices) {
         link?.close();
         return const DeviceChoice.missed();
@@ -327,6 +350,21 @@ class RemoteDevices {
         coming.value = null;
       }
     }
+  }
+
+  /// Whether what is to begin there can. What plays here plays on until then.
+  Future<bool> _makeReady(CastWay link) async {
+    bool isAnother() => coming.value?.instead != null;
+    if (!isAnother() && _player.isIdle) {
+      return true;
+    }
+
+    if (!await link.makeRoom(isChoosing: true)) {
+      _casts!.leave();
+      return false;
+    }
+
+    return !isAnother() || await _casts!.prepare(link);
   }
 
   CastNews? get _trouble => casting.value?.trouble == null ? null : casting.value;
@@ -465,9 +503,12 @@ class RemoteDevices {
     }
   }
 
-  /// What there is to go on with here: what plays there, or what a Chromecast did not manage.
-  RemotePlace? get _placeThere =>
-      controlled?.item != null || (casting.value?.trouble?.isEnd ?? false) ? controlled?.place : null;
+  /// What there is to go on with here: what plays there, or what a Chromecast did not manage. Nothing of anybody else.
+  RemotePlace? get _placeThere => (controlled?.isTheirs ?? false)
+      ? null
+      : controlled?.item != null || (casting.value?.trouble?.isEnd ?? false)
+      ? controlled?.place
+      : null;
 
   bool get canTakeBack => _placeThere != null;
 

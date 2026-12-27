@@ -25,8 +25,9 @@ class RemoteLinkFailed implements Exception {
 }
 
 /// Hears how a device is. It [isHeld] while what it has on does not move yet, such as when the server still converts it.
-/// The [offer] is what can be passed over there right now, from a device that says so.
-typedef RemoteListener = void Function(SessionInfoDto session, {bool isHeld, MediaSegmentType? offer});
+/// The [offer] is what can be passed over there right now, from a device that says so. What is on [isTheirs] when another
+/// person has cast it.
+typedef RemoteListener = void Function(SessionInfoDto session, {bool isHeld, MediaSegmentType? offer, bool isTheirs});
 
 /// The way to the player of another device.
 ///

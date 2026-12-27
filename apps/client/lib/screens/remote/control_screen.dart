@@ -296,8 +296,10 @@ class _ControlsState extends State<_Controls> {
       _button(t('skip_back'), AppIcons.rewind, _skipBack),
       _button(t('skip_forward'), AppIcons.forward, _skipForward),
     ],
-    _button(t('previous'), AppIcons.previous, _remote.previous),
-    _button(t('next'), AppIcons.next, _remote.next),
+    if (!_remote.isTheirs) ...[
+      _button(t('previous'), AppIcons.previous, _remote.previous),
+      _button(t('next'), AppIcons.next, _remote.next),
+    ],
     _button(t('stop'), AppIcons.stop, _remote.stop),
     if (_remote.can(GeneralCommandType.setVolume)) ...[
       _button(t('volume_down'), AppIcons.quieter, () => _remote.changeVolume(-volumeStep)),
@@ -418,7 +420,8 @@ class _ControlsState extends State<_Controls> {
     SettingRow order(String label, IconData icon, Future<void> Function() request) =>
         SettingRow(label: label, icon: icon, onSelect: (_) => unawaited(request()));
     // An episode mostly has others around it, also where nobody knows what is in the queue.
-    final hasOthers = _hasQueue || item.type == BaseItemKind.episode && !_remote.queue.value.isWhole;
+    final hasOthers =
+        !_remote.isTheirs && (_hasQueue || item.type == BaseItemKind.episode && !_remote.queue.value.isWhole);
     return [
       if (_hasQueue)
         SettingRow(label: t('queue'), icon: AppIcons.queue, onSelect: (_) => unawaited(_chooseFromQueue())),

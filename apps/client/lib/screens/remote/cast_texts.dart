@@ -33,3 +33,21 @@ String _describeTrouble(CastTrouble trouble, CastNews news) {
     CastTrouble.gone => t('device_gone', values),
   };
 }
+
+({String title, String detail}) describeQuestion(RemoteQuestion question) => switch (question) {
+  DoubtQuestion(:final device) => (
+    title: t('cast_untrusted', {'name': device.name}),
+    detail: t('cast_untrusted_detail'),
+  ),
+  InsteadQuestion(:final name, :final app, :final title, :final person) => (
+    title: t('play_instead'),
+    detail: switch ((title, person)) {
+      (final String title, final String person) => t('play_instead_person', {
+        'person': person,
+        'title': title,
+        'name': name,
+      }),
+      _ => t('play_instead_detail', {'what': title ?? app ?? '', 'name': name}),
+    },
+  ),
+};

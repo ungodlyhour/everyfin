@@ -133,16 +133,24 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   /// Also over the list of devices, which nobody has to leave open for it. The question goes with the device it is about.
   Future<bool> _ask(RemoteQuestion question) async {
-    final DoubtQuestion(:device) = question as DoubtQuestion;
+    // A TV has always just taken over what is on elsewhere.
+    if (question is InsteadQuestion && !_services.platform.isNear) {
+      return true;
+    }
+
+    final device = question.device;
     final isOver = Completer<void>();
     final stop = _session.devices.casting.listen(
-      (news) => news?.device.id == device.id && news?.step != null || isOver.isCompleted ? null : isOver.complete(),
+      (news) => device == null || news?.device.id == device.id && news?.step != null || isOver.isCompleted
+          ? null
+          : isOver.complete(),
     );
+    final (:title, :detail) = describeQuestion(question);
     final answer = await askQuestion(
       _navigator.context,
-      title: t('cast_untrusted', {'name': device.name}),
-      detail: t('cast_untrusted_detail'),
-      answers: [(t('cast_trust'), true), (t('cancel'), false)],
+      title: title,
+      detail: detail,
+      answers: [(t('play_there'), true), (t('cancel'), false)],
       until: isOver.future,
     );
     stop();

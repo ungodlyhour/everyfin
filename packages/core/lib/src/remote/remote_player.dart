@@ -115,6 +115,7 @@ class RemotePlayer implements PlaybackDirector {
   late SessionInfoDto _told = session.value;
   Duration _toldAt = Duration.zero;
   bool _isHeld = false;
+  bool _isTheirs = false;
   MediaSegmentType? _offer;
   Timer? _gap;
 
@@ -142,6 +143,10 @@ class RemotePlayer implements PlaybackDirector {
 
   /// What can be passed over there right now, such as the intro. Null for everything that does not say so.
   MediaSegmentType? get offer => isWaiting ? null : _offer;
+
+  /// Whether another person has cast what is on there. That can be paused, moved, turned down and stopped from here, and
+  /// all else is theirs.
+  bool get isTheirs => _isTheirs && item != null;
 
   bool get isChannel => item?.type == BaseItemKind.tvChannel;
 
@@ -175,11 +180,12 @@ class RemotePlayer implements PlaybackDirector {
   /// Hears from now on what the device does.
   void follow() => _link.follow(onTold: receive, onProblem: _onProblem);
 
-  void receive(SessionInfoDto fresh, {bool isHeld = false, MediaSegmentType? offer}) {
+  void receive(SessionInfoDto fresh, {bool isHeld = false, MediaSegmentType? offer, bool isTheirs = false}) {
     // What moved until now has got this far.
     _put(position);
     _isHeld = isHeld || fresh.nowPlayingItem == null;
     _offer = offer;
+    _isTheirs = isTheirs;
     _told = fresh;
     _toldAt = _steady();
     _review();
@@ -456,7 +462,7 @@ class RemotePlayer implements PlaybackDirector {
 
   @override
   Future<void> add(List<BaseItemDto> items, {required bool isNext}) async {
-    if (item == null) {
+    if (item == null || isTheirs) {
       await play(items, start: 0);
       return;
     }

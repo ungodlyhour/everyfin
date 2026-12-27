@@ -1,4 +1,5 @@
 import 'package:client/components/line_mouse.dart';
+import 'package:client/components/hand_button.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/remote/control_timeline.dart';
@@ -127,6 +128,63 @@ void main() {
     expect(find.byType(ControlScreen), findsOneWidget);
     expect(ctx.session.devices.current.value, isNotNull);
     await ctx.finish();
+  });
+
+  group('what somebody else has cast', () {
+    Future<CastContext> join(WidgetTester tester, {Size? phone = const Size(390, 844), Size? window}) async {
+      final ctx = CastContext(
+        tester,
+        ownPage: 'ours',
+        answers: {'GET /Items/m1': newFilm(1), 'GET /Items/m2': newFilm(2), 'GET /Items/m3': newFilm(3)},
+      );
+      await ctx.start(phone: phone, window: window);
+      await ctx.playElsewhere(['m1', 'm2']);
+      final choice = ctx.session.devices.cast(den);
+      await ctx.settle(const Duration(seconds: 3));
+      await tester.tap(find.text('Play there'));
+      await ctx.settle(const Duration(seconds: 3));
+      expect((await choice).isMade, isTrue);
+      openControls(_navigatorOf(ctx));
+      await ctx.settle();
+      expect(ctx.ours.items, ['m1', 'm2']);
+      expect(find.text('Film 1'), findsWidgets);
+      return ctx;
+    }
+
+    testWidgets('can be paused and stopped on a phone, but not taken along or changed', (tester) async {
+      final ctx = await join(tester);
+      HandButton button(String label) =>
+          tester.widget(find.byWidgetPredicate((widget) => widget is HandButton && widget.label == label));
+
+      expect(find.text('Continue on this phone'), findsNothing);
+      expect(find.text('Queue'), findsNothing);
+      await ctx.fingers.tap(tester.getCenter(find.bySemanticsLabel('Pause').hitTestable()));
+      await ctx.settle();
+      expect(ctx.ours.phase, 'paused');
+      expect(button('Skip forward').onPress, isNotNull);
+      await ctx.finish();
+    });
+
+    testWidgets('has no button for the next one on a computer', (tester) async {
+      final ctx = await join(tester, phone: null, window: const Size(1280, 800));
+
+      expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+      expect(find.bySemanticsLabel('Next'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('ends for a film of ones own only after a yes', (tester) async {
+      final ctx = await join(tester);
+      await ctx.play(newFilm(3));
+      await ctx.settle();
+      expect(ctx.ours.items, ['m1', 'm2']);
+      expect(find.text('Film m1 is playing on Den.'), findsOneWidget);
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Play there')));
+      await ctx.settle(const Duration(seconds: 6));
+      expect(ctx.ours.items, ['m3']);
+      await ctx.finish();
+    });
   });
 
   testWidgets('an intro can be skipped with a remote', (tester) async {
