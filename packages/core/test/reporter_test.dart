@@ -90,13 +90,52 @@ void main() {
       });
     });
 
-    test('ends the conversion also when the place is not noted', () async {
-      ctx.server.answers[_report] = 500;
+    group('that the server does not hear', () {
+      late HeldTimers timers;
+      setUp(() => timers = HeldTimers());
 
-      await ctx.sut.stop(_newSnapshot());
+      Future<void> stop(Object? answer, {MediaSourceInfo source = _film}) async {
+        ctx.server.answers[_report] = answer;
+        timers.run(() => unawaited(ctx.sut.stop(_newSnapshot(source: source))));
+        await pumpEventQueue();
+      }
 
-      expect(ctx.server.changes, [_report, _end]);
-      expect(ctx.changes, isEmpty);
+      for (final answer in [500, const ServerUnreachable('')]) {
+        test('is told again: $answer', () async {
+          await stop(answer);
+          expect(ctx.server.changes, [_report]);
+          expect(ctx.changes, isEmpty);
+
+          ctx.server.answers[_report] = 204;
+          await timers.elapse(stopRetryDelays.first);
+
+          expect(ctx.server.changes, [_report, _report, _end]);
+          expect(ctx.changes, hasLength(1));
+        });
+      }
+
+      test('ends the conversion in the end', () async {
+        await stop(500);
+        for (final delay in stopRetryDelays) {
+          await timers.elapse(delay);
+        }
+
+        expect(ctx.server.changes, [_report, _report, _report, _end]);
+        expect(ctx.changes, isEmpty);
+      });
+
+      test('is not told again to one that says no', () async {
+        await stop(404);
+
+        expect(ctx.server.changes, [_report, _end]);
+      });
+
+      test('is told once of a channel, because the server counts that', () async {
+        await stop(500, source: _channel);
+        await timers.elapse(stopRetryDelays.first);
+
+        expect(ctx.server.changes, [_end, _report]);
+      });
     });
 
     test('ends nothing when the file was played as it is', () async {

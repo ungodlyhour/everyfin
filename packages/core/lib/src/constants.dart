@@ -268,6 +268,11 @@ const outageLimit = Duration(minutes: 10);
 const cutShortLimit = Duration(minutes: 2);
 const samePlace = Duration(seconds: 5);
 
+/// How long to wait before the server is told again where a film stopped, when it did not hear that. What comes next is
+/// told after it, so not for ever.
+const stopRetryDelays = [Duration(seconds: 1), Duration(seconds: 5)];
+const stopRetryLimit = Duration(seconds: 15);
+
 /// How long signing out, and leaving the app, wait for the server to hear where someone stopped.
 const lastReportLimit = Duration(seconds: 3);
 

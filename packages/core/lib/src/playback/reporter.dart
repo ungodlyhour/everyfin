@@ -112,7 +112,7 @@ class PlaybackReporter {
         await _endConversion(plan);
       }
       try {
-        await _client.session.reportPlaybackStopped(body: _mapStop(snapshot));
+        await (plan.isChannel ? _reportStopped(_mapStop(snapshot)) : _reportPlace(_mapStop(snapshot)));
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
@@ -135,6 +135,28 @@ class PlaybackReporter {
     },
   );
 
+  Future<void> _reportStopped(PlaybackStopInfo stop) => _client.session.reportPlaybackStopped(body: stop);
+
+  /// Without this the server keeps the place of the last progress report, also of what was watched to the end. To say it
+  /// twice changes nothing, which is not so for a channel. Much later somebody may have gone on with it elsewhere.
+  Future<void> _reportPlace(PlaybackStopInfo stop) async {
+    final since = Stopwatch()..start();
+    for (final delay in stopRetryDelays) {
+      try {
+        return await _reportStopped(stop);
+      } on ApiException catch (error) {
+        final isRefused = error is RequestRejected && !error.isServerError;
+        if (isRefused || since.elapsed > stopRetryLimit) {
+          rethrow;
+        }
+
+        _logger.debug('The server did not hear where it stopped: $error');
+        await Future<void>.delayed(delay);
+      }
+    }
+    await _reportStopped(stop);
+  }
+
   /// For when nobody is to know any more what is on, and nothing is open that is reported anyway.
   Future<void> withdraw() => _enqueue(noted: () async {}, unnoted: _withdraw);
 
@@ -148,8 +170,8 @@ class PlaybackReporter {
       }
 
       final PlaybackSnapshot(:itemId, :entryId, :plan) = noted;
-      await _client.session.reportPlaybackStopped(
-        body: PlaybackStopInfo.of(
+      await _reportPlace(
+        PlaybackStopInfo.of(
           itemId: itemId,
           playlistItemId: entryId,
           mediaSourceId: plan.source.id,
