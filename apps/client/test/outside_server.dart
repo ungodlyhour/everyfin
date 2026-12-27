@@ -177,6 +177,8 @@ class OutsideServer {
     'POST /api/v1/request': _ask,
     'PUT /api/v1/request/7': (ApiRequest request) => ApiResponse(200, (_ask(request)! as ApiResponse).body),
     'DELETE /api/v1/request/7': _takeBack,
+    for (final decision in ['approve', 'decline'])
+      'POST /api/v1/request/7/$decision': newRequestAnswer(decision == 'approve' ? 2 : 3),
     'POST /api/v1/request/7/retry': (ApiRequest request) {
       film = newMedia(3, requests: [newRequestAnswer(2)]);
       return newRequestAnswer(2);

@@ -433,8 +433,8 @@ class Requests {
     _ => item.tmdbNumber,
   };
 
-  /// What more there is to ask for around a film or series of the library: the seasons it lacks, or the film in 4K. Null
-  /// when there can be nothing, or when its number is not known.
+  /// What more there is to ask for around a film or series of the library, and to decide: the seasons it lacks, or the
+  /// film in 4K. Null when there can be nothing, or when its number is not known.
   Future<OutsideTitle?> getOutside(BaseItemDto ours) async {
     final kind = _kinds[ours.type];
     final number = kind == null ? null : await _findNumber(ours);
@@ -449,7 +449,11 @@ class Requests {
       return (await answer).foundAs(ours, ownSeasons: ownSeasons);
     }
 
-    final has4k = await _connection.runWithoutPictures((_) async => _canAsk(kind, is4k: true));
+    final has4k = await _connection.runWithoutPictures(
+      (_) async =>
+          _canAsk(kind, is4k: true) ||
+          (_connection.facts?.hasFilms4k ?? false) && (_connection.person?.canDecide ?? false),
+    );
     return has4k ? (await _getTitle(title)).foundAs(ours) : null;
   }
 

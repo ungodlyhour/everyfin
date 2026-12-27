@@ -75,11 +75,7 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   return [
     if (own != null)
       ItemAction(label: t('take_back'), icon: AppIcons.close, onSelect: () => takeBack(context, item, own)),
-    if (_findUndecided(title) case final entry? when me.canDecide) ...[
-      _decision(context, entry, isApproved: true),
-      // For their own, taking it back is the same.
-      if (entry.request.id != own?.id) _decision(context, entry, isApproved: false),
-    ],
+    ..._decisions(context, facts),
     if (_canRequest(context, facts, is4k: false))
       ItemAction(
         label: switch (report.standing) {
@@ -99,13 +95,14 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   ];
 }
 
-/// What is left to do about a film or series of ours, in the menu of its page: all of it in
-/// 4K, and what became of requests for more of it.
+/// What is left to do about a film or series of ours, in the menu of its page: a yes or no to what someone asked for, all
+/// of it in 4K, and what became of requests for more of it.
 List<ItemAction> ownPageActions(BuildContext context, OutsideFacts facts) {
   final (:title, :me, allowance: _) = facts;
   final waiting = _findOwn(context, title);
   final failed = _findFailed(title.normal, me: me) ?? _findFailed(title.in4k, me: me);
   return [
+    ..._decisions(context, facts),
     if (_canRequest(context, facts, is4k: true)) _request4k(context, facts),
     if (waiting != null)
       ItemAction(
@@ -148,23 +145,42 @@ ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
     for (final MapEntry(key: season, :value) in standings.entries)
       if (value == standing) season,
   ];
-  final waiting = standing == Standing.waiting ? SessionScope.of(context).requests.ownWaiting(title.normal) : null;
   final numbers = [for (final season in asked) season.indexNumber!];
+  final undecided = facts.me.canDecide ? _findUndecided(title.normal, season: numbers.first) : null;
+  final own = SessionScope.of(context).requests.ownWaiting(title.normal);
   return ItemAction(
     label: '${asked.length == 1 ? nameSeason(asked.single) : describeSeasons(numbers)} · ${describeSeason(standing)}',
     icon: signOf(standing)?.icon ?? AppIcons.error,
-    onSelect: () => waiting == null
-        ? requestTitle(context, facts, ticked: [numbers.first])
-        : takeBack(context, title.item, waiting),
+    onSelect: () => switch (standing) {
+      Standing.waiting when undecided != null => decideOn(context, title.item, undecided, isOnPage: true),
+      Standing.waiting when own != null => takeBack(context, title.item, own),
+      _ => requestTitle(context, facts, ticked: [numbers.first]),
+    },
   );
 }
 
-/// What waits for whoever decides, in any quality. Of several the newest, which is what the page is about as well.
-RequestEntry? _findUndecided(OutsideTitle title) => [
-  for (final report in [title.normal, title.in4k])
-    for (final request in report.requests)
-      if (request.status == RequestStatus.waiting) (request: request, report: report),
+/// What waits for a yes or no, or for one about a [season]. Of several the newest, which is what the page is about as
+/// well.
+RequestEntry? _findUndecided(Report report, {int? season}) => [
+  for (final request in report.requests)
+    if (request.status == RequestStatus.waiting && (season == null || request.seasons.contains(season)))
+      (request: request, report: report),
 ].firstOrNull;
+
+/// What whoever decides can say to what waits, in any quality.
+List<ItemAction> _decisions(BuildContext context, OutsideFacts facts) {
+  final (:title, :me, allowance: _) = facts;
+  final entry = _findUndecided(title.normal) ?? _findUndecided(title.in4k);
+  if (entry == null || !me.canDecide) {
+    return const [];
+  }
+
+  return [
+    _decision(context, entry, isApproved: true),
+    // For their own, taking it back is the same.
+    if (entry.request.id != _findOwn(context, title)?.id) _decision(context, entry, isApproved: false),
+  ];
+}
 
 /// Says which part of the title it is about, because that may be less than there is of it.
 ItemAction _decision(BuildContext context, RequestEntry entry, {required bool isApproved}) {
@@ -192,13 +208,18 @@ Future<void> _decide(BuildContext context, RequestEntry entry, {required bool is
 
 enum _Answer { approve, decline, details }
 
-/// The question about a request that waits, for whoever decides.
-Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry) async {
+/// The question about a request that waits, for whoever decides. [isOnPage] where nothing more is to be found out about
+/// [item].
+Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry, {bool isOnPage = false}) async {
   final answer = await askQuestion(
     context,
     title: [nameOutside(item), if (entry.request.is4k) t('in_4k')].join(' · '),
     detail: describeWish(entry.request, today: ServicesScope.of(context).now()),
-    answers: [(t('approve'), _Answer.approve), (t('decline'), _Answer.decline), (t('open_details'), _Answer.details)],
+    answers: [
+      (t('approve'), _Answer.approve),
+      (t('decline'), _Answer.decline),
+      if (!isOnPage) (t('open_details'), _Answer.details),
+    ],
   );
   if (!context.mounted) {
     return;
@@ -407,9 +428,26 @@ Future<void> takeBack(BuildContext context, BaseItemDto item, TitleRequest reque
 }
 
 /// The menu for holding OK on something outside. What turns out to be in the library has its ordinary one.
-Future<void> showOutsideMenu(BuildContext context, BaseItemDto item) => _isThere(context, item)
-    ? _find(context, item, (ours) => ours == null ? _showMenu(context, item) : showItemMenu(context, ours))
-    : _showMenu(context, item);
+Future<void> showOutsideMenu(BuildContext context, BaseItemDto item) async {
+  if (!_isThere(context, item)) {
+    return _showMenu(context, item);
+  }
+
+  // More of what is there can wait for a yes or no.
+  if (SessionScope.of(context).seerr.person?.canDecide ?? false) {
+    OutsideFacts? facts;
+    final isKnown = await _hold(context, () async => facts = await loadOutside(context, item));
+    if (isKnown && context.mounted) {
+      final ours = facts!.title.inLibrary;
+      await (ours == null
+          ? _showMenu(context, item)
+          : showItemMenu(context, ours, special: _decisions(context, facts!)));
+    }
+    return;
+  }
+
+  await _find(context, item, (ours) => ours == null ? _showMenu(context, item) : showItemMenu(context, ours));
+}
 
 Future<void> _showMenu(BuildContext context, BaseItemDto item) {
   final details = ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, item));
@@ -423,7 +461,7 @@ Future<void> _showMenu(BuildContext context, BaseItemDto item) {
             final facts = await loadOutside(context, item);
             return switch (facts.title.inLibrary) {
               _ when !context.mounted => [details],
-              final BaseItemDto ours => itemActions(context, ours),
+              final BaseItemDto ours => itemActions(context, ours, special: _decisions(context, facts)),
               null => [details, ...outsideActions(context, facts)],
             };
           },

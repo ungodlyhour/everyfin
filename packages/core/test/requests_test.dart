@@ -747,6 +747,12 @@ void main() {
       expect(await sut.getOutside(film), isNull);
       expect(server.asked, isNot(contains('GET /movie/6')));
     });
+
+    test('of the library is looked at by whoever decides on what others asked for', () async {
+      final sut = newContext({'GET /api/v1/movie/6': newTitle(6, status: 5)}, permissions: 16).sut;
+
+      expect(await sut.getOutside(BaseItemDto(newOurs('b', 6))), isNotNull);
+    });
   });
 
   group('someone from a cast', () {

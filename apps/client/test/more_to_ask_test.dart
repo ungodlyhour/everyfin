@@ -159,6 +159,30 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is a question for whoever decides on what someone asked for', (tester) async {
+      final server = OutsideServer(
+        permissions: 16 | 32,
+        series: newMedia(
+          4,
+          requests: [
+            newRequestAnswer(1, askerId: 2, seasons: [2, 3]),
+          ],
+        ),
+      );
+      final ctx = await _openSeries(tester, server);
+
+      await ctx.press([right]);
+      expect(ctx.isHighlighted('Seasons 2–3 · Requested'), isTrue);
+      await ctx.press([select]);
+      expect(find.text('Ann would like Seasons 2–3. Requested today.'), findsOneWidget);
+      // That is the page they are on.
+      expect(find.text('Details'), findsNothing);
+      await ctx.press([select]);
+
+      expect(ctx.askedSeerr, contains('POST /request/7/approve'));
+      await ctx.finish();
+    });
+
     testWidgets('is nothing when all of them are here', (tester) async {
       final ctx = await _openSeries(tester, OutsideServer(seasonCount: 1));
 
@@ -280,6 +304,21 @@ void main() {
       expect(server.sent, isEmpty);
       await ctx.press([select]);
       expect(server.sent, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('has a yes and a no to what someone asked for', (tester) async {
+      final server = OutsideServer(
+        permissions: 16,
+        settings: has4k,
+        film: newMedia(5, status4k: 2, requests: [newRequestAnswer(1, askerId: 2, is4k: true)], serverId: 'm1'),
+      );
+      final ctx = await openMenu(tester, server);
+
+      expect(find.text('Approve · In 4K'), findsOneWidget);
+      await ctx.choose('Decline · In 4K');
+
+      expect(ctx.askedSeerr, contains('POST /request/7/decline'));
       await ctx.finish();
     });
 

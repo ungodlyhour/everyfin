@@ -152,6 +152,20 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (name, status) in [('there', 5), ('partly there', 4)]) {
+    testWidgets('the menu of a film that is $name has a yes and a no for whoever decides', (tester) async {
+      final asked = newMedia(status, status4k: 2, requests: [newRequestAnswer(1, askerId: 2, is4k: true)]);
+      final ctx = await openRow(tester, OutsideServer(permissions: 16, film: asked)..library = [ours]);
+
+      await ctx.hold(select);
+      expect(ctx.choices, containsAll(['Play', 'Details', 'Approve · In 4K', 'Decline · In 4K']));
+      await ctx.choose('Approve · In 4K');
+
+      expect(ctx.askedSeerr, contains('POST /request/7/approve'));
+      await ctx.finish();
+    });
+  }
+
   testWidgets('without the service the menu still leads to the page', (tester) async {
     final ctx = await openRow(tester, OutsideServer());
     ctx.server.answers['GET /api/v1/movie/11'] = const ServerUnreachable('away');
