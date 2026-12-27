@@ -18,6 +18,9 @@ void main() {
     for (final id in ['series', 'season']) {
       home.items[id]!['UserData'] = {'Key': id, 'UnplayedItemCount': 2 + others, 'Played': false};
     }
+    for (var i = 1; i <= 2; i++) {
+      home.items['e$i']!['UserData'] = {'Key': 'series00100$i', 'Played': false};
+    }
     return home;
   }
 
@@ -32,6 +35,12 @@ void main() {
     await home.ctx.session.library.setPlayed(id, isPlayed: true);
     await home.ctx.settle();
   }
+
+  /// How often the server was asked for all that is here.
+  int comparisons(DownloadsHome home) => home.ctx.server
+      .to('/Items')
+      .where((request) => request.uri.queryParametersAll['ids']?.contains('e1') ?? false)
+      .length;
 
   BuildContext shellOf(DownloadsHome home) => home.ctx.tester.element(find.byType(HomeShell, skipOffstage: false));
 
@@ -79,6 +88,44 @@ void main() {
     expect(pictures(tester), [('season', 2, false), ('series', 2, false)]);
     await watch(home, 'e1');
     expect(pictures(tester), [('season', 1, false), ('series', 1, false)]);
+    await home.finish();
+  });
+
+  group('with the server there', () {
+    for (final (name, :here, :marked) in [
+      ('its season is marked as a whole', here: 'season', marked: 'season'),
+      ('one of it is watched that is not here, or on another device', here: 'e1', marked: 'series001003'),
+    ]) {
+      testWidgets('the number is new when $name', (tester) async {
+        final home = homeWith(tester, others: 1)..have([here]);
+        await home.start();
+        expect(home.here.find('series')?.unplayedCount, 3);
+
+        home.items['series']!['UserData'] = {'Key': 'series', 'UnplayedItemCount': 1, 'Played': false};
+        home.ctx.session.changes.add(LibraryChange.marked({marked}));
+        await home.ctx.settle();
+        expect(home.here.find('series')?.unplayedCount, 1);
+        await home.finish();
+      });
+    }
+
+    testWidgets('nothing is asked about what is not here', (tester) async {
+      final home = homeWith(tester)..have(['e1']);
+      await home.start();
+      final before = comparisons(home);
+      home.ctx.session.changes.add(const LibraryChange.marked({'film0'}));
+      await home.ctx.settle();
+      expect(comparisons(home), before);
+      await home.finish();
+    });
+  });
+
+  testWidgets('has nobody look for the server when something is watched without it', (tester) async {
+    final home = homeWith(tester)..have(['season']);
+    await leave(home);
+    final before = comparisons(home);
+    await watch(home, 'e1');
+    expect(comparisons(home), before);
     await home.finish();
   });
 }

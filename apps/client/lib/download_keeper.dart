@@ -125,6 +125,7 @@ class DownloadKeeper {
         _downloads.revision.listen((_) => _follow(session)),
         session.player.state.listen((_) => session.player.isIdle ? unawaited(_removeWatched()) : null),
         here.changes.listen(session.changes.add).cancel,
+        session.library.revision.listen((_) => _onMarked(session)),
       ];
       if (_isOpen) {
         _follow(session);
@@ -140,6 +141,16 @@ class DownloadKeeper {
       }
     }
     await _open();
+  }
+
+  /// Someone watched or marked something of a series that is here. The number on that has to be right by the time that the
+  /// server is gone, also when it was an episode that is not here.
+  void _onMarked(Session session) {
+    final change = session.library.change;
+    final here = session.here!;
+    if (!session.isWithoutServer.value && !change.isAnything && change.isAbout(here.parents)) {
+      unawaited(here.refreshAgain());
+    }
   }
 
   Future<void> _open() async {
