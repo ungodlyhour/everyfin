@@ -602,10 +602,12 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     {
         await Save();
         await Ask(_anna, "movie/19");
-        _seerr.Answers[$"GET user/jellyfin/{_anna}"] = (503, "");
+        // Both are asked at once, and one that answers after the other has failed would say that it is there.
+        (_seerr.Answers[$"GET user/jellyfin/{_anna}"], _seerr.Answers["GET movie/19"]) = ((503, ""), (503, ""));
 
         Assert.Equal((HttpStatusCode.FailedDependency, "unreachable"), await AskForState(_anna, "movie/19"));
         _seerr.Answers.Remove($"GET user/jellyfin/{_anna}");
+        _seerr.Answers["GET movie/19"] = (200, Film);
         _seerr.Forget();
         Assert.Equal((HttpStatusCode.FailedDependency, "unreachable"), await AskForState(_anna, "movie/19"));
         Assert.Equal((HttpStatusCode.OK, "unreachable"), await GetState(_anna));
