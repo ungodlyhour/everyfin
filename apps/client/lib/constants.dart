@@ -1,5 +1,5 @@
 const appName = 'Everyfin';
-const appVersion = devBridgeUrl == '' ? '0.2.0' : '0.2.0 (development)';
+const appVersion = devBridgeUrl == '' ? '0.3.0' : '0.3.0 (development)';
 const sourceAddress = 'github.com/zackpollard/everyfin';
 const releasesPage = 'https://$sourceAddress/releases';
 

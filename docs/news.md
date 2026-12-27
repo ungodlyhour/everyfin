@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.3.0
+
+Jumps end where you aim, and preview pictures keep up. Badges say what a film is, such as 4K or Dolby Vision. After a long pause it goes back a few seconds. Skipping the credits counts as watched. Channels close reliably. On Android TV, copies of UHD discs play in Dolby Vision.
+
 ## 0.2.0
 
 Allsorts is called Everyfin now, and is a new app for your device: sign in once more, then remove Allsorts. New are Android, Linux, Windows, Mac, iPhone, iPad and Apple TV, search with number keys or by voice, downloads, and signing in with a QR code.
