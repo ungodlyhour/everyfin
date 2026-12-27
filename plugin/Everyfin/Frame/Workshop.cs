@@ -38,6 +38,8 @@ public sealed class Workshop : IDisposable
         watching.Began += Wake;
     }
 
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>So often it looks whether something waits, and while it works, whether the server is still quiet.</summary>
     internal TimeSpan Pace { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -62,7 +64,7 @@ public sealed class Workshop : IDisposable
         {
             while (true)
             {
-                await Task.Delay(await DoWhatWaits(work, stop) ? Pace : Rest, stop);
+                await Task.Delay(await DoWhatWaits(work, stop) ? Pace : Rest, Clock, stop);
             }
         }
         finally

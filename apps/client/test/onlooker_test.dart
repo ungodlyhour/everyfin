@@ -5,6 +5,8 @@ import 'package:client/constants.dart';
 import 'package:client/platform/tizen/onlooker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../packages/core/test/fake_time.dart';
+
 void main() {
   late Directory folder;
   late File note;
@@ -20,11 +22,16 @@ void main() {
     onLeftOpen: leftOpen.add,
   );
 
-  Future<void> waitFor(bool Function() isThere) async {
+  Future<void> waitFor(bool Function() isThere, {bool blockDrawing = false}) async {
     final watch = Stopwatch()..start();
     while (!isThere()) {
       expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      const step = Duration(milliseconds: 10);
+      if (blockDrawing) {
+        sleep(step);
+      } else {
+        await Future<void>.delayed(step);
+      }
     }
   }
 
@@ -87,12 +94,18 @@ void main() {
     answers = false;
     await waitFor(note.existsSync);
 
-    await sut.leave().timeout(longPulse * 3);
+    final time = FakeTime();
+    await time.run(() async {
+      final leaving = sut.leave().timeout(longPulse * 3);
+      await time.pass(longPulse * 3);
+      await leaving;
+    });
 
     await waitFor(() => !note.existsSync() && received.contains('Somebody left the app'));
   });
 
   test('keeps a note again once somebody is back', () async {
+    await waitFor(note.existsSync);
     await sut.leave();
     await waitFor(() => !note.existsSync());
 
@@ -102,10 +115,10 @@ void main() {
   });
 
   test('notes what the device does while the thread that draws stands still', () async {
-    sut.beat();
     await waitFor(note.existsSync);
+    sut.beat();
 
-    sleep(longPulse * 5);
+    await waitFor(() => isNoted('stands still for'), blockDrawing: true);
 
     expect(note.readAsStringSync(), contains('stands still for'));
     await waitFor(() => received.any((line) => line.startsWith('Looked on: ') && line.contains('stands still for')));

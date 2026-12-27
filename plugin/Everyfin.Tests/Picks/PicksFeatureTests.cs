@@ -173,9 +173,14 @@ public sealed class PicksFeatureTests : IAsyncLifetime
         await Open(_anna);
         Assert.Equal(1, LimitedFeature.Rounds!.Count);
 
+        while (!_jellyfin.Jellyfin.Clock.IsWaitingFor(Rounds.Patience))
+        {
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+
+        Pass(Rounds.Patience);
         while (LimitedFeature.Rounds.Count > 0)
         {
-            Pass(TimeSpan.FromMinutes(1));
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
 

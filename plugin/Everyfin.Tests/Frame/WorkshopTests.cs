@@ -48,7 +48,7 @@ public sealed class WorkshopTests : IDisposable
         var order = new ConcurrentQueue<string>();
         films.OnDone = subtitles.OnDone = order.Enqueue;
 
-        var running = Task.WhenAll(Start(sut, films), Start(sut, subtitles));
+        var running = Task.WhenAll(Start(sut, subtitles), Start(sut, films));
         await films.Until(() => films.Now == "a");
         subtitles.IsWanted = true;
         films.Finish("a");
@@ -78,15 +78,16 @@ public sealed class WorkshopTests : IDisposable
     [Fact]
     public async Task Nothing_begins_while_somebody_watches()
     {
-        var sut = NewSut();
+        var sut = NewSut(clock: _jellyfin.Clock);
         var session = _jellyfin.Play();
         var work = new Fake("films", "a");
 
         var running = Start(sut, work);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        await WaitAnotherTurn(work, sut.Pace);
         Assert.Equal(0, work.Looks);
 
         session.NowPlayingItem = null;
+        _jellyfin.Clock.Pass(sut.Pace);
         await work.Until(() => work.Done.Count == 1);
         await End(running);
     }
@@ -96,9 +97,8 @@ public sealed class WorkshopTests : IDisposable
     {
         var sut = NewSut(pace: TimeSpan.FromSeconds(30));
         var work = new Fake("films", "a") { IsSlow = true };
-        var running = Start(sut, work, pace: TimeSpan.FromMilliseconds(20));
+        var running = Start(sut, work);
         await work.Until(() => work.Now == "a");
-        sut.Pace = TimeSpan.FromSeconds(30);
 
         _jellyfin.Play();
         await work.Until(() => work.Stopped.Count == 1);
@@ -115,13 +115,13 @@ public sealed class WorkshopTests : IDisposable
         var work = new Fake("films", "a") { IsSlow = true };
         var running = Start(NewSut(), work);
         await work.Until(() => work.Now == "a");
-        var isAsked = false;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _jellyfin.AskingForRecordings = stop =>
         {
-            isAsked = true;
+            asked.TrySetResult();
             return Task.Delay(Timeout.Infinite, stop);
         };
-        await work.Until(() => isAsked);
+        await asked.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         _jellyfin.Play();
         await work.Until(() => work.Stopped.Count == 1);
@@ -133,19 +133,20 @@ public sealed class WorkshopTests : IDisposable
     public async Task Nothing_begins_when_somebody_has_pressed_play_while_it_still_looked()
     {
         var answer = new TaskCompletionSource();
-        var isAsked = false;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _jellyfin.AskingForRecordings = _ =>
         {
-            isAsked = true;
+            asked.TrySetResult();
             return answer.Task;
         };
         var work = new Fake("films", "a");
-        var running = Start(NewSut(), work);
-        await work.Until(() => isAsked);
+        var sut = NewSut(clock: _jellyfin.Clock);
+        var running = Start(sut, work);
+        await asked.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         _jellyfin.Play();
         answer.SetResult();
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        await WaitAnotherTurn(work, sut.Pace);
 
         Assert.Equal(0, work.Looks);
         await End(running);
@@ -154,15 +155,15 @@ public sealed class WorkshopTests : IDisposable
     [Fact]
     public async Task The_end_of_the_server_does_not_wait_for_a_TV_service_either()
     {
-        var isAsked = false;
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _jellyfin.AskingForRecordings = _ =>
         {
-            isAsked = true;
+            asked.TrySetResult();
             return Task.Delay(Timeout.Infinite, CancellationToken.None);
         };
         var work = new Fake("films", "a");
         var running = Start(NewSut(), work);
-        await work.Until(() => isAsked);
+        await asked.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         await End(running);
 
@@ -311,15 +312,17 @@ public sealed class WorkshopTests : IDisposable
     public async Task What_could_not_be_deleted_when_somebody_pressed_play_goes_once_they_are_done()
     {
         var work = new Fake("films", "a") { IsSlow = true, LeavesHalf = true };
-        var running = Start(NewSut(), work);
+        var sut = NewSut(clock: _jellyfin.Clock);
+        var running = Start(sut, work);
         await work.Until(() => work.Now == "a");
 
         var session = _jellyfin.Play();
         await work.Until(() => work.Stopped.Count == 1);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        await WaitAnotherTurn(work, sut.Rest);
         Assert.Empty(work.Cleaned);
 
         (session.NowPlayingItem, work.IsWanted) = (null, false);
+        _jellyfin.Clock.Pass(sut.Rest);
         await work.Until(() => work.Cleaned.Count == 1);
         await End(running);
         Assert.Contains("\"left\": []", ReadNote(), StringComparison.Ordinal);
@@ -329,10 +332,11 @@ public sealed class WorkshopTests : IDisposable
     public async Task What_goes_wrong_beside_a_job_ends_nothing_but_has_it_rest()
     {
         var work = new Fake("films", "a") { CannotLook = true };
-        var running = Start(NewSut(rest: TimeSpan.FromMinutes(10)), work);
+        var sut = NewSut(rest: TimeSpan.FromMinutes(10), clock: _jellyfin.Clock);
+        var running = Start(sut, work);
 
-        await work.Until(() => work.Looks == 1);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        await work.Until(() => _jellyfin.Clock.IsWaitingFor(sut.Rest));
+        _jellyfin.Clock.Pass(sut.Rest - TimeSpan.FromTicks(1));
 
         Assert.Equal(1, work.Looks);
         Assert.Equal(["Everyfin goes on with films in 10 minutes: The library is locked"], _log.Lines);
@@ -352,21 +356,29 @@ public sealed class WorkshopTests : IDisposable
         Assert.False(Directory.Exists(_jellyfin.At("data/everyfin")));
     }
 
-    private Workshop NewSut(TimeSpan? pace = null, TimeSpan? rest = null)
+    private Workshop NewSut(TimeSpan? pace = null, TimeSpan? rest = null, TimeProvider? clock = null)
     {
         var library = JellyfinStub.Create<ILibraryManager>(("get_IsScanRunning", _ => false));
         var quiet = new Quiet(_jellyfin.Paths, library, _jellyfin.TaskManager, _jellyfin.Tv, _jellyfin.Clock) { Head = TimeSpan.Zero };
         _watching = _jellyfin.NewWatching();
         var logger = LoggerFactory.Create(builder => builder.AddProvider(_log)).CreateLogger<Workshop>();
-        var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger) { Pace = pace ?? TimeSpan.FromMilliseconds(20), Rest = rest ?? TimeSpan.FromMilliseconds(20) };
+        var sut = new Workshop(quiet, _watching, new(_jellyfin.Paths), logger)
+        {
+            Clock = clock ?? TimeProvider.System,
+            Pace = pace ?? TimeSpan.FromMilliseconds(20),
+            Rest = rest ?? TimeSpan.FromMilliseconds(20),
+        };
         _made.Add(sut);
         return sut;
     }
 
-    private Task Start(Workshop sut, Work work, TimeSpan? pace = null, CancellationToken? stop = null)
+    private Task Start(Workshop sut, Work work, CancellationToken? stop = null) => sut.Run(work, stop ?? _stop.Token);
+
+    private async Task WaitAnotherTurn(Fake work, TimeSpan delay)
     {
-        sut.Pace = pace ?? sut.Pace;
-        return Task.Run(() => sut.Run(work, stop ?? _stop.Token), TestContext.Current.CancellationToken);
+        await work.Until(() => _jellyfin.Clock.IsWaitingFor(delay));
+        _jellyfin.Clock.Pass(delay);
+        await work.Until(() => _jellyfin.Clock.IsWaitingFor(delay));
     }
 
     private async Task End(Task running)
@@ -472,11 +484,12 @@ public sealed class WorkshopTests : IDisposable
                     throw new InvalidDataException("It cannot be read");
                 }
 
-                Done.Enqueue(job.Id);
                 OnDone?.Invoke(job.Id);
+                Done.Enqueue(job.Id);
             }
             catch (OperationCanceledException)
             {
+                Now = null;
                 Stopped.Enqueue(job.Id);
                 if (LeavesHalf)
                 {
@@ -516,7 +529,7 @@ public sealed class WorkshopTests : IDisposable
             for (var left = 500; !isSo(); left--)
             {
                 Assert.True(left > 0, $"Waited too long. Now: {Now}, done: {string.Join(", ", Done)}");
-                await Task.Delay(20);
+                await Task.Delay(20, TestContext.Current.CancellationToken);
             }
         }
     }

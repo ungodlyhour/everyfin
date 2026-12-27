@@ -264,9 +264,7 @@ class Ending(unittest.TestCase):
         self.enterContext(contextlib.redirect_stdout(None))
         self.done = []
 
-    def run_round(self, used=(), **parts):
-        news = iter([[]] * measure.STILL_SECONDS + list(used))
-
+    def run_round(self, used=lambda: [], **parts):
         def do(_, name, value=""):
             self.done.append(name)
             return {"device": DEVICE, "info": {**FREE, "keptPicturesMb": 3}}.get(name, {})
@@ -274,7 +272,7 @@ class Ending(unittest.TestCase):
         listening = mock.Mock()
         with (
             mock.patch.multiple(measure.Round, **parts), mock.patch.object(measure.tour.App, "do", do), mock.patch.object(measure.tour, "is_there", lambda: True),
-            mock.patch.object(measure.Hands, "ask", lambda _: next(news, [])), mock.patch.object(measure.bridge, "listen", lambda *_: listening),
+            mock.patch.object(measure.Hands, "ask", lambda _: used()), mock.patch.object(measure.bridge, "listen", lambda *_: listening),
             mock.patch.multiple(measure, LOOK_SECONDS=0.01, time=mock.Mock(monotonic=time.monotonic, sleep=lambda seconds: time.sleep(min(seconds, 0.01)))),
         ):
             try:
@@ -295,12 +293,17 @@ class Ending(unittest.TestCase):
         self.assertIn("| films | nominal | 80 | 200 | 3000 | 3 |", table)
 
     def test_stops_at_once_when_somebody_touches_it(self):
-        def play(_):
-            self.done.append("play")
-            for _ in range(1000):
-                time.sleep(0.01)
+        playing = threading.Event()
 
-        said, table = self.run_round(used=[["touched the screen"]], films=play, away=lambda _: self.done.append("away"))
+        def play(trial):
+            self.done.append("play")
+            playing.set()
+            trial.hands.is_over.wait(10)
+
+        def used():
+            return ["touched the screen"] if playing.is_set() else []
+
+        said, table = self.run_round(used=used, films=play, away=lambda _: self.done.append("away"))
 
         self.assertEqual(said, "Somebody touched the screen. So this ends here.")
         self.assertEqual(self.done[-3:], ["play", "device", "leave"])

@@ -64,7 +64,8 @@ namespace Jellyfin.Plugin.Everyfin.Worker
     {
         public override async Task Run(CancellationToken stop)
         {
-            await Task.Delay(100, stop);
+            await Task.Yield();
+            stop.ThrowIfCancellationRequested();
             throw new InvalidOperationException("The work has failed");
         }
     }
@@ -72,11 +73,16 @@ namespace Jellyfin.Plugin.Everyfin.Worker
 
 namespace Jellyfin.Plugin.Everyfin.Slow
 {
+    public interface IStart
+    {
+        void Wait();
+    }
+
     /// <summary>It takes a while to be made.</summary>
     [Feature("slow", 1)]
     public sealed class SlowFeature : Feature
     {
-        public SlowFeature() => Thread.Sleep(300);
+        public SlowFeature(IStart? start = null) => start?.Wait();
     }
 }
 

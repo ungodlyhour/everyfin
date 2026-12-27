@@ -6,6 +6,9 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Everyfin.Requests;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests.Requests;
@@ -15,12 +18,14 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     private const string Requests = "/everyfin/api/requests/1";
     private const string Film = """{"id":19,"title":"Metropolis"}""";
 
-    private readonly WebServer _sut = new([typeof(RequestsFeature)]);
+    private readonly WebServer _sut;
+    private readonly Actions _actions = new();
     private readonly PretendedSeerr _seerr = new();
     private readonly string _anna;
 
     public RequestsFeatureTests()
     {
+        _sut = new([typeof(RequestsFeature)], configure: services => services.Configure<MvcOptions>(options => options.Filters.Add(_actions)));
         _anna = _sut.AddAccount("anna");
         _seerr.People[_anna] = (7, 32);
         _seerr.Answers["GET movie/19"] = (200, Film);
@@ -190,9 +195,17 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         var first = Save(key: "");
         await Wait(() => _seerr.All.Length > 0);
 
+        var started = _actions.Next();
         var last = Save("", "");
-        await GiveTime(last);
-        slow.SetResult();
+        try
+        {
+            await started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.False(last.IsCompleted);
+        }
+        finally
+        {
+            slow.SetResult();
+        }
 
         Assert.Equal([null, null], await Task.WhenAll(first, last));
         Assert.Equal("off", (await GetState(_anna)).State);
@@ -507,10 +520,19 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         var asked = GetState(nora);
         await Wait(() => _seerr.All.Any(one => one.What == "GET settings/public"));
 
-        await (isTurnedOff ? Save("", "") : _sut.Stop());
-        slow.SetResult();
+        try
+        {
+            Assert.True(_sut.Clock.IsWaitingFor(Seerr.Patience));
+            await (isTurnedOff ? Save("", "") : _sut.Stop());
+        }
+        finally
+        {
+            slow.SetResult();
+        }
+
         await asked;
-        await GiveTime();
+        // The server can end the request while Seerr still answers the shared lookup.
+        await Wait(() => !_sut.Clock.IsWaitingFor(Seerr.Patience));
 
         Assert.DoesNotContain(_seerr.All, one => one.What.StartsWith("POST", StringComparison.Ordinal));
         Assert.DoesNotContain(nora, _seerr.People);
@@ -528,9 +550,19 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         await Wait(() => _seerr.All.Any(one => one.What.StartsWith("POST user/import", StringComparison.Ordinal)));
 
         Assert.Null(await Save(key: "", without: [_anna]));
+        int Lookups() => _seerr.All.Count(one => one.What == $"GET user/jellyfin/{nora}");
+        var earlier = Lookups();
         var after = Ask(nora, "movie/19");
-        await GiveTime(after);
-        slow.SetResult();
+        try
+        {
+            // The lookup drops its timer once it has read the answer. The import has a longer timer.
+            await Wait(() => Lookups() > earlier && !_sut.Clock.IsWaitingFor(Seerr.Patience));
+            Assert.False(after.IsCompleted);
+        }
+        finally
+        {
+            slow.SetResult();
+        }
 
         Assert.All(await Task.WhenAll(before, after), answer => Assert.Equal((HttpStatusCode.OK, Film), answer));
         Assert.Single(_seerr.All, one => one.What.StartsWith("POST user/import", StringComparison.Ordinal));
@@ -813,8 +845,25 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         Assert.True(isSo());
     }
 
-    /// <summary>For what should not happen, unless this is over before.</summary>
-    private static async Task GiveTime(Task? unless = null) => await Task.WhenAny(unless ?? Task.Delay(Timeout.Infinite), Task.Delay(300));
+    // Once the action has returned its task, the save has joined the queue.
+    private sealed class Actions : IAsyncActionFilter
+    {
+        private TaskCompletionSource? _next;
+
+        public Task Next()
+        {
+            _next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _next.Task;
+        }
+
+        public Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            var started = Interlocked.Exchange(ref _next, null);
+            var answer = next();
+            started?.SetResult();
+            return answer;
+        }
+    }
 
     private string AddKnown(string name, Action<User>? change = null)
     {

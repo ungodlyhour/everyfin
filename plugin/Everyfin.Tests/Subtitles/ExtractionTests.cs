@@ -302,12 +302,13 @@ public sealed class ExtractionTests : IDisposable
         var film = _jellyfin.AddFilm("Film", Words(), Words());
         var earlier = NewFolder(film, "1.srt");
         await File.WriteAllTextAsync(earlier, "earlier", Now);
-        using var copies = Open($"exec 3<>\"$1\"; {Wait}", earlier);
-        using var converts = Open($"echo converted > \"$1\"; {Wait}", NewFolder(film, "5.srt"));
+        using var copies = Open($"exec 3<>\"$1\" && echo ready; {Wait}", earlier);
+        using var converts = Open($"echo converted > \"$1\" && echo ready; {Wait}", NewFolder(film, "5.srt"));
         // It is not of this server, whatever it writes.
-        using var starts = Open($"exec 3<&0; sh -c ': other; {Wait}' other \"$1\" <&3 & echo $!; wait", NewFolder(film, "2.srt"), "more");
+        using var starts = Open($"exec 3<&0; sh -c 'echo $$; {Wait}' other \"$1\" <&3 & wait", NewFolder(film, "2.srt"), "more");
         using var other = Process.GetProcessById(int.Parse((await starts.StandardOutput.ReadLineAsync(Now))!, CultureInfo.InvariantCulture));
-        await Until(() => File.Exists(NewFolder(film, "5.srt")));
+        Assert.Equal("ready", await copies.StandardOutput.ReadLineAsync(Now));
+        Assert.Equal("ready", await converts.StandardOutput.ReadLineAsync(Now));
         var reading = ReadSlowly(film);
 
         await Stop(Take(film, [earlier]), reading);
@@ -373,15 +374,6 @@ public sealed class ExtractionTests : IDisposable
         Process.Start(new ProcessStartInfo("sh", ["-c", script, "sh", .. files]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
 
     private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10), Now);
-
-    private static async Task Until(Func<bool> isSo)
-    {
-        for (var left = 500; !isSo(); left--)
-        {
-            Assert.True(left > 0, "Waited too long");
-            await Task.Delay(20, Now);
-        }
-    }
 
     /// <summary>
     /// Has the second track taken out by an ffmpeg that writes half of it and does not come to an end by itself, as with a slow disk. It is

@@ -43,7 +43,7 @@ public sealed class WebServer : IAsyncLifetime
     }
 
     /// <summary>With these features in place of its own.</summary>
-    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false, IPlace? jellyfin = null)
+    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false, IPlace? jellyfin = null, Action<IServiceCollection>? configure = null)
     {
         plugin ??= typeof(Plugin).Assembly;
         Paths = jellyfin?.Jellyfin.Paths ?? JellyfinStub.Create<IApplicationPaths>(
@@ -72,6 +72,7 @@ public sealed class WebServer : IAsyncLifetime
         builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, SignIn>("test", null);
         builder.Services.AddAuthorizationBuilder().AddPolicy("RequiresElevation", policy => policy.RequireRole("Administrator"));
         builder.Logging.ClearProviders().AddProvider(Log);
+        configure?.Invoke(builder.Services);
         _app = builder.Build();
         _app.UseResponseCompression();
         _app.UseAuthentication();
@@ -269,6 +270,14 @@ public sealed class StandingClock : TimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
         new Bell(this, () => callback(state), dueTime, period);
+
+    public bool IsWaitingFor(TimeSpan time)
+    {
+        lock (_turn)
+        {
+            return _bells.Any(bell => bell.Due == GetUtcNow() + time);
+        }
+    }
 
     public void PassADay() => Pass(TimeSpan.FromDays(1));
 

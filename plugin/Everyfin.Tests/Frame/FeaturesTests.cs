@@ -9,6 +9,7 @@ using Jellyfin.Plugin.Everyfin.LostParameter;
 using Jellyfin.Plugin.Everyfin.LostService;
 using Jellyfin.Plugin.Everyfin.Slow;
 using Jellyfin.Plugin.Everyfin.Worker;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests.Frame;
@@ -264,12 +265,18 @@ public sealed class FeaturesTests : IAsyncLifetime
     [Fact]
     public async Task A_server_that_ends_as_it_begins_leaves_nobody_at_work()
     {
-        await using var sut = new WebServer([typeof(SlowFeature), typeof(EchoFeature)]);
+        using var start = new SlowStart();
+        await using var sut = new WebServer([typeof(SlowFeature), typeof(EchoFeature)], configure: services => services.AddSingleton<IStart>(start));
         await sut.InitializeAsync();
+        await start.Began.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        await sut.Stop();
+        var stopping = sut.Stop();
+        Assert.False(stopping.IsCompleted);
+        start.Continue();
+        await stopping;
 
         Assert.True(File.Exists(sut.At("data/everyfin/echo.json")));
+        Assert.Empty(sut.Log.Lines);
     }
 
     [Fact]
@@ -305,8 +312,34 @@ public sealed class FeaturesTests : IAsyncLifetime
         Assert.Equal("1 answers looked at.", state);
     }
 
-    // Its work has ended a moment after the others are there.
-    private Task WaitForTheWorker() => WaitUntil(() => _sut.Log.Lines.Any(line => line.StartsWith("worker", StringComparison.Ordinal)));
+    // The failure is logged before the worker turns off.
+    private async Task WaitForTheWorker()
+    {
+        var worker = await _sut.Services.GetRequiredService<Features>().Find("worker");
+        Assert.NotNull(worker);
+        await worker.Work.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Contains(_sut.Log.Lines, line => line.StartsWith("worker", StringComparison.Ordinal));
+    }
+
+    private sealed class SlowStart : IStart, IDisposable
+    {
+        private readonly ManualResetEventSlim _go = new();
+
+        public TaskCompletionSource Began { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Wait()
+        {
+            Began.SetResult();
+            if (!_go.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException();
+            }
+        }
+
+        public void Continue() => _go.Set();
+
+        public void Dispose() => _go.Dispose();
+    }
 
     private static async Task WaitUntil(Func<bool> isSo)
     {

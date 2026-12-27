@@ -602,6 +602,34 @@ Future<void> _sleep(double seconds) => Future.delayed(Duration(milliseconds: (se
 /// As a player does it that knows only its list.
 double countFromList(double second) => 0;
 
+// One clock drives the whole line. It advances thousands of times per film, often with no work to wait for.
+class _LineTime extends FakeTime {
+  int _pending = 0;
+
+  @override
+  Future<T> run<T>(Future<T> Function() body) => super.run(
+    () => runZoned(
+      body,
+      zoneSpecification: ZoneSpecification(
+        scheduleMicrotask: (self, parent, zone, callback) {
+          _pending++;
+          parent.scheduleMicrotask(zone, () {
+            _pending--;
+            callback();
+          });
+        },
+      ),
+    ),
+  );
+
+  @override
+  Future<void> settle() async {
+    while (_pending > 0) {
+      await Future<void>.value();
+    }
+  }
+}
+
 /// Two films or songs on their way over a line whose speed changes as told, in the time of a test: the line, a server that
 /// converts, a player that loads ahead like the one of Android, and all that this app does in between.
 class LineBench {
@@ -658,7 +686,7 @@ class LineBench {
   final _Line line;
   final FakeNetwork network;
   final DevicePreferences _device;
-  final time = FakeTime();
+  final FakeTime time = _LineTime();
   final logger = MemoryLogger();
 
   /// The bits of all that was on screen.
@@ -734,7 +762,7 @@ class LineBench {
           device: _device,
           now: time.now,
         ),
-        reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
+        reporter: PlaybackReporter(client: client, logger: logger, queue: queue, now: time.now),
         files: FakeFiles(const {}),
         relay: relay,
         logger: logger,
