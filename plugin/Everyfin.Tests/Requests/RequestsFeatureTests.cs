@@ -661,6 +661,16 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_picture_that_leads_elsewhere_is_not_followed()
+    {
+        await Save();
+        _sut.Internet.Answer = () => new(HttpStatusCode.Found) { Headers = { Location = new("https://elsewhere.example.org/a.jpg") } };
+
+        Assert.Equal((HttpStatusCode.FailedDependency, "unreachable"), await GetWord(_anna, "/picture/w342/a.jpg"));
+        Assert.Equal(["https://image.tmdb.org/t/p/w342/a.jpg"], _sut.Internet.Asked);
+    }
+
+    [Fact]
     public async Task Without_internet_there_are_no_pictures_and_all_else_is_there()
     {
         await Save();

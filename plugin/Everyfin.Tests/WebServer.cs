@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -52,7 +55,7 @@ public sealed class WebServer : IAsyncLifetime
             builder.Services.AddSingleton(Paths);
             builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", asked => Accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => People)));
             builder.Services.AddSingleton(JellyfinStub.Create<IServerApplicationHost>(("get_SystemId", _ => Id.ToString("N"))));
-            builder.Services.AddSingleton(JellyfinStub.Create<IHttpClientFactory>(("CreateClient", _ => new HttpClient(Internet, disposeHandler: false))));
+            builder.Services.AddSingleton(JellyfinStub.Create<IHttpMessageHandlerFactory>(("CreateHandler", _ => Internet.NewWay())));
         }
 
         var registrator = (IPluginServiceRegistrator)plugin.CreateInstance(typeof(Registrator).FullName!)!;
@@ -118,6 +121,7 @@ public sealed class WebServer : IAsyncLifetime
     {
         _client?.Dispose();
         await _app.DisposeAsync();
+        await Internet.DisposeAsync();
         _folder.Delete(recursive: true);
     }
 
@@ -287,18 +291,74 @@ public sealed class StandingClock : TimeProvider
 }
 
 /// <summary>Stands for every address on the internet, and answers with what a test has put there.</summary>
-public sealed class PretendedInternet : HttpMessageHandler
+public sealed class PretendedInternet : IAsyncDisposable
 {
+    private static readonly X509Certificate2 Certificate = NewCertificate();
+
+    private readonly Lazy<Task<WebApplication>> _app;
+
+    public PretendedInternet() => _app = new(Start);
+
     public List<string> Asked { get; } = [];
 
     /// <summary>Null when nobody is there.</summary>
     public Func<HttpResponseMessage>? Answer { get; set; }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>The way there that Jellyfin has made for itself.</summary>
+    public HttpMessageHandler NewWay() => new WayWithALog(new SocketsHttpHandler
     {
-        Asked.Add($"{request.RequestUri}");
-        return Answer is null ? throw new HttpRequestException("Nobody is there") : Task.FromResult(Answer());
+        ConnectCallback = Connect,
+        SslOptions = new() { RemoteCertificateValidationCallback = (_, shown, _, _) => Certificate.Equals(shown) },
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_app.IsValueCreated)
+        {
+            await (await _app.Value).DisposeAsync();
+        }
     }
+
+    private static X509Certificate2 NewCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var now = DateTimeOffset.UtcNow;
+        return new CertificateRequest("CN=internet", key, HashAlgorithmName.SHA256).CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
+    }
+
+    private async Task<WebApplication> Start()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0, address => address.UseHttps(Certificate)));
+        builder.Logging.ClearProviders();
+        var app = builder.Build();
+        app.Run(async context =>
+        {
+            Asked.Add($"https://{context.Request.Host}{context.Request.Path}{context.Request.QueryString}");
+            using var answer = Answer!();
+            context.Response.StatusCode = (int)answer.StatusCode;
+            context.Response.Headers.Location = $"{answer.Headers.Location}";
+            context.Response.ContentType = $"{answer.Content.Headers.ContentType}";
+            await answer.Content.CopyToAsync(context.Response.Body);
+        });
+        await app.StartAsync();
+        return app;
+    }
+
+    private async ValueTask<Stream> Connect(SocketsHttpConnectionContext context, CancellationToken stop)
+    {
+        if (Answer is null)
+        {
+            throw new HttpRequestException("Nobody is there");
+        }
+
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        await socket.ConnectAsync(IPAddress.Loopback, new Uri((await _app.Value).Urls.Single()).Port, stop);
+        return new NetworkStream(socket, ownsSocket: true);
+    }
+
+    /// <summary>Jellyfin has several of these around each.</summary>
+    private sealed class WayWithALog(HttpMessageHandler way) : DelegatingHandler(way);
 }
 
 /// <summary>What the plugin has written into the log of the server.</summary>
