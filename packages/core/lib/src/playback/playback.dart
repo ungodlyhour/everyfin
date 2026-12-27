@@ -1899,13 +1899,9 @@ class Playback {
 
     _isTicking = true;
     final seeks = _seeks;
-    Duration? current;
+    final Duration? current;
     try {
-      current = isSeeking.value ? null : await session.getPosition().timeout(positionLimit);
-    } on PlayerException catch (error) {
-      _logger.debug('Position unavailable: $error');
-    } on TimeoutException {
-      _logger.debug('Position unavailable: no answer');
+      current = isSeeking.value ? null : await _askPosition(session);
     } finally {
       _isTicking = false;
     }
@@ -1958,6 +1954,18 @@ class Playback {
     unawaited(_followLine(session));
     await _checkForStall();
     _reportProgressWhenDue();
+  }
+
+  /// Where the player says it is, or null when it does not.
+  Future<Duration?> _askPosition(PlayerSession session) async {
+    try {
+      return await session.getPosition().timeout(positionLimit);
+    } on PlayerException catch (error) {
+      _logger.debug('Position unavailable: $error');
+    } on TimeoutException {
+      _logger.debug('Position unavailable: no answer');
+    }
+    return null;
   }
 
   /// Whether the quality of what plays follows the line. Someone who insisted on the file keeps it, and what is still being
