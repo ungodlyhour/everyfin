@@ -260,6 +260,104 @@ void main() {
     });
   });
 
+  group('rows from last time', () {
+    late Map<String, Completer<List<BaseItemDto>>> answers;
+    late Shelves sut;
+    late List<List<String>?> seen;
+
+    setUp(() {
+      answers = {for (final id in 'abc'.split('')) id: Completer()};
+      sut = Shelves()..show([for (final MapEntry(:key, :value) in answers.entries) newShelf(key, () => value.future)]);
+      seen = [];
+      sut.visible.listen((rows) => seen.add(rows?.map((row) => row.id).toList()));
+    });
+
+    List<String>? itemsOf(String id) =>
+        sut.visible.value!.where((row) => row.id == id).firstOrNull?.items.value?.map((item) => item.id!).toList();
+
+    test('are there together, until each has its answer', () async {
+      sut.recall({
+        'a': [newItem('1')],
+        'b': [newItem('2')],
+        'c': [newItem('3')],
+      });
+      expect(seen, [
+        ['a', 'b', 'c'],
+      ]);
+
+      answers['b']!.complete([newItem('4'), newItem('2')]);
+      await pumpEventQueue();
+      expect([for (final id in answers.keys) itemsOf(id)], [
+        ['1'],
+        ['4', '2'],
+        ['3'],
+      ]);
+      answers['a']!.complete(const []);
+      await pumpEventQueue();
+      expect(shown(sut), ['b', 'c']);
+    });
+
+    test('are dropped where there is an answer already, also an empty one', () async {
+      answers['a']!.complete(const []);
+      answers['b']!.complete([newItem('new')]);
+      await pumpEventQueue();
+
+      sut.recall({
+        'a': [newItem('old')],
+        'b': [newItem('old')],
+        'c': [newItem('old')],
+      });
+
+      expect(shown(sut), ['b', 'c']);
+      expect(itemsOf('b'), ['new']);
+    });
+
+    test('end at the first one that nobody remembers', () async {
+      sut.recall({
+        'a': [newItem('1')],
+        'c': [newItem('3')],
+      });
+      expect(shown(sut), ['a']);
+
+      answers['b']!.complete([newItem('2')]);
+      await pumpEventQueue();
+      expect(shown(sut), ['a', 'b', 'c']);
+    });
+
+    for (final (what, answer, left) in [
+      ('until it is there', () async => [newItem('2')], ['a', 'b', 'c']),
+      ('or goes when it is empty', () async => <BaseItemDto>[], ['a', 'c']),
+      ('or goes when it fails', () async => throw const RequestRejected(500, ''), ['a', 'c']),
+    ]) {
+      test('hold a place open for one that may only be shown anew, $what', () async {
+        sut.recall({
+          'a': [newItem('1')],
+          'b': null,
+          'c': [newItem('3')],
+        });
+        expect(shown(sut), ['a', 'b', 'c']);
+        expect(itemsOf('b'), isNull);
+
+        answers['b']!.complete(answer());
+        await pumpEventQueue();
+        expect(shown(sut), left);
+      });
+    }
+
+    test('hold no place open for one that has answered', () async {
+      answers['b']!.complete(const []);
+      await pumpEventQueue();
+
+      sut.recall({
+        'a': [newItem('1')],
+        'b': null,
+        'c': [newItem('3')],
+      });
+
+      expect(shown(sut), ['a', 'c']);
+    });
+  });
+
   group('what leads all rows', () {
     const films = BaseItemDto({'Id': 'films', 'CollectionType': 'movies'});
     const series = BaseItemDto({'Id': 'series', 'CollectionType': 'tvshows'});

@@ -142,6 +142,12 @@ class Shelf {
   /// A lazy row that fails keeps its place, because the remote may be on it.
   final Observable<List<BaseItemDto>?> items;
 
+  /// Whether its place is held open until the first answer, because there was something in it last time.
+  bool _isExpected = false;
+
+  /// Whether it takes its place before it has loaded.
+  bool get _takesPlace => isLazy || _isExpected;
+
   /// Whether there may be more than what is here.
   bool get hasMore => limit != null && (items.value?.length ?? 0) >= limit!;
 
@@ -150,6 +156,14 @@ class Shelf {
   Future<void>? _loading;
   bool _isLoading = false;
   int _attempt = 0;
+
+  /// Shows until the first answer what was in it last time, or an open place for null.
+  void _recall(List<BaseItemDto>? before) {
+    if (items.value == null) {
+      _isExpected = true;
+      items.value = before;
+    }
+  }
 
   /// Loads once.
   Future<void> ensure() => _loading ??= load();
@@ -317,6 +331,16 @@ class Shelves {
     return old..items.value = newer._given;
   }
 
+  /// Shows what was in some of these rows last time, by their [Shelf.id], until each has its answer. Null holds the place
+  /// open for one that had something in it. Those that have answered by now stay as they are.
+  void recall(Map<String, List<BaseItemDto>?> before) {
+    // From below, so that all of them come together.
+    for (final shelf in _all.reversed.where((shelf) => before.containsKey(shelf.id))) {
+      shelf._recall(before[shelf.id]);
+    }
+    _update();
+  }
+
   /// Waits until every row has had its first answer, apart from the lazy ones.
   Future<void> ensure() => Future.wait([
     for (final shelf in _all)
@@ -393,7 +417,7 @@ class Shelves {
   /// A row waits for those above it, so that nothing on screen moves down.
   void _update() {
     lead.value = _findLead();
-    final ready = _all.takeWhile((shelf) => shelf.isLazy || shelf.items.value != null).toList();
+    final ready = _all.takeWhile((shelf) => shelf._takesPlace || shelf.items.value != null).toList();
     // One message says more than the same one in every row that keeps its place.
     final filled = [if (failure == null) ...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
     final shown = visible.value;
