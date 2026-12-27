@@ -1384,6 +1384,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - An app on a TV, and what somebody else has cast, plays on. There it is called "Disconnect".
 - Whoever chooses the device in their hand in the list plays here again, and what they had cast plays on there.
 - With one in use, the foot of the list also has how loud it is.
+- While more than one phone is connected to Everyfin's page there, the list says "Disconnect" as well, and does that for this phone alone. The remote, the strip and the notice stop it all the same.
 
 **Check:** cast a film, open the list, make it louder there, and press "Stop casting": the TV is free, and the film is where it stopped. Cast it again and choose "This phone": it plays on. Choose an app on a TV that plays, and press "Disconnect": it plays on.
 

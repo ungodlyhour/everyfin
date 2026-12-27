@@ -411,8 +411,12 @@ for (const file of CAST_SERVERS.split(':')) {
         const isAimed = () => ctx.page.run(`!!document.querySelector('[data-aim]')`);
         ctx.device.say({ type: 'aim', at: 120 });
         await ctx.wait('the place that somebody looks for', isAimed);
+        ctx.device.join();
+        ctx.device.join('second');
+        await ctx.state(({ phones }) => phones === 2);
         ctx.device.leave();
         await ctx.wait('nobody looking for it any more', async () => !(await isAimed()));
+        await ctx.state(({ phones }) => phones === 1);
         const { place } = await ctx.moves(0);
         await ctx.moves(place + 2);
         ctx.device.press('PAUSE');

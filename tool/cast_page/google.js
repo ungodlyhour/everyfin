@@ -22,6 +22,7 @@
 
   let line = null;
   let facts = {};
+  const senders = new Set();
   let options = {};
   // Before the device has said that it is there this throws, as with the real one.
   const write = (namespace, senderId, data) => line.send(JSON.stringify({ namespace, senderId, data: JSON.stringify(data) }));
@@ -357,7 +358,11 @@
       facts = words.deviceCapabilities;
       tell('READY');
     }
-    if (namespace === SYSTEM && words.type === 'senderdisconnected') tell('SENDER_DISCONNECTED');
+    if (namespace === SYSTEM && words.type === 'senderconnected') senders.add(words.senderId);
+    if (namespace === SYSTEM && words.type === 'senderdisconnected') {
+      senders.delete(words.senderId);
+      tell('SENDER_DISCONNECTED');
+    }
     if (namespace === MEDIA) {
       const request = Object.assign(words, { senderId });
       if (words.type === 'LOAD') player.load(request);
@@ -371,6 +376,7 @@
     setLoggerLevel() {},
     getPlayerManager: () => player,
     getDeviceCapabilities: () => facts,
+    getSenders: () => [...senders].map((id) => ({ id })),
     canDisplayType: (type, codecs) => (/^audio/.test(type) ? !codecs || !/ac-3|ec-3/.test(codecs) : canPlay(codecs || '')),
     addCustomMessageListener: (namespace, listener) => (hearers[namespace] = listener),
     sendCustomMessage: (namespace, senderId, data) => write(namespace, senderId || '*:*', data),

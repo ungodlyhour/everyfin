@@ -88,7 +88,7 @@ const pack = (stream) => {
 
 /** Everything but the place, in as many words as fit into a message. No address and no token are in it. */
 function describe(isWhole) {
-  const state = { type: 'state', version: VERSION, run, owner: server && server.user, phase, index, trouble, offer: offer.type || null, isTold: !untold };
+  const state = { type: 'state', version: VERSION, run, owner: server && server.user, phase, index, trouble, offer: offer.type || null, isTold: !untold, phones: context.getSenders().length };
   if (title) {
     Object.assign(state, { item: title.id, source: title.source.Id, audio: title.audio, subtitle: title.subtitle, end: title.end });
   }
@@ -492,7 +492,10 @@ context.addEventListener(cast.framework.system.EventType.READY, () => {
 });
 context.addEventListener(cast.framework.system.EventType.SHUTDOWN, () => close());
 // A phone that is gone lets go of nothing any more.
-context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => answers.aim({ at: null }));
+context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => {
+  answers.aim({ at: null });
+  tell();
+});
 
 const options = new cast.framework.CastReceiverOptions();
 Object.assign(options, {

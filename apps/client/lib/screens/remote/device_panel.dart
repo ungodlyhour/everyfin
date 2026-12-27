@@ -260,6 +260,12 @@ class _DevicePanelState extends State<_DevicePanel> {
     unawaited(widget.devices.letGo());
   }
 
+  /// Leaves what is on there to the others.
+  void _leave() {
+    _route.leave();
+    widget.devices.release(isChosen: true);
+  }
+
   bool _onPress(RemotePress press) {
     final next = switch (press.key) {
       RemoteKey.down when _listNode.hasFocus => _footNode,
@@ -337,7 +343,13 @@ class _DevicePanelState extends State<_DevicePanel> {
         ButtonRow(
           kind: RowKind.steps,
           focusNode: _footNode,
-          actions: [RowAction(label: describeLettingGo(widget.devices), icon: AppIcons.disconnect, onSelect: _letGo)],
+          actions: [
+            RowAction(
+              label: remote.isShared ? t('disconnect') : describeLettingGo(widget.devices),
+              icon: AppIcons.disconnect,
+              onSelect: remote.isShared ? _leave : _letGo,
+            ),
+          ],
         ),
       ],
     ),

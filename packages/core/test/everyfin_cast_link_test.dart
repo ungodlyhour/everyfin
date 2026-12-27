@@ -83,7 +83,7 @@ void main() {
     expect((state.run, state.phase, state.index, state.itemId), ('5f2c', EveryfinPhase.playing, 1, 'b2'));
     expect(state.trouble, null);
     expect(state.offer, MediaSegmentType.intro);
-    expect(state.isTold, isTrue);
+    expect((state.isTold, state.phones), (true, 2));
     expect((state.tracks.sourceId, state.tracks.audioIndex, state.tracks.subtitleIndex), ('b2', 2, noSubtitles));
     expect((state.place, state.end), (const Duration(milliseconds: 62500), const Duration(milliseconds: 1800500)));
     expect(state.items, ['a1', 'b2', 'c3']);

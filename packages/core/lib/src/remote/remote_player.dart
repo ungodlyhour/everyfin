@@ -116,6 +116,7 @@ class RemotePlayer implements PlaybackDirector {
   Duration _toldAt = Duration.zero;
   bool _isHeld = false;
   bool _isTheirs = false;
+  bool _isShared = false;
   MediaSegmentType? _offer;
   Timer? _gap;
 
@@ -147,6 +148,9 @@ class RemotePlayer implements PlaybackDirector {
   /// Whether another person has cast what is on there. That can be paused, moved, turned down and stopped from here, and
   /// all else is theirs.
   bool get isTheirs => _isTheirs && item != null;
+
+  /// Whether somebody else is at it with a phone of theirs.
+  bool get isShared => _isShared && item != null;
 
   bool get isChannel => item?.type == BaseItemKind.tvChannel;
 
@@ -180,12 +184,19 @@ class RemotePlayer implements PlaybackDirector {
   /// Hears from now on what the device does.
   void follow() => _link.follow(onTold: receive, onProblem: _onProblem);
 
-  void receive(SessionInfoDto fresh, {bool isHeld = false, MediaSegmentType? offer, bool isTheirs = false}) {
+  void receive(
+    SessionInfoDto fresh, {
+    bool isHeld = false,
+    MediaSegmentType? offer,
+    bool isTheirs = false,
+    bool isShared = false,
+  }) {
     // What moved until now has got this far.
     _put(position);
     _isHeld = isHeld || fresh.nowPlayingItem == null;
     _offer = offer;
     _isTheirs = isTheirs;
+    _isShared = isShared;
     _told = fresh;
     _toldAt = _steady();
     _review();

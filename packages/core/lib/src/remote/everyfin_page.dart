@@ -72,6 +72,7 @@ class EveryfinState {
     required this.trouble,
     required this.offer,
     required this.isTold,
+    required this.phones,
     required this.index,
     required this.itemId,
     required this.tracks,
@@ -91,6 +92,7 @@ class EveryfinState {
         trouble: words._find('trouble'),
         offer: PersonPreferences.segmentTypes.where((type) => type.value == words['offer']).firstOrNull,
         isTold: words['isTold'] != false,
+        phones: words._find('phones') ?? 1,
         index: words._find('index') ?? 0,
         itemId: words._find('item'),
         tracks: TrackChoice(
@@ -121,6 +123,9 @@ class EveryfinState {
 
   /// Whether the server knows of everything that is over there.
   final bool isTold;
+
+  /// How many are connected to it, this one among them.
+  final int phones;
   final int index;
   final String? itemId;
   final TrackChoice tracks;

@@ -150,6 +150,9 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   /// Something is on that was not sent from here.
   bool _isInUse = false;
+
+  /// Other phones are connected to the page as well.
+  bool _isShared = false;
   bool _isJoining = false;
 
   /// Whether anything of the queue got anywhere, and whether that takes too long.
@@ -211,8 +214,13 @@ class EveryfinCastLink implements CastLink, OwnLink {
               : CastStep.starting,
         );
 
-  void _tell() =>
-      _onTold?.call(session, isHeld: _isOn && !_isMoving, offer: _isMoving ? _state?.offer : null, isTheirs: isTheirs);
+  void _tell() => _onTold?.call(
+    session,
+    isHeld: _isOn && !_isMoving,
+    offer: _isMoving ? _state?.offer : null,
+    isTheirs: isTheirs,
+    isShared: _isShared,
+  );
 
   @override
   bool get isTheirs => _isOn && _isFound && _owner != sender.userId;
@@ -290,6 +298,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     }
 
     _hasSpoken = true;
+    _isShared = state.phones > 1;
     if (state.run != null && state.run == _run) {
       _take(state);
     } else {

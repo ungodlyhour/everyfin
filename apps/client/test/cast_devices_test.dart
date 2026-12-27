@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/cast/test/pretended_device.dart';
+import '../../../packages/cast/test/pretended_everyfin_page.dart';
 import 'cast_context.dart';
 import 'fingers.dart';
 import 'harness.dart';
@@ -50,6 +51,7 @@ class _Netflix extends PretendedPage {
 void main() {
   Future<CastContext> newContext(
     WidgetTester tester, {
+    String ownPage = everyfinCastPage,
     Map<String, Object?> answers = const {},
     Size? phone = _phone,
     Size? window,
@@ -58,6 +60,7 @@ void main() {
   }) async {
     final ctx = CastContext(
       tester,
+      ownPage: ownPage,
       answers: {
         for (var i = 1; i <= 3; i++) ...{
           'GET /Items/m$i': newFilm(i),
@@ -696,6 +699,26 @@ void main() {
       expect(ctx.device.page, isNull);
       expect(ctx.session.devices.current.value, isNull);
       expect(find.byType(DeviceStrip), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the film to the others while more than one phone is connected', (tester) async {
+      final ctx = await newContext(tester, ownPage: 'ours');
+      await ctx.cast();
+      await ctx.play(newFilm(1));
+      await ctx.settle(connected);
+      final page = ctx.device.page! as PretendedEveryfinPage;
+      page
+        ..phones = 2
+        ..change('playing');
+      await ctx.settle();
+      await openList(ctx);
+      expect(find.text('Stop casting'), findsNothing);
+
+      await tap(ctx, find.text('Disconnect'));
+
+      expect(ctx.session.devices.current.value, isNull);
+      expect((ctx.device.page, page.phase), (page, 'playing'));
       await ctx.finish();
     });
 

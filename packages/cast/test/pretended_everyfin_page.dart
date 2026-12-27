@@ -58,6 +58,7 @@ class PretendedEveryfinPage extends PretendedPage {
   String? offer;
   double? aim;
   bool isTold = true;
+  int phones = 1;
   int audio = 1;
   int subtitle = -1;
   double _place = 0;
@@ -269,6 +270,7 @@ class PretendedEveryfinPage extends PretendedPage {
       'trouble': trouble,
       'offer': offer,
       'isTold': isTold,
+      'phones': phones,
       if (hasTitle) ...{
         'item': items[index],
         'source': items[index],
