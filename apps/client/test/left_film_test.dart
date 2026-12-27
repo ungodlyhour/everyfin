@@ -25,8 +25,13 @@ class _Server extends FakePictures {
   final Uint8List _small;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async =>
-      uri.queryParameters.containsKey('maxWidth') ? _small : _whole;
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async => uri.queryParameters.containsKey('maxWidth') ? _small : _whole;
 }
 
 /// What is unpacked at any moment, in bytes.

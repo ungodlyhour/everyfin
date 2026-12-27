@@ -35,9 +35,15 @@ class LookLinePictures implements PictureStore {
   final PictureStore _inner;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async {
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async {
     LookLine.check();
-    return _inner.load(uri, serverId: serverId, isOutside: isOutside, isKept: isKept);
+    return _inner.load(uri, serverId: serverId, authorization: authorization, isOutside: isOutside, isKept: isKept);
   }
 
   @override

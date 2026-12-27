@@ -11,9 +11,15 @@ import 'browser_page.dart';
 /// Pictures from servers. Those that are kept stay on this device as long as there is room.
 abstract interface class PictureStore {
   /// From here, or else from the server, wherever that is by now. One that is not the server's own [isOutside] and comes
-  /// from its address as it is. Throws [ServerUnreachable] when it cannot be reached, and a [NetworkImageLoadException]
-  /// when there is no such picture.
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true});
+  /// from its address as it is. Those that the server shows to nobody without a sign-in need its [authorization]. Throws
+  /// [ServerUnreachable] when it cannot be reached, and a [NetworkImageLoadException] when there is no such picture.
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  });
 
   /// Forgets one picture. Returns whether it was here.
   Future<bool> drop(Uri uri, {required String serverId});

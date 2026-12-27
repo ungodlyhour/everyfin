@@ -12,6 +12,7 @@ class StoredPicture extends ImageProvider<StoredPicture> {
     this.uri, {
     required this.serverId,
     this.width,
+    this.authorization,
     this.isOutside = false,
     this.isKept = true,
     required PictureStore store,
@@ -26,6 +27,9 @@ class StoredPicture extends ImageProvider<StoredPicture> {
   /// How wide it was asked for. A server sends some far larger all the same, and in 4K one takes 33 MB. So no more of it is
   /// unpacked than has a use. Null for the whole picture.
   final int? width;
+
+  /// For one that the server shows to nobody without a sign-in.
+  final String? authorization;
 
   /// Whether it is of a title that is not on the server. It may still be on the same host.
   final bool isOutside;
@@ -51,7 +55,8 @@ class StoredPicture extends ImageProvider<StoredPicture> {
     }
   }
 
-  Future<Uint8List> _fetch() => _store.load(uri, serverId: serverId, isOutside: isOutside, isKept: isKept);
+  Future<Uint8List> _fetch() =>
+      _store.load(uri, serverId: serverId, authorization: authorization, isOutside: isOutside, isKept: isKept);
 
   Future<Codec> _load(ImageDecoderCallback decode) async {
     final bytes = await _fetch();

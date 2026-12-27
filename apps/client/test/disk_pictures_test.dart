@@ -15,6 +15,7 @@ void main() {
   late HttpServer server;
   late List<Uri> requests;
   late List<String?> hosts;
+  late List<String?> signIns;
 
   /// Holds back every answer until it completes.
   late Completer<void> isReady;
@@ -36,6 +37,7 @@ void main() {
     now = DateTime(2026, 12, 22);
     requests = [];
     hosts = [];
+    signIns = [];
     isReady = Completer()..complete();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -45,6 +47,7 @@ void main() {
 
       requests.add(request.uri);
       hosts.add(request.headers.host);
+      signIns.add(request.headers.value('Authorization'));
       await isReady.future;
       request.response.statusCode = request.uri.path == '/none' ? HttpStatus.notFound : HttpStatus.ok;
       request.response.add(List.filled(100, request.uri.path.length));
@@ -127,6 +130,15 @@ void main() {
     await sut.load(at('b'), serverId: 's');
 
     expect(hosts, ['127.0.0.1', 'localhost']);
+  });
+
+  test('asks with a sign-in for what the server shows to nobody else, and for nothing else', () async {
+    final sut = newSut();
+
+    await sut.load(at('a'), serverId: 's', authorization: 'MediaBrowser Token="secret"');
+    await sut.load(at('b'), serverId: 's');
+
+    expect(signIns, ['MediaBrowser Token="secret"', null]);
   });
 
   test('says what went wrong, and keeps nothing of it', () async {

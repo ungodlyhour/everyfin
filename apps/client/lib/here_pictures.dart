@@ -21,14 +21,26 @@ class HerePictures implements PictureStore {
   final bool Function() _isAway;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async {
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async {
     if (_isAway()) {
       if (await _read(uri) case final Uint8List picture) {
         return picture;
       }
     }
     try {
-      return await _pictures.load(uri, serverId: serverId, isOutside: isOutside, isKept: isKept);
+      return await _pictures.load(
+        uri,
+        serverId: serverId,
+        authorization: authorization,
+        isOutside: isOutside,
+        isKept: isKept,
+      );
     } on ServerUnreachable {
       return await _read(uri) ?? (throw const ServerUnreachable('Not here either'));
     }

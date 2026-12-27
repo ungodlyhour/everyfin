@@ -59,13 +59,21 @@ class BrowserPictures implements PictureStore {
   final _dropped = <String>{};
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) =>
-      (isOutside ? null : addressesOf(serverId))?.fetch(uri, (uri) => _load(uri, isKept: isKept)) ??
-      _load(uri, isKept: isKept);
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) {
+    Future<Uint8List> ask(Uri uri) => _load(uri, authorization: authorization, isKept: isKept);
+    return (isOutside ? null : addressesOf(serverId))?.fetch(uri, ask) ?? ask(uri);
+  }
 
-  Future<Uint8List> _load(Uri uri, {required bool isKept}) => _fetch(
+  Future<Uint8List> _load(Uri uri, {required String? authorization, required bool isKept}) => _fetch(
     uri,
     patience: patience,
+    headers: {'Authorization': ?authorization},
     cache: switch (isKept) {
       false => 'no-store',
       true when _dropped.remove(_nameOf(uri)) => 'reload',

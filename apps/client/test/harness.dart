@@ -303,15 +303,31 @@ class FakeDeviceClock implements DeviceClock {
 class FakePictures implements PictureStore {
   final dropped = <Uri>[];
   final removed = <String>[];
+
+  /// The sign-in that each was asked for with. Null for one that anybody may see.
+  final signIns = <Uri, String?>{};
   KnownAddresses? Function(String serverId) addressesOf = (_) => null;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) =>
-      (isOutside ? null : addressesOf(serverId))?.fetch(uri, _fetch) ?? _fetch(uri);
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) {
+    signIns[uri] = authorization;
+    Future<Uint8List> ask(Uri uri) => _fetch(uri, authorization: authorization);
+    return (isOutside ? null : addressesOf(serverId))?.fetch(uri, ask) ?? ask(uri);
+  }
 
-  static Future<Uint8List> _fetch(Uri uri) async {
+  static Future<Uint8List> _fetch(Uri uri, {String? authorization}) async {
     final client = debugNetworkImageHttpClientProvider?.call() ?? HttpClient();
-    final response = await (await client.getUrl(uri)).close();
+    final request = await client.getUrl(uri);
+    if (authorization != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, authorization);
+    }
+    final response = await request.close();
     return response.statusCode == HttpStatus.ok
         ? consolidateHttpClientResponseBytes(response)
         : throw NetworkImageLoadException(statusCode: response.statusCode, uri: uri);

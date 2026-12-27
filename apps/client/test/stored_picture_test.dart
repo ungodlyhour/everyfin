@@ -18,8 +18,13 @@ class _OnePicture extends FakePictures {
   final Uint8List _bytes;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async =>
-      _bytes;
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async => _bytes;
 }
 
 Future<Uint8List> _draw(int width, int height) async {

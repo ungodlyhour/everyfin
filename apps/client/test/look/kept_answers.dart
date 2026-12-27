@@ -90,10 +90,18 @@ class _KeptPictures extends FakePictures {
   final PictureStore _server;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async {
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async {
     final answer = await _answers._answer('PICTURE $uri', () async {
       try {
-        return base64Encode(await _server.load(uri, serverId: serverId, isOutside: isOutside));
+        return base64Encode(
+          await _server.load(uri, serverId: serverId, authorization: authorization, isOutside: isOutside),
+        );
       } on NetworkImageLoadException {
         return null;
       }

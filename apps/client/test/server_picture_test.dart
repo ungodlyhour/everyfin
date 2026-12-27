@@ -17,8 +17,13 @@ class _DamagedPictures extends FakePictures {
   final _damaged = <Uri>{};
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async =>
-      _damaged.add(uri) ? Uint8List.fromList(const [1, 2, 3]) : super.load(uri, serverId: serverId);
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async => _damaged.add(uri) ? Uint8List.fromList(const [1, 2, 3]) : super.load(uri, serverId: serverId);
 
   @override
   Future<bool> drop(Uri uri, {required String serverId}) async {

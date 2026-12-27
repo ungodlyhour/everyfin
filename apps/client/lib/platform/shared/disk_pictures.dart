@@ -61,8 +61,15 @@ class DiskPictures implements PictureStore {
   int get _room => limit ~/ 10;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async {
-    Future<Uint8List> fetch() => (isOutside ? null : _addressesOf(serverId))?.fetch(uri, _fetch) ?? _fetch(uri);
+  Future<Uint8List> load(
+    Uri uri, {
+    required String serverId,
+    String? authorization,
+    bool isOutside = false,
+    bool isKept = true,
+  }) async {
+    Future<Uint8List> ask(Uri uri) => _fetch(uri, authorization: authorization);
+    Future<Uint8List> fetch() => (isOutside ? null : _addressesOf(serverId))?.fetch(uri, ask) ?? ask(uri);
     if (!isKept) {
       return fetch();
     }
@@ -130,9 +137,12 @@ class DiskPictures implements PictureStore {
     }
   }
 
-  Future<Uint8List> _fetch(Uri uri) async {
+  Future<Uint8List> _fetch(Uri uri, {required String? authorization}) async {
     try {
       final request = await _http.getUrl(uri);
+      if (authorization != null) {
+        request.headers.set(HttpHeaders.authorizationHeader, authorization);
+      }
       final silence = Timer(_patience, request.abort);
       final response = await request.close().whenComplete(silence.cancel);
       final bytes = BytesBuilder(copy: false);
