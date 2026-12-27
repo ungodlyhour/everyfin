@@ -310,10 +310,13 @@ class SeerrConnection {
     }
   }
 
-  /// What has to be known before anything else is asked. Both questions go out together.
+  /// What has to be known before anything else is asked. Both questions go out together, unless a stranger may have the
+  /// address here. Then the session waits until the service has answered.
   Future<void> _arrive() async {
     final service = _connected;
-    final me = service.getMe()..ignore();
+    final SeerrClient(:baseUrl) = service;
+    final isSure = baseUrl.isScheme('https') || baseUrl.host == _client.baseUrl.host;
+    final me = isSure ? (service.getMe()..ignore()) : null;
     final facts = await _findFacts(service);
     if (facts.baseUrl != service.baseUrl) {
       await _follow(facts.baseUrl);
@@ -338,10 +341,13 @@ class SeerrConnection {
     _pictureSearch = Once(_findPictureWay);
   }
 
+  /// Without a session, because anybody may ask.
+  Future<SeerrFacts> _askForFacts(Uri url) => SeerrClient(transport: _transport, baseUrl: url).getFacts();
+
   /// It may have moved with the server. Anywhere else someone has to say so.
   Future<SeerrFacts> _findFacts(SeerrClient service) async {
     try {
-      return await service.getFacts();
+      return await _askForFacts(service.baseUrl);
     } on Exception catch (error) {
       final isGone = error is SeerrUnreachable || (error is SeerrRefused && error.reason == Refusal.notSeerr);
       if (!isGone) {

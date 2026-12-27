@@ -201,6 +201,34 @@ void main() {
       expect(sut.pictureWay, PictureWay.service);
     });
 
+    group('that would go over http', () {
+      final athome = Uri.parse('http://10.0.0.5:5055');
+
+      test('waits until it is certain that nobody else answers there', () async {
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: athome, cookie: 'one');
+        server.answers['GET /api/v1/request/count'] = server.forThem({'pending': 3});
+        sut.start();
+
+        expect(await sut.run((service) => service.countWaiting()), 3);
+
+        final first = server.requests.firstWhere((request) => request.uri.host == athome.host);
+        expect((first.uri.path, first.headers['Cookie']), ('/api/v1/settings/public', null));
+      });
+
+      test('never goes to a stranger', () async {
+        final (:server, :sut, store: _, kept: _, profile: _) = newContext(
+          address: athome,
+          cookie: 'one',
+          answers: {'GET /api/v1/settings/public': 404},
+        );
+        sut.start();
+
+        await expectLater(sut.run((service) => service.countWaiting()), throwsA(isA<SeerrUnreachable>()));
+
+        expect(server.requests.where((request) => request.headers.containsKey('Cookie')), isEmpty);
+      });
+    });
+
     test('is asked again for the way of pictures after it was away', () async {
       final (:server, :sut, store: _, kept: _, profile: _) = newContext(
         address: beside,
