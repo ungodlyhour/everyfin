@@ -32,5 +32,18 @@ public sealed class PluginTests
         Assert.Contains("ApiClient.getUrl('everyfin/');", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Without_a_feature_the_page_has_no_part_of_one()
+    {
+        using var content = new StreamReader(typeof(Plugin).Assembly.GetManifestResourceStream("page.html")!);
+        var text = content.ReadToEnd();
+
+        Assert.DoesNotContain("data-feature=", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("{parts}", text, StringComparison.Ordinal);
+        // Jellyfin would put a translation there.
+        Assert.DoesNotContain("${", text, StringComparison.Ordinal);
+        Assert.Contains("<span>Delete everything</span>", text, StringComparison.Ordinal);
+    }
+
     private static Plugin NewPlugin() => new(new(null!, NullLogger<Features>.Instance, []));
 }

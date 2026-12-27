@@ -9,10 +9,16 @@
     <PackageReference Include="Jellyfin.Controller" Version="10.11.0" ExcludeAssets="runtime" />
     <InternalsVisibleTo Include="Everyfin.Tests" />
   </ItemGroup>
-  <!-- The page in the dashboard, with the version of this build. -->
+  <!-- The page in the dashboard, with the version of this build and the part of each feature, in the order of their folders. -->
+  <ItemGroup>
+    <PagePart Include="*/page.html" />
+  </ItemGroup>
   <Target Name="WritePage" BeforeTargets="AssignTargetPaths">
-    <WriteLinesToFile File="$(IntermediateOutputPath)page.html" Overwrite="true"
-      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/page.html').Replace('{version}', '$(Version)'))))" />
+    <PropertyGroup>
+      <PageParts>@(PagePart->'"%(FullPath)"', ' ')</PageParts>
+      <PageParts Condition="'@(PagePart)' == ''">/dev/null</PageParts>
+    </PropertyGroup>
+    <Exec Command="printf '%s\n' $(PageParts) | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cat | sed -e '/{parts}/{r /dev/stdin' -e 'd' -e '}' -e 's/{version}/$(Version)/' page.html &gt; &quot;$(IntermediateOutputPath)page.html&quot;" />
     <ItemGroup>
       <EmbeddedResource Include="$(IntermediateOutputPath)page.html" LogicalName="page.html" WithCulture="false" />
     </ItemGroup>

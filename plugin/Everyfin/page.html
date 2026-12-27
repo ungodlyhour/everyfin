@@ -5,18 +5,123 @@
 </head>
 <body>
   <div id="EveryfinPage" data-role="page" class="page type-interior pluginConfigurationPage">
+    <script>
+      {
+        // Jellyfin takes a dollar with braces for a word that it has to translate, also in here.
+        // It may also still hold an earlier one of this page, so the script of a part has its own in `everyfinPage`.
+        const page = [...document.querySelectorAll('#EveryfinPage')].find((page) => !page.ask);
+        window.everyfinPage = page;
+        const find = (what) => page.querySelector('.everyfin-' + what);
+        const parts = () => [...page.querySelectorAll('[data-feature]')];
+        const fields = (part) => [...part.querySelectorAll('[name]')];
+
+        page.ask = (type, path, content) => ApiClient.ajax({
+          // The dashboard may also be that of another server.
+          type, url: ApiClient.getUrl('everyfin/api/' + path), dataType: 'json', contentType: 'application/json', data: JSON.stringify(content),
+        });
+
+        // A part that needs more than fields with names has its own `show` and `read`.
+        const show = (part, settings) => {
+          if (part.show) return part.show(settings);
+          for (const field of fields(part)) {
+            if (field.type === 'checkbox') field.checked = settings[field.name] === true;
+            else field.value = settings[field.name] ?? '';
+          }
+        };
+        const read = (part) => part.read ? part.read() : Object.fromEntries(fields(part).map((field) => [
+          field.name,
+          field.type === 'checkbox' ? field.checked : field.type === 'number' ? (field.value === '' ? null : Number(field.value)) : field.value,
+        ]));
+
+        const say = (part, words) => {
+          let line = part.querySelector(':scope > .everyfin-state');
+          if (!line) {
+            line = document.createElement('p');
+            line.className = 'everyfin-state fieldDescription';
+            line.setAttribute('role', 'status');
+            part.append(line);
+          }
+          line.textContent = words ?? '';
+        };
+
+        const load = async () => {
+          const { features } = await page.ask('GET', 'settings');
+          for (const part of parts()) {
+            const { problem, settings, state } = features[part.dataset.feature] ?? { problem: 'Not there.' };
+            // What is off says why, in place of its fields.
+            for (const element of part.children) element.classList.toggle('hide', Boolean(problem) && !element.matches('h2, .everyfin-state'));
+            say(part, problem ?? state);
+            part.isOn = !problem;
+            if (part.isOn) show(part, settings ?? {});
+          }
+          const without = Object.entries(features).filter(([name, { problem }]) => problem && !parts().some((part) => part.dataset.feature === name));
+          find('problems').textContent = without.map(([name, { problem }]) => name[0].toUpperCase() + name.slice(1) + ': ' + problem).join('\n');
+          find('save').classList.toggle('hide', !parts().some((part) => part.isOn));
+        };
+
+        const save = async () => {
+          let isSaved = true;
+          for (const part of parts().filter((part) => part.isOn)) {
+            const { problem } = await page.ask('POST', 'settings/' + part.dataset.feature, read(part));
+            if (problem) say(part, problem);
+            isSaved &&= !problem;
+          }
+          if (!isSaved) return;
+          await load();
+          Dashboard.processPluginConfigurationUpdateResult();
+        };
+
+        const deleteEverything = async () => {
+          const { problem } = await page.ask('DELETE', 'settings');
+          await load();
+          find('deleted').textContent = problem ?? 'Everything is deleted, and nothing more is kept until Jellyfin starts again. To take Everyfin off, go to Plugins now.';
+        };
+
+        // Whatever goes wrong is on the page.
+        const attempt = (work) => async () => {
+          Dashboard.showLoadingMsg();
+          find('failed').textContent = '';
+          try {
+            await work();
+          } catch (error) {
+            console.error(error);
+            find('failed').textContent = 'The server does not answer as it should. Load this page again.';
+          } finally {
+            Dashboard.hideLoadingMsg();
+          }
+        };
+
+        page.addEventListener('viewshow', attempt(load));
+        find('open').href = ApiClient.getUrl('everyfin/');
+        find('settings').addEventListener('submit', (event) => {
+          event.preventDefault();
+          attempt(save)();
+        });
+        find('delete').addEventListener('click', () => Dashboard.confirm(
+          'All settings of Everyfin on this server and everything it has noted will be deleted. Accounts, films and what people have watched stay as they are.',
+          'Delete everything',
+          (isMeant) => isMeant && attempt(deleteEverything)(),
+        ));
+      }
+    </script>
     <div data-role="content">
       <div class="content-primary">
         <h1>Everyfin</h1>
         <p>Everyfin in a browser, for everybody who has an account on this server.</p>
-        <p><a is="emby-linkbutton" class="raised button-submit" href="../everyfin/" target="_blank">Open Everyfin</a></p>
+        <p><a is="emby-linkbutton" class="everyfin-open raised button-submit" href="../everyfin/" target="_blank">Open Everyfin</a></p>
         <p>Version {version}</p>
+        <form class="everyfin-settings">
+          <div style="display: flex; flex-direction: column">
+{parts}
+          </div>
+          <p class="everyfin-problems" style="white-space: pre-line"></p>
+          <button is="emby-button" type="submit" class="everyfin-save raised button-submit block hide"><span>Save</span></button>
+          <p class="everyfin-failed" role="alert"></p>
+          <button is="emby-button" type="button" class="everyfin-delete raised"><span>Delete everything</span></button>
+          <p class="everyfin-deleted" role="status"></p>
+        </form>
       </div>
     </div>
-    <script>
-      // The dashboard may also be that of another server.
-      document.querySelector('#EveryfinPage a').href = ApiClient.getUrl('everyfin/');
-    </script>
   </div>
 </body>
 </html>

@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Remove="$(MSBuildThisFileDirectory)**/*.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)*/*.cs" Exclude="$(MSBuildThisFileDirectory)Gone/*.cs" />
+    <PagePart Include="$(MSBuildThisFileDirectory)*/page.html" />
   </ItemGroup>
   <Target Name="BuildWhatIsGone" BeforeTargets="CoreCompile" DependsOnTargets="FindReferenceAssembliesForReferences">
     <Csc Sources="$(MSBuildThisFileDirectory)Gone/Gone.cs" References="@(ReferencePathWithRefAssemblies)" TargetType="library"
