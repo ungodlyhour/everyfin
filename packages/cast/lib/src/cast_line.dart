@@ -51,7 +51,7 @@ class CastLine {
   final CastChannel _channel;
 
   /// The device knows us by this. Everyone who speaks with it at the same time needs another name.
-  final String name = 'sender-${Random.secure().nextInt(1 << 32)}';
+  final String name = 'sender-${Random.secure().nextInt(0x100000000)}';
 
   final _heard = StreamController<CastMessage>.broadcast();
   final _ended = Completer<LineEnd>();

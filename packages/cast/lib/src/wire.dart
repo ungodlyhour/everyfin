@@ -24,7 +24,7 @@ class WireWriter {
 
   void _write(int number) {
     var rest = number;
-    for (; rest >= 0x80; rest >>= 7) {
+    for (; rest >= 0x80; rest ~/= 0x80) {
       _out.addByte(rest & 0x7f | 0x80);
     }
     _out.addByte(rest);
@@ -81,13 +81,14 @@ class _Reader {
 
   int number() {
     var value = 0;
-    for (var i = 0; i < _longestNumber; i++) {
+    // Not shifted, as that keeps 32 bits where Dart is compiled to JavaScript.
+    for (var (i, unit) = (0, 1); i < _longestNumber; i++, unit *= 0x80) {
       if (isAtEnd) {
         break;
       }
 
       final byte = _data[_at++];
-      value |= (byte & 0x7f) << 7 * i;
+      value += (byte & 0x7f) * unit;
       if (byte < 0x80) {
         return value;
       }

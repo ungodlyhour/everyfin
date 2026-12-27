@@ -7,6 +7,7 @@ import '../beforehand.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../preferences.dart';
+import '../wide_numbers.dart';
 import 'capabilities.dart';
 import 'conversion_address.dart';
 import 'custom_quality.dart';
@@ -479,7 +480,7 @@ class PlaybackPlanner {
     }
 
     // Any name will do for the server, as long as nothing else goes by it.
-    final playSessionId = _random.nextInt(1 << 32).toRadixString(16);
+    final playSessionId = _random.nextInt(wordSpan).toRadixString(16);
     return PlaybackPlan(
       uri: _client.resolveWithToken('/Audio/$itemId/stream.aac', {
         'mediaSourceId': source.id,

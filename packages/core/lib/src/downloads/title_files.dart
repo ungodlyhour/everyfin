@@ -204,12 +204,20 @@ String nameOfFile(BaseItemDto item, {required String serverId}) {
   return _clean('$serverId-${file.id}.${container.toLowerCase()}');
 }
 
-/// The same few letters for the same [text], today and after an update. This is FNV-1a.
-String _digest(String text) => utf8
-    .encode(text)
-    .fold(0xcbf29ce484222325, (hash, byte) => (hash ^ byte) * 0x100000001b3)
-    .toUnsigned(48)
-    .toRadixString(16);
+/// The same few letters for the same [text], today and after an update. This is the lower 48 bits of FNV-1a with 64, in two
+/// halves, so that no number on the way is too large for JavaScript.
+String _digest(String text) {
+  const half = 0x1000000;
+  var (high, low) = (0x9ce484, 0x222325);
+  for (final byte in utf8.encode(text)) {
+    // Times 2^40 + 0x1b3, of which the first part moves eight bits of the lower half into the upper one.
+    final mixed = low ^ byte;
+    final product = mixed * 0x1b3;
+    high = (high * 0x1b3 + product ~/ half + (mixed & 0xff) * 0x10000) % half;
+    low = product % half;
+  }
+  return (high * half + low).toRadixString(16);
+}
 
 /// What a copy of [uri] is called in the folder: a picture, or subtitles. There is one of each, whatever size or kind
 /// was asked for. Null for what no copies are made of.

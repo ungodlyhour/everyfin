@@ -17,6 +17,7 @@ enum Digest {
 
   static const _blockBytes = 64;
   static const _lengthBytes = 8;
+  static const _wordSpan = 0x100000000;
 
   /// Of SHA-256: what is behind the point of the cube roots of the first 64 primes.
   static final _constants = _readWords(
@@ -66,7 +67,10 @@ enum Digest {
     final filled = Uint8List(blocks * _blockBytes)
       ..setAll(0, data)
       ..[data.length] = 0x80;
-    ByteData.sublistView(filled).setUint64(filled.length - _lengthBytes, data.length * 8);
+    final bits = data.length * 8;
+    ByteData.sublistView(filled)
+      ..setUint32(filled.length - _lengthBytes, bits ~/ _wordSpan)
+      ..setUint32(filled.length - _lengthBytes ~/ 2, bits % _wordSpan);
     return filled;
   }
 

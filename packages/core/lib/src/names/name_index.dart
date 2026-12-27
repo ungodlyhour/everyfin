@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../wide_numbers.dart';
 import 'number_keys.dart';
 import 'plain_text.dart';
 
@@ -294,7 +295,7 @@ class NameIndex {
   }
 
   /// Half of the ID, which no two titles share.
-  int _shortIdAt(int entry) => _titleData.getUint64(_placeOf(entry) + _idSize ~/ 2);
+  int _shortIdAt(int entry) => _titleData.getWide(_placeOf(entry) + _idSize ~/ 2);
 
   int _libraryOf(int entry) => _titles[_placeOf(entry) + _idSize + 1];
 

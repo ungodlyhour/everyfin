@@ -6,6 +6,7 @@ import '../background.dart';
 import '../constants.dart';
 import '../ports.dart';
 import '../remote_file.dart';
+import '../wide_numbers.dart';
 import 'book_exception.dart';
 
 class ZipEntry {
@@ -113,11 +114,11 @@ class ZipArchive {
     var directoryEnd = tailStart + end;
     final locator = end - _bigLocatorSize;
     if (locator >= 0 && tail.getUint32(locator, Endian.little) == _bigLocatorMark) {
-      final at = tail.getUint64(locator + 8, Endian.little);
+      final at = tail.getWide(locator + 8, Endian.little);
       final big = ByteData.sublistView(await _readFrom(source, at, at + 56));
       if (big.getUint32(0, Endian.little) == _bigEndMark) {
-        size = big.getUint64(40, Endian.little);
-        offset = big.getUint64(48, Endian.little);
+        size = big.getWide(40, Endian.little);
+        offset = big.getWide(48, Endian.little);
         directoryEnd = at;
       }
     }
@@ -232,7 +233,7 @@ class ZipArchive {
           }
 
           next += 8;
-          return data.getUint64(next - 8, Endian.little);
+          return data.getWide(next - 8, Endian.little);
         }
 
         unpacked = read(unpacked);

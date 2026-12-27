@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -488,7 +489,7 @@ class _OfferSheetState extends State<OfferSheet> {
 
   static String _describeRoom(int room, {required int size}) {
     if (size > room) {
-      return t('download_too_much', {'free': formatSize(room.clamp(0, 1 << 62))});
+      return t('download_too_much', {'free': formatSize(max(0, room))});
     }
 
     final (free, left) = (formatSize(room), formatSize(room - size));

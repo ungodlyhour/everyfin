@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../wide_numbers.dart';
+
 /// The parts that MP4 files are made of: a length, a name of four letters, and what is in it.
 class Mp4Box {
   Mp4Box(this.bytes, {required this.type, required this.headerLength});
@@ -28,10 +30,9 @@ const _headerLength = 8;
 
 /// With a length of 64 bits.
 const longestBoxHeader = 16;
-const _most32 = 0xffffffff;
 
 /// Whether [value] takes a field of 64 bits.
-bool isLongValue(int value) => value > _most32;
+bool isLongValue(int value) => value >= wordSpan;
 
 /// Null when more of the box has to be there to know. Throws [FormatException] for one that goes on for as long as the file
 /// does, or that is none.
@@ -46,7 +47,7 @@ BoxHeader? readBoxHeader(Uint8List bytes) {
     return null;
   }
 
-  final length = isLong ? data.getUint64(_headerLength) : data.getUint32(0);
+  final length = isLong ? data.getWide(_headerLength) : data.getUint32(0);
   final headerLength = isLong ? longestBoxHeader : _headerLength;
   if (length < headerLength) {
     throw FormatException('A box of $length bytes');
@@ -101,7 +102,7 @@ class BoxReader {
 
   int nextSigned() => _data.getInt32(_move(4));
 
-  int nextLong() => _data.getInt64(_move(8));
+  int nextLong() => _data.getWide(_move(8));
 
   /// Times take twice the room where there is more of them.
   int nextTime() => version == 0 ? next() : nextLong();
@@ -145,7 +146,7 @@ class BoxWriter {
     _bytes.add(data.buffer.asUint8List());
   }
 
-  void add64(int value) => addAll32([value >>> 32, value & _most32]);
+  void add64(int value) => addAll32(toWords(value));
 
   /// The first is the version of the box, and the rest are flags.
   void addVersion(int version, [int flags = 0]) => add32(version << 24 | flags);

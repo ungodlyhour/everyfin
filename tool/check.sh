@@ -104,6 +104,9 @@ run test-swift "$root/tool/test_swift.sh"
 # that is not in that list.
 run without-google bash -c "! grep -rnE 'com\.google\.(android\.(gms|datatransport)|firebase)|GoogleCast' \
   '$root/apps/client/android/gradle/verification-metadata.xml' '$root'/apps/client/{ios,macos,apple}"
+# What the compiler for browsers takes, and only fails once somebody uses it.
+run web-code python3 "$root/tool/web_code.py"
+run test-web-code python3 "$root/tool/web_code_test.py"
 run icons python3 "$root/tool/make_icons.py" --check
 run test-icons python3 "$root/tool/make_icons_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"

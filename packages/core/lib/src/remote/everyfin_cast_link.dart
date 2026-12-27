@@ -9,6 +9,7 @@ import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../ports.dart';
+import '../wide_numbers.dart';
 import 'cast_carrier.dart';
 import 'cast_link.dart';
 import 'cast_news.dart';
@@ -519,7 +520,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     TrackChoice tracks = const TrackChoice(),
   }) {
     final (part, start) = takeAround(items, index, limit: castQueueLimit);
-    final run = _random.nextInt(1 << 32).toRadixString(16);
+    final run = _random.nextInt(wordSpan).toRadixString(16);
     _forget();
     _since = askedAt ?? _steady();
     askedAt = null;

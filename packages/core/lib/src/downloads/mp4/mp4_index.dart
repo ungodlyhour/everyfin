@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../../wide_numbers.dart';
 import 'mp4_boxes.dart';
 import 'mp4_fragment.dart';
 import 'track_samples.dart';
@@ -153,7 +154,7 @@ class _TrackIndex {
       add('stsz', [0, sizes.length, ...sizes]);
       add(isFar ? 'co64' : 'stco', [
         chunks.length,
-        for (final (:offset, count: _) in chunks) ...isFar ? [offset >>> 32, offset & 0xffffffff] : [offset],
+        for (final (:offset, count: _) in chunks) ...isFar ? toWords(offset) : [offset],
       ]);
       if (_isOverlapping(description)) {
         _writeOverlap(sizes.length).forEach(stbl.addBytes);
