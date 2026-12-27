@@ -150,7 +150,7 @@ test('leads to parts of the README and files of the repository that are there', 
 test('offers the packages by the names that a release gives them', () => {
   const windows = read('tool/build_windows.ps1');
   const [, name] = /\$name = "(.+)"/.exec(windows);
-  const scripts = ['release', 'build_macos', 'build_ios'].map((script) => read(`tool/${script}.sh`)).join() + windows.replaceAll('$name', name);
+  const scripts = ['release', 'build_macos', 'build_ios', 'build_tvos'].map((script) => read(`tool/${script}.sh`)).join() + windows.replaceAll('$name', name);
   const packages = findAll(page + read('README.md'), /\/releases\/latest\/download\/([\w.-]+)/g);
 
   assert.ok(packages.length);
