@@ -14,8 +14,10 @@ KEY_ID = "TRY4567890"
 ISSUER = "57246542-96fe-1a63-e053-0824d011072a"
 BETWEEN = "/between.cer"
 IDS, CERTIFICATES, PROFILES = "/v1/bundleIds", "/v1/certificates", "/v1/profiles"
-NEXT_YEAR = f"{datetime.date.today() + datetime.timedelta(days=365)}T10:00:00.000+00:00"
-YESTERDAY = f"{datetime.date.today() - datetime.timedelta(days=1)}T10:00:00.000+00:00"
+# The days of Apple and of the tool are those of UTC, and it may be tomorrow here already.
+TODAY = datetime.datetime.now(datetime.timezone.utc).date()
+NEXT_YEAR = f"{TODAY + datetime.timedelta(days=365)}T10:00:00.000+00:00"
+YESTERDAY = f"{TODAY - datetime.timedelta(days=1)}T10:00:00.000+00:00"
 # What Apple does with a request instead of answering it: nothing at all, or what it was asked for, without a word about it.
 HANGS_UP, MAKES_IT_AND_HANGS_UP, WAITS = "hangs up", "makes it and hangs up", "waits"
 # The command as it is, but for who answers.
