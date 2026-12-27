@@ -351,7 +351,10 @@ def check(jellyfin):
         expect(f"what {name} was told", [said["Text"] for _, said in app.messages], [OVER])
         expect(f"the last thing that {name} was told", app.messages[0][1] | {"Text": ""}, {"Header": "Everyfin", "Text": "", "TimeoutMs": "10000", "Everyfin": "time"})
     for name in obeying:
-        expect(f"how it ended for {name}", (apps[name].end, apps[name].last < apps[name].orders[0][0] + 2), (None, True))
+        (when, how), order = apps[name].end or (None, None), apps[name].orders[0][0]
+        # One that asks for the next piece in the moment in which it is told is refused that.
+        assert when is None or (how == "refused with 403" and abs(when - order) < 1), f"{name}: {how} {when - order:.2f} seconds after the order"
+        expect(f"whether {name} has stopped", apps[name].last < order + 2, True)
     for name, (how, soonest, latest) in zip(defying, [("cut", 9, 16), ("refused with 403", 0, 12), ("refused with 403", 0, 8)]):
         (when, what), order = apps[name].end, apps[name].orders[0][0]
         assert what.startswith(how) and soonest <= when - order <= latest, f"{name}: {what} {when - order:.1f} seconds after the order"
