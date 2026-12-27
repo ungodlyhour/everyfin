@@ -64,8 +64,9 @@ test('loads what is there, and nothing from anybody else', () => {
 test('has no file that nobody asks for', () => {
   const asked = [...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
-  // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs.
-  assert.deepEqual(files.filter((file) => !needed.has(file) && !file.startsWith('/cast/')), []);
+  // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops.
+  const elsewhere = ['/cast/', '/films/'];
+  assert.deepEqual(files.filter((file) => !needed.has(file) && !elsewhere.some((folder) => file.startsWith(folder))), []);
 });
 
 test('has links that lead somewhere', () => {
@@ -184,4 +185,7 @@ test('comes with headers that let in only our own files, and leave the page for 
   // Its own script stands in it, and would no longer run.
   assert.match(rules['/in'], /! Content-Security-Policy\n/);
   assert.doesNotMatch(rules['/in'], /(default|script|style)-src/);
+
+  // Without a word about media, Chrome plays none of them.
+  assert.match(rules['/films/*'], /! Content-Security-Policy\n.*default-src 'none'; media-src 'self';/);
 });

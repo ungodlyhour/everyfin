@@ -18,6 +18,7 @@ To see them as Cloudflare hands them out, copy `public` and `_headers` into one 
 
 - `img/screens` has pictures of the app itself, signed in to a small server with open films. Its channels, programmes and people are invented. `index.html` says at its end who made what is in them, so another picture may need another line there.
 - `img/rooms` was made in Blender out of plain shapes and calculated surfaces, with nothing from any collection. By night the picture of the app on the screen is the only light in the room, so another picture of the TV or the phone needs a new room too. The files for Blender are not here, because they are of no use without those pictures in full size.
+- `films` has three short films for the reviewers of the shops, linked in the forms and nowhere here: asking for a film, music and a download that go on when the app is left. They play in Chrome. Safari wants pieces of a file, which Cloudflare does not hand out for these.
 - Every picture is there as AVIF, with ten bits so that the dark does not fall into steps, and as WebP for browsers without that.
 - Browsers keep pictures for a week and fonts for a year. So one that changes gets a new name.
 - `icon.svg` comes from `tool/make_icons.py`.

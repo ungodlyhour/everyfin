@@ -15,6 +15,13 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The films that show reviewers of the shops what the app does. A browser plays them in a page of its own making, which has
+# their policy.
+/films/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; media-src 'self'; frame-ancestors 'none'
+  X-Robots-Tag: noindex
+
 # The page for Chromecasts. Google's script and its player come from two folders of Google's, and speak with the device at
 # localhost:8008. A server may be anywhere, so everything else that can be fetched is only data: pictures come that way too.
 # Only the player opens an address by itself, for films and songs that need nothing done to them.
