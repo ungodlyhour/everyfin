@@ -14,11 +14,13 @@ class Wish {
     this.number, {
     this.status = 1,
     this.askerId = 2,
+    String? askerName,
     this.seasons = const [],
     this.is4k = false,
     int? mediaStatus,
     this.serverId,
-  }) : mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
+  }) : askerName = askerName ?? (askerId == 1 ? 'Zed' : 'Ann $askerId'),
+       mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
 
   final int number;
   int status;
@@ -26,6 +28,7 @@ class Wish {
   /// How it stands with the title.
   int mediaStatus;
   final int askerId;
+  final String askerName;
   final List<int> seasons;
   final bool is4k;
 
@@ -57,7 +60,7 @@ class Wish {
     'is4k': is4k,
     'createdAt': '$_askedAt',
     'updatedAt': '$_askedAt',
-    'requestedBy': {'id': askerId, 'displayName': askerId == 1 ? 'Zed' : 'Ann $askerId'},
+    'requestedBy': {'id': askerId, 'displayName': askerName},
     'seasons': [
       for (final season in seasons) {'seasonNumber': season, 'status': status},
     ],

@@ -68,6 +68,13 @@ String formatDate(DateTime date, {DateOrder? order}) => switch (order ?? reading
   _ => t('date_day_first', _partsOf(date)),
 };
 
+/// `22 December`, for a day so near to today that nobody asks which year.
+String formatNearDate(DateTime date) => switch (reading.value.dates) {
+  DateOrder.monthFirst => t('near_month_first', _partsOf(date)),
+  DateOrder.yearFirst => t('near_year_first', _partsOf(date)),
+  _ => t('near_day_first', _partsOf(date)),
+};
+
 /// `Tuesday 22 December`, for a day near today.
 String formatDay(DateTime date) => switch (reading.value.dates) {
   DateOrder.monthFirst => t('day_month_first', _partsOf(date)),

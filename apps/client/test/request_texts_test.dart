@@ -360,11 +360,13 @@ void main() {
   });
 
   for (final (days, text) in [
-    (-2, 'on 20 December 2026'),
+    (-200, 'on 5 June 2026'),
+    (-2, 'on 20 December'),
     (-1, 'yesterday'),
     (0, 'today'),
     (1, 'tomorrow'),
-    (20, 'on 11 January 2027'),
+    (20, 'on 11 January'),
+    (200, 'on 10 July 2027'),
   ]) {
     test('describeWhen says "$text"', () {
       expect(describeWhen(today.add(Duration(days: days)).toUtc(), today: today), text);

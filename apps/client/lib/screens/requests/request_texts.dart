@@ -7,6 +7,9 @@ import '../../i18n.dart';
 
 const _askedFor = {Standing.waiting, Standing.approved, Standing.loading};
 
+/// So much later or earlier the same day and month can only be one, so that the year goes without saying.
+const _nearDays = 150;
+
 /// Of requests that still count.
 const _underWay = {RequestStatus.waiting, RequestStatus.approved, RequestStatus.failed};
 
@@ -234,9 +237,11 @@ String describeWish(TitleRequest request, {required DateTime today}) {
       : t('request_wish_seasons', {...values, 'seasons': describeSeasons(seasons)});
 }
 
-/// Who asked, and when.
-String describeAsker(TitleRequest request, {required DateTime today}) =>
-    t('request_by', {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)});
+/// Who asked, and when. As [isShort] it leaves out what they did, where that stands above it.
+String describeAsker(TitleRequest request, {required DateTime today, bool isShort = false}) => t(
+  isShort ? 'request_by_short' : 'request_by',
+  {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)},
+);
 
 /// How it stands with a request in a list of them, which knows more than a card. [standing] is null as long as nobody
 /// knows.
@@ -254,13 +259,14 @@ String describeRequest(Standing? standing, {Download? download}) => switch (stan
   Standing.free || Standing.blocked || null => '',
 };
 
-/// Such as `today`, `yesterday` or `on 12 December 2026`, within a sentence.
+/// Such as `today`, `yesterday` or `on 12 December`, within a sentence.
 String describeWhen(DateTime day, {required DateTime today}) {
   final local = day.toLocal();
   return switch (daysBetween(today, local)) {
     -1 => t('when_yesterday'),
     0 => t('when_today'),
     1 => t('when_tomorrow'),
+    > -_nearDays && < _nearDays => t('when_on', {'date': formatNearDate(local)}),
     _ => t('when_on', {'date': formatDate(local)}),
   };
 }

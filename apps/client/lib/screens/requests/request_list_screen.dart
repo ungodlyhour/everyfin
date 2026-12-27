@@ -299,7 +299,7 @@ class _RequestLinesState extends State<_RequestLines> {
         download: entry.report.download,
         asker: widget.filter == RequestFilter.own
             ? t('request_own', {'when': describeWhen(askedAt, today: today)})
-            : describeAsker(entry.request, today: today),
+            : describeAsker(entry.request, today: today, isShort: Room.of(context).isNarrow),
       ),
       isFocused: isFocused,
     );
@@ -341,7 +341,12 @@ class _State extends StatelessWidget {
             ),
           ],
         ),
-        Text(asker, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          asker,
+          style: TextStyles.small,
+          maxLines: Room.of(context).isNarrow ? 1 : 2,
+          overflow: TextOverflow.ellipsis,
+        ),
       ],
     );
   }

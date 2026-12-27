@@ -8,6 +8,7 @@ import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -64,20 +65,36 @@ void main() {
     expect((ctx.lines.join(', '), ctx.line), ('Wish 1, Serial 2', 'Wish 1'));
     expect(find.text('Seasons 1–2, 4 · In 4K'), findsOneWidget);
     expect(find.text('Waiting for approval'), findsNWidgets(2));
-    expect(find.text('Requested by Ann 3, on 30 December 2014'), findsOneWidget);
+    expect(find.text('Requested by Ann 3, on 30 December'), findsOneWidget);
     await ctx.shoot('request-list');
 
     await ctx.press([up, right]);
     expect(ctx.lines, ['Wish 1', 'Serial 2', 'Wish 3', 'Wish 4']);
     expect(find.text('Declined'), findsOneWidget);
-    expect(find.text('Requested by Zed, on 30 December 2014'), findsOneWidget);
+    expect(find.text('Requested by Zed, on 30 December'), findsOneWidget);
 
     await ctx.press([right]);
     expect(ctx.lines, ['Wish 4']);
     expect(find.text('Arrived'), findsOneWidget);
-    expect(find.text('Requested on 30 December 2014'), findsOneWidget);
+    expect(find.text('Requested on 30 December'), findsOneWidget);
     await ctx.finish();
   });
+
+  for (final (where, phone, asker) in [
+    ('a phone', const Size(390, 844), 'Ann Christophersen, on 30 December'),
+    ('a tablet', const Size(820, 1180), 'Requested by Ann Christophersen, on 30 December'),
+  ]) {
+    testWidgets('says all of who asked and when on $where', (tester) async {
+      final server = DiscoverServer([Wish(1, askerName: 'Ann Christophersen')]);
+      final ctx = await startWith(tester, server, phone: phone);
+      openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.waiting);
+      await ctx.settle();
+
+      expect(tester.renderObject<RenderParagraph>(find.text(asker)).didExceedMaxLines, isFalse);
+      await ctx.shoot('request-list ${phone.width.round()}');
+      await ctx.finish();
+    });
+  }
 
   testWidgets('starts with everything they asked for when it is opened from there', (tester) async {
     final ctx = await _openList(
@@ -88,11 +105,11 @@ void main() {
 
     expect(ctx.tabs, ['All', 'Yours']);
     expect(ctx.line, 'Wish 1');
-    expect(find.text('Requested on 30 December 2014'), findsOneWidget);
+    expect(find.text('Requested on 30 December'), findsOneWidget);
 
     await ctx.press([up, left]);
     expect(ctx.lines, ['Wish 1', 'Wish 2']);
-    expect(find.text('Requested by Ann 2, on 30 December 2014'), findsOneWidget);
+    expect(find.text('Requested by Ann 2, on 30 December'), findsOneWidget);
     await ctx.finish();
   });
 
@@ -269,7 +286,7 @@ void main() {
       final ctx = await _openList(tester, DiscoverServer([Wish(1), Wish(2), Wish(3)]), cards: 3);
 
       await ctx.press([down, select]);
-      expect(find.text('Ann 2 would like this. Requested on 30 December 2014.'), findsOneWidget);
+      expect(find.text('Ann 2 would like this. Requested on 30 December.'), findsOneWidget);
       await ctx.press([select]);
       expect(ctx.askedSeerr, contains('POST /request/98/approve'));
       expect((ctx.tabs.first, ctx.lines.join(', '), ctx.line), ('Waiting 2', 'Wish 1, Wish 3', 'Wish 3'));
@@ -316,7 +333,7 @@ void main() {
 
       await ctx.press([select]);
 
-      expect(find.text('Ann 2 would like Season 5. Requested on 30 December 2014.'), findsOneWidget);
+      expect(find.text('Ann 2 would like Season 5. Requested on 30 December.'), findsOneWidget);
       await ctx.finish();
     });
 

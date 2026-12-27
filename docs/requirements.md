@@ -1018,7 +1018,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time, from the highlight outwards. Someone who goes far does not wait for the names of the lines in between, and a slow one holds up no other. A bar holds the place of each, and one that could not be had is asked for again when someone gets there. Once the list is closed, nothing more is asked for it.
 - For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
 - What was taken back leaves every list. The highlight stays on its request when others come or go around it.
-- On a narrow page, how it stands is below the name.
+- On a narrow page, how it stands is below the name, with who asked and since when below that. A date says its year only where someone could mistake it.
 
 **Check:** with nothing that waits and nothing requested lately, open it from the end of Discover and from the settings. Open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
 
