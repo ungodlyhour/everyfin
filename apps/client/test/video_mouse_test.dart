@@ -1,5 +1,6 @@
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/volume.dart';
+import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/player/subtitle_timing.dart';
@@ -25,6 +26,8 @@ void main() {
   PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
 
   bool hasControls() => find.byType(PlayerControls).evaluate().isNotEmpty;
+
+  bool hasArrow() => find.byType(BackArrow).evaluate().isNotEmpty;
 
   int levelOf(TestContext ctx) => ctx.session.player.playback.volume.value.level;
 
@@ -152,9 +155,11 @@ void main() {
       expect(find.text('2×'), findsOneWidget);
       await hand.moveTo(_picture + const Offset(100, 50));
       expect(speedOf(ctx), 2);
+      expect((hasControls(), hasArrow()), (false, false));
       await hand.release();
 
       expect((speedOf(ctx), phaseOf(ctx)), (1, PlaybackPhase.playing));
+      expect((hasControls(), hasArrow()), (true, true));
       expect(find.text('2×'), findsNothing);
       await ctx.finish();
     });

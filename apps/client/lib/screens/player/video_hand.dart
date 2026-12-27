@@ -34,6 +34,7 @@ class VideoHand extends StatefulWidget {
     required this.isReady,
     required this.hasControls,
     required this.onTap,
+    required this.onHeldFast,
     this.brightness,
     this.loudness,
     this.edges = EdgeInsets.zero,
@@ -50,6 +51,9 @@ class VideoHand extends StatefulWidget {
 
   /// Shows the controls, or hides them.
   final VoidCallback onTap;
+
+  /// Says when holding begins to play at double speed, and when that ends.
+  final ValueChanged<bool> onHeldFast;
 
   /// What a pull up or down is for at the left and at the right. Null where it does nothing.
   final HandLevel? brightness;
@@ -158,6 +162,7 @@ class _VideoHandState extends State<VideoHand> {
   void _letGo() {
     if (_usualSpeed case final double speed) {
       unawaited(widget.player.setSpeed(speed));
+      widget.onHeldFast(false);
     }
     if (_pull == _Pull.place) {
       widget.scrubber.cancel();
@@ -271,7 +276,8 @@ class _VideoHandState extends State<VideoHand> {
     unawaited(Feedback.forLongPress(context));
     _usualSpeed = _playback.state.value.speed;
     unawaited(widget.player.setSpeed(_fast));
-    _show(const _SpeedSign(speed: _fast), at: const Alignment(0, -_aside), isLasting: true);
+    widget.onHeldFast(true);
+    _show(const _SpeedSign(speed: _fast), at: Alignment.topCenter, isLasting: true);
   }
 
   /// Returns whether it was faster.
@@ -283,6 +289,7 @@ class _VideoHandState extends State<VideoHand> {
 
     _usualSpeed = null;
     unawaited(widget.player.setSpeed(speed));
+    widget.onHeldFast(false);
     _signEnd?.cancel();
     _signEnd = Timer(Duration.zero, _clearSign);
     return true;
@@ -478,29 +485,40 @@ class HandSign extends StatelessWidget {
   );
 }
 
-/// Smaller than a [HandSign], because it stays for as long as a finger does.
+/// Smaller than a [HandSign] and with more of the picture behind it, because it stays for as long as a finger does.
 class _SpeedSign extends StatelessWidget {
   const _SpeedSign({required this.speed});
+
+  static const _ground = Color(0x80000000 | Palette.ground);
 
   final double speed;
 
   @override
-  Widget build(BuildContext context) => _Ground(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        const Icon(AppIcons.forward, size: 16, color: Palette.text),
-        Text(describeSpeed(speed), style: TextStyles.small.copyWith(color: Palette.text)),
-      ],
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
+    child: _Ground(
+      color: _ground,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          const Icon(AppIcons.forward, size: 16, color: Palette.text),
+          Text(describeSpeed(speed), style: TextStyles.small.copyWith(color: Palette.text)),
+        ],
+      ),
     ),
   );
 }
 
 class _Ground extends StatelessWidget {
-  const _Ground({this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12), required this.child});
+  const _Ground({
+    this.color = Palette.scrim,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    required this.child,
+  });
 
+  final Color color;
   final EdgeInsets padding;
   final Widget child;
 
@@ -508,7 +526,7 @@ class _Ground extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.all(8),
     padding: padding,
-    decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Sizes.radius)),
     child: child,
   );
 }

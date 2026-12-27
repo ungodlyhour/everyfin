@@ -170,7 +170,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Someone chose subtitles, and the controls are to stay until it was to be seen that something happens.
   bool _isChoiceNew = false;
-  bool _hasControls = true;
+  bool _areControlsWanted = true;
+
+  /// The video plays at double speed for as long as someone holds the picture.
+  bool _isHeldFast = false;
   bool _isDim = false;
   bool _hasPanel = false;
 
@@ -221,6 +224,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Whoever is behind a broadcast gets the way back to it where it has no place beside the line.
   bool get _isLiveOffered => !_stage.isBar && _playback.isBehind;
+
+  /// Holding the picture is for seeing it. Whatever controls there were come back after that.
+  bool get _hasControls => _areControlsWanted && !_isHeldFast;
 
   /// Whether there are controls to go to. Below the picture they stay.
   bool get _areControlsOut => _hasControls || _stage.isBelow;
@@ -419,7 +425,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onPlayback(PlaybackState state) {
     // Paused from elsewhere, or by leaving the app, which takes the picture away as well.
-    _hasControls = _hasControls || state.phase == PlaybackPhase.paused;
+    _areControlsWanted = _areControlsWanted || state.phase == PlaybackPhase.paused;
     _isDim = _isDim && state.phase == PlaybackPhase.playing;
     _refresh();
     if (state.phase == PlaybackPhase.playing) {
@@ -431,7 +437,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onQueue(QueuePlayerState state) {
-    _hasControls = _hasControls || state.phase == QueuePhase.loading;
+    _areControlsWanted = _areControlsWanted || state.phase == QueuePhase.loading;
     _followWatched();
   }
 
@@ -509,10 +515,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _followSurface();
     final isScrubbing = target != null;
     // The line shows where a pull on the picture leads. Taps have a sign for that.
-    final hasControls = _hasControls || _scrubber.isHeld && _stage.form == ControlsForm.over;
-    if (isScrubbing != _isScrubbing || hasControls != _hasControls) {
+    final areWanted = _areControlsWanted || _scrubber.isHeld && _stage.form == ControlsForm.over;
+    if (isScrubbing != _isScrubbing || areWanted != _areControlsWanted) {
       _isScrubbing = isScrubbing;
-      _hasControls = hasControls;
+      _areControlsWanted = areWanted;
       _refresh();
       _hideSoon();
     }
@@ -568,8 +574,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// finger asks for that on the picture, see [_onClick].
   void _onHand() {
     _player.noteActivity();
-    if (!_hasControls && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
-      _hasControls = true;
+    if (!_areControlsWanted && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      _areControlsWanted = true;
       _refresh();
     }
     _hideSoon();
@@ -606,7 +612,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _showControls(FocusNode focus) {
-    _hasControls = true;
+    _areControlsWanted = true;
     setState(() {});
     focus.requestFocus();
     _hideSoon();
@@ -631,7 +637,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _hideControls() {
-    _hasControls = false;
+    _areControlsWanted = false;
     _isChoiceNew = false;
     _isOfferChosen = false;
     _hands?.hideMouse();
@@ -791,6 +797,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _arrival?.cancel();
     _arrival = Timer(kDoubleTapTimeout, _refresh);
     _showControls(_besideControls);
+  }
+
+  void _onHeldFast(bool isHeldFast) {
+    if (mounted) {
+      _isHeldFast = isHeldFast;
+      _refresh();
+      _hideSoon();
+    }
   }
 
   void _scrub(int direction, RemotePress press) {
@@ -1163,6 +1177,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       isReady: _isReady && !_isCovered,
       hasControls: _hasControls,
       onTap: _onTap,
+      onHeldFast: _onHeldFast,
       brightness: hasLevels ? _hold.brightness : null,
       loudness: hasLevels && volume != null ? (get: volume.get, set: (level) => unawaited(volume.set(level))) : null,
       edges: EdgeInsets.fromLTRB(
@@ -1226,7 +1241,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Widget within(Widget child) => Observe(
       hands.inUse,
       builder: (context, hand) =>
-          hand == Hand.mouse || hand == Hand.finger && (_hasControls || _isCovered) ? child : const SizedBox.shrink(),
+          hand == Hand.mouse && !_isHeldFast || hand == Hand.finger && (_hasControls || _isCovered)
+          ? child
+          : const SizedBox.shrink(),
     );
     return [
       Positioned(top: top + edges.top, left: start + edges.start, child: within(const BackArrow())),

@@ -1871,7 +1871,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - Moving the mouse brings the controls, and they go together with the pointer once it rests. While the video is paused, or a menu is open, both stay.
 - A click on the picture pauses or goes on, but not the click that brings the window to the front. A double click is full screen (DSK-7), and pauses nothing.
-- Holding the button on the picture plays at double speed until it is let go, as a finger does (PHN-19). Where that is not possible, such as on a channel or while the video is paused, it is a slow click.
+- Holding the button on the picture plays at double speed until it is let go, and takes the controls away meanwhile, as a finger does (PHN-19). Where that is not possible, such as on a channel or while the video is paused, it is a slow click.
 - At a desk the sign before the timeline is a button, which shows what it does: pause while it plays. On a TV it shows what the video is doing.
 - The wheel makes it louder and quieter, and a sign says for a moment how loud it is. At a desk there are also a button and a line for that among the controls, and with the music that plays. How loud it is stays for the next time, on this computer.
 - Pointing at the timeline says what is there: the time, the name of the chapter or the part, and the picture that the TV shows while jumping. Nothing else happens. A click goes there. Dragging shows the way, and the video jumps once, when the mouse lets go. Escape in between leaves everything as it was.
@@ -2200,7 +2200,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Two taps on the left or the right third go back or on by as much as is set for it. Every further tap adds to that, and a sign says how much it is. Two taps in the middle pause. The controls stay as they were before.
 - Pulling the line takes everything away but the picture of the place and its time. The farther the finger is from the line, the finer it gets, as with a mouse and with the same signs (DSK-10). Pulling sideways on the picture does the same, only finer: all across it is 90 seconds. Back to where it began, nothing happens, and it can be felt. A pull right after some taps goes on from where they lead. One that is still held when the next video begins is over.
 - While the picture fills the screen, a pull up or down makes it brighter on the left and the sound louder on the right. "Playback" in the settings switches that off. Where only the keys may change how loud it is, as on an iPhone, there is just the left one.
-- Holding a finger on the picture plays at double speed until it is lifted.
+- Holding a finger on the picture plays at double speed until it is lifted. Meanwhile the controls on the picture are away, and a small sign at its top says how fast it is, clear of a notch. After that the controls are as they were before.
 - Pulling two fingers apart fills the screen, and pushing them together shows all of the picture again.
 - The lock takes all of this away, for a phone in small hands. Any touch then says how it ends: "Hold to unlock". Going back says so as well, and so does any key but those for the volume. What needs an answer, such as a video that fails, unlocks it.
 - What begins at the edge of the screen is for the system: going back, going home, the notices. One finger does one thing, and a second one ends it without a jump.

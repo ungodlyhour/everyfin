@@ -1,5 +1,6 @@
 import 'package:client/components/load_view.dart';
 import 'package:client/components/way_back.dart';
+import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/seek_bubble.dart';
@@ -22,9 +23,14 @@ const _lying = Size(844, 390);
 const _start = Duration(minutes: 5);
 
 void main() {
-  Future<TestContext> watch(WidgetTester tester, {Size phone = _lying, bool hasLevelPulls = true}) async {
+  Future<TestContext> watch(
+    WidgetTester tester, {
+    Size phone = _lying,
+    EdgeInsets edges = EdgeInsets.zero,
+    bool hasLevelPulls = true,
+  }) async {
     final ctx = TestContext(tester, newSeriesAnswers());
-    await ctx.start(phone: phone);
+    await ctx.start(phone: phone, edges: edges);
     ctx.services.preferences.hasLevelPulls.value = hasLevelPulls;
     await ctx.play(newEpisode(1));
     ctx.platform.player.sessions.last.position = _start;
@@ -444,6 +450,29 @@ void main() {
 
       expect(ctx.session.player.playback.state.value.speed, 1);
       expect(find.text('2×'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves nothing but a sign at the top, and then the controls as they were', (tester) async {
+      const notch = 40.0;
+      final ctx = await watch(tester, edges: const EdgeInsets.only(top: notch));
+      Future<void> hold({required Duration time}) async {
+        final finger = await tester.startGesture(at(ctx, 0.3));
+        await ctx.settle(kLongPressTimeout + kPressTimeout + time);
+        expect(hasControls(ctx), isFalse);
+        expect(tester.getRect(find.text('2×')).top, inInclusiveRange(notch, notch + 20));
+        await finger.up();
+        await ctx.settle();
+      }
+
+      expect(hasControls(ctx), isTrue);
+      await hold(time: controlsTimeout);
+      expect(hasControls(ctx), isTrue);
+      await ctx.settle(controlsTimeout);
+      expect(hasControls(ctx), isFalse);
+
+      await hold(time: Duration.zero);
+      expect(hasControls(ctx), isFalse);
       await ctx.finish();
     });
 
