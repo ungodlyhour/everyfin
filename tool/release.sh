@@ -2,15 +2,16 @@
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
 # The version is the one in the manifest. They land in .toolchain/release: everyfin-<version>.tpk for Samsung TVs,
 # everyfin-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
-# everyfin-<version>.apk for Android TV. newest.json beside them is what the app reads to find out about a new version, see
-# tool/describe_release.py. Publishing is a step of its own: .github/workflows/release.yml.
+# everyfin-<version>.apk for Android and everyfin-<version>-car.apk for the screen of a car, see docs/car.md. newest.json beside
+# them is what the app reads to find out about a new version, see tool/describe_release.py. Publishing is a step of its own:
+# .github/workflows/release.yml.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
 folder=$root/.toolchain/release
 export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
 export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image DOLBY_VISION_IMAGE=$dolby_vision_image
-unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST
+unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST CAR_SCREEN
 
 rm -rf "$folder"
 git clone --quiet --shared --no-checkout "$root" "$folder/code"
@@ -63,17 +64,44 @@ check_content package_linux.txt "$content"
 sha256sum "$package"
 
 if [ -z "${ANDROID_KEYS:-}" ]; then
-  echo "Nothing for Android TV, because ANDROID_KEYS is not set"
+  echo "Nothing for Android, because ANDROID_KEYS is not set"
   "$folder/code/tool/describe_release.py" "$folder" "$version"
   exit
 fi
+# Puts the file $1 into the release as $2.
+take_android() {
+  local package=$folder/$2 content permissions
+  cp "$folder/code/apps/client/build/android/$1" "$package"
+  # Android's tools choose the names in these two folders. Libraries bring permissions along, so those count as well.
+  content=$(open_package "$package" | grep -vE '^(META-INF|res)/')
+  permissions=$(ask_android "$2" aapt2 dump permissions | sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
+  check_content package_android.txt "$content"$'\n'"$permissions"
+  sha256sum "$package"
+}
+
+# What a program of Android's says about the file $1.
+ask_android() {
+  local file=$1; shift
+  docker run --rm -v "$folder/$file:/app.apk:ro" "$android_image" bash -c '"$ANDROID_HOME"/build-tools/*/"$@" /app.apk' ask "$@"
+}
+
+# Everything that makes the file $1 what it is, in lines: who signed it, all of its manifest, and the checksum of every other
+# file. Numbers of pictures and lines are left out, because they change with every picture and line that is added.
+describe_android() {
+  ask_android "$1" apksigner verify --print-certs
+  ask_android "$1" aapt2 dump xmltree --file AndroidManifest.xml |
+    sed -E 's/^ +//; s/ \((line=[0-9]+|Raw: ".*")\)$//; s#http://schemas.android.com/apk/res/android:##; s/\(0x[0-9a-f]+\)//; s/=@0x[0-9a-f]+$/=@/'
+  unzip -v "$folder/$1" | awk '$8 && $8 != "AndroidManifest.xml" { print $7, $8 }'
+}
+
 "$folder/code/tool/build_android.sh"
-package=$folder/everyfin-$version.apk
-cp "$folder/code/apps/client/build/android/everyfin.apk" "$package"
-# Android's tools choose the names in these two folders. Libraries bring permissions along, so those count as well.
-content=$(open_package "$package" | grep -vE '^(META-INF|res)/')
-permissions=$(docker run --rm -v "$package:/app.apk:ro" "$android_image" bash -c '"$ANDROID_HOME"/build-tools/*/aapt2 dump permissions /app.apk' |
-  sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
-check_content package_android.txt "$content"$'\n'"$permissions"
-sha256sum "$package"
+take_android everyfin.apk "everyfin-$version.apk"
+# Everything is there from the build before, apart from the manifest.
+CAR_SCREEN=yes "$folder/code/tool/build_android.sh"
+take_android everyfin-car.apk "everyfin-$version-car.apk"
+# So that is all that they may differ in, and only by what a car wants. Whatever holds for one holds for the other then.
+describe_android "everyfin-$version.apk" >"$folder/usual.txt"
+describe_android "everyfin-$version-car.apk" >"$folder/car.txt"
+difference=$(diff --old-line-format='-%L' --new-line-format='+%L' --unchanged-line-format= "$folder"/{usual,car}.txt || [[ $? == 1 ]])
+check_content car_screen.txt "$difference"
 "$folder/code/tool/describe_release.py" "$folder" "$version"

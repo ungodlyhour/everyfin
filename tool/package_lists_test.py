@@ -21,6 +21,14 @@ class PackageLists(unittest.TestCase):
             with self.subTest(package.name):
                 self.assertEqual(missing, [])
 
+    def test_know_what_the_file_for_the_screen_of_a_car_has_more(self):
+        parts = re.compile(r'\b(?:android:)?(name|targetActivity)="([^"]+)"')
+        manifest = (CLIENT / "android/app/src/carScreen/AndroidManifest.xml").read_text()
+        wanted = [(part, re.sub(r"^\.", "org.everyfin.", value)) for part, value in parts.findall(manifest)]
+        self.assertTrue(wanted)
+
+        self.assertCountEqual(parts.findall((ROOT / "tool/toolchain/car_screen.txt").read_text()), wanted)
+
     def test_name_no_address_in_a_network_at_home(self):
         self.assertIn(HOME, (ROOT / "tool/release.sh").read_text())
         parts = [CLIENT / "assets", CLIENT / "lib", *(ROOT / "packages").glob("*/lib")]
