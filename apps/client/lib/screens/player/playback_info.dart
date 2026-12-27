@@ -238,6 +238,11 @@ List<(String label, String value)> describePlayback(
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
   final quality = isFromHere ? state.copy?.quality : state.quality;
   final copied = state.copy?.made ?? state.copy?.promised;
+  final isDecoderKnown = work?.decoder != null || work?.name != null;
+  final dropped = switch (work?.dropped) {
+    null => null,
+    final count => t('info_dropped', {'count': count}),
+  };
   final rows = [
     (t('info_delivery'), [_describeDelivery(state, conversion)]),
     // The other ones say it all by what comes.
@@ -275,6 +280,7 @@ List<(String label, String value)> describePlayback(
         formatRange(shown?.range),
         if (shown?.isConverted ?? false) t('no_hdr'),
         if (work?.screenRate case final double rate) '${formatShort(rate, decimals: 3)} Hz',
+        if (!isDecoderKnown) dropped,
       ],
     ),
     (
@@ -285,7 +291,7 @@ List<(String label, String value)> describePlayback(
           PictureDecoder.processor => t('info_processor'),
           null => null,
         },
-        if (work?.dropped case final int count) t('info_dropped', {'count': count}),
+        if (isDecoderKnown) dropped,
         work?.name,
         if (work?.tries case final int count when count > 1) t('info_tries', {'count': count}),
       ],

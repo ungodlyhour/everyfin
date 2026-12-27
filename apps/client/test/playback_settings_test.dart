@@ -211,6 +211,16 @@ void main() {
         final work = (decoder: decoder, name: null, dropped: null, screenRate: null, tries: 1);
         expect(describePlayback(const PlaybackState(), null, null, work: work), [('Decoded by', words)]);
       }
+      expect(
+        describePlayback(
+          const PlaybackState(),
+          null,
+          (range: VideoRangeType.sdr, isConverted: false),
+          work: (decoder: null, name: null, dropped: 2, screenRate: null, tries: null),
+        ),
+        [('On screen', 'SDR  ·  2\u00a0dropped')],
+        reason: 'a browser does not say what decodes',
+      );
       const work = (
         decoder: PictureDecoder.graphicsChip,
         name: 'c2.maker.hevc.decoder',
