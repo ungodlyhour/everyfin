@@ -6,6 +6,9 @@ import 'cast_carrier.dart';
 ///
 /// Whatever fails here fails as [CastFailureKind.refused], because another way may still lead there.
 abstract interface class GoogleCast {
+  /// Our own page as Google calls it.
+  String get page;
+
   /// All devices on which Google has found our page to be known, once more with each change, for as long as somebody
   /// listens.
   Stream<List<CastNeighbour>> search();

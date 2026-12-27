@@ -12,6 +12,7 @@ cd "$copy/apps/client"
 "$flutter" pub get --enforce-lockfile
 # As WebAssembly, and as JavaScript for browsers without it. Flutter's own server hands out nothing.
 "$flutter" build web --no-pub --release --wasm --no-web-resources-cdn --target lib/main_web.dart "$@"
+check_without_google build/web
 folder=$root/apps/client/build/web
 mkdir -p "$(dirname "$folder")"
 "$root/tool/pack_web.py" build/web "$web_letters" "$hls" "$folder"

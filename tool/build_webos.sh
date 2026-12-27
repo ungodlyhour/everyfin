@@ -78,5 +78,6 @@ if [[ -z $suffix${WITH_FILES:-} ]] && ! diff "$list" <(cd "$app" && find . -type
   exit 1
 fi
 check_for_shops "$app"
+check_without_google "$app"
 cp "$copy"/package/*.ipk "$folder/"
 ls -l "$folder"

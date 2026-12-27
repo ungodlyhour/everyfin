@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cast/cast.dart';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -13,33 +12,12 @@ import 'cast_context.dart';
 final _words = jsonDecode(readFile('../../tool/cast_page_words.json')) as Json;
 final _appWords = _words['app']! as Json;
 
-/// A test on a device that knows our own page, by an app that does. It is about our own line as well.
-void checkOurs(String description, Future<void> Function(CastContext ctx) body) =>
-    check(description, body, ownPage: 'ours');
-
-/// The same about nothing but our page, so it has to come out the same without any line, and with Google.
-void checkPage(String description, Future<void> Function(CastContext ctx) body) {
-  checkOurs(description, body);
-  check(
-    '$description, without any line',
-    (ctx) async {
-      await body(ctx);
-      expect(ctx.lines, 0);
-    },
-    ownPage: 'ours',
-    path: CastPath.other,
-  );
-  check(
-    '$description, with Google',
-    (ctx) async {
-      await body(ctx);
-      final words = [for (final device in ctx.devices.values) ...device.asked.map((message) => message.words)];
-      expect(words.where((words) => words?['type'] == 'LAUNCH' && words?['appId'] == 'ours'), isEmpty);
-    },
-    ownPage: 'ours',
-    path: CastPath.google,
-  );
-}
+/// A test on a device that knows our own page, by an app with Google's code. Our own line brings our page nowhere.
+void checkPage(String description, Future<void> Function(CastContext ctx) body) => check(description, (ctx) async {
+  await body(ctx);
+  final words = [for (final device in ctx.devices.values) ...device.asked.map((message) => message.words)];
+  expect(words.where((words) => words?['type'] == 'LAUNCH' && words?['appId'] == 'ours'), isEmpty);
+}, hasGoogle: true);
 
 const _hub = (
   id: 'den',
@@ -112,12 +90,12 @@ void main() {
     expect(read(version: 3), isNull);
   });
 
-  group('without a page of ours', () {
-    test('the app names one as Google does', () {
-      expect(everyfinCastPage, matches(RegExp(r'^[0-9A-F]{8}$')));
-    });
+  test('our page is named as Google does', () {
+    expect(everyfinCastPage, matches(RegExp(r'^[0-9A-F]{8}$')));
+  });
 
-    check('everything is as it was, also on a device that would know one', (ctx) async {
+  group('without the code of Google', () {
+    check('there is nothing but the page of Jellyfin, also on a device that knows ours', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -128,7 +106,28 @@ void main() {
       expect(ctx.told, ['PlayNow']);
       final kept = ctx.store.values.entries.singleWhere((entry) => entry.key.endsWith('/castDevice')).value;
       expect(jsonDecode(kept), isNot(contains('run')));
-    }, ownPage: '');
+    });
+
+    check('that also goes for a server that names our page', (ctx) async {
+      ctx
+        ..wantedPage = everyfinCastPage
+        ..device.pages[everyfinCastPage] = ctx.makeOwnPage;
+
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      expect((ctx.device.pageId, ctx.page.itemId), (jellyfinCastPage, 'a'));
+    });
+
+    check('what somebody else has on our page is left alone, and has no remote', (ctx) async {
+      await ctx.playElsewhere(['b']);
+
+      expect(await ctx.cast(), isTrue);
+
+      expect((ctx.device.page, ctx.ours.phase), (ctx.ours, 'playing'));
+      expect((ctx.remote.item, ctx.remote.isTheirs), (null, false));
+      expect(ctx.pages, isEmpty);
+    });
   });
 
   group('what somebody else has cast', () {
@@ -394,7 +393,7 @@ void main() {
   });
 
   group('choosing a device', () {
-    checkOurs('that knows our page has it there, and says the same steps', (ctx) async {
+    checkPage('that knows our page has it there, and says the same steps', (ctx) async {
       expect(await ctx.cast(), isTrue);
 
       expect(ctx.news, ['connecting', 'ready']);
@@ -406,13 +405,13 @@ void main() {
       expect(ctx.remote.item, isNull);
     });
 
-    checkOurs('that does not know it has the one of Jellyfin, without a word, and is not asked again', (ctx) async {
+    checkPage('that does not know it has the one of Jellyfin, without a word, and is not asked again', (ctx) async {
       ctx.device.pages.remove('ours');
 
       expect(await ctx.cast(), isTrue);
 
       expect(ctx.news, ['connecting', 'ready']);
-      expect(ctx.lines, 1);
+      expect(ctx.lines, 2);
       expect(ctx.deviceWords().where((word) => word == 'GET_APP_AVAILABILITY'), hasLength(1));
       expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
       expect(ctx.device.page, ctx.page);
@@ -424,7 +423,7 @@ void main() {
       expect(ctx.deviceWords(), isNot(contains('GET_APP_AVAILABILITY')));
     });
 
-    checkOurs('that says nothing to the question has the one of Jellyfin after two seconds, once', (ctx) async {
+    checkPage('that says nothing to the question has the one of Jellyfin after two seconds, once', (ctx) async {
       ctx.device.ignores = (words) => words['type'] == 'GET_APP_AVAILABILITY';
 
       final done = ctx.choose();
@@ -435,27 +434,6 @@ void main() {
       expect(await done, isTrue);
       expect(ctx.device.page, ctx.page);
 
-      ctx.sut.release();
-      await ctx.time.pass(second * 5);
-      ctx.device.asked.clear();
-      expect(await ctx.cast(), isTrue);
-      expect(ctx.deviceWords(), isNot(contains('GET_APP_AVAILABILITY')));
-    });
-
-    checkOurs('that refuses it has the one of Jellyfin, and is not asked again', (ctx) async {
-      ctx.device.refuses = (words) => words['type'] == 'LAUNCH' && words['appId'] == 'ours';
-
-      final done = ctx.choose();
-      await ctx.time.pass(second * 8);
-
-      expect(await done, isTrue);
-      expect(ctx.news, ['connecting', 'ready']);
-      expect(ctx.device.page, ctx.page);
-
-      await ctx.play(['a']);
-      expect(ctx.remote.item!.id, 'a');
-      await ctx.remote.stop();
-      await ctx.time.pass(second);
       ctx.sut.release();
       await ctx.time.pass(second * 5);
       ctx.device.asked.clear();
@@ -529,32 +507,7 @@ void main() {
       expect(ctx.device.page, ctx.ours);
     });
 
-    checkOurs('says what is wrong with the device, and not twice', (ctx) async {
-      ctx.device.isAway = true;
-
-      expect(await ctx.cast(), isFalse);
-
-      expect(ctx.news, ['connecting', 'unanswered!']);
-      expect(ctx.lines, 1);
-    });
-
-    checkOurs('puts nothing there when the person says no', (ctx) async {
-      ctx
-        ..finding = ProofFinding.values.firstWhere(
-          (finding) => finding != ProofFinding.genuine && finding != ProofFinding.outdated,
-        )
-        ..answer = false;
-
-      expect(await ctx.cast(), isFalse);
-
-      expect(ctx.questions, hasLength(1));
-      expect(ctx.pages, isEmpty);
-      expect(ctx.device.page, isNull);
-      expect(ctx.ourPages.expand((page) => page.asked), isEmpty);
-      expect(ctx.deviceWords(), isNot(contains('LAUNCH')));
-    });
-
-    checkOurs('gives way to another one that is chosen meanwhile', (ctx) async {
+    checkPage('gives way to another one that is chosen meanwhile', (ctx) async {
       ctx.device.ignores = (words) => words['type'] == 'GET_APP_AVAILABILITY';
       final first = ctx.choose();
       await ctx.time.pass(second);
@@ -577,7 +530,7 @@ void main() {
       expect(ctx.ourPages, isEmpty);
     });
 
-    checkOurs('reaches nothing while Chromecasts are switched off', (ctx) async {
+    checkPage('reaches nothing while Chromecasts are switched off', (ctx) async {
       ctx.isOn.value = false;
 
       expect(await ctx.cast(), isFalse);
@@ -891,7 +844,7 @@ void main() {
       expect((ctx.ours.index, ctx.remote.item!.id), (2, 'c'));
     });
 
-    checkOurs('hears nothing that was asked for the one before it', (ctx) async {
+    checkPage('hears nothing that was asked for the one before it', (ctx) async {
       await ctx.cast();
       ctx.device.leavePage();
       await ctx.time.pass(second);
@@ -1234,7 +1187,7 @@ void main() {
       await ctx.play(['a']);
       await ctx.sut.rest();
       await ctx.time.pass(second);
-      expect(ctx.device.lines, ctx.linesAtRest);
+      expect(ctx.device.lines, 1);
 
       ctx.ours.endTitle();
       await ctx.time.pass(minute);
@@ -1258,7 +1211,7 @@ void main() {
       await ctx.time.pass(second * 3);
 
       expect(ctx.stops, ['a']);
-      expect((ctx.ours.phase, ctx.device.lines), ('ready', ctx.linesAtRest));
+      expect((ctx.ours.phase, ctx.device.lines), ('ready', 1));
     });
   });
 
@@ -1309,26 +1262,43 @@ void main() {
       expect(ctx.ourPages, isEmpty);
     });
 
-    checkPage('is possible for a copy for shops, which takes the one of Jellyfin after that', (ctx) async {
+    checkPage('is over once the code of Google is gone from here, and the page of Jellyfin comes then', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx
         ..sut.stop()
-        ..ownPage = ''
+        ..hasGoogle = false
         ..restart();
+      final google = ctx.google.calls;
+      final lines = ctx.lines;
       unawaited(ctx.sut.rejoinCast());
       await ctx.time.pass(second * 3);
 
-      expect((ctx.remote.item!.id, ctx.device.page), ('a', ctx.ours));
+      expect((ctx.sut.current.value, ctx.lines), (null, lines));
+      expect(ctx.ours.phase, 'playing');
 
-      unawaited(ctx.remote.stop());
-      await ctx.time.pass(second);
-      expect(ctx.ours.phase, 'ready');
-      ctx.sut.release();
-      await ctx.time.pass(second * 5);
       expect(await ctx.cast(), isTrue);
+      expect(ctx.device.page, ctx.ours);
+      await ctx.play(['b']);
 
-      expect((ctx.device.page, ctx.ourPages.length), (ctx.page, 1));
+      expect(ctx.questions, hasLength(1));
+      expect((ctx.device.page, ctx.ourPages.length, ctx.google.calls), (ctx.page, 1, google));
+    });
+
+    checkPage('is over then, and choosing another device leaves the film its sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx
+        ..sut.stop()
+        ..hasGoogle = false
+        ..restart();
+
+      expect(await ctx.cast(kitchen), isTrue);
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.devices['kitchen']!.page, isNull);
+      expect(ctx.tokens, contains('cast-token-1'));
+      expect((ctx.ended.length, ctx.ours.phase), (0, 'playing'));
     });
 
     checkPage('is possible after the device was let go of, and signs out with everything', (ctx) async {

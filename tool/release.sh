@@ -53,6 +53,7 @@ check_content() {
 }
 
 content=$(open_package "$package")
+check_without_google "$folder/opened"
 check_content package.txt "$content"
 sha256sum "$package"
 

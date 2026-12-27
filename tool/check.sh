@@ -102,6 +102,9 @@ done
 # Flutter names its cache of compiled tests by the defines. Runs side by side need one each: a compiler that begins with
 # a cache half written by another can take all memory.
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller --dart-define=TEST_CACHE=impeller test/styled_view_test.dart"
+# The app for Android with Google's code for casting, whatever env.sh says of it.
+run test-with-google bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --dart-define=GOOGLE_CAST=yes \
+  test/android_hand_test.dart test/host_google_cast_test.dart"
 run test-players "$root/tool/test_players.sh"
 run test-web-player "$root/tool/test_web_player.sh"
 run test-swift "$root/tool/test_swift.sh"
@@ -109,11 +112,13 @@ run test-webos-program "$root/tool/test_webos_program.sh"
 run test-webos "$root/tool/test_webos.sh"
 # Nothing else says when the code has moved on, as nobody builds this way by default.
 run webos-lg-kit patch -d "$root" -p1 --dry-run --force --input="$root/tool/toolchain/webos_lg_kit.patch"
-# Nobody's phone tells Google anything through us, and the switch for Chromecasts promises it. Android builds with nothing
-# that is not in that list. What Google has for casting there is in a module of its own, which only the switch in env.sh takes in.
+# Google's code for casting is in a module of its own, which only the app for Android takes in. The rest of that app, which goes on
+# without it where Google Play services are missing, and every other system have none of it, and no other build can ask for it.
 run without-google bash -c "! grep -rnE 'com\.google\.(android\.(gms|datatransport)|firebase)|GoogleCast' \
-  '$root/apps/client/android/gradle/verification-metadata.xml' '$root'/apps/client/{ios,macos,apple,linux,windows} '$root/packages/cast/lib' &&
-  ! grep -rnE 'com\.google\.android\.(gms\.(cast|common)|datatransport)|play-services|androidx\.mediarouter' '$root'/apps/client/android/{app,*.kts}"
+  '$root/apps/client/android/gradle/verification-metadata.xml' '$root'/apps/client/{ios,macos,tvos,apple,linux,windows,tizen,webos,web} \
+  '$root'/{packages/cast/lib,plugin} &&
+  ! grep -rnE 'com\.google\.android\.(gms\.(cast|common)|datatransport)|play-services|androidx\.mediarouter' '$root'/apps/client/android/{app,*.kts} &&
+  ! grep -niE 'google_cast' \$(ls '$root'/tool/build_* | grep -v /build_android.sh)"
 # What the compiler for browsers takes, and only fails once somebody uses it.
 run web-code python3 "$root/tool/web_code.py"
 run test-web-code python3 "$root/tool/web_code_test.py"

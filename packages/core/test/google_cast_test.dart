@@ -7,7 +7,7 @@ import 'cast_context.dart';
 
 /// An app with Google's code in it, on a device that knows our own page.
 void checkGoogle(String description, Future<void> Function(CastContext ctx) body) =>
-    check(description, body, ownPage: 'ours', path: CastPath.google);
+    check(description, body, hasGoogle: true);
 
 void main() {
   group('an app with the code of Google', () {

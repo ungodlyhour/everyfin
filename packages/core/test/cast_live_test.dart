@@ -63,7 +63,6 @@ void main() => withServer('cast-page', (find) {
       ),
       findBitrate: () async => null,
       findPage: () => user.configuration?.castReceiverId,
-      ownPage: '',
       findWishes: CastWishes.new,
       steady: () => watch.elapsed,
       logger: logger,

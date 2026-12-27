@@ -420,8 +420,6 @@ class Stage {
     ),
     findBitrate: () async => null,
     findPage: () => page ?? server.user.configuration?.castReceiverId,
-    // This walk is about Jellyfin's page.
-    ownPage: '',
     findWishes: CastWishes.new,
     steady: () => _watch.elapsed,
     logger: notes,

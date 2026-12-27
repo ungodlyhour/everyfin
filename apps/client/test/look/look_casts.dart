@@ -62,7 +62,6 @@ class LookCasts {
     ways: const SystemWays(),
     open: (device) async => _devices[device]!.connect(),
     google: null,
-    ownPage: everyfinCastPage,
   );
 
   /// One after the other, as at home.

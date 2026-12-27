@@ -14,7 +14,6 @@ import 'accounts_test.dart' show newAccount;
 import 'fake_line.dart';
 import 'fake_time.dart';
 import 'fakes.dart';
-import 'pretended_carrier.dart';
 import 'pretended_google_cast.dart';
 import 'queue_player_test.dart' as queue;
 
@@ -202,22 +201,9 @@ Json newLargeFilm(String id, {int bitrate = 26000000}) => {
   ],
 };
 
-/// How the app gets to a device.
-enum CastPath {
-  /// Over our own line.
-  line,
-
-  /// By something else that knows nothing of that.
-  other,
-
-  /// Through Google to our own page, and over our own line to any other.
-  google,
-}
-
 class CastContext {
-  /// [ownPage] is what the app takes for the one of ours, which the devices know as `ours`.
-  CastContext(this.time, {this.ownPage = everyfinCastPage, this.path = CastPath.line})
-    : playing = queue.TestContext(type: 'Movie') {
+  /// With [hasGoogle] the app has Google's code, which leads to our own page. Every device knows that one.
+  CastContext(this.time, {this.hasGoogle = false}) : playing = queue.TestContext(type: 'Movie') {
     server.answers.addAll({
       'GET /Users/Me': {
         'Id': 'u1',
@@ -290,13 +276,12 @@ class CastContext {
   }
 
   final FakeTime time;
-  String ownPage;
-  final CastPath path;
+  bool hasGoogle;
   final queue.TestContext playing;
   final line = FakeLine();
   final store = MemoryStore();
   late final Map<String, PretendedDevice> devices;
-  late final google = PretendedGoogleCast(devices, page: ownPage);
+  late final google = PretendedGoogleCast(devices, page: 'ours');
   late RemoteDevices sut;
   late Casts casts;
 
@@ -307,9 +292,6 @@ class CastContext {
 
   /// How often the app tried to get one to a device.
   int lines = 0;
-
-  /// How many lines a device has left once the app rests. Google's code keeps its own.
-  int get linesAtRest => path == CastPath.google ? 1 : 0;
 
   /// Those that the server lets in.
   final tokens = {'t1'};
@@ -510,23 +492,20 @@ class CastContext {
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
       address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
       store: store,
-      carry: (device, {required mayTrust}) => path == CastPath.other
-          ? PretendedCarrier(devices[device.id]!)
-          : CastStage(
-              open: () async {
-                lines++;
-                await _wait(lineTime);
-                return devices[device.id]!.connect();
-              },
-              check: (_) => finding,
-              mayTrust: mayTrust,
-              steady: steady,
-              logger: playing.logger,
-            ),
-      google: path == CastPath.google ? google : null,
+      carry: (device, {required mayTrust}) => CastStage(
+        open: () async {
+          lines++;
+          await _wait(lineTime);
+          return devices[device.id]!.connect();
+        },
+        check: (_) => finding,
+        mayTrust: mayTrust,
+        steady: steady,
+        logger: playing.logger,
+      ),
+      google: hasGoogle ? google : null,
       findBitrate: () async => bitrate,
       findPage: () => wantedPage,
-      ownPage: ownPage,
       findWishes: () => wishes,
       steady: steady,
       logger: playing.logger,
@@ -639,32 +618,28 @@ class CastContext {
 }
 
 /// A test with [CastContext], after which nothing secret is in the log.
-void check(
-  String description,
-  Future<void> Function(CastContext ctx) body, {
-  String ownPage = everyfinCastPage,
-  CastPath path = CastPath.line,
-}) => test(description, () async {
-  final time = FakeTime();
-  await time.run(() async {
-    final ctx = CastContext(time, ownPage: ownPage, path: path);
-    ctx.newPage = ctx.makePage;
-    ctx.sut.start();
-    ctx.line.open();
-    await time.settle();
-    await body(ctx);
-    ctx.sut.stop();
-    ctx.line.drop();
-    await time.pass(const Duration(seconds: 20));
-    expect(ctx.pages.where((page) => page.isOn && page.isCovered), isEmpty);
-    expect([
-      ...ctx.playing.logger.notes,
-      ...ctx.playing.logger.errors,
-    ], everyElement(isNot(matches(r'token|192\.168|//server'))));
-    expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
-    for (final device in ctx.devices.values) {
-      device.leavePage();
-    }
-    expect(time.repeating, 0);
-  });
-});
+void check(String description, Future<void> Function(CastContext ctx) body, {bool hasGoogle = false}) =>
+    test(description, () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final ctx = CastContext(time, hasGoogle: hasGoogle);
+        ctx.newPage = ctx.makePage;
+        ctx.sut.start();
+        ctx.line.open();
+        await time.settle();
+        await body(ctx);
+        ctx.sut.stop();
+        ctx.line.drop();
+        await time.pass(const Duration(seconds: 20));
+        expect(ctx.pages.where((page) => page.isOn && page.isCovered), isEmpty);
+        expect([
+          ...ctx.playing.logger.notes,
+          ...ctx.playing.logger.errors,
+        ], everyElement(isNot(matches(r'token|192\.168|//server'))));
+        expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
+        for (final device in ctx.devices.values) {
+          device.leavePage();
+        }
+        expect(time.repeating, 0);
+      });
+    });

@@ -160,9 +160,9 @@ class _Cast {
 /// The Chromecast that somebody plays on from here. There is one at a time.
 class Casts {
   /// [carry] leads to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody has
-  /// chosen that, and [findPage] which page the server wants to be there. Our [ownPage] comes before that on every device
-  /// that knows it, unless it is empty, and hears from [findWishes] what the person likes. Where the app has [google], only
-  /// that leads to our page, and [carry] to all others.
+  /// chosen that, and [findPage] which page the server wants to be there. Where the app has [google], our own page comes
+  /// before that on every device that knows it, and hears from [findWishes] what the person likes. Google's terms (3.4.2)
+  /// let nothing else lead there, so without that code there is no such page.
   Casts({
     required this.isOn,
     required JellyfinClient client,
@@ -174,7 +174,6 @@ class Casts {
     GoogleCast? google,
     required Future<int?> Function() findBitrate,
     required String? Function() findPage,
-    required String ownPage,
     required CastWishes Function() findWishes,
     required Duration Function() steady,
     required Logger logger,
@@ -188,7 +187,6 @@ class Casts {
        _google = google,
        _findBitrate = findBitrate,
        _findPage = findPage,
-       _ownPage = ownPage,
        _findWishes = findWishes,
        _steady = steady,
        _logger = logger;
@@ -208,7 +206,6 @@ class Casts {
   final GoogleCast? _google;
   final Future<int?> Function() _findBitrate;
   final String? Function() _findPage;
-  final String _ownPage;
   final CastWishes Function() _findWishes;
   final Duration Function() _steady;
   final Logger _logger;
@@ -367,7 +364,14 @@ class Casts {
 
   static bool _isRefusal(Exception error) => error is CastFailure && error.kind == CastFailureKind.refused;
 
-  _Page get _theirs => (id: _findPage() ?? jellyfinCastPage, isOwn: false);
+  /// Never ours, whatever a server names.
+  _Page get _theirs => (
+    id: switch (_findPage()) {
+      null || everyfinCastPage => jellyfinCastPage,
+      final page => page,
+    },
+    isOwn: false,
+  );
 
   /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
   /// device does not answer. Nobody has asked for it, so there is no news of that. [patience] is how long the next of
@@ -380,7 +384,8 @@ class Casts {
 
   /// An idle page there goes only when somebody [isAsking], however this ends.
   Future<CastLink?> _rejoin(_Kept kept, {required Duration patience, bool isAsking = false}) async {
-    if (!isOn.value || _signIn.token == null) {
+    // Google's code may be gone from here since, and nothing else leads to our own page.
+    if (!isOn.value || _signIn.token == null || kept._place.isOwn && _google == null) {
       return null;
     }
 
@@ -466,8 +471,8 @@ class Casts {
       last!.carrier.leave();
     }
     cast.isTrusted |= _findKept(cast.device)?.isTrusted ?? false;
-    var carrier = _newCarrier(cast, isOwn: cast.page?.isOwn ?? _ownPage.isNotEmpty);
-    cast.page ??= _ownPage.isEmpty ? _theirs : await _choosePage(cast.device, carrier);
+    var carrier = _newCarrier(cast, isOwn: cast.page?.isOwn ?? _google != null);
+    cast.page ??= carrier is GoogleStage ? await _choosePage(cast.device, carrier) : _theirs;
     if (turn != _turns) {
       carrier.leave();
       return null;
@@ -510,8 +515,8 @@ class Casts {
         return _theirs;
       }
 
-      if (await carrier.knows(_ownPage)) {
-        return (id: _ownPage, isOwn: true);
+      if (await carrier.knows(_google!.page)) {
+        return (id: _google.page, isOwn: true);
       }
       _passedOver.add(device.id);
     } on CastFailure catch (error) {

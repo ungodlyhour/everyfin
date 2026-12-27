@@ -14,13 +14,9 @@ const devBridgeUrl = String.fromEnvironment('DEV_BRIDGE');
 /// new versions itself, and some take no app that looks for them on its own.
 const isForShops = String.fromEnvironment('FOR_SHOPS') == 'yes';
 
-/// Whether this copy has Google's own code for casting in it, as `tool/env.sh` decides for Android. That leads to our own page
-/// then, and nothing else here does.
+/// Whether this copy has Google's own code for casting in it, as `tool/env.sh` decides for Android. Nothing else leads to our
+/// own page.
 const hasGoogleCast = String.fromEnvironment('GOOGLE_CAST') == 'yes';
-
-/// Whether our own line may lead to our own page where Google's code is not in the app. Google's terms end that once it has
-/// published the page.
-const ownLineHasOwnPage = !isForShops;
 
 /// How long a device may take to say what it is and to read its settings. After that something is wrong.
 const startLimit = Duration(seconds: 30);

@@ -51,7 +51,7 @@ class _Netflix extends PretendedPage {
 void main() {
   Future<CastContext> newContext(
     WidgetTester tester, {
-    String ownPage = everyfinCastPage,
+    bool hasGoogle = false,
     Map<String, Object?> answers = const {},
     Size? phone = _phone,
     Size? window,
@@ -60,7 +60,7 @@ void main() {
   }) async {
     final ctx = CastContext(
       tester,
-      ownPage: ownPage,
+      hasGoogle: hasGoogle,
       answers: {
         for (var i = 1; i <= 3; i++) ...{
           'GET /Items/m$i': newFilm(i),
@@ -703,7 +703,7 @@ void main() {
     });
 
     testWidgets('leaves the film to the others while more than one phone is connected', (tester) async {
-      final ctx = await newContext(tester, ownPage: 'ours');
+      final ctx = await newContext(tester, hasGoogle: true);
       await ctx.cast();
       await ctx.play(newFilm(1));
       await ctx.settle(connected);

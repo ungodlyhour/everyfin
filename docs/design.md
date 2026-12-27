@@ -1449,20 +1449,27 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 #### Which page a device gets
 
-`everyfinCastPage` is the ID that Google has given our page (26 December 2026). It is no secret. Without one the app would ask no device for it and do everything as before.
+`everyfinCastPage` is the ID that Google has given our page (26 December 2026). It is no secret. [Google's terms](https://developers.google.com/cast/docs/terms) let an app send something to a published page only with Google's own code in it (3.4.2), and that code may open no page but ours (3.4.1). So there are two ways, and neither leads where the other does:
 
-- **The device is asked whether it knows our page** (`GET_APP_AVAILABILITY`), on the same line that is used after that, and has two seconds for the answer. Before Google has published the page, only the devices know it that were named for it in Google's console.
+| Who casts | Way | Page |
+| --- | --- | --- |
+| A phone or a tablet with Android and Google Play services, once a build has Google's code | Google's code | Ours, and Jellyfin's over our own line where ours does not come |
+| The same without Google Play services, a tablet with Fire OS | Our own line | Jellyfin's |
+| Linux, Windows, a Mac, an iPhone, an iPad | Our own line | Jellyfin's |
+| TVs and the web app | Nobody casts from there | |
+
+- **Only the port to Google's code names our page** (`GoogleCast.page`). `Casts` has none of ours without that, takes Jellyfin's when a server names ours, and goes back to no film on ours. `own_page_code_test.dart` follows the code of the app for each system, and finds that port in the one for Android alone. The scripts that build look for it in what they have made (`check_without_google` in `tool/env.sh`).
+- **The device is asked whether it knows our page** (`GET_APP_AVAILABILITY`), over a line of our own that is told nothing else, and has two seconds for the answer. Before Google has published the page, only the devices know it that were named for it in Google's console.
 - **Jellyfin's page comes in its place without a word** when the device does not know ours, when it refuses to begin with it, and when ours says nothing for ten seconds. None of these is asked for it again while the app runs, so nobody waits twice.
 - **It is Jellyfin's page from the start** on speakers and on Google's screens for a table, which ours is not made for yet. Channels go to neither.
-- **Where the app has Google's code, only that leads to our page.** Everything else goes over our own line, also there.
-- **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page. A copy for shops never begins anything on ours, but it gets back to a film that another copy has left there. Otherwise nobody could stop that from the phone.
+- **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page. A film on ours is out of reach once Google's code is gone from the phone, as with its Play services switched off. It plays on, the remote of the TV ends it, and so does whatever is played there next, after the question.
 - **The link to our page guesses nothing,** because the page says how it is whenever that changes. It keeps the last wish until the page has it, greets the page every two seconds until that says its first word, and lets go when the page has something with another `run`.
 - **A page that speaks another version says nothing to the app,** so Jellyfin's comes. The version changes only when the old words mean something else, and not for new ones beside them.
 - **It is never this device for the server.** Where the server makes no sign-in for the TV, the page has that of the person, but always an ID of its own (`CastSignIn.ownDeviceId`). Otherwise the server would take the phone for the one that plays.
 
 #### Google's code on phones and tablets
 
-[Google's terms](https://developers.google.com/cast/docs/terms) let an app open our published page only with Google's own code in it (3.4.2), and that code may open no page but ours (3.4.1). So the app for Android can have it, for now only to try it. `google_cast` in `tool/env.sh` says whether a build has it, and nothing else does. It says no until our page is published, because until then only the devices that were named for it know ours. `GOOGLE_CAST=yes tool/build_android.sh` makes a file to try, and `tool/release.sh` takes no notice of that.
+The app for Android can have it, for now only to try it. `google_cast` in `tool/env.sh` says whether a build has it, and nothing else does. It says no until our page is published, because until then only the devices that were named for it know ours. `GOOGLE_CAST=yes tool/build_android.sh` makes a file to try, and `tool/release.sh` takes no notice of that.
 
 - **All of it is in a module of its own**, `apps/client/android/cast`. Without the switch Gradle does not even hear of the module, and an empty `GoogleLine.kt` takes the place of the one that calls it. The checksums of what it brings along are in the module too, so those of the app stay as they are. `check.sh` looks for Google's packages everywhere else (`without-google`), and `build_android.sh` looks into each finished file, for having it without the switch and for not having it with it.
 - **Who does what:** `Google.kt` is the only one that speaks with Google's classes. `Sessions.kt` decides which of Google's sessions is wanted, and is tested without Google. `GoogleLine.kt` and `HostGoogleCast` carry the words between Kotlin and Dart. `JointCastSearch` makes one list of what Google finds and what we find ourselves, each device once and as we have found it, because Google does not say what is on there. `GoogleStage` is the port to a device.
@@ -1485,7 +1492,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 | Google gets to our page, and the first word to it does not | At once |
 
 - **How far an emulator gets:** with the pretended device of `packages/cast/test` behind an answer to the search, Google finds it, asks it for our page, opens its line and asks for its proof, before any greeting. There it ends, 0.12 seconds after the choice: "Path does not chain with any of the trust anchors" (status 2280), as only Google can sign for a device. All that comes after that has only been seen with a pretended Google (`google_cast_test.dart`).
-- **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything, also for our page. Google's terms end that once the page is published, for computers as well. `ownLineHasOwnPage` in `constants.dart` is the place for it.
+- **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything.
 - **What it costs**, in an emulator with Android 15 and each in turns with a build without it:
 
 | | Without | With |
@@ -1496,7 +1503,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 | Memory with the list open | 93 MB | 103 MB |
 | File for one kind of processor | 26.9 MB | 27.9 MB |
 
-- **What changes on the day that it goes out:** `google_cast` in `tool/env.sh`, `ownLineHasOwnPage`, the first point of CST-2, what the [privacy page](https://everyfin.org/privacy) says about Google, and the form about data in Google's shop. The terms also want the newest version of the code (2.3). That is 23.0, which has to be compiled for Android 17, and this is 22.3.1.
+- **What changes on the day that it goes out:** `google_cast` in `tool/env.sh`, the first point of CST-2, what the [privacy page](https://everyfin.org/privacy) says about Google, and the form about data in Google's shop. The terms also want the newest version of the code (2.3). That is 23.0, which has to be compiled for Android 17, and this is 22.3.1.
 
 #### What the app and the page say to each other
 

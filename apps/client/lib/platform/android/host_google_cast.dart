@@ -13,8 +13,8 @@ class HostGoogleCast implements GoogleCast {
   static const _channel = MethodChannel('client/google_cast');
   static const _devices = EventChannel('client/google_cast_search');
 
-  /// The only page that it leads to, and all that this speaks.
-  static const _page = [
+  /// The page, and all that this speaks.
+  static const _words = [
     everyfinCastPage,
     [mediaNamespace, everyfinNamespace],
   ];
@@ -22,8 +22,11 @@ class HostGoogleCast implements GoogleCast {
   _HostSession? _session;
 
   @override
+  String get page => everyfinCastPage;
+
+  @override
   Stream<List<CastNeighbour>> search() => _devices
-      .receiveBroadcastStream(_page)
+      .receiveBroadcastStream(_words)
       .map((devices) => [for (final device in devices as List<Object?>) ?_read(device! as Map<Object?, Object?>)]);
 
   static CastNeighbour? _read(Map<Object?, Object?> device) => switch (device) {
@@ -42,7 +45,7 @@ class HostGoogleCast implements GoogleCast {
 
   @override
   Future<void> find(CastNeighbour device, {required Duration limit}) =>
-      _ask('find', {'page': _page, 'id': device.id, 'limit': limit.inMilliseconds});
+      _ask('find', {'page': _words, 'id': device.id, 'limit': limit.inMilliseconds});
 
   @override
   Future<GoogleSession> start(

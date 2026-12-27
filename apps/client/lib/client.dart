@@ -70,7 +70,6 @@ Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
               ways: const SystemWays(),
               open: (device) => openCastLine(InternetAddress(device.address), port: device.port),
               google: platform.googleCast,
-              ownPage: ownLineHasOwnPage || hasGoogleCast && platform.googleCast != null ? everyfinCastPage : '',
             ),
     ),
   );

@@ -13,7 +13,7 @@ import 'harness.dart';
 
 /// Somebody whose film plays on our own page on a Chromecast, with the page for it open here.
 Future<CastContext> _start(WidgetTester tester, {Size? phone = const Size(390, 844), double textScale = 1}) async {
-  final ctx = CastContext(tester, ownPage: 'ours');
+  final ctx = CastContext(tester, hasGoogle: true);
   await ctx.start(phone: phone, textScale: textScale);
   await ctx.cast();
   await ctx.play(newFilm(1));
@@ -34,7 +34,7 @@ void main() {
       tester.getRect(find.descendant(of: find.byType(ControlTimeline), matching: find.byType(LineMouse)));
 
   testWidgets('the TV hears what this person likes', (tester) async {
-    final ctx = CastContext(tester, ownPage: 'ours');
+    final ctx = CastContext(tester, hasGoogle: true);
     await ctx.begin(phone: const Size(390, 844));
     ctx.session.preferences.segmentAction(MediaSegmentType.recap).value = SegmentAction.skip;
     await ctx.cast();
@@ -134,14 +134,12 @@ void main() {
     Future<CastContext> join(WidgetTester tester, {Size? phone = const Size(390, 844), Size? window}) async {
       final ctx = CastContext(
         tester,
-        ownPage: 'ours',
+        hasGoogle: true,
         answers: {'GET /Items/m1': newFilm(1), 'GET /Items/m2': newFilm(2), 'GET /Items/m3': newFilm(3)},
       );
       await ctx.start(phone: phone, window: window);
       await ctx.playElsewhere(['m1', 'm2']);
       final choice = ctx.session.devices.cast(den);
-      await ctx.settle(const Duration(seconds: 3));
-      await tester.tap(find.text('Play there'));
       await ctx.settle(const Duration(seconds: 3));
       expect((await choice).isMade, isTrue);
       openControls(_navigatorOf(ctx));
@@ -165,7 +163,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('has no button for the next one on a computer', (tester) async {
+    testWidgets('has no button for the next one in a large window', (tester) async {
       final ctx = await join(tester, phone: null, window: const Size(1280, 800));
 
       expect(find.bySemanticsLabel('Pause'), findsOneWidget);

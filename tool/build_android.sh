@@ -100,9 +100,14 @@ elif [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/$checksums" "$root/$checksums"
 fi
 built=$copy/apps/client/build
-has_google_cast=no
-! unzip -p "$built/app/outputs/$made" '*.dex' | grep -aF com.google.android.gms.cast >/dev/null || has_google_cast=yes
-[[ $has_google_cast == "$google_cast" ]] || { echo "Google's code for casting in it: $has_google_cast, and wanted: $google_cast"; exit 1; }
+rm -rf "$built/opened"
+unzip -q "$built/app/outputs/$made" -d "$built/opened"
+check_for_shops "$built/opened"
+if [[ $google_cast == yes ]]; then
+  grep -rqF --include='*.dex' com.google.android.gms.cast "$built/opened" || { echo "Google's code for casting is not in it"; exit 1; }
+else
+  check_without_google "$built/opened"
+fi
 # All kinds of files are built in the same folder. The door for a car, and that it is a game (0), are in one of them alone.
 for part in CAR_LAUNCHER 'appCategory[^ =]*="?0\b'; do
   has_part=no
@@ -114,9 +119,6 @@ if [[ $google_cast == yes ]]; then
     "$built/app/outputs/mapping/release/mapping.txt"
 fi
 if [[ $kind == appbundle ]]; then
-  rm -rf "$built/opened"
-  unzip -q "$built/app/outputs/$made" -d "$built/opened"
-  check_for_shops "$built/opened" "$google_cast"
   # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
   if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
     <(tr '\n' ' ' <"$built/manifest.txt" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then

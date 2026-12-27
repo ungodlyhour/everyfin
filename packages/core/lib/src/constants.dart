@@ -971,8 +971,8 @@ const remoteAbsenceLimit = Duration(seconds: 12);
 /// The page for Chromecasts that Jellyfin has published, for servers that name none.
 const jellyfinCastPage = 'F007D354';
 
-/// Our own page for Chromecasts, https://everyfin.org/cast/, as Google calls it. Until Google has published it, only the
-/// devices know it that were named there. With nothing here nobody would ask for it.
+/// Our own page for Chromecasts, https://everyfin.org/cast/, as Google calls it. Its terms let nothing but its own code lead
+/// there (3.4.2), see `GoogleCast`.
 const everyfinCastPage = '49724585';
 
 /// How long a device that refuses our own page is asked for it again. Jellyfin's comes in its place after that.

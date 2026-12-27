@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_platform.dart';
+import 'package:client/platform/android/joint_cast_search.dart';
 import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -161,10 +163,18 @@ void main() {
     },
   );
 
-  test('can look for Chromecasts, without anything of Google', () async {
+  test('can look for Chromecasts, with the code of Google in a copy that has it', () async {
     final sut = await phone.load();
 
-    expect(sut.castSearch, isNotNull);
+    expect(sut.castSearch, hasGoogleCast ? isA<JointCastSearch>() : isNotNull);
+    expect(sut.googleCast, hasGoogleCast ? isNotNull : isNull);
+  });
+
+  test('can look for Chromecasts without anything of Google where its services are missing', () async {
+    phone.description['hasGoogleCast'] = false;
+    final sut = await phone.load();
+
+    expect(sut.castSearch, allOf(isNotNull, isNot(isA<JointCastSearch>())));
     expect(sut.googleCast, isNull);
   });
 

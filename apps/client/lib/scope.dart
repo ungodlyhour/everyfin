@@ -21,14 +21,8 @@ import 'platform/screen_keeper.dart';
 /// A title that another app wants open, and when it said so.
 typedef TitleWish = ({TitleAddress address, DateTime at});
 
-/// The way from this device to Chromecasts, and our own page on them, which is empty where there is none. Whoever opens a
-/// line gets one of its own.
-typedef CastReach = ({
-  Ways ways,
-  Future<CastLine> Function(CastNeighbour device) open,
-  GoogleCast? google,
-  String ownPage,
-});
+/// The way from this device to Chromecasts. Whoever opens a line gets one of its own.
+typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, GoogleCast? google});
 
 /// What the whole app shares, whoever is signed in.
 class Services {
@@ -727,7 +721,7 @@ class Session {
   /// Playing on Chromecasts from here. Null where nobody does.
   late final Casts? casts = switch (_services.castReach) {
     null => null,
-    (:final ways, :final open, :final google, :final ownPage) => Casts(
+    (:final ways, :final open, :final google) => Casts(
       isOn: _services.preferences.usesCasts,
       client: client,
       account: account,
@@ -761,7 +755,6 @@ class Session {
         (:final chosen, :final measured, automatic: _, custom: _) => chosen ?? measured,
       },
       findPage: () => profile.user.value?.configuration?.castReceiverId,
-      ownPage: ownPage,
       findWishes: () => CastWishes(
         skip: {for (final type in PersonPreferences.segmentTypes) type: preferences.segmentAction(type).value},
         is24Hour: reading.value.is24Hour,

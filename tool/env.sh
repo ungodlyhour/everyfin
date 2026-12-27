@@ -74,16 +74,20 @@ build_number() {
     END { print number }'
 }
 
-# Ends the build when what it made for shops still looks for new versions, or knows our own page for Chromecasts, somewhere in the
-# folder $1. See `isForShops` in Dart. With yes as $2 that copy has Google's own code, which may lead to our page.
+# Ends the build when what it made for shops still looks for new versions, somewhere in the folder $1. See `isForShops` in Dart.
 check_for_shops() {
   [ "${FOR_SHOPS:-}" = yes ] || return 0
-  local page; page=$(sed -n "s/^const everyfinCastPage = '\(.*\)';/\1/p" "$root/packages/core/lib/src/constants.dart")
-  [ "$page" ] || { echo "No ID of our page for Chromecasts in constants.dart"; exit 1; }
-  local ours=(-e latest/download/newest.json)
-  [ "${2:-}" = yes ] || ours+=(-e "$page")
-  ! grep -rlF "${ours[@]}" "$1" || {
-    echo "The files above look for new versions by themselves or know our page for Chromecasts, which no copy for a shop may do"
+  ! grep -rlF latest/download/newest.json "$1" || {
+    echo "The files above look for new versions by themselves, which no copy for a shop may do"
+    exit 1
+  }
+}
+
+# Ends the build when what it made has the way to Google's code for casting in it, somewhere in the folder $1. That is in no app but
+# the one for Android, and nothing else may lead to our own page (3.4.2 of Google's terms), see docs/design.md.
+check_without_google() {
+  ! grep -rlF -e client/google_cast -e com.google.android.gms.cast "$1" || {
+    echo "The files above have code for casting through Google, which is only for the app for Android"
     exit 1
   }
 }

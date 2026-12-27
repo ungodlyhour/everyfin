@@ -1363,16 +1363,17 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-2: nothing of Google's before somebody casts, and a switch
 
-- The app talks to Chromecasts by itself, and tells Google nothing. What we publish has no code of Google Cast in it, on any device.
-- The app for Android can be built with it, for phones and tablets that have Google Play services. There it leads to our own page (CST-9) and to nothing else. Computers, iPhones and iPads have none of it.
+- Google's code for casting is in the app for Android and nowhere else, and in that only once Google has published our page (CST-9). Until then nothing that we publish has any of it.
+- It runs on phones and tablets that have Google Play services. There it leads to our own page and to nothing else.
+- Everything else casts over a line of the app's own, which tells Google nothing and always leads to Jellyfin's page, or the one that the server names in its place, and never to ours: computers, iPhones, iPads, tablets with Fire OS, and phones and tablets without Google Play services. Google wants that of whoever publishes a page.
 - It is asleep until somebody opens "Cast to" for the first time since the app was started, or comes back to what they have cast (CST-4). Until then nothing of it is loaded or looks for anything, and Android can start nothing of it. The app opens as quickly as without it.
 - Its own notice, its questions and its small player never show. Those of the app do.
-- When it does not get to a device, the app goes there by itself, as it does without that code, and nobody hears of it (CST-9). On a tablet with Fire OS and wherever else Google Play services are missing or switched off, nothing of it is ever loaded.
+- When it does not get to a device, the app goes there by itself, as it does without that code, and nobody hears of it (CST-9). On a tablet with Fire OS and wherever else Google Play services are missing or switched off, nothing of it is ever loaded, nothing asks for them, and casting works all the same.
 - "Chromecasts and speakers" is a setting of the device under Playback, on at first. When it is off, the app looks for none, connects to none and takes no lock for it, also not for coming back to one and not for signing out. Switching it off lets go of the one in use at once, and what plays there plays on. Nothing of Google's code is loaded from the next start on, and at once Android can start nothing of it any more, also when nobody has cast since the app was started. A device that Google is just getting to is let go of as well, and so is one that it gets to only after that.
 - Where Google's code is used, the setting says what Google hears from it: what kind of device this is and when it casts.
 - What a Chromecast tells Google by itself is not up to the app: it gets its player from there.
 
-**Check:** `tool/check.sh` fails when one of Google's packages for it is among the parts of the app outside of its own module, and `tool/build_android.sh` when it is in a file without having been asked for, or when Android could start something of it. Build one with it, and open that on an emulator with Google Play services: `tool/device/android.sh <address> google <mapping>` counts none of Google's classes. Open "Cast to": now there are some. Switch it off and start the app again: there are none. `adb shell dumpsys package <app>` names `datatransport` under `enabledComponents` once the list was open. End the app, start it and switch casting off without opening the list: it names none. Do the same on an emulator without Google Play services: there never are any. Then switch it off while a film plays on a Chromecast: the film goes on, the strip here is gone. Open the list, leave the app and come back, and sign out, all while the network is watched: nobody asks for `_googlecast._tcp`, and nothing goes to port 8009.
+**Check:** `tool/check.sh` fails when one of Google's packages for it is among the parts of the app outside of its own module, and `tool/build_android.sh` when it is in a file without having been asked for, or when Android could start something of it. Build one with it, and open that on an emulator with Google Play services: `tool/device/android.sh <address> google <mapping>` counts none of Google's classes. Open "Cast to": now there are some. Switch it off and start the app again: there are none. `adb shell dumpsys package <app>` names `datatransport` under `enabledComponents` once the list was open. End the app, start it and switch casting off without opening the list: it names none. Do the same on an emulator without Google Play services: there never are any, and a film plays on the Chromecast on Jellyfin's page. Then switch it off while a film plays on a Chromecast: the film goes on, the strip here is gone. Open the list, leave the app and come back, and sign out, all while the network is watched: nobody asks for `_googlecast._tcp`, and nothing goes to port 8009.
 
 ### CST-3: the same as on any other device
 
@@ -1390,6 +1391,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Nothing is started or ended there by coming back, also between two episodes and while a film is still on its way there. Then its title is there at once, with "Starting" or "Your server is still getting it ready", and can be stopped.
 - A film that is stopped there costs the server nothing any more twenty seconds later, also when it was still on its way.
 - What the same person plays on another Chromecast stays as it is, also when it is the same title.
+- When Google's code is gone from a phone meanwhile, as with its Play services switched off, nothing leads back to a film on our page. It plays on, and the remote of the TV ends it.
 
 **Check:** send a film, close the app for good, and wait for ten minutes. The film plays on, and the server has its place. Open the app: the film is at the lower edge at the right second. Choose this phone in the list, leave the app and come back: nothing of it is there. Send a film that the server needs more than ten seconds for, close the app at once and open it again: the film comes. Send it once more and stop it before it is there: twenty seconds later the server converts nothing. Send two episodes, close the app during the first, and open it for a second or two just when that ends: the next one comes.
 
@@ -1432,7 +1434,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### CST-9: our own page where the device knows it
 
-- Our page (CST-7) is the one that plays on Chromecasts and TVs with Google Cast that know it. Until Google has published it, those are only the ones that were named there, and on all others nothing is different.
+- Our page (CST-7) is the one that plays on Chromecasts and TVs with Google Cast that know it, for whoever casts with Google's code (CST-2). Until Google has published it, only the devices know it that were named there, and on all others nothing is different.
 - A device that does not know our page, does not begin with it, that Google's code does not get to (CST-2), or on which our page says nothing for ten seconds gets Jellyfin's page, and nobody hears of that, also when that is found out with the first film. Speakers and displays such as the Nest Hub have that one anyway.
 - While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
 - An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
@@ -1445,6 +1447,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 ### CST-10: what somebody else has on
 
 - When Everyfin's page already plays there for another person or another phone, choosing the device leaves it alone and opens its remote here.
+- An app without Google's code, as on a computer, an iPhone or an iPad, has no remote for our page. It leaves that alone, and asks before something of one's own takes its place, as with any other app that is on there.
 - When that page is newer than the app here, or says nothing, it is left alone as well. It has no remote here then, and something of one's own takes its place after the question.
 - What another person has cast can be paused, moved, turned down, given other tracks and stopped. There is no way to another title in their queue, nothing goes in line with it, and it cannot be taken along to this device.
 - Playing something of one's own there asks first (CST-1).

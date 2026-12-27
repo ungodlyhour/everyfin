@@ -59,7 +59,7 @@ def find_awake(manifest: pathlib.Path, mapping: pathlib.Path) -> list[str]:
     several. Android loads all of such a class for any of them."""
     parts = xml.parse(manifest).getroot().find("application")
     awake = [part.get(f"{ANDROID}name") for part in parts if part.tag in PARTS and part.get(f"{ANDROID}enabled") != "false"]
-    awake = [name for name in awake if name.startswith("com.google.")]
+    awake = [name for name in awake if name.startswith(("com.google.", "androidx.mediarouter."))]
     return awake + (["classes that are one with those of others"] if "$r8$classId" in mapping.read_text() else [])
 
 

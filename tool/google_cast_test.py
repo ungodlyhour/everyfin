@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks what is done for a build with Google's code for casting."""
-import pathlib, struct, tempfile, unittest
+import os, pathlib, struct, subprocess, tempfile, unittest
 
 import google_cast as sut
 
@@ -69,10 +69,25 @@ class Asleep(unittest.TestCase):
         self.assertEqual(self.find(
             '<provider android:name="com.google.Begins"/>',
             '<receiver android:name="com.google.Hears" android:enabled="true"/>',
-        ), ["com.google.Begins", "com.google.Hears"])
+            '<receiver android:name="androidx.mediarouter.Moves"/>',
+        ), ["com.google.Begins", "com.google.Hears", "androidx.mediarouter.Moves"])
 
     def test_finds_classes_that_are_one(self):
         self.assertEqual(len(self.find(mapping="com.google.A -> a:\n    int $r8$classId -> a\n")), 1)
+
+
+class Switch(unittest.TestCase):
+    def ask(self, **wishes):
+        usual = {name: value for name, value in os.environ.items() if name != "GOOGLE_CAST"}
+        env = pathlib.Path(__file__).with_name("env.sh")
+        return subprocess.check_output(["bash", "-euc", 'source "$1"; echo "$google_cast"', "ask", env], env=usual | wishes, text=True).strip()
+
+    def test_is_off_until_google_has_published_our_page(self):
+        self.assertEqual(self.ask(), "no")
+
+    def test_can_be_turned_for_one_build_and_not_for_a_release(self):
+        self.assertEqual([self.ask(GOOGLE_CAST=wish) for wish in ("yes", "no")], ["yes", "no"])
+        self.assertRegex(pathlib.Path(__file__).with_name("release.sh").read_text(), r"\nunset .*\bGOOGLE_CAST\b")
 
 
 class Loaded(unittest.TestCase):

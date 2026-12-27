@@ -59,6 +59,7 @@ docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus
       sed -i -E "s/,\"requiredACG\":\[[^]]*\]//" "$app/appinfo.json"
       ares-package --no-minify "$app" -o "$(dirname "$(find build/webos -name "*.ipk")")"
     fi' build "$flutter_webos" "$@"
+check_without_google "$copy/apps/client/build/webos"
 folder=$root/apps/client/build/webos
 rm -rf "$folder"
 mkdir -p "$folder"

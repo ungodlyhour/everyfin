@@ -7,6 +7,7 @@ import '../../../packages/cast/test/hex.dart';
 import '../../../packages/cast/test/pretended_device.dart';
 import '../../../packages/cast/test/pretended_everyfin_page.dart';
 import '../../../packages/cast/test/pretended_jellyfin_page.dart';
+import '../../../packages/core/test/pretended_google_cast.dart';
 import 'harness.dart';
 
 const den = (
@@ -71,8 +72,8 @@ class _Shelf implements PretendedJellyfin {
 
 /// Somebody at home with Chromecasts, which play what this app sends them.
 class CastContext extends TestContext {
-  /// [ownPage] is what the app takes for the one of ours, which the device knows as `ours`.
-  CastContext(WidgetTester tester, {this.ownPage = everyfinCastPage, Map<String, Object?> answers = const {}})
+  /// With [hasGoogle] the app has Google's code, which leads to our own page.
+  CastContext(WidgetTester tester, {bool hasGoogle = false, Map<String, Object?> answers = const {}})
     : super(tester, {
         'POST /QuickConnect/Initiate': {'Code': 'code', 'Secret': 'secret'},
         'POST /QuickConnect/Authorize': true,
@@ -84,11 +85,14 @@ class CastContext extends TestContext {
         'GET /Sessions': const <Object>[],
         ...answers,
       }) {
-    castReach = (ways: _Ways(), open: _open, google: null, ownPage: ownPage);
+    castReach = (
+      ways: _Ways(),
+      open: _open,
+      google: hasGoogle ? PretendedGoogleCast({den.id: device}, page: 'ours') : null,
+    );
     platform.castSearch = search;
   }
 
-  final String ownPage;
   final search = FakeCastSearch();
 
   /// Whom the app wanted to speak with, one after the other.

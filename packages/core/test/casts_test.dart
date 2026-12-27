@@ -1698,12 +1698,12 @@ void main() {
 
       expect(ctx.remote.name, 'Den');
       expect(ctx.news, ['connecting', 'ready']);
-      expect(ctx.deviceWords(), ['GET_APP_AVAILABILITY', 'GET_STATUS']);
+      expect(ctx.deviceWords(), ['GET_STATUS']);
       expect(ctx.device.page, isNull);
       expect(ctx.tokens, ['t1']);
       ctx.sut.release();
       await ctx.time.pass(second);
-      expect(ctx.deviceWords(), hasLength(2));
+      expect(ctx.deviceWords(), hasLength(1));
       expect(ctx.device.lines, 0);
     });
 

@@ -43,6 +43,7 @@ if grep -rlF "$root" "$app"; then
   echo "The files above name the Mac that they were built on"
   exit 1
 fi
+check_without_google "$app"
 image=
 if [[ -z ${DEV_BRIDGE:-} ]]; then
   version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
