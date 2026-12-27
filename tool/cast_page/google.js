@@ -362,6 +362,7 @@
     if (namespace === SYSTEM && words.type === 'senderdisconnected') {
       senders.delete(words.senderId);
       tell('SENDER_DISCONNECTED');
+      if (!senders.size && words.reason === 'closed_by_peer') context.stop();
     }
     if (namespace === MEDIA) {
       const request = Object.assign(words, { senderId });
@@ -386,6 +387,10 @@
       line.onmessage = ({ data }) => hear(JSON.parse(data));
       line.onopen = () => write(SYSTEM, 'SystemSender', { type: 'ready' });
       return context;
+    },
+    stop() {
+      line.close();
+      window.close();
     },
   };
   const messages = Object.assign(plain('MediaInformation MusicTrackMediaMetadata GenericMediaMetadata LoadRequestData QueueItem'), {

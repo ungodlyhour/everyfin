@@ -491,6 +491,12 @@ context.addEventListener(cast.framework.system.EventType.READY, () => {
   tell({ isAsked: true });
 });
 context.addEventListener(cast.framework.system.EventType.SHUTDOWN, () => close());
+// Google's player ends the page when the last phone says goodbye, which Google's code on a phone does whenever somebody lets go
+// of the device. What plays there plays on.
+const stop = context.stop.bind(context);
+context.stop = (reason) => {
+  if (phase === 'ready') stop(reason);
+};
 // A phone that is gone lets go of nothing any more.
 context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => {
   answers.aim({ at: null });

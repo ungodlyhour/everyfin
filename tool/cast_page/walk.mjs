@@ -405,6 +405,20 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.ok(isCopied(chosen), chosen);
       });
 
+      test('goes on when the last phone says goodbye, and makes way when nothing is on', async () => {
+        ctx.play([ctx.find('The Glass Harbour')]);
+        const { place } = await ctx.moves(0);
+        ctx.device.leave('closed_by_peer');
+        await ctx.state(({ phones }) => phones === 0);
+        await ctx.moves(place + 2);
+        assert.equal(await ctx.isEnded(), false);
+        ctx.device.join();
+        ctx.device.order('STOP');
+        await ctx.state(({ phase }) => phase === 'ready');
+        ctx.device.leave('closed_by_peer');
+        await ctx.wait('the end of the page', ctx.isEnded);
+      });
+
       test('goes on without the phone, and does what others in the network say', async () => {
         ctx.play([ctx.find('The Glass Harbour'), ctx.find('Copper Valley')]);
         await ctx.moves(0);

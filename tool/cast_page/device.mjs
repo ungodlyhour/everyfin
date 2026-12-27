@@ -56,7 +56,7 @@ export async function openDevice({ facts = {} } = {}) {
     },
     /** What the player has said to an order. The first is that it has heard it. */
     answersTo: (id) => heard.filter(({ namespace, data }) => namespace === MEDIA && data.requestId === id).map(({ data }) => data.type),
-    /** A phone is there, or gone. */
+    /** A phone is there, or gone. It has said goodbye when that is `closed_by_peer`. */
     join: (senderId = PHONE) => say(SYSTEM, 'SystemSender', { type: 'senderconnected', senderId, userAgent: '' }),
     leave: (reason = 'transport_closed', senderId = PHONE) => say(SYSTEM, 'SystemSender', { type: 'senderdisconnected', senderId, reason }),
     close: line.close,

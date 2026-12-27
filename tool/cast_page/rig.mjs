@@ -21,6 +21,9 @@ const claims = `{
     known.test(JSON.stringify(wish)) ? { supported: true, smooth: true, powerEfficient: true } : find(wish);
 }`;
 
+/** A device ends the page when that closes its window, and a browser refuses. So here it only shows. */
+const ending = 'window.close = () => { window.isEnded = true; };';
+
 /** [account] is what tool/test_server/start.py has written. [safety] is there when Google's own script is to be tried. */
 export async function openRig({ browser, account, safety, facts, isBright = false }) {
   const id = `cast-page-${process.pid}`;
@@ -44,7 +47,7 @@ export async function openRig({ browser, account, safety, facts, isBright = fals
     keep(await openSite(SITE, safety ? { safety } : { stand: fileURLToPath(new URL('google.js', import.meta.url)) })),
     keep(await openDoor(DOOR, account.url)),
     keep(await openDevice({ facts: { is_hdr_supported: isBright, plays, ...facts } })),
-    keep(await openBrowser(browser, address, { early: isBright ? claims : undefined })),
+    keep(await openBrowser(browser, address, { early: isBright ? ending + claims : ending })),
   ];
   const [, door, device, page] = await openAll().catch((problem) => close().then(() => Promise.reject(problem)));
 
@@ -112,6 +115,7 @@ export async function openRig({ browser, account, safety, facts, isBright = fals
         return place > at + 0.3 && place < at + within && { place };
       });
     },
+    isEnded: () => page.run('window.isEnded === true'),
     /** Whether the device that the token was made for still has the name that `ask` has given it. */
     async isNamed() {
       const { Items: devices } = await ask('/Devices', { client: 'Chromecast' });
