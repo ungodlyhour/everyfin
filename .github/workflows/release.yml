@@ -190,7 +190,7 @@ jobs:
           pattern: '{televisions-and-linux,mac,iphone-and-ipad,apple-tv,windows}'
           merge-multiple: true
           path: release
-      # What the app reads to find out about a new version. With all packages, which no other job has.
+      # What the app reads to find out about a new version, and the text of the page. With all packages, which no other job has.
       - run: tool/describe_release.py release "${GITHUB_REF_NAME#v}"
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -203,6 +203,5 @@ jobs:
             cp "$package" "everyfin${package#"everyfin-${GITHUB_REF_NAME#v}"}"
           done
           sha256sum everyfin* | tee SHA256SUMS
-          jq -r .news newest.json >../news.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Everyfin ${GITHUB_REF_NAME#v}" --notes-file ../news.txt \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Everyfin ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             everyfin* SHA256SUMS newest.json

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks what tool/describe_release.py writes about a release."""
-import pathlib, sys, tempfile, unittest
+import pathlib, re, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import describe_release
@@ -59,6 +59,25 @@ class Description(unittest.TestCase):
     def test_is_refused_without_packages(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "No package"):
             describe_release.describe(pathlib.Path(folder), "0.2.0", "")
+
+
+class Notes(unittest.TestCase):
+    def test_say_what_is_new_and_who_the_package_for_cars_is_for(self):
+        both = ["everyfin-0.2.0.apk", "everyfin-0.2.0-car.apk"]
+        for news, files, notes in [
+            ("Films start sooner.", both, f"Films start sooner.\n\n{describe_release.CAR}\n"),
+            ("", both, f"{describe_release.CAR}\n"),
+            ("Films start sooner.", both[:1], "Films start sooner.\n"),
+        ]:
+            with self.subTest(news=news, files=files):
+                self.assertEqual(describe_release.write_notes(news, files), notes)
+
+    def test_have_one_line_for_cars_that_leads_to_what_is_written_about_them(self):
+        [file, part] = re.search(r"/blob/main/([^#)]+)#([^)]+)", describe_release.CAR).groups()
+        headings = re.findall(r"^#+ (.+)$", (describe_release.NEWS.parent.parent / file).read_text(), re.MULTILINE)
+
+        self.assertNotIn("\n", describe_release.CAR)
+        self.assertIn(part, [re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings])
 
 
 if __name__ == "__main__":

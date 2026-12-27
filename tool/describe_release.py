@@ -4,10 +4,17 @@
 Every copy of the app asks GitHub for this file, newest.json, to find out which version is the newest. It has the size
 and the SHA-256 of every package, so that the app knows both before it fetches one, and what docs/news.md says about the
 version. Whoever puts another package into a release has to make this file anew, or nobody can install that one.
+
+notes.md beside it is for the page of the release. It says the same, and who the package for cars is for.
 """
 import hashlib, json, pathlib, re, sys
 
 NEWS = pathlib.Path(__file__).resolve().parent.parent / "docs" / "news.md"
+CAR = (
+    "`everyfin-car.apk` is only for films on the screen of a parked car with Android Auto: you install it by hand, Google does not "
+    "support it, and everybody else takes `everyfin.apk`. "
+    "[How that goes](https://github.com/zackpollard/everyfin/blob/main/docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone)"
+)
 LONGEST = 280  # More than that is no longer read on a TV, and the app cuts it off.
 
 
@@ -34,9 +41,18 @@ def describe(folder, version, news):
     }
 
 
+def write_notes(news, files):
+    parts = [news] if news else []
+    if any(name.endswith("-car.apk") for name in files):
+        parts.append(CAR)
+    return "\n\n".join(parts) + "\n"
+
+
 if __name__ == "__main__":
     folder, version = pathlib.Path(sys.argv[1]), sys.argv[2]
     news = find_news(NEWS.read_text(), version)
     if not news:
         print(f"docs/news.md says nothing about {version}", file=sys.stderr)
-    (folder / "newest.json").write_text(json.dumps(describe(folder, version, news), indent=2) + "\n")
+    release = describe(folder, version, news)
+    (folder / "newest.json").write_text(json.dumps(release, indent=2) + "\n")
+    (folder / "notes.md").write_text(write_notes(news, release["files"]))
