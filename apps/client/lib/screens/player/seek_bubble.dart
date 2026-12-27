@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/line_mouse.dart';
+import '../../components/mark_label.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -163,27 +164,20 @@ class SeekStep extends StatelessWidget {
     // The same ones as those of the mark.
     final previews = _previewsOf(context, player, width: SeekPreviewImage.usualWidth);
     final (:place, :isLive) = aim;
-    return SizedBox(
-      width: width,
-      child: place == from
-          ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                if (previews != null && previews.at(place) != previews.at(from))
-                  SeekStepImage(previews: previews, position: place, width: width),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-                  child: Text(
-                    isLive ? t('live') : _timeAt(context, player, place, programme),
-                    style: TextStyles.small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                    maxLines: 1,
-                  ),
-                ),
-              ],
-            ),
+    final hasPicture = previews != null && previews.at(place) != previews.at(from);
+    final time = isLive ? t('live') : _timeAt(context, player, place, programme);
+    // The clock of a broadcast has no seconds.
+    if (place == from || !hasPicture && time == _timeAt(context, player, from, programme)) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        if (hasPicture) SeekStepImage(previews: previews, position: place, width: width),
+        StepLabel(time),
+      ],
     );
   }
 }

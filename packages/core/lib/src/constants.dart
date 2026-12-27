@@ -751,8 +751,7 @@ const scrubTelling = Duration(milliseconds: 50);
 const handDelay = Duration(milliseconds: 250);
 const handScatter = Duration(milliseconds: 50);
 
-/// Every remote repeats a held key sooner than this, and starts to at most this long after somebody else would have let go.
-/// When nothing comes for longer, the word that the key was let go is lost.
+/// A remote repeats a held key more often than this. When nothing comes for longer, the word that it was let go is lost.
 const keyRepeatTimeout = Duration(milliseconds: 500);
 
 /// How far a press goes once a held key has come near the place. Each turn takes the next smaller one. The first is one of

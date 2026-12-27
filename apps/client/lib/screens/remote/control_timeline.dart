@@ -4,12 +4,15 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
+import '../../components/mark_keys.dart';
+import '../../components/mark_label.dart';
+import '../../components/mark_motion.dart';
+import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/spoken_line.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/hands.dart';
-import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/timeline.dart';
@@ -27,16 +30,13 @@ class ControlTimeline extends StatefulWidget {
 }
 
 class _ControlTimelineState extends State<ControlTimeline> {
-  /// How much further each step goes while the key is held.
-  static const _heldFactor = 3;
-
   /// Of the times beside the line. Larger ones would leave nothing of it on a phone.
   static const _mostGrowth = 1.3;
 
   late final Profile _profile = SessionScope.of(context).profile;
+  late final AppClock _clock = ServicesScope.of(context).clock;
+  late final _mark = RemoteMark(remote: _remote, profile: _profile, steady: () => _clock.steady);
   late final Timer _refresh;
-  Timer? _rest;
-  Duration? _target;
   bool _hasFocus = false;
 
   RemotePlayer get _remote => widget.remote;
@@ -50,67 +50,30 @@ class _ControlTimelineState extends State<ControlTimeline> {
   @override
   void dispose() {
     _refresh.cancel();
-    _rest?.cancel();
-    _target == null ? null : _remote.aim(null);
+    _mark.cancel();
     super.dispose();
   }
 
-  bool _onPress(RemotePress press) {
-    switch (press.key) {
-      case RemoteKey.left:
-        _move(-1, isHeld: press.isRepeat);
-      case RemoteKey.right:
-        _move(1, isHeld: press.isRepeat);
-      case RemoteKey.select when !press.isRepeat:
-        _target == null ? unawaited(_remote.togglePause()) : _go();
-      case _:
-        return false;
-    }
-    return true;
-  }
-
-  Duration _stepOf(int direction) => direction < 0 ? -_profile.skipBackLength : _profile.skipForwardLength;
-
-  Duration _placeAfter(Duration step) {
-    final place = (_target ?? _remote.position) + step;
-    final last = _remote.duration;
+  Duration _placeAfter(int direction) {
+    final place = (_mark.target.value ?? _remote.position) + _mark.skipOf(direction) * direction;
+    final last = _mark.last;
     return place.isNegative ? Duration.zero : (place > last ? last : place);
   }
 
-  void _move(int direction, {bool isHeld = false}) {
-    _aim(_placeAfter(_stepOf(direction) * (isHeld ? _heldFactor : 1)));
-    _rest?.cancel();
-    _rest = Timer(scrubDelay, _go);
-  }
-
-  void _hold(Duration place) {
-    _rest?.cancel();
-    _aim(place);
-  }
-
-  /// The device shows it as well, if it can.
-  void _aim(Duration? place) {
-    setState(() => _target = place);
-    _remote.aim(place);
-  }
-
-  /// The page can be gone before the hand that holds the mark is.
-  void _letGo() => mounted ? _aim(null) : null;
-
-  void _go() {
-    _rest?.cancel();
-    final target = _target;
-    setState(() => _target = null);
-    if (target != null) {
-      unawaited(_remote.seekTo(target));
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MarkKeys(
+    mark: _mark,
+    focusNode: widget.focusNode,
+    onSelect: () => unawaited(_remote.togglePause()),
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    child: ObserveAll([_mark.target, _mark.sign], builder: _buildLine),
+  );
+
+  Widget _buildLine(BuildContext context) {
+    final target = _mark.target.value;
     final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final position = _remote.position;
-    final left = _remote.duration - (_target ?? position);
+    final left = _remote.duration - (target ?? position);
     // Under a thumb the line has all the room that the times leave, whatever they need. It stays as long while they change.
     final isInHand = Hands.of(context) != null && !Room.of(context).isAmple;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _mostGrowth);
@@ -135,27 +98,36 @@ class _ControlTimelineState extends State<ControlTimeline> {
     final span = TimelineSpan(end: _remote.duration);
     final areFingers = Hands.areFingers(context);
     final canSeek = _remote.playState.canSeek ?? false;
-    final track = TimelineTrack(
+    Aim aim(LineSpot spot) => _mark.aim(span.placeAt(spot.share), reach: Duration.zero);
+    final track = MarkMotion(
+      mark: _mark,
       span: span,
-      position: position,
-      mark: AlwaysStoppedAnimation(span.shareOf(_target ?? position)),
-      target: _target,
-      hasFocus: _hasFocus,
-      isForFingers: areFingers,
+      builder: (context, mark) => TimelineTrack(
+        span: span,
+        position: position,
+        mark: mark,
+        target: target,
+        hasFocus: _hasFocus,
+        isForFingers: areFingers,
+        above: MarkLabel(mark: _mark, share: mark, describe: formatClock),
+      ),
     );
     final line = Row(
       spacing: isInHand ? 12 : 18,
       children: [
-        time(formatClock(_target ?? position), width: 74),
+        time(formatClock(target ?? position), width: 74),
         Expanded(
           child: canSeek
               ? LineMouse(
                   // What someone takes hold of in one title is no place in the next.
                   key: ValueKey(_remote.item?.id),
-                  describe: (_, spot) => (share: spot.share, child: LineLabel(formatClock(span.placeAt(spot.share)))),
-                  onHold: (spot) => _hold(span.placeAt(spot.share)),
-                  onDrop: _go,
-                  onCancel: _letGo,
+                  describe: (_, spot) {
+                    final place = aim(spot).place;
+                    return (share: span.shareOf(place), child: LineLabel(formatClock(place)));
+                  },
+                  onHold: (spot) => _mark.hold(aim(spot)),
+                  onDrop: _mark.confirm,
+                  onCancel: _mark.cancel,
                   child: track,
                 )
               : track,
@@ -163,20 +135,15 @@ class _ControlTimelineState extends State<ControlTimeline> {
         time(_remote.duration == Duration.zero ? '' : '-${formatClock(left)}', width: 82, isLeft: true),
       ],
     );
-    return RemoteArea(
-      focusNode: widget.focusNode,
-      onPress: _onPress,
-      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-      child: _tell(line, isSpoken: areFingers),
-    );
+    return _tell(line, isSpoken: areFingers);
   }
 
   /// Someone who cannot see the line goes along it in steps.
   Widget _tell(Widget line, {required bool isSpoken}) => SpokenLine(
     item: _remote.item,
-    value: formatClock(_target ?? _remote.position),
-    valueAfter: (direction) => formatClock(_placeAfter(_stepOf(direction))),
-    onStep: _remote.playState.canSeek ?? false ? _move : null,
+    value: formatClock(_mark.target.value ?? _remote.position),
+    valueAfter: (direction) => formatClock(_placeAfter(direction)),
+    onStep: _remote.playState.canSeek ?? false ? _mark.move : null,
     isSpoken: isSpoken,
     child: line,
   );

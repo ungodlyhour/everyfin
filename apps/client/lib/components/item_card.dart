@@ -379,6 +379,9 @@ class _Tag extends StatelessWidget {
 class ProgressLine extends StatelessWidget {
   const ProgressLine({super.key, required this.progress, this.height = 5});
 
+  /// Of what is still to come.
+  static const ahead = Color(0x99FFFFFF);
+
   final double progress;
   final double height;
 
@@ -390,7 +393,7 @@ class ProgressLine extends StatelessWidget {
       width: double.infinity,
       height: height,
       child: ColoredBox(
-        color: const Color(0x99FFFFFF),
+        color: ahead,
         child: FractionallySizedBox(
           alignment: AlignmentDirectional.centerStart,
           widthFactor: progress,

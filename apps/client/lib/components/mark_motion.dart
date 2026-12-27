@@ -88,16 +88,12 @@ class AboveMark extends StatelessWidget {
   const AboveMark({
     super.key,
     required this.share,
-    required this.width,
     this.beside,
     this.beyond = (before: 0, after: 0),
     required this.child,
   });
 
   final ValueListenable<double> share;
-
-  /// Of the [child].
-  final double width;
 
   /// What stands on both sides of the [child].
   final ({Widget before, Widget after})? beside;
@@ -111,7 +107,7 @@ class AboveMark extends StatelessWidget {
     clipBehavior: Clip.none,
     delegate: _AboveMark(share, beyond),
     children: [
-      SizedBox(width: width, child: child),
+      child,
       if (beside case (:final before, :final after)?) ...[before, after],
     ],
   );

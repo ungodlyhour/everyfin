@@ -230,16 +230,22 @@ class _LineMouseState extends State<LineMouse> {
 
 /// What there is at a place on a line, in words.
 class LineLabel extends StatelessWidget {
-  const LineLabel(this.text, {super.key});
+  const LineLabel(this.text, {super.key, this.sign});
 
   final String text;
+
+  /// See [SignedTime].
+  final String? sign;
 
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(maxWidth: 520),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(Sizes.radius)),
-    child: Text(text, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    child: switch (sign) {
+      final String sign => SignedTime(text, sign: sign, style: TextStyles.label),
+      null => Text(text, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    },
   );
 }
 

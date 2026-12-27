@@ -454,12 +454,13 @@ class CastContext {
     _start(address: address, token: token);
   }
 
+  Duration steady() => time.now().difference(DateTime.utc(2026));
+
   void _start({String address = 'http://server', String? token = 't1'}) {
     final client = server.client(token: token, address: address);
     final account = newAccount().copyWith(token: () => token);
     final events = line.events(client);
     final library = Library(client: client, logger: playing.logger);
-    Duration steady() => time.now().difference(DateTime.utc(2026));
     casts = Casts(
       isOn: isOn,
       client: client,

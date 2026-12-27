@@ -729,6 +729,58 @@ void main() {
       expect(ctx.ours.aim, isNull);
       expect(ctx.ours.asked.last, {'type': 'aim', 'at': null});
     });
+
+    group('with a key', () {
+      RemoteMark markOf(CastContext ctx) => RemoteMark(
+        remote: ctx.remote,
+        profile: Profile(client: ctx.server.client(), logger: ctx.playing.logger),
+        steady: ctx.steady,
+      );
+
+      checkPage('runs along the line there as well while it is held, and jumps once', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a']);
+        await ctx.time.pass(second);
+        ctx.ours.asked.clear();
+        final sut = markOf(ctx)..press(1);
+        for (var i = 0; i < 20; i++) {
+          await ctx.time.pass(const Duration(milliseconds: 100));
+          sut.repeat(1);
+        }
+        await ctx.time.pass(const Duration(milliseconds: 50));
+
+        expect(ctx.ours.aim, greaterThan(60));
+        expect(ctx.ours.asked.where((words) => words['type'] == 'SEEK'), isEmpty);
+        sut.release(1);
+        final there = sut.target.value!;
+        await ctx.time.pass(heldScrubDelay);
+        await ctx.time.settle();
+        expect(ctx.ours.asked.where((words) => words['type'] == 'SEEK').single['currentTime'], toSeconds(there));
+        // Not a word of the old place before the jump.
+        expect(ctx.ours.asked.where((words) => words['type'] == 'aim' && words['at'] == null), isEmpty);
+        expect(ctx.ours.asked.length, lessThan(16));
+      });
+
+      checkPage('is a skip, and leaves the last seconds, which would begin what comes next', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a']);
+        await ctx.time.pass(second);
+        final sut = markOf(ctx)
+          ..press(1)
+          ..release(1);
+        await ctx.time.pass(scrubDelay);
+        await ctx.time.settle();
+        expect(ctx.remote.position.inSeconds, inInclusiveRange(30, 35));
+
+        for (var i = 0; i < 100; i++) {
+          sut
+            ..press(1)
+            ..release(1);
+        }
+        expect(sut.target.value, ctx.remote.duration - scrubMargin);
+        sut.cancel();
+      });
+    });
   });
 
   group('an intro', () {

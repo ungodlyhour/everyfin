@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
 import '../../components/line_mouse.dart';
+import '../../components/mark_keys.dart';
+import '../../components/mark_label.dart';
+import '../../components/mark_motion.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
@@ -41,30 +45,6 @@ class SongTimeline extends StatefulWidget {
 class _SongTimelineState extends State<SongTimeline> {
   Scrubber get _scrubber => widget.scrubber;
   bool _hasFocus = false;
-  int _heldSeeks = 0;
-
-  bool _onPress(RemotePress press) {
-    switch (press.key) {
-      case RemoteKey.left:
-        _seek(press, -1);
-      case RemoteKey.right:
-        _seek(press, 1);
-      case RemoteKey.select:
-        if (!press.isRepeat) {
-          widget.onSelect();
-        }
-      case _:
-        return false;
-    }
-    return true;
-  }
-
-  /// Holding the key covers ground faster and faster.
-  void _seek(RemotePress press, int direction) {
-    _heldSeeks = press.isRepeat ? _heldSeeks + 1 : 0;
-    final step = seekSteps[(_heldSeeks ~/ repeatsPerSeekStep).clamp(0, seekSteps.length - 1)];
-    unawaited(widget.player.seekBy(step * direction));
-  }
 
   void _drop() {
     _scrubber.confirm();
@@ -74,16 +54,21 @@ class _SongTimelineState extends State<SongTimeline> {
   @override
   Widget build(BuildContext context) {
     final playback = widget.player.playback;
-    return RemoteArea(
+    return MarkKeys(
+      mark: _scrubber,
       focusNode: widget.focusNode,
-      onPress: _onPress,
+      onSelect: widget.onSelect,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      skip: songStep,
+      // It is there in a moment.
+      rest: Duration.zero,
       // Moves twice a second, and nothing else on the screen has to be drawn again for it.
       child: RepaintBoundary(
         child: ObserveAll([
           playback.position,
           playback.state,
           _scrubber.target,
+          _scrubber.sign,
         ], builder: (context) => _tell(_buildLine())),
       ),
     );
@@ -95,7 +80,23 @@ class _SongTimelineState extends State<SongTimeline> {
     final position = _scrubber.target.value ?? playback.position.value;
     final isLit = _hasFocus || _scrubber.isHeld;
     final span = TimelineSpan(end: duration);
-    final track = _Track(share: span.shareOf(position), isLit: isLit, hasKnob: isLit || Hands.areFingers(context));
+    final track = MarkMotion(
+      mark: _scrubber,
+      span: span,
+      builder: (context, share) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _Track(share: share, isLit: isLit, hasKnob: isLit || Hands.areFingers(context)),
+          Positioned(
+            bottom: _Track._knob + MarkLabel.gap,
+            left: 0,
+            right: 0,
+            height: 0,
+            child: MarkLabel(mark: _scrubber, share: share, describe: _describe),
+          ),
+        ],
+      ),
+    );
     Aim aim(LineSpot spot) => _scrubber.aim(span.placeAt(spot.share), reach: span.length * spot.reach);
     return _Line(
       position: position,
@@ -123,16 +124,15 @@ class _SongTimelineState extends State<SongTimeline> {
     final playback = widget.player.playback;
     final PlaybackState(:item, :duration) = playback.state.value;
     final position = playback.position.value;
-    final step = seekSteps.first;
     return SpokenLine(
       item: item,
       value: _describe(position),
       valueAfter: (direction) {
-        final place = position + step * direction;
+        final place = position + songStep * direction;
         return _describe(place.isNegative ? Duration.zero : (place > duration ? duration : place));
       },
       onStep: widget.player.canSeek && duration > Duration.zero
-          ? (direction) => unawaited(widget.player.seekBy(step * direction))
+          ? (direction) => unawaited(widget.player.seekBy(songStep * direction))
           : null,
       isSpoken: Hands.areFingers(context),
       child: line,
@@ -215,8 +215,8 @@ class _Track extends StatelessWidget {
 
   static const _knob = 18.0;
 
-  /// How much of it is over, from 0 to 1.
-  final double share;
+  /// How much of it is over, from 0 to 1, from frame to frame.
+  final ValueListenable<double> share;
   final bool isLit;
 
   /// Whether it has something for a finger to take hold of.
@@ -224,26 +224,43 @@ class _Track extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
     height: _knob,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: ProgressLine(progress: share, height: isLit ? 9 : 5),
-        ),
-        if (hasKnob)
-          Align(
-            alignment: Alignment(share * 2 - 1, 0),
-            child: Container(
-              width: _knob,
-              height: _knob,
-              decoration: const BoxDecoration(color: Palette.focus, shape: BoxShape.circle),
-            ),
-          ),
-      ],
+    child: CustomPaint(
+      painter: _TrackPainter(share, thickness: isLit ? 9 : 5, knob: hasKnob ? _knob : 0),
     ),
   );
+}
+
+class _TrackPainter extends CustomPainter {
+  _TrackPainter(this.share, {required this.thickness, required this.knob}) : super(repaint: share);
+
+  final ValueListenable<double> share;
+  final double thickness;
+  final double knob;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.height / 2;
+    final line = Rect.fromLTWH(0, middle - thickness / 2, size.width, thickness);
+    canvas
+      ..save()
+      ..clipRRect(RRect.fromRectAndRadius(line, Radius.circular(thickness / 2)))
+      ..drawRect(line, Paint()..color = ProgressLine.ahead)
+      ..drawRect(
+        Rect.fromLTWH(line.left, line.top, line.width * share.value, thickness),
+        Paint()..color = Palette.accent,
+      )
+      ..restore();
+    if (knob > 0) {
+      // It stays within the line.
+      final along = knob / 2 + (size.width - knob) * share.value;
+      canvas.drawCircle(Offset(along, middle), knob / 2, Paint()..color = Palette.focus);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrackPainter old) => old.share != share || old.thickness != thickness || old.knob != knob;
 }
 
 class TransportButton {

@@ -189,9 +189,8 @@ const buttonsBesideMore = 3;
 /// More artists of one song than this would only be in the way.
 const artistLinkLimit = 3;
 
-/// Seek steps by how long the key has been held.
-const seekSteps = [Duration(seconds: 10), Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)];
-const repeatsPerSeekStep = 6;
+/// How far the keys go along the line of a song.
+const songStep = Duration(seconds: 10);
 
 /// Rows moved at once by how long the key has been held, in lists long enough for it.
 const rowSteps = [1, 1, 3, 10, 30, 100, 200];

@@ -195,6 +195,7 @@ export 'src/remote/playing_elsewhere.dart';
 export 'src/remote/remote_commands.dart';
 export 'src/remote/remote_devices.dart';
 export 'src/remote/remote_link.dart';
+export 'src/remote/remote_mark.dart';
 export 'src/remote/remote_player.dart';
 export 'src/remote/server_link.dart';
 export 'src/remote/session_news.dart';

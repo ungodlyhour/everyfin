@@ -1,16 +1,25 @@
+import 'package:client/components/mark_label.dart';
 import 'package:client/components/mark_motion.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/control_screen.dart';
+import 'package:client/screens/remote/control_timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'held_key.dart';
+import 'live_tv_server.dart';
+import 'music_server.dart';
+import 'other_device.dart';
 
 /// Holding an arrow while a film plays.
 void main() {
@@ -254,6 +263,165 @@ void main() {
       await tester.pump();
       expect(target(tester), Duration.zero);
       expect(times(tester), hasLength(1));
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('on a channel a held key ends at live, and goes there', (tester) async {
+    final server = LiveTvServer(tester, ahead: const Duration(hours: 1));
+    server.context.platform.relay = FakeRelay();
+    final ctx = await server.open();
+    await ctx.press([select]);
+    await ctx.press([select]);
+    final playback = ctx.session.player.playback;
+    await holdDown(ctx, left, const Duration(milliseconds: 1200));
+    await ctx.shoot('live-run-back');
+    await tester.sendKeyUpEvent(left);
+    await tester.pump();
+    await ctx.shoot('live-after');
+    expect(target(tester), isNotNull);
+    await ctx.settle(heldScrubDelay);
+    expect(playback.isBehind, isTrue);
+
+    await holdDown(ctx, right, const Duration(seconds: 6));
+    await tester.sendKeyUpEvent(right);
+    await tester.pump();
+    await ctx.shoot('live-at-the-end');
+    expect(told(tester), t('live'));
+    await ctx.settle(heldScrubDelay);
+    expect(playback.isAtLive, isTrue);
+    await ctx.finish();
+  });
+
+  group('in a song', () {
+    Iterable<String> jumps(TestContext ctx) => ctx.playing.log.where((entry) => entry.startsWith('seek'));
+
+    /// Three minutes long, and at 10 seconds.
+    Future<TestContext> listen(WidgetTester tester) async {
+      final ctx = TestContext(tester, MusicServer(songs: 2).all());
+      await ctx.start();
+      await ctx.playSongs(2);
+      await ctx.playUntil(const Duration(seconds: 10));
+      await ctx.press([up]);
+      ctx.playing.log.clear();
+      return ctx;
+    }
+
+    List<String> labels(WidgetTester tester) => [
+      for (final text in tester.widgetList<RichText>(
+        find.descendant(of: find.byType(MarkLabel), matching: find.byType(RichText)),
+      ))
+        text.text.toPlainText(),
+    ];
+
+    testWidgets('a press goes ten seconds as soon as it is let go', (tester) async {
+      final ctx = await listen(tester);
+      await sendKey(tester, right);
+      await tester.pump();
+      expect(jumps(ctx), ['seek 20']);
+      expect(labels(tester), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('a held key runs, and the song goes there once', (tester) async {
+      final ctx = await listen(tester);
+      await holdDown(ctx, right, const Duration(seconds: 2));
+      expect(jumps(ctx), isEmpty);
+      expect(labels(tester), [matches(r'^\d+:\d\d  ›+$')]);
+
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      expect(labels(tester), hasLength(3), reason: 'where the next presses lead');
+      await sendKey(tester, left);
+      await tester.pump();
+      expect(jumps(ctx), isEmpty);
+
+      await ctx.settle(heldScrubDelay);
+      expect(jumps(ctx), hasLength(1));
+      expect(labels(tester), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('OK goes there at once and pauses nothing, and Back leaves the song and the page as they were', (
+      tester,
+    ) async {
+      final ctx = await listen(tester);
+      await holdDown(ctx, right, const Duration(seconds: 2));
+      await tester.sendKeyUpEvent(right);
+      await ctx.back();
+      await ctx.settle(heldScrubDelay * 2);
+      expect(jumps(ctx), isEmpty);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+
+      await holdDown(ctx, right, const Duration(seconds: 2));
+      await tester.sendKeyUpEvent(right);
+      await sendKey(tester, select);
+      await tester.pump();
+      expect(jumps(ctx), hasLength(1));
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.back();
+      expect(find.byType(NowPlayingScreen), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('on another device', () {
+    /// A film there, 40 minutes into two hours, with its controls open here.
+    Future<TestContext> control(WidgetTester tester) async {
+      final playing = newDevice(item: newPlayingFilm(3), play: {'PositionTicks': const Duration(minutes: 40).inTicks});
+      final ctx = TestContext(tester, {
+        'GET /Sessions': [playing],
+        'POST /Sessions/s2/Playing/Seek': 204,
+        'POST /Sessions/s2/Playing/Pause': 204,
+        'GET /Items/m3': newFilm(3),
+      });
+      await ctx.start();
+      await ctx.session.devices.choose(SessionInfoDto(playing));
+      openControls(tester.state(find.byType(Navigator).first));
+      await ctx.settle();
+      tester.widget<ControlTimeline>(find.byType(ControlTimeline)).focusNode.requestFocus();
+      await tester.pump();
+      return ctx;
+    }
+
+    Iterable<int> jumps(TestContext ctx) => ctx.server
+        .to('/Sessions/s2/Playing/Seek')
+        .map((request) => int.parse(request.uri.queryParameters['seekPositionTicks']!).ticks.inSeconds);
+
+    testWidgets('a held key runs, and the device hears of one jump', (tester) async {
+      final ctx = await control(tester);
+      await holdDown(ctx, right, const Duration(seconds: 2));
+      expect(find.byType(MarkLabel), findsOneWidget);
+      expect(find.textContaining('›', findRichText: true), findsOneWidget);
+      expect(jumps(ctx), isEmpty);
+      await ctx.shoot('device-run');
+
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      await ctx.shoot('device-after');
+      final there = target(tester)!;
+      await ctx.settle(heldScrubDelay);
+      expect(jumps(ctx), [there.inSeconds]);
+      expect(there, greaterThan(const Duration(minutes: 43)));
+      await ctx.finish();
+    });
+
+    testWidgets('OK goes there at once, and Back forgets the place and stays', (tester) async {
+      final ctx = await control(tester);
+      await sendKey(tester, right);
+      await tester.pump();
+      await sendKey(tester, select);
+      await tester.pump();
+      expect(jumps(ctx), hasLength(1));
+      expect(ctx.server.to('/Sessions/s2/Playing/Pause'), isEmpty);
+
+      await sendKey(tester, right);
+      await tester.pump();
+      await ctx.back();
+      expect(target(tester), isNull);
+      await ctx.settle(scrubDelay * 2);
+      expect(jumps(ctx), hasLength(1));
+      expect(find.byType(ControlScreen), findsOneWidget);
       await ctx.finish();
     });
   });

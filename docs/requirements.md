@@ -169,7 +169,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Holding the key runs along the line, faster and faster. It begins with half a minute of the video in a second, and at full speed the whole video would be over in five. That goes by time and not by how often a remote repeats its keys, so it is the same on every TV and every keyboard. A short video never rushes by.
 - The mark moves evenly then, with its picture and its time, and one to three arrows beside the time say how fast it goes. The video stays where it is, and the server is asked for one jump, at the end.
 - Letting go puts the mark at what was to be seen a quarter of a second before, because every hand is late by that much. Where a chapter or an intro begins or ends just there, it stands exactly at that. A key that was held only a little too long was one press.
-- After that, presses are for coming closer. The first is as long as that speed asks for, 60, 30 or 10 seconds, and each turn makes them shorter, down to 2. The video goes there a little later than after a press by itself, and then a press is as long as the person has chosen again.
+- After that, presses are for coming closer. The first is as long as that speed asks for, 60, 30 or 10 seconds, and each turn makes them shorter, down to 2. A smaller, darker picture on each side of the one above the mark shows where the next press leads, or only its time where the server has no other picture for that. The video goes there a little later than after a press by itself, and then a press is as long as the person has chosen again.
 - While a key is held, the other arrow ends that and is the first turn. OK goes there at once, and Back leaves everything as it was. The key does nothing more after those two until it is pressed again. When a TV never says that a key was let go, the mark stands half a second later, where it was last heard of.
 - The mark stops a little before the end, because the end itself starts the next video.
 - Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.
@@ -389,12 +389,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys. On a page that scrolls under it, it goes with the top of the page and comes back with it. For a finger, and where a page is narrow, a strip at the lower edge takes its place (PHN-7).
 - The keys for play, pause, stop, next and previous work on every screen while music plays, also in photos and books, where they otherwise turn pages and run the slideshow. On a list they start what is highlighted only while nothing plays. The keys for forward and rewind go as far as PLY-1 says.
+- On the line of a song or an audiobook the keys do what they do in a video (PLY-1): a press is ten seconds and goes there at once, a held key runs, and presses after that get shorter. Nothing is heard of the places in between. What stands above the mark is the time, and where the next presses lead.
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why, on whatever screen someone is, and the sign shows it. While the server is only out of reach, it waits.
 - An audiobook plays on the same screen, from where it was left, without what only makes sense for songs: lyrics, shuffling, repeating and instant mixes. How far someone got shows in the lists as soon as it stops.
 - When a TV hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that. Where PPL-1 asks who is there first, it does not go on. On phones, tablets and computers it plays on out of sight (PHN-30, IOS-9).
 
-**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there, and once more on a photo and in a book. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
+**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there, and once more on a photo and in a book. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour. In a long audiobook hold right for two seconds on the line, let go, and press left twice: it goes on from there after a moment. Do it again and press Back: it plays on where it was.
 
 ### MUS-2: what a selected song does
 
@@ -1222,11 +1223,12 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - While a device is chosen there is a button at the top of the first screen, which leads to its controls. On phones, tablets with a touchscreen and small windows it stands at the lower edge instead, and the controls have the form of a remote (PHN-28).
 - The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
+- On the line the keys, the mouse and a finger do what they do for a video that plays here (PLY-1, DSK-10), and the device gets one jump. Back forgets the place first, and leaves the controls after that.
 - When the device goes away, the controls close, playing happens here again, and the client says so.
 - Something sent to this client from elsewhere always plays here.
 - The keys for playing (pause, stop, next, back and ahead, and those of a keyboard in DSK-8) are for what that device plays, on every page and on a TV too, as they are for music that plays here. The play key then starts nothing that is highlighted, except that it goes from one channel to another (LTV-5). With nothing on there, it sends what is highlighted.
 
-**Check:** play a series on another device. Pause there and here, move along the time line, change the subtitles, and let the next episode start. Turn the other device off halfway.
+**Check:** play a series on another device. Pause there and here, move along the time line with a press and with a held key, change the subtitles, and let the next episode start. Turn the other device off halfway.
 
 ### DEV-3: watching together
 

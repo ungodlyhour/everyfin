@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
+import '../../components/mark_label.dart';
 import '../../components/mark_motion.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
@@ -57,6 +58,9 @@ class Timeline extends StatefulWidget {
 class _TimelineState extends State<Timeline> {
   /// So near to where one was, in the reach of a hand, that a finger means to leave everything as it is.
   static const _backReach = 2.5;
+
+  /// Room beside the line, which its times have.
+  static const _besideLine = (before: 136.0, after: 100.0);
 
   /// Across the room the line is only for where someone is.
   late final bool _isNear = ServicesScope.of(context).platform.isNear;
@@ -149,15 +153,22 @@ class _TimelineState extends State<Timeline> {
               parts: _isNear ? widget.player.parts.value : const [],
               hasFocus: _hasFocus,
               isForFingers: _isForFingers,
-              bubble: target == null || !_hasBubble
+              above: target == null || !_hasBubble
                   ? null
-                  : _buildBubble(
-                      target,
-                      isLive: _scrubber.isAtLive,
-                      sign: sign == null ? null : formatRun(sign, Directionality.of(context)),
-                      isRunning: sign != null,
+                  : AboveMark(
+                      share: mark,
+                      beside: _buildSteps(target),
+                      beyond: _besideLine,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: _bubbleWidth),
+                        child: _buildBubble(
+                          target,
+                          isLive: _scrubber.isAtLive,
+                          sign: sign == null ? null : formatRun(sign),
+                          isRunning: sign != null,
+                        ),
+                      ),
                     ),
-              beside: target == null || !_hasBubble ? null : _buildSteps(target),
             ),
           );
           final line = Row(
@@ -379,15 +390,11 @@ class TimelineTrack extends StatelessWidget {
     this.target,
     this.chapters = const [],
     this.parts = const [],
-    this.bubble,
-    this.beside,
+    this.above,
     this.isForFingers = false,
   });
 
   static const _height = 26.0;
-
-  /// Room beside the line, which its times have.
-  static const _beside = (before: 136.0, after: 100.0);
 
   final TimelineSpan span;
   final Duration position;
@@ -406,17 +413,12 @@ class TimelineTrack extends StatelessWidget {
   final List<Segment> parts;
   final bool hasFocus;
 
-  /// What stands above the mark while it is being moved.
-  final Widget? bubble;
-
-  /// See [AboveMark.beside].
-  final ({Widget before, Widget after})? beside;
+  /// What stands above the mark while it is being moved, see [AboveMark].
+  final Widget? above;
 
   /// Whether there is always something to take hold of. Then it also shows where live is, and where the video was before
   /// the mark was moved.
   final bool isForFingers;
-
-  double get _bubbleWidth => isForFingers ? SeekBubble.width : SeekPreviewImage.usualWidth;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -446,14 +448,8 @@ class TimelineTrack extends StatelessWidget {
             ),
           ),
         ),
-        if (bubble case final Widget bubble)
-          Positioned(
-            bottom: _height + 10,
-            left: 0,
-            right: 0,
-            height: 0,
-            child: AboveMark(share: mark, width: _bubbleWidth, beside: beside, beyond: _beside, child: bubble),
-          ),
+        if (above case final Widget above)
+          Positioned(bottom: _height + MarkLabel.gap, left: 0, right: 0, height: 0, child: above),
       ],
     ),
   );

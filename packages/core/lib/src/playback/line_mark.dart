@@ -41,7 +41,7 @@ abstract class LineMark {
   /// How far a press goes, 1 on or -1 back.
   Duration skipOf(int direction);
 
-  /// How long the hand has to rest after a press before anything goes to the mark.
+  /// How long the hand has to rest after a skip before anything goes to the mark.
   Duration get rest;
 
   /// Where a jump to [place] ends.
@@ -84,32 +84,37 @@ abstract class LineMark {
   int? _rung;
   int _way = 0;
 
+  /// How long the hand rests after the press of the key that is down, as long as that is a skip.
+  Duration _pressRest = Duration.zero;
+
   /// One skip, for a button that says so.
   void move(int direction) => _press(direction, isSkip: true);
 
   /// The key for one way, 1 or -1, went down. What plays waits until it is let go, or it would go there before a slow remote
-  /// says that the key is held.
-  void press(int direction) {
-    _press(direction, wait: keyRepeatTimeout);
+  /// says that the key is held. A line can have a [skip] and a [rest] of its own for its keys.
+  void press(int direction, {Duration? skip, Duration? rest}) {
+    _press(direction, skip: skip, rest: rest, wait: keyRepeatTimeout);
     _down = isHeld ? null : direction;
   }
 
-  void _press(int direction, {bool isSkip = false, Duration wait = Duration.zero}) {
+  void _press(int direction, {bool isSkip = false, Duration? skip, Duration? rest, Duration wait = Duration.zero}) {
     if (!canSeek || isHeld) {
       return;
     }
 
+    final wanted = skip ?? skipOf(direction);
     if (_isEndless) {
-      jumpTo(position + skipOf(direction) * direction);
+      jumpTo(position + wanted * direction);
       return;
     }
 
     _endRun(_steady());
     _rung = isSkip ? null : _rungAfter(direction);
     _way = direction;
-    final step = _rung == null ? skipOf(direction) : scrubSteps[_rung!];
+    _pressRest = rest ?? this.rest;
+    final step = _rung == null ? wanted : scrubSteps[_rung!];
     _put((target.value ?? position) + step * direction, direction: direction);
-    _settle(_rest, wait: wait);
+    _settle(_restAfterKey, wait: wait);
   }
 
   /// That key is still down. The run goes by the time since the first of these, and not by how many come.
@@ -206,11 +211,11 @@ abstract class LineMark {
     }
     final found = hasRun && !isAtEnd ? _attract(seen, handScatter * speed) : seen;
     _put((found - from) * direction < Duration.zero ? from : found, direction: direction);
-    _settle(_rest);
+    _settle(_restAfterKey);
     sign.value = null;
   }
 
-  Duration get _rest => _rung == null ? rest : heldScrubDelay;
+  Duration get _restAfterKey => _rung == null ? _pressRest : heldScrubDelay;
 
   int _rungFor(double speed) {
     final reach = scrubStepReach * speed;
@@ -279,7 +284,7 @@ abstract class LineMark {
   void put(Duration place) {
     _endRun(_steady());
     _tell(place);
-    _settle(_rest);
+    _settle(_rung == null ? rest : heldScrubDelay);
   }
 
   void _put(Duration place, {required int direction}) {
@@ -311,12 +316,11 @@ abstract class LineMark {
 
   void _go() {
     final place = target.value;
-    final isLive = isAtLive;
-    _forget();
     // The next title may have started meanwhile.
     if (place != null && itemId == _itemId) {
-      isLive ? jumpToLive() : jumpTo(place);
+      isAtLive ? jumpToLive() : jumpTo(place);
     }
+    _forget();
   }
 
   void cancel() {

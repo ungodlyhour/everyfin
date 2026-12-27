@@ -499,6 +499,68 @@ void main() {
     });
   });
 
+  group('a line whose keys have a length and a rest of their own', () {
+    const skip = Duration(seconds: 10);
+
+    void press(int direction, int milliseconds) {
+      sut.press(direction, skip: skip, rest: Duration.zero);
+      rest(milliseconds);
+      sut.release(direction);
+    }
+
+    test('goes there as soon as the key is let go', () {
+      inTime(() {
+        sut.press(1, skip: skip, rest: Duration.zero);
+        rest(90);
+        expect(seconds(), from + 10);
+        expect(sut.jumps, isEmpty);
+        sut.release(1);
+        expect(sut.target.value, isNull);
+        expect(sut.jumps, [from + 10]);
+        press(-1, 90);
+        expect(sut.jumps, [from + 10, from]);
+      });
+    });
+
+    test('goes there at once after a key that was held only a little too long', () {
+      inTime(() {
+        sut.press(1, skip: skip, rest: Duration.zero);
+        rest(400);
+        sut.repeat(1);
+        rest(100);
+        sut.release(1);
+        expect(sut.jumps, [from + 10]);
+      });
+    });
+
+    test('runs as any other, and rests as long after that', () {
+      inTime(() {
+        sut.press(1, skip: skip, rest: Duration.zero);
+        for (var i = 0; i < 20; i++) {
+          rest(100);
+          sut.repeat(1);
+        }
+        sut.release(1);
+        final there = seconds()!;
+        expect(there, greaterThan(from + 120));
+        press(-1, 90);
+        expect(sut.jumps, isEmpty);
+        rest(heldScrubDelay.inMilliseconds);
+        expect(sut.jumps.single, lessThan(there));
+      });
+    });
+  });
+
+  test('what plays is sent there before the mark is gone, so that nobody hears of a place in between', () {
+    inTime(() {
+      final seen = <String>[];
+      sut.target.listen((target) => seen.add('${target?.inSeconds} ${sut.jumps}'));
+      hold(1, 90);
+      rest(fileScrubDelay.inMilliseconds);
+      expect(seen, ['${from + 30} []', 'null [${from + 30}]']);
+    });
+  });
+
   group('a hand that has the mark', () {
     test('ends a held key', () {
       inTime(() {
