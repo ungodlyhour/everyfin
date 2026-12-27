@@ -91,7 +91,14 @@ class CastStage implements CastCarrier {
   }
 
   @override
-  Future<bool> hasOn(String page) => _with((device) async => (await device.getStatus()).find(page) != null);
+  Future<CastLook> look() => _with((device) async {
+    final CastStatus(:pages, :isActiveInput, :isStandby) = await device.getStatus();
+    final page = pages?.where((page) => !page.isIdleScreen).firstOrNull;
+    return (
+      shown: page == null ? null : (id: page.id, name: page.name),
+      isFree: page == null && (pages?.isNotEmpty ?? false) && isActiveInput && !isStandby,
+    );
+  });
 
   @override
   Future<bool> knows(String page) => _with((device) => device.knows(page));

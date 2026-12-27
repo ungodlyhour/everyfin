@@ -50,7 +50,17 @@ void main() {
 
     expect(status.pages!.single.isIdleScreen, isTrue);
     expect((status.volume!.level, status.volume!.isMuted, status.volume!.isFixed), (0.5, false, false));
-    expect(status.isStandby, isFalse);
+    expect((status.isStandby, status.isActiveInput), (false, false));
+  });
+
+  test('says whether the screen shows it', () async {
+    device
+      ..isActiveInput = true
+      ..isStandby = true;
+
+    final status = await sut.getStatus();
+
+    expect((status.isStandby, status.isActiveInput), (true, true));
   });
 
   group('knows', () {

@@ -57,7 +57,7 @@ class CastVolume {
 
 /// What a device says about itself.
 class CastStatus {
-  const CastStatus._({required this.pages, required this.volume, required this.isStandby});
+  const CastStatus._({required this.pages, required this.volume, required this.isStandby, required this.isActiveInput});
 
   /// Null when the message is about something else.
   static CastStatus? read(CastMessage message) =>
@@ -71,6 +71,7 @@ class CastStatus {
       },
       volume: CastVolume._read(status['volume']),
       isStandby: status['isStandBy'] == true,
+      isActiveInput: status['isActiveInput'] == true,
     ),
     _ => null,
   };
@@ -82,6 +83,9 @@ class CastStatus {
 
   /// The screen is off, or shows something else than the device.
   final bool isStandby;
+
+  /// The screen shows the device. Not every one knows that.
+  final bool isActiveInput;
 
   CastPage? find(String page) => pages?.where((found) => found.id == page).firstOrNull;
 }

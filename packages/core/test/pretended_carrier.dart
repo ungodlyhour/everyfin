@@ -46,7 +46,12 @@ class PretendedCarrier implements CastCarrier, PretendedGuest {
   }
 
   @override
-  Future<bool> hasOn(String page) => _reach().then((_) => _device.pageId == page);
+  Future<CastLook> look() => _reach().then(
+    (_) => switch (_device.pageId) {
+      null => (shown: null, isFree: _device.isActiveInput && !_device.isStandby),
+      final id => (shown: (id: id, name: _device.page!.name), isFree: false),
+    },
+  );
 
   @override
   Future<bool> knows(String page) => _reach().then((_) => _device.pages.containsKey(page));
@@ -159,7 +164,7 @@ class PretendedCarrier implements CastCarrier, PretendedGuest {
   }
 
   @override
-  void look() {
+  void notice() {
     if (hasPage && _device.page != _page) {
       _forgetPage();
       _onChanged(CastChange.cleared);
@@ -186,7 +191,7 @@ class PretendedCarrier implements CastCarrier, PretendedGuest {
     if (_absence case final Completer<void> absence when _isWatched && !_isLeft) {
       _absence = null;
       _device.guests.add(this);
-      look();
+      notice();
       _onChanged(CastChange.back);
       absence.complete();
     }

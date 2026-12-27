@@ -48,7 +48,7 @@ abstract interface class PretendedGuest {
   void hear(String namespace, Json words);
 
   /// Something is another way on the device now.
-  void look();
+  void notice();
 
   /// Nothing gets from here to there any more.
   void hangUp();
@@ -121,6 +121,10 @@ class PretendedDevice {
   double level = 0.5;
   bool isMuted = false;
 
+  /// Whether its screen shows it, as far as it knows.
+  bool isActiveInput = false;
+  bool isStandby = false;
+
   /// Another level does not make it louder than silence, as on some speakers.
   bool staysMuted = false;
 
@@ -151,6 +155,8 @@ class PretendedDevice {
           'isIdleScreen': running == null,
         },
       ],
+      'isActiveInput': isActiveInput,
+      'isStandBy': isStandby,
     };
   }
 
@@ -244,7 +250,7 @@ class PretendedDevice {
       sender.say(deviceNamespace, {'type': 'RECEIVER_STATUS', 'requestId': 0, 'status': _status});
     }
     for (final guest in [...guests]) {
-      guest.look();
+      guest.notice();
     }
   }
 }

@@ -26,6 +26,13 @@ typedef CastSaying = ({String namespace, Json? words});
 /// The level is from 0 to 1.
 typedef CastLoudness = ({double level, bool isMuted});
 
+/// A page on a device, with the name that somebody knows it by.
+typedef CastShown = ({String id, String name});
+
+/// What a device has on. That is null when nothing is, and when the device does not say. It [isFree] only when it says
+/// itself that it shows a room its own idle screen.
+typedef CastLook = ({CastShown? shown, bool isFree});
+
 enum CastFailureKind {
   /// The device or its page says no.
   refused,
@@ -59,8 +66,8 @@ abstract interface class CastCarrier {
   /// From now on [onSaid] hears our page, and [onChanged] how the device is.
   void follow({required void Function(CastSaying said) onSaid, required void Function(CastChange change) onChanged});
 
-  /// Whether the device has [page] on. This and the next change nothing there.
-  Future<bool> hasOn(String page);
+  /// Looks at what the device has on. This and the next change nothing there.
+  Future<CastLook> look();
 
   /// Whether it would begin with [page].
   Future<bool> knows(String page);

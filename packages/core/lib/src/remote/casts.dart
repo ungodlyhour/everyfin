@@ -379,7 +379,7 @@ class Casts {
 
     try {
       final kept = _findKept(device);
-      if (kept != null && await carrier.hasOn(kept.page)) {
+      if (kept != null && (await carrier.look()).shown?.id == kept.page) {
         return kept._place;
       }
 
