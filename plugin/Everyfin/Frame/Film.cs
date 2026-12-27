@@ -21,7 +21,8 @@ internal sealed class Film
         Title = Guid.TryParse(route["itemId"] as string, out var title) ? title : Guid.Empty;
         Version = Guid.TryParse(Ask("MediaSourceId"), out var version) ? version : Title;
         Channel = route["streamId"] as string ?? Ask("LiveStreamId");
-        Device = Ask("DeviceId") ?? http.User.FindFirstValue("Jellyfin-DeviceId");
+        NamedDevice = Ask("DeviceId");
+        Device = NamedDevice ?? (http.User.FindFirstValue("Jellyfin-DeviceId") is { Length: > 0 } signedIn ? signedIn : null);
         Playback = Ask("PlaySessionId");
         IsSubtitles = controller == "Subtitle";
         IsList = action == "GetLiveHlsStream" || action.Contains("Playlist", StringComparison.Ordinal);
@@ -45,6 +46,9 @@ internal sealed class Film
 
     /// <summary>Some apps do not say which one it is for, nor which playback.</summary>
     public string? Device { get; }
+
+    /// <summary>The device that its address names, for which it certainly is. The sign-in may be that of a phone when a Chromecast plays it.</summary>
+    public string? NamedDevice { get; }
 
     /// <summary>The number that the server gave the playback, or that an app has made up.</summary>
     public string? Playback { get; }

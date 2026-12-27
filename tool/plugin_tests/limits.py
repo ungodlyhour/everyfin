@@ -73,6 +73,7 @@ class App:
         self.token, self.id = signed_in["AccessToken"], signed_in["User"]["Id"]
         self.identity += f', Token="{self.token}"'
         self.orders, self.messages, self.events, self.is_stopped, self.title = [], [], [], threading.Event(), None
+        self.is_paused = False
         if is_heard:
             self.ask("POST", "/Sessions/Capabilities/Full", {"PlayableMediaTypes": ["Video", "Audio"], "SupportedCommands": ["DisplayMessage"], "SupportsMediaControl": True})
             self.listen()
@@ -149,7 +150,7 @@ class App:
 
     def report(self, what, at):
         self.ask("POST", f"/Sessions/Playing{what}", {"ItemId": self.title, "MediaSourceId": self.source["Id"], "PlaySessionId": self.playback, "PositionTicks": int(at * TICKS),
-                                                       "LiveStreamId": self.source.get("LiveStreamId"), "IsPaused": False, "CanSeek": True, "PlayMethod": "DirectPlay"})
+                                                       "LiveStreamId": self.source.get("LiveStreamId"), "IsPaused": self.is_paused, "CanSeek": True, "PlayMethod": "DirectPlay"})
 
     def play(self, title, profile, start=0, tells=True):
         """Begins to play, and goes on until it is stopped or gets nothing more. Everything that happens is noted with its time."""
@@ -166,6 +167,12 @@ class App:
             threads.append(threading.Thread(target=self.tell, args=(start,), daemon=True))
         for thread in threads:
             thread.start()
+
+    def hold(self, title):
+        """Has it paused and says so, and loads nothing."""
+        self.title, self.source, self.playback, self.is_paused = title, {"Id": title}, None, True
+        self.report("", 0)
+        threading.Thread(target=self.tell, args=(0,), daemon=True).start()
 
     def guard(self, load):
         try:
@@ -280,7 +287,7 @@ def check(jellyfin):
     ways = {"file": (film, AS_IT_IS), "pieces": (film, IN_PIECES), "channel": (channel, IN_PIECES)}
     obeying, defying = ([f"{way}-{how}" for way in ways] for how in ("obeys", "defies"))
     silent = ["silent-file", "silent-pieces", "silent-channel"]
-    names = [*obeying, *defying, *silent, "nearly", "warned", "tv", "parent"]
+    names = [*obeying, *defying, *silent, "nearly", "warned", "paused", "tv", "parent"]
     ids = {name: str(uuid.UUID(jellyfin.call("POST", "/Users/New", {"Name": name, "Password": PASSWORD})["Id"])) for name in names}
 
     def set_limits(**minutes):
@@ -322,6 +329,11 @@ def check(jellyfin):
     apps["nearly"].play(episode, AS_IT_IS, start=EPISODE_SECONDS - 30)
     for way, name in zip(ways.values(), silent):
         apps[name].play(*way, tells=False)
+    # A television has a film paused and says so, and a phone of the same person plays it without a word.
+    phones = {name: App(jellyfin, name, device=f"phone-of-{name}") for name in ("paused",)}
+    apps["paused"].hold(film)
+    for phone in phones.values():
+        phone.play(film, AS_IT_IS, tells=False)
     for app, way in zip(parents, ways.values()):
         app.play(*way)
     leave("nearly", 5)
@@ -371,8 +383,8 @@ def check(jellyfin):
         expect("half of a film", len(answer.read()), FILM_SECONDS // 2 * RATE)
     until(lambda: before - stand(app)["left"] >= FILM_SECONDS // 2 - 2, "the copy is paid for", NOT_REPORTED + 10)
     assert before - stand(app)["left"] < FILM_SECONDS // 2 + 10, f"A copy of {FILM_SECONDS // 2} seconds cost {before - stand(app)['left']}"
-    for name in silent:
-        watched, cost = time.time() - next(when for when, _ in apps[name].events), 6000 - stand(apps[name])["left"]
+    for name, app in {**{name: apps[name] for name in silent}, **phones}.items():
+        watched, cost = time.time() - next(when for when, _ in app.events), 6000 - stand(app)["left"]
         assert abs(watched - cost) < 12, f"{name} has watched {watched:.0f} seconds without a word and paid for {cost}"
 
     # Such an app is told to stop, too, although nobody has heard from it.
@@ -390,7 +402,7 @@ def check(jellyfin):
     expect("one that a parent has asked for as well", load(address), 200)
 
     # Whoever watched a channel leaves it, and the tuner is free again.
-    for app in [*parents, *apps.values()]:
+    for app in [*parents, *apps.values(), *phones.values()]:
         app.is_stopped.set()
     jellyfin.call("POST", "/LiveStreams/Close", liveStreamId=apps["silent-channel"].source["LiveStreamId"])
     until(lambda: tuner.watching == 0, "the tuner is free")

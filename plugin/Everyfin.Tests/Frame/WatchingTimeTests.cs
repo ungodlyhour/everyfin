@@ -133,6 +133,40 @@ public sealed class WatchingTimeTests : IDisposable
         Assert.Equal(TimeSpan.Zero, Take(People.Kim));
     }
 
+    // Both have the same film, and only what goes to the television is of the player that tells of it.
+    [Theory]
+    [InlineData("?static=true&deviceId=phone", null, true)]
+    [InlineData("?static=true", "phone", true)]
+    [InlineData("?static=true&deviceId=tv", null, false)]
+    [InlineData("?static=true", null, false)]
+    public async Task A_paused_player_hides_nothing_that_goes_to_another_device(string query, string? signedIn, bool isCounted)
+    {
+        var tv = _jellyfin.Open(People.Kim, "tv", title: Title);
+        _jellyfin.Report(tv, isPaused: true);
+        var film = Look(People.Kim, "Videos", "GetVideoStream", query, signedIn);
+        await film.Send(Size / 4);
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+
+        Assert.Equal(isCounted ? Length / 4 : TimeSpan.Zero, Take(People.Kim));
+
+        _jellyfin.Clock.Pass(_sut.Patience);
+        await film.Send(1);
+        Assert.Equal(!isCounted, _sut.IsAlive(Assert.Single(_sut.FindPlayers(People.Kim))));
+    }
+
+    // Jellyfin's page for a Chromecast has the sign-in of the phone, and tells of the film as a device of its own.
+    [Theory]
+    [InlineData("?static=true", "phone", false)]
+    [InlineData("?static=true&deviceId=phone", null, true)]
+    public async Task What_goes_out_with_the_sign_in_of_another_device_is_of_the_player_that_plays_it(string query, string? signedIn, bool isCounted)
+    {
+        _jellyfin.Open(People.Kim, "chromecast", title: Title);
+        await Look(People.Kim, "Videos", "GetVideoStream", query, signedIn).Send(Size / 4);
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+
+        Assert.Equal(isCounted ? Length / 4 : TimeSpan.Zero, Take(People.Kim));
+    }
+
     // The next episode is loaded while the last one plays.
     [Theory]
     [InlineData("phone", true)]
@@ -349,9 +383,9 @@ public sealed class WatchingTimeTests : IDisposable
 
     private TimeSpan Take(Guid person) => _sut.TakeUnreported(person, _sut.FindPlayers(person));
 
-    private Microsoft.AspNetCore.Mvc.Filters.ResourceExecutingContext Look(Guid? person, string controller, string action, string query = "")
+    private Microsoft.AspNetCore.Mvc.Filters.ResourceExecutingContext Look(Guid? person, string controller, string action, string query = "", string? device = null)
     {
-        var request = FilmRequest.New(Title, controller, action, query, person);
+        var request = FilmRequest.New(Title, controller, action, query, person, device);
         _sut.Look(request);
         return request;
     }

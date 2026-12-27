@@ -106,7 +106,7 @@ public sealed class Watching
         foreach (var showing in _showings.Values.Where(showing => IsFor(showing, person)))
         {
             // What a player loads ahead is of the next title.
-            if (players.Any(player => player.IsTheirs && IsAlive(player) && IsOf(showing, player.Title, player.Device)))
+            if (players.Any(player => player.IsTheirs && IsAlive(player) && IsOf(showing, player)))
             {
                 showing.Forget();
             }
@@ -138,9 +138,15 @@ public sealed class Watching
     // Only one person can be told what it costs them.
     private static bool IsFor(Showing showing, Guid person) => showing.Who.Count == 1 && showing.Who.Contains(person);
 
-    // A channel that is sent as a file has no title, and what a player loads ahead is another one.
-    private static bool IsOf(Showing showing, Guid? title, string? device) =>
-        title is not null && (showing.Film.Title == title || (showing.Film.Device is { } to && to == device));
+    // A channel that is sent as a file has no title, and what a player loads ahead is another one. When the address does not name the device, the
+    // same title may be for this one, although a player that is paused hardly loads any more.
+    private static bool IsOf(Showing showing, Player player)
+    {
+        var film = showing.Film;
+        var isThere = film.Device is not null && film.Device == player.Device;
+        var mayBeThere = film.Device is null || (film.NamedDevice is null && !player.IsPaused);
+        return player.Title is { } title && (isThere || (mayBeThere && film.Title == title));
+    }
 
     private IReadOnlyCollection<Guid> FindCounted(Film film, HttpContext http)
     {
@@ -186,16 +192,16 @@ public sealed class Watching
         var playing = session.NowPlayingItem is { MediaType: MediaType.Video } video ? video : null;
         var rest = playing is { Type: BaseItemKind.Episode, RunTimeTicks: { } length } && session.PlayState?.PositionTicks is { } position ? length - position : (long?)null;
         var theirs = _showings.Values.Where(showing => IsFor(showing, person)).ToArray();
-        var signs = theirs.Where(showing => IsOf(showing, playing?.Id, session.DeviceId)).Select(showing => showing.LastAt);
-        return new(
+        var player = new Player(
             session.Id,
             session.DeviceId,
             playing?.Id,
             session.PlayState?.IsPaused == true,
-            signs.Append(new(session.LastPlaybackCheckIn, TimeSpan.Zero)).Max(),
+            new(session.LastPlaybackCheckIn, TimeSpan.Zero),
             rest is null ? null : TimeSpan.FromTicks(rest.Value),
             playing is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience),
             session.UserId == person);
+        return player with { LastSign = theirs.Where(showing => IsOf(showing, player)).Select(showing => showing.LastAt).Append(player.LastSign).Max() };
     }
 
     private bool IsWatching(SessionInfo session)
