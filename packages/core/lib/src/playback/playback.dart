@@ -417,6 +417,10 @@ class Playback {
   /// may still be sent there again.
   ({Duration from, Duration to, int left})? _ahead;
 
+  /// How far apart the places may be where the picture of this video can start. Nothing until a jump that was made again has
+  /// led back to before it began, and more each time that happens.
+  Duration _apart = Duration.zero;
+
   /// See [_findStart]. Those of one stream.
   ({Uri uri, Future<WholeList?> list})? _list;
 
@@ -704,6 +708,7 @@ class Playback {
     _isCustomGivenUp = isCustomGivenUp;
     _delivery = _firstDelivery(item, source);
     _indexHelp = _IndexHelp.unused;
+    _apart = Duration.zero;
     _isCutListRefused = false;
     _refusals = 0;
     _refusedTo = null;
@@ -1306,7 +1311,7 @@ class Playback {
 
     // The picture may have moved since the jump, although the player went on naming the place it was sent to.
     final landing = current - _now().difference(_movedAt!) * pace;
-    final isPast = ahead.left > 1 && landing > ahead.to + lateLimit && landing - picturesApart > ahead.from;
+    final isPast = ahead.left > 1 && landing > ahead.to + lateLimit && landing - _apart > ahead.from;
     return isPast || (landing <= ahead.from && current < ahead.to);
   }
 
@@ -1321,7 +1326,11 @@ class Playback {
   /// is left where it lands.
   Future<void> _repeatJump(Duration current) {
     final (:from, :to, :left) = _ahead!;
-    _ahead = (from: from, to: to, left: current > to ? left - 1 : 0);
+    final isPast = current > to;
+    if (!isPast && left < mostRepeats) {
+      _apart += picturesApart;
+    }
+    _ahead = (from: from, to: to, left: isPast ? left - 1 : 0);
     return _jumpTo(to);
   }
 

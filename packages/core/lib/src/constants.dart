@@ -228,8 +228,8 @@ const landedAfter = Duration(seconds: 1);
 const lateLimit = Duration(seconds: 2);
 const furtherBack = Duration(seconds: 5);
 
-/// How far apart the places are at most, in nearly every file, where its picture can start. Whoever is sent back less far
-/// than this from past the mark may end up before where they were.
+/// How far apart the places are at most, in nearly every file, where its picture can start. In a film that has shown it,
+/// whoever is sent back less far than this from past the mark may end up before where they were.
 const picturesApart = Duration(seconds: 12);
 
 /// How often a player that went past the mark is sent to the same place again: once to get to the picture before that, and

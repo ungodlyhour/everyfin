@@ -32,6 +32,7 @@ void main() {
       (2871, 10, [2880, 2870]),
       (2879, 10, [2880]),
       (47, 10, [50, 40]),
+      (25, 4, [28, 24]),
     ]) {
       test('to $to, where that is possible every $every seconds, comes to ${places.last}', () async {
         final ctx = await TvContext.play(prepare: (tv) => tv.every = _second * every);
@@ -167,6 +168,42 @@ void main() {
       expect(ctx.sut.position.value, greaterThan(_second * 1130));
     });
 
+    group('that leads back to before it began', () {
+      Future<List<int>> press(TvContext ctx, {required int from}) async {
+        ctx.sut.position.value = ctx.player.current.position = _second * from;
+        ctx.player.current.pictures.clear();
+        await ctx.press(_second * 5);
+        await ctx.time.pass(_second * 3);
+        return ctx.player.current.places;
+      }
+
+      test('does so once in a film, and longer ones are still right', () async {
+        final ctx = await TvContext.play(prepare: (tv) => tv.every = _second * 10);
+
+        expect(await press(ctx, from: 102), [110, 100, 110]);
+        expect(await press(ctx, from: 202), [210]);
+        expect(await _jump(ctx, 1101), [210, 1110, 1100]);
+      });
+
+      test('does so twice where the picture can start even less often', () async {
+        final ctx = await TvContext.play(prepare: (tv) => tv.every = _second * 15);
+
+        expect(await press(ctx, from: 92), [105, 90, 105]);
+        expect(await press(ctx, from: 182), [195, 180, 195]);
+        expect(await press(ctx, from: 272), [285]);
+      });
+
+      test('says nothing about the next film', () async {
+        final ctx = await TvContext.play(prepare: (tv) => tv.every = _second * 10);
+        await press(ctx, from: 102);
+
+        await ctx.time.run(() => ctx.sut.start(ctx.item));
+        await ctx.time.pass(_second * 20);
+
+        expect(await press(ctx, from: 202), [210, 200, 210]);
+      });
+    });
+
     test('does not hold up the next one', () async {
       final ctx = await TvContext.play();
       await ctx.seek(_second * 1101);
@@ -225,7 +262,7 @@ void main() {
       });
     });
 
-    for (final every in [2, 5, 10, 15]) {
+    for (final every in [2, 4, 5, 7, 10, 15]) {
       for (final step in [2, 5, 10, 30]) {
         test('of $step seconds always gets ahead when pictures can start every $every', () async {
           final ctx = await TvContext.play(prepare: (tv) => tv.every = _second * every);
