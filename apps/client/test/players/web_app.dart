@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:js_interop_unsafe';
 
 import 'package:client/platform/web/web_player.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
 import 'far_videos.dart';
 import 'player_promises.dart';
+import 'video_source.dart';
 
 /// Tries the player that a browser has, as a page of its own that `tool/test_web_player.sh` makes and opens. What happens is
 /// told to where the page comes from.
@@ -27,10 +29,40 @@ Future<void> _try() async {
   // The others know no such thing.
   final isSafari = web.window.has('AudioTrackList');
   final isFirefox = web.window.has('mozInnerScreenX');
+  final kind = asked['kind'] ?? 'mp4';
+
+  Future<PlayerSession> open(VideoSource server, String name) async {
+    const picture = (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false);
+    final session = await sut.open(server.find(name), picture: picture);
+    addTearDown(session.close);
+    return session;
+  }
+
+  // Comes first, because the script stays once it is there.
+  test('A film in pieces that is left before there is a script for them takes nothing from the next film', () async {
+    final (others, server) = (await FarVideos.serve(), await FarVideos.serve());
+    addTearDown(() => [others.close(), server.close()].wait);
+    final left = await open(others, 'far.m3u8');
+    final failing = expectLater(left.prepare(), throwsA(isA<PlayerException>()));
+
+    final next = await open(server, 'film.$kind');
+    expect(web.window.has('Hls'), isFalse);
+    await failing;
+    await next.prepare();
+    while (!web.window.has('Hls')) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await next.play();
+    await Future<void>.delayed(const Duration(seconds: 1));
+
+    expect(await next.getPosition(), greaterThan(const Duration(milliseconds: 300)));
+    expect(await others.countAsked(), 0);
+  });
+
   describePlayer(
     () async => sut,
     serve: FarVideos.serve,
-    kind: asked['kind'] ?? 'mp4',
+    kind: kind,
     knowsSdr: !isFirefox,
     knowsHdr: !isFirefox,
     countsOwn: false,
@@ -47,11 +79,7 @@ Future<void> _try() async {
   test('A film in pieces goes back over more than it has kept', () async {
     final server = await FarVideos.serve();
     addTearDown(server.close);
-    final session = await sut.open(
-      server.find('far.m3u8'),
-      picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
-    );
-    addTearDown(session.close);
+    final session = await open(server, 'far.m3u8');
     await session.prepare();
 
     // The browser has a piece only up to where both its picture and its sound go, which is not quite its end.
@@ -69,11 +97,7 @@ Future<void> _try() async {
     () async {
       final server = await FarVideos.serve();
       addTearDown(server.close);
-      final session = await sut.open(
-        server.find('late.m3u8'),
-        picture: (aspectRatio: null, frameRate: null, bitrate: null, mayScreenFollow: false),
-      );
-      addTearDown(session.close);
+      final session = await open(server, 'late.m3u8');
 
       await session.prepare().timeout(const Duration(seconds: 5));
       await session.play();

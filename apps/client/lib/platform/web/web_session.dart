@@ -255,7 +255,13 @@ class WebSession implements PlayerSession {
 
   Future<void> _prepare(double start) async {
     if (PieceStream.isPossible && uri.path.endsWith('.m3u8')) {
-      final pieces = await PieceStream.open(
+      await PieceStream.load();
+      if (_calls.isClosed) {
+        // The element may be busy with something else by now.
+        return;
+      }
+
+      _pieces = PieceStream.open(
         _video,
         uri,
         start: start,
@@ -263,11 +269,6 @@ class WebSession implements PlayerSession {
         onPiece: _skipHole,
         onFailed: _fail,
       );
-      if (_calls.isClosed) {
-        return pieces.close();
-      }
-
-      _pieces = pieces;
     } else {
       _video.src = '$uri';
     }

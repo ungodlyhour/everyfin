@@ -57,7 +57,10 @@ class PieceStream {
 
   static Future<void>? _script;
 
-  static Future<void> _load() async {
+  /// Completes once the script is there. Throws [PlayerException].
+  static Future<void> load() => _script ??= _addScript();
+
+  static Future<void> _addScript() async {
     final done = Completer<void>();
     final script = web.HTMLScriptElement()
       ..src = _files.hls
@@ -74,16 +77,15 @@ class PieceStream {
   }
 
   /// Has [video] show what the list at [uri] has, from [start] on. [onPiece] hears of each piece that the browser has taken.
-  /// Throws [PlayerException].
-  static Future<PieceStream> open(
+  /// Only after [load].
+  static PieceStream open(
     web.HTMLVideoElement video,
     Uri uri, {
     required double start,
     required bool isGrowing,
     required void Function() onPiece,
     required OnPieceFailure onFailed,
-  }) async {
-    await (_script ??= _load());
+  }) {
     final hls = _Hls(
       _Settings(
         // Otherwise it keeps all that was shown.
