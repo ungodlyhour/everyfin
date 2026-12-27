@@ -222,6 +222,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('describes no title while the remote is on genres, and lights up what they are', (tester) async {
+      Color? colourOf(String title) => tester.widget<Text>(find.text(title)).style?.color;
+      final ctx = await openDiscover(tester, DiscoverServer(const []));
+      expect(colourOf('Film genres'), Palette.textMuted);
+
+      await ctx.press([down]);
+      expect(ctx.isHighlighted('Action'), isTrue);
+      expect(find.byType(ItemHeading), findsNothing);
+      expect(colourOf('Film genres'), Palette.text);
+
+      await ctx.press([up]);
+      expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Outside 500');
+      await ctx.finish();
+    });
+
     testWidgets('begins with its rows on a phone, where nothing is described that nobody is at', (tester) async {
       final server = DiscoverServer([Wish(1)]);
       final ctx = await startWith(tester, server, phone: const Size(390, 844));

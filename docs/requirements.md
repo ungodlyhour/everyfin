@@ -1007,7 +1007,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. Those kept from this person have another sign (REQ-14). When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used. What Seerr can do and hides is asked for again then as well.
-- Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at.
+- Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at. For the same reason nothing is described there while the remote is on the names of genres, studios or networks.
 
 **Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once. Delay every answer of Seerr by 200 ms: the first cards come after three of them, not after one for each row.
 

@@ -63,7 +63,9 @@ class ShelvesView extends StatefulWidget {
 
   /// Picks another picture for wide cards.
   final ArtworkPicker? wideArtwork;
-  final ValueChanged<BaseItemDto>? onHighlight;
+
+  /// Null for a row of buttons, which are about nothing in particular.
+  final ValueChanged<BaseItemDto?>? onHighlight;
 
   /// Called when something is opened from here. Without it when that is all of a row.
   final ValueChanged<BaseItemDto?>? onOpen;
@@ -234,6 +236,7 @@ class _ShelvesViewState extends State<ShelvesView> {
           context,
           id: shelf.id,
           title: describeShelf(shelf, today: _today),
+          onReach: () => widget.onHighlight?.call(null),
           actions: [
             for (final item in shelf.items.value!)
               RowAction(
@@ -418,26 +421,71 @@ class _ShelfViewState extends State<_ShelfView> {
   }
 }
 
-/// A titled row of buttons.
+/// A titled row of buttons. Calls [onReach] when the remote gets there.
 Section buttonSection(
   BuildContext context, {
   required Object id,
   required String title,
   required List<RowAction> actions,
+  VoidCallback? onReach,
 }) => Section(
   id: id,
   height: 116 * RoomText.growthOf(context),
-  builder: (node, {required isAutofocused}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      ShelfTitle(title, isActive: false),
-      Padding(
-        padding: Room.marginsOf(context),
-        child: ButtonRow(focusNode: node, isAutofocused: isAutofocused, isOpenEnded: true, actions: actions),
-      ),
-    ],
-  ),
+  builder: (node, {required isAutofocused}) =>
+      _ButtonStrip(title: title, actions: actions, focusNode: node, isAutofocused: isAutofocused, onReach: onReach),
 );
+
+class _ButtonStrip extends StatefulWidget {
+  const _ButtonStrip({
+    required this.title,
+    required this.actions,
+    required this.focusNode,
+    required this.isAutofocused,
+    required this.onReach,
+  });
+
+  final String title;
+  final List<RowAction> actions;
+  final FocusNode focusNode;
+  final bool isAutofocused;
+  final VoidCallback? onReach;
+
+  @override
+  State<_ButtonStrip> createState() => _ButtonStripState();
+}
+
+class _ButtonStripState extends State<_ButtonStrip> {
+  bool _hasFocus = false;
+
+  void _onFocus(bool hasFocus) {
+    setState(() => _hasFocus = hasFocus);
+    if (hasFocus) {
+      widget.onReach?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: (_) => false,
+    onFocusChange: _onFocus,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShelfTitle(widget.title, isActive: _hasFocus),
+        Padding(
+          padding: Room.marginsOf(context),
+          child: ButtonRow(
+            focusNode: widget.focusNode,
+            isAutofocused: widget.isAutofocused,
+            isOpenEnded: true,
+            actions: widget.actions,
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 String describeShelf(Shelf shelf, {required DateTime today}) {
   final name = {'name': shelf.name ?? ''};

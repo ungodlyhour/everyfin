@@ -29,8 +29,8 @@ double _shelvesTop(BuildContext context) {
   return hasHeading ? top : headingTop;
 }
 
-/// Rows with the highlighted item described above them, or the first one where fingers highlight nothing. Only those near
-/// the screen are built.
+/// Rows with the highlighted item described above them, or the first one where fingers highlight nothing. Above buttons
+/// nothing is described. Only the rows near the screen are built.
 class ShelvesWithHeading extends StatefulWidget {
   const ShelvesWithHeading({
     super.key,
@@ -58,7 +58,8 @@ class ShelvesWithHeading extends StatefulWidget {
 }
 
 class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
-  final _highlighted = ValueNotifier<BaseItemDto?>(null);
+  /// Null until the remote has been somewhere.
+  final _highlighted = ValueNotifier<({BaseItemDto? item})?>(null);
 
   @override
   void dispose() {
@@ -74,12 +75,12 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           widget.shelves.visible,
           builder: (context, shelves) => ValueListenableBuilder(
             valueListenable: _highlighted,
-            builder: (context, item, _) => switch (shelves?.firstOrNull) {
-              final Shelf first when item == null || Hands.areFingers(context) => Observe(
+            builder: (context, highlighted, _) => switch (shelves?.firstOrNull) {
+              final Shelf first when highlighted == null || Hands.areFingers(context) => Observe(
                 first.items,
                 builder: (context, items) => _Highlight(item: items?.firstOrNull),
               ),
-              _ => _Highlight(item: item),
+              _ => _Highlight(item: highlighted?.item),
             },
           ),
         ),
@@ -96,7 +97,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           emptyMessage: widget.emptyMessage,
           below: widget.below,
           isLazy: true,
-          onHighlight: (item) => _highlighted.value = item,
+          onHighlight: (item) => _highlighted.value = (item: item),
         ),
       ),
     ],
