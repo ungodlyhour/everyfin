@@ -299,9 +299,9 @@ void main() {
   });
 
   group('getSeriesNextUp', () {
-    const special = {'Id': 'special', 'ParentIndexNumber': 0};
-    const first = {'Id': 'e1', 'ParentIndexNumber': 1};
-    const later = {'Id': 'e9', 'ParentIndexNumber': 3};
+    const special = {'Id': 'special', 'Type': 'Episode', 'ParentIndexNumber': 0};
+    const first = {'Id': 'e1', 'Type': 'Episode', 'ParentIndexNumber': 1};
+    const later = {'Id': 'e9', 'Type': 'Episode', 'ParentIndexNumber': 3};
     for (final (reason, firstSeason, everything, expected) in [
       ('the first episode when nothing is next', [first], [special, first], 'e1'),
       ('no special that belongs before the first episode', [special, first], [special, first], 'e1'),

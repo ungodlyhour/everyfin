@@ -6,6 +6,7 @@ import '../observable.dart';
 import '../ports.dart';
 import 'browse.dart';
 import 'filter_options.dart';
+import 'item_facts.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
 import 'item_source.dart';
@@ -152,8 +153,7 @@ class Library {
         isMissing: false,
         limit: followingLimit,
       );
-      if (page.items.where((episode) => episode.parentIndexNumber != specialsSeason).firstOrNull
-          case final BaseItemDto episode) {
+      if (page.items.where((episode) => !episode.isSpecial).firstOrNull case final BaseItemDto episode) {
         return episode;
       }
 

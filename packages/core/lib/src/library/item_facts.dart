@@ -29,6 +29,8 @@ extension ItemFacts on BaseItemDto {
   /// What is left to watch in a series, season or collection.
   int get unplayedCount => isPlayed ? 0 : userData?.unplayedItemCount ?? 0;
 
+  bool get isSpecial => type == BaseItemKind.episode && parentIndexNumber == specialsSeason;
+
   /// An episode the server knows of but does not have.
   bool get isMissing => type == BaseItemKind.episode && locationType == LocationType.virtual;
 

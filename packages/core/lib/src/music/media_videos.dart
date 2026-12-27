@@ -108,8 +108,7 @@ class MediaVideos {
           )
           .then((answer) => answer.items),
     ]);
-    bool isSpecial(BaseItemDto episode) => episode.parentIndexNumber == specialsSeason;
-    final episodes = [...all.where((episode) => !isSpecial(episode)), ...all.where(isSpecial)];
+    final episodes = [...all.where((episode) => !episode.isSpecial), ...all.where((episode) => episode.isSpecial)];
     final place = episodes.indexWhere((episode) => episode.id == next.firstOrNull?.id);
     return (next: next.firstOrNull, episodes: takeAround(episodes, place < 0 ? 0 : place, limit: limit).$1);
   }

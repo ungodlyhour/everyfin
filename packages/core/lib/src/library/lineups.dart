@@ -160,8 +160,7 @@ class Lineups {
         ordered.addAll(specials);
         specials.clear();
       }
-      final isSpecial = item.type == BaseItemKind.episode && item.parentIndexNumber == specialsSeason;
-      (isSpecial ? specials : ordered).add(item);
+      (item.isSpecial ? specials : ordered).add(item);
     }
     return [...ordered, ...specials];
   }
