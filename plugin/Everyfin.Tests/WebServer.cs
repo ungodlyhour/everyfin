@@ -5,8 +5,11 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.AspNetCore.Authentication;
@@ -31,11 +34,12 @@ public sealed class WebServer : IAsyncLifetime
     private HttpClient? _client;
 
     public WebServer()
-        : this([])
+        : this(null)
     {
     }
 
-    internal WebServer(Type[] features, Assembly? plugin = null, bool hasLostEverything = false)
+    /// <summary>With these features in place of its own.</summary>
+    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false)
     {
         plugin ??= typeof(Plugin).Assembly;
         Paths = JellyfinStub.Create<IApplicationPaths>(
@@ -46,12 +50,14 @@ public sealed class WebServer : IAsyncLifetime
         if (!hasLostEverything)
         {
             builder.Services.AddSingleton(Paths);
-            builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", _ => null), ("get_UsersIds", _ => People)));
+            builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", asked => Accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => People)));
+            builder.Services.AddSingleton(JellyfinStub.Create<IServerApplicationHost>(("get_SystemId", _ => Id.ToString("N"))));
+            builder.Services.AddSingleton(JellyfinStub.Create<IHttpClientFactory>(("CreateClient", _ => new HttpClient(Internet, disposeHandler: false))));
         }
 
         var registrator = (IPluginServiceRegistrator)plugin.CreateInstance(typeof(Registrator).FullName!)!;
         registrator.RegisterServices(builder.Services, null!);
-        if (features.Length > 0)
+        if (features is not null)
         {
             builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features, Clock));
         }
@@ -70,8 +76,17 @@ public sealed class WebServer : IAsyncLifetime
 
     public static Guid Kim { get; } = new("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d");
 
+    /// <summary>By which Jellyfin itself is known.</summary>
+    public static Guid Id { get; } = new("5b0e7c9d-1f2a-4c3b-8d4e-6a7f8091a2b3");
+
     /// <summary>Whose account there is.</summary>
     public List<Guid> People { get; } = [Kim];
+
+    /// <summary>What Jellyfin knows about them.</summary>
+    public Dictionary<Guid, User> Accounts { get; } = [];
+
+    /// <summary>What answers for everything beyond this network.</summary>
+    public PretendedInternet Internet { get; } = new();
 
     public IServiceProvider Services => _app.Services;
 
@@ -109,6 +124,18 @@ public sealed class WebServer : IAsyncLifetime
     /// <summary>Ends it as Jellyfin does.</summary>
     public Task Stop() => _app.StopAsync();
 
+    /// <summary>Makes an account, and returns who that is for <see cref="AskAs"/>.</summary>
+    public string AddAccount(string name, Action<User>? change = null)
+    {
+        var user = new User(name, "password", "reset") { Id = Guid.NewGuid() };
+        user.AddDefaultPermissions();
+        user.AddDefaultPreferences();
+        change?.Invoke(user);
+        Accounts[user.Id] = user;
+        People.Add(user.Id);
+        return user.Id.ToString("N");
+    }
+
     /// <summary>Asks for an address, with headers as "Name: value".</summary>
     public async Task<HttpResponseMessage> Ask(string address, string[]? headers = null, HttpMethod? method = null, object? content = null)
     {
@@ -135,7 +162,7 @@ public sealed class WebServer : IAsyncLifetime
         return (answer.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
     }
 
-    /// <summary>Takes whoever the header X-Who names at their word: "kim", "administrator" or "key".</summary>
+    /// <summary>Takes whoever the header X-Who names at their word: "kim", "administrator", "key", or the ID of an account.</summary>
     private sealed class SignIn(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
@@ -147,8 +174,9 @@ public sealed class WebServer : IAsyncLifetime
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
 
+            var id = Guid.TryParse(who, out var account) ? account : who == "key" ? Guid.Empty : Kim;
             var claims = new ClaimsIdentity(
-                [new("Jellyfin-UserId", (who == "key" ? Guid.Empty : Kim).ToString("N")), new(ClaimTypes.Role, who == "kim" ? "User" : "Administrator")], "test");
+                [new("Jellyfin-UserId", id.ToString("N")), new(ClaimTypes.Role, who is "administrator" or "key" ? "Administrator" : "User")], "test");
             return Task.FromResult(AuthenticateResult.Success(new(new(claims), "test")));
         }
     }
@@ -186,22 +214,90 @@ public class JellyfinStub : DispatchProxy
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _answers[targetMethod!.Name](args ?? []);
 }
 
-/// <summary>Its one timer rings only when a test lets the time pass.</summary>
+/// <summary>A clock on which time passes, and whose timers ring, only when a test says so.</summary>
 public sealed class StandingClock : TimeProvider
 {
-    private Action _ring = () => { };
-    private TimeSpan _due = Timeout.InfiniteTimeSpan;
+    private readonly Lock _turn = new();
+    private readonly List<Bell> _bells = [];
+    private TimeSpan _passed;
 
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) + _passed;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        new Bell(this, () => callback(state), dueTime, period);
+
+    public void PassADay() => Pass(TimeSpan.FromDays(1));
+
+    public void Pass(TimeSpan time)
     {
-        (_ring, _due) = (() => callback(state), dueTime);
-        return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        Bell[] due;
+        lock (_turn)
+        {
+            _passed += time;
+            due = [.. _bells.Where(bell => bell.Due <= GetUtcNow())];
+        }
+
+        Assert.All(due, bell => bell.Ring());
     }
 
-    public void PassADay()
+    private sealed class Bell : ITimer
     {
-        Assert.Equal(TimeSpan.FromDays(1), _due);
-        _ring();
+        private readonly StandingClock _clock;
+        private readonly Action _ring;
+        private TimeSpan _period;
+
+        public Bell(StandingClock clock, Action ring, TimeSpan due, TimeSpan period)
+        {
+            (_clock, _ring) = (clock, ring);
+            Change(due, period);
+        }
+
+        public DateTimeOffset Due { get; private set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (_clock._turn)
+            {
+                _period = period;
+                _clock._bells.Remove(this);
+                if (dueTime != Timeout.InfiniteTimeSpan)
+                {
+                    Due = _clock.GetUtcNow() + dueTime;
+                    _clock._bells.Add(this);
+                }
+            }
+
+            return true;
+        }
+
+        public void Ring()
+        {
+            Change(_period, _period);
+            _ring();
+        }
+
+        public void Dispose() => Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>Stands for every address on the internet, and answers with what a test has put there.</summary>
+public sealed class PretendedInternet : HttpMessageHandler
+{
+    public List<string> Asked { get; } = [];
+
+    /// <summary>Null when nobody is there.</summary>
+    public Func<HttpResponseMessage>? Answer { get; set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Asked.Add($"{request.RequestUri}");
+        return Answer is null ? throw new HttpRequestException("Nobody is there") : Task.FromResult(Answer());
     }
 }
 

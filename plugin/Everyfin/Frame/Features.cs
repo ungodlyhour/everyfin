@@ -22,7 +22,7 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
     private readonly CancellationTokenSource _stop = new();
-    private readonly Parts _parts = new(jellyfin);
+    private readonly Parts _parts = new(jellyfin, clock);
     private Task _made = Task.CompletedTask;
     private GuardedFeature[] _all = [];
 

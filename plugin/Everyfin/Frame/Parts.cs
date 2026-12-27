@@ -5,9 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jellyfin.Plugin.Everyfin.Frame;
 
 /// <summary>
-/// What a constructor of ours is given: a class of this plugin, made once and the same for every feature, and else what Jellyfin has.
+/// What a constructor of ours is given: a class of this plugin, made once and the same for every feature, the time, and else what Jellyfin
+/// has.
 /// </summary>
-internal sealed class Parts(IServiceProvider jellyfin) : IServiceProvider
+internal sealed class Parts(IServiceProvider jellyfin, TimeProvider clock) : IServiceProvider
 {
     private const BindingFlags Declared =
         BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -18,6 +19,11 @@ internal sealed class Parts(IServiceProvider jellyfin) : IServiceProvider
 
     public object? GetService(Type serviceType)
     {
+        if (serviceType == typeof(TimeProvider))
+        {
+            return clock;
+        }
+
         if (!IsIn(Ours, serviceType) || serviceType.IsAbstract)
         {
             return jellyfin.GetService(serviceType);

@@ -42,7 +42,7 @@ public sealed class TakenOffTests : IDisposable
 
     private async Task CheckThatThePageGoes(Action<WebServer> takeOff)
     {
-        await using var sut = new WebServer([], _plugin);
+        await using var sut = new WebServer(null, _plugin);
         await sut.InitializeAsync();
         using var before = await sut.Ask("/everyfin/");
 

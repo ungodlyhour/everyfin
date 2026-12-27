@@ -14,7 +14,12 @@ public sealed class KeptTests : IAsyncLifetime
 
     private string SettingsFile => _server.At("config/everyfin.json");
 
-    public ValueTask InitializeAsync() => _server.InitializeAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await _server.InitializeAsync();
+        // It is answered once the server has forgotten who is gone, which would otherwise happen in the middle of a test.
+        await _server.AskAs("kim", "/everyfin/api/about");
+    }
 
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 

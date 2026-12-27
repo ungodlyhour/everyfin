@@ -14,9 +14,9 @@ public sealed class ApiControllerTests : IAsyncLifetime
     public ValueTask DisposeAsync() => _sut.DisposeAsync();
 
     [Fact]
-    public async Task The_plugin_itself_has_no_feature_yet()
+    public async Task Without_a_feature_there_is_nothing_to_say()
     {
-        await using var sut = new WebServer();
+        await using var sut = new WebServer([]);
         await sut.InitializeAsync();
 
         CheckExample("about/without-features.json", (await sut.AskAs("kim", "/everyfin/api/about")).Says!);

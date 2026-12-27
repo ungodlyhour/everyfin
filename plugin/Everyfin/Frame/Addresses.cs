@@ -23,6 +23,8 @@ public sealed class Addresses(IServiceProvider services)
 
     public void Post(string path, Delegate answer, Who who = Who.Everybody) => Add(HttpMethods.Post, path, answer, who);
 
+    public void Put(string path, Delegate answer, Who who = Who.Everybody) => Add(HttpMethods.Put, path, answer, who);
+
     public void Delete(string path, Delegate answer, Who who = Who.Everybody) => Add(HttpMethods.Delete, path, answer, who);
 
     /// <summary>Finds the first one that fits, and what stands in the places of its path.</summary>
@@ -47,7 +49,7 @@ public sealed class Addresses(IServiceProvider services)
         {
             ServiceProvider = services,
             RouteParameterNames = template.Parameters.Select(parameter => parameter.Name!),
-            DisableInferBodyFromParameters = !HttpMethods.IsPost(method),
+            DisableInferBodyFromParameters = !HttpMethods.IsPost(method) && !HttpMethods.IsPut(method),
         });
         _all.Add(new(method, new(template, []), made.RequestDelegate, who));
     }
