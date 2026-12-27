@@ -69,8 +69,8 @@ public sealed class Extraction
 
     private async Task Take(MediaSourceInfo file, MediaStream[] tracks, IReadOnlyList<string> wasThere, CancellationToken stop)
     {
-        await TakeTracks(file, tracks, tracks, wasThere, stop);
         var places = await FindPlaces(file, tracks);
+        await TakeTracks(file, tracks, places, tracks, wasThere, stop);
         var empty = Enumerable.Range(0, tracks.Length).Where(at => !IsThere(places[at])).ToArray();
         if (empty.Length == tracks.Length)
         {
@@ -95,7 +95,7 @@ public sealed class Extraction
     private async Task StandIn(MediaSourceInfo file, MediaStream[] tracks, string[] places, int[] empty, IReadOnlyList<string> wasThere, CancellationToken stop)
     {
         // Once may have been chance.
-        await TakeTracks(file, tracks, [.. empty.Select(at => tracks[at])], wasThere, stop);
+        await TakeTracks(file, tracks, places, [.. empty.Select(at => tracks[at])], wasThere, stop);
         empty = [.. empty.Where(at => !IsThere(places[at]))];
         if (empty.Length == 0)
         {
@@ -104,7 +104,7 @@ public sealed class Extraction
 
         // Jellyfin 12 notes what the others are taken from, but not while one of them fails. Earlier ones have nothing to do here.
         var others = Enumerable.Range(0, tracks.Length).Except(empty).ToArray();
-        await TakeTracks(file, tracks, [.. others.Select(at => tracks[at])], wasThere, stop);
+        await TakeTracks(file, tracks, places, [.. others.Select(at => tracks[at])], wasThere, stop);
         foreach (var at in empty)
         {
             if (!Nothing.TryGetValue(Path.GetExtension(places[at]), out var nothing))
@@ -135,17 +135,23 @@ public sealed class Extraction
     }
 
     /// <summary>Has Jellyfin take out some of the tracks, all of them in one reading.</summary>
-    private async Task TakeTracks(MediaSourceInfo file, MediaStream[] all, MediaStream[] these, IReadOnlyList<string> wasThere, CancellationToken stop)
+    private async Task TakeTracks(
+        MediaSourceInfo file, MediaStream[] all, string[] places, MediaStream[] these, IReadOnlyList<string> wasThere, CancellationToken stop)
     {
         Offer(all, these);
         var taking = _subtitles.ExtractAllExtractableSubtitles(file, stop);
-        if (!_stopsWhenTold)
+        try
         {
-            await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
-            await End(taking, file.Id, wasThere);
+            if (!_stopsWhenTold)
+            {
+                await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
+                await End(taking, [.. places.Except(wasThere)]);
+            }
         }
-
-        await taking;
+        finally
+        {
+            await taking;
+        }
 
         // By now somebody else who has waited for them may have half of them there.
         stop.ThrowIfCancellationRequested();
@@ -161,23 +167,23 @@ public sealed class Extraction
     /// Ends what Jellyfin 10.11 has begun, as that goes on to the end of the film otherwise. It keeps every file that is there when its ffmpeg
     /// has ended, and hands it out for good, half or not. So they go first, and then ffmpeg. Whoever waits for them has Jellyfin begin anew.
     /// </summary>
-    private async Task End(Task taking, string id, IReadOnlyList<string> wasThere)
+    private static async Task End(Task taking, string[] places)
     {
-        var folder = _places.GetSubtitleFolderPath(id) + Path.DirectorySeparatorChar;
         var clock = Stopwatch.StartNew();
 
         // The first glance is for those who only wait for the turn of somebody else: that ends by itself, and the other ffmpeg is not ours.
         while (await Task.WhenAny(taking, Task.Delay(Glance)) != taking)
         {
-            var writers = FindWriters(folder);
-
             // What it has not opened yet it would still make after the others are deleted.
-            if (writers.Count > 0 && (writers.All(writer => writer.Files.All(File.Exists)) || clock.Elapsed > TimeToOpen))
+            if (FindWriter(places) is { } writer && (writer.Files.All(File.Exists) || clock.Elapsed > TimeToOpen))
             {
-                _shelf.Delete(id, wasThere);
-                foreach (var (writer, _) in writers)
+                try
                 {
-                    Kill(writer);
+                    Array.ForEach(writer.Files, File.Delete);
+                }
+                finally
+                {
+                    End(writer.Id);
                 }
 
                 return;
@@ -185,26 +191,34 @@ public sealed class Extraction
         }
     }
 
-    /// <summary>The processes that write into a folder, and which files there. Only Linux says what a process was started with.</summary>
-    private static List<(int Id, string[] Files)> FindWriters(string folder)
+    /// <summary>
+    /// The ffmpeg that writes to one of these places, and to which. Only Linux says what a process was started with. Nobody but this Jellyfin
+    /// starts one for them, and never two at a time. Whoever only reads what is there has other parents, or has it elsewhere in the line.
+    /// </summary>
+    private static (int Id, string[] Files)? FindWriter(string[] places)
     {
-        List<(int, string[])> found = [];
         foreach (var process in Directory.GetDirectories("/proc"))
         {
-            if (int.TryParse(Path.GetFileName(process), out var id) && FindFiles(process, folder) is { Length: > 0 } files)
+            if (int.TryParse(Path.GetFileName(process), out var id) && FindFiles(process, places) is { Length: > 0 } files)
             {
-                found.Add((id, files));
+                return (id, files);
             }
         }
 
-        return found;
+        return null;
     }
 
-    private static string[] FindFiles(string process, string folder)
+    private static string[] FindFiles(string process, string[] places)
     {
         try
         {
-            return [.. File.ReadAllText(Path.Combine(process, "cmdline")).Split('\0').Where(word => word.StartsWith(folder, StringComparison.Ordinal))];
+            if (!File.ReadLines(Path.Combine(process, "status")).Contains($"PPid:\t{Environment.ProcessId}"))
+            {
+                return [];
+            }
+
+            var words = File.ReadAllText(Path.Combine(process, "cmdline")).TrimEnd('\0').Split('\0');
+            return places.Contains(words[^1]) ? [.. places.Intersect(words)] : [];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -213,12 +227,13 @@ public sealed class Extraction
         }
     }
 
-    private static void Kill(int id)
+    /// <summary>Some servers have a script around their ffmpeg, so whatever it has started ends as well.</summary>
+    private static void End(int id)
     {
         try
         {
             using var process = Process.GetProcessById(id);
-            process.Kill();
+            process.Kill(entireProcessTree: true);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {

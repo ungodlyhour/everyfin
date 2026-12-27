@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Jellyfin.Plugin.Everyfin.Subtitles;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Dto;
@@ -12,8 +13,13 @@ public sealed class ExtractionTests : IDisposable
 {
     private const string NoWords = "1\n00:00:00,000 --> 00:00:00,001\n\n";
 
+    /// <summary>What a script does until it is ended: it waits for a word that nobody says.</summary>
+    private const string Wait = "read never";
+
     private readonly Cinema _jellyfin = new();
     private readonly CancellationTokenSource _stop = new();
+
+    private static CancellationToken Now => TestContext.Current.CancellationToken;
 
     public void Dispose()
     {
@@ -133,7 +139,7 @@ public sealed class ExtractionTests : IDisposable
     public async Task A_disk_that_goes_away_in_the_middle_leaves_nothing_half_done()
     {
         var film = _jellyfin.AddFilm("Film", Words(), Words());
-        await File.WriteAllTextAsync(NewFolder(film, "1.srt.meta"), "earlier", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(NewFolder(film, "1.srt.meta"), "earlier", Now);
         _jellyfin.Reading = (_, _) =>
         {
             File.Delete(_jellyfin.GetFile(film).Path);
@@ -169,7 +175,7 @@ public sealed class ExtractionTests : IDisposable
         _jellyfin.Reading = async (places, _) =>
         {
             await _stop.CancelAsync();
-            await File.WriteAllTextAsync(places[0], "half", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(places[0], "half", Now);
             throw new OperationCanceledException();
         };
 
@@ -184,26 +190,60 @@ public sealed class ExtractionTests : IDisposable
     {
         _jellyfin.Version = new(10, 11, 0);
         var film = _jellyfin.AddFilm("Film", Words(), Words());
-        await File.WriteAllTextAsync(NewFolder(film, "1.srt"), "earlier", TestContext.Current.CancellationToken);
-        var opened = new TaskCompletionSource();
-        var ended = 0;
-        _jellyfin.Reading = async (places, _) =>
-        {
-            using var ffmpeg = Process.Start(new ProcessStartInfo("sh", ["-c", """echo half > "$1"; read never""", "sh", places[1]]) { RedirectStandardInput = true })!;
-            await Until(() => File.Exists(places[1]));
-            opened.SetResult();
-            await ffmpeg.WaitForExitAsync(TestContext.Current.CancellationToken);
-            ended = ffmpeg.ExitCode;
-        };
-        _jellyfin.Inside[2] = string.Empty;
+        var earlier = NewFolder(film, "1.srt");
+        await File.WriteAllTextAsync(earlier, "earlier", Now);
+        var reading = ReadSlowly(film);
 
-        var taking = Take(film, [Path.Combine(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}"), "1.srt")]);
-        await opened.Task;
-        await _stop.CancelAsync();
+        await Stop(Take(film, [earlier]), reading);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => taking);
-        await Until(() => ended != 0);
         Assert.Equal(["1.srt: earlier"], _jellyfin.ListFiles(film));
+    }
+
+    // Jellyfin converts files beside the film into the same folder, for whoever watches, and somebody may copy what lies there.
+    [Fact]
+    public async Task What_belongs_to_somebody_else_goes_on()
+    {
+        _jellyfin.Version = new(10, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        var earlier = NewFolder(film, "1.srt");
+        await File.WriteAllTextAsync(earlier, "earlier", Now);
+        using var copies = Open($"exec 3<>\"$1\"; {Wait}", earlier);
+        using var converts = Open($"echo converted > \"$1\"; {Wait}", NewFolder(film, "5.srt"));
+        // It is not of this server, whatever it writes.
+        using var starts = Open($"exec 3<&0; sh -c ': other; {Wait}' other \"$1\" <&3 & echo $!; wait", NewFolder(film, "2.srt"), "more");
+        using var other = Process.GetProcessById(int.Parse((await starts.StandardOutput.ReadLineAsync(Now))!, CultureInfo.InvariantCulture));
+        await Until(() => File.Exists(NewFolder(film, "5.srt")));
+        var reading = ReadSlowly(film);
+
+        await Stop(Take(film, [earlier]), reading);
+
+        Assert.Equal((false, false, false), (copies.HasExited, converts.HasExited, other.HasExited));
+        Assert.Equal(["1.srt: earlier", "5.srt: converted\n"], _jellyfin.ListFiles(film));
+        Array.ForEach([copies, converts, other, starts], process => process.Kill());
+    }
+
+    // The film would be read to its end while somebody watches.
+    [Fact]
+    public async Task Its_ffmpeg_ends_also_when_nothing_can_be_deleted()
+    {
+        _jellyfin.Version = new(10, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        var folder = Path.GetDirectoryName(NewFolder(film, "2.srt"))!;
+        var reading = ReadSlowly(film);
+        var taking = Take(film);
+        await Soon(reading.Opened);
+        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            await _stop.CancelAsync();
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Soon(taking));
+            Assert.True(reading.Ended.IsCompleted);
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [Fact]
@@ -233,13 +273,49 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal("Needs Jellyfin 12.", error.Message);
     }
 
+    /// <summary>A process that somebody else has started. It does what the script says with these files.</summary>
+    private static Process Open(string script, params string[] files) =>
+        Process.Start(new ProcessStartInfo("sh", ["-c", script, "sh", .. files]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
+
+    private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10), Now);
+
     private static async Task Until(Func<bool> isSo)
     {
         for (var left = 500; !isSo(); left--)
         {
             Assert.True(left > 0, "Waited too long");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
+            await Task.Delay(20, Now);
         }
+    }
+
+    /// <summary>
+    /// Has the second track taken out by an ffmpeg that writes half of it and does not come to an end by itself, as with a slow disk. It is
+    /// started by a script, as on servers that have something of their own around ffmpeg.
+    /// </summary>
+    private (Task Opened, Task Ended) ReadSlowly(BaseItem film)
+    {
+        var (opened, ended) = (new TaskCompletionSource(), new TaskCompletionSource());
+        _jellyfin.Inside[2] = string.Empty;
+        _jellyfin.Reading = async (places, _) =>
+        {
+            var place = NewFolder(film, "2.srt");
+            Assert.Contains(place, places);
+            using var script = Open($"sh -c 'echo half > \"$1\"; echo $$; {Wait}' ffmpeg \"$1\"; exit 1", place);
+            using var ffmpeg = Process.GetProcessById(int.Parse((await script.StandardOutput.ReadLineAsync(Now))!, CultureInfo.InvariantCulture));
+            opened.SetResult();
+            await script.WaitForExitAsync(Now);
+            await ffmpeg.WaitForExitAsync(Now);
+            ended.SetResult();
+        };
+        return (opened.Task, ended.Task);
+    }
+
+    private async Task Stop(Task taking, (Task Opened, Task Ended) reading)
+    {
+        await Soon(reading.Opened);
+        await _stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Soon(taking));
+        Assert.True(reading.Ended.IsCompleted);
     }
 
     private Task Take(BaseItem film, params string[] wasThere) => _jellyfin.NewExtraction().Take(_jellyfin.GetFile(film), wasThere, _stop.Token);
