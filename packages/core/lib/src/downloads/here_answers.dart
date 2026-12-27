@@ -139,17 +139,46 @@ HereAnswer? _listEpisodes(PersonDownloads here, String seriesId, Map<String, Obj
   );
 }
 
-/// The one after the last that was seen, or that was begun. When there is none, the server says so too, and the series
-/// begins anew.
+/// The rules of the server, as far as its episodes are here: the first unwatched one behind the last that was watched,
+/// whatever was left out before or begun elsewhere. When there is none, the server says so too, and the series begins anew.
 HereAnswer? _findNext(PersonDownloads here, String seriesId) {
   final episodes = _getEpisodes(here, seriesId);
   if (episodes.isEmpty) {
     return null;
   }
 
-  final begun = episodes.where((episode) => episode.resumePosition > Duration.zero).firstOrNull;
-  final next = begun ?? episodes.skip(episodes.lastIndexWhere((episode) => episode.isPlayed) + 1).firstOrNull;
-  return _list([?next], here, const {}) ?? _none;
+  final placed = [
+    for (final episode in episodes)
+      if (_findPlace(episode) case final List<int> place) (episode: episode, place: place),
+  ]..sort((a, b) => _comparePlaces(a.place, b.place));
+  final last = placed.lastIndexWhere((entry) => entry.episode.isPlayed && !entry.episode.isSpecial);
+  final next = placed.skip(last + 1).where((entry) => !entry.episode.isPlayed).firstOrNull;
+  return next == null ? _none : (body: _cut([next.episode.json], const {}), isWhole: false);
+}
+
+/// Where an episode comes in its series: the season, whether before, in or after the rest of that, and its number. A special
+/// comes before the episode that it names. Null for one that belongs nowhere, and never comes next.
+List<int>? _findPlace(BaseItemDto episode) {
+  final number = episode.indexNumber ?? 0;
+  if (!episode.isSpecial) {
+    return [episode.parentIndexNumber ?? 0, 1, number, 1];
+  }
+
+  return switch ((episode.airsAfterSeasonNumber, episode.airsBeforeSeasonNumber, episode.airsBeforeEpisodeNumber)) {
+    (final int season, _, _) => [season, 2, number, 0],
+    (_, final int season, null) => [season, 0, number, 0],
+    (_, final int season, final int other) => [season, 1, other, 0, number],
+    _ => null,
+  };
+}
+
+int _comparePlaces(List<int> a, List<int> b) {
+  for (var at = 0; at < min(a.length, b.length); at++) {
+    if (a[at] != b[at]) {
+      return a[at].compareTo(b[at]);
+    }
+  }
+  return 0;
 }
 
 /// What the server is told about a title, as something to write down here.

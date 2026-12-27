@@ -36,6 +36,7 @@ class TitleFinder {
     ItemFields.productionLocations,
     ItemFields.providerIds,
     ItemFields.sortName,
+    ItemFields.specialEpisodeNumbers,
     ItemFields.studios,
     ItemFields.taglines,
     ItemFields.tags,

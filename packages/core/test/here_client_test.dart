@@ -218,12 +218,6 @@ void main() {
       expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's1e1');
       await ctx.run(() => library().setPlayed('s1e1', isPlayed: true));
       expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's1e2');
-      await ctx.run(
-        () => sut.session.reportPlaybackStopped(
-          body: PlaybackStopInfo.of(itemId: 's2e3', positionTicks: const Duration(minutes: 20).inTicks),
-        ),
-      );
-      expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's2e3');
     });
 
     test('several titles are found by their IDs, without those that are not here', () async {
