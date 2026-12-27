@@ -825,10 +825,11 @@ void main() {
         'GET /api/v1/movie/11': {'id': 11, 'title': 'Low Tide', 'mediaInfo': newMedia(6)},
       },
     );
+    expect(ctx.buttons, ['Back']);
 
     await ctx.press([select]);
 
-    expect(find.text('Nothing here yet'), findsOneWidget);
+    expect(find.byType(OutsideScreen), findsNothing);
     await ctx.finish();
   });
 

@@ -232,9 +232,13 @@ class _OutsideScreenState extends State<OutsideScreen> {
       for (final action in possible)
         RowAction(label: action.label, icon: action.icon, isMain: action == main, onSelect: action.onSelect),
     ];
-    return actions.isEmpty
-        ? [RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, item))]
-        : actions;
+    return [
+      ...actions,
+      if (actions.isEmpty)
+        hasAbout(item)
+            ? RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, item))
+            : RowAction(label: t('back'), icon: AppIcons.back, onSelect: () => Navigator.of(context).pop()),
+    ];
   }
 
   /// The title itself, once it is there. Otherwise its trailer.
