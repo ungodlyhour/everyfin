@@ -17,7 +17,11 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 packages = {"core": root / "packages/core/lib", "cast": root / "packages/cast/lib", "jellyfin_api": root / "packages/jellyfin_api/lib", "client": root / "apps/client/lib"}
-starts = [root / "packages/core/lib/core.dart", root / "packages/jellyfin_api/lib/jellyfin_api.dart"]
+starts = [
+    root / "packages/core/lib/core.dart",
+    root / "packages/jellyfin_api/lib/jellyfin_api.dart",
+    root / "apps/client/lib/main_web.dart",
+]
 
 only_devices = {"dart:io", "dart:isolate", "dart:ffi", "dart:mirrors", "dart:cli"}
 directive = re.compile(r"^(?:import|export|part)\s+'([^']+)'((?:\s*if\s*\([^)]*\)\s*'[^']+')*)", re.M)

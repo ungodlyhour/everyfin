@@ -464,6 +464,7 @@ def find_texts():
     """Every file of text, by its place."""
     yield ROOT / "docs/icon.svg", write_svg(COLOURS[FIRST])
     yield ROOT / "site/public/icon.svg", write_svg(COLOURS[FIRST])
+    yield CLIENT / "web/icon.svg", write_svg(COLOURS[FIRST])
     for name, colours in COLOURS.items():
         if name != FIRST:
             yield CLIENT / f"linux/icons/{name}.svg", write_svg(colours)
@@ -480,6 +481,8 @@ def find_texts():
 def find_pictures():
     """Every file with pictures, by its place: what it is made from, the sizes in it, and what makes it."""
     yield CLIENT / "tizen/shared/res/ic_launcher.png", write_svg(COLOURS[FIRST]), [512], lambda svg: draw(svg, 512)
+    # On the home screen of an iPhone or iPad.
+    yield CLIENT / "web/icon.png", write_svg(COLOURS[FIRST]), [180], lambda svg: draw(svg, 180)
     yield CLIENT / "webos/meta/icon.png", write_svg(COLOURS[FIRST]), [80], lambda svg: draw(svg, 80)
     yield CLIENT / "webos/meta/largeIcon.png", write_svg(COLOURS[FIRST]), [130], lambda svg: draw(svg, 130)
     yield CLIENT / "webos/meta/start.png", write_start(COLOURS[FIRST]), [1920], lambda svg: draw(svg, 1920)

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Installs the pinned toolchain. Safe to run again. With "check" only what tool/check.sh needs, with "linux" only what
 # tool/build_linux.sh does, with "android" only what tool/build_android.sh does, with "webos" only what tool/build_webos.sh
-# does, and on a Mac with "macos", "ios" or "tvos" only what tool/build_macos.sh, tool/build_ios.sh or tool/build_tvos.sh
-# does. With "browsers" it fetches the old ones that tool/test_cast_page.sh is worth most with, which nothing else needs,
-# and with "plugin" it makes the container that tool/build_plugin.sh and tool/test_plugin.sh use.
+# does, with "web" only what tool/build_web.sh does, and on a Mac with "macos", "ios" or "tvos" only what
+# tool/build_macos.sh, tool/build_ios.sh or tool/build_tvos.sh does. With "browsers" it fetches the old ones that
+# tool/test_cast_page.sh is worth most with, which nothing else needs, and with "plugin" it makes the container that
+# tool/build_plugin.sh and tool/test_plugin.sh use.
 # The part for LG is not in the whole, because it needs a person who agrees to a contract, see tool/toolchain/webos_parts.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -55,6 +56,11 @@ esac
 if needs linux; then
   "$flutter" precache --linux --no-android --no-ios --no-web
   docker build -t "$linux_image" -f "$root/tool/toolchain/linux.Dockerfile" "$root/tool/toolchain"
+fi
+if needs web; then
+  "$flutter" precache --web --no-linux --no-android --no-ios
+  found=$("$root/tool/toolchain/web_letters.py" "$OFFICIAL_FLUTTER_ROOT" "$web_letters")
+  [ "$found" = "$web_letters_checksum" ] || { echo "The letters in $web_letters are not those that were looked at: $found"; exit 1; }
 fi
 if needs android; then
   "$flutter" precache --android --no-linux --no-ios --no-web

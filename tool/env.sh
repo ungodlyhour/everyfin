@@ -45,6 +45,9 @@ windows_player_image=${WINDOWS_PLAYER_IMAGE:-everyfin-windows-build-player}
 android_image=${ANDROID_IMAGE:-everyfin-android-build}
 webos_image=${WEBOS_IMAGE:-everyfin-webos-build}
 plugin_image=${PLUGIN_IMAGE:-everyfin-plugin-build}
+# What tool/toolchain/web_letters.py finds for this Flutter.
+web_letters=${WEB_LETTERS:-$root/.toolchain/letters}
+web_letters_checksum=903f5ffca12a4fa7bed51425c74d2c3ceca19c92a62e3b4a1b5773917a5bda83
 
 # What Android, Apple and the shops go by to tell which of two builds is newer: the seconds from the beginning of 2026 to the
 # newest change in git, and at least one more than the change before it has, because a rebase gives many the same second. So it
