@@ -791,7 +791,7 @@ void main() {
 
     final wordings = {
       for (final key in used)
-        for (final kind in DeviceKind.values) '${key}_on_${kind.name}',
+        for (final place in [for (final kind in DeviceKind.values) kind.name, 'page']) '${key}_on_$place',
     };
     expect(strings.difference({...used, ...wordings}), isEmpty, reason: 'unused texts');
     expect(

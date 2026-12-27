@@ -12,6 +12,9 @@ enum DeviceKind { tv, computer, phone, tablet, other }
 /// Said once by whoever starts the app, before any text is read.
 DeviceKind thisDevice = DeviceKind.other;
 
+/// Whether the app is a page in a browser there. Said along with [thisDevice].
+bool isPage = false;
+
 /// How texts, dates and times are written for whoever is in front of the TV.
 typedef Reading = ({
   LanguageTag language,
@@ -35,7 +38,7 @@ final reading = Observable<Reading>((
 /// its texts and a line in `languages.json`.
 Map<String, String> languageNames = const {};
 
-final _files = <(String, DeviceKind), Map<String, String>>{};
+final _files = <(String, DeviceKind, bool), Map<String, String>>{};
 int _attempt = 0;
 
 /// Reads the texts as [person] wants them, or as the TV does when nobody has a say.
@@ -71,28 +74,32 @@ Future<void> loadStrings([ReadingPreferences? person]) async {
 }
 
 Future<Map<String, String>> _load(String name) async =>
-    _files[(name, thisDevice)] ??= _wordForDevice(_decode(await rootBundle.load('assets/i18n/$name.json')));
+    _files[(name, thisDevice, isPage)] ??= _wordForDevice(_decode(await rootBundle.load('assets/i18n/$name.json')));
 
-/// A text can have a wording of its own for a kind of device, as `key_on_tv` or `key_on_computer`. Without one it is
-/// written for fingers. Most only need the word for the device, which is `{device}` in every text. Done here, so that [t]
-/// has nothing to choose.
+/// A text can have a wording of its own for a kind of device, as `key_on_tv` or `key_on_computer`, and for a page in a
+/// browser, as `key_on_page`, which comes first there. Without one it is written for fingers. Most only need the word for
+/// the device, which is `{device}` in every text. Done here, so that [t] has nothing to choose.
 Map<String, String> _wordForDevice(Map<String, String> texts) {
-  final ending = '_on_${thisDevice.name}';
-  final word = texts['device$ending'] ?? texts['device'] ?? _english['device'];
-  final own = <String, String>{};
+  final endings = ['_on_${thisDevice.name}', if (isPage) '_on_page'];
+  final words = [for (final ending in endings.reversed) ?texts['device$ending']];
+  final word = words.firstOrNull ?? texts['device'] ?? _english['device'];
+  final own = {for (final ending in endings) ending: <String, String>{}};
   for (final MapEntry(:key, value: text) in texts.entries) {
     if (word != null && text.contains('{device}')) {
       texts[key] = text.replaceAll('{device}', word);
     }
-    if (key.endsWith(ending)) {
-      own[key.substring(0, key.length - ending.length)] = texts[key]!;
+    for (final MapEntry(key: ending, value: wordings) in own.entries) {
+      if (key.endsWith(ending)) {
+        wordings[key.substring(0, key.length - ending.length)] = texts[key]!;
+      }
     }
   }
-  return texts..addAll(own);
+  own.values.forEach(texts.addAll);
+  return texts;
 }
 
 /// Empty until it has been read, which comes first.
-Map<String, String> get _english => _files[(fallbackLanguage, thisDevice)] ?? const {};
+Map<String, String> get _english => _files[(fallbackLanguage, thisDevice, isPage)] ?? const {};
 
 /// Not through [AssetBundle.loadString], which starts an isolate for more than 50 KB. The start waits for these texts, and
 /// reading them here takes less time than that.

@@ -23,10 +23,12 @@ import 'transport.dart';
 void launch(
   Future<Services> Function(ClientLogger logger) load, {
   required DeviceKind on,
+  bool isInBrowser = false,
   Map<String, String> licences = const {},
   void Function(ClientLogger logger)? onBegin,
 }) {
   thisDevice = on;
+  isPage = isInBrowser;
   final logger = ClientLogger();
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();

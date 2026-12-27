@@ -95,6 +95,19 @@ void main() {
       });
     }
 
+    testWidgets('is the browser for a page in one, which has the words of its computer otherwise', (tester) async {
+      addTearDown(() => isPage = false);
+      thisDevice = DeviceKind.computer;
+      isPage = true;
+
+      await loadStrings(_newWishes(language: 'en'));
+
+      expect(
+        (t('this_device'), t('sign_in_browser'), t('favorites_hint')),
+        ('This browser', 'Open in a new tab', 'Right-click anything to add it to your favourites'),
+      );
+    });
+
     /// These are about television, or the label of a button.
     const always = {
       'about_airs',
