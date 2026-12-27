@@ -178,6 +178,24 @@ public sealed class PreparationTests : IDisposable
         Assert.Equal(["A: 1"], _jellyfin.Read);
     }
 
+    // There may be no other job for weeks.
+    [Fact]
+    public async Task What_goes_beyond_the_room_makes_the_oldest_go_at_once()
+    {
+        var old = AddNew("A");
+        await DoAll();
+        _jellyfin.New.Clear();
+        var film = AddNew("B");
+        _jellyfin.Shelf.Most = _jellyfin.Shelf.Bytes + 1;
+        PassTen();
+        _jellyfin.TellNews();
+
+        await DoAll();
+
+        Assert.Empty(_jellyfin.ListFiles(old));
+        Assert.Equal(["1.srt: words", "1.srt.meta: note"], _jellyfin.ListFiles(film));
+    }
+
     [Fact]
     public async Task Without_room_it_waits_for_news()
     {

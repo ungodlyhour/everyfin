@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller.IO;
 
@@ -6,7 +7,7 @@ namespace Jellyfin.Plugin.Everyfin.Subtitles;
 
 /// <summary>
 /// What is ready. The subtitles and their fonts lie where Jellyfin has them for everybody, and here is only noted which titles are done. What
-/// the plugin has made may take 10 GB. Beyond that the oldest goes, but only of titles that had nothing before.
+/// the plugin has made may take 10 GB. Beyond that the oldest goes, but never what was there before.
 /// </summary>
 public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
 {
@@ -18,7 +19,7 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
 
     public int Count => _ready.Count;
 
-    /// <summary>The room that they take, whoever made them.</summary>
+    /// <summary>The room that they take, without what was there before.</summary>
     public long Bytes => _ready.Values.Sum(title => title.Bytes);
 
     /// <summary>A test needs less to be full.</summary>
@@ -36,7 +37,8 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
     {
         lock (_turn)
         {
-            Keep(_ready.SetItem(job.Id, new(job.Of, GetFiles(job.Id).Sum(file => file.Length), clock.GetUtcNow(), IsOurs: job.WasThere.Count == 0)));
+            var bytes = GetFiles(job.Id).Where(file => !job.WasThere.Contains(file.FullName)).Sum(file => file.Length);
+            Keep(_ready.SetItem(job.Id, new(job.Of, bytes, clock.GetUtcNow(), job.WasThere)));
         }
     }
 
@@ -64,7 +66,7 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
         {
             if (_ready.TryGetValue(title.Id, out var ready) && ready.Of != title.Of)
             {
-                Remove(title.Id);
+                Remove(title.Id, []);
             }
         }
     }
@@ -74,7 +76,7 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
     {
         lock (_turn)
         {
-            var gone = _ready.Keys.Where(id => GetFiles(id).Length == 0).ToArray();
+            var gone = _ready.Keys.Where(IsGone).ToArray();
             if (gone.Length > 0)
             {
                 Keep(_ready.RemoveRange(gone));
@@ -82,31 +84,60 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
         }
     }
 
-    /// <summary>Deletes the oldest until there is room for more, but nothing that is still wanted. Returns whether there is room.</summary>
+    /// <summary>
+    /// Deletes the oldest until there is room for more, but nothing that is still wanted. What cannot be deleted goes on taking its room.
+    /// Returns whether there is room.
+    /// </summary>
     public bool MakeRoom(IReadOnlySet<string> wanted)
     {
         lock (_turn)
         {
-            var ours = _ready.Where(title => title.Value.IsOurs).ToArray();
-            var used = ours.Sum(title => title.Value.Bytes);
-            foreach (var (id, title) in ours.Where(title => !wanted.Contains(title.Key)).OrderBy(title => title.Value.At))
+            var used = Bytes;
+            foreach (var (id, title) in _ready.Where(title => title.Value.Bytes > 0 && !wanted.Contains(title.Key)).OrderBy(title => title.Value.At))
             {
                 if (used < Most)
                 {
                     break;
                 }
 
-                Remove(id);
-                used -= title.Bytes;
+                if (TryRemove(id, title.Theirs))
+                {
+                    used -= title.Bytes;
+                }
             }
 
             return used < Most;
         }
     }
 
-    private void Remove(string id)
+    private bool IsGone(string id)
     {
-        Delete(id, []);
+        try
+        {
+            return GetFiles(id).Length == 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private bool TryRemove(string id, IReadOnlyList<string> theirs)
+    {
+        try
+        {
+            Remove(id, theirs);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private void Remove(string id, IReadOnlyList<string> theirs)
+    {
+        Delete(id, theirs);
         Keep(_ready.Remove(id));
     }
 
@@ -123,8 +154,8 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
     private sealed record ShelfNote(IReadOnlyDictionary<string, Ready>? Ready);
 
     /// <param name="Of">What they are of, as in <see cref="Title"/>.</param>
-    /// <param name="Bytes">How much room they take.</param>
+    /// <param name="Bytes">How much room they take, without what was there before.</param>
     /// <param name="At">When they were made ready.</param>
-    /// <param name="IsOurs">Whether there was nothing before.</param>
-    private sealed record Ready(string Of, long Bytes, DateTimeOffset At, bool IsOurs);
+    /// <param name="Theirs">What was there before.</param>
+    private sealed record Ready(string Of, long Bytes, DateTimeOffset At, [property: JsonRequired] IReadOnlyList<string> Theirs);
 }

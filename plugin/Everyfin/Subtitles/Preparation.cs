@@ -78,6 +78,9 @@ public sealed class Preparation : Work
         {
             await _extraction.Take(_file!, job.WasThere, stop);
             _shelf.Add(job);
+
+            // Nobody knows before how much there is of it, and there may be no other job for weeks.
+            _shelf.MakeRoom(_wanted);
         }
         finally
         {

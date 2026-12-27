@@ -2660,7 +2660,7 @@ What someone has taken along to where the server cannot be reached.
 - Nothing half done is ever handed out: not when somebody begins to watch in the middle of it, not after the server was killed, and not when a disk was full or went away.
 - A film in which one track has no words does not make people wait for the others.
 - Everybody gets the track they have chosen, also after a file with subtitles was laid beside the film, or the film was replaced by another one.
-- It is on from the start. An administrator can turn it off, and reads how many titles are ready and how much room they take. That is 10 GB at most. Then the oldest go that nobody is about to watch, and never what was there before the plugin.
+- It is on from the start. An administrator can turn it off, and reads how many titles are ready and how much room they take. That is 10 GB at most, or as much more as the last title needed. Then the oldest go that nobody is about to watch, and never what was there before the plugin. What was there does not count.
 - It needs Jellyfin 12, or a Jellyfin 10.11 on Linux or in a container. Elsewhere the page says so.
 - Jellyfin's own plugin "Subtitle Extract" can be there as well. What one has done the other does not do again.
 

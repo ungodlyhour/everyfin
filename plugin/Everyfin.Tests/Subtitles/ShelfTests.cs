@@ -8,10 +8,16 @@ public sealed class ShelfTests : IDisposable
 {
     private readonly Cinema _jellyfin = new();
     private readonly Shelf _sut;
+    private readonly List<string> _closed = [];
 
     public ShelfTests() => _sut = _jellyfin.Shelf;
 
-    public void Dispose() => _jellyfin.Dispose();
+    public void Dispose()
+    {
+        // What a test has closed cannot be deleted otherwise.
+        Array.ForEach(_closed.ToArray(), folder => File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
+        _jellyfin.Dispose();
+    }
 
     [Fact]
     public void What_is_ready_is_known_after_a_restart()
@@ -95,6 +101,55 @@ public sealed class ShelfTests : IDisposable
         Assert.Equal((false, true, true, true), (IsThere("older"), IsThere("old"), IsThere("wanted"), IsThere("not ours")));
     }
 
+    // Such as the fonts of a film whose subtitles somebody else has taken out before.
+    [Fact]
+    public void What_was_added_to_the_files_of_somebody_else_takes_room_and_goes_without_them()
+    {
+        Write("a", 20);
+        var before = _sut.List("a");
+        Write("a", 8, "font.ttf", "attachments");
+        _sut.Add(new("a", "first", before));
+        Assert.Equal(8, _sut.Bytes);
+
+        _sut.Most = 9;
+        Assert.True(_sut.MakeRoom(new HashSet<string>()));
+        Assert.True(_sut.Knows("a"));
+        _sut.Most = 8;
+        Assert.True(_sut.MakeRoom(new HashSet<string>()));
+
+        Assert.False(_sut.Knows("a"));
+        Assert.Equal(before, _sut.List("a"));
+    }
+
+    [Fact]
+    public void A_note_from_before_that_says_nothing_of_theirs_is_as_good_as_none()
+    {
+        Directory.CreateDirectory(_jellyfin.Jellyfin.At("data/everyfin"));
+        File.WriteAllText(
+            _jellyfin.Jellyfin.At("data/everyfin/subtitles.json"), """{"ready":{"a":{"of":"first","bytes":5,"at":"2026-12-27T12:00:00+00:00","isOurs":true}}}""");
+
+        Assert.Equal(0, new Shelf(new(_jellyfin.Jellyfin.Paths), _jellyfin.Places, _jellyfin.Jellyfin.Clock).Count);
+    }
+
+    // Such as a folder that belongs to somebody else, since the server has run as another user.
+    [Fact]
+    public void A_folder_that_cannot_be_read_holds_up_nobody_and_goes_on_counting()
+    {
+        Make("oldest", bytes: 5, age: TimeSpan.FromDays(2));
+        Make("old", bytes: 5, age: TimeSpan.FromDays(1));
+        Make("gone", bytes: 5);
+        Directory.Delete(GetFolder("gone"), recursive: true);
+        Close("oldest");
+        _sut.Most = 10;
+
+        _sut.ForgetWhatIsGone();
+        Assert.True(_sut.MakeRoom(new HashSet<string>()));
+
+        Assert.Equal((true, false, 5L), (_sut.Knows("oldest"), _sut.Knows("old"), _sut.Bytes));
+        _sut.Most = 5;
+        Assert.False(_sut.MakeRoom(new HashSet<string>()));
+    }
+
     [Fact]
     public void What_is_still_wanted_does_not_make_room()
     {
@@ -110,6 +165,12 @@ public sealed class ShelfTests : IDisposable
     private bool IsThere(string id) => Directory.Exists(GetFolder(id));
 
     private string GetFolder(string id, string kind = "subtitles") => _jellyfin.Jellyfin.At($"data/{kind}/{id}");
+
+    private void Close(string id)
+    {
+        _closed.Add(GetFolder(id));
+        File.SetUnixFileMode(GetFolder(id), UnixFileMode.None);
+    }
 
     private void Write(string id, int bytes, string name = "1.srt", string kind = "subtitles") =>
         File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(GetFolder(id, kind)).FullName, name), new byte[bytes]);
