@@ -35,7 +35,7 @@ Future<void> _try() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, serve: VideoServer.from(videos), kind: 'mp4', keepsPlayed: true);
+  describePlayer(() async => sut, serve: VideoServer.from(videos), kind: 'mp4', keepsPlayed: true, isGapless: true);
 
   group('AVPlayer', () {
     late VideoServer server;
@@ -181,73 +181,6 @@ Future<void> _try() async {
 
       expect(await session.getPosition(), greaterThan(const Duration(seconds: 4)));
       expect(events, isEmpty);
-    });
-
-    group('that goes over into the next song', () {
-      const song = 'song.flac';
-
-      /// Plays a song to its end, where the next one begins by itself.
-      Future<void> goOver({void Function()? beforeEnd}) async {
-        final session = await open(song, hasPicture: false);
-        sut.expect((uri: server.find(song), volume: 1));
-        await session.play();
-        final end = session.events.first;
-        await Future<void>.delayed(const Duration(milliseconds: 1800));
-        beforeEnd?.call();
-        await end;
-        await session.close();
-      }
-
-      Future<Duration> openLate() async {
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        final session = await open(song, hasPicture: false);
-        return session.getPosition();
-      }
-
-      test('leaves no gap, however long the app takes to open it', () async {
-        await goOver();
-
-        expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
-      });
-
-      test('keeps what it has of that one when it is only to be louder or quieter', () async {
-        await goOver(
-          beforeEnd: () {
-            server.isEmpty = true;
-            sut.expect((uri: server.find(song), volume: 0.5));
-          },
-        );
-
-        expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
-      });
-
-      test('stops when that one is taken back, although it has begun', () async {
-        await goOver();
-        sut.expect(null);
-
-        expect(await openLate(), Duration.zero);
-      });
-
-      test('stands still when it is told to pause, and never was to play', () async {
-        await goOver();
-        final next = await open(song, hasPicture: false);
-        await next.pause();
-        final place = await next.getPosition();
-
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-
-        expect(await next.getPosition() - place, lessThan(const Duration(milliseconds: 100)));
-      });
-
-      test('plays that one anew when it was over before the app opened it', () async {
-        await goOver();
-        await Future<void>.delayed(const Duration(milliseconds: 3500));
-
-        final next = await open(song, hasPicture: false);
-        await next.play();
-
-        await expectLater(next.events.first.timeout(const Duration(seconds: 6)), completion(isA<PlayerEnded>()));
-      });
     });
 
     test('shows a picture as soon as it is ready, and none once it is closed', () async {

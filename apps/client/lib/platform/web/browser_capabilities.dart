@@ -204,6 +204,7 @@ PlaybackCapabilities readBrowser(BrowserAnswers answers) {
     segmentAudioCodecs: inPieces,
     channelAudioCodecs: [..._channelSounds.where(inPieces.contains)],
     audioContainers: _listFiles(_songs, answers),
+    isGapless: true,
     opensPieceLists: true,
     goesByPieces: true,
     landsExactly: true,

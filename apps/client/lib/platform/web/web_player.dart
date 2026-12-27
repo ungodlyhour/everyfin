@@ -25,10 +25,14 @@ class WebPlayer implements VideoPlayer {
     }
   }
 
+  /// The first is for what plays, and the other for what comes after it.
   final _videos = [_make(), _make()];
   final _picture = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
   WebSession? _session;
+
+  /// The song that follows, once somebody has named it.
+  WebSession? _next;
 
   web.HTMLVideoElement get _video => _videos.first;
 
@@ -85,32 +89,64 @@ class WebPlayer implements VideoPlayer {
     bool hasSound = false,
     bool isSoundAlone = false,
   }) async {
-    await _session?.close();
-    web.document.body!.prepend(_video);
-    late final WebSession session;
-    void leave() {
-      if (_session == session) {
-        _session = null;
-        _measure();
-      }
+    final next = _next;
+    final isExpected = next != null && next.uri == uri && !next.isDone && !next.isOver;
+    if (!isExpected) {
+      expect(null);
     }
-
-    session = WebSession(
-      _video,
-      (uri: uri, isGrowing: isGrowing, hasPicture: picture != null, hasSound: hasSound),
-      onSize: _measure,
-      onClosed: leave,
-    );
+    _next = null;
+    await _session?.close();
+    _video.remove();
+    final session = isExpected
+        ? next
+        : _begin(_video, (uri: uri, isGrowing: isGrowing, hasPicture: picture != null, hasSound: hasSound));
+    if (session.video != _video) {
+      _videos.add(_videos.removeAt(0));
+    }
+    web.document.body!.prepend(_video);
     return _session = session;
+  }
+
+  WebSession _begin(web.HTMLVideoElement video, Wanted wanted) {
+    late final WebSession session;
+    return session = WebSession(
+      video,
+      wanted,
+      onSize: _measure,
+      onEnding: ({required isDue}) {
+        if (session == _session) {
+          isDue ? _next?.play().ignore() : _next?.rewind();
+        }
+      },
+      onClosed: () {
+        if (_session == session) {
+          _session = null;
+          _measure();
+        }
+      },
+    );
   }
 
   @override
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  void rest() => _video.remove();
+  void rest() {
+    expect(null);
+    _video.remove();
+  }
 
-  /// Not gapless.
+  /// It waits in the other element until this one ends.
   @override
-  void expect(NextSong? next) {}
+  void expect(NextSong? next) {
+    if (_next case final WebSession known when known.uri != next?.uri || known.isDone) {
+      _next = null;
+      unawaited(known.close());
+    }
+    if (next case (:final uri, :final volume)) {
+      _next ??= _begin(_videos.last, (uri: uri, isGrowing: false, hasPicture: false, hasSound: false))
+        ..prepare().ignore();
+      _next!.setVolume(volume).ignore();
+    }
+  }
 }

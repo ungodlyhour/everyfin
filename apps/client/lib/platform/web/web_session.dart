@@ -16,9 +16,15 @@ typedef Wanted = ({Uri uri, bool isGrowing, bool hasPicture, bool hasSound});
 
 /// One video or song in the player that a browser has.
 class WebSession implements PlayerSession {
-  WebSession(this._video, this._wanted, {required void Function() onSize, required void Function() onClosed})
-    : _onSize = onSize,
-      _onClosed = onClosed {
+  WebSession(
+    this._video,
+    this._wanted, {
+    required void Function() onSize,
+    required void Function({required bool isDue}) onEnding,
+    required void Function() onClosed,
+  }) : _onSize = onSize,
+       _onEnding = onEnding,
+       _onClosed = onClosed {
     _video
       ..defaultPlaybackRate = 1
       ..playbackRate = 1;
@@ -27,6 +33,11 @@ class WebSession implements PlayerSession {
     }
     _on('loadedmetadata', _onSize);
     _on('resize', _onSize);
+    _on('timeupdate', () {
+      _timeStart();
+      _waitForEnd();
+    });
+    _on('waiting', () => _start = null);
     _on('ended', () => _isPlayWanted ? _end() : null);
     _on('error', () => unawaited(_explain()));
     _on('pause', _onPause);
@@ -43,6 +54,14 @@ class WebSession implements PlayerSession {
   /// How many seconds the sound goes on after a jump until the picture has to be there. Then no film has none for so long.
   static const _blindLimit = 3;
 
+  static const _lastSecond = 1.0;
+
+  /// How long something plays, in seconds, until it says well when it began to be heard.
+  static const _settling = 0.5;
+
+  /// A start that takes longer than this waited for something else than the way to the loudspeaker.
+  static const _slowestStart = 0.5;
+
   /// Nobody sees the difference, and a jump would take a moment.
   static const _samePlace = 0.005;
 
@@ -51,6 +70,9 @@ class WebSession implements PlayerSession {
   final web.HTMLVideoElement _video;
   final Wanted _wanted;
   final void Function() _onSize;
+
+  /// Hears that what follows has to begin, and that it was not to after all when somebody pauses or jumps just then.
+  final void Function({required bool isDue}) _onEnding;
   final void Function() _onClosed;
   final _calls = PlayerCalls();
   final _events = StreamController<PlayerEvent>.broadcast();
@@ -60,6 +82,14 @@ class WebSession implements PlayerSession {
   PieceStream? _pieces;
   PlayerException? _problem;
   Timer? _drought;
+  Timer? _endSoon;
+
+  /// When it was last told to play, in seconds, and from where. Null once [_startTime] is known, or cannot be.
+  ({double at, double from})? _start;
+
+  /// How many seconds it takes from there until it is heard. That is long with headphones that have no cable.
+  double _startTime = 0;
+  bool _isFollowed = false;
 
   /// Where it was sent last, and how many pictures there had been until then. Null once more have come.
   ({double to, int pictures})? _jump;
@@ -69,8 +99,13 @@ class WebSession implements PlayerSession {
 
   Uri get uri => _wanted.uri;
 
+  web.HTMLVideoElement get video => _video;
+
   /// Whether nothing more comes of this, so that it has to be opened anew.
   bool get isDone => _calls.isClosed || _problem != null;
+
+  /// Whether it is over, so that nobody can go on with it.
+  bool get isOver => _isOver;
 
   void _on(String event, void Function() onEvent) => _video.addEventListener(
     event,
@@ -243,6 +278,9 @@ class WebSession implements PlayerSession {
     }
 
     _watch();
+    if (_video.paused) {
+      _start = (at: _now, from: _video.currentTime);
+    }
     _video.play().toDart.then((_) {}, onError: _onPlayRefused).ignore();
   });
 
@@ -258,13 +296,23 @@ class WebSession implements PlayerSession {
   Future<void> pause() => _calls.run(() async {
     _isPlayWanted = false;
     _stopWatching();
+    _holdBack();
     _video.pause();
   });
+
+  /// Stands at its beginning again, as if nobody had told it to play.
+  void rewind() {
+    _isPlayWanted = false;
+    _stopWatching();
+    _video.pause();
+    _goTo(0);
+  }
 
   /// Phones do so for a call, and some browsers have a button of their own.
   void _onPause() {
     if (_isPlayWanted && _video.paused && !_video.ended && !isDone) {
       _isPlayWanted = false;
+      _holdBack();
       _events.add(const PlayerInterrupted());
     }
   }
@@ -280,26 +328,78 @@ class WebSession implements PlayerSession {
     if (!_isOver) {
       _isOver = true;
       _stopWatching();
+      _follow();
       _events.add(const PlayerEnded());
     }
   }
 
+  void _follow() {
+    if (!_isFollowed) {
+      _isFollowed = true;
+      _onEnding(isDue: true);
+    }
+  }
+
+  void _holdBack() {
+    _endSoon?.cancel();
+    _start = null;
+    if (_isFollowed) {
+      _isFollowed = false;
+      _onEnding(isDue: false);
+    }
+  }
+
+  static double get _now => web.window.performance.now() / Duration.millisecondsPerSecond;
+
+  void _timeStart() {
+    final start = _start;
+    final played = _video.currentTime - (start?.from ?? 0);
+    if (start == null || played < _settling) {
+      return;
+    }
+
+    _start = null;
+    final taken = _now - start.at - played / _video.playbackRate;
+    _startTime = taken > _slowestStart ? 0 : max(taken, 0);
+  }
+
+  /// What follows a song begins with its last tone. It takes a while to be heard, and a browser only says that this one is over
+  /// when it is, so this counts the last second.
+  void _waitForEnd() {
+    final left = _untilEnd;
+    if (_wanted.hasPicture || _isFollowed || _video.paused || !(left < _lastSecond)) {
+      return;
+    }
+
+    _endSoon?.cancel();
+    _endSoon = Timer(_toDuration(max(left - _startTime, 0)), () {
+      if (!isDone && !_video.paused) {
+        _follow();
+      }
+    });
+  }
+
+  /// In seconds.
+  double get _untilEnd => (_video.duration - _video.currentTime) / _video.playbackRate;
+
   @override
   Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) =>
       _calls.run(() async {
-    final place = _clamp(_toSeconds(position));
-    if (_wanted.isGrowing && place > _reach) {
-      throw const PlayerException('It has not got that far');
-    }
+        final place = _clamp(_toSeconds(position));
+        if (_wanted.isGrowing && place > _reach) {
+          throw const PlayerException('It has not got that far');
+        }
 
-    _isOver = false;
-    if (_video.seeking || (place - _video.currentTime).abs() > _samePlace) {
-      _goTo(place);
-    }
-    await _until(() => _isShown);
-  });
+        _holdBack();
+        _isOver = false;
+        if (_video.seeking || (place - _video.currentTime).abs() > _samePlace) {
+          _goTo(place);
+        }
+        await _until(() => _isShown);
+      });
 
   void _goTo(double place) {
+    _holdBack();
     _jump = (to: place, pictures: _shownPictures);
     _video.currentTime = place;
   }
@@ -439,6 +539,7 @@ class WebSession implements PlayerSession {
     }
 
     _calls.close();
+    _endSoon?.cancel();
     _ending.abort();
     _stopWatching();
     // Those who wait have heard of it.

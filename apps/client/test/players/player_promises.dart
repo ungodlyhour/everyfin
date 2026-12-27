@@ -15,7 +15,7 @@ import 'video_source.dart';
 /// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]), can be told to keep some
 /// of what they have played ([keepsPlayed]), let anybody choose among its sounds ([picksSound]) or know which one comes out
 /// ([knowsSound]). What [opensPieceLists] is never told what a list calls the pieces in another. One that never
-/// [reconnects] by itself has to say that nothing comes any more.
+/// [reconnects] by itself has to say that nothing comes any more. One that is [isGapless] goes over into the next song.
 void describePlayer(
   Future<VideoPlayer> Function() create, {
   required Serve serve,
@@ -30,6 +30,7 @@ void describePlayer(
   bool knowsSound = true,
   bool opensPieceLists = false,
   bool reconnects = true,
+  bool isGapless = false,
 }) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
@@ -489,6 +490,75 @@ void describePlayer(
         await Future<void>.delayed(instant);
 
         expect(pieces, hasLength(read));
+      });
+    });
+  }
+
+  if (isGapless) {
+    group('A player that goes over into the next song', () {
+      const song = 'song.flac';
+
+      /// Plays a song to its end, where the next one begins by itself.
+      Future<void> goOver({void Function()? beforeEnd}) async {
+        final session = await open(song, picture: null);
+        sut.expect((uri: server.find(song), volume: 1));
+        await session.play();
+        final end = session.events.first;
+        await Future<void>.delayed(const Duration(milliseconds: 1800));
+        beforeEnd?.call();
+        await end;
+        await session.close();
+      }
+
+      Future<Duration> openLate() async {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        final session = await open(song, picture: null);
+        return session.getPosition();
+      }
+
+      test('leaves no gap, however long the app takes to open it', () async {
+        await goOver();
+
+        expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
+      });
+
+      test('keeps what it has of that one when it is only to be louder or quieter', () async {
+        await goOver(
+          beforeEnd: () {
+            server.isEmpty = true;
+            sut.expect((uri: server.find(song), volume: 0.5));
+          },
+        );
+
+        expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
+      });
+
+      test('stops when that one is taken back, although it has begun', () async {
+        await goOver();
+        sut.expect(null);
+
+        expect(await openLate(), Duration.zero);
+      });
+
+      test('stands still when it is told to pause, and never was to play', () async {
+        await goOver();
+        final next = await open(song, picture: null);
+        await next.pause();
+        final place = await next.getPosition();
+
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+
+        expect(await next.getPosition() - place, lessThan(const Duration(milliseconds: 100)));
+      });
+
+      test('plays that one anew when it was over before the app opened it', () async {
+        await goOver();
+        await Future<void>.delayed(const Duration(milliseconds: 3500));
+
+        final next = await open(song, picture: null);
+        await next.play();
+
+        await expectLater(next.events.first.timeout(const Duration(seconds: 6)), completion(isA<PlayerEnded>()));
       });
     });
   }

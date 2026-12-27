@@ -39,5 +39,7 @@ Future<void> _try() async {
     knowsSound: false,
     opensPieceLists: true,
     reconnects: !isSafari,
+    isGapless: true,
+    keepsPlayed: true,
   );
 }
