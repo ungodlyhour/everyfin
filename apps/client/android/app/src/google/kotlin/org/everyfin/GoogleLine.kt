@@ -42,7 +42,7 @@ class GoogleLine(
     private fun wake(page: Any?): Google = google ?: page.let {
         val (id, namespaces) = it as List<*>
         reports.allow()
-        Google(app, id as String, (namespaces as List<*>).map { name -> name as String }, Listener())
+        Google.of(app, id as String, (namespaces as List<*>).map { name -> name as String }, Listener())
     }.also { google = it }
 
     override fun onListen(page: Any?, events: EventChannel.EventSink) {
@@ -98,7 +98,7 @@ class GoogleLine(
     private fun describe(loudness: Loudness) = mapOf("level" to loudness.level, "isMuted" to loudness.isMuted)
 
     fun close() {
-        google?.close()
+        google?.rest()
         google = null
     }
 

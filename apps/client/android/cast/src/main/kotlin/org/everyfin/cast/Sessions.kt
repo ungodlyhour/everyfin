@@ -27,11 +27,10 @@ class Sessions<S : Any>(
      */
     fun want(id: String, limitMs: Long, reach: () -> Unit, giveUp: () -> Unit, done: (wasThere: Boolean?) -> Unit) {
         close()
-        val wish = Wish(id, done).also { this.wish = it }
+        val wish = Wish(id, giveUp, done).also { this.wish = it }
         later(limitMs) {
             if (this.wish === wish) {
-                giveUp()
-                close()
+                cancel()
             }
         }
         whenFree {
@@ -39,6 +38,12 @@ class Sessions<S : Any>(
                 reach()
             }
         }
+    }
+
+    /** The one that was asked for may come all the same, and is ended then. */
+    private fun cancel() {
+        wish?.giveUp?.invoke()
+        close()
     }
 
     private fun close(wasThere: Boolean? = null) {
@@ -68,9 +73,9 @@ class Sessions<S : Any>(
         end(true)
     }
 
-    /** Lets go of the device. What plays there plays on. */
+    /** Lets go of the device, and of the way to it. What plays there plays on. */
     fun leave() {
-        close()
+        cancel()
         if (current != null) {
             current = null
             end(false)
@@ -107,5 +112,5 @@ class Sessions<S : Any>(
         }
     }
 
-    private class Wish(val id: String, val done: (Boolean?) -> Unit)
+    private class Wish(val id: String, val giveUp: () -> Unit, val done: (Boolean?) -> Unit)
 }

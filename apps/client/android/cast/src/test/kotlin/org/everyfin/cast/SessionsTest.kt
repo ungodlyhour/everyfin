@@ -137,11 +137,14 @@ class SessionsTest {
     }
 
     @Test
-    fun `leaving on the way ends what comes after all`() {
+    fun `leaving on the way has Google give up, and ends what comes after all`() {
         want("den")
         sut.leave()
+        assertEquals(listOf("go to den", "give up", "no"), done)
+        pass(10_000)
         start("den", wasThere = false)
 
-        assertEquals(listOf("go to den", "no", "end with the page"), done)
+        assertEquals(listOf("go to den", "give up", "no", "end with the page"), done)
+        assertNull(sut.current)
     }
 }

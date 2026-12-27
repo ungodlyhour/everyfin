@@ -32,7 +32,7 @@ data class Loudness(val level: Double, val isMuted: Boolean)
 /** Our page on a device, with somebody at this end. The loudness is null as long as nobody knows it. */
 data class Begun(val wasThere: Boolean, val loudness: Loudness?)
 
-/** Hears what becomes of the session that was asked for last. */
+/** Hears what becomes of the session that it has asked for last. */
 interface Onlooker {
     fun onSaid(namespace: String, words: String)
 
@@ -45,26 +45,27 @@ interface Onlooker {
 /**
  * Google's code for casting, awake. Whoever makes this loads it, so nobody does before somebody has opened the list of devices.
  * All of it is for the main thread. Our own [page] is the only one that it ever leads to, and is heard in its [namespaces].
+ *
+ * There is one, as there is one of Google's, and it stays for as long as the app runs. A session may still be on its way when
+ * nobody wants it any more, and only what hears of it can end it.
  */
-class Google(
-    private val app: Context,
-    page: String,
-    private val namespaces: List<String>,
-    private val onlooker: Onlooker,
-) {
+class Google private constructor(private val app: Context, page: String, private val namespaces: List<String>) {
+    /** Null while nobody wants any of it. */
+    private var onlooker: Onlooker? = null
+
     private val main = Handler(Looper.getMainLooper())
     private val searches = mutableSetOf<Search>()
     private var cast: CastContext? = null
-    private var isClosed = false
+    private var isWaking = false
 
     /** Those that wait until Google's code is there, or known not to be. */
-    private var waiting: MutableList<(CastContext?) -> Unit>? = null
+    private val waiting = mutableListOf<(CastContext?) -> Unit>()
 
     private val sessions = Sessions<CastSession>(
         isFree = { cast?.sessionManager?.currentSession == null },
         end = { withPage -> cast?.sessionManager?.endCurrentSession(withPage) },
         later = { delay, work -> main.postDelayed(work, delay) },
-        tell = onlooker::onChange,
+        tell = { onlooker?.onChange(it) },
     )
 
     init {
@@ -74,24 +75,26 @@ class Google(
     /** Has [use] know Google's code, or null where that does not get anywhere on this phone. */
     private fun wake(use: (CastContext?) -> Unit) {
         cast?.let { return use(it) }
-        waiting?.let {
-            it += use
+        waiting += use
+        if (isWaking) {
             return
         }
 
-        waiting = mutableListOf(use)
+        isWaking = true
         val worker = Executors.newSingleThreadExecutor()
         CastContext.getSharedInstance(app, worker).addOnCompleteListener { task ->
             worker.shutdown()
-            when {
-                isClosed -> Unit
-                task.isSuccessful ->
-                    cast = task.result.also { it.sessionManager.addSessionManagerListener(listener, CastSession::class.java) }
-                else -> Log.w(TAG, "Google does not cast from here: ${task.exception}")
+            isWaking = false
+            if (task.isSuccessful) {
+                cast = task.result.also { it.sessionManager.addSessionManagerListener(listener, CastSession::class.java) }
+            } else {
+                Log.w(TAG, "Google does not cast from here: ${task.exception}")
             }
-            waiting.orEmpty().toList().also { waiting = null }.forEach { it(cast) }
+            answer(cast)
         }
     }
+
+    private fun answer(cast: CastContext?) = waiting.toList().also { waiting.clear() }.forEach { it(cast) }
 
     /** Has [tell] know all devices that there are by now, and once more with each change, until what this returns is called. */
     fun search(tell: (List<Found>) -> Unit): () -> Unit {
@@ -157,7 +160,7 @@ class Google(
             session.addCastListener(object : Cast.Listener() {
                 override fun onVolumeChanged() {
                     if (session === sessions.current) {
-                        read(session)?.let(onlooker::onLoudness)
+                        read(session)?.let { onlooker?.onLoudness(it) }
                     }
                 }
             })
@@ -190,12 +193,12 @@ class Google(
     /** Lets go of the device with a goodbye. What plays there plays on. */
     fun leave() = sessions.leave()
 
-    fun close() {
-        isClosed = true
+    /** Nobody wants any of it any more, until [of] is called again. */
+    fun rest() {
+        answer(null)
         searches.toList().forEach(Search::end)
         leave()
-        cast?.sessionManager?.removeSessionManagerListener(listener, CastSession::class.java)
-        cast = null
+        onlooker = null
     }
 
     private fun read(route: MediaRouter.RouteInfo): Found? = CastDevice.getFromBundle(route.extras)?.let {
@@ -281,7 +284,7 @@ class Google(
         try {
             session.setMessageReceivedCallbacks(it) { _, namespace, words ->
                 if (session === sessions.current) {
-                    onlooker.onSaid(namespace, words)
+                    onlooker?.onSaid(namespace, words)
                 }
             }
         } catch (no: IOException) {
@@ -294,5 +297,13 @@ class Google(
     } catch (no: IllegalStateException) {
         Log.w(TAG, "The device does not say how loud it is: $no")
         null
+    }
+
+    companion object {
+        private var only: Google? = null
+
+        /** From now on [onlooker] hears of it, and nobody else. */
+        fun of(app: Context, page: String, namespaces: List<String>, onlooker: Onlooker): Google =
+            (only ?: Google(app, page, namespaces).also { only = it }).also { it.onlooker = onlooker }
     }
 }
