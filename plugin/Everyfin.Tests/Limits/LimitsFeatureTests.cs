@@ -40,6 +40,8 @@ public sealed class LimitsFeatureTests : IDisposable
     private readonly Guid _dad;
     private readonly Guid _kim;
     private readonly Guid _tom;
+    private readonly TimeLeft _left = new();
+    private Together _together = null!;
     private Watching _watching = null!;
     private Keeper _keeper = null!;
     private LimitsFeature _sut;
@@ -385,6 +387,33 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
     }
 
+    // The film is that of whoever plays it. It goes on, as nobody would have proposed it if it were longer than what they had left.
+    [Fact]
+    public async Task Whoever_watches_with_somebody_else_pays_for_it_and_stops_nobody()
+    {
+        await Save((_kim, 1));
+        _jellyfin.Open(_kim, "phone");
+        _together.Add("evening", "tv", _dad, new Dictionary<Guid, TimeSpan?> { [Title] = null }, [_kim]);
+        Watch(_dad, 30 * Second, app: "tv");
+        // Once it has ended there, nothing says any more that it was for them. So what came after its last word is given back.
+        Assert.Equal(31 * Second, _keeper.Find(_kim)!.Left);
+
+        _jellyfin.Sent.Clear();
+        Watch(_dad, 40 * Second, app: "tv");
+        Assert.Equal(TimeSpan.Zero, _keeper.Find(_kim)!.Left);
+        Assert.Empty(_jellyfin.Sent);
+        Assert.NotNull(Ask(_kim).Result);
+    }
+
+    [Fact]
+    public async Task What_proposes_a_film_knows_how_long_it_may_be()
+    {
+        await Save((_kim, 60));
+        Watch(_kim, 10 * Minute);
+
+        Assert.Equal((50 * Minute, null), (_left.Of(_kim), _left.Of(_dad)));
+    }
+
     // Something in Jellyfin fails for a while.
     [Fact]
     public async Task A_fault_does_not_end_the_counting()
@@ -468,9 +497,10 @@ public sealed class LimitsFeatureTests : IDisposable
         var users = JellyfinStub.Create<IUserManager>(("GetUserById", asked => _accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => _accounts.Keys));
         var children = new Children(new(users), users);
         var viewers = new Viewers(_jellyfin.SessionManager, _jellyfin.Clock);
-        _watching = new(_jellyfin.SessionManager, _jellyfin.Library, viewers, _jellyfin.Clock);
+        _together = new(_jellyfin.SessionManager, _jellyfin.Clock);
+        _watching = new(_jellyfin.SessionManager, _jellyfin.Library, viewers, _together, _jellyfin.Clock);
         var logger = LoggerFactory.Create(logs => logs.AddProvider(_log)).CreateLogger<Keeper>();
-        _keeper = new(new(_jellyfin.Paths), _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _jellyfin.Clock, logger);
+        _keeper = new(new(_jellyfin.Paths), _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _left, _jellyfin.Clock, logger);
         return new(_keeper, children, viewers);
     }
 

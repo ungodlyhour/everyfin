@@ -78,7 +78,7 @@ public sealed class Inside : IDisposable
 
     public string At(string path) => Path.Combine(_folder.FullName, path);
 
-    public Watching NewWatching() => new(SessionManager, Library, new(SessionManager, Clock), Clock);
+    public Watching NewWatching(Together? together = null) => new(SessionManager, Library, new(SessionManager, Clock), together ?? new(SessionManager, Clock), Clock);
 
     public SessionInfo Play(MediaType kind = MediaType.Video, DateTimeOffset? pausedAt = null)
     {

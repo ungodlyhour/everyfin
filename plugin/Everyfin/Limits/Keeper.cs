@@ -56,12 +56,20 @@ internal sealed class Keeper
     private long _lastNote;
 
     public Keeper(
-        Kept kept, Watching watching, Children children, ISessionManager sessions, ILibraryManager library, TimeProvider clock, ILogger<Keeper> logger)
+        Kept kept,
+        Watching watching,
+        Children children,
+        ISessionManager sessions,
+        ILibraryManager library,
+        TimeLeft time,
+        TimeProvider clock,
+        ILogger<Keeper> logger)
     {
         (_kept, _watching, _children, _sessions, _library, _clock, _logger) = (kept, watching, children, sessions, library, clock, logger);
         (_lastLook, _lastNote) = (clock.GetTimestamp(), clock.GetTimestamp());
         Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
         watching.MayHave = MayHave;
+        time.Of = person => Find(person)?.Left;
         Guard(Refresh);
     }
 
@@ -201,10 +209,12 @@ internal sealed class Keeper
         var all = _watching.FindPlayers(person);
         var alive = all.Where(_watching.IsAlive).ToArray();
         var word = allowance.Count(today, passed, alive, all, _watching.TakeUnreported(person, all));
+        // What somebody else plays for them as well goes on, and tells them nothing on that screen.
+        var theirs = all.Where(player => player.IsTheirs).ToArray();
         if (word is { } said)
         {
             // Whoever watches without a word is told wherever they are signed in.
-            Tell(alive.Length > 0 ? alive : all, said, allowance);
+            Tell(alive.Length > 0 ? theirs.Where(_watching.IsAlive) : theirs, said, allowance);
         }
 
         if (word is Word.Over or Word.MayFinish)
@@ -212,7 +222,7 @@ internal sealed class Keeper
             Note(person, allowance);
         }
 
-        foreach (var player in all)
+        foreach (var player in theirs)
         {
             // One that says nothing is told once. Later it may play music, of which the server hears nothing either.
             var goesOn = player.Title is { } title ? !allowance.MayHave(title) && !WasLately(_ordered, player.Id, BetweenOrders) : word == Word.Over && player.IsSilent;

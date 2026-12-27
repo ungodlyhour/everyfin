@@ -47,6 +47,7 @@ The address for downloads (`/Items/<id>/Download` and `/File`) is a 403 for film
 ## What counts
 
 - Films, series, recordings and live TV, from one word of the player to the next. A pause costs nothing, two devices at once cost no more than one, and a player that says nothing for five minutes costs nothing since its last word.
+- Whoever watches with somebody else after "Pick for us" pays for that, too, until they leave. Nothing longer is proposed than what everybody has left. When their time is over all the same, the film goes on, because it is that of whoever plays it.
 - What no player tells of costs as much as the film in it lasts, however quickly it was loaded: a quarter of a file is a quarter of its film, and a converted piece says how long it is. Channels, and films that are converted into one file, cost the time in which they go out. The server waits 30 seconds for a player to say something first. So a film that is closed before its player has said a word costs what was loaded of it.
 - Music, audiobooks and books cost nothing, and go on when the time is over.
 

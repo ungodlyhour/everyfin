@@ -273,7 +273,7 @@ public sealed class AllowanceTests
 
     private Guid Play(string app, Guid? title = null, bool isPaused = false, TimeSpan? rest = null)
     {
-        _players[app] = new(app, app, title ?? Guid.NewGuid(), isPaused, _now, rest, IsSilent: false);
+        _players[app] = new(app, app, title ?? Guid.NewGuid(), isPaused, _now, rest, IsSilent: false, IsTheirs: true);
         return _players[app].Title!.Value;
     }
 

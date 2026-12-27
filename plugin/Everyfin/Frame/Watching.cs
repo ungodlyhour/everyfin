@@ -28,6 +28,7 @@ public sealed class Watching
     private readonly ISessionManager _sessions;
     private readonly ILibraryManager _library;
     private readonly Viewers _viewers;
+    private readonly Together _together;
     private readonly TimeProvider _clock;
 
     /// <summary>What goes out, and when the last bit of it did.</summary>
@@ -36,9 +37,9 @@ public sealed class Watching
     /// <summary>What goes out to people whose time is counted.</summary>
     private readonly ConcurrentDictionary<(Load Load, string Who), Showing> _showings = new();
 
-    public Watching(ISessionManager sessions, ILibraryManager library, Viewers viewers, TimeProvider clock)
+    public Watching(ISessionManager sessions, ILibraryManager library, Viewers viewers, Together together, TimeProvider clock)
     {
-        (_sessions, _library, _viewers, _clock) = (sessions, library, viewers, clock);
+        (_sessions, _library, _viewers, _together, _clock) = (sessions, library, viewers, together, clock);
         sessions.PlaybackStart += (_, _) => Began?.Invoke();
         sessions.PlaybackStopped += (_, stopped) => Forget(stopped);
     }
@@ -92,9 +93,11 @@ public sealed class Watching
         }
     }
 
-    /// <summary>The apps of somebody. One that takes a film gives a sign of itself with every bit.</summary>
+    /// <summary>
+    /// The apps of somebody, and those of others that play something for them as well. One that takes a film gives a sign of itself with every bit.
+    /// </summary>
     internal IReadOnlyList<Player> FindPlayers(Guid person) =>
-        [.. _sessions.Sessions.Where(session => session.UserId == person).Select(session => Describe(session, person))];
+        [.. _sessions.Sessions.Where(session => session.UserId == person || IsWatchedBy(person, session)).Select(session => Describe(session, person))];
 
     /// <summary>How much of films went out to somebody that no player has told of.</summary>
     internal TimeSpan TakeUnreported(Guid person, IReadOnlyList<Player> players)
@@ -103,7 +106,7 @@ public sealed class Watching
         foreach (var showing in _showings.Values.Where(showing => IsFor(showing, person)))
         {
             // What a player loads ahead is of the next title.
-            if (players.Any(player => IsAlive(player) && IsOf(showing, player.Title, player.Device)))
+            if (players.Any(player => player.IsTheirs && IsAlive(player) && IsOf(showing, player.Title, player.Device)))
             {
                 showing.Forget();
             }
@@ -175,6 +178,9 @@ public sealed class Watching
         return _ => showing.Add(null);
     }
 
+    private bool IsWatchedBy(Guid person, SessionInfo session) =>
+        session is { DeviceId: { } device, NowPlayingItem.Id: var title } && _together.FindOthers(device, session.UserId, title).Contains(person);
+
     private Player Describe(SessionInfo session, Guid person)
     {
         var playing = session.NowPlayingItem is { MediaType: MediaType.Video } video ? video : null;
@@ -188,7 +194,8 @@ public sealed class Watching
             session.PlayState?.IsPaused == true,
             signs.Append(new(session.LastPlaybackCheckIn, TimeSpan.Zero)).Max(),
             rest is null ? null : TimeSpan.FromTicks(rest.Value),
-            playing is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience));
+            playing is null && theirs.Any(showing => showing.Film.Device == session.DeviceId && _clock.GetUtcNow() - showing.LastAt < Patience),
+            session.UserId == person);
     }
 
     private bool IsWatching(SessionInfo session)

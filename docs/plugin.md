@@ -128,7 +128,7 @@ public override Task Run(CancellationToken stop) => workshop.Run(films, stop);
 For the people in `Watching.Counted`, whom only [limits](../plugin/Everyfin/Limits/README.md) puts there, it also finds out whose a film is, how much of it goes out, and what their players say. While nobody is in there, nothing of that is looked up.
 
 - **Whose:** the first of these that says something (`Viewers`): the sign-in, the number that Jellyfin gave the playback or the opened channel, everybody who has asked how to play this title from the same address, everybody who is signed in there. A film is theirs only when it can be for nobody else.
-- **How much:** `TakeUnreported` has the length of what went out and no player told of. `FindPlayers` has what the players say.
+- **How much:** `TakeUnreported` has the length of what went out and no player told of. `FindPlayers` has what the players say, also those on which somebody else plays something for them as well (see below).
 - **No more:** `MayHave` says who may have which film. It is asked for every request, and once a second for what still goes out.
 - A channel that the server reads from its own address, to convert it, is nobody's.
 

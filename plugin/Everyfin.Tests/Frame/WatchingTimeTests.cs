@@ -17,13 +17,15 @@ public sealed class WatchingTimeTests : IDisposable
     private static readonly TimeSpan Length = TimeSpan.FromMinutes(100);
 
     private readonly Inside _jellyfin = new();
+    private readonly Together _together;
     private readonly Watching _sut;
     private readonly HashSet<Guid> _over = [];
 
     public WatchingTimeTests()
     {
         _jellyfin.Titles[Title] = new Movie { Id = Title, Size = Size, RunTimeTicks = Length.Ticks };
-        _sut = _jellyfin.NewWatching();
+        _together = new(_jellyfin.SessionManager, _jellyfin.Clock);
+        _sut = _jellyfin.NewWatching(_together);
         _sut.Counted = new HashSet<Guid> { People.Kim, People.Tom };
         _sut.MayHave = (person, _) => !_over.Contains(person);
     }
@@ -323,6 +325,26 @@ public sealed class WatchingTimeTests : IDisposable
         Assert.Equal(
             [("tv", Title, true, null), ("phone", episode.NowPlayingItem.Id, false, TimeSpan.FromMinutes(5)), ("tablet", null, false, null), ("radio", null, false, (TimeSpan?)null)],
             found);
+    }
+
+    // "Pick for us" has said who sits there.
+    [Fact]
+    public async Task The_player_of_somebody_else_plays_for_whoever_watches_with_them()
+    {
+        var tv = _jellyfin.Open(People.Dad, "tv", title: Title);
+        _together.Add("evening", "tv", People.Dad, new Dictionary<Guid, TimeSpan?> { [Title] = null }, [People.Kim]);
+        _jellyfin.Open(People.Kim, "phone");
+
+        Assert.Equal([("tv", Title, false), ("phone", null, true)], _sut.FindPlayers(People.Kim).Select(player => (player.Id, player.Title, player.IsTheirs)));
+        Assert.Empty(_sut.FindPlayers(People.Tom));
+
+        // What goes to their own phone meanwhile is a film of its own.
+        await Look(People.Kim, "Videos", "GetVideoStream", "?static=true&deviceId=phone").Send(Size / 4);
+        _jellyfin.Clock.Pass(Watching.TimeToTell);
+        Assert.Equal(Length / 4, Take(People.Kim));
+
+        tv.NowPlayingItem.Id = Guid.NewGuid();
+        Assert.Equal("phone", Assert.Single(_sut.FindPlayers(People.Kim)).Id);
     }
 
     private TimeSpan Take(Guid person) => _sut.TakeUnreported(person, _sut.FindPlayers(person));

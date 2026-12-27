@@ -1,6 +1,6 @@
 """What people who watch together are proposed: plugin/Everyfin/Picks. Four of them have accounts with other ages, tags and libraries, and the films
 are ten minutes or an hour long and nearly empty. Whoever is in front of the device is signed in there, as the app does it."""
-import json, secrets, subprocess, time, urllib.error, urllib.request
+import json, secrets, subprocess, time, urllib.error, urllib.request, uuid
 
 DEVICE = "living-room"
 MINUTE = 600_000_000  # In the ticks that Jellyfin counts in.
@@ -216,6 +216,25 @@ def check(jellyfin):
         until_seen(name, start)
     time.sleep(1)
     expect("the next episode", [has_seen(name, find["Fresh 2"][0]) for name in ("anna", "ben", "kim")], [False, True, False])
+
+    # Kim may watch for half an hour today, and what Anna plays for both of them takes from it.
+    def set_limits(zone="", **minutes):
+        limits = {str(uuid.UUID(people[name][0])): {"minutes": much} for name, much in minutes.items()}
+        expect("setting limits", jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": zone, "people": limits}), {"problem": None})
+
+    evening = gather("anna", "kim")
+    expect("what nobody has begun", sorted(choose(evening)), ["Brief", "Cut", "Elsewhere", "Long", "Merged"])
+    set_limits("Europe/Berlin", kim=30)
+    fits = choose(evening)
+    expect("what is short enough for Kim's day", sorted(fits), ["Brief", "Cut", "Elsewhere", "Merged"])
+    facts = {"ItemId": pick("anna", f"/{evening}/play", "POST", {"title": fits["Elsewhere"]["id"]})["start"], "PlaySessionId": "test"}
+    ask("anna", "/Sessions/Playing", "POST", facts)
+    time.sleep(2)
+    ask("anna", "/Sessions/Playing/Progress", "POST", facts | {"PositionTicks": MINUTE})
+    time.sleep(2)
+    expect("whether it takes some of Kim's time", 1780 < ask("kim", "/everyfin/api/limits/1/me")["left"] < 1800, True)
+    ask("anna", "/Sessions/Playing/Stopped", "POST", facts | {"PositionTicks": MINUTE})
+    set_limits()
 
     # Jellyfin says of what is shorter than five minutes that it was seen, wherever somebody stops.
     brief = found["Brief"]["id"]
