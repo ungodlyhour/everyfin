@@ -72,15 +72,15 @@ export async function openRig({ browser, account, files, folders, missing, start
     reload: () => leave(() => page.send('Page.reload')),
     goTo: (url) => leave(() => page.send('Page.navigate', { url })),
     getAddress: () => page.run('location.hash'),
-    /** Where the film [name] has its page. */
-    async findFilm(name) {
+    /** Where the title [name] has its page. */
+    async findTitle(name, kind = 'Movie') {
       const ask = async (path) => {
         const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
         return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
       };
       const [{ Id }, { Items }] = await Promise.all([
         ask('/System/Info/Public'),
-        ask(`/Items?recursive=true&includeItemTypes=Movie&searchTerm=${encodeURIComponent(name)}`),
+        ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`),
       ]);
       return `#title/${Id}/${Items[0].Id}`;
     },

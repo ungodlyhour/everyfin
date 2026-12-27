@@ -22,7 +22,7 @@ void main() {
           Surroundings(
             openTransport: ({required onDate}) => WebTransport(onDate: onDate),
             socketConnector: const WebSocketConnector(),
-            files: const BrowserFileReader(),
+            files: BrowserFileReader(),
             background: const PageBackground(),
             inflater: const WebInflater(),
           ),

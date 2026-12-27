@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, suite, test } from 'node:test';
+import { sleep } from '../cast_page/browser.mjs';
 import { find, openRig } from './rig.mjs';
 
 const isThere = (name) => `!!${find(name)}`;
@@ -124,6 +125,39 @@ for (const file of WEB_SERVERS.split(':')) {
       await see('Home');
     });
 
+    for (const [name, isKnown] of [
+      ['whose length the server says', true],
+      ['whose length nobody says', false],
+    ]) {
+      test(`from elsewhere it asks for a server, and opens a book ${name}`, async () => {
+        const { page, key, press, isTyping, type, signIn, findTitle, wait } = await open({ folders: [] });
+        await press('Enter an address');
+        await isTyping('text');
+        await type(account.url);
+        await key('Enter');
+        await signIn();
+        if (!isKnown) {
+          await page.run(`{
+            const ask = self.fetch;
+            self.fetch = async (...asked) => {
+              const { body, status, headers } = await ask(...asked);
+              return new Response(body, { status, headers: [...headers].filter(([name]) => name !== 'content-length') });
+            };
+          }`);
+        }
+        // An older server does not look into a comic for its name.
+        const comic = account.version.startsWith('10.') ? 'Captain Barnacle' : 'The Sunken Library';
+        await page.run(`location.hash = '${await findTitle(comic, 'Book')}'`);
+        await press('Read');
+        // The first press may come before there is a page to show them on.
+        await wait('The buttons over a page', async () => {
+          await key('Enter');
+          await sleep(500);
+          return page.run(isThere('View'));
+        });
+      });
+    }
+
     test('has an address for every page, for back, forward and once more', async () => {
       const { page, press, see, signIn, wait, getAddress } = await open();
       const goTo = (to, address) => page.run(to).then(() => wait(`${address} after ${to}`, async () => (await getAddress()) === address));
@@ -166,9 +200,9 @@ for (const file of WEB_SERVERS.split(':')) {
       ['the upper part of a phone', { width: 390, height: 844 }, false],
     ]) {
       test(`plays a film in ${name}`, async () => {
-        const { page, site, findFilm, press, signIn, wait } = await open({ width, height });
+        const { page, site, findTitle, press, signIn, wait } = await open({ width, height });
         await signIn();
-        await page.run(`location.hash = '${await findFilm('Curtain Wall')}'`);
+        await page.run(`location.hash = '${await findTitle('Curtain Wall')}'`);
         await press('Play');
         const place = await wait('A film', () =>
           page.run(`(() => {

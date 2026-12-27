@@ -96,9 +96,12 @@ class BrowserPictures implements PictureStore {
 
 /// Parts of files by way of the browser.
 class BrowserFileReader implements FileReader {
-  const BrowserFileReader({this.patience = const Duration(seconds: 20)});
+  BrowserFileReader({this.patience = const Duration(seconds: 20)});
 
   final Duration patience;
+
+  /// How long the files are whose parts do not say so.
+  final _lengths = <Uri, int>{};
 
   @override
   bool isHere(Uri uri) => false;
@@ -110,39 +113,70 @@ class BrowserFileReader implements FileReader {
     required int start,
     required int end,
     int wholeLimit = wholeFileLimit,
-  }) => _fetch(
-    uri,
-    patience: patience,
-    // Parts of a file would only fill the room that the browser has for pictures.
-    cache: 'no-store',
-    headers: {'Authorization': authorization, 'Range': 'bytes=$start-${end - 1}'},
-    read: (response, onBytes) async {
+  }) async {
+    Future<T> ask<T>(
+      Future<T> Function(web.Response response, void Function() onBytes) read, {
+      Map<String, String> more = const {},
+    }) => _fetch(
+      uri,
+      patience: patience,
+      // Parts of a file would only fill the room that the browser has for pictures.
+      cache: 'no-store',
+      headers: {'Authorization': authorization, ...more},
+      read: read,
+    );
+
+    Future<FilePart> readWhole(web.Response response, void Function() onBytes) async {
+      final bytes = await _collect(response, limit: wholeLimit, onBytes: onBytes);
+      return FilePart(bytes: bytes, start: 0, total: bytes.length);
+    }
+
+    final (:bytes, :part) = await ask(more: {'Range': 'bytes=$start-${end - 1}'}, (response, onBytes) async {
       switch (response.status) {
         case 206:
           final bytes = await _collect(response, limit: end - start, onBytes: onBytes);
           final range = _range.firstMatch(response.headers.get('Content-Range') ?? '');
-          // A server at another address has to allow that the page sees this. Then the part is taken for what was asked for.
-          return FilePart(
+          return (
             bytes: bytes,
-            start: range == null ? start : int.parse(range[1]!),
-            total: range == null ? _guessTotal(bytes.length, start: start, end: end) : int.parse(range[2]!),
+            part: range == null
+                ? null
+                : FilePart(bytes: bytes, start: int.parse(range[1]!), total: int.parse(range[2]!)),
           );
         case 200:
-          final bytes = await _collect(response, limit: wholeLimit, onBytes: onBytes);
-          return FilePart(bytes: bytes, start: 0, total: bytes.length);
+          return (bytes: null, part: await readWhole(response, onBytes));
         case 416 when start == 0:
-          return FilePart(bytes: Uint8List(0), start: 0, total: 0);
+          return (bytes: null, part: FilePart(bytes: Uint8List(0), start: 0, total: 0));
         case final int status:
           throw ApiException.fromStatus(status, uri.path);
       }
-    },
-  );
+    });
+    if (part != null) {
+      return part;
+    }
+
+    // A server at another address has to allow that the page sees which part it is. The length of a whole file it always sees,
+    // unless the server does not know that itself.
+    if (_lengths[uri] case final int total when start > 0) {
+      return FilePart(bytes: bytes!, start: start, total: total);
+    }
+
+    return ask((response, onBytes) async {
+      if (response.status != 200) {
+        throw ApiException.fromStatus(response.status, uri.path);
+      }
+
+      final total = int.tryParse(response.headers.get('Content-Length') ?? '');
+      if (total == null) {
+        return readWhole(response, onBytes);
+      }
+
+      await response.body?.cancel().toDart;
+      _lengths[uri] = total;
+      return FilePart(bytes: bytes!, start: start, total: total);
+    });
+  }
 
   static final _range = RegExp(r'^bytes (\d+)-\d+/(\d+)$');
-
-  /// A part that is shorter than what was asked for ends the file. Otherwise it goes on, by at least one more byte.
-  static int _guessTotal(int length, {required int start, required int end}) =>
-      length < end - start ? start + length : end + 1;
 
   static Future<Uint8List> _collect(
     web.Response response, {

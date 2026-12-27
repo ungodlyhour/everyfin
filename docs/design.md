@@ -946,6 +946,8 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **Pictures and questions.** Pictures come by way of the browser, which keeps them as the server says. Chromium drops every line when a network comes or goes on the PC, and rows of the first page were missing after that. So a question that only reads is asked once more, after 300 ms.
 
+**Files in parts**, such as books, need to know how long the file is. A page from another address is not told by Jellyfin's answers to that: `Content-Range` is there, and the browser hides it. It does not hide the length of a whole answer. So the file is asked for once without a part, and that ends as soon as its length is there (`BrowserFileReader`).
+
 **What it plays** is asked with `MediaCapabilities`, `canPlayType` and `MediaSource`, before anything plays (`browser_capabilities.dart`), and tried with the recorded answers of three browsers. The video lies behind the page, which leaves a hole for it (`VideoHole`), as on a Mac.
 
 **Screen readers.** Flutter draws, so a page tells nothing until somebody asks for it. Then each text field is a real one, and it is locked unless it says that it is ready. Flutter's own fields do, and `DeskText` has to.
