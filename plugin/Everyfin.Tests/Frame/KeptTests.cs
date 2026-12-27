@@ -126,6 +126,21 @@ public sealed class KeptTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Folders_that_are_not_from_here_stay_when_somebody_is_gone()
+    {
+        // On another disk, with other things beside them.
+        Directory.CreateDirectory(_server.At("cache/disk/films"));
+        Directory.CreateDirectory(_server.At("data/everyfin"));
+        Directory.CreateSymbolicLink(_server.At("data/everyfin/people"), _server.At("cache/disk"));
+        var sut = NewKept();
+        sut.SetNote("a", new Thing("dad"), _dad);
+
+        sut.ForgetAllBut(new HashSet<Guid> { _kim.Id });
+
+        Assert.Equal([_server.At("cache/disk/films")], Directory.EnumerateDirectories(_server.At("cache/disk")));
+    }
+
+    [Fact]
     public async Task The_server_forgets_who_is_gone_when_it_starts()
     {
         await using var server = new WebServer();
@@ -171,6 +186,17 @@ public sealed class KeptTests : IAsyncLifetime
         File.SetUnixFileMode(_server.At("config"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Assert.Equal([SettingsFile], left);
         Assert.False(Directory.Exists(_server.At("data/everyfin")));
+    }
+
+    [Fact]
+    public void A_folder_in_place_of_a_file_is_not_from_here_and_stays()
+    {
+        Directory.CreateDirectory(SettingsFile);
+        File.WriteAllText(Path.Combine(SettingsFile, "film"), "not ours");
+
+        Assert.Equal([SettingsFile], NewKept().DeleteEverything());
+
+        Assert.True(File.Exists(Path.Combine(SettingsFile, "film")));
     }
 
     private Kept NewKept() => new(_server.Paths);

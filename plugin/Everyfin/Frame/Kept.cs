@@ -94,7 +94,8 @@ public sealed class Kept(IApplicationPaths paths)
 
             foreach (var folder in Directory.GetDirectories(People))
             {
-                if (!Guid.TryParse(Path.GetFileName(folder), out var id) || !people.Contains(id))
+                // What has another name was put there by somebody else.
+                if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var id) && !people.Contains(id))
                 {
                     Directory.Delete(folder, recursive: true);
                 }
@@ -109,28 +110,31 @@ public sealed class Kept(IApplicationPaths paths)
         {
             _isOver = true;
             _settings = [];
-            return [.. new[] { _settingsFile, GetBeside(_settingsFile), _notes, Cache }.Where(place => !TryDelete(place))];
+            return [
+                .. new[] { _settingsFile, GetBeside(_settingsFile) }.Where(file => !TryDelete(file, File.Delete)),
+                .. new[] { _notes, Cache }.Where(folder => !TryDelete(folder, DeleteFolder)),
+            ];
         }
     }
 
-    private static bool TryDelete(string place)
+    private static bool TryDelete(string place, Action<string> delete)
     {
         try
         {
-            if (Directory.Exists(place))
-            {
-                Directory.Delete(place, recursive: true);
-            }
-            else
-            {
-                File.Delete(place);
-            }
-
+            delete(place);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
