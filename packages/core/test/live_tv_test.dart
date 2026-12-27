@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -47,6 +49,125 @@ void main() {
       await expectLater(ctx.liveTv.cancelTimer('t1'), throwsA(isA<RequestRejected>()));
 
       expect(ctx.liveTv.revision.value, 1);
+    });
+  });
+
+  group('the parts of live TV', () {
+    const everybodys = {LiveTvTab.guide, LiveTvTab.programmes, LiveTvTab.channels};
+    const something = {
+      'Items': [
+        {'Id': 'x'},
+      ],
+    };
+
+    Future<LiveTvContext> open({bool canRecord = false, Map<String, Object?> answers = const {}}) async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /Users/Me': {
+            'Id': 'u1',
+            'Policy': {'EnableLiveTvManagement': canRecord},
+          },
+          'GET /LiveTv/Recordings': {'Items': <Object>[]},
+          'GET /LiveTv/SeriesTimers': {'Items': <Object>[]},
+          ...answers,
+        },
+      );
+      await ctx.profile.load();
+      return ctx;
+    }
+
+    test('are all there for whoever may record, without asking', () async {
+      final ctx = await open(canRecord: true);
+      final before = ctx.server.requests.length;
+
+      await ctx.liveTv.findFilledTabs();
+
+      expect(ctx.liveTv.tabs, {...LiveTvTab.values});
+      expect(ctx.server.requests, hasLength(before));
+    });
+
+    test('are not looked into before it is known who may record', () async {
+      final ctx = LiveTvContext();
+
+      await ctx.liveTv.findFilledTabs();
+
+      expect(ctx.liveTv.tabs, everybodys);
+      expect(ctx.server.requests, isEmpty);
+    });
+
+    Object? onlyWhen(ApiRequest request, String field, String value) =>
+        request.uri.queryParameters[field] == value ? something : {'Items': <Object>[]};
+    for (final (name, answers, found) in [
+      ('none of recordings where nothing is', const <String, Object?>{}, const <LiveTvTab>{}),
+      (
+        'what was recorded',
+        {'GET /LiveTv/Recordings': (ApiRequest it) => onlyWhen(it, 'isInProgress', 'false')},
+        {LiveTvTab.recordings},
+      ),
+      (
+        'what is being recorded and theirs to watch',
+        {'GET /LiveTv/Recordings': (ApiRequest it) => onlyWhen(it, 'isInProgress', 'true')},
+        {LiveTvTab.recordings},
+      ),
+      (
+        'what will be recorded',
+        {'GET /LiveTv/Timers': (ApiRequest it) => onlyWhen(it, 'isScheduled', 'true')},
+        {LiveTvTab.schedule},
+      ),
+      (
+        'what others are recording',
+        {'GET /LiveTv/Timers': (ApiRequest it) => onlyWhen(it, 'isActive', 'true')},
+        {LiveTvTab.schedule},
+      ),
+      ('the series that are recorded', {'GET /LiveTv/SeriesTimers': something}, {LiveTvTab.series}),
+      (
+        'all the rest when one cannot be had',
+        {'GET /LiveTv/Recordings': 500, 'GET /LiveTv/SeriesTimers': something},
+        {LiveTvTab.series},
+      ),
+    ]) {
+      test('have for whoever may not record: $name', () async {
+        final ctx = await open(answers: answers);
+
+        await ctx.liveTv.findFilledTabs();
+
+        expect(ctx.liveTv.tabs, {...everybodys, ...found});
+      });
+    }
+
+    test('stay when the server does not answer, and go when they are empty', () async {
+      final ctx = await open(answers: {'GET /LiveTv/SeriesTimers': something});
+      await ctx.liveTv.findFilledTabs();
+
+      ctx.server.answers['GET /LiveTv/SeriesTimers'] = 500;
+      await ctx.liveTv.findFilledTabs();
+      expect(ctx.liveTv.tabs, contains(LiveTvTab.series));
+
+      ctx.server.answers['GET /LiveTv/SeriesTimers'] = {'Items': <Object>[]};
+      await ctx.liveTv.findFilledTabs();
+      expect(ctx.liveTv.tabs, everybodys);
+    });
+
+    test('go by the last look, whichever answer comes first', () async {
+      final slow = Completer<Object?>();
+      final ctx = await open(answers: {'GET /LiveTv/SeriesTimers': slow});
+      final first = ctx.liveTv.findFilledTabs();
+      await pumpEventQueue();
+      ctx.server.answers['GET /LiveTv/SeriesTimers'] = {'Items': <Object>[]};
+      await ctx.liveTv.findFilledTabs();
+
+      slow.complete(something);
+      await first;
+
+      expect(ctx.liveTv.tabs, everybodys);
+    });
+
+    test('have the one somebody wants to begin on', () async {
+      final ctx = await open();
+
+      ctx.liveTv.settings.landing.value = LiveTvTab.recordings;
+
+      expect(ctx.liveTv.tabs, {...everybodys, LiveTvTab.recordings});
     });
   });
 

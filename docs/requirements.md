@@ -145,9 +145,9 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - The series can be recorded too. Its rule says which episodes, on which channels, how many to keep, and how much to add before and after.
 - Stopping something that is being recorded asks first, and says that what is there is kept.
 - Everything on the screen follows at once, also when it was changed in another app.
-- Someone who may not record sees what is recorded, but no buttons for it.
+- Someone who may not record sees what is recorded, but no buttons for it, and nothing says how to record. For them the parts Recordings, Schedule and Series are there only while something is in them, or where they have chosen to begin. The server says who may record (`Policy`). A part that empties stays until live TV is opened again, and one that fills comes at the end of the others.
 
-**Check:** record one programme and one series, and see both in the schedule. Take one back in the web app, and see it go from the guide on the TV. Do it all as someone without the right to record.
+**Check:** record one programme and one series, and see both in the schedule. Take one back in the web app, and see it go from the guide on the TV. Do it all as someone without the right to record: with nothing recorded there are only the guide, the programmes and the channels, and once something is recorded there are the recordings too.
 
 ### LTV-7: see why a channel stops
 

@@ -6,6 +6,7 @@ import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../scope.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
 import 'programme_rows.dart';
@@ -24,7 +25,11 @@ class ScheduleView extends StatelessWidget {
       return [...running, ...planned];
     },
     builder: (context, timers) => timers.isEmpty
-        ? QuietPanel(message: t('schedule_empty'), icon: AppIcons.schedule, focusNode: focusNode)
+        ? QuietPanel(
+            message: t(SessionScope.of(context).liveTv.canRecord ? 'schedule_empty' : 'schedule_none'),
+            icon: AppIcons.schedule,
+            focusNode: focusNode,
+          )
         : Padding(
             padding: Room.marginsOf(context, inset: TimerRows.inset),
             child: TimerRows(timers: timers, focusNode: focusNode, isAutofocused: true),

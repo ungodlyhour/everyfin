@@ -13,6 +13,9 @@ String describeProgrammes(ProgrammeShelf shelf) => switch (shelf) {
   ProgrammeShelf.news => t('news'),
 };
 
+/// Why there are no recordings. How to get some is only for whoever may record.
+String describeNoRecordings(LiveTv liveTv) => t(liveTv.canRecord ? 'recordings_empty' : 'recordings_none');
+
 /// `20:15 – 21:00`.
 String formatSpan(DateTime start, DateTime end) => '${formatTime(start.toLocal())} – ${formatTime(end.toLocal())}';
 

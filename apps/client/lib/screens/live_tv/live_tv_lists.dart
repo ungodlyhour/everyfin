@@ -29,7 +29,11 @@ void openProgrammeList(BuildContext context, ProgrammeShelf shelf) =>
 void openRecordingList(BuildContext context) => unawaited(
   Navigator.of(context).push(
     screenRoute<void>(
-      _LiveTvList(title: t('recorded'), list: (liveTv) => liveTv.listRecordings(), emptyMessage: t('recordings_empty')),
+      _LiveTvList(
+        title: t('recorded'),
+        list: (liveTv) => liveTv.listRecordings(),
+        emptyMessage: describeNoRecordings(SessionScope.of(context).liveTv),
+      ),
     ),
   ),
 );

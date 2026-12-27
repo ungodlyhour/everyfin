@@ -22,6 +22,7 @@ import '../../scope.dart';
 import '../../theme.dart';
 import 'live_shelves.dart';
 import 'live_tv_actions.dart';
+import 'live_tv_texts.dart';
 
 /// What was recorded, and what is being recorded now.
 class RecordingsView extends StatelessWidget {
@@ -33,7 +34,7 @@ class RecordingsView extends StatelessWidget {
   Widget build(BuildContext context) => Room.of(context).isAmple
       ? LiveShelves(
           list: (liveTv) => liveTv.getRecordingShelves(),
-          emptyMessage: t('recordings_empty'),
+          emptyMessage: describeNoRecordings(SessionScope.of(context).liveTv),
           focusNode: focusNode,
         )
       : _RowsAbove(focusNode: focusNode);
@@ -123,7 +124,7 @@ class _RowsAboveState extends State<_RowsAbove> {
           for (final shelf in liveTv.getRecordingShelves())
             if (shelf.kind != ShelfKind.recordings) shelf,
         ],
-        emptyMessage: t('recordings_empty'),
+        emptyMessage: describeNoRecordings(_session.liveTv),
         focusNode: widget.focusNode,
         above: _buildAbove(),
         renewAbove: _load,

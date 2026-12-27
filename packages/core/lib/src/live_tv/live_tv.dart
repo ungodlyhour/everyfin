@@ -59,6 +59,53 @@ class LiveTv {
   bool get canRecord =>
       (_profile.policy?.isAdministrator ?? false) || (_profile.policy?.enableLiveTvManagement ?? false);
 
+  static const _aboutRecordings = {LiveTvTab.recordings, LiveTvTab.schedule, LiveTvTab.series};
+
+  /// Those parts about recordings that have something in them, for somebody who may not record. See [findFilledTabs].
+  final filledTabs = Observable(const <LiveTvTab>{});
+  int _tabSearch = 0;
+
+  /// The parts of live TV for this person. Whoever may record begins in the empty ones. For all others those would lead
+  /// nowhere, unless they want to begin there.
+  Set<LiveTvTab> get tabs => {
+    for (final tab in LiveTvTab.values)
+      if (canRecord ||
+          !_aboutRecordings.contains(tab) ||
+          filledTabs.value.contains(tab) ||
+          tab == settings.landing.value)
+        tab,
+  };
+
+  /// Looks into the parts about recordings for whoever only has those with something in them. What cannot be found out
+  /// stays as it was.
+  Future<void> findFilledTabs() async {
+    if (canRecord || _profile.policy == null) {
+      return;
+    }
+
+    final search = ++_tabSearch;
+    Future<LiveTvTab?> look(LiveTvTab tab, List<Future<List<Object?>>> lists) async {
+      try {
+        return (await Future.wait(lists)).any((list) => list.isNotEmpty) ? tab : null;
+      } on Exception catch (error) {
+        _logger.debug('Could not look into ${tab.id}: $error');
+        return filledTabs.value.contains(tab) ? tab : null;
+      }
+    }
+
+    final found = await Future.wait([
+      look(LiveTvTab.recordings, [
+        for (final isInProgress in [true, false])
+          _findRecordings(isInProgress: isInProgress, start: 0, limit: 1).then((page) => page.items),
+      ]),
+      look(LiveTvTab.schedule, [getRunningTimers(), getSchedule()]),
+      look(LiveTvTab.series, [getSeriesRules()]),
+    ]);
+    if (search == _tabSearch) {
+      filledTabs.value = {...found.nonNulls};
+    }
+  }
+
   /// The server only names what changed by numbers nobody else knows, and one rule for a series brings
   /// hundreds of messages. So wait until it is quiet, then look again.
   void _changeSoon() {
@@ -325,15 +372,19 @@ class LiveTv {
     },
   );
 
-  Future<BaseItemDtoQueryResult> _findRecordings({required int start, required int limit, bool isCounted = false}) =>
-      _client.liveTv.getRecordings(
-        isInProgress: false,
-        enableImageTypes: _cardImages,
-        imageTypeLimit: 1,
-        enableTotalRecordCount: isCounted,
-        startIndex: start,
-        limit: limit,
-      );
+  Future<BaseItemDtoQueryResult> _findRecordings({
+    required int start,
+    required int limit,
+    bool isCounted = false,
+    bool isInProgress = false,
+  }) => _client.liveTv.getRecordings(
+    isInProgress: isInProgress,
+    enableImageTypes: _cardImages,
+    imageTypeLimit: 1,
+    enableTotalRecordCount: isCounted,
+    startIndex: start,
+    limit: limit,
+  );
 
   /// Once the library was scanned, the server also gives those that are still being made.
   Future<List<BaseItemDto>> _getLastRecorded() async {

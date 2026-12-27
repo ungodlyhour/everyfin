@@ -6,7 +6,6 @@ import '../../components/artwork_image.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/quiet_panel.dart';
-import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/row_pull.dart';
 import '../../components/setting_list.dart';
@@ -132,7 +131,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
   }
 
   List<SettingRow> _settingsFor(BaseItemDto library) {
-    final tabs = describeTabs(library, Room.of(context));
+    final tabs = describeTabs(context, library);
     return [
       if (_session.profile.canChange) ...[
         if (_libraries.length > 1)
@@ -167,7 +166,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
       return t('library_hidden');
     }
 
-    final tabs = describeTabs(library, Room.of(context));
+    final tabs = describeTabs(context, library);
     final start = tabs[_startOf(library).value];
     return [
       if (start != null && start != tabs.values.first) t('library_starts_on', {'tab': start}),

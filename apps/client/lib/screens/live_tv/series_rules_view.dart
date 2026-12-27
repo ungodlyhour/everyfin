@@ -44,7 +44,11 @@ class SeriesRulesView extends StatelessWidget {
     focusNode: focusNode,
     load: (liveTv) => liveTv.getSeriesRules(),
     builder: (context, rules) => rules.isEmpty
-        ? QuietPanel(message: t('rules_empty'), icon: AppIcons.recordSeries, focusNode: focusNode)
+        ? QuietPanel(
+            message: t(SessionScope.of(context).liveTv.canRecord ? 'rules_empty' : 'rules_none'),
+            icon: AppIcons.recordSeries,
+            focusNode: focusNode,
+          )
         : _Rules(rules: rules, focusNode: focusNode),
   );
 }
