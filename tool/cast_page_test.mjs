@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { suite, test } from 'node:test';
 import { describe, keepContrast } from '../site/public/cast/abilities.js';
 import { watchOffers } from '../site/public/cast/offers.js';
+import { reportTo } from '../site/public/cast/reports.js';
 import { hideToken, isServer, reach, Refused } from '../site/public/cast/server.js';
 import { findLines, findStrength, readLines, readStyled } from '../site/public/cast/subtitles.js';
 import { findNextTry, markWords, openTitle, rememberTracks } from '../site/public/cast/title.js';
@@ -227,6 +228,56 @@ suite('server', () => {
     assert.equal(isServer(place), true);
     for (const wrong of [undefined, {}, { ...place, address: 'javascript:alert(1)' }, { ...place, address: 'http://a@b' }, { ...place, token: '' }, { ...place, user: '../x' }]) {
       assert.equal(isServer(wrong), false, JSON.stringify(wrong));
+    }
+  });
+});
+
+suite('reports', () => {
+  const STOPPED = '/Sessions/Playing/Stopped';
+  const newTitle = (key, source = key) => ({ key, id: key, source: { Id: source }, play: 'p', audio: 1, subtitle: -1, isConverted: false });
+  /** [answers] has what the server says to each address, one after the other. It says yes to everything else. */
+  const connect = (ctx, answers = {}) => {
+    ctx.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const [asked, refused] = [[], []];
+    const answer = async (path, body, method = 'POST') => {
+      asked.push({ path, body, method });
+      const said = (answers[path] || []).shift();
+      return typeof said === 'number' ? Promise.reject(new Refused(said)) : said;
+    };
+    const server = { id: 'device', user: 'me', ask: (path) => answer(path, undefined, 'GET'), tell: answer };
+    const sut = reportTo(server, ({ status }) => refused.push(status));
+    const settle = async (seconds = 0) => {
+      for (let passed = 0; passed <= seconds; passed++) {
+        if (passed) ctx.mock.timers.tick(1000);
+        await new Promise((done) => setImmediate(done));
+      }
+    };
+    return { sut, refused, settle, asked, paths: () => asked.map(({ path }) => path) };
+  };
+  const playing = { at: 5, isPaused: false };
+
+  test('tells the server again where a title stopped, before anything of the next one', async (ctx) => {
+    const { sut, asked, paths, refused, settle } = connect(ctx, { [STOPPED]: [503, 0] });
+    let isKnown = false;
+    sut.tell(newTitle('a'), playing);
+    sut.stop(newTitle('a'), { at: 60 }).then(() => (isKnown = true));
+    sut.tell(newTitle('b'), playing);
+    await settle(5);
+    assert.deepEqual([paths(), isKnown], [['/Sessions/Playing', STOPPED, STOPPED], false]);
+    await settle(1);
+    assert.deepEqual([paths().slice(3), isKnown, refused], [[STOPPED, '/Sessions/Playing'], true, []]);
+    assert.deepEqual(asked.filter(({ path }) => path === STOPPED).map(({ body }) => body.PositionTicks), [6e8, 6e8, 6e8]);
+  });
+
+  test('goes on with the next one when the server does not listen, or says no', async (ctx) => {
+    for (const [answers, tries] of [[[500, 500, 500, 500], 3], [[401], 1]]) {
+      const { sut, paths, refused, settle } = connect(ctx, { [STOPPED]: answers });
+      sut.tell(newTitle('a'), playing);
+      sut.stop(newTitle('a'), { at: 60 });
+      sut.tell(newTitle('b'), playing);
+      await settle(6);
+      assert.deepEqual([paths().filter((path) => path === STOPPED).length, paths().pop(), refused.length], [tries, '/Sessions/Playing', 1]);
+      ctx.mock.timers.reset();
     }
   });
 });

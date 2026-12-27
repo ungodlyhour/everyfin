@@ -2,6 +2,25 @@
 const TICKS = 1e7;
 /** The server begins a conversion anew for pieces that the player asked for and has given up since. It takes some seconds. */
 const AGAIN = [250, 1000, 4000, 12000];
+/** How long to wait before the server is told again where a title stopped, when it did not hear that. As in the app (constants.dart). */
+const RETRIES = [1000, 5000];
+/** What comes next is told after it, so not for ever. */
+const ENOUGH = 15000;
+
+/** Without this the server keeps the place of the last report, also of what was watched to the end. To say it twice changes nothing. */
+async function insist(work) {
+  const since = Date.now();
+  for (const delay of RETRIES) {
+    try {
+      return await work();
+    } catch (problem) {
+      const isRefused = problem.status > 0 && problem.status < 500;
+      if (isRefused || Date.now() - since > ENOUGH) throw problem;
+      await new Promise((done) => setTimeout(done, delay));
+    }
+  }
+  return work();
+}
 
 export function reportTo(server, onRefused) {
   let last = Promise.resolve();
@@ -40,7 +59,7 @@ export function reportTo(server, onRefused) {
           endAll();
           if (told.delete(title.key)) {
             const { ItemId, MediaSourceId, PlaySessionId, PositionTicks } = describe(title, { at });
-            await server.tell('/Sessions/Playing/Stopped', { ItemId, MediaSourceId, PlaySessionId, PositionTicks });
+            await insist(() => server.tell('/Sessions/Playing/Stopped', { ItemId, MediaSourceId, PlaySessionId, PositionTicks }));
           }
         } finally {
           AGAIN.forEach((delay) => setTimeout(endAll, delay));
