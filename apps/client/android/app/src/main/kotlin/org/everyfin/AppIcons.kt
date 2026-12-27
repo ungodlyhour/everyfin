@@ -9,6 +9,9 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
+/** Whether [door] is one of those for the home screen. That for the screen of a car (`src/carScreen`) stays open, whatever the icon. */
+fun isIconDoor(door: String) = door.startsWith("org.everyfin.icon.")
+
 /**
  * The icons that the home screen can have, by the names of `AppIcon` in Dart. The manifest has a door to the app for each, and
  * one of them is open. The system keeps which one, so it is asked each time.
@@ -46,7 +49,7 @@ class AppIcons(private val app: Context, private val front: Front) {
     private fun findDoors() = packages
         .getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS)
         .activities.orEmpty()
-        .filter { it.targetActivity == MainActivity::class.java.name }
+        .filter { isIconDoor(it.name) }
         .associate { it.name to isOpen(it) }
 
     private fun isOpen(door: ActivityInfo) = when (val state = packages.getComponentEnabledSetting(ComponentName(app, door.name))) {
