@@ -35,7 +35,7 @@ Future<void> _try() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, serve: VideoServer.from(videos), kind: 'mp4', keepsPlayed: true, isGapless: true);
+  describePlayer(() async => sut, serve: VideoServer.from(videos), kind: 'mp4', isGapless: true);
 
   group('AVPlayer', () {
     late VideoServer server;
@@ -128,6 +128,19 @@ Future<void> _try() async {
 
         final arrival = await session.getArrival();
         expect(arrival.received! / arrival.busy!.inMilliseconds * 1000, inInclusiveRange(50 * 1000, 120 * 1000));
+      });
+    }
+
+    for (final (what, name) in [('a file', 'film.mp4'), ('a list', 'live.m3u8')]) {
+      test('does not claim to have what it played of $what, which it reads or even asks for again', () async {
+        final session = await open(name);
+        await session.play();
+        await Future<void>.delayed(const Duration(seconds: 2));
+
+        final arrival = await session.getArrival();
+
+        expect(arrival.buffered, greaterThan(Duration.zero));
+        expect(arrival.kept, isNull);
       });
     }
 

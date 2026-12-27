@@ -290,7 +290,7 @@ final class Video {
 
   func describe() -> [String: Any?] {
     let picture = format
-    let loaded = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }
+    let end = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }?.end
     return [
       "hasPicture": layer?.isReadyForDisplay == true,
       "isChip": picture.map { Abilities.isOnChip($0.codec) },
@@ -300,8 +300,7 @@ final class Video {
       "sound": findTracks(.audio).first(where: \.isEnabled)?.assetTrack?.describeSound(),
       "received": received,
       "busy": busy,
-      "buffered": loaded.map { Int(($0.end - item.currentTime()).seconds * 1000) } ?? 0,
-      "kept": loaded.map { Int((item.currentTime() - $0.start).seconds * 1000) } ?? 0,
+      "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
     ]
   }
 
