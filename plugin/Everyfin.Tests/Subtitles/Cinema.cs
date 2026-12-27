@@ -26,7 +26,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 
 /// <summary>A Jellyfin with films, with people who watch them, and with an ffmpeg that takes out of each film what a test has put into it.</summary>
-public sealed partial class Cinema : IDisposable
+public sealed partial class Cinema : IPlace, IDisposable
 {
     /// <summary>The ends of what ffmpeg 7.1 says when all went well, when the disk gives it no more, and when it is ended from outside.</summary>
     public const string WholeReport = """

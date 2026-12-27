@@ -11,7 +11,6 @@ using System.Text.Json.Nodes;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Plugin.Everyfin.Frame;
-using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
@@ -44,7 +43,7 @@ public sealed class WebServer : IAsyncLifetime
     }
 
     /// <summary>With these features in place of its own.</summary>
-    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false, Cinema? jellyfin = null)
+    internal WebServer(Type[]? features, Assembly? plugin = null, bool hasLostEverything = false, IPlace? jellyfin = null)
     {
         plugin ??= typeof(Plugin).Assembly;
         Paths = jellyfin?.Jellyfin.Paths ?? JellyfinStub.Create<IApplicationPaths>(
@@ -81,6 +80,9 @@ public sealed class WebServer : IAsyncLifetime
     }
 
     public static Guid Kim { get; } = new("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d");
+
+    /// <summary>On which everybody is signed in, unless the header X-Device names another.</summary>
+    public const string Device = "tv";
 
     /// <summary>By which Jellyfin itself is known.</summary>
     public static Guid Id { get; } = new("5b0e7c9d-1f2a-4c3b-8d4e-6a7f8091a2b3");
@@ -183,10 +185,23 @@ public sealed class WebServer : IAsyncLifetime
 
             var id = Guid.TryParse(who, out var account) ? account : who == "key" ? Guid.Empty : Kim;
             var claims = new ClaimsIdentity(
-                [new("Jellyfin-UserId", id.ToString("N")), new(ClaimTypes.Role, who is "administrator" or "key" ? "Administrator" : "User")], "test");
+                [
+                    new("Jellyfin-UserId", id.ToString("N")),
+                    new("Jellyfin-DeviceId", Request.Headers["X-Device"].FirstOrDefault() ?? Device),
+                    new(ClaimTypes.Role, who is "administrator" or "key" ? "Administrator" : "User"),
+                ],
+                "test");
             return Task.FromResult(AuthenticateResult.Success(new(new(claims), "test")));
         }
     }
+}
+
+/// <summary>What else there is of Jellyfin in a server, for tests that need more than people.</summary>
+public interface IPlace
+{
+    Inside Jellyfin { get; }
+
+    void AddTo(IServiceCollection services);
 }
 
 /// <summary>Stands for what Jellyfin itself answers.</summary>

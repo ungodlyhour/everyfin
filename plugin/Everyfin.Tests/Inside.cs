@@ -1,6 +1,7 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.LiveTv;
@@ -33,7 +34,8 @@ public sealed class Inside : IDisposable
         SessionManager = JellyfinStub.Create<ISessionManager>(
             ("get_Sessions", _ => Sessions),
             ("add_PlaybackStart", given => _started += (EventHandler<PlaybackProgressEventArgs>)given[0]!),
-            ("add_PlaybackStopped", given => _stopped += (EventHandler<PlaybackStopEventArgs>)given[0]!));
+            ("add_PlaybackStopped", given => _stopped += (EventHandler<PlaybackStopEventArgs>)given[0]!),
+            ("remove_PlaybackStopped", given => _stopped -= (EventHandler<PlaybackStopEventArgs>)given[0]!));
         TaskManager = JellyfinStub.Create<ITaskManager>(("get_ScheduledTasks", _ => Tasks.Select(NewTask).ToArray()));
         Tv = JellyfinStub.Create<ILiveTvManager>(("GetTimers", given => FindTimers((TimerQuery)given[0]!, (CancellationToken)given[1]!)));
     }
@@ -78,7 +80,17 @@ public sealed class Inside : IDisposable
     public void Stop(Guid title, string device = "phone", string? playback = null) =>
         _stopped?.Invoke(this, new() { Item = new Movie { Id = title }, DeviceId = device, PlaySessionId = playback });
 
+    /// <summary>Somebody begins a title there, as the player says.</summary>
+    public void Begin(Guid person, BaseItem title, string device = WebServer.Device) =>
+        _started?.Invoke(this, new() { Item = title, DeviceId = device, Session = NewSession(person) });
+
+    /// <summary>Somebody ends a title there, and has seen it to its end or not.</summary>
+    public void End(Guid person, BaseItem title, bool isSeen = true, string device = WebServer.Device) =>
+        _stopped?.Invoke(this, new() { Item = title, DeviceId = device, Session = NewSession(person), PlayedToCompletion = isSeen });
+
     public void Dispose() => _folder.Delete(recursive: true);
+
+    private SessionInfo NewSession(Guid person) => new(SessionManager, NullLogger.Instance) { UserId = person };
 
     private static IScheduledTaskWorker NewTask(TaskState state) => JellyfinStub.Create<IScheduledTaskWorker>(("get_State", _ => state));
 
