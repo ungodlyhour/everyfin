@@ -1,0 +1,140 @@
+// The program around the app on an LG TV: Flutter's engine, Sony's window code and this, and nothing of LG's.
+#include <flutter/dart_project.h>
+#include <flutter/flutter_view_controller.h>
+#include <limits.h>
+#include <unistd.h>
+
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+#include "bus.h"
+#include "channels.h"
+#include "data_folder.h"
+#include "development_log.h"
+#include "films.h"
+#include "flutter/shell/platform/linux_embedded/window/webos_window.h"
+#include "rapidjson/document.h"
+#include "rapidjson/pointer.h"
+#include "rapidjson/stringbuffer.h"
+#include "rapidjson/writer.h"
+#include "start.h"
+#include "waiting.h"
+
+namespace {
+
+/// Where the program lies. An app is installed in a folder with its ID for a name.
+std::string FindFolder() {
+  char program[PATH_MAX] = {};
+  const ssize_t length = readlink("/proc/self/exe", program, sizeof(program) - 1);
+  const std::string path(program, length > 0 ? length : 0);
+  return path.substr(0, path.rfind('/'));
+}
+
+/// What Dart and Flutter look for in their surroundings. No other thread runs yet that could look at the same time.
+void SetSurroundings(const std::string& folder, const std::string& id, const Start& start) {
+  const std::string data = FindDataFolder(GetDataPlaces(folder, id));
+  fprintf(stderr, "The data is in %s\n", data.c_str());
+  setenv("HOME", data.c_str(), 1);
+  setenv("FLUTTER_APPDATA_HOME", data.c_str(), 1);
+  setenv("FLUTTER_APP_ID", id.c_str(), 1);
+  if (start.has_window_log) {
+    // The library for Wayland looks for this.
+    setenv("WAYLAND_DEBUG", "1", 1);
+  }
+  setenv("FLUTTER_ENGINE_SWITCHES", std::to_string(start.switches.size()).c_str(), 1);
+  for (size_t at = 0; at < start.switches.size(); at++) {
+    setenv(("FLUTTER_ENGINE_SWITCH_" + std::to_string(at + 1)).c_str(), start.switches[at].c_str(), 1);
+  }
+}
+
+std::string GetText(const rapidjson::Document& json, const char* where) {
+  const auto* text = json.HasParseError() ? nullptr : rapidjson::Pointer(where).Get(json);
+  return text && text->IsString() ? text->GetString() : "";
+}
+
+/// Tells the TV that the app is there. Otherwise it would end the app and start it anew when somebody opens it again.
+void Register(Bus& bus, Channels& channels) {
+  const auto hear = [&channels](const char* answer) {
+    fprintf(stderr, "The TV says of the app: %s\n", answer);
+    rapidjson::Document said;
+    said.Parse(answer);
+    const std::string event = GetText(said, "/event");
+    if (event == "relaunch") {
+      rapidjson::StringBuffer text;
+      rapidjson::Writer<rapidjson::StringBuffer> writer(text);
+      const auto* parameters = rapidjson::Pointer("/parameters").Get(said);
+      (parameters ? *parameters : said).Accept(writer);
+      channels.OnStart(text.GetString());
+    } else if (event == "close") {
+      flutter::WebosWindow::Get().on_close();
+    }
+  };
+  const std::string refusal =
+      bus.Ask("luna://com.webos.service.applicationmanager/registerNativeApp", R"({"subscribe":true})", true, hear);
+  if (!refusal.empty()) {
+    fprintf(stderr, "The TV does not hear that the app is there: %s\n", refusal.c_str());
+  }
+}
+
+/// Now, and whenever somebody chooses another one.
+void FollowLanguage(Bus& bus, flutter::FlutterEngine& engine) {
+  bus.Ask("luna://com.webos.settingsservice/getSystemSettings", R"({"keys":["localeInfo"],"subscribe":true})", true,
+          [&engine, last = std::string()](const char* answer) mutable {
+            rapidjson::Document said;
+            said.Parse(answer);
+            const std::string language = GetText(said, "/settings/localeInfo/locales/UI");
+            if (language.empty()) {
+              fprintf(stderr, "The TV does not say its language: %s\n", answer);
+            } else if (language != last) {
+              fprintf(stderr, "The language of the TV is %s\n", language.c_str());
+              engine.SetLanguage(last = language);
+            }
+          });
+}
+
+}  // namespace
+
+int main(int count, char** arguments) {
+  StartDevelopmentLog();
+  // Writing to somebody who has hung up is an error for whoever writes, and no reason to end the app.
+  std::signal(SIGPIPE, SIG_IGN);
+
+  const std::string folder = FindFolder();
+  const std::string id = folder.substr(folder.rfind('/') + 1);
+  const Start start = ReadStart(folder, count > 1 ? arguments[1] : nullptr);
+  SetSurroundings(folder, id, start);
+
+  flutter::FlutterViewController::ViewProperties view = {};
+  view.width = start.width;
+  view.height = start.height;
+  view.view_mode = flutter::FlutterViewController::ViewMode::kNormal;
+  view.title = "Everyfin";
+  view.app_id = id;
+  view.text_scale_factor = 1;
+  view.scale_factor = 1;
+  view.force_scale_factor = true;
+  view.enable_vsync = true;
+  view.use_mouse_cursor = true;
+  // Out here, so that the answers are on their way while the engine starts.
+  Bus bus;
+  bus.Join(id);
+  flutter::FlutterViewController controller(view, flutter::DartProject(std::wstring(folder.begin(), folder.end())));
+  auto* display = flutter::WebosWindow::Get().display();
+  if (!controller.engine() || !controller.view() || !display) {
+    fprintf(stderr, "The app got no window\n");
+    return EXIT_FAILURE;
+  }
+
+  Channels channels(controller.engine()->messenger(), bus);
+  Register(bus, channels);
+  FollowLanguage(bus, *controller.engine());
+  while (controller.view()->DispatchEvent()) {
+    bus.HandOn();
+    WaitForWork(display, controller.engine()->ProcessMessages());
+  }
+  // Before the window goes away: a TV may freeze when a film outlives the window that shows it.
+  EndFilms();
+  return EXIT_SUCCESS;
+}

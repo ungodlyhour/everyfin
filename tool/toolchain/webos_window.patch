@@ -1,0 +1,768 @@
+diff --git a/cmake/build.cmake b/cmake/build.cmake
+--- a/cmake/build.cmake
++++ b/cmake/build.cmake
+@@ -38,7 +38,6 @@ elseif(${BACKEND_TYPE} STREQUAL "X11")
+     "src/flutter/shell/platform/linux_embedded/window/native_window_x11.cc")
+ else()
+   include(cmake/generate_wayland_protocols.cmake)
+-  pkg_get_variable(WAYLAND_PROTOCOLS_DATADIR wayland-protocols pkgdatadir)
+   set(_wayland_protocols_xml_dir "${WAYLAND_PROTOCOLS_DATADIR}")
+   set(_wayland_protocols_src_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/wayland/protocols")
+   file(MAKE_DIRECTORY "${_wayland_protocols_src_dir}")
+@@ -68,6 +67,13 @@ else()
+     CODE_FILE "${_wayland_protocols_src_dir}/xdg-decoration-unstable-v1-protocol.c"
+     HEADER_FILE "${_wayland_protocols_src_dir}/xdg-decoration-unstable-v1-protocol.h")
+ 
++  foreach(name webos-shell webos-foreign)
++    generate_wayland_client_protocol(
++      PROTOCOL_FILE "${WEBOS_PROTOCOLS}/${name}.xml"
++      CODE_FILE "${_wayland_protocols_src_dir}/${name}-protocol.c"
++      HEADER_FILE "${_wayland_protocols_src_dir}/${name}-client-protocol.h")
++  endforeach()
++
+   add_definitions(-DFLUTTER_TARGET_BACKEND_WAYLAND)
+   add_definitions(-DDISPLAY_BACKEND_TYPE_WAYLAND)
+   set(DISPLAY_BACKEND_SRC
+@@ -76,6 +82,12 @@ else()
+     "${_wayland_protocols_src_dir}/text-input-unstable-v3-protocol.c"
+     "${_wayland_protocols_src_dir}/presentation-time-protocol.c"
+     "${_wayland_protocols_src_dir}/xdg-decoration-unstable-v1-protocol.c"
++    "${_wayland_protocols_src_dir}/webos-shell-protocol.c"
++    "${_wayland_protocols_src_dir}/webos-foreign-protocol.c"
++    "src/flutter/shell/platform/linux_embedded/window/buttons.cc"
++    "src/flutter/shell/platform/linux_embedded/window/languages.cc"
++    "src/flutter/shell/platform/linux_embedded/window/wake.cc"
++    "src/flutter/shell/platform/linux_embedded/window/webos_window.cc"
+     "src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.cc"
+     "src/flutter/shell/platform/linux_embedded/window/native_window_wayland.cc"
+     "src/flutter/shell/platform/linux_embedded/window/native_window_wayland_decoration.cc"
+@@ -150,7 +162,6 @@ set(ELINUX_COMMON_SRC
+   "src/flutter/shell/platform/linux_embedded/external_texture_egl_image.cc"
+   "src/flutter/shell/platform/linux_embedded/vsync_waiter.cc"
+   "src/flutter/shell/platform/linux_embedded/flutter_elinux_texture_registrar.cc"
+-  "src/flutter/shell/platform/linux_embedded/plugins/keyboard_glfw_util.cc"
+   "src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.cc"
+   "src/flutter/shell/platform/linux_embedded/plugins/lifecycle_plugin.cc"
+   "src/flutter/shell/platform/linux_embedded/plugins/mouse_cursor_plugin.cc"
+@@ -269,7 +280,7 @@ if(${BACKEND_TYPE} MATCHES "^DRM-(GBM|EGLSTREAM)$")
+   endif()
+ endif()
+ 
+-set(FLUTTER_EMBEDDER_LIB "${CMAKE_CURRENT_SOURCE_DIR}/build/libflutter_engine.so")
++set(FLUTTER_EMBEDDER_LIB "${FLUTTER_ENGINE_LIBRARY}")
+ set(CMAKE_SKIP_RPATH true)
+ target_link_libraries(${TARGET}
+   PRIVATE
+diff --git a/cmake/package.cmake b/cmake/package.cmake
+--- a/cmake/package.cmake
++++ b/cmake/package.cmake
+@@ -33,10 +33,9 @@ elseif(${BACKEND_TYPE} STREQUAL "X11")
+   pkg_check_modules(X11 REQUIRED x11)
+ else()
+   # Wayland backend
+-  pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
+-  pkg_check_modules(WAYLAND_CLIENT REQUIRED wayland-client>=1.16.0)
+-  pkg_check_modules(WAYLAND_CURSOR REQUIRED wayland-cursor>=1.16.0)
+-  pkg_check_modules(WAYLAND_EGL REQUIRED wayland-egl>=1.16.0)
++  pkg_check_modules(WAYLAND_CLIENT REQUIRED wayland-client)
++  pkg_check_modules(WAYLAND_CURSOR REQUIRED wayland-cursor)
++  pkg_check_modules(WAYLAND_EGL REQUIRED wayland-egl)
+ endif()
+ 
+ # requires for supporting external texture plugin.
+diff --git a/src/client_wrapper/flutter_engine.cc b/src/client_wrapper/flutter_engine.cc
+--- a/src/client_wrapper/flutter_engine.cc
++++ b/src/client_wrapper/flutter_engine.cc
+@@ -72,6 +72,10 @@ void FlutterEngine::ReloadSystemFonts() {
+   FlutterDesktopEngineReloadSystemFonts(engine_);
+ }
+ 
++void FlutterEngine::SetLanguage(const std::string& name) {
++  FlutterDesktopEngineSetLanguage(engine_, name.c_str());
++}
++
+ FlutterDesktopPluginRegistrarRef FlutterEngine::GetRegistrarForPlugin(
+     const std::string& plugin_name) {
+   if (!engine_) {
+diff --git a/src/client_wrapper/include/flutter/flutter_engine.h b/src/client_wrapper/include/flutter/flutter_engine.h
+--- a/src/client_wrapper/include/flutter/flutter_engine.h
++++ b/src/client_wrapper/include/flutter/flutter_engine.h
+@@ -58,6 +58,9 @@ class FlutterEngine : public PluginRegistry {
+   // Win32 application).
+   void ReloadSystemFonts();
+ 
++  // Tells the engine the language of the device, such as "de-DE".
++  void SetLanguage(const std::string& name);
++
+   // flutter::PluginRegistry:
+   FlutterDesktopPluginRegistrarRef GetRegistrarForPlugin(
+       const std::string& plugin_name) override;
+diff --git a/src/flutter/shell/platform/common/engine_switches.cc b/src/flutter/shell/platform/common/engine_switches.cc
+--- a/src/flutter/shell/platform/common/engine_switches.cc
++++ b/src/flutter/shell/platform/common/engine_switches.cc
+@@ -13,9 +13,8 @@ namespace flutter {
+ 
+ std::vector<std::string> GetSwitchesFromEnvironment() {
+   std::vector<std::string> switches;
+-  // Read engine switches from the environment in debug/profile. If release mode
+-  // support is needed in the future, it should likely use a whitelist.
+-#ifndef FLUTTER_RELEASE
++  // Also in a release: only the program itself sets these, and it only takes
++  // the few that it knows.
+   const char* switch_count_key = "FLUTTER_ENGINE_SWITCHES";
+   const int kMaxSwitchCount = 50;
+   const char* switch_count_string = std::getenv(switch_count_key);
+@@ -36,7 +35,6 @@ std::vector<std::string> GetSwitchesFromEnvironment() {
+                 << ", but " << switch_key.str() << " is missing." << std::endl;
+     }
+   }
+-#endif  // !FLUTTER_RELEASE
+   return switches;
+ }
+ 
+diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc b/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
+--- a/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
++++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
+@@ -160,6 +160,11 @@ void FlutterDesktopEngineReloadSystemFonts(FlutterDesktopEngineRef engine) {
+   EngineFromHandle(engine)->ReloadSystemFonts();
+ }
+ 
++void FlutterDesktopEngineSetLanguage(FlutterDesktopEngineRef engine,
++                                     const char* name) {
++  EngineFromHandle(engine)->SetLanguage(name);
++}
++
+ FlutterDesktopPluginRegistrarRef FlutterDesktopEngineGetPluginRegistrar(
+     FlutterDesktopEngineRef engine,
+     const char* plugin_name) {
+diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.cc b/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.cc
+--- a/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.cc
++++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.cc
+@@ -14,6 +14,7 @@
+ #include "flutter/shell/platform/common/json_message_codec.h"
+ #include "flutter/shell/platform/linux_embedded/flutter_elinux_view.h"
+ #include "flutter/shell/platform/linux_embedded/logger.h"
++#include "flutter/shell/platform/linux_embedded/window/languages.h"
+ #include "flutter/shell/platform/linux_embedded/system_utils.h"
+ #include "flutter/shell/platform/linux_embedded/task_runner.h"
+ 
+@@ -390,6 +391,30 @@ void FlutterELinuxEngine::SetSystemSettings(float text_scaling_factor,
+   SendSystemLocales();
+ }
+ 
++void FlutterELinuxEngine::SendKeyEvent(const FlutterKeyEvent& event) {
++  if (engine_) {
++    embedder_api_.SendKeyEvent(engine_, &event, nullptr, nullptr);
++  }
++}
++
++void FlutterELinuxEngine::SetLanguage(const std::string& name) {
++  const auto language = ReadLanguage(name);
++  if (!engine_ || language.language.empty()) {
++    return;
++  }
++
++  const auto get = [](const std::string& part) {
++    return part.empty() ? nullptr : part.c_str();
++  };
++  FlutterLocale locale = {};
++  locale.struct_size = sizeof(FlutterLocale);
++  locale.language_code = get(language.language);
++  locale.script_code = get(language.script);
++  locale.country_code = get(language.country);
++  const FlutterLocale* locales[] = {&locale};
++  embedder_api_.UpdateLocales(engine_, locales, 1);
++}
++
+ void FlutterELinuxEngine::SendSystemLocales() {
+   auto languages = flutter::GetPreferredLanguageInfo();
+   auto flutter_locales = flutter::ConvertToFlutterLocale(languages);
+diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.h b/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.h
+--- a/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.h
++++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux_engine.h
+@@ -109,6 +109,12 @@ class FlutterELinuxEngine {
+   // messages.
+   void HandlePlatformMessage(const FlutterPlatformMessage*);
+ 
++  // Informs the engine of a key that was pressed or let go.
++  void SendKeyEvent(const FlutterKeyEvent& event);
++
++  // Tells the engine the language of the device, such as "de-DE".
++  void SetLanguage(const std::string& name);
++
+   // Informs the engine that the system font list has changed.
+   void ReloadSystemFonts();
+ 
+diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.cc b/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.cc
+--- a/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.cc
++++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "flutter/common/constants.h"
+ #include "flutter/shell/platform/linux_embedded/logger.h"
++#include "flutter/shell/platform/linux_embedded/window/webos_window.h"
+ 
+ namespace flutter {
+ 
+@@ -48,6 +49,12 @@ FlutterELinuxView::~FlutterELinuxView() {
+ }
+ 
+ bool FlutterELinuxView::DispatchEvent() {
++  // Flutter only speaks of the app going out of sight once it was told that it
++  // is in sight.
++  if (!is_begun_) {
++    is_begun_ = true;
++    lifecycle_handler_->OnResumed();
++  }
+   return binding_handler_->DispatchEvent();
+ }
+ 
+@@ -67,6 +74,9 @@ void FlutterELinuxView::SetEngine(std::unique_ptr<FlutterELinuxEngine> engine) {
+   // https://github.com/flutter/flutter/issues/71099
+   keyboard_handler_ =
+       std::make_unique<flutter::KeyeventPlugin>(internal_plugin_messenger);
++  keyboard_handler_->on_key = [this](const FlutterKeyEvent& event) {
++    engine_->SendKeyEvent(event);
++  };
+   textinput_handler_ = std::make_unique<flutter::TextInputPlugin>(
+       internal_plugin_messenger, binding_handler_.get());
+   platform_handler_ = std::make_unique<flutter::PlatformPlugin>(
+@@ -75,6 +85,15 @@ void FlutterELinuxView::SetEngine(std::unique_ptr<FlutterELinuxEngine> engine) {
+       internal_plugin_messenger, binding_handler_.get());
+   lifecycle_handler_ =
+       std::make_unique<flutter::LifecyclePlugin>(internal_plugin_messenger);
++  WebosWindow::Get().on_buttons_gone = [this] { keyboard_handler_->LetGo(); };
++  WebosWindow::Get().on_seen = [this](bool is_seen) {
++    if (is_seen) {
++      lifecycle_handler_->OnResumed();
++    } else {
++      keyboard_handler_->LetGo();
++      lifecycle_handler_->OnPaused();
++    }
++  };
+   navigation_handler_ =
+       std::make_unique<flutter::NavigationPlugin>(internal_plugin_messenger);
+   platform_views_handler_ =
+diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.h b/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.h
+--- a/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.h
++++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux_view.h
+@@ -291,6 +291,9 @@ class FlutterELinuxView : public WindowBindingHandlerDelegate {
+   // Handler for the flutter/platform channel.
+   std::unique_ptr<flutter::PlatformPlugin> platform_handler_;
+ 
++  // Whether Flutter was told that the app is in sight.
++  bool is_begun_ = false;
++
+   // Handler for cursor events.
+   std::unique_ptr<flutter::MouseCursorPlugin> cursor_handler_;
+ 
+diff --git a/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.cc b/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.cc
+--- a/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.cc
++++ b/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.cc
+@@ -7,13 +7,14 @@
+ #include <sys/mman.h>
+ #include <unistd.h>
+ 
++#include <chrono>
+ #include <fstream>
+ #include <iostream>
+ #include <regex>
+ #include <unordered_map>
+ 
+ #include "flutter/shell/platform/common/json_message_codec.h"
+-#include "flutter/shell/platform/linux_embedded/plugins/keyboard_glfw_util.h"
++#include "flutter/shell/platform/linux_embedded/logger.h"
+ #include "flutter/shell/platform/linux_embedded/window_binding_handler_delegate.h"
+ 
+ namespace flutter {
+@@ -28,7 +29,10 @@ constexpr char kTypeKey[] = "type";
+ constexpr char kToolkitKey[] = "toolkit";
+ constexpr char kUnicodeScalarValues[] = "unicodeScalarValues";
+ constexpr char kLinuxKeyMap[] = "linux";
+-constexpr char kGLFWKey[] = "glfw";
++constexpr char kGtkKey[] = "gtk";
++// What Linux and X11 count from, for the same key.
++constexpr uint32_t kX11Offset = 8;
++constexpr xkb_mod_mask_t kRealModifiers = 0xff;
+ constexpr char kKeyUp[] = "keyup";
+ constexpr char kKeyDown[] = "keydown";
+ 
+@@ -63,12 +67,21 @@ KeyeventPlugin::~KeyeventPlugin() {
+ void KeyeventPlugin::OnKeymap(uint32_t format, uint32_t fd, uint32_t size) {
+   auto map_shm =
+       reinterpret_cast<char*>(mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0));
+-  assert(map_shm != MAP_FAILED);
+-  auto xkb_keymap = xkb_keymap_new_from_string(xkb_context_, map_shm,
+-                                               XKB_KEYMAP_FORMAT_TEXT_V1,
+-                                               XKB_KEYMAP_COMPILE_NO_FLAGS);
+-  munmap(map_shm, size);
++  auto xkb_keymap =
++      map_shm == MAP_FAILED
++          ? nullptr
++          : xkb_keymap_new_from_string(xkb_context_, map_shm,
++                                       XKB_KEYMAP_FORMAT_TEXT_V1,
++                                       XKB_KEYMAP_COMPILE_NO_FLAGS);
++  if (map_shm != MAP_FAILED) {
++    munmap(map_shm, size);
++  }
+   close(fd);
++  if (!xkb_keymap) {
++    // The keys have their numbers all the same.
++    ELINUX_LOG(ERROR) << "The device has no usable table for its keyboard.";
++    return;
++  }
+ 
+   auto xkb_state = xkb_state_new(xkb_keymap);
+   xkb_keymap_unref(xkb_keymap_);
+@@ -78,8 +91,13 @@ void KeyeventPlugin::OnKeymap(uint32_t format, uint32_t fd, uint32_t size) {
+ }
+ 
+ uint32_t KeyeventPlugin::GetCodePoint(uint32_t keycode) {
+-  auto sym = xkb_state_key_get_one_sym(xkb_state_, keycode + 8);
+-  return xkb_keysym_to_utf32(sym);
++  return xkb_keysym_to_utf32(GetSymbol(keycode));
++}
++
++uint32_t KeyeventPlugin::GetSymbol(uint32_t keycode) {
++  return xkb_state_
++             ? xkb_state_key_get_one_sym(xkb_state_, keycode + kX11Offset)
++             : 0;
+ }
+ 
+ bool KeyeventPlugin::IsTextInputSuppressed(uint32_t code_point) {
+@@ -101,42 +119,82 @@ void KeyeventPlugin::OnKey(uint32_t keycode, bool pressed) {
+   // backends. In this case, we need to handle it by using xkb_state_update_key.
+   OnModifiers(keycode, pressed);
+ #endif
+-  auto unicode = GetCodePoint(keycode);
+-  auto mods = GetGlfwModifiers(xkb_keymap_, xkb_mods_mask_);
+-  auto keyscancode = GetGlfwKeycode(keycode);
+-  SendKeyEvent(keyscancode, unicode, mods, pressed);
++  const auto press = buttons_.Hear(keycode, pressed, GetSymbol(keycode),
++                                   GetCodePoint(keycode));
++  if (!press) {
++    return;
++  }
++
++  if (press->is_new) {
++    std::cerr << "Nobody knows the button with the number " << keycode
++              << std::endl;
++  }
++  SendKeyEvent(*press);
++}
++
++void KeyeventPlugin::LetGo() {
++  for (const auto& press : buttons_.LetGo()) {
++    SendKeyEvent(press);
++  }
+ }
+ 
+ void KeyeventPlugin::OnModifiers(uint32_t mods_depressed,
+                                  uint32_t mods_latched,
+                                  uint32_t mods_locked,
+                                  uint32_t group) {
++  if (!xkb_state_) {
++    return;
++  }
++
+   xkb_state_update_mask(xkb_state_, mods_depressed, mods_latched, mods_locked,
+                         0, 0, group);
+   xkb_mods_mask_ =
+       xkb_state_serialize_mods(xkb_state_, XKB_STATE_MODS_EFFECTIVE);
+ }
+ 
+-void KeyeventPlugin::SendKeyEvent(uint32_t keycode,
+-                                  uint32_t unicode,
+-                                  uint32_t modifiers,
+-                                  bool pressed) {
+-  rapidjson::Document event(rapidjson::kObjectType);
+-  auto& allocator = event.GetAllocator();
+-  event.AddMember(kKeyCodeKey, keycode, allocator);
+-  event.AddMember(kKeyMapKey, kLinuxKeyMap, allocator);
+-  event.AddMember(kToolkitKey, kGLFWKey, allocator);
+-  event.AddMember(kScanCodeKey, keycode, allocator);
+-  event.AddMember(kModifiersKey, modifiers, allocator);
+-  if (unicode != 0) {
+-    event.AddMember(kUnicodeScalarValues, unicode, allocator);
+-  }
+-  if (pressed) {
+-    event.AddMember(kTypeKey, kKeyDown, allocator);
++void KeyeventPlugin::SendKeyEvent(const Buttons::Press& press) {
++  const uint32_t symbol = GetSymbol(press.code);
++  const uint32_t character = GetCodePoint(press.code);
++  const bool is_up = press.kind == Buttons::Kind::kUp;
++  char text[8] = {};
++  if (!is_up && character >= ' ' && xkb_keysym_to_utf8(symbol, text, sizeof(text)) <= 0) {
++    text[0] = 0;
++  }
++
++  // Flutter keeps what it hears here until the message below, and that is what
++  // it gives to the app.
++  FlutterKeyEvent event = {};
++  event.struct_size = sizeof(FlutterKeyEvent);
++  event.timestamp = std::chrono::duration<double, std::micro>(
++                        std::chrono::steady_clock::now().time_since_epoch())
++                        .count();
++  event.type = is_up ? kFlutterKeyEventTypeUp
++               : press.kind == Buttons::Kind::kRepeat
++                   ? kFlutterKeyEventTypeRepeat
++                   : kFlutterKeyEventTypeDown;
++  event.logical = press.logical;
++  event.physical = press.physical;
++  event.character = text[0] ? text : nullptr;
++  if (on_key) {
++    on_key(event);
++  }
++
++  rapidjson::Document message(rapidjson::kObjectType);
++  auto& allocator = message.GetAllocator();
++  message.AddMember(kKeyCodeKey, symbol, allocator);
++  message.AddMember(kKeyMapKey, kLinuxKeyMap, allocator);
++  message.AddMember(kToolkitKey, kGtkKey, allocator);
++  message.AddMember(kScanCodeKey, press.code + kX11Offset, allocator);
++  message.AddMember(kModifiersKey, xkb_mods_mask_ & kRealModifiers, allocator);
++  if (character != 0) {
++    message.AddMember(kUnicodeScalarValues, character, allocator);
++  }
++  if (is_up) {
++    message.AddMember(kTypeKey, kKeyUp, allocator);
+   } else {
+-    event.AddMember(kTypeKey, kKeyUp, allocator);
++    message.AddMember(kTypeKey, kKeyDown, allocator);
+   }
+-  channel_->Send(event);
++  channel_->Send(message);
+ }
+ 
+ void KeyeventPlugin::OnModifiers(uint32_t keycode, bool pressed) {
+diff --git a/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.h b/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.h
+--- a/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.h
++++ b/src/flutter/shell/platform/linux_embedded/plugins/key_event_plugin.h
+@@ -8,11 +8,14 @@
+ #include <rapidjson/document.h>
+ #include <xkbcommon/xkbcommon.h>
+ 
++#include <functional>
+ #include <memory>
+ #include <unordered_map>
+ 
+ #include "flutter/shell/platform/common/client_wrapper/include/flutter/basic_message_channel.h"
+ #include "flutter/shell/platform/common/client_wrapper/include/flutter/binary_messenger.h"
++#include "flutter/shell/platform/embedder/embedder.h"
++#include "flutter/shell/platform/linux_embedded/window/buttons.h"
+ 
+ namespace flutter {
+ 
+@@ -25,6 +28,12 @@ class KeyeventPlugin {
+ 
+   void OnKey(uint32_t keycode, bool pressed);
+ 
++  // Nobody hears the end of what is held now.
++  void LetGo();
++
++  // Hears each key under the names that Flutter has for it.
++  std::function<void(const FlutterKeyEvent&)> on_key;
++
+   void OnModifiers(uint32_t mods_depressed,
+                    uint32_t mods_latched,
+                    uint32_t mods_locked,
+@@ -35,10 +44,8 @@ class KeyeventPlugin {
+   bool IsTextInputSuppressed(uint32_t code_point);
+ 
+  private:
+-  void SendKeyEvent(uint32_t keycode,
+-                    uint32_t unicode,
+-                    uint32_t modifiers,
+-                    bool pressed);
++  uint32_t GetSymbol(uint32_t keycode);
++  void SendKeyEvent(const Buttons::Press& press);
+   void OnModifiers(uint32_t keycode, bool pressed);
+   xkb_keymap* CreateKeymap(xkb_context* context);
+   std::unordered_map<std::string, std::string> GetKeyboardConfig(
+@@ -48,7 +55,8 @@ class KeyeventPlugin {
+   xkb_context* xkb_context_;
+   xkb_state* xkb_state_;
+   xkb_keymap* xkb_keymap_;
+-  xkb_mod_mask_t xkb_mods_mask_;
++  xkb_mod_mask_t xkb_mods_mask_ = 0;
++  Buttons buttons_;
+ };
+ 
+ }  // namespace flutter
+diff --git a/src/flutter/shell/platform/linux_embedded/plugins/platform_plugin.cc b/src/flutter/shell/platform/linux_embedded/plugins/platform_plugin.cc
+--- a/src/flutter/shell/platform/linux_embedded/plugins/platform_plugin.cc
++++ b/src/flutter/shell/platform/linux_embedded/plugins/platform_plugin.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "flutter/shell/platform/linux_embedded/plugins/platform_plugin.h"
+ 
++#include "flutter/shell/platform/linux_embedded/window/webos_window.h"
++
+ #include "flutter/shell/platform/common/json_method_codec.h"
+ 
+ // Avoids the following build error:
+@@ -82,9 +84,12 @@ void PlatformPlugin::HandleMethodCall(
+     delegate_->SetClipboardData(itr->value.GetString());
+     result->Success();
+   } else if (method.compare(kSystemNavigatorPopMethod) == 0) {
+-    // todo: it is necessary to consider whether exit() is okay
+-    exit(EXIT_SUCCESS);
+     result->Success();
++    // The program ends once its loop does, with everything in it. A TV may
++    // freeze when a film outlives its window.
++    if (const auto& on_close = WebosWindow::Get().on_close) {
++      on_close();
++    }
+   } else {
+     result->NotImplemented();
+   }
+diff --git a/src/flutter/shell/platform/linux_embedded/plugins/text_input_plugin.cc b/src/flutter/shell/platform/linux_embedded/plugins/text_input_plugin.cc
+--- a/src/flutter/shell/platform/linux_embedded/plugins/text_input_plugin.cc
++++ b/src/flutter/shell/platform/linux_embedded/plugins/text_input_plugin.cc
+@@ -4,7 +4,7 @@
+ 
+ #include "flutter/shell/platform/linux_embedded/plugins/text_input_plugin.h"
+ 
+-#include <linux/input-event-codes.h>
++#include <linux/input.h>
+ 
+ #include <iostream>
+ 
+diff --git a/src/flutter/shell/platform/linux_embedded/public/flutter_elinux.h b/src/flutter/shell/platform/linux_embedded/public/flutter_elinux.h
+--- a/src/flutter/shell/platform/linux_embedded/public/flutter_elinux.h
++++ b/src/flutter/shell/platform/linux_embedded/public/flutter_elinux.h
+@@ -204,6 +204,11 @@ FlutterDesktopEngineProcessMessages(FlutterDesktopEngineRef engine);
+ FLUTTER_EXPORT void FlutterDesktopEngineReloadSystemFonts(
+     FlutterDesktopEngineRef engine);
+ 
++// Tells the engine the language of the device, such as "de-DE".
++FLUTTER_EXPORT void FlutterDesktopEngineSetLanguage(
++    FlutterDesktopEngineRef engine,
++    const char* name);
++
+ // Returns the plugin registrar handle for the plugin with the given name.
+ //
+ // The name must be unique across the application.
+diff --git a/src/flutter/shell/platform/linux_embedded/task_runner.cc b/src/flutter/shell/platform/linux_embedded/task_runner.cc
+--- a/src/flutter/shell/platform/linux_embedded/task_runner.cc
++++ b/src/flutter/shell/platform/linux_embedded/task_runner.cc
+@@ -8,6 +8,8 @@
+ #include <iostream>
+ #include <utility>
+ 
++#include "flutter/shell/platform/linux_embedded/window/wake.h"
++
+ namespace flutter {
+ 
+ TaskRunner::TaskRunner(std::thread::id main_thread_id,
+@@ -41,8 +43,11 @@ void TaskRunner::EnqueueTask(Task task) {
+ 
+   task.order = ++sGlobalTaskOrder;
+ 
+-  std::lock_guard<std::mutex> lock(task_queue_mutex_);
+-  task_queue_.push(task);
++  {
++    std::lock_guard<std::mutex> lock(task_queue_mutex_);
++    task_queue_.push(task);
++  }
++  Wake::Get().Ring();
+ }
+ 
+ std::chrono::nanoseconds TaskRunner::ProcessTasks() {
+diff --git a/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.cc b/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.cc
+--- a/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.cc
++++ b/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.cc
+@@ -5,7 +5,7 @@
+ #include "flutter/shell/platform/linux_embedded/window/elinux_window_wayland.h"
+ 
+ #include <fcntl.h>
+-#include <linux/input-event-codes.h>
++#include <linux/input.h>
+ #include <poll.h>
+ #include <unistd.h>
+ #include <xkbcommon/xkbcommon-keysyms.h>
+@@ -19,6 +19,8 @@
+ 
+ #include "flutter/shell/platform/linux_embedded/logger.h"
+ #include "flutter/shell/platform/linux_embedded/surface/context_egl.h"
++#include "flutter/shell/platform/linux_embedded/window/wake.h"
++#include "flutter/shell/platform/linux_embedded/window/webos_window.h"
+ 
+ namespace flutter {
+ 
+@@ -300,6 +302,7 @@ const wl_seat_listener ELinuxWindowWayland::kWlSeatListener = {
+         inputs.pointer = wl_seat_get_pointer(seat);
+         wl_pointer_add_listener(inputs.pointer, &kWlPointerListener, self);
+       } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && inputs.pointer) {
++        WebosWindow::Get().OnPointerGone(inputs.pointer);
+         wl_pointer_release(inputs.pointer);
+         inputs.pointer = nullptr;
+       }
+@@ -316,6 +319,7 @@ const wl_seat_listener ELinuxWindowWayland::kWlSeatListener = {
+         inputs.keyboard = wl_seat_get_keyboard(seat);
+         wl_keyboard_add_listener(inputs.keyboard, &kWlKeyboardListener, self);
+       } else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD) && inputs.keyboard) {
++        WebosWindow::Get().OnButtonsGone();
+         wl_keyboard_release(inputs.keyboard);
+         inputs.keyboard = nullptr;
+       }
+@@ -342,6 +346,7 @@ const wl_pointer_listener ELinuxWindowWayland::kWlPointerListener = {
+         self->cursor_info_.pointer = wl_pointer;
+         self->cursor_info_.serial = serial;
+       }
++      WebosWindow::Get().OnPointer(wl_pointer, serial);
+ 
+       if (self->binding_handler_delegate_) {
+         double x_px = wl_fixed_to_double(surface_x) * self->current_scale_;
+@@ -361,6 +366,7 @@ const wl_pointer_listener ELinuxWindowWayland::kWlPointerListener = {
+                 uint32_t serial,
+                 wl_surface* surface) -> void {
+       ELINUX_LOG(TRACE) << "wl_pointer_listener.leave";
++      WebosWindow::Get().OnPointerGone(pointer);
+ 
+       auto self = reinterpret_cast<ELinuxWindowWayland*>(data);
+       self->wl_current_surface_ = surface;
+@@ -601,6 +607,7 @@ const wl_keyboard_listener ELinuxWindowWayland::kWlKeyboardListener = {
+ 
+       auto self = reinterpret_cast<ELinuxWindowWayland*>(data);
+       self->serial_ = serial;
++      WebosWindow::Get().OnButtonsGone();
+     },
+     .key = [](void* data,
+               wl_keyboard* wl_keyboard,
+@@ -1057,6 +1064,8 @@ ELinuxWindowWayland::ELinuxWindowWayland(
+       running_(false),
+       maximised_(false),
+       is_requested_show_virtual_keyboard_(false),
++      xdg_wm_base_(nullptr),
++      xdg_surface_(nullptr),
+       xdg_toplevel_(nullptr),
+       wl_compositor_(nullptr),
+       wl_subcompositor_(nullptr),
+@@ -1357,6 +1366,10 @@ bool ELinuxWindowWayland::DispatchEvent() {
+   } else {
+     wl_display_cancel_read(wl_display_);
+   }
++  if (request_redraw_) {
++    // Nothing else may happen for long, and this is done the next time.
++    Wake::Get().Ring();
++  }
+ 
+   return true;
+ }
+@@ -1376,7 +1389,8 @@ bool ELinuxWindowWayland::CreateRenderSurface(int32_t width_px,
+     return false;
+   }
+ 
+-  if (!xdg_wm_base_) {
++  auto& webos = WebosWindow::Get();
++  if (!xdg_wm_base_ && !webos.is_offered()) {
+     ELINUX_LOG(ERROR) << "Xdg-shell is invalid";
+     return false;
+   }
+@@ -1405,23 +1419,32 @@ bool ELinuxWindowWayland::CreateRenderSurface(int32_t width_px,
+ 
+   wl_surface_add_listener(native_window_->Surface(), &kWlSurfaceListener, this);
+ 
+-  xdg_surface_ =
+-      xdg_wm_base_get_xdg_surface(xdg_wm_base_, native_window_->Surface());
+-  if (!xdg_surface_) {
+-    ELINUX_LOG(ERROR) << "Failed to get the xdg surface.";
+-    return false;
+-  }
+-  xdg_surface_add_listener(xdg_surface_, &kXdgSurfaceListener, this);
++  if (webos.is_offered()) {
++    webos.on_close = [this] {
++      running_ = false;
++      Wake::Get().Ring();
++    };
++    webos.Open(wl_display_, wl_compositor_, native_window_->Surface(),
++               view_properties_.app_id);
++  } else {
++    xdg_surface_ =
++        xdg_wm_base_get_xdg_surface(xdg_wm_base_, native_window_->Surface());
++    if (!xdg_surface_) {
++      ELINUX_LOG(ERROR) << "Failed to get the xdg surface.";
++      return false;
++    }
++    xdg_surface_add_listener(xdg_surface_, &kXdgSurfaceListener, this);
+ 
+-  xdg_toplevel_ = xdg_surface_get_toplevel(xdg_surface_);
+-  if (view_properties_.title != nullptr) {
+-    xdg_toplevel_set_title(xdg_toplevel_, view_properties_.title);
+-  }
+-  if (view_properties_.app_id != nullptr) {
+-    xdg_toplevel_set_app_id(xdg_toplevel_, view_properties_.app_id);
++    xdg_toplevel_ = xdg_surface_get_toplevel(xdg_surface_);
++    if (view_properties_.title != nullptr) {
++      xdg_toplevel_set_title(xdg_toplevel_, view_properties_.title);
++    }
++    if (view_properties_.app_id != nullptr) {
++      xdg_toplevel_set_app_id(xdg_toplevel_, view_properties_.app_id);
++    }
++    xdg_toplevel_add_listener(xdg_toplevel_, &kXdgToplevelListener, this);
++    wl_surface_set_buffer_scale(native_window_->Surface(), current_scale_);
+   }
+-  xdg_toplevel_add_listener(xdg_toplevel_, &kXdgToplevelListener, this);
+-  wl_surface_set_buffer_scale(native_window_->Surface(), current_scale_);
+ 
+   {
+     auto* callback = wl_surface_frame(native_window_->Surface());
+@@ -1435,11 +1458,13 @@ bool ELinuxWindowWayland::CreateRenderSurface(int32_t width_px,
+     }
+   }
+ 
+-  if (view_properties_.view_mode == FlutterDesktopViewMode::kFullscreen) {
++  if (xdg_toplevel_ &&
++      view_properties_.view_mode == FlutterDesktopViewMode::kFullscreen) {
+     xdg_toplevel_set_fullscreen(xdg_toplevel_, NULL);
+   }
+ 
+-  wait_for_configure_ = true;
++  // The shell of a TV does not wait for an answer.
++  wait_for_configure_ = !webos.is_offered();
+   wl_surface_commit(native_window_->Surface());
+ 
+   render_surface_ = std::make_unique<SurfaceGl>(std::make_unique<ContextEgl>(
+@@ -1520,6 +1545,14 @@ void ELinuxWindowWayland::UpdateVirtualKeyboardStatus(const bool show) {
+ }
+ 
+ void ELinuxWindowWayland::UpdateFlutterCursor(const std::string& cursor_name) {
++  if (WebosWindow::Get().is_offered()) {
++    // Without a name nobody has asked for anything.
++    if (!cursor_name.empty()) {
++      WebosWindow::Get().ShowArrow(cursor_name != kCursorNameNone);
++    }
++    return;
++  }
++
+   if (view_properties_.use_mouse_cursor) {
+     if (cursor_name.compare(cursor_info_.cursor_name) == 0) {
+       return;
+@@ -1612,6 +1645,10 @@ void ELinuxWindowWayland::WlRegistryHandler(wl_registry* wl_registry,
+                                             uint32_t name,
+                                             const char* interface,
+                                             uint32_t version) {
++  if (WebosWindow::Get().Take(wl_registry, name, interface, version)) {
++    return;
++  }
++
+   if (!strcmp(interface, wl_compositor_interface.name)) {
+     constexpr uint32_t kMaxVersion = 5;
+     wl_compositor_ = static_cast<decltype(wl_compositor_)>(
+@@ -1729,6 +1766,7 @@ void ELinuxWindowWayland::WlUnRegistryHandler(wl_registry* wl_registry,
+     if (seat_inputs_iter != seat_inputs_map_.end()) {
+       auto& inputs = seat_inputs_iter->second;
+       if (inputs.pointer) {
++        WebosWindow::Get().OnPointerGone(inputs.pointer);
+         wl_pointer_release(inputs.pointer);
+         inputs.pointer = nullptr;
+       }
+@@ -1737,6 +1775,7 @@ void ELinuxWindowWayland::WlUnRegistryHandler(wl_registry* wl_registry,
+         inputs.touch = nullptr;
+       }
+       if (inputs.keyboard) {
++        WebosWindow::Get().OnButtonsGone();
+         wl_keyboard_release(inputs.keyboard);
+         inputs.keyboard = nullptr;
+       }
