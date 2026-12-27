@@ -6,7 +6,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- The oldest version of Jellyfin that the plugin runs on, which tool/describe_plugin.py tells Jellyfin as well. -->
-    <PackageReference Include="Jellyfin.Common" Version="10.11.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Controller" Version="10.11.0" ExcludeAssets="runtime" />
   </ItemGroup>
   <!-- The page in the dashboard, with the version of this build. -->
   <Target Name="WritePage" BeforeTargets="AssignTargetPaths">

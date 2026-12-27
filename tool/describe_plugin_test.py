@@ -21,7 +21,7 @@ class Meta(unittest.TestCase):
         self.assertEqual(describe_plugin.describe("0.2.0.7")["version"], "0.2.0.7")
 
     def test_asks_for_the_version_of_jellyfin_that_it_is_built_against(self):
-        built_against = re.search(r'"Jellyfin.Common" Version="([^"]+)"', (ROOT / "plugin/Everyfin/Everyfin.csproj").read_text())[1]
+        built_against = re.search(r'"Jellyfin.Controller" Version="([^"]+)"', (ROOT / "plugin/Everyfin/Everyfin.csproj").read_text())[1]
 
         self.assertEqual(describe_plugin.describe("0.2.0")["targetAbi"], f"{built_against}.0")
 

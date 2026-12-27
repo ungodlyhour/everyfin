@@ -19,7 +19,7 @@ PICTURE = "everyfin.png"
 
 def describe(version):
     # Older servers do not offer it to anybody, and newer ones do. There is no word for a newest one.
-    oldest_server = re.search(r'"Jellyfin.Common" Version="([^"]+)"', (ROOT / "plugin/Everyfin/Everyfin.csproj").read_text())[1]
+    oldest_server = re.search(r'"Jellyfin.Controller" Version="([^"]+)"', (ROOT / "plugin/Everyfin/Everyfin.csproj").read_text())[1]
     return {
         "guid": "8bb28105-4e1b-44b2-b182-183a628b20bf",
         "name": "Everyfin",
