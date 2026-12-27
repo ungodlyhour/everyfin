@@ -1,9 +1,10 @@
-# What the app for LG TVs is built with. LG's tools are made for Ubuntu. The compiler is in LG's NDK, which is not in here,
-# because everyone has to accept its licence themselves. Its installer wants Python and this language.
+# What the app for LG TVs is built with, see webos_engine.sh, which fetches the compiler itself. For the way with LG's kit
+# (WITH_LG_KIT in tool/build_webos.sh) its installer wants this language; the kit is not in here, because everyone has to accept its
+# licence themselves.
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ca-certificates curl file git make unzip xz-utils \
-    locales python3 \
+    ca-certificates curl file git make ninja-build patch pkg-config python3 rsync unzip xz-utils \
+    locales \
     && locale-gen en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 # ares packs the app and brings it to a TV.

@@ -1,0 +1,28 @@
+# What the engine for LG TVs and the program around the app are made from, by webos_engine.sh. All of it is open, and none of it is
+# from LG's kit. Flutter is the commit in tool/env.sh, which names everything else it needs by its checksum.
+# name kind checksum address
+# Flutter's own way to fetch its source, by its commit.
+depot_tools code f16280dcfa3b87960a46ddd57f019f0f6a66c683 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+# The engine is made against these, so it runs from webOS 5 on: the C library of 2018 for a chip without calls in its floating unit.
+libc6 library 50e436121b18ac9125bc56dc828f1ad1a18b34ac6f0bfb6120d19114e65c4089 http://archive.debian.org/debian/pool/main/g/glibc/libc6_2.28-10%2bdeb10u1_armel.deb
+libc6-dev library bd265f5f0068f0fdf6f0649ba9041af845ba1f789d6249fa7718184e2f26726f http://archive.debian.org/debian/pool/main/g/glibc/libc6-dev_2.28-10%2bdeb10u1_armel.deb
+linux-libc-dev library e985f8e72e85476b162592e4df6b85e71e9fa54a5e9cfec681b216639c98dbf5 http://archive.debian.org/debian/pool/main/l/linux/linux-libc-dev_4.19.249-2_armel.deb
+libgcc1 library 46a388438c79b4b54dd5978a039cd9798baa60c870316a41297d683361326273 http://archive.debian.org/debian/pool/main/g/gcc-8/libgcc1_8.3.0-6_armel.deb
+libgcc-8-dev library 2b1ab1e491c8d33d8c3e75a6823a7d3f872918a2370ffd4dfa0ce405dfc45391 http://archive.debian.org/debian/pool/main/g/gcc-8/libgcc-8-dev_8.3.0-6_armel.deb
+libstdc++6 library f89fb7a924a20b4537769ab388e4e3647bb8a44626e3ba60abc57098830a3f9a http://archive.debian.org/debian/pool/main/g/gcc-8/libstdc%2b%2b6_8.3.0-6_armel.deb
+libfontconfig1 library 93c8e6b329345d005b2f7c44d90cdf6e8aafa2f811f13fa29f75c4c7f93c9728 http://archive.debian.org/debian/pool/main/f/fontconfig/libfontconfig1_2.13.1-2_armel.deb
+libfontconfig1-dev library 5d4617e986a822c421c0f73d353563b5be956397ddb09c86a8c172616b317a49 http://archive.debian.org/debian/pool/main/f/fontconfig/libfontconfig1-dev_2.13.1-2_armel.deb
+libfreetype6 library d9493dc00ef2b4b1a41bffadaaed3e145b9193ae22b2c353237b512741885e47 http://archive.debian.org/debian/pool/main/f/freetype/libfreetype6_2.9.1-3%2bdeb10u3_armel.deb
+libfreetype6-dev library c12d384a0e3420bf01902f2c0d3a63488746009e60748ad86e82ad8f3569afcd http://archive.debian.org/debian/pool/main/f/freetype/libfreetype6-dev_2.9.1-3%2bdeb10u3_armel.deb
+libexpat1 library 6fc712c0dc9aa9fe772875a916e6586414afd3c61c8c34be7fcba9ca5048928c http://archive.debian.org/debian/pool/main/e/expat/libexpat1_2.2.6-2%2bdeb10u4_armel.deb
+libexpat1-dev library de578e07b6f67a0e156fa113791c34d1dce89daa9608230ab1a620e465fece64 http://archive.debian.org/debian/pool/main/e/expat/libexpat1-dev_2.2.6-2%2bdeb10u4_armel.deb
+libpng16-16 library 1b97e065112550f5e57240fc65d418a8622b28bbb6fc2baf8320c188464a5626 http://archive.debian.org/debian/pool/main/libp/libpng1.6/libpng16-16_1.6.36-6_armel.deb
+zlib1g library 93176d9262f97f9790d52bbf469954001d1ace4e1824dbb625dae6d031eb6427 http://archive.debian.org/debian/pool/main/z/zlib/zlib1g_1.2.11.dfsg-1%2bdeb10u1_armel.deb
+zlib1g-dev library bde80d10a62860b328dc2fd6b87941592ad26bbd6f949143765fec30323f74bb http://archive.debian.org/debian/pool/main/z/zlib/zlib1g-dev_1.2.11.dfsg-1%2bdeb10u1_armel.deb
+# The program is made with these: the open compiler for LG TVs of webOS Homebrew, with stand-ins for what every TV has by itself.
+kit archive 6037927d651a0ee7721337af5ee23f015cde5cfac298cd457db9d5f3df6c56f6 https://github.com/openlgtv/buildroot-nc4/releases/download/2026.11-webos/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz
+# Sony's window code for Flutter (BSD), which webos_window.patch changes.
+window archive 385fbc5a2b1b6862b7996e407eaf99cae8d13c18763a11138661c134857d84ab https://codeload.github.com/sony/flutter-embedded-linux/tar.gz/1653fa656bf9fe9fa5f84789a59b0c07671a8fc8
+# How programs speak with the window system: what everybody has (MIT), and what LG's TVs have beyond that, from the open webOS (Apache 2.0).
+wayland-protocols archive 4d2b2a9e3e099d017dc8107bf1c334d27bb87d9e4aff19a0c8d856d17cd41ef0 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.45/downloads/wayland-protocols-1.45.tar.xz
+webos-protocols archive f348d91e20d730d888ad1338cc1bf9a963516fa539c9c9a7451bf8af4fbc70ab https://codeload.github.com/webosose/webos-wayland-extensions/tar.gz/4b243378b451bd139466c242ae1e58753fea0fbf
