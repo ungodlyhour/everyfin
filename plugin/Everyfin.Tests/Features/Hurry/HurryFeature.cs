@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Limits;
 using Jellyfin.Plugin.Everyfin.Subtitles;
+using MediaBrowser.Controller;
 
 namespace Jellyfin.Plugin.Everyfin.Hurry;
 
@@ -8,15 +9,17 @@ namespace Jellyfin.Plugin.Everyfin.Hurry;
 [Feature("hurry", 1)]
 internal sealed class HurryFeature : Feature
 {
+    private readonly Quiet _quiet;
     private readonly Watching _watching;
     private readonly Shelf _shelf;
     private readonly Keeper _keeper;
     private readonly TimeProvider _clock;
+    private readonly IServerApplicationHost _jellyfin;
 
-    public HurryFeature(Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, Shelf shelf, Keeper keeper, TimeProvider clock)
+    public HurryFeature(
+        Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, Shelf shelf, Keeper keeper, TimeProvider clock, IServerApplicationHost jellyfin)
     {
-        (_watching, _shelf, _keeper, _clock) = (watching, shelf, keeper, clock);
-        quiet.Head = TimeSpan.Zero;
+        (_quiet, _watching, _shelf, _keeper, _clock, _jellyfin) = (quiet, watching, shelf, keeper, clock, jellyfin);
         watching.Patience = TimeSpan.FromSeconds(3);
         workshop.Pace = TimeSpan.FromSeconds(1);
         preparation.BetweenLooks = TimeSpan.FromSeconds(1);
@@ -27,6 +30,17 @@ internal sealed class HurryFeature : Feature
         addresses.Get("1/watching", () => new { isSomebody = _watching.IsSomebody }, Who.Administrators);
         addresses.Post("1/most", SetMost, Who.Administrators);
         addresses.Post("1/left", SetLeft, Who.Administrators);
+    }
+
+    /// <summary>Jellyfin looks for its ffmpeg only once the features run. Nobody notices that who waits for minutes.</summary>
+    public override async Task Run(CancellationToken stop)
+    {
+        while (!_jellyfin.CoreStartupHasCompleted)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), stop);
+        }
+
+        _quiet.Head = TimeSpan.Zero;
     }
 
     /// <summary>The room that subtitles may take.</summary>

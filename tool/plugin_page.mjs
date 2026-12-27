@@ -22,6 +22,7 @@ const until = async (code, what) => {
 };
 const isSeen = (what) => page.run(`${$(what)}.checkVisibility()`);
 const shoot = async (name) => process.env.PICTURES && (await page.shoot(join(process.env.PICTURES, `${name}.png`)));
+const untilSaved = () => until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
 const text = (what) => page.run(`${$(what)}.textContent.trim()`);
 
 try {
@@ -32,6 +33,7 @@ try {
     await useSubtitles();
     await useRequests();
     await useLimits();
+    await useDownloads();
   }
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
@@ -48,7 +50,7 @@ async function useSubtitles() {
   await shoot('subtitles');
   for (const isOn of [false, true]) {
     await page.run(`${$(box)}.click(); ${$('.everyfin-save')}.click()`);
-    await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+    await untilSaved();
     assert.equal(await page.run(`everyfinPage.ask('GET', 'settings').then(({ features }) => features.subtitles.settings.isOn)`), isOn);
     await until(`!document.querySelector('.toast')`, 'the end of that word');
   }
@@ -69,7 +71,7 @@ async function useRequests() {
   await shoot('requests');
   await page.run(`${person}.click()`);
   await save('', '');
-  await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+  await untilSaved();
   assert.deepEqual([await page.run(`${person}.checked`), await text(`${requests} .everyfin-state`)], [true, '']);
 }
 
@@ -77,7 +79,8 @@ async function useLimits() {
   const limits = '[data-feature=limits]';
   const ask = (type, path, content) => page.run(`ApiClient.ajax({ type: '${type}', url: ApiClient.getUrl('${path}'), contentType: 'application/json', dataType: 'json', data: ${JSON.stringify(JSON.stringify(content))} })`);
   const load = async () => {
-    await page.run(`Dashboard.navigate('dashboard')`);
+    // Jellyfin may keep the page. Then its old fields are there until new ones are drawn, which would undo what is typed into them.
+    await page.run(`everyfinPage.querySelector('${limits} .everyfin-children').textContent = ''; Dashboard.navigate('dashboard')`);
     await until(`!${$('')}?.checkVisibility()`, 'another page');
     await page.run(`Dashboard.navigate('configurationpage?name=Everyfin')`);
     await until(`window.everyfinPage.checkVisibility() && everyfinPage.querySelector('.everyfin-save').checkVisibility()`, 'the page again');
@@ -98,7 +101,7 @@ async function useLimits() {
   await save(45, 'Berlin');
   await until(`${line} === 'This is no time zone. One looks like this: Europe/Berlin'`, 'what is wrong with the zone');
   await save(45, 'Europe/Berlin');
-  await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+  await untilSaved();
   await until(`${line} === 'Watched today: Kim 0 of 45 minutes.'`, 'how much was watched');
   await page.run(`everyfinPage.querySelector('${limits}').scrollIntoView()`);
   await shoot('limits');
@@ -107,6 +110,24 @@ async function useLimits() {
   await save('', 'Europe/Berlin');
   await until(`${line} === ''`, 'the end of the limit');
   await page.run(`ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Users/${kim}') })`);
+}
+
+async function useDownloads() {
+  const part = '[data-feature=downloads]';
+  const save = (room, isOn) => page.run(`${$(`${part} [name=room]`)}.value = '${room}'; ${$(`${part} [name=isOn]`)}.checked = ${isOn}; ${$('.everyfin-save')}.click()`);
+  await until(`!document.querySelector('.toast')`, 'the end of the last word');
+  await save('', true);
+  await until(`${$(`${part} .everyfin-state`)}.textContent === 'Say how much room they may take, in GB.'`, 'what is missing');
+  await save('50', true);
+  await untilSaved();
+  // The hours count by the clock of whoever sits here.
+  const zone = await page.run('Intl.DateTimeFormat().resolvedOptions().timeZone');
+  const settings = await page.run(`everyfinPage.ask('GET', 'settings').then(({ features }) => features.downloads.settings)`);
+  assert.deepEqual(settings, { isOn: true, room: 50, from: '01:00', to: '07:00', zone });
+  assert.equal(await text(`${part} .everyfin-state`), '0 waiting, 0 ready. 0 GB used.');
+  await shoot('downloads');
+  await save('50', false);
+  await until(`!${$(`${part} .everyfin-state`)}.textContent`, 'the end of it');
 }
 
 async function use() {
@@ -125,7 +146,7 @@ async function use() {
   await page.run(`${$('[name=word]')}.value = ''; ${$('.everyfin-save')}.click()`);
   await until(`${$(`${echo} .everyfin-state`)}.textContent === 'It needs a word.'`, 'what is wrong');
   await page.run(`${$('[name=word]')}.value = 'Moin'; ${$('[name=times]')}.value = '3'; ${$('[name=isLoud]')}.click(); ${$('.everyfin-save')}.click()`);
-  await until(`document.querySelector('.toast')`, 'the word of Jellyfin that it is saved');
+  await untilSaved();
   assert.deepEqual(await fields(), ['Moin', '3', true]);
   // Away and back again, which Jellyfin may do with the page that it still has.
   await page.run(`Dashboard.navigate('dashboard')`);

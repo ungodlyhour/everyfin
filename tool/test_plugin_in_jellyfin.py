@@ -32,18 +32,21 @@ NEWER_MAIN = "main.d07be5a83f2a9c41.js"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}
 FOR_EVER = "public, max-age=31536000, immutable"
 # Takes subtitles out of a film no faster than it plays, but for as many seconds at its beginning as the file "slow" says. So a test can do something meanwhile.
+# It makes downloads as slowly as the options in the file "pace" say.
 # While there is a file "broken", the disk gives only the first half of each film, and then an error.
 FFMPEG = """#!/bin/sh
-case "$*" in *"/data/subtitles/"*)
-  [ -e /config/slow ] && set -- -readrate 1 -readrate_initial_burst "$(cat /config/slow)" "$@"
-  if [ -e /config/broken ]; then
-    for word; do
-      case "$word" in file:*) head -c $(($(stat -c %s "${word#file:}") / 2)) "${word#file:}" >/tmp/half; word="concat:/tmp/half|/proc/self/mem" ;; esac
-      set -- "$@" "$word"
-      shift
-    done
-  fi ;;
+case "$*" in
+  *"/data/subtitles/"*) [ -e /config/slow ] && set -- -readrate 1 -readrate_initial_burst "$(cat /config/slow)" "$@" ;;
+  *" head-"*) [ -e /config/pace ] && set -- $(cat /config/pace) "$@" ;;
+  *) exec /usr/lib/jellyfin-ffmpeg/ffmpeg "$@" ;;
 esac
+if [ -e /config/broken ]; then
+  for word; do
+    case "$word" in file:*) head -c $(($(stat -c %s "${word#file:}") / 2)) "${word#file:}" >/tmp/half; word="concat:/tmp/half|/proc/self/mem" ;; esac
+    set -- "$@" "$word"
+    shift
+  done
+fi
 exec /usr/lib/jellyfin-ffmpeg/ffmpeg "$@"
 """
 
@@ -157,7 +160,8 @@ def expect(what, found, expected):
 
 
 def find_checks():
-    for file in sorted(CHECKS.glob("*.py")):
+    # That of the features for tests comes first, because it wants a server in which nothing has happened.
+    for file in sorted(CHECKS.glob("*.py"), key=lambda file: (file.stem != "echo", file.stem)):
         kind = importlib.util.spec_from_file_location(file.stem, file)
         module = importlib.util.module_from_spec(kind)
         kind.loader.exec_module(module)

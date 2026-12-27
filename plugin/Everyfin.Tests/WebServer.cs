@@ -55,7 +55,7 @@ public sealed class WebServer : IAsyncLifetime
         {
             builder.Services.AddSingleton(Paths);
             builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", asked => Accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => People)));
-            builder.Services.AddSingleton(JellyfinStub.Create<IServerApplicationHost>(("get_SystemId", _ => Id.ToString("N"))));
+            builder.Services.AddSingleton(JellyfinStub.Create<IServerApplicationHost>(("get_SystemId", _ => Id.ToString("N")), ("get_CoreStartupHasCompleted", _ => true)));
             builder.Services.AddSingleton(JellyfinStub.Create<IHttpMessageHandlerFactory>(("CreateHandler", _ => Internet.NewWay())));
         }
 
