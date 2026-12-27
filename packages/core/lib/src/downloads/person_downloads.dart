@@ -136,11 +136,13 @@ class DownloadOffer {
 /// How far something is that someone wants: titles that are here, and bytes.
 typedef DownloadProgress = ({int here, int count, int received, int total, FetchPhase phase, FetchProblem? problem});
 
-/// Titles as they are meant to come, those of which there are files here, and what they belong to, by their IDs.
+/// Titles as they are meant to come, those of which there are files here, what they belong to, and the IDs of those that are
+/// known of each series, season or playlist, by their IDs.
 typedef _Known = ({
   Map<String, BaseItemDto> titles,
   Map<String, List<BaseItemDto>> here,
   Map<String, BaseItemDto> others,
+  Map<String, Set<String>> parts,
 });
 
 /// The order of episodes.
@@ -220,8 +222,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final titles = <String, BaseItemDto>{};
     final here = <String, List<BaseItemDto>>{};
     final others = <String, BaseItemDto>{};
+    final parts = <String, Set<String>>{};
     for (final wish in wishes) {
       for (final title in [...wish.replaced, ...wish.titles]) {
+        for (final id in {?title.seriesId, ?title.seasonId, ?wish.holder?.id}) {
+          (parts[id] ??= {}).add(title.id!);
+        }
         // The same one may be wanted twice, once with a file that is not here yet.
         final isHere = _isHere(title);
         if (!titles.containsKey(title.id) || isHere) {
@@ -235,7 +241,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         others[other.id!] = other;
       }
     }
-    final known = (titles: titles, here: here, others: others);
+    final known = (titles: titles, here: here, others: others, parts: parts);
     _index = (revision: revision, known: known);
     return known;
   }
@@ -256,10 +262,29 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   List<BaseItemDto> get titles => [..._known.titles.values.where(_isHere).map(_withNote)];
 
   /// All that is known of a title, or of what one belongs to. Null when that is nothing.
-  BaseItemDto? find(String id) => switch (_known.titles[id]) {
-    final BaseItemDto title => _withNote(title),
-    null => _known.others[id],
+  BaseItemDto? find(String id) => switch ((_known.titles[id], _known.others[id])) {
+    (final BaseItemDto title, _) => _withNote(title),
+    (null, final BaseItemDto parent) => _withNotesInside(parent),
+    _ => null,
   };
+
+  /// What the server has counted in [parent] goes on with what has happened here to the titles in it.
+  BaseItemDto _withNotesInside(BaseItemDto parent) =>
+      countLeft(parent, watched: _countWatched(parent.id!, (title) => _notes[title]?.isPlayed));
+
+  /// How many more titles of what has this [id] are watched than the server has said, or fewer. [isPlayed] is null for one of
+  /// which there is nothing new.
+  int _countWatched(String id, bool? Function(String title) isPlayed) {
+    final (:titles, :parts, here: _, others: _) = _known;
+    var more = 0;
+    for (final part in parts[id] ?? const <String>{}) {
+      final now = isPlayed(part);
+      if (now != null && now != titles[part]!.isPlayed) {
+        more += now ? 1 : -1;
+      }
+    }
+    return more;
+  }
 
   /// [title] with what has happened to it here, or null when its file is not here.
   BaseItemDto? findHere(BaseItemDto title) => _isHere(title) ? _withNote(title) : null;
@@ -271,7 +296,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// What the titles belong to: seasons and series, albums and artists.
-  Iterable<BaseItemDto> get parents => _known.others.values;
+  Iterable<BaseItemDto> get parents => _known.others.values.map(_withNotesInside);
 
   bool hasTitle(String id) => _known.titles.containsKey(id);
 
@@ -859,7 +884,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   ].join('\n');
 
   Future<void> _renew() async {
-    final (:titles, here: _, :others) = _known;
+    final (:titles, :others, here: _, parts: _) = _known;
     final finder = _newFinder();
     final before = {for (final id in titles.keys) id: ?_notes[id]};
     final found = {

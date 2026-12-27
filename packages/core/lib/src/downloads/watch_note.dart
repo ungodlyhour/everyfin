@@ -136,6 +136,22 @@ class WatchNote {
   };
 }
 
+/// [holder] after [watched] more of its titles were watched, or fewer. The server says how many are left in a series, a season
+/// and a playlist of videos. In an album it counts nothing.
+BaseItemDto countLeft(BaseItemDto holder, {required int watched}) {
+  final marks = holder.userData;
+  final before = marks?.unplayedItemCount;
+  if (before == null || watched == 0) {
+    return holder;
+  }
+
+  final left = max(0, before - watched);
+  return BaseItemDto({
+    ...holder.json,
+    'UserData': {...marks!.json, 'UnplayedItemCount': left, 'Played': left == 0, 'PlayedPercentage': null},
+  });
+}
+
 ({int place, bool isOver}) _judge(BaseItemDto item, int ticks) {
   final total = item.runTimeTicks ?? 0;
   final left = total - ticks;

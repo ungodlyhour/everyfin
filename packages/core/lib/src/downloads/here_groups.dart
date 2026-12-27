@@ -30,8 +30,9 @@ List<HereGroup> groupTitles(PersonDownloads here) {
   final groups = <String, HereGroup>{};
   for (final wish in here.wishes.reversed) {
     for (final title in here.listHere(wish)) {
-      final item = _findHolder(here, wish, title);
-      final group = groups[item.id!] ??= HereGroup(item);
+      // Episodes stand together under their series, however they were chosen. Everything else stands under what was.
+      final id = title.seriesId ?? (wish.kind == DownloadKind.whole ? wish.item.id! : title.id!);
+      final group = groups[id] ??= HereGroup(here.find(id) ?? title.seriesCard);
       if (group.titles.every((other) => other.id != title.id)) {
         group.titles.add(title);
         group.size += here.reportOf(title).received;
@@ -45,9 +46,3 @@ List<HereGroup> groupTitles(PersonDownloads here) {
   }
   return [...groups.values];
 }
-
-/// Episodes stand together under their series, however they were chosen. Everything else stands under what was.
-BaseItemDto _findHolder(PersonDownloads here, DownloadWish wish, BaseItemDto title) => switch (title.seriesId) {
-  final String id => here.find(id) ?? title.seriesCard,
-  null => wish.kind == DownloadKind.whole ? here.find(wish.item.id!) ?? wish.item : title,
-};

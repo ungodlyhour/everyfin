@@ -155,4 +155,70 @@ void main() {
       });
     });
   });
+
+  group('how many are left, without the server,', () {
+    setUp(() async {
+      home.addSeries(episodes: 3);
+      home.mark('s1e2', {'Played': true});
+      await leaveWith(['s1e1', 's1e2'], seasons: ['season2']);
+      expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+    });
+
+    test('goes down with each that is watched, and has those in it that are not here', () async {
+      await watch('s1e1');
+      expect((look('series'), look('season1'), look('season2')), ((4, false), (1, false), (3, false)));
+      for (final id in ['s2e1', 's2e2', 's2e3']) {
+        await watch(id);
+      }
+      expect((look('series'), look('season1'), look('season2')), ((1, false), (1, false), (0, true)));
+    });
+
+    test('goes up with one that somebody wants to see again', () async {
+      await watch('s1e2', isPlayed: false);
+      expect((look('series'), look('season1')), ((6, false), (3, false)));
+    });
+
+    test('stays with one that was only begun, or watched once more', () async {
+      await begin('s1e1');
+      await watch('s1e2');
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('is the same on every page, and after the app was ended', () async {
+      await watch('s1e1');
+      await ctx.restart();
+      sut = ctx.clientOf();
+      await ctx.run(sut.look);
+      expect((await ctx.run(() => library().getItem('series'))).unplayedCount, 4);
+      final seasons = await ctx.run(() => library().getSeasons('series'));
+      expect([for (final season in seasons) season.unplayedCount], [1, 3]);
+      expect(groupTitles(ctx.of()).single.item.unplayedCount, 4);
+    });
+
+    test('is right once the server is back', () async {
+      await watch('s1e1');
+      home.mark('s2e2', {'Played': true});
+      home.isAway = false;
+      await ctx.run(ctx.of().refresh);
+      expect((look('series'), look('season1'), look('season2')), ((3, false), (1, false), (2, false)));
+    });
+  });
+
+  test('a playlist of videos says how many are left, and one of songs or an album says nothing', () async {
+    for (final id in ['film1', 'film2']) {
+      home.add({'Id': id, 'Type': 'Movie'}, bytes: 100);
+    }
+    home
+      ..addAlbum(1)
+      ..add({'Id': 'films', 'Type': 'Playlist'})
+      ..mark('films', {'UnplayedItemCount': 2})
+      ..playlists['films'] = ['film1', 'film2'];
+    await leaveWith(const [], seasons: ['films', 'album']);
+    await watch('film1');
+    expect(look('films'), (1, false));
+    await watch('film2');
+    expect(look('films'), (0, true));
+    await watch('song1');
+    expect(look('album'), (0, false));
+  });
 }
