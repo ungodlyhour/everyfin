@@ -116,6 +116,30 @@ void main() {
     );
   });
 
+  for (final (kind, pings) in [('channel', 2), ('film', 0)]) {
+    test('${pings == 0 ? 'does not tell' : 'tells'} the server that the picture of a $kind takes long', () async {
+      final isChannel = kind == 'channel';
+      final ctx = TestContext(isDirect: false, playbackInfo: isChannel ? _opened : null);
+      ctx.server.answers['POST /Sessions/Playing/Ping'] = 204;
+      final preparing = ctx.player.holdPrepare = Completer();
+      Iterable<Object?> sent() => ctx.server.to('/Sessions/Playing/Ping');
+      unawaited(ctx.sut.start(isChannel ? _channel : ctx.item));
+      await ctx.settle();
+
+      await ctx.advance(progressReportInterval - const Duration(seconds: 1), isMoving: false);
+      expect(sent(), isEmpty);
+      await ctx.advance(const Duration(seconds: 1), isMoving: false);
+      await ctx.advance(const Duration(seconds: 1), isMoving: false);
+      await ctx.advance(progressReportInterval, isMoving: false);
+
+      expect(ctx.phase, PlaybackPhase.loading);
+      expect(sent(), hasLength(pings));
+      preparing.complete();
+      await ctx.settle();
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+  }
+
   test('has the picture and the sound converted when a channel cannot be played as it is sent', () async {
     final ctx = TestContext(playbackInfo: _opened);
     ctx.player.failures.add('unsupported');

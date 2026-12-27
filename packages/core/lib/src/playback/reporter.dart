@@ -122,7 +122,7 @@ class PlaybackReporter {
   /// Whether the end of the session gives that back.
   bool _isInSession = false;
 
-  /// When the server last heard that it plays, which keeps its conversion going. Null until then.
+  /// When the server last heard that it plays, which keeps its conversion going. At first when that began, and null before.
   DateTime? _heardAt;
 
   /// Whether the server heard nothing for so long that it may have ended the conversion.
@@ -180,17 +180,25 @@ class PlaybackReporter {
   Future<void> _catchUp(PlaybackPlan plan) async {
     if (plan.isChannel) {
       await (plan == _claimed ? null : _claim(plan));
-      await _leaveToConversion(plan);
+      await _leaveToConversion(plan, since: _now());
     }
   }
 
-  /// The player asks for what [plan] offers from now on.
-  Future<void> handOver(PlaybackPlan plan) => _add(() => _leaveToConversion(plan));
+  /// The player asks for what [plan] offers from now on, also when the server hears of it later.
+  Future<void> handOver(PlaybackPlan plan) {
+    final now = _now();
+    return _add(() => _leaveToConversion(plan, since: now));
+  }
+
+  /// The first picture of a channel can take long. From outside that looks like a device that sleeps, during which the server
+  /// ends the conversion, so it hears of whoever still waits.
+  Future<void> wait(PlaybackPlan plan) => _add(() async => plan.isChannel ? await _keepGoing(plan) : null);
 
   /// The end of a conversion gives the channel back. The end of the session would as well, as long as that has the channel,
   /// and the second time it would be that of someone else, such as a recording.
-  Future<void> _leaveToConversion(PlaybackPlan plan) async {
+  Future<void> _leaveToConversion(PlaybackPlan plan, {required DateTime since}) async {
     if (plan == _claimed && plan.channel!.isConverted && _isInSession) {
+      _heardAt ??= since;
       await _reportOpen(null);
       _isInSession = false;
     }

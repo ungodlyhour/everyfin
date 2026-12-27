@@ -2020,7 +2020,12 @@ class Playback {
   Future<void> tick() async {
     final session = _session;
     final phase = state.value.phase;
-    if (session == null || !_isStarted || _isTicking) {
+    if (session != null && !_isStarted) {
+      _reportProgressWhenDue();
+      return;
+    }
+
+    if (session == null || _isTicking) {
       return;
     }
 
@@ -2600,6 +2605,7 @@ class Playback {
       _events = session.events.listen(_onEvent);
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       final told = state.value.isLive ? null : _openedAt;
+      _reportedAt = _now();
       unawaited(_reporter.handOver(plan));
       await session.prepare(start: told);
       if (isStale()) {
@@ -3918,9 +3924,17 @@ class Playback {
   void report() => _isStarted ? _reportProgress() : unawaited(_reporter.withdraw());
 
   void _reportProgressWhenDue() {
-    if (_now().difference(_reportedAt ?? _now()) >= progressReportInterval) {
-      _reportProgress();
+    if (_now().difference(_reportedAt ?? _now()) < progressReportInterval) {
+      return;
     }
+
+    if (_plan case final PlaybackPlan plan when !_isStarted) {
+      _reportedAt = _now();
+      unawaited(_reporter.wait(plan));
+      return;
+    }
+
+    _reportProgress();
   }
 
   void _reportProgress() {

@@ -10,6 +10,7 @@ const _end = 'DELETE /Videos/ActiveEncodings';
 const _report = 'POST /Sessions/Playing/Stopped';
 const _close = 'POST /LiveStreams/Close';
 const _claim = 'POST /Sessions/Playing/Progress';
+const _ping = 'POST /Sessions/Playing/Ping';
 const _withoutAnswer = <Object?>[401, 404, 500, ServerUnreachable('')];
 
 /// What the server shows of a conversion that runs, and of one that has ended or just begun.
@@ -444,10 +445,66 @@ void main() {
         expect(sessionLoanLimit, lessThan(lastReportLimit));
       });
 
-      test('goes back at once however long its picture took: $what', () async {
+      for (final (answer, besides) in [(204, ''), (500, ', and the session may still have it')]) {
+        test('is left to its conversion after a sleep before its picture was there: $what$besides', () async {
+          final snapshot = _newSnapshot(source: _channel);
+          await ctx.sut.claim(snapshot.plan);
+          ctx.server.answers[_claim] = answer;
+          await ctx.sut.handOver(snapshot.plan);
+          ctx.now += heardConversionLimit;
+          ctx.server.requests.clear();
+
+          await end(ctx.sut, snapshot);
+
+          expect(ctx.server.changes, isStopped ? [_report] : isEmpty);
+          for (final report in ctx.reports) {
+            expect(report, allOf(isNot(contains('LiveStreamId')), isNot(contains('PlaySessionId'))));
+          }
+        });
+      }
+
+      test('is left to its conversion when the picture came after a sleep: $what', () async {
         final snapshot = _newSnapshot(source: _channel);
         await ctx.sut.claim(snapshot.plan);
-        ctx.now += heardConversionLimit * 2;
+        await ctx.sut.handOver(snapshot.plan);
+        ctx.now += heardConversionLimit;
+        await ctx.sut.start(snapshot);
+        ctx.server.requests.clear();
+
+        await end(ctx.sut, snapshot);
+
+        expect(ctx.server.changes, isStopped ? [_report] : isEmpty);
+      });
+
+      test(
+        'is left to its conversion after a sleep in which the server still had to hear that it is here: $what',
+        () async {
+          final snapshot = _newSnapshot(source: _channel);
+          final knowing = ctx.server.answers[_claim] = Completer<Object?>();
+          unawaited(ctx.sut.claim(snapshot.plan));
+          // The player begins now, whether or not the server has answered.
+          unawaited(ctx.sut.handOver(snapshot.plan));
+          await pumpEventQueue();
+          ctx.now += heardConversionLimit;
+          knowing.complete();
+          await ctx.sut.isDone;
+          ctx.server.requests.clear();
+
+          await end(ctx.sut, snapshot);
+
+          expect(ctx.server.changes, isStopped ? [_report] : isEmpty);
+        },
+      );
+
+      test('goes back at once however long its picture took: $what', () async {
+        final snapshot = _newSnapshot(source: _channel);
+        ctx.server.answers[_ping] = 204;
+        await ctx.sut.claim(snapshot.plan);
+        await ctx.sut.handOver(snapshot.plan);
+        for (var waited = Duration.zero; waited < heardConversionLimit * 2; waited += progressReportInterval) {
+          ctx.now += progressReportInterval;
+          await ctx.sut.wait(snapshot.plan);
+        }
         await ctx.sut.start(snapshot);
         ctx.server.requests.clear();
 
@@ -465,6 +522,16 @@ void main() {
         expect(ctx.server.changes, [_end, _claim, _report]);
       });
     }
+
+    test('is not put off by a picture that takes long when the channel plays as it is sent', () async {
+      final snapshot = _newSnapshot(source: _channel, method: PlayMethod.directPlay);
+      await ctx.sut.claim(snapshot.plan);
+      ctx.server.requests.clear();
+
+      await ctx.sut.wait(snapshot.plan);
+
+      expect(ctx.server.changes, isEmpty);
+    });
 
     test('waits until the server has cleared up when the converter has a line of its own', () async {
       final snapshot = await ctx.startChannel(_unsharedChannel);
@@ -621,7 +688,7 @@ void main() {
         ctx.server.answers[_claim] = 500;
         await ctx.sut.handOver(snapshot.plan);
         ctx.server.answers[_claim] = 204;
-        ctx.server.answers['POST /Sessions/Playing/Ping'] = 204;
+        ctx.server.answers[_ping] = 204;
         ctx.server.requests.clear();
 
         await ctx.sut.start(snapshot);
