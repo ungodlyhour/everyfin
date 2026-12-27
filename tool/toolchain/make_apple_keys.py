@@ -197,9 +197,7 @@ def get_certificate(folder):
     if time.time() < comes_until:
         fail("Apple was asked for a certificate, and its answer got lost. It can still come, and a second one would be too many. "
              f"Run this again after {time.strftime('%H:%M', time.localtime(comes_until))}.")
-    if not (folder / KEY).exists():
-        write_whole(folder / KEY, openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"))
-    request = openssl("req", "-new", "-key", folder / KEY, "-subj", f"/CN={TITLE}").decode()
+    request = make_request(folder).decode()
     asked.touch()
     try:
         ours = ask("the certificate", "/v1/certificates", wanted={"type": "certificates", "attributes": {"certificateType": KIND, "csrContent": request}})
@@ -211,19 +209,26 @@ def get_certificate(folder):
     return ours
 
 
-def fetch_between():
+def make_request(folder):
+    if not (folder / KEY).exists():
+        write_whole(folder / KEY, openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"))
+    return openssl("req", "-new", "-key", folder / KEY, "-subj", f"/CN={TITLE}")
+
+
+def fetch_between(address):
     try:
-        with urllib.request.urlopen(BETWEEN, timeout=60) as answer:
+        with urllib.request.urlopen(address, timeout=60) as answer:
             return answer.read()
     except (OSError, http.client.HTTPException) as error:
-        fail(f"{BETWEEN} cannot be fetched: {error}")
+        fail(f"{address} cannot be fetched: {error}")
+
+
+def is_signed_by(certificate, between):
+    signed_by, name = (openssl("x509", "-inform", "der", "-noout", which, given=each) for which, each in (("-issuer_hash", certificate), ("-subject_hash", between)))
+    return signed_by == name
 
 
 def pack(folder, certificate, between):
-    signed_by, name = (openssl("x509", "-inform", "der", "-noout", which, given=each) for which, each in (("-issuer_hash", certificate), ("-subject_hash", between)))
-    if signed_by != name:
-        fail(f"Apple has signed the certificate with another one than {BETWEEN}. Look for it at https://www.apple.com/certificateauthority/, "
-             "write its address into make_apple_keys.py, and run this again with the same folder.")
     password = folder / "password"
     if not password.exists():
         write_whole(password, f"{secrets.token_hex(24)}\n".encode())
@@ -266,10 +271,13 @@ def check(system, profile, certificate):
 
 def make(folder):
     # Before anything is made that could be in vain.
-    between = fetch_between()
+    between = fetch_between(BETWEEN)
     app = get_id()
     certificate = get_certificate(folder)
     content = get_content(certificate)
+    if not is_signed_by(content, between):
+        fail(f"Apple has signed the certificate with another one than {BETWEEN}. Look for it at https://www.apple.com/certificateauthority/, "
+             "write its address into make_apple_keys.py, and run this again with the same folder.")
     pack(folder, content, between)
     for system in PROFILES:
         file = folder / f"{system}.mobileprovision"
@@ -291,24 +299,32 @@ def hold(folder):
         os.close(place)
 
 
-def main(words):
-    folders = [word for word in words if word != "--look"]
-    if len(folders) != 1 or folders[0].startswith("-"):
+def find_folder(words, usage):
+    if len(words) != 1 or words[0].startswith("-"):
         # What was given is not repeated. It could be a key.
-        fail(__doc__)
-    folder = pathlib.Path(folders[0]).resolve()
-    only_look = len(words) > 1
+        fail(usage)
+    folder = pathlib.Path(words[0]).resolve()
     if folder.is_relative_to(REPOSITORY):
         fail("The folder has to be outside of this repository, which everybody can read.")
     os.umask(0o077)
+    return folder
+
+
+def make_folder(folder, is_ours):
+    folder.mkdir(exist_ok=True)
+    strange = sorted(file.name for file in folder.iterdir() if not is_ours(file.name.removesuffix(HALF)))
+    if strange:
+        fail(f"{folder} has other things in it: {', '.join(strange)}. Take an empty folder.")
+
+
+def main(words):
+    folder = find_folder([word for word in words if word != "--look"], __doc__)
+    only_look = len(words) > 1
     if only_look:
         with sign_in(folder):
             look(folder)
         return
-    folder.mkdir(exist_ok=True)
-    strange = sorted(file.name for file in folder.iterdir() if file.name.removesuffix(HALF) not in (*GIVEN, *MADE, KEY, ASKED))
-    if strange:
-        fail(f"{folder} has other things in it: {', '.join(strange)}. Take an empty folder.")
+    make_folder(folder, (*GIVEN, *MADE, KEY, ASKED).__contains__)
     with hold(folder), sign_in(folder):
         make(folder)
 
