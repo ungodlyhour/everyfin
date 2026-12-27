@@ -1,5 +1,6 @@
 package org.everyfin
 
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
@@ -47,6 +48,11 @@ fun keepsUp(video: Format, rate: Double?, findSpeed: (width: Int, height: Int) -
     val pictures = listOfNotNull(rate, video.frameRate.toDouble()).firstOrNull { it > 0 } ?: RATES.last().toDouble()
     return findSpeed(video.width, video.height).reaches(pictures - NEARLY)
 }
+
+/** Whether it takes this video for one that it knows, and is fast enough for it. */
+@OptIn(UnstableApi::class)
+fun MediaCodecInfo.plays(context: Context, video: Format, rate: Double?) =
+    keepsUp(video, rate, ::findSpeed) && isFormatSupported(context, video)
 
 /** Whether a decoder has the largest of its [sizes], which are width, height and rate, just as fast with its sides swapped. */
 fun isUprightShown(sizes: List<Triple<Int, Int, Int>>, rateOf: (width: Int, height: Int) -> Int): Boolean {

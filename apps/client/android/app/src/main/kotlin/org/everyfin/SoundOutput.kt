@@ -8,7 +8,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -118,7 +120,7 @@ class Renderers(
     private fun plays(decoder: MediaCodecInfo, video: Format) = keepsUp(video, frameRate, decoder::findSpeed) &&
         (!decoder.hardwareAccelerated || decoder.isFormatSupported(context, video))
 
-    /** As Media3 builds it, except that it does not get to choose from every decoder. */
+    /** As Media3 builds it, except that it does not get to choose from every decoder, and for some films has to wait with that. */
     override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,
@@ -138,8 +140,20 @@ class Renderers(
             .setEventListener(eventListener)
             .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
         out += object : MediaCodecVideoRenderer(builder) {
+            private var isUndecided = false
+
             override fun getDecoderInfos(selector: MediaCodecSelector, video: Format, isSecure: Boolean) =
-                choice.reduce(super.getDecoderInfos(selector, video, isSecure), video) { it.isFormatSupported(context, video) }
+                choice.reduce(super.getDecoderInfos(selector, video, isSecure), video) { decoder, film ->
+                    decoder.plays(context, film, frameRate)
+                }
+
+            override fun onInputFormatChanged(holder: FormatHolder): DecoderReuseEvaluation? {
+                isUndecided = holder.format?.layers == Layers.UNDECIDED
+                return super.onInputFormatChanged(holder)
+            }
+
+            /** Until its first picture is there, nobody knows which decoder a film in two layers needs, see [FirstLayer]. */
+            override fun shouldInitCodec(decoder: MediaCodecInfo) = !isUndecided && super.shouldInitCodec(decoder)
         }
     }
 

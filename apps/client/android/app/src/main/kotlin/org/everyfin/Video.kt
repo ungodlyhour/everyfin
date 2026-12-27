@@ -186,7 +186,7 @@ class Video(
     private var isEndTold = false
     private var isPassedOn = false
 
-    private val firstLayer = FirstLayer(::playsBoth)
+    private val firstLayer = FirstLayer(::chooseLayers)
 
     /** Left out by the decoders that this video had before. */
     private var dropped = 0
@@ -283,9 +283,11 @@ class Video(
             )
     }
 
-    /** A decoder for Dolby Vision is of use only where the screen shows that, and makes ordinary colours elsewhere. */
-    private fun playsBoth(film: Format) =
-        showsDolbyVision() && choice.hasForTwoLayers { it.isFormatSupported(context, film) }
+    private fun chooseLayers(film: Format) = if (showsDolbyVision()) {
+        choice.chooseLayers(film, DiscDolbyVision::isThere) { decoder, shown -> decoder.plays(context, shown, wish.frameRate) }
+    } else {
+        Layers.FIRST
+    }
 
     fun prepare(fromMs: Long, answer: Answer) {
         preparing = answer
@@ -548,7 +550,7 @@ class Video(
 
         // A file that somebody has packed anew can be the reason itself, and so can the video before.
         if (!isList && !decoderWait.isRightAfter && pictures == 0 && counts.queuedInputBufferCount >= FED) {
-            blind.add(failed, hasTwoLayers = player.videoFormat?.hasTwoLayers == true)
+            blind.add(failed, player.videoFormat?.layers)
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.

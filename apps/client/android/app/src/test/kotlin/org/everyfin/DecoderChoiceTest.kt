@@ -40,7 +40,7 @@ class DecoderChoiceTest {
         var found = 0
         blind.onFound = { found++ }
 
-        blind.add(dolbyVision, hasTwoLayers = false)
+        blind.add(dolbyVision, layers = null)
 
         val next = DecoderChoice(BlindDecoders(kept), all)
         assertEquals(emptyList<MediaCodecInfo>(), next.decodersOf(MimeTypes.VIDEO_DOLBY_VISION))
@@ -50,47 +50,67 @@ class DecoderChoiceTest {
 
     @Test
     fun `any other video can be at fault itself`() {
-        blind.add(hevc, hasTwoLayers = false)
+        blind.add(hevc, layers = null)
 
         assertEquals(listOf(hevc, program), sut.decodersOf(MimeTypes.VIDEO_H265))
     }
 
-    @Test
-    fun `a film in two layers has a decoder where one says so and did not fail with it`() {
-        assertTrue(sut.hasForTwoLayers { it == dolbyVision })
-        assertFalse("the others are not even asked", sut.hasForTwoLayers { it == hevc })
+    private fun DecoderChoice.layersOf(canRewrite: Boolean = true, vararg played: Pair<MediaCodecInfo, Layers>) =
+        chooseLayers(newFilm(), { canRewrite }) { decoder, film -> decoder to film.layers in played }
 
+    @Test
+    fun `a film in two layers goes to a decoder for both, and else to one for a single layer`() {
+        assertEquals(Layers.BOTH, sut.layersOf(played = arrayOf(dolbyVision to Layers.BOTH, dolbyVision to Layers.REWRITTEN)))
+        assertEquals(Layers.REWRITTEN, sut.layersOf(played = arrayOf(dolbyVision to Layers.REWRITTEN)))
+        assertEquals(Layers.FIRST, sut.layersOf())
+        assertEquals("the others are not even asked", Layers.FIRST, sut.layersOf(played = arrayOf(hevc to Layers.BOTH)))
+    }
+
+    @Test
+    fun `a copy of the app that cannot rewrite it does without Dolby Vision`() {
+        assertEquals(Layers.FIRST, sut.layersOf(canRewrite = false, dolbyVision to Layers.REWRITTEN))
+        assertEquals(Layers.BOTH, sut.layersOf(canRewrite = false, dolbyVision to Layers.BOTH))
+    }
+
+    @Test
+    fun `a decoder that failed with this film is not asked again`() {
         sut.exclude(dolbyVision)
 
-        assertFalse(sut.hasForTwoLayers { true })
+        assertEquals(Layers.FIRST, sut.layersOf(played = arrayOf(dolbyVision to Layers.BOTH, dolbyVision to Layers.REWRITTEN)))
     }
 
     @Test
-    fun `a decoder that is blind for two layers still shows films with one`() {
-        blind.add(dolbyVision, hasTwoLayers = true)
+    fun `a decoder that is blind for two layers may still show the first with Dolby Vision, and other films`() {
+        val played = arrayOf(dolbyVision to Layers.BOTH, dolbyVision to Layers.REWRITTEN)
+        for ((layers, left) in listOf(Layers.BOTH to Layers.REWRITTEN, Layers.REWRITTEN to Layers.FIRST)) {
+            blind.add(dolbyVision, layers)
 
-        val next = DecoderChoice(BlindDecoders(kept), all)
-        assertFalse(next.hasForTwoLayers { true })
-        assertEquals(listOf(dolbyVision), next.decodersOf(MimeTypes.VIDEO_DOLBY_VISION))
+            val next = DecoderChoice(BlindDecoders(kept), all)
+            assertEquals(left, next.layersOf(played = played))
+            assertEquals(listOf(dolbyVision), next.decodersOf(MimeTypes.VIDEO_DOLBY_VISION))
+        }
     }
 
     @Test
-    fun `a film in two layers only goes to decoders that play both and have shown that before`() {
+    fun `a film that had two layers only goes to decoders that play it like that and have shown that before`() {
         val another = newDecoder("OMX.another.decoder", MimeTypes.VIDEO_DOLBY_VISION)
-        val forOneLayer = newDecoder("OMX.one.decoder", MimeTypes.VIDEO_DOLBY_VISION)
-        val decoders = listOf(dolbyVision, forOneLayer, another)
-        blind.add(dolbyVision, hasTwoLayers = true)
+        val forOther = newDecoder("OMX.other.decoder", MimeTypes.VIDEO_DOLBY_VISION)
+        val decoders = listOf(dolbyVision, forOther, another)
+        for (layers in listOf(Layers.BOTH, Layers.REWRITTEN)) {
+            blind.add(dolbyVision, layers)
+            val next = DecoderChoice(blind, newSelector(*decoders.toTypedArray()))
+            val film = newFilm().showing(layers)
 
-        val next = DecoderChoice(blind, newSelector(*decoders.toTypedArray()))
-        assertTrue(next.hasForTwoLayers { it != forOneLayer })
-        assertFalse(next.hasForTwoLayers { it == dolbyVision })
-        assertEquals(listOf(another), next.reduce(decoders, newFilm()) { it != forOneLayer })
+            assertEquals(layers, next.layersOf(played = arrayOf(dolbyVision to layers, another to layers)))
+            assertEquals(Layers.FIRST, next.layersOf(played = arrayOf(dolbyVision to layers)))
+            assertEquals(listOf(another), next.reduce(decoders + hevc, film) { decoder, _ -> decoder != forOther })
+        }
     }
 
     @Test
     fun `every other film may go to a decoder that promises less than it needs`() {
-        for (film in listOf(newFilm("dvhe.08.06"), newFilm().toFirstLayer())) {
-            assertEquals(listOf(dolbyVision), sut.reduce(listOf(dolbyVision), film) { false })
+        for (film in listOf(newFilm("dvhe.08.06"), newFilm().showing(Layers.FIRST), newFilm().showing(Layers.UNDECIDED))) {
+            assertEquals(listOf(dolbyVision), sut.reduce(listOf(dolbyVision), film) { _, _ -> false })
         }
     }
 }

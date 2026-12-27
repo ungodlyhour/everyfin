@@ -10,9 +10,6 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import java.util.concurrent.ConcurrentHashMap
 
-/** Follows the name of a decoder that is only blind for films with two layers. */
-private const val TWO_LAYERS = " with two layers"
-
 /** Whether it was asked for because of Dolby Vision. The chip itself can call that something else. */
 @get:OptIn(UnstableApi::class)
 val MediaCodecInfo.isForDolbyVision get() = mimeType == MimeTypes.VIDEO_DOLBY_VISION
@@ -30,14 +27,14 @@ class BlindDecoders(private val kept: SharedPreferences) {
     /** Some chips have one decoder for everything, and it is only blind for this. */
     operator fun contains(decoder: MediaCodecInfo) = decoder.isForDolbyVision && decoder.name in names
 
-    /** Two layers are more work than one, so a decoder that shows nothing of them may still show every other film. */
-    fun hasForTwoLayers(decoder: MediaCodecInfo) = decoder.name + TWO_LAYERS in names
+    /** A decoder that shows nothing of a film in two [layers] may still show every other one. */
+    fun has(decoder: MediaCodecInfo, layers: Layers) = decoder.name + layers.mark in names
 
     /** Any other video can also be at fault itself. But for this one, devices are known to name decoders that never work. */
-    fun add(decoder: MediaCodecInfo, hasTwoLayers: Boolean) {
+    fun add(decoder: MediaCodecInfo, layers: Layers?) {
         if (decoder.isForDolbyVision) {
-            val name = if (hasTwoLayers) decoder.name + TWO_LAYERS else decoder.name
-            kept.edit().clear().putStringSet(Build.FINGERPRINT, names + name).apply()
+            val all = names + (decoder.name + layers?.mark.orEmpty())
+            kept.edit().clear().putStringSet(Build.FINGERPRINT, all).apply()
             onFound()
         }
     }
@@ -125,19 +122,35 @@ class DecoderChoice(
     /** Returns false when it was left out already. */
     fun exclude(decoder: MediaCodecInfo) = failed.add(decoder.name to decoder.mimeType)
 
-    /** Whether one is left that says of itself that it [plays] a film in two layers, and that did not show nothing of one before. */
-    fun hasForTwoLayers(plays: (MediaCodecInfo) -> Boolean) =
-        getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, isSecure = false, isTunneled = false).any { it.isForBoth(plays) }
+    /**
+     * What becomes of a [film] in two layers: a decoder gets it that says of itself that it [plays] the film like that. Those for
+     * Dolby Vision are of use only where the screen shows that, and make ordinary colours elsewhere.
+     */
+    fun chooseLayers(film: Format, canRewrite: () -> Boolean, plays: (MediaCodecInfo, Format) -> Boolean): Layers {
+        val decoders = getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, isSecure = false, isTunneled = false)
+        fun hasFor(layers: Layers) = film.showing(layers).let { shown -> decoders.any { it.isFor(shown, layers, plays) } }
+        return when {
+            hasFor(Layers.BOTH) -> Layers.BOTH
+            hasFor(Layers.REWRITTEN) && canRewrite() -> Layers.REWRITTEN
+            else -> Layers.FIRST
+        }
+    }
 
     /**
      * What is left of the [decoders] that Media3 would try one after the other for this [film]. It looks at the kind of Dolby
      * Vision only to put them in order. So it can begin with one that is too weak, and when the right one does not open it goes
-     * on to one for another kind, which shows two layers in grey and does not complain.
+     * on to one for another kind, which shows this one in wrong colours and does not complain, or to one for HEVC, which would get
+     * the film without its HDR10+. None of that is needed where [FirstLayer] takes over.
      */
-    fun reduce(decoders: List<MediaCodecInfo>, film: Format, plays: (MediaCodecInfo) -> Boolean) =
-        if (film.hasTwoLayers) decoders.filter { it.isForBoth(plays) } else decoders
+    fun reduce(decoders: List<MediaCodecInfo>, film: Format, plays: (MediaCodecInfo, Format) -> Boolean) =
+        when (val layers = film.layers) {
+            Layers.BOTH, Layers.REWRITTEN -> decoders.filter { it.isForDolbyVision && it.isFor(film, layers, plays) }
+            else -> decoders
+        }
 
-    private fun MediaCodecInfo.isForBoth(plays: (MediaCodecInfo) -> Boolean) = plays(this) && !blind.hasForTwoLayers(this)
+    /** One that showed nothing of such a film before is for none. */
+    private fun MediaCodecInfo.isFor(film: Format, layers: Layers, plays: (MediaCodecInfo, Format) -> Boolean) =
+        plays(this, film) && !blind.has(this, layers)
 
     override fun getDecoderInfos(type: String, isSecure: Boolean, isTunneled: Boolean) =
         all.getDecoderInfos(type, isSecure, isTunneled).filter { it.name to it.mimeType !in failed && it !in blind }

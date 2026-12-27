@@ -18,63 +18,96 @@ import androidx.media3.extractor.TrackOutput
 import java.io.EOFException
 
 /**
- * What tells a decoder for Dolby Vision how to put the layers together, and the second layer. HEVC gives these kinds of unit no
+ * What Dolby says about a picture, such as how to put the layers together, and the second layer. HEVC gives these kinds of unit no
  * meaning, and every other decoder has to pass over them.
  */
-private const val HOW_TO_JOIN = 62
+private const val ABOUT_PICTURE = 62
 private const val SECOND_LAYER = 63
+
+/** One that holds messages, such as HDR10+, and those that close a film. */
+private const val MESSAGES = 39
+private val ENDS = 36..37
 
 /** Media3 has this before every unit, in place of the length that the file has there, and hands it on by itself. */
 private const val UNIT_BEGINS = 1
 private const val BEGINNING_BYTES = 4
 
-/** Dolby Vision 7, as discs have it: a whole film in HDR10, and a second layer that adds to it. */
-@get:OptIn(UnstableApi::class)
-val Format.hasTwoLayers get() = sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && codecs.orEmpty().startsWith("dvhe.07")
+private const val TWO_LAYERS = "dvhe.07"
+private const val ONE_LAYER = "dvhe.08"
 
-/**
- * The film in HDR10 by itself, for any decoder that knows HEVC with 10 bits. What the picture or the file says of its colours
- * stays. Where neither says anything it still is HDR10, because the first layer always is.
- */
-@OptIn(UnstableApi::class)
-fun Format.toFirstLayer(): Format {
-    val colours = colorInfo?.takeIf { it.colorTransfer != Format.NO_VALUE }
-        ?: (colorInfo?.buildUpon() ?: ColorInfo.Builder())
-            .setColorSpace(C.COLOR_SPACE_BT2020)
-            .setColorRange(C.COLOR_RANGE_LIMITED)
-            .setColorTransfer(C.COLOR_TRANSFER_ST2084)
-            .build()
-    return buildUpon()
-        .setSampleMimeType(MimeTypes.VIDEO_H265)
-        .setCodecs(NalUnitUtil.getH265BaseLayerCodecsString(initializationData))
-        .setColorInfo(colours)
-        .build()
+/** What becomes of a film in two layers. The [mark] tells apart what a decoder failed with. */
+enum class Layers(val mark: String = "") {
+    /** A decoder for two puts them together. */
+    BOTH(" with two layers"),
+
+    /** A decoder for one gets the first, and beside it what Dolby says about each picture, rewritten for that one alone. */
+    REWRITTEN(" with a rewritten layer"),
+
+    /** Any decoder for HEVC with 10 bits gets the first, which is a whole film in HDR10. */
+    FIRST,
+
+    /** The same, because the file only says that it has a second one. */
+    MISSING,
+
+    /** The first picture has yet to show which of these it is. */
+    UNDECIDED,
 }
 
+/** Dolby Vision 7, as discs have it: a whole film in HDR10, and a second layer that adds to it. */
+@get:OptIn(UnstableApi::class)
+val Format.hasTwoLayers get() = sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && codecs.orEmpty().startsWith(TWO_LAYERS)
+
+/** What has become of the two layers of this film. Null for a film that never had two. In a list, nobody has touched them. */
+@get:OptIn(UnstableApi::class)
+val Format.layers get() = customData as? Layers ?: Layers.BOTH.takeIf { hasTwoLayers }
+
+/** This film in two [layers] as a decoder gets it. */
+@OptIn(UnstableApi::class)
+fun Format.showing(layers: Layers): Format {
+    val film = buildUpon().setCustomData(layers)
+    return when (layers) {
+        Layers.BOTH, Layers.UNDECIDED -> film
+        Layers.REWRITTEN -> film.setCodecs(codecs?.replaceFirst(TWO_LAYERS, ONE_LAYER)).setColorInfo(findColours())
+        Layers.FIRST, Layers.MISSING -> film.setSampleMimeType(MimeTypes.VIDEO_H265)
+            .setCodecs(NalUnitUtil.getH265BaseLayerCodecsString(initializationData))
+            .setColorInfo(findColours())
+    }.build()
+}
+
+/** What the picture or the file says of them. Where neither says anything it still is HDR10, because the first layer always is. */
+@OptIn(UnstableApi::class)
+private fun Format.findColours() = colorInfo?.takeIf { it.colorTransfer != Format.NO_VALUE }
+    ?: (colorInfo?.buildUpon() ?: ColorInfo.Builder())
+        .setColorSpace(C.COLOR_SPACE_BT2020)
+        .setColorRange(C.COLOR_RANGE_LIMITED)
+        .setColorTransfer(C.COLOR_TRANSFER_ST2084)
+        .build()
+
 /**
- * Plays films in Dolby Vision 7 from their first layer, where no decoder [plays both][isBothPlayed]. Media3 finds none for them
- * before version 1.12, and plays the sound alone or takes a decoder for another kind of Dolby Vision, which shows them in grey:
- * https://github.com/androidx/media/issues/3486
+ * Plays films in Dolby Vision 7 from their first layer, unless this device [chooses][choose] both. Media3 finds no decoder for
+ * them before version 1.12, and plays the sound alone or takes a decoder for another kind of Dolby Vision, which shows them in
+ * grey: https://github.com/androidx/media/issues/3486
  *
  * Many files only say that they have two, because somebody has made the picture anew and kept what the file said of it.
- * Whether that is true shows with the first picture, so a decoder for both waits for that one.
+ * Whether that is true shows with the first picture, so a decoder for Dolby Vision waits for that one, see [Renderers]. Nothing
+ * else does. Otherwise a film that goes on in its middle would first have to fetch the picture that it begins with.
  */
 @OptIn(UnstableApi::class)
-class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
-    /** Whether the second layer is worth another try. The thread that reads the file asks. */
+class FirstLayer(private val choose: (Format) -> Layers) {
+    /** Whether more than the first layer is worth another try. The thread that reads the file asks. */
     @Volatile
-    private var mayPlayBoth = true
+    private var mayGiveMore = true
 
     @Volatile
-    private var hasGivenBoth = false
+    private var hasGivenMore = false
 
     /**
      * From the next time on that the file is read, the first layer plays alone. Returns false where that is nothing new, so that
      * nobody tries the same again without end: where it did already, and in a list, whose pieces do not come through here.
      */
     fun takeOver(): Boolean {
-        val isNew = mayPlayBoth && hasGivenBoth
-        mayPlayBoth = false
+        val isNew = mayGiveMore && hasGivenMore
+        mayGiveMore = false
         return isNew
     }
 
@@ -98,7 +131,11 @@ class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
             inner.init(object : ExtractorOutput by output {
                 override fun track(id: Int, type: Int): TrackOutput {
                     val track = output.track(id, type)
-                    return if (type == C.TRACK_TYPE_VIDEO) pictures.getOrPut(id) { Pictures(track) } else track
+                    if (type != C.TRACK_TYPE_VIDEO) {
+                        return track
+                    }
+
+                    return pictures.getOrPut(id) { Pictures(track, isFirst = pictures.isEmpty()) }
                 }
             })
         }
@@ -111,60 +148,82 @@ class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
         override fun getUnderlyingImplementation(): Extractor = inner.underlyingImplementation
     }
 
-    /** Looks at the first byte of each unit and at nothing else, as there can be 12 MB a second and little to read them with. */
-    private inner class Pictures(private val track: TrackOutput) : TrackOutput {
-        private val beginning = ParsableByteArray(byteArrayOf(0, 0, 0, UNIT_BEGINS.toByte()))
-        private val first = ParsableByteArray(1)
-        private val dropped = ByteArray(8 shl 10)
+    /** What happens to the unit that comes in now. */
+    private enum class Now { NOT_KNOWN, PASSED_ON, LEFT_OUT, HELD }
 
-        /** With two layers, for as long as nobody knows whether they are there. */
+    /**
+     * Looks at the first byte of each unit and at little else, as there can be 12 MB a second and little to read them with. Only
+     * the few that are changed are held until they are whole, and those are small.
+     */
+    private inner class Pictures(private val track: TrackOutput, private val isFirst: Boolean) : TrackOutput {
+        private val beginning = ParsableByteArray(byteArrayOf(0, 0, 0, UNIT_BEGINS.toByte()))
+        private val read = ParsableByteArray(8 shl 10)
+        private val held = ParsableByteArray(ByteArray(LARGEST_UNIT), 0)
+        private val rewriter by lazy(LazyThreadSafetyMode.NONE, ::Rewriter)
+
+        /** Null for every other video. */
+        private var layers: Layers? = null
+
+        /** Whether a decoder gets something else than the file has. */
+        private val isChanged get() = layers != null && layers != Layers.BOTH
+
+        /** For as long as nobody knows whether its two layers are there. */
         private var undecided: Format? = null
-        private var isSorted = false
-        private var isCut = false
 
         // Of the picture that comes in now.
-        private var isAtBeginning = false
-        private var isLeftOut = false
-        private var isBoth = false
+        private var now = Now.PASSED_ON
+        private var kind = 0
+        private var hasSecond = false
+        private var hasExplanation = false
+        private var isExplained = false
         private var missing = 0
 
         /** What has come of a picture so far belongs to none. */
         fun begin() {
-            isAtBeginning = false
-            isLeftOut = false
-            isBoth = false
+            now = Now.PASSED_ON
+            held.reset(0)
+            hasSecond = false
+            hasExplanation = false
+            isExplained = false
             missing = 0
         }
 
         override fun durationUs(durationUs: Long) = track.durationUs(durationUs)
 
         override fun format(format: Format) {
-            isSorted = format.hasTwoLayers
-            isCut = isSorted && !(mayPlayBoth && isBothPlayed(format))
-            undecided = format.takeIf { isSorted && !isCut }
-            if (undecided == null) {
-                track.format(if (isCut) format.toFirstLayer() else format)
+            val chosen = when {
+                !format.hasTwoLayers -> null
+                isFirst && mayGiveMore -> choose(format)
+                // Some files have the second layer in a track of its own. That one alone is no film.
+                else -> Layers.FIRST
             }
+            layers = chosen
+            undecided = format.takeIf { chosen == Layers.BOTH || chosen == Layers.REWRITTEN }
+            track.format(
+                when {
+                    chosen == null -> format
+                    undecided == null -> format.showing(chosen)
+                    else -> format.showing(chosen).showing(Layers.UNDECIDED)
+                },
+            )
         }
 
         override fun sampleData(input: DataReader, length: Int, mayEnd: Boolean, part: Int): Int {
-            if (!isAtBeginning && !isLeftOut) {
+            if (now == Now.PASSED_ON) {
                 return track.sampleData(input, length, mayEnd, part)
             }
 
-            val into = if (isAtBeginning) first.data else dropped
-            val read = input.read(into, 0, minOf(length, into.size))
-            if (read == C.RESULT_END_OF_INPUT && !mayEnd) {
+            val most = if (now == Now.NOT_KNOWN) 1 else read.capacity()
+            val size = input.read(read.data, 0, minOf(length, most))
+            if (size == C.RESULT_END_OF_INPUT && !mayEnd) {
                 throw EOFException()
             }
 
-            if (isAtBeginning && read > 0) {
-                first.position = 0
-                sampleData(first, read, part)
-            } else if (read > 0) {
-                missing += read
+            if (size > 0) {
+                read.position = 0
+                sampleData(read, size, part)
             }
-            return read
+            return size
         }
 
         /**
@@ -172,69 +231,135 @@ class FirstLayer(private val isBothPlayed: (Format) -> Boolean) {
          * given any of it, so it goes along with the second layer.
          */
         override fun sampleData(data: ParsableByteArray, length: Int, part: Int) {
-            if (isCut && part == TrackOutput.SAMPLE_DATA_PART_SUPPLEMENTAL) {
+            if (isChanged && part == TrackOutput.SAMPLE_DATA_PART_SUPPLEMENTAL) {
                 data.skipBytes(length)
                 missing += length
                 return
             }
 
-            if (isSorted && length == BEGINNING_BYTES && data.peekInt() == UNIT_BEGINS) {
-                dropEmpty()
-                isAtBeginning = true
+            if (layers != null && length == BEGINNING_BYTES && data.peekInt() == UNIT_BEGINS) {
+                finish()
+                now = Now.NOT_KNOWN
                 return data.skipBytes(length)
             }
 
-            if (isAtBeginning && length > 0) {
-                sort(data.peekUnsignedByte(), part)
+            if (now == Now.NOT_KNOWN && length > 0) {
+                sort(data.peekUnsignedByte() shr 1 and 0x3F, part)
             }
-            if (isLeftOut) {
-                data.skipBytes(length)
-                missing += length
-            } else {
-                track.sampleData(data, length, part)
+            if (now == Now.HELD && held.limit() + length > LARGEST_UNIT) {
+                letGo()
             }
+            when (now) {
+                Now.LEFT_OUT -> data.skipBytes(length)
+                Now.HELD -> hold(data, length)
+                else -> return track.sampleData(data, length, part)
+            }
+            missing += length
         }
 
-        private fun sort(header: Int, part: Int) {
-            val kind = header shr 1 and 0x3F
-            isBoth = isBoth || kind == SECOND_LAYER
-            isAtBeginning = false
-            isLeftOut = isCut && (kind == SECOND_LAYER || kind == HOW_TO_JOIN)
-            if (isLeftOut) {
-                missing += BEGINNING_BYTES
-            } else {
-                beginning.position = 0
-                track.sampleData(beginning, BEGINNING_BYTES, part)
+        private fun sort(kind: Int, part: Int) {
+            this.kind = kind
+            hasSecond = hasSecond || kind == SECOND_LAYER
+            hasExplanation = hasExplanation || kind == ABOUT_PICTURE
+            now = when {
+                !isChanged -> Now.PASSED_ON
+                kind == SECOND_LAYER -> Now.LEFT_OUT
+                kind == ABOUT_PICTURE -> if (layers == Layers.REWRITTEN) Now.HELD else Now.LEFT_OUT
+                kind == MESSAGES && layers == Layers.REWRITTEN -> Now.HELD
+                else -> Now.PASSED_ON
             }
+            if (now != Now.PASSED_ON) {
+                missing += BEGINNING_BYTES
+                return
+            }
+
+            if (kind in ENDS) {
+                explain()
+            }
+            passBeginning(part)
         }
 
-        /** One with nothing after its beginning is of no kind. */
-        private fun dropEmpty() {
-            if (isAtBeginning) {
+        private fun passBeginning(part: Int = TrackOutput.SAMPLE_DATA_PART_MAIN) {
+            beginning.position = 0
+            track.sampleData(beginning, BEGINNING_BYTES, part)
+        }
+
+        private fun hold(data: ParsableByteArray, length: Int) {
+            val size = held.limit()
+            held.setLimit(size + length)
+            data.readBytes(held.data, size, length)
+        }
+
+        /** Nothing that has to be changed is as long as this, so it is damaged, or something else. */
+        private fun letGo() {
+            if (kind == MESSAGES) {
+                give(held)
+                now = Now.PASSED_ON
+            } else {
+                now = Now.LEFT_OUT
+            }
+            held.reset(0)
+        }
+
+        /** The unit that came in is whole. */
+        private fun finish() {
+            // One with nothing after its beginning is of no kind.
+            if (now == Now.NOT_KNOWN) {
                 missing += BEGINNING_BYTES
-                isAtBeginning = false
+            } else if (now == Now.HELD && kind == ABOUT_PICTURE) {
+                rewriter.rewrite(held)
+            } else if (now == Now.HELD && hideHdr10Plus(held.data, held.limit())) {
+                give(held)
+            }
+            held.reset(0)
+            now = Now.PASSED_ON
+        }
+
+        private fun give(unit: ParsableByteArray) {
+            passBeginning()
+            unit.position = 0
+            track.sampleData(unit, unit.limit())
+            missing -= BEGINNING_BYTES + unit.limit()
+        }
+
+        /**
+         * Has what Dolby says about the picture behind everything else, as some decoders show nothing otherwise:
+         * https://github.com/xbmc/xbmc/pull/31168. Nobody knows what they do without any. So where it is missing or damaged, it is
+         * that of the picture before, even from before a jump.
+         */
+        private fun explain() {
+            if (layers == Layers.REWRITTEN && !isExplained && rewriter.last.limit() > 0) {
+                isExplained = true
+                give(rewriter.last)
             }
         }
 
         override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, crypto: TrackOutput.CryptoData?) {
             // Nobody makes files with several pictures in one block. The server can have those.
-            if (isCut && offset > 0) {
+            if (isChanged && offset > 0) {
                 throw ParserException.createForUnsupportedContainerFeature("Two layers in blocks of several pictures")
             }
 
-            dropEmpty()
-            val kept = if (isCut) flags and C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA.inv() else flags
-            undecided?.let {
-                isCut = !isBoth
-                hasGivenBoth = isBoth
-                track.format(if (isBoth) it else it.toFirstLayer())
+            finish()
+            val kept = if (isChanged) flags and C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA.inv() else flags
+            if (size > missing) {
+                explain()
             }
+            undecided?.let(::decide)
             undecided = null
             val left = size - missing
             begin()
             if (left > 0) {
                 track.sampleMetadata(timeUs, kept, left, offset, crypto)
             }
+        }
+
+        private fun decide(film: Format) {
+            val isAsChosen = if (layers == Layers.BOTH) hasSecond else isExplained
+            val found = layers?.takeIf { isAsChosen } ?: if (hasSecond || hasExplanation) Layers.FIRST else Layers.MISSING
+            layers = found
+            hasGivenMore = isAsChosen
+            track.format(film.showing(found))
         }
     }
 }

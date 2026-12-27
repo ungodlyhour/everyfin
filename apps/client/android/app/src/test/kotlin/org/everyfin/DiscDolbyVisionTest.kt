@@ -16,15 +16,9 @@ private const val ROOM = 4096
 /** The checksum and the byte after it, at the end of what is in a unit. */
 private const val END = 5
 
-private class Example(val name: String, val ofDisc: ByteArray, val expected: ByteArray)
-
 /** With the library itself, as it is built for this PC. */
 class DiscDolbyVisionTest {
-    private val examples = javaClass.getResource("/rpus.txt")!!.readText().trim().lines().filter { !it.startsWith("#") }.map {
-        val (name, ofDisc, expected) = it.split(" ")
-        Example(name, ofDisc.hexToByteArray(), expected.hexToByteArray())
-    }
-    private val unit = examples.first().ofDisc
+    private val unit = RPUS.first().ofDisc
 
     private fun direct(bytes: ByteArray): ByteBuffer = ByteBuffer.allocateDirect(bytes.size).put(0, bytes)
 
@@ -40,7 +34,7 @@ class DiscDolbyVisionTest {
 
     @Test
     fun `makes the same of it as dovi_tool`() {
-        for (example in examples) {
+        for (example in RPUS) {
             val to = ByteBuffer.allocateDirect(ROOM)
             val length = DiscDolbyVision.rewrite(direct(example.ofDisc), 0, example.ofDisc.size, to, 0)
 
@@ -54,7 +48,7 @@ class DiscDolbyVisionTest {
         val before = ByteArray(7) { 1 }
         val after = ByteArray(9) { 2 }
         val buffer = direct(before + unit + after)
-        val expected = examples.first().expected
+        val expected = RPUS.first().expected
 
         assertEquals(expected.size, DiscDolbyVision.rewrite(buffer, before.size, unit.size, buffer, before.size))
 
@@ -64,7 +58,7 @@ class DiscDolbyVisionTest {
     }
 
     @Test
-    fun `leaves other profiles alone`() = assertEquals(OTHER_PROFILE, answerTo(examples.first().expected))
+    fun `leaves other profiles alone`() = assertEquals(OTHER_PROFILE, answerTo(RPUS.first().expected))
 
     @Test
     fun `knows other units`() {
@@ -82,7 +76,7 @@ class DiscDolbyVisionTest {
 
     @Test
     fun `takes nothing that was cut or damaged on its way`() {
-        for (example in examples) {
+        for (example in RPUS) {
             // Zeros at the end belong to what comes after the unit.
             for (length in 0..example.ofDisc.indexOfLast { it != 0.toByte() }) {
                 assertEquals("${example.name}, $length bytes", UNREADABLE, answerTo(example.ofDisc.copyOf(length)))
@@ -95,7 +89,7 @@ class DiscDolbyVisionTest {
 
     @Test
     fun `lives through nonsense with a right checksum`() {
-        for (example in examples) {
+        for (example in RPUS) {
             val content = example.ofDisc.content()
             for (bit in 0 until (content.size - END) * 8) {
                 answerTo(content.turned(bit).sealed())
@@ -110,7 +104,7 @@ class DiscDolbyVisionTest {
     fun `stays within the buffers`() {
         val ofDisc = direct(unit)
         val room = ByteBuffer.allocateDirect(ROOM)
-        val made = examples.first().expected.size
+        val made = RPUS.first().expected.size
         fun rewrite(from: ByteBuffer = ofDisc, start: Int = 0, length: Int = unit.size, to: ByteBuffer = room, at: Int = 0) =
             DiscDolbyVision.rewrite(from, start, length, to, at)
 
