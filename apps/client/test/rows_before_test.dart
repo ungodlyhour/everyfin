@@ -36,7 +36,7 @@ Object? _seen(ApiRequest request) => newPage([
 ]);
 
 void main() {
-  /// Opens the app once more, after a time when these films were begun. The server has yet to say what is in the rows
+  /// Opens the app once more, after a time when these films were begun. The server takes long to say what is in the rows
   /// now.
   Future<TestContext> open(
     WidgetTester tester, {
@@ -57,6 +57,7 @@ void main() {
     ctx.server.answers[_resume] = Completer<Object?>();
     ctx.server.answers[_latest] = Completer<Object?>();
     await ctx.start(window: window, phone: phone);
+    await ctx.settle(keptRowsPatience);
     return ctx;
   }
 
@@ -212,6 +213,7 @@ void main() {
       songs = since;
       ctx.server.answers['GET /Items/list'] = Completer<Object?>();
       await ctx.start();
+      await ctx.settle(keptRowsPatience);
       expect(cardsOf(tester, 'Sunday'), ['Song 1', 'Song 2', 'Song 3']);
       return ctx;
     }
@@ -274,7 +276,7 @@ void main() {
     expect(again.server.to('/Items'), isEmpty);
 
     await again.type('1234');
-    await again.settle();
+    await again.settle(keptRowsPatience);
     expect(again.platform.spare.reads, [_file]);
     expect(titles(tester), ['Continue watching', 'New in Films']);
     await again.finish();

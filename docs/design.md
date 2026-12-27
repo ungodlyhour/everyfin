@@ -135,21 +135,21 @@ On an emulator with Android 16 and a library of 20,000 films, before and after b
 
 ### Rows from last time
 
-The home screen used to wait for two rounds of questions: which libraries there are and who this is, and then what is in each row. It now opens with what was in the rows last time (`KeptRows`), and each row turns into the new one when its answer comes.
+The home screen waits for two rounds of questions: which libraries there are and who this is, and then what is in each row. When that takes longer than a second (`keptRowsPatience`), it shows what was in the rows last time (`KeptRows`), and each row turns into the new one when its answer comes. Before that it shows nothing old: a row that changes as soon as somebody has seen it helps nobody.
 
-- **A fourth question goes out with the first three**: which of these titles are there for this person (`/Items?ids=`). Only those are shown, and none without an answer. It leaves out what was deleted, and what is above an age limit or has a tag that is not allowed. It does not leave out what is in a library the person does not see, not even with `parentId`, which Jellyfin ignores beside `ids`. So the file also says what decided about the person then (`PolicyFacts.limit`), and with anything else in it now, nothing of last time shows. That leaves one gap: a title that was moved to a library the person never saw. It is seen until its row has its answer, once.
+- **A fourth question goes out after half a second**, if there are still rows without an answer: which of these titles are there for this person (`/Items?ids=`). Only those are shown, and none without an answer. It leaves out what was deleted, and what is above an age limit or has a tag that is not allowed. It does not leave out what is in a library the person does not see, not even with `parentId`, which Jellyfin ignores beside `ids`. So the file also says what decided about the person then (`PolicyFacts.limit`), and with anything else in it now, nothing of last time shows. That leaves one gap: a title that was moved to a library the person never saw. It is seen until its row has its answer, once.
 - **Only what stays the same is kept**: what was begun, what comes next, what is new in each library, and rows of the person's own. Not what is on TV, suggestions, or genres, which show others each time. A row that is not kept waits, and those below it with it, as they always did. A hundred titles at most, because one question can be about no more.
-- **The file is written while nobody waits**: five seconds after the last row has changed, never while a video plays, one title between two frames, and only when something in it is new. Its first line has the IDs alone. So the question can go out before the rest is read, beside the thread that draws.
+- **The file is written while nobody waits**: five seconds after the last row has changed, never while a video plays, one title between two frames, and after the first time in a start only when something in it is new. Its first line has the IDs alone. So the question can go out before the rest is read, beside the thread that draws.
 - **Who presses goes by what they saw.** For 0.4 seconds after a row has changed, a press is asked about there first (`FrontScreen.noteChange`), and the row from before gets it when another title is in its place now. Where whole rows have moved, a mouse or a finger does nothing in that time. A song in the row of a playlist is looked up in the playlist of now, by what it is and not by its place (`Lineups.inPlaylist`).
 
-**What it wins**, on this PC against a library of 12,000 films and 7,680 episodes, before and after by turns, from the first question to the first row. After it, five rows come at once, where one or two came before:
+**Whom it helps.** From the first question to the first row, on this PC against a library of 12,000 films and 7,680 episodes:
 
 | | At home | Every answer 80 ms later | 200 ms later |
 | --- | --- | --- | --- |
-| Jellyfin 12.4 | 351 > 227 ms | 568 > 342 ms | 767 > 440 ms |
-| Jellyfin 10.11 | 473 > 103 ms | 626 > 159 ms | 853 > 271 ms |
+| Jellyfin 12.4 | 351 ms | 568 ms | 767 ms |
+| Jellyfin 10.11 | 473 ms | 626 ms | 853 ms |
 
-It costs the server one question more. On 10.11 the tabs came some 10 ms later for it, and the last of the new rows 16 to 57 ms. 98 titles make a file of 150 KB, which is read, unpacked and written in a millisecond each. A TV of 2021 was not measured.
+So at home nothing is read and nothing more is asked. It is for a server that is far away, busy, or has to wake its disks. 98 titles make a file of 150 KB, which is read, unpacked and written in a millisecond each.
 
 ### A mouse, and the keys of a computer
 

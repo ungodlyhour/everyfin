@@ -17,8 +17,8 @@ final _encoder = JsonUtf8Encoder();
 final _decoder = utf8.decoder.fuse(json.decoder);
 final _lineEnd = utf8.encode('\n');
 
-/// What stood on somebody's home screen last time, on this device, so that it is there before the server has said what
-/// belongs there now.
+/// What stood on somebody's home screen last time, on this device, so that it is there while a slow server has yet to say
+/// what belongs there now.
 ///
 /// What is on TV is never kept. Of all else, the server says first what this person may still see.
 class KeptRows {
@@ -57,15 +57,36 @@ class KeptRows {
   String? _limit;
   bool Function()? _isBusy;
   Timer? _timer;
+  Timer? _patience;
 
   /// Whether nothing else needs the device, and this person is here.
   bool get _isFree => !(_isBusy?.call() ?? true);
 
   static String fileOf(String accountId) => 'home-${accountId.replaceAll('/', '-')}';
 
-  /// Reads them, and asks the server meanwhile which of the titles may be shown. Null when there are none, or it does not
-  /// say.
-  Future<RowsBefore?> recall() async {
+  /// For a server that takes long, so it has them only after [keptRowsPatience]. It gets them ready half of that before,
+  /// and only if they are still [isNeeded] then. Null when they are not, or when there are none that may be shown.
+  Future<RowsBefore?> recall({required bool Function() isNeeded}) async {
+    await _wait(keptRowsPatience ~/ 2);
+    if (!isNeeded()) {
+      return null;
+    }
+
+    final patience = _wait(keptRowsPatience ~/ 2);
+    final before = await _recall();
+    await patience;
+    return before;
+  }
+
+  /// Goes on for as long as this person is here.
+  Future<void> _wait(Duration time) {
+    final end = Completer<void>();
+    _patience = Timer(time, end.complete);
+    return end.future;
+  }
+
+  /// Reads them, and asks the server meanwhile which of the titles may be shown.
+  Future<RowsBefore?> _recall() async {
     final watch = Stopwatch()..start();
     final bytes = await _files.read(_file);
     final header = bytes == null ? null : _Header.read(bytes);
@@ -114,6 +135,7 @@ class KeptRows {
   void stop() {
     _isBusy = null;
     _timer?.cancel();
+    _patience?.cancel();
   }
 
   /// These rows are about to load what this person sees.

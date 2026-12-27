@@ -102,6 +102,10 @@ const homeSuggestionLimit = 4;
 /// How long nothing has changed on the home screen before it is written down for the next start.
 const keptRowsDelay = Duration(seconds: 5);
 
+/// How long the home screen waits for its rows before it shows those from last time. Most servers never take that long,
+/// and rows that change as soon as somebody sees them help nobody.
+const keptRowsPatience = Duration(seconds: 1);
+
 /// When a new day starts. An evening that goes on past midnight is still the same one.
 const dayStart = Duration(hours: 4);
 const pageSize = 60;

@@ -314,6 +314,9 @@ class Shelves {
     return asked.every((shelf) => shelf.failure.value != null) ? asked.firstOrNull?.failure.value : null;
   }
 
+  /// Whether a row still has to get its first answer.
+  bool get isWaiting => _all.any((shelf) => !shelf.isLazy && shelf.items.value == null && shelf.failure.value == null);
+
   /// Rows that were here before stay as they are, apart from items given with them.
   void show(List<Shelf> shelves) {
     final known = {for (final shelf in _all) shelf.id: shelf};

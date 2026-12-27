@@ -194,7 +194,7 @@ class Home {
     final attempt = ++_attempt;
     final answer = _library.getViews();
     if (_views == null) {
-      _before = _keptRows.recall();
+      _before = _keptRows.recall(isNeeded: () => _views == null || shelves.isWaiting);
     }
     final views = await answer;
     if (attempt == _attempt) {
@@ -214,7 +214,7 @@ class Home {
     unawaited(_suggest());
   }
 
-  /// The rows are asked for already. Until they answer, they have what they had last time.
+  /// The rows are asked for already. Those that have not answered by then get what they had last time.
   Future<void> _showBefore() async {
     final before = await _before;
     _before = null;

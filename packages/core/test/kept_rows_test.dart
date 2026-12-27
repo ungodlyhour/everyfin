@@ -66,8 +66,22 @@ class _Context {
     };
   }
 
-  /// Opens the app, and leaves it open for a while.
-  Future<void> open({String accountId = 's1/u1', bool isLong = false}) => timers.run(() async {
+  /// Opens the app and waits until somebody would get impatient, or leaves it open for a while.
+  Future<void> open({String accountId = 's1/u1', bool isLong = false}) async {
+    await start(accountId: accountId);
+    await losePatience();
+    if (isLong) {
+      await timers.elapse(keptRowsDelay);
+    }
+  }
+
+  /// In two steps, because what begins in the middle of one counts from its end.
+  Future<void> losePatience() async {
+    await timers.elapse(keptRowsPatience ~/ 2);
+    await timers.elapse(keptRowsPatience ~/ 2);
+  }
+
+  Future<void> start({String accountId = 's1/u1'}) => timers.run(() async {
     server = FakeServer({
       'GET /Users/Me': () => {
         'Id': 'u1',
@@ -121,9 +135,6 @@ class _Context {
     sut.start(isBusy: () => isBusy);
     unawaited(home.loadViews());
     await pumpEventQueue();
-    if (isLong) {
-      await timers.elapse(keptRowsDelay);
-    }
   });
 
   Future<void> loadAgain() async {
@@ -187,7 +198,60 @@ void main() {
     });
   });
 
-  test('are read and asked about beside the first questions, once', () async {
+  test('stay out for a second, and are not asked for when the server is quicker', () async {
+    final ctx = _Context();
+    await ctx.open(isLong: true);
+    ctx.holdRows();
+    ctx.files.reads.clear();
+
+    await ctx.start();
+    expect(ctx.files.reads, isEmpty);
+    await ctx.timers.elapse(keptRowsPatience ~/ 2);
+    expect(ctx.asked, hasLength(1));
+    expect(ctx.shown, isEmpty);
+    await ctx.timers.elapse(keptRowsPatience ~/ 2);
+    expect(ctx.shown, all);
+
+    ctx.files.reads.clear();
+    await ctx.start();
+    ctx.held.keys.forEach(ctx.release);
+    await ctx.losePatience();
+    expect(ctx.shown!['continueWatching'], isNotNull);
+    expect(ctx.files.reads, isEmpty);
+    expect(ctx.asked, isEmpty);
+  });
+
+  test('fill the rows that still have no answer after that second, and leave the others', () async {
+    final ctx = _Context();
+    await ctx.open(isLong: true);
+    ctx
+      ..holdRows()
+      ..rows['/UserItems/Resume'] = ['other'];
+
+    await ctx.start();
+    ctx.release('/UserItems/Resume');
+    await ctx.losePatience();
+
+    expect(ctx.shown, {
+      ...all,
+      'continueWatching': ['other'],
+    });
+  });
+
+  test('never come once their person has gone', () async {
+    final ctx = _Context();
+    await ctx.open(isLong: true);
+    ctx.holdRows();
+    await ctx.start();
+
+    ctx.sut.stop();
+    await ctx.losePatience();
+
+    expect(ctx.asked, isEmpty);
+    expect(ctx.shown, isEmpty);
+  });
+
+  test('are read and asked about once, also when nobody knows the libraries by then', () async {
     final ctx = _Context();
     await ctx.open(isLong: true);
     ctx.held['/UserViews'] = Completer();
@@ -370,20 +434,24 @@ void main() {
     expect(ctx.shown!.keys, ['continueWatching', 'onNow', 'nextUp']);
   });
 
-  test('are written once nothing has come for a while, and only when something is different', () async {
+  test('are written once nothing has come for a while, and after that only when something is different', () async {
     final ctx = _Context();
     await ctx.open();
     expect(ctx.files.writes, isEmpty);
     await ctx.timers.elapse(keptRowsDelay);
     expect(ctx.files.writes, [_file]);
 
-    await ctx.open(isLong: true);
     await ctx.loadAgain();
     expect(ctx.files.writes, hasLength(1));
 
-    ctx.rows['/UserItems/Resume'] = ['half'];
+    // Nobody has read the file on this start, so nobody knows that it has the same.
+    await ctx.open(isLong: true);
     await ctx.loadAgain();
     expect(ctx.files.writes, hasLength(2));
+
+    ctx.rows['/UserItems/Resume'] = ['half'];
+    await ctx.loadAgain();
+    expect(ctx.files.writes, hasLength(3));
     ctx.holdRows();
     await ctx.open();
     expect(ctx.shown!['continueWatching'], ['half']);
