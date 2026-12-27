@@ -4,15 +4,24 @@
 Usage: test_plugin_in_jellyfin.py [version of Jellyfin]
 Without a version it does so with each one that the plugin is meant for, one after the other. The servers run in containers
 and are gone afterwards. The web app in it is the small one of the tests in C#, because only what the plugin does counts here.
+
+One of the versions of the plugin has the features of the tests in it, and most of those miss a part of Jellyfin. What each
+feature does is tried by a file of its own in tool/plugin_tests, which has a function `check(jellyfin)`. The page in the dashboard is
+used in the browser that is installed, if there is one: Chromium or Chrome, with Node.js.
 """
-import hashlib, http.client, json, os, pathlib, re, secrets, shutil, subprocess, sys, tempfile, time
+import hashlib, http.client, importlib.util, json, os, pathlib, re, secrets, shutil, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.append(str(ROOT / "tool/test_server"))
 import library
 
-SERVERS = ["10.11", "12.4"]
+# The oldest one, the newest one that is like it, and the newest of all.
+SERVERS = ["10.11.0", "10.11", "12.4"]
+FEATURES = ROOT / "plugin/Everyfin.Tests/Features"
+BROWSERS = ["chromium", "google-chrome", "chromium-browser"]
+CHECKS = ROOT / "tool/plugin_tests"
+DOES_NOT_FIT = "Does not work with this version of Jellyfin. The log says why."
 WEB = ROOT / "plugin/Everyfin.Tests/web"
 MAIN = "main.3f2a9c41d07be5a8.js"
 NEWER_MAIN = "main.d07be5a83f2a9c41.js"
@@ -20,8 +29,8 @@ TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascrip
 FOR_EVER = "public, max-age=31536000, immutable"
 
 
-def build(web, version, folder):
-    environment = os.environ | {"WEB": str(web), "PLUGIN_VERSION": version, "PLUGIN_BUILD": str(folder)}
+def build(web, version, folder, **more):
+    environment = os.environ | {"WEB": str(web), "PLUGIN_VERSION": version, "PLUGIN_BUILD": str(folder)} | more
     subprocess.run([ROOT / "tool/build_plugin.sh"], env=environment, check=True, stdout=subprocess.DEVNULL)
     # The addresses of the release, which is not there, become some of the server itself, which hands out what lies beside its page.
     catalogue = folder / "manifest.json"
@@ -32,13 +41,14 @@ def build(web, version, folder):
 class Jellyfin:
     def __init__(self, version, folder):
         self.version, self.name, self.config, self.catalogue = version, f"everyfin-plugin-test-{version}-{os.getpid()}", folder / "config", folder / "catalogue"
-        self.config.mkdir()
-        self.catalogue.mkdir()
+        self.cache = folder / "cache"
+        for made in (self.config, self.catalogue, self.cache):
+            made.mkdir()
         self.base = ""
         self.server = library.Server(None)
 
     def start(self):
-        subprocess.run(["docker", "run", "-d", "--name", self.name, "--user", str(os.getuid()), "-p", "127.0.0.1::8096", "-v", f"{self.config}:/config",
+        subprocess.run(["docker", "run", "-d", "--name", self.name, "--user", str(os.getuid()), "-p", "127.0.0.1::8096", "-v", f"{self.config}:/config", "-v", f"{self.cache}:/cache",
                         "-v", f"{self.catalogue}:/jellyfin/jellyfin-web/catalogue:ro", f"jellyfin/jellyfin:{self.version}"], check=True, stdout=subprocess.DEVNULL)
         library.sign_in(self.server, self.find(), secrets.token_urlsafe(9))
 
@@ -57,6 +67,18 @@ class Jellyfin:
     def log(self):
         return subprocess.run(["docker", "logs", self.name], check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
 
+    def identity(self):
+        """The header of whoever is signed in."""
+        return f'{library.IDENTITY}, Token="{self.server.token}"'
+
+    def make_key(self):
+        self.call("POST", "/Auth/Keys", app="plugin-test")
+        return self.call("GET", "/Auth/Keys")["Items"][0]["AccessToken"]
+
+    def update(self):
+        self.server.run_tasks("PluginUpdates")
+        self.restart()
+
     def restart(self):
         self.start_again(lambda: self.call("POST", "/System/Restart"))
 
@@ -73,7 +95,7 @@ class Jellyfin:
         self.find()
 
     def ask(self, path, method="GET", **headers):
-        """Status, headers and content of an address below the server's own, just as they come."""
+        """Status, headers and content of an address below the server's own, just as they come. Nobody is signed in."""
         connection = http.client.HTTPConnection(self.address, timeout=60)
         connection.request(method, f"{self.base}/{path}", headers={name.replace("_", "-"): value for name, value in headers.items()})
         with connection.getresponse() as answer:
@@ -82,8 +104,15 @@ class Jellyfin:
     def installed(self):
         return [(plugin["Version"], plugin["Status"]) for plugin in self.call("GET", "/Plugins") if plugin["Name"] == "Everyfin"]
 
-    def folders(self):
-        return sorted(path.name for path in self.config.rglob("*") if "everyfin" in path.name.lower() and path.suffix not in (".dll", ".png"))
+    def files(self):
+        """Everything of the plugin, wherever it lies."""
+        everything = [path.relative_to(self.config.parent) for place in (self.config, self.cache) for path in place.rglob("*")]
+        return sorted(str(path) for path in everything if "everyfin" in path.name.lower() and path.suffix not in (".dll", ".png"))
+
+    def complaints(self):
+        """What the log says about the plugin that is no good news."""
+        lines = [line.split(": ", 1)[1] for line in self.log().splitlines() if re.search(r"\[(ERR|FTL|WRN)\]", line)]
+        return [line for line in lines if "everyfin" in line.lower()]
 
 
 def wait_until(is_so, what):
@@ -97,6 +126,14 @@ def wait_until(is_so, what):
 def expect(what, found, expected):
     if found != expected:
         raise AssertionError(f"{what}: expected {expected!r}, found {found!r}")
+
+
+def find_checks():
+    for file in sorted(CHECKS.glob("*.py")):
+        kind = importlib.util.spec_from_file_location(file.stem, file)
+        module = importlib.util.module_from_spec(kind)
+        kind.loader.exec_module(module)
+        yield file.stem, module.check
 
 
 def check_page(jellyfin, web, version):
@@ -137,12 +174,55 @@ def check_page(jellyfin, web, version):
     return headers["ETag"]
 
 
-def try_with(server, folder, older, newer):
+def check_frame(jellyfin, version):
+    """What an app and the page hear when the plugin has no feature."""
+    expect("a stranger", jellyfin.ask("everyfin/api/about")[0], 401)
+    expect("what an app hears", jellyfin.call("GET", "/everyfin/api/about"), {"plugin": version, "features": {}})
+    expect("what the page hears", jellyfin.call("GET", "/everyfin/api/settings"), {"features": {}})
+    key = jellyfin.make_key()
+    expect("an API key, which is nobody", [jellyfin.ask(f"everyfin/api/{path}", Authorization=f'MediaBrowser Token="{key}"')[0] for path in ("about", "settings")], [403, 200])
+
+
+def use_page(jellyfin, version, *more):
+    browser = next((path for path in map(shutil.which, BROWSERS) if path), None)
+    if not (browser and shutil.which("node")):
+        print(f"     {jellyfin.version}: the page was not used, because there is no browser here")
+        return
+    # Node.js 20 has what speaks with the browser only when it is asked for that.
+    line = subprocess.check_output(["node", "-e", "globalThis.WebSocket || console.log('--experimental-websocket')"], text=True).split()
+    user = jellyfin.call("GET", "/Users/Me")["Id"]
+    subprocess.run(["node", *line, ROOT / "tool/plugin_page.mjs", browser, jellyfin.server.url, jellyfin.server.token, user, version, *more], check=True)
+    print(f"ok   {jellyfin.version}: the page in the dashboard, {'with' if more else 'without'} features")
+
+
+def check_features(jellyfin):
+    """Most of them miss a part of Jellyfin. The server, the web app and the rest go on."""
+    # Not in 10.11.0, and in every later one.
+    is_first = jellyfin.call("GET", "/System/Info/Public")["Version"] == "10.11.0"
+    failing = {"lost-member": None if is_first else DOES_NOT_FIT, "lost-method": DOES_NOT_FIT, "lost-parameter": DOES_NOT_FIT, "lost-service": DOES_NOT_FIT,
+               "worker": "Stopped because of an error, until Jellyfin starts again. The log says more."}
+    wait_until(lambda: any(line.startswith("worker") for line in jellyfin.complaints()), "the worker fails")
+    about = jellyfin.call("GET", "/everyfin/api/about")["features"]
+    expect("one that cannot describe itself", about["clumsy"], {"on": False, "v": [1, 2]})
+    page = jellyfin.ask("web/ConfigurationPage?name=Everyfin")[2].decode()
+    expect("the parts of the page", re.findall(r'data-feature="([^"]+)"', page), ["lost-method", "echo"])
+    settings = jellyfin.call("GET", "/everyfin/api/settings")["features"]
+    expect("what the page hears", {name: feature.get("problem") for name, feature in settings.items()}, failing | {"clumsy": None, "echo": None})
+    for headers in ({}, {"X-Clumsy-Later": "yes"}):
+        expect("Jellyfin's own page", jellyfin.ask("web/index.html", **headers)[0], 200)
+        expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)
+    status, content = [jellyfin.ask("everyfin/api/clumsy/1/fails", Authorization=jellyfin.identity())[at] for at in (0, 2)]
+    expect("an answer that fails", (status, content), (424, b'{"state":"failed"}'))
+    said = {line.split(" of Everyfin has failed")[0] for line in jellyfin.complaints()}
+    expect("who is in the log", said, {name for name, problem in failing.items() if problem} | {"clumsy"})
+
+
+def try_with(server, folder, older, tested, newer):
     folder.mkdir()
     jellyfin = Jellyfin(server, folder)
     try:
         jellyfin.start()
-        expect("a server without the plugin", jellyfin.ask("everyfin/")[0], 404)
+        expect("a server without the plugin", (jellyfin.ask("everyfin/")[0], jellyfin.ask("everyfin/api/about")[0]), (404, 404))
 
         jellyfin.offer(older["folder"])
         jellyfin.call("POST", "/Repositories", [*jellyfin.call("GET", "/Repositories"), {"Name": "Everyfin", "Url": "http://127.0.0.1:8096/web/catalogue/manifest.json", "Enabled": True}])
@@ -151,36 +231,54 @@ def try_with(server, folder, older, newer):
         jellyfin.restart()
         expect("the plugins", jellyfin.installed(), [(older["version"], "Active")])
         tag = check_page(jellyfin, older["web"], older["version"].removesuffix(".0"))
+        check_frame(jellyfin, older["version"].removesuffix(".0"))
+        expect("what is kept without a feature", jellyfin.files(), [f"config/plugins/Everyfin_{older['version']}"])
         print(f"ok   {server}: installed")
+        use_page(jellyfin, older["version"].removesuffix(".0"))
 
-        jellyfin.offer(newer["folder"])
-        jellyfin.server.run_tasks("PluginUpdates")
+        jellyfin.offer(tested["folder"])
+        jellyfin.update()
+        expect("the plugins", jellyfin.installed(), [(tested["version"], "Active")])
+        check_page(jellyfin, tested["web"], tested["version"])
+        check_features(jellyfin)
+        print(f"ok   {server}: what misses a part of Jellyfin is off, and the rest goes on")
+        # It deletes everything in the end.
+        use_page(jellyfin, tested["version"], "--features")
         jellyfin.restart()
+        for name, check in find_checks():
+            check(jellyfin)
+            print(f"ok   {server}: {name}")
+
+        kept = [path for path in jellyfin.files() if "plugins" not in path]
+        jellyfin.offer(newer["folder"])
+        jellyfin.update()
         expect("the plugins", jellyfin.installed(), [(newer["version"], "Active")])
-        expect("the folders", jellyfin.folders(), [f"Everyfin_{newer['version']}"])
+        expect("what is there", jellyfin.files(), sorted([*kept, f"config/plugins/Everyfin_{newer['version']}"]))
         expect("a page from before the update", jellyfin.ask("everyfin/", If_None_Match=tag)[0], 200)
         expect("a file from before the update", jellyfin.ask(f"everyfin/{MAIN}")[0], 404)
         check_page(jellyfin, newer["web"], newer["version"])
-        print(f"ok   {server}: updated")
+        print(f"ok   {server}: updated, and what was kept stays")
 
         jellyfin.move_to("/films")
         check_page(jellyfin, newer["web"], newer["version"])
+        check_frame(jellyfin, newer["version"])
         print(f"ok   {server}: in a folder of the address, as behind many a proxy")
 
         # Jellyfin cannot delete the files now, and does so when it starts again.
+        before = len(jellyfin.complaints())
         (web,) = jellyfin.config.rglob(f"Everyfin_{newer['version']}/web")
         for held in (web.parent, web):
             held.chmod(0o500)
         jellyfin.call("DELETE", f"/Plugins/{package['guid']}/{newer['version']}")
         expect("the files, before the restart", (web / "index.html").exists(), True)
         expect("a plugin that was taken off, before the restart", jellyfin.ask("everyfin/")[0], 404)
+        expect("what it has kept, before the restart", jellyfin.files(), [f"config/plugins/Everyfin_{newer['version']}"])
         for held in (web.parent, web):
             held.chmod(0o700)
         jellyfin.restart()
-        expect("the plugins", (jellyfin.installed(), jellyfin.folders()), ([], []))
-        expect("a server without the plugin", jellyfin.ask("everyfin/")[0], 404)
-        expect("what Jellyfin complained about", [line.split(": ", 1)[1] for line in jellyfin.log().splitlines() if re.search(r"\[(ERR|FTL|WRN)\]", line) and "everyfin" in line.lower()],
-               [f"Unable to delete /config/plugins/Everyfin_{newer['version']}, so marking as deleteOnStartup."])
+        expect("the plugins", (jellyfin.installed(), jellyfin.files()), ([], []))
+        expect("a server without the plugin", (jellyfin.ask("everyfin/")[0], jellyfin.ask("everyfin/api/about")[0]), (404, 404))
+        expect("what Jellyfin complained about", jellyfin.complaints()[before:], [f"Unable to delete /config/plugins/Everyfin_{newer['version']}, so marking as deleteOnStartup."])
         print(f"ok   {server}: removed, and nothing left behind")
     except BaseException:
         print("\n".join(jellyfin.log().splitlines()[-40:]), file=sys.stderr)
@@ -200,7 +298,8 @@ if __name__ == "__main__":
         for file in web.glob(f"{MAIN}*"):
             file.rename(web / file.name.replace(MAIN, NEWER_MAIN))
         older = {"version": "0.1.0.0", "folder": folder / "older", "web": WEB}
-        newer = {"version": "0.1.0.1", "folder": folder / "newer", "web": web}
+        tested = {"version": "0.1.0.1", "folder": folder / "tested", "web": WEB}
+        newer = {"version": "0.1.0.2", "folder": folder / "newer", "web": web}
         build(older["web"], "0.1.0", older["folder"])
         # Whatever else lies where the package lands stays there, also the web app that goes into it.
         shutil.copytree(older["web"], folder / "again/web")
@@ -208,6 +307,7 @@ if __name__ == "__main__":
         first, second = [hashlib.sha256((built / "everyfin-0.1.0-jellyfin.zip").read_bytes()).hexdigest() for built in (older["folder"], folder / "again")]
         expect("the package, built a second time", second, first)
         expect("what lies beside the package", sorted(path.name for path in (folder / "again").iterdir()), ["everyfin-0.1.0-jellyfin.zip", "everyfin.png", "manifest.json", "web"])
-        build(newer["web"], "0.1.0.1", newer["folder"])
+        build(tested["web"], tested["version"], tested["folder"], PLUGIN_FEATURES=str(FEATURES))
+        build(newer["web"], newer["version"], newer["folder"])
         for server in sys.argv[1:] or SERVERS:
-            try_with(server, folder / server, older, newer)
+            try_with(server, folder / server, older, tested, newer)
