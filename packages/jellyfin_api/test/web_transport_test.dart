@@ -1,0 +1,142 @@
+@TestOn('browser')
+library;
+
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:jellyfin_api/web.dart';
+import 'package:test/test.dart';
+
+/// Runs in a browser: tool/test_in_browser.sh.
+void main() {
+  late Heard heard;
+  late void Function(Object? order) say;
+  late Uri server;
+
+  setUp(() async {
+    final channel = spawnHybridUri('/test/web_server.dart');
+    heard = Heard(channel.stream);
+    say = channel.sink.add;
+    server = Uri.parse('http://127.0.0.1:${await heard.next}');
+  });
+
+  Future<ApiResponse> ask(WebTransport sut, String path, {String method = 'GET', Object? body}) => sut.send(
+    ApiRequest(method: method, uri: server.resolve(path), headers: const {'Authorization': 'someone'}, body: body),
+  );
+
+  group('WebTransport', () {
+    test('brings back what the server says', () async {
+      final answer = await ask(WebTransport(), '/echo');
+
+      expect((answer.statusCode, answer.mimeType, answer.redirectedTo), (201, 'application/json', null));
+      expect(answer.body, containsPair('authorization', 'someone'));
+      expect((answer.body! as Map<String, dynamic>)['size'], 5368709120);
+    });
+
+    for (final (body, type, sent) in <(Object, String, String)>[
+      (const {'Name': 'Zoë'}, 'application/json; charset=utf-8', '{"Name":"Zoë"}'),
+      (const PlainText('Zoë\n"one"'), 'text/plain; charset=utf-8', 'Zoë\n"one"'),
+      (PlainText.ofPicture(const [255, 216, 0], type: 'image/jpeg'), 'image/jpeg', '/9gA'),
+    ]) {
+      test('sends ${body.runtimeType} as $type', () async {
+        final answer = await ask(WebTransport(), '/echo', method: 'POST', body: body);
+
+        expect(answer.body, containsPair('method', 'POST'));
+        expect(answer.body, containsPair('type', type));
+        expect(answer.body, containsPair('sent', sent));
+      });
+    }
+
+    test('sends more than a browser would for a page that is gone', () async {
+      final answer = await ask(WebTransport(), '/echo', method: 'POST', body: PlainText('a' * 200000));
+
+      expect((answer.body! as Map<String, dynamic>)['sent'], hasLength(200000));
+    });
+
+    test('says where the answer came from in the end', () async {
+      final answer = await ask(WebTransport(), '/moved');
+
+      expect(answer.redirectedTo, server.resolve('/here'));
+    });
+
+    test('says what came, also when it is nothing it reads', () async {
+      final answer = await ask(WebTransport(), '/page');
+
+      expect((answer.body, answer.mimeType), (null, 'text/html'));
+    });
+
+    test('passes on what time it is on the server', () async {
+      final dates = <DateTime>[];
+      await ask(WebTransport(onDate: dates.add), '/dated');
+
+      expect(dates, [DateTime.utc(2026, 12, 22, 20, 15)]);
+    });
+
+    test('gives up on a server that does not answer', () async {
+      final sut = WebTransport(responseTimeout: const Duration(milliseconds: 50));
+
+      await expectLater(
+        ask(sut, '/slow'),
+        throwsA(isA<ServerUnreachable>().having((error) => error.reason, 'reason', 'No answer in time')),
+      );
+    });
+
+    test('waits for a channel that takes long to open', () async {
+      final sut = WebTransport(responseTimeout: const Duration(milliseconds: 50));
+
+      expect((await ask(sut, '/Items/c1/PlaybackInfo', method: 'POST')).statusCode, 200);
+    });
+
+    test('says that nobody is there, and not what somebody searched for', () async {
+      await expectLater(
+        ask(WebTransport(), '/gone?searchTerm=secret'),
+        throwsA(isA<ServerUnreachable>().having((error) => error.reason, 'reason', isNot(contains('secret')))),
+      );
+    });
+  });
+
+  group('WebSocketConnector', () {
+    const signedIn = {'Authorization': 'MediaBrowser Client="a", Token="b%2Bc"'};
+
+    test('brings its sign-in in the address, and passes on both ways what is said', () async {
+      final line = await const WebSocketConnector().connect(server.resolve('/socket?deviceId=d'), signedIn);
+      final messages = Heard(line.messages);
+
+      expect(await heard.next, '/socket?deviceId=d&ApiKey=b%2Bc');
+      line.send(const {'MessageType': 'KeepAlive'});
+      expect(await heard.next, '{"MessageType":"KeepAlive"}');
+      say('{"MessageType":"Play"}');
+      expect(await messages.next, {'MessageType': 'Play'});
+      say('not one of theirs');
+      expect(await messages.next, isNull);
+    });
+
+    test('ends with the line', () async {
+      final line = await const WebSocketConnector().connect(server.resolve('/socket'), const {});
+      expect(await heard.next, '/socket');
+
+      say('hang up');
+
+      await expectLater(line.messages, emitsDone);
+    });
+
+    test('says when no line opens', () async {
+      await expectLater(
+        const WebSocketConnector().connect(server.resolve('/refused'), const {}),
+        throwsA(isA<ServerUnreachable>()),
+      );
+    });
+  });
+}
+
+/// What comes out of a stream, one after the other.
+class Heard {
+  Heard(Stream<Object?> stream) : _all = StreamIterator(stream);
+
+  final StreamIterator<Object?> _all;
+
+  Future<Object?> get next async {
+    await _all.moveNext();
+    return _all.current;
+  }
+}

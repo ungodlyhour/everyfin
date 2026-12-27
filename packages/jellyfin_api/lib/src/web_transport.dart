@@ -1,0 +1,97 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:typed_data';
+
+import 'package:web/web.dart' as web;
+
+import 'client.dart';
+
+const _responseTimeout = Duration(seconds: 30);
+
+/// What a browser still sends for a page that is gone may have 64 kB, headers included.
+const _partingBytes = 32 * 1024;
+
+/// `Date.parse` knows how servers write the time, and Dart does so only with dart:io.
+@JS('Date.parse')
+external double _parseDate(String date);
+
+class WebTransport implements ApiTransport {
+  WebTransport({Duration responseTimeout = _responseTimeout, this.onDate}) : _patience = responseTimeout;
+
+  final Duration _patience;
+
+  /// Told with every answer what time it is on the server, unless the browser keeps that to itself. It does so for servers at
+  /// another address than the page.
+  final void Function(DateTime date)? onDate;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    // The server may examine a channel for many minutes before it answers, see `IoTransport`.
+    final isOpening = request.uri.path.endsWith('/PlaybackInfo');
+    final ending = web.AbortController();
+    final end = isOpening ? null : Timer(_patience, () => ending.abort());
+    try {
+      return await _send(request, ending.signal);
+    } on ApiException {
+      rethrow;
+    } on Object catch (error) {
+      // A browser does not say what went wrong: nobody there, a certificate it does not know, or a server that lets no page
+      // of another address ask.
+      throw ServerUnreachable(ending.signal.aborted ? 'No answer in time' : '$error');
+    } finally {
+      end?.cancel();
+    }
+  }
+
+  Future<ApiResponse> _send(ApiRequest request, web.AbortSignal signal) async {
+    final (type, body) = switch (request.body) {
+      null => (null, null),
+      PlainText(:final type, :final text) => (type, text),
+      final Object body => ('application/json; charset=utf-8', jsonEncode(body)),
+    };
+    final headers = web.Headers();
+    request.headers.forEach((name, value) => headers.set(name, value));
+    if (type != null) {
+      headers.set('Content-Type', type);
+    }
+    final response = await web.window
+        .fetch(
+          '${request.uri}'.toJS,
+          web.RequestInit(
+            method: request.method,
+            headers: headers,
+            body: body?.toJS,
+            signal: signal,
+            // What the server says is about this moment and this person.
+            cache: 'no-store',
+            // So that the server hears where somebody stopped who closes the page.
+            keepalive: request.method != 'GET' && (body?.length ?? 0) < _partingBytes,
+          ),
+        )
+        .toDart;
+    if (_readDate(response.headers) case final DateTime date) {
+      onDate?.call(date);
+    }
+    final bytes = (await response.arrayBuffer().toDart).toDart.asUint8List();
+    final mimeType = response.headers.get('Content-Type')?.split(';').first.trim().toLowerCase();
+    return ApiResponse(
+      response.status,
+      bytes.isEmpty || !(mimeType?.endsWith('json') ?? false) ? null : _decode(bytes),
+      response.redirected ? Uri.parse(response.url) : null,
+      // No page may see those.
+      const {},
+      mimeType,
+    );
+  }
+
+  static DateTime? _readDate(web.Headers headers) => switch (headers.get('Date')) {
+    final String date when _parseDate(date).isFinite => DateTime.fromMillisecondsSinceEpoch(
+      _parseDate(date).round(),
+      isUtc: true,
+    ),
+    _ => null,
+  };
+
+  static Object? _decode(Uint8List bytes) => utf8.decoder.fuse(json.decoder).convert(bytes);
+}

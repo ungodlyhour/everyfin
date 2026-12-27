@@ -9,5 +9,6 @@ dependencies:
     path: ../cast
   jellyfin_api:
     path: ../jellyfin_api
+  web: ^1.1.1
 dev_dependencies:
   test: ^1.25.0
