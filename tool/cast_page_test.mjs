@@ -280,6 +280,27 @@ suite('reports', () => {
       ctx.mock.timers.reset();
     }
   });
+
+  const MARKS = '/Items/short?userId=me';
+  const isMarked = async (ctx, title, { isOver = true, marks = { Played: false, PlaybackPositionTicks: 3e9 } } = {}) => {
+    const { sut, asked, settle } = connect(ctx, { [MARKS]: [{ UserData: marks }] });
+    sut.tell(title, playing);
+    sut.stop(title, { at: 60, isOver });
+    await settle();
+    ctx.mock.timers.reset();
+    return asked.some(({ path, method }) => path === '/UserPlayedItems/short?userId=me' && method === 'POST');
+  };
+
+  test('leaves no place in the version that is over', async (ctx) => {
+    assert.equal(await isMarked(ctx, newTitle('film', 'short')), true);
+    assert.equal(await isMarked(ctx, newTitle('film', 'short'), { marks: { Played: true, PlaybackPositionTicks: 3e9 } }), true);
+  });
+
+  test('marks no version that was left halfway, that is the title itself, or that the server has marked', async (ctx) => {
+    assert.equal(await isMarked(ctx, newTitle('film', 'short'), { isOver: false }), false);
+    assert.equal(await isMarked(ctx, newTitle('short')), false);
+    assert.equal(await isMarked(ctx, newTitle('film', 'short'), { marks: { Played: true, PlaybackPositionTicks: 0 } }), false);
+  });
 });
 
 suite('title', () => {

@@ -119,8 +119,9 @@ function report() {
   reports.tell(title, { at: whereItIs(), isPaused: phase === 'paused', queue });
 }
 
-/** Ends what is on for the server as well, by itself where it is. */
-function close(place = title ? whereItIs() : 0) {
+/** Ends what is on for the server as well: where it is, or at its end when it [isOver]. The player does not know by then where that was. */
+function close({ isOver = false } = {}) {
+  const place = title && (isOver ? title.whole : whereItIs());
   const [ending, waiting] = [title, next];
   title = next = offers = null;
   offer = {};
@@ -128,7 +129,7 @@ function close(place = title ? whereItIs() : 0) {
   if (waiting) reports.stop(waiting, { at: 0 });
   if (!ending) return;
   untold += 1;
-  reports.stop(ending, { at: place }).then(() => {
+  reports.stop(ending, { at: place, isOver }).then(() => {
     untold -= 1;
     tell();
   });
@@ -238,12 +239,12 @@ function dropNext() {
 /** What the next one is to sound like, also when this one was never there. */
 const likeThis = () => (title ? rememberTracks(title) : wanted.like);
 
-/** To the next title. The last one [isOver] when it has come to its end, and the player does not know by then where that was. */
+/** To the next title. The last one [isOver] when it has come to its end. */
 function goOn({ isOver = false } = {}) {
   const like = likeThis();
   const opened = next;
   next = null;
-  close(isOver ? title.whole : undefined);
+  close({ isOver });
   if (index + 1 >= queue.length) return finish();
   if (!opened) return open(index + 1, { like });
   turn += 1;
@@ -320,7 +321,7 @@ function hear(what, { key, isFollowed, to }) {
     // It has gone on by itself, with nothing in between.
     const opened = next;
     next = null;
-    close(title.whole);
+    close({ isOver: true });
     turn += 1;
     index += 1;
     begin(opened);

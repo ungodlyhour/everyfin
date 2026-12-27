@@ -38,6 +38,16 @@ export function reportTo(server, onRefused) {
     CanSeek: true,
     NowPlayingQueue: queue && queue.map((item, place) => ({ Id: item, PlaylistItemId: String(place) })),
   });
+  /**
+   * Before version 12 the server notes the end for the title alone. Each version has marks of its own all the same, also from
+   * apps that play it by itself. As in the app (reporter.dart).
+   */
+  const markVersion = async ({ id, source }) => {
+    if (source.Id === id) return;
+    const { UserData: marks } = await server.ask(`/Items/${source.Id}?userId=${server.user}`);
+    if (marks && marks.Played && !marks.PlaybackPositionTicks) return;
+    await server.tell(`/UserPlayedItems/${source.Id}?userId=${server.user}`, undefined, 'POST');
+  };
   const end = ({ play }) => server.tell(`/Videos/ActiveEncodings?deviceId=${encodeURIComponent(server.id)}&playSessionId=${play}`, undefined, 'DELETE');
 
   return {
@@ -50,8 +60,8 @@ export function reportTo(server, onRefused) {
         return server.tell(`/Sessions/Playing${isNew ? '' : '/Progress'}`, describe(title, Object.assign({}, place, { queue: isNew ? queue : undefined })));
       });
     },
-    /** [title] is over, or was only got ready. Completes when the server has said that it knows. */
-    stop(title, { at }) {
+    /** [title] ends here, or was only got ready. It [isOver] when it was watched to its end. Completes when the server has said that it knows. */
+    stop(title, { at, isOver = false }) {
       return enqueue(async () => {
         const endAll = () => title.isConverted && end(title).catch(() => {});
         try {
@@ -60,6 +70,7 @@ export function reportTo(server, onRefused) {
           if (told.delete(title.key)) {
             const { ItemId, MediaSourceId, PlaySessionId, PositionTicks } = describe(title, { at });
             await insist(() => server.tell('/Sessions/Playing/Stopped', { ItemId, MediaSourceId, PlaySessionId, PositionTicks }));
+            if (isOver) await markVersion(title);
           }
         } finally {
           AGAIN.forEach((delay) => setTimeout(endAll, delay));
