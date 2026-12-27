@@ -552,6 +552,22 @@ void main() {
       });
     }
 
+    test('goes nowhere in between when the other arrow follows a key that was held a little too long', () {
+      inTime(() {
+        sut.press(1, skip: skip, rest: Duration.zero);
+        rest(400);
+        sut.repeat(1);
+        rest(100);
+        sut.press(-1, skip: skip, rest: Duration.zero);
+        expect((seconds(), sut.sign.value), (from, null));
+        expect(sut.jumps, isEmpty);
+        sut.release(1);
+        rest(90);
+        sut.release(-1);
+        expect(sut.jumps, [from]);
+      });
+    });
+
     test('runs as any other, and rests as long after that', () {
       inTime(() {
         sut.press(1, skip: skip, rest: Duration.zero);

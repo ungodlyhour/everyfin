@@ -150,6 +150,7 @@ abstract class LineMark {
     final now = _steady();
     if (_run != null) {
       _endRun(now);
+      _settle(_restAfterKey);
     } else if (target.value != null) {
       _settle(_restsUntil - now);
     }
@@ -175,7 +176,8 @@ abstract class LineMark {
     final isSilent = now - _repeatedAt > keyRepeatTimeout;
     // After a while in which the app was busy, what the remote has said meanwhile comes only now.
     if (isSilent && _isSilent) {
-      return _endRun(_repeatedAt, isExact: true);
+      _endRun(_repeatedAt, isExact: true);
+      return _settle(_restAfterKey);
     }
 
     _isSilent = isSilent;
@@ -191,7 +193,8 @@ abstract class LineMark {
   }
 
   /// The mark stands at what was to be seen when the hand began to let go, unless the end of the run [isExact]. At an end of
-  /// the video, and at live, nobody has gone too far.
+  /// the video, and at live, nobody has gone too far. Nothing goes there yet, because the press of another key that ends the
+  /// run moves the mark on.
   void _endRun(Duration time, {bool isExact = false}) {
     final run = _run;
     if (run == null) {
@@ -214,7 +217,6 @@ abstract class LineMark {
     }
     final found = hasRun && !isAtEnd ? _attract(seen, handScatter * speed) : seen;
     _put((found - from) * direction < Duration.zero ? from : found, direction: direction);
-    _settle(_restAfterKey);
     sign.value = null;
   }
 
