@@ -501,6 +501,7 @@ class Session {
     collections: collections,
     logger: _services.logger,
     findVersion: (item) => player.playback.findVersion(item),
+    isOver: (itemId) => player.playback.isOver(itemId),
   );
   late final people = People(client: client);
   late final lineups = Lineups(client: client, library: library);

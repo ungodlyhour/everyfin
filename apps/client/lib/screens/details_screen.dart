@@ -148,12 +148,17 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
   /// Since this page was opened.
   LastPlayed? _lastPlayed;
 
-  BaseItemDto get _item => widget.details.item;
+  /// Once it was watched to the end from here, for the time until it has been loaded again.
+  ItemDetails? _watched;
+
+  ItemDetails get _details => _watched ?? widget.details;
+
+  BaseItemDto get _item => _details.item;
 
   @override
   BaseItemDto get followed => _item;
 
-  BaseItemDto get _version => widget.details.version;
+  BaseItemDto get _version => _details.version;
 
   bool get _isSeries => _item.type == BaseItemKind.series;
 
@@ -189,6 +194,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
       return;
     }
 
+    _watched = null;
     final before = old.details.source;
     final after = widget.details.source;
     int? follow(int? index) {
@@ -209,6 +215,9 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
 
   /// Both the button and the row of episodes move on, whichever the remote is on. Music that ends moves nothing.
   void _onPlayed(LastPlayed? last) {
+    if (last?.isOver(_item.id!) ?? false) {
+      setState(() => _watched = widget.details.asWatched);
+    }
     if (!_isInSeries(last?.item) && !_isInSeries(last?.upNext)) {
       return;
     }

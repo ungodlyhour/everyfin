@@ -15,6 +15,9 @@ class LastPlayed {
   /// The IDs of [item] and of everything that was in the queue before it.
   final Set<String> played;
 
+  /// Whether that title was watched to the end, and not only on the way to another one.
+  bool isOver(String id) => item.id == id && upNext?.id != id;
+
   /// What takes the place of something that was played and has left a row since. Null when it was not played.
   String? heirOf(Object id) => played.contains(id) ? upNext?.id : null;
 

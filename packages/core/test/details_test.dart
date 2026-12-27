@@ -9,6 +9,7 @@ import 'fakes.dart';
 (DetailsLoader, FakeServer, MemoryLogger) newSut(
   Map<String, Object?> answers, {
   MediaSourceInfo? Function(BaseItemDto item)? findVersion,
+  bool Function(String itemId)? isOver,
 }) {
   final server = FakeServer(answers);
   final client = server.client();
@@ -21,6 +22,7 @@ import 'fakes.dart';
       collections: Collections(client: client, library: library),
       logger: logger,
       findVersion: findVersion,
+      isOver: isOver,
     ),
     server,
     logger,
@@ -92,6 +94,14 @@ void main() {
 
       expect((await sut.load(const BaseItemDto({'Id': 'm1'}))).version.id, 'm1');
       expect((await sut.load(const BaseItemDto({'Id': 'm1'}), versionId: 'm1-4k')).version.id, 'm1-4k');
+    });
+
+    test('has nothing left of a film that is over here, whatever the server still says', () async {
+      final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other}, isOver: (id) => id == 'm1');
+
+      final ItemDetails(:item, :version) = await sut.load(const BaseItemDto({'Id': 'm1'}));
+
+      expect((item.isPlayed, version.isPlayed, version.resumePosition), (true, true, Duration.zero));
     });
 
     test('asks once when the wanted version is the item itself', () async {

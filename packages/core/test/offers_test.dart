@@ -465,16 +465,32 @@ void main() {
       expect(ctx.sut.state.value.secondsLeft, isNotNull);
     });
 
-    test('ends the last episode when its credits are passed over', () async {
+    test('ends the last episode when its credits are passed over, also before the server has heard of it', () async {
       final ctx = newContext([credits]);
+      final told = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
       await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
       await ctx.playUpTo(_at(18, 5));
       expect(ctx.sut.offer.value, isA<SkipOffer>());
 
       await ctx.sut.acceptOffer();
       await pumpEventQueue();
+      expect((ctx.sut.isIdle, ctx.sut.playback.isOver('e1')), (true, true));
 
-      expect(ctx.sut.isIdle, isTrue);
+      told.complete(204);
+      await pumpEventQueue();
+      expect(ctx.sut.playback.isOver('e1'), isFalse);
+    });
+
+    test('says of nothing that it is over when nobody is to know', () async {
+      final ctx = newContext([credits]);
+      ctx.sut.isUnnoted.value = true;
+      await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
+      await ctx.playUpTo(_at(18, 5));
+
+      unawaited(ctx.sut.acceptOffer());
+
+      expect(ctx.sut.playback.isOver('e1'), isFalse);
+      await pumpEventQueue();
     });
 
     group('while the player is opened again', () {

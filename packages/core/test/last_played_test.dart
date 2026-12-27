@@ -110,6 +110,13 @@ void main() {
     expect((sut.heirOf('e1'), sut.heirOf('e2'), sut.heirOf('m1')), ('e3', 'e3', null));
   });
 
+  test('is over when it was not left to go on with', () {
+    final left = LastPlayed(item: item('m1'), upNext: item('m1'), position: const Duration(minutes: 5));
+    final watched = LastPlayed(item: item('m1'), upNext: null, played: const {'m0', 'm1'});
+
+    expect((left.isOver('m1'), watched.isOver('m1'), watched.isOver('m0')), (false, true, false));
+  });
+
   group('placeIn', () {
     final sut = LastPlayed(item: item('e2'), upNext: item('e3'));
 

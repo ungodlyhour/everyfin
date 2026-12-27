@@ -330,6 +330,9 @@ class Playback {
   /// Where the player was when it was last closed, which the server knows.
   Duration? _closedAt;
 
+  /// See [isOver].
+  Set<String> _ended = const {};
+
   /// Where somebody has gone since the player was closed. It is still being opened there, so no report has that place.
   Duration? get _untoldPlace {
     final PlaybackState(:phase, :isGrowing) = state.value;
@@ -3008,9 +3011,23 @@ class Playback {
     final wasStarted = _isStarted;
     final closing = _close(isAtEnd: true);
     unawaited(_reporter.end(place: wasStarted ? null : _endOfTitle));
+    _keepEnd();
     _set(phase: PlaybackPhase.ended);
     await closing;
   }
+
+  void _keepEnd() {
+    if (isUnnoted.value) {
+      return;
+    }
+
+    final PlaybackState(:item, :source) = state.value;
+    final ended = _ended = {?item?.id, ?source?.id};
+    unawaited(_reporter.isDone.then((_) => ended == _ended ? _ended = const {} : null));
+  }
+
+  /// Whether this was watched to its end here, and the server may not have heard of that yet.
+  bool isOver(String itemId) => _ended.contains(itemId);
 
   /// Tries the same delivery again if it had been working, else the next one down.
   Future<void> _recover(

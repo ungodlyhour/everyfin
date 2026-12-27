@@ -36,6 +36,15 @@ class ItemDetails {
         : ItemDetails(item: item, version: version, nextUp: nextUp, following: following, isInterim: true);
   }
 
+  /// For when it was watched to the end, and the server has not said so yet.
+  ItemDetails get asWatched => ItemDetails(
+    item: item.asWatched,
+    version: version.asWatched,
+    nextUp: nextUp,
+    following: following,
+    isInterim: isInterim,
+  );
+
   MediaSourceInfo? get source =>
       version.mediaSources.where((source) => source.id == version.id).firstOrNull ?? version.mediaSources.firstOrNull;
 }
@@ -107,11 +116,13 @@ class DetailsLoader {
     required Collections collections,
     required Logger logger,
     MediaSourceInfo? Function(BaseItemDto item)? findVersion,
+    bool Function(String itemId)? isOver,
   }) : _client = client,
        _library = library,
        _collections = collections,
        _logger = logger,
-       _findVersion = findVersion;
+       _findVersion = findVersion,
+       _isOver = isOver;
 
   /// The server finds nothing like the others, or takes long to say so.
   static const _comparable = {
@@ -132,6 +143,9 @@ class DetailsLoader {
   /// Finds the version this device plays best.
   final MediaSourceInfo? Function(BaseItemDto item)? _findVersion;
 
+  /// Whether a title was watched to the end here just now, which the server may not know yet.
+  final bool Function(String itemId)? _isOver;
+
   /// Everything about what a [card] stands for. It may know little more than the id. Starts with the version watched
   /// last, unless another is asked for.
   Future<ItemDetails> load(BaseItemDto card, {String? versionId}) async {
@@ -148,7 +162,8 @@ class DetailsLoader {
       item.type == BaseItemKind.series ? early ?? _findNextUp(id) : Future.value(null),
       isWatchedEpisode ? _optional(_library.getFollowing(item, limit: 1), const []) : Future.value(const []),
     ).wait;
-    return ItemDetails(item: item, version: version, nextUp: nextUp, following: following.firstOrNull);
+    final details = ItemDetails(item: item, version: version, nextUp: nextUp, following: following.firstOrNull);
+    return _isOver?.call(id) ?? false ? details.asWatched : details;
   }
 
   /// The season that [card] stands for. Its episodes come with it when the card says which series it is from.

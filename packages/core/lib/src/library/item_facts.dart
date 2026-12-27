@@ -56,6 +56,12 @@ extension ItemFacts on BaseItemDto {
     return position < minimumResumePosition ? Duration.zero : position;
   }
 
+  /// The same title once somebody has watched it to the end.
+  BaseItemDto get asWatched => BaseItemDto({
+    ...json,
+    'UserData': {...?userData?.json, 'Played': true, 'PlaybackPositionTicks': 0, 'PlayedPercentage': null},
+  });
+
   /// What is still to come of something half watched. Null when it is not, and when nobody knows how long it is.
   Duration? get remaining => leftFrom(resumePosition);
 
