@@ -18,6 +18,8 @@ import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 /**
  * These say that they pass DTS-HD on, and then nothing is to be heard, which no app can notice. So far it is the Fire TV Stick
@@ -76,7 +78,7 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
 @OptIn(UnstableApi::class)
 class Renderers(
     private val context: Context,
-    decoders: MediaCodecSelector,
+    private val choice: DecoderChoice,
     private val frameRate: Double?,
     chip: Chip,
     mayWait: (chip: Asked, fault: Exception) -> Boolean,
@@ -95,7 +97,7 @@ class Renderers(
     val answers get() = chipFirst.answers
 
     init {
-        setMediaCodecSelector(decoders)
+        setMediaCodecSelector(choice)
         setEnableDecoderFallback(true)
     }
 
@@ -115,6 +117,31 @@ class Renderers(
     /** A program may try what it can, as long as it is fast enough. */
     private fun plays(decoder: MediaCodecInfo, video: Format) = keepsUp(video, frameRate, decoder::findSpeed) &&
         (!decoder.hardwareAccelerated || decoder.isFormatSupported(context, video))
+
+    /** As Media3 builds it, except that it does not get to choose from every decoder. */
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        val builder = MediaCodecVideoRenderer.Builder(context)
+            .setCodecAdapterFactory(getCodecAdapterFactory())
+            .setMediaCodecSelector(mediaCodecSelector)
+            .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+            .setEnableDecoderFallback(enableDecoderFallback)
+            .setEventHandler(eventHandler)
+            .setEventListener(eventListener)
+            .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
+        out += object : MediaCodecVideoRenderer(builder) {
+            override fun getDecoderInfos(selector: MediaCodecSelector, video: Format, isSecure: Boolean) =
+                choice.reduce(super.getDecoderInfos(selector, video, isSecure), video) { it.isFormatSupported(context, video) }
+        }
+    }
 
     override fun buildAudioRenderers(
         context: Context,

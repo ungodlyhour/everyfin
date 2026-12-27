@@ -3,6 +3,7 @@ package org.everyfin
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.OptIn
+import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
@@ -124,11 +125,19 @@ class DecoderChoice(
     /** Returns false when it was left out already. */
     fun exclude(decoder: MediaCodecInfo) = failed.add(decoder.name to decoder.mimeType)
 
-    /** Whether one is left for a film in two layers. Media3 takes the first that says of itself that it [plays] them. */
+    /** Whether one is left that says of itself that it [plays] a film in two layers, and that did not show nothing of one before. */
     fun hasForTwoLayers(plays: (MediaCodecInfo) -> Boolean) =
-        getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, isSecure = false, isTunneled = false)
-            .firstOrNull(plays)
-            ?.let { !blind.hasForTwoLayers(it) } ?: false
+        getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, isSecure = false, isTunneled = false).any { it.isForBoth(plays) }
+
+    /**
+     * What is left of the [decoders] that Media3 would try one after the other for this [film]. It looks at the kind of Dolby
+     * Vision only to put them in order. So it can begin with one that is too weak, and when the right one does not open it goes
+     * on to one for another kind, which shows two layers in grey and does not complain.
+     */
+    fun reduce(decoders: List<MediaCodecInfo>, film: Format, plays: (MediaCodecInfo) -> Boolean) =
+        if (film.hasTwoLayers) decoders.filter { it.isForBoth(plays) } else decoders
+
+    private fun MediaCodecInfo.isForBoth(plays: (MediaCodecInfo) -> Boolean) = plays(this) && !blind.hasForTwoLayers(this)
 
     override fun getDecoderInfos(type: String, isSecure: Boolean, isTunneled: Boolean) =
         all.getDecoderInfos(type, isSecure, isTunneled).filter { it.name to it.mimeType !in failed && it !in blind }

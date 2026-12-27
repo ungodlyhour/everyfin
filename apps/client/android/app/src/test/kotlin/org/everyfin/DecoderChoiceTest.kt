@@ -75,13 +75,23 @@ class DecoderChoiceTest {
     }
 
     @Test
-    fun `what counts is the decoder that Media3 would take, and no other behind it`() {
-        val other = newDecoder("OMX.other.decoder", MimeTypes.VIDEO_DOLBY_VISION)
+    fun `a film in two layers only goes to decoders that play both and have shown that before`() {
+        val another = newDecoder("OMX.another.decoder", MimeTypes.VIDEO_DOLBY_VISION)
+        val forOneLayer = newDecoder("OMX.one.decoder", MimeTypes.VIDEO_DOLBY_VISION)
+        val decoders = listOf(dolbyVision, forOneLayer, another)
         blind.add(dolbyVision, hasTwoLayers = true)
 
-        val next = DecoderChoice(blind, newSelector(dolbyVision, other))
-        assertFalse(next.hasForTwoLayers { true })
-        assertTrue(next.hasForTwoLayers { it == other })
+        val next = DecoderChoice(blind, newSelector(*decoders.toTypedArray()))
+        assertTrue(next.hasForTwoLayers { it != forOneLayer })
+        assertFalse(next.hasForTwoLayers { it == dolbyVision })
+        assertEquals(listOf(another), next.reduce(decoders, newFilm()) { it != forOneLayer })
+    }
+
+    @Test
+    fun `every other film may go to a decoder that promises less than it needs`() {
+        for (film in listOf(newFilm("dvhe.08.06"), newFilm().toFirstLayer())) {
+            assertEquals(listOf(dolbyVision), sut.reduce(listOf(dolbyVision), film) { false })
+        }
     }
 }
 
