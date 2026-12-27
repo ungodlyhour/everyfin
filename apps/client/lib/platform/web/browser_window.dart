@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
+import 'package:jellyfin_api/web.dart';
 import 'package:web/web.dart' as web;
 
 import '../../i18n.dart';
@@ -137,14 +138,13 @@ class ScreenLight {
 class PageRest implements SleepWatch {
   @override
   void Function() listen({required Future<void> Function() onSleep, required void Function() onWake}) {
-    final hide = ((web.Event _) => unawaited(onSleep())).toJS;
-    final show = ((web.PageTransitionEvent event) => event.persisted ? onWake() : null).toJS;
-    web.window
-      ..addEventListener('pagehide', hide)
-      ..addEventListener('pageshow', show);
-    return () => web.window
-      ..removeEventListener('pagehide', hide)
-      ..removeEventListener('pageshow', show);
+    final PageEnd(:ends, :returns) = PageEnd.instance;
+    final stops = [ends.listen((_) => unawaited(onSleep())), returns.listen((_) => onWake())];
+    return () {
+      for (final stop in stops) {
+        unawaited(stop.cancel());
+      }
+    };
   }
 }
 

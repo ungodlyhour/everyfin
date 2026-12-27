@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 
 import 'client.dart';
 import 'json.dart';
+import 'page_end.dart';
 
 const _responseTimeout = Duration(seconds: 30);
 
@@ -36,7 +37,8 @@ class WebTransport implements ApiTransport {
     final ending = web.AbortController();
     final end = isOpening ? null : Timer(_patience, () => ending.abort());
     try {
-      return await _sendAgain(request, ending.signal);
+      final answer = _sendAgain(request, ending.signal);
+      return await (isOpening || request.method == 'GET' ? answer : _waitWhileThere(answer));
     } on FormatException {
       rethrow;
     } on Object catch (error) {
@@ -46,6 +48,20 @@ class WebTransport implements ApiTransport {
     } finally {
       end?.cancel();
     }
+  }
+
+  /// What a page still has to tell when it goes is often more than one thing, each after the answer to the one before. No
+  /// answer reaches it any more, so from then on what was sent counts as heard.
+  static Future<ApiResponse> _waitWhileThere(Future<ApiResponse> answer) {
+    const heard = ApiResponse(204);
+    if (PageEnd.instance.isGone) {
+      answer.ignore();
+      return Future.value(heard);
+    }
+
+    final gone = Completer<ApiResponse>();
+    final ends = PageEnd.instance.ends.listen((_) => gone.complete(heard));
+    return Future.any([answer, gone.future]).whenComplete(ends.cancel);
   }
 
   /// Once more when it was a question, which can be asked twice.

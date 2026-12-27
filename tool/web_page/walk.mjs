@@ -264,6 +264,21 @@ for (const file of WEB_SERVERS.split(':')) {
       await wait('Nothing of it any more', async () => (await say()).join() === ',none');
     });
 
+    test('tells the server where somebody was who closes the page', async () => {
+      const { page, findItem, look, play, signIn, wait } = await open();
+      // It keeps no place in a short film.
+      const name = 'A Very Long Afternoon';
+      const getPlace = async () => (await findItem(name)).UserData.PlaybackPositionTicks / 1e7;
+      const isNear = (place, to) => Math.abs(place - to) < 10;
+      await signIn();
+      const to = isNear(await getPlace(), 3000) ? 2000 : 3000;
+      await play(name);
+      await page.run(`self.offered.seekto({ action: 'seekto', seekTime: ${to} })`);
+      await wait('The place', async () => isNear((await look()).at, to));
+      await page.send('Page.navigate', { url: 'about:blank' });
+      await wait('The place on the server', async () => isNear(await getPlace(), to));
+    });
+
     test('takes a film to the small window of the browser and back', async () => {
       const { page, key, look, play, see, signIn, wait } = await open();
       const isSmall = (isSo) => wait(`Small: ${isSo}`, async () => (await page.run('!!document.pictureInPictureElement')) === isSo && 'so');

@@ -50,6 +50,9 @@ Future<void> _answer(HttpRequest request, StreamChannel<Object?> channel, List<W
   switch (request.uri.path) {
     case '/slow' || '/Items/c1/PlaybackInfo':
       await Future<void>.delayed(const Duration(milliseconds: 300));
+    case '/told':
+      channel.sink.add('${request.uri}');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     case '/gone':
       return (await response.detachSocket(writeHeaders: false)).destroy();
     case '/dropped' when _lost.add(channel):

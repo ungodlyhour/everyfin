@@ -7,11 +7,13 @@ const SECOND = 1000;
 const PATIENCE = 60 * SECOND;
 /** Without a graphics card Chromium draws with the processor, and says so only when asked. */
 const more = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'];
+/** What a part of the page is called, to be run in there. */
+const getName = `(it) => it.getAttribute('aria-label') || (it.childElementCount ? '' : it.textContent)`;
 /** Looks for what has [name] on the page. Flutter tells a page nothing of it until somebody asks to hear it. */
 export const find = (name) => `(() => {
   document.querySelector('flt-semantics-placeholder')?.click();
   const all = document.querySelectorAll('flt-semantics-host *');
-  const getName = (it) => it.getAttribute('aria-label') || (it.childElementCount ? '' : it.textContent);
+  const getName = ${getName};
   return [...all].find((it) => getName(it).split('\\n')[0] === ${JSON.stringify(name)});
 })()`;
 /**
@@ -48,7 +50,8 @@ export async function openRig({ browser, account, files, folders, missing, start
       const found = await find();
       if (found) return found;
     }
-    throw new Error(`${what} never happened at ${await page.run('location.href')}. ${page.problems.concat(page.logged).slice(-3).join('; ')}`);
+    const [address, names] = await page.run(`[location.href, [...document.querySelectorAll('flt-semantics-host *')].map(${getName}).filter(Boolean)]`);
+    throw new Error(`${what} never happened at ${address}, which shows ${names.join(' | ')}. ${page.problems.concat(page.logged).slice(-3).join('; ')}`);
   };
   /** Until there is something with [name], below which there may be more lines. */
   const see = (name) => wait(`"${name}"`, () => page.run(`!!${find(name)}`));
@@ -77,24 +80,27 @@ export async function openRig({ browser, account, files, folders, missing, start
       const { currentTime: at, paused: isPaused, videoWidth: width, src, seeking: isJumping } = film;
       return { at, isPaused, width, isInPieces: src.startsWith('blob:'), isJumping };
     })()`);
-  /** Where the title [name] has its page. */
-  const findTitle = async (name, kind = 'Movie') => {
-    const ask = async (path) => {
-      const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
-      return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
-    };
-    const [{ Id }, { Items }] = await Promise.all([
-      ask('/System/Info/Public'),
-      ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`),
-    ]);
-    return `#title/${Id}/${Items[0].Id}`;
+  /** Asks the server itself, as the one who signs in here. */
+  const ask = async (path) => {
+    const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
+    return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
   };
-  /** Opens the page of the title [name] and has it played, until it has for a second. */
+  const findItem = async (name, kind = 'Movie') => {
+    const { Items } = await ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`);
+    return Items[0];
+  };
+  /** Where the title [name] has its page. */
+  const findTitle = async (name, kind) => {
+    const [{ Id }, item] = await Promise.all([ask('/System/Info/Public'), findItem(name, kind)]);
+    return `#title/${Id}/${item.Id}`;
+  };
+  /** Opens the page of the title [name] and has it played from its start, until it has for a second. */
   const play = async (name, kind) => {
+    const { UserData } = await findItem(name, kind);
     await page.run(`location.hash = '${await findTitle(name, kind)}'`);
     // The page before it can have a button of the same name.
     await see('Favourite');
-    await press('Play');
+    await press(UserData.PlaybackPositionTicks ? 'Play from the start' : 'Play');
     return wait(name, async () => {
       const film = await look();
       return film?.at > 1 && film;
@@ -105,6 +111,7 @@ export async function openRig({ browser, account, files, folders, missing, start
     site,
     wait,
     look,
+    findItem,
     findTitle,
     play,
     see,
