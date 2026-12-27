@@ -174,7 +174,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
   Widget _buildPerson(BaseItemDto person) => MissingAround(
     item: person,
     isOnlyRow: true,
-    builder: (_, missing) => PersonView(person: person, work: const [], missing: missing),
+    builder: (_, missing) => PersonView(person: person, missing: missing),
   );
 
   Widget _buildTitle(OutsideFacts facts) {

@@ -61,6 +61,7 @@ const _sortsByKind = {
   BaseItemKind.trailer: _videoSorts,
   BaseItemKind.book: _bookSorts,
   BaseItemKind.audioBook: {..._bookSorts, ItemSort.runtime},
+  BaseItemKind.audio: {ItemSort.added, ItemSort.released, ItemSort.random},
   BaseItemKind.playlist: {ItemSort.added, ItemSort.released, ItemSort.runtime, ItemSort.random},
   BaseItemKind.genre: <ItemSort>{},
   BaseItemKind.studio: <ItemSort>{},

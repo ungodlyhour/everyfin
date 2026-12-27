@@ -48,12 +48,14 @@ class Lineups {
     BaseItemKind.season => _fromFirstUnwatched(item),
     BaseItemKind.boxSet => _inCollection(item),
     BaseItemKind.playlist => inPlaylist(item.id!),
+    BaseItemKind.person => _workOf(item),
     _ => _list(item),
   };
 
   Future<Lineup> shuffled(BaseItemDto item) => switch (item.type) {
     BaseItemKind.series => _episodes(item.id!, isRandom: true),
     BaseItemKind.season => _episodes(item.seriesId!, seasonId: item.id, isRandom: true),
+    BaseItemKind.person => _workOf(item, isRandom: true),
     _ => _list(item, isRandom: true),
   };
 
@@ -120,9 +122,15 @@ class Lineups {
     return Lineup([...items.take(queueLimit)]);
   }
 
-  Future<Lineup> _list(BaseItemDto item, {bool isRandom = false}) async {
+  /// What there is to watch with someone, or else the songs they made, such as those of a composer.
+  Future<Lineup> _workOf(BaseItemDto person, {bool isRandom = false}) async {
+    final videos = await _list(person, isRandom: isRandom);
+    return videos.items.isEmpty ? _list(person, isRandom: isRandom, isOfSongs: true) : videos;
+  }
+
+  Future<Lineup> _list(BaseItemDto item, {bool isRandom = false, bool isOfSongs = false}) async {
     List<String>? idFor(Set<BaseItemKind> kinds) => kinds.contains(item.type) ? [item.id!] : null;
-    final isMusic = _music.contains(item.type) || item.collectionType == CollectionType.music;
+    final isMusic = isOfSongs || _music.contains(item.type) || item.collectionType == CollectionType.music;
     // The names of episodes start with their number, so without this the first of every series would come first.
     final order = isMusic ? _albumOrder : [ItemSortBy.seriesSortName, ItemSortBy.sortName];
     final page = await _client.library.getItems(
@@ -133,6 +141,7 @@ class Lineups {
       personIds: idFor(const {BaseItemKind.person}),
       recursive: true,
       filters: [ItemFilter.isNotFolder],
+      includeItemTypes: isOfSongs ? const [BaseItemKind.audio] : null,
       mediaTypes: [if (!isMusic) MediaType.video, if (isMusic || !_names.contains(item.type)) MediaType.audio],
       isMissing: false,
       collapseBoxSetItems: false,

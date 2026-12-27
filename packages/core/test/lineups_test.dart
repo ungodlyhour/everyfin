@@ -146,13 +146,43 @@ void main() {
 
         await sut.of(BaseItemDto({'Id': 'x', 'Type': type}));
 
-        final query = server.requests.single.uri.queryParametersAll;
+        final query = server.requests.first.uri.queryParametersAll;
         expect(query[name], ['x']);
         expect(query['sortBy']!.first, sort);
         expect(query['sortBy'], contains('SortName'));
         expect({'artistIds', 'genreIds', 'studioIds', 'personIds', 'parentId'}.where(query.containsKey), [name]);
       });
     }
+  });
+
+  group('someone', () {
+    const person = BaseItemDto({'Id': 'x', 'Type': 'Person'});
+    (Lineups, FakeServer) newSutWith({required List<Map<String, Object?>> videos}) => newSut({
+      'GET /Items': (ApiRequest request) => switch (request.uri.queryParameters) {
+        {'mediaTypes': 'Audio', 'includeItemTypes': 'Audio', 'personIds': 'x'} => newPage([
+          {'Id': 'song', 'Type': 'Audio'},
+        ]),
+        {'mediaTypes': 'Video', 'personIds': 'x'} => newPage(videos),
+        _ => newPage(const []),
+      },
+    });
+
+    test('who is in videos plays those, and no songs', () async {
+      final (sut, server) = newSutWith(videos: [newEpisode('e1')]);
+
+      expect(idsOf(await sut.of(person)), ['e1']);
+      expect(idsOf(await sut.shuffled(person)), ['e1']);
+      expect(server.requests, hasLength(2));
+    });
+
+    test('who only made music plays that', () async {
+      final (sut, server) = newSutWith(videos: const []);
+
+      expect(idsOf(await sut.of(person)), ['song']);
+      expect(server.requests.last.uri.queryParametersAll['sortBy']!.first, 'Album');
+      expect(idsOf(await sut.shuffled(person)), ['song']);
+      expect(server.requests.last.uri.queryParametersAll['sortBy'], ['Random']);
+    });
   });
 
   group('shuffled', () {

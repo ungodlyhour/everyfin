@@ -62,6 +62,9 @@ class Work {
   final int total;
 
   BaseItemKind get kind => query.kinds.single;
+
+  /// Whether playing the person plays this. Books are only read or heard one by one.
+  bool get isPlayedWithPerson => kind != BaseItemKind.book && kind != BaseItemKind.audioBook;
 }
 
 /// People, and what they are in.
@@ -74,6 +77,7 @@ class People {
     BaseItemKind.episode,
     BaseItemKind.musicVideo,
     BaseItemKind.video,
+    BaseItemKind.audio,
     BaseItemKind.book,
     BaseItemKind.audioBook,
   ];

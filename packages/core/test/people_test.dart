@@ -65,6 +65,25 @@ void main() {
     expect(server.requests.first.uri.queryParameters, containsPair('personIds', 'ann'));
   });
 
+  test('getWork finds the songs of someone who only made music', () async {
+    final server = FakeServer({
+      'GET /Items': (ApiRequest request) => switch (request.uri.queryParameters['includeItemTypes']) {
+        'Audio' => {
+          'Items': [
+            {'Id': 'a1', 'Type': 'Audio'},
+          ],
+          'TotalRecordCount': 1,
+        },
+        _ => {'Items': const <Object?>[], 'TotalRecordCount': 0},
+      },
+    });
+
+    final work = await People(client: server.client()).getWork('cleo');
+
+    expect(work.map((work) => (work.kind, work.items.single.id)), [(BaseItemKind.audio, 'a1')]);
+    expect(work.single.query.sorts, contains(work.single.query.sort));
+  });
+
   test('namesOf lists people of one kind', () {
     expect(sut.namesOf(PersonKind.writer), ['Ben']);
     expect(sut.namesOf(PersonKind.composer), isEmpty);

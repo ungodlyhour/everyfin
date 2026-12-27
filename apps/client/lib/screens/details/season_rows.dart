@@ -14,7 +14,6 @@ import '../../components/section_column.dart';
 import '../../components/single_stop.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
 import 'episode_row.dart';
@@ -60,7 +59,6 @@ class SeasonRows extends StatefulWidget {
 class _SeasonRowsState extends State<SeasonRows> {
   /// So many hold the place of those that are on their way.
   static const _expected = 4;
-  static const _emptyHeight = 48.0;
   static const _failureHeight = 230.0;
 
   /// Before what comes after them.
@@ -188,16 +186,5 @@ class _SeasonRowsState extends State<SeasonRows> {
   Section _link(String id, String text, {required VoidCallback onSelect}) =>
       linkSection(context, id: id, text: text, onSelect: onSelect);
 
-  Section _buildEmpty() => Section(
-    id: 'episodes-none',
-    height: _emptyHeight * RoomText.growthOf(context),
-    canFocus: false,
-    builder: (_, {required isAutofocused}) => Padding(
-      padding: Room.marginsOf(context),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(t('library_empty'), style: TextStyles.small),
-      ),
-    ),
-  );
+  Section _buildEmpty() => emptySection(context, id: 'episodes-none', text: t('library_empty'));
 }

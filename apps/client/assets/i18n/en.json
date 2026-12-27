@@ -931,6 +931,7 @@
   "people": "People",
   "people_title": "Who's watching?",
   "percent": "{number}%",
+  "person_empty": "There is nothing of theirs on this server",
   "photo_album": "Album",
   "photo_albums": "Photo albums",
   "photo_broken": "This picture can't be shown",

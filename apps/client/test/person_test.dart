@@ -17,8 +17,20 @@ const _person = <String, Object?>{
   'ProductionLocations': ['Bergen'],
 };
 
-/// Opens a film with this person in it, and then their page.
-Future<TestContext> _open(WidgetTester tester, {int films = 2, bool canPlay = true}) async {
+const _nothing = 'There is nothing of theirs on this server';
+
+final _songs = [
+  for (var i = 1; i <= 3; i++)
+    {'Id': 'a$i', 'Name': 'Song $i', 'Type': 'Audio', 'MediaType': 'Audio', 'AlbumId': 'album$i'},
+];
+
+/// Opens a film with this person in it, and then their page. They have [others] of other kinds too.
+Future<TestContext> _open(
+  WidgetTester tester, {
+  int films = 2,
+  bool canPlay = true,
+  Map<String, List<Map<String, Object?>>> others = const {},
+}) async {
   final ctx = await TestContext.onPageOf(
     tester,
     newFilm(
@@ -38,10 +50,11 @@ Future<TestContext> _open(WidgetTester tester, {int films = 2, bool canPlay = tr
       'GET /Items/p1': _person,
       'GET /Items': (ApiRequest request) {
         final query = request.uri.queryParameters;
-        final isTheirs = query['personIds'] == 'p1' && query['includeItemTypes'] == 'Movie';
-        return isTheirs
-            ? newPage([for (var i = 1; i <= films && i <= 20; i++) newFilm(i)], total: films)
-            : newPage(const []);
+        return switch (query['includeItemTypes']) {
+          _ when query['personIds'] != 'p1' => newPage(const []),
+          'Movie' => newPage([for (var i = 1; i <= films && i <= 20; i++) newFilm(i)], total: films),
+          final kind => newPage(others[kind] ?? const []),
+        };
       },
     },
   );
@@ -147,6 +160,72 @@ void main() {
     await ctx.press([select]);
 
     expect(ctx.server.changes, ['POST /UserFavoriteItems/p1']);
+    await ctx.finish();
+  });
+
+  group('of someone who only made music', () {
+    Future<TestContext> open(WidgetTester tester) async {
+      final ctx = await _open(tester, films: 0, others: {'Audio': _songs});
+      await ctx.press([select]);
+      return ctx;
+    }
+
+    testWidgets('has their songs, and starts a mix from the one chosen', (tester) async {
+      final ctx = await open(tester);
+      expect(find.text('Songs'), findsOneWidget);
+      expect(find.text(_nothing), findsNothing);
+      expect(tester.widget<ItemCard>(find.byType(ItemCard).first).shape, CardShape.square);
+
+      await ctx.press([down, right, select]);
+
+      expect(ctx.server.to('/Items/a2/InstantMix'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('mixes them', (tester) async {
+      final ctx = await open(tester);
+
+      await ctx.press([right, select]);
+
+      final asked = ctx.server.to('/Items').last.uri.queryParameters;
+      expect((asked['personIds'], asked['includeItemTypes'], asked['sortBy']), ('p1', 'Audio', 'Random'));
+      expect(find.text('There is nothing to play here'), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('has nothing to mix for someone who only wrote books', (tester) async {
+    final ctx = await _open(
+      tester,
+      films: 0,
+      others: const {
+        'Book': [
+          {'Id': 'b1', 'Name': 'The Sea Wall', 'Type': 'Book'},
+        ],
+      },
+    );
+
+    await ctx.press([select]);
+
+    expect(find.text('Books'), findsOneWidget);
+    expect(find.text('Shuffle'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('says that there is nothing of theirs, once that is known', (tester) async {
+    final ctx = await _open(tester, films: 0);
+    final slow = ctx.server.answers['GET /Items'] = Completer<Object?>();
+    await ctx.press([select]);
+    expect(find.text('Favourite'), findsOneWidget);
+    expect(find.text(_nothing), findsNothing);
+
+    slow.complete(newPage(const []));
+    await ctx.settle();
+
+    expect(find.text(_nothing), findsOneWidget);
+    expect(find.text('Shuffle'), findsNothing);
+    await ctx.press([down]);
+    expect(ctx.isHighlighted('Favourite'), isTrue);
     await ctx.finish();
   });
 

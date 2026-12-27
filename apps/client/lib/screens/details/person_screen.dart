@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
+import '../../components/link_section.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
 import '../../components/quiet_panel.dart';
@@ -62,7 +63,7 @@ class PersonScreen extends StatelessWidget {
       isOnlyRow: work?.isEmpty ?? false,
       builder: (_, missing) => PersonView(
         person: person,
-        work: work ?? const [],
+        work: work,
         missing: missing,
         instead: isWaiting ? null : instead,
         isWaiting: isWaiting,
@@ -85,14 +86,16 @@ class PersonView extends StatelessWidget {
   const PersonView({
     super.key,
     required this.person,
-    required this.work,
+    this.work,
     this.missing = const [],
     this.instead,
     this.isWaiting = false,
   });
 
   final BaseItemDto person;
-  final List<Work> work;
+
+  /// Null as long as it is not known.
+  final List<Work>? work;
 
   /// What else they are in that the library does not have.
   final List<BaseItemDto> missing;
@@ -107,14 +110,18 @@ class PersonView extends StatelessWidget {
   Widget build(BuildContext context) {
     return DetailsPage(
       // People have none. Their portrait would be blown up to a chin.
-      backdrop: [for (final part in work) ...part.items, ...missing].map((item) => item.backdrop).nonNulls.firstOrNull,
+      backdrop: [
+        for (final part in work ?? const <Work>[]) ...part.items,
+        ...missing,
+      ].map((item) => item.backdrop).nonNulls.firstOrNull,
       heading: (node) => _Heading(person: person, focusNode: node),
       canOpenHeading: person.overview?.isNotEmpty ?? false,
       actions: isWaiting ? null : _actions(context),
       sections: [
         if (instead case final build?)
           Section(id: 'instead', height: 200, builder: (node, {required isAutofocused}) => build(node)),
-        for (final part in work) _section(context, part),
+        for (final part in work ?? const <Work>[]) _section(context, part),
+        if (work case []) emptySection(context, id: 'nothing', text: t('person_empty')),
         if (missing.isNotEmpty) missingSection(context, missing),
       ],
     );
@@ -124,7 +131,7 @@ class PersonView extends StatelessWidget {
       ? [RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))]
       : pageActions(context, person, [
           PageAction(favoriteButton(context, person)),
-          if (work.isNotEmpty && canPlayItem(context, person))
+          if ((work?.any((part) => part.isPlayedWithPerson) ?? false) && canPlayItem(context, person))
             PageAction(
               RowAction(
                 label: t('shuffle'),
@@ -137,14 +144,15 @@ class PersonView extends StatelessWidget {
   Section _section(BuildContext context, Work part) {
     final title = _describeKind(part.kind);
     final isWide = const {BaseItemKind.episode, BaseItemKind.video, BaseItemKind.musicVideo}.contains(part.kind);
+    final shape = part.kind == BaseItemKind.audio ? CardShape.square : CardShape.poster;
     return itemSection(
       context,
       id: part.kind.value,
       title: title,
       items: part.items,
-      shape: isWide ? CardShape.wide : CardShape.poster,
+      shape: isWide ? CardShape.wide : shape,
       onShowAll: part.total > part.items.length
-          ? () => openList(context, title: '${person.name} · $title', query: part.query)
+          ? () => openList(context, title: '${person.name} · $title', query: part.query, shape: shape)
           : null,
     );
   }
@@ -155,6 +163,7 @@ String _describeKind(BaseItemKind kind) => switch (kind) {
   BaseItemKind.series => t('series'),
   BaseItemKind.episode => t('episodes'),
   BaseItemKind.musicVideo => t('music_videos'),
+  BaseItemKind.audio => t('songs'),
   BaseItemKind.book => t('books'),
   BaseItemKind.audioBook => t('audiobooks'),
   _ => t('videos'),

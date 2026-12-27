@@ -854,6 +854,14 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 **Check:** open a film in each kind, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two. Compare the line in About with the specifications of the device.
 
+### TTL-10: the page of a person
+
+- It has everything they are in or made, in a row for each kind: films, series, episodes, videos, songs and books. The songs are there for composers and others from the notes of music, who have nothing else. Whoever the search finds has more than a name.
+- Play and Shuffle take what there is to watch, and for someone who only made music their songs. There is no Shuffle for someone who only wrote or read books.
+- When nothing of theirs is on the server, or not where this person may look, one quiet line says so. It comes once that is known, and not while the page still looks.
+
+**Check:** search for the composer of an album and open them: their songs are there. Shuffle them, and choose one. Take the music library away from this person and open the composer again: the page says that there is nothing. Do it on a phone and on a TV, where the highlight stays on the buttons.
+
 ## Finding a title quickly
 
 ### FND-1: the number keys as letters in the search
