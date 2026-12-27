@@ -2170,6 +2170,11 @@ class Playback {
         return;
       }
 
+      // Someone may have left after it was ready, and before it was here.
+      if (isStale()) {
+        return await _reporter.abandon(plan);
+      }
+
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
       _isLineOld = false;
