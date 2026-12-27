@@ -71,6 +71,7 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
   const isSong = item.MediaType === 'Audio';
   const chosen = Object.assign(like ? carry(like, item) : {}, tracks);
   const [own = {}] = item.MediaSources || [];
+  const wanted = chosen.source || own.Id;
   const isKnownBeyond = without.includes(markWords(chosen.subtitle));
 
   const choose = async (areWordsDrawn) => {
@@ -81,7 +82,7 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
       MaxStreamingBitrate: limit,
       StartTimeTicks: Math.round(from * TICKS),
       // Jellyfin 10.11 forgets which tracks were asked for when no version is named.
-      MediaSourceId: chosen.source || own.Id,
+      MediaSourceId: wanted,
       AudioStreamIndex: chosen.audio,
       SubtitleStreamIndex: chosen.subtitle,
       EnableDirectPlay: !without.includes('file'),
@@ -115,7 +116,7 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
   };
 
   const [segments, lyrics, first] = await Promise.all([
-    isSong ? null : orElse(server.ask(`/MediaSegments/${id}`), null),
+    isSong ? null : orElse(server.ask(`/MediaSegments/${wanted || id}`), null),
     isSong && item.HasLyrics !== false ? orElse(server.ask(`/Audio/${id}/Lyrics`), null) : null,
     isKnownBeyond ? draw().then((drawn) => drawn || choose(false)) : choose(false),
   ]);

@@ -12,6 +12,7 @@ import { findHeaders } from './cast_page/site.mjs';
 
 const folder = new URL('../site/public/cast/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, folder), 'utf8');
+const TICKS = 1e7;
 const scripts = readdirSync(folder).filter((name) => name.endsWith('.js'));
 
 /** A device that knows what is [known], up to so many lines of a picture and pictures in a second. */
@@ -76,7 +77,7 @@ suite('abilities', () => {
 });
 
 suite('offers', () => {
-  const part = (Type, start, end) => ({ Type, StartTicks: start * 1e7, EndTicks: end * 1e7 });
+  const part = (Type, start, end) => ({ Type, StartTicks: start * TICKS, EndTicks: end * TICKS });
   const parts = [part('Intro', 10, 60), part('Recap', 70, 100), part('Outro', 1100, 1200)];
   const film = { end: 1200, hasNext: true };
   const watch = (actions, isEpisode = false) => watchOffers(parts, { actions, isEpisode });
@@ -117,7 +118,7 @@ suite('offers', () => {
 
 suite('subtitles', () => {
   test('reads what the server makes of plain ones', () => {
-    const event = (Text, start, end) => ({ Text, StartPositionTicks: start * 1e7, EndPositionTicks: end * 1e7 });
+    const event = (Text, start, end) => ({ Text, StartPositionTicks: start * TICKS, EndPositionTicks: end * TICKS });
     const { lines } = readLines({ TrackEvents: [event('<i>One</i>\\Ntwo', 1, 2), event('{\\an8}High', 2, 3), event('', 3, 4), event('No time', 5, 5)] });
     assert.deepEqual(lines, [
       { start: 1, end: 2, isTop: false, text: 'One\ntwo' },
@@ -250,6 +251,17 @@ suite('title', () => {
     const { body } = server.asked.find(({ path }) => /PlaybackInfo/.test(path));
     assert.deepEqual([body.MediaSourceId, body.SubtitleStreamIndex, body.StartTimeTicks, body.MaxStreamingBitrate], ['b1', 3, 125000000, 5e6]);
     assert.deepEqual([opened.isConverted, opened.type, opened.end, opened.url], [true, 'application/x-mpegurl', 60, 'http://server/videos/b/master.m3u8']);
+  });
+
+  test('knows the parts of the version that is on, and not those of another', async () => {
+    const server = newServer();
+    const { ask } = server;
+    const credits = (start) => [{ Type: 'Outro', StartTicks: start * TICKS, EndTicks: (start + 60) * TICKS }];
+    const parts = { b1: credits(100), b2: credits(200) };
+    server.ask = async (path, more) => (path.startsWith('/MediaSegments/') ? { Items: parts[path.split('/').pop()] } : ask(path, more));
+    const own = await openTitle(server, 'b', { limit: 1, device });
+    const other = await openTitle(server, 'b', { tracks: { source: 'b2' }, limit: 1, device });
+    assert.deepEqual([own.segments, other.segments], [parts.b1, parts.b2]);
   });
 
   test('has the server draw the words that failed here, and draws them itself where it may not', async () => {
