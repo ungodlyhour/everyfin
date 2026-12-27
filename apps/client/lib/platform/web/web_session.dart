@@ -1,0 +1,460 @@
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
+import 'package:web/web.dart' as web;
+
+import '../shared/player_calls.dart';
+import 'ask_browser.dart';
+import 'piece_stream.dart';
+
+/// What a [VideoPlayer] is asked to open.
+typedef Wanted = ({Uri uri, bool isGrowing, bool hasPicture, bool hasSound});
+
+/// One video or song in the player that a browser has.
+class WebSession implements PlayerSession {
+  WebSession(this._video, this._wanted, {required void Function() onSize, required void Function() onClosed})
+    : _onSize = onSize,
+      _onClosed = onClosed {
+    _video
+      ..defaultPlaybackRate = 1
+      ..playbackRate = 1;
+    for (final event in ['loadedmetadata', 'loadeddata', 'canplay', 'seeked', 'progress']) {
+      _on(event, _look);
+    }
+    _on('loadedmetadata', _onSize);
+    _on('resize', _onSize);
+    _on('ended', () => _isPlayWanted ? _end() : null);
+    _on('error', () => unawaited(_explain()));
+    _on('pause', _onPause);
+    _on('play', _onPlay);
+  }
+
+  /// A server may still be busy with the beginning, or with the place of a jump.
+  static const _patience = Duration(seconds: 60);
+
+  /// For how long nothing of a file comes until its line counts as broken. Browsers wait on without a word.
+  static const _droughtLimit = Duration(seconds: 10);
+  static const _droughtStep = Duration(seconds: 1);
+
+  /// How many seconds the sound goes on after a jump until the picture has to be there. Then no film has none for so long.
+  static const _blindLimit = 3;
+
+  /// Nobody sees the difference, and a jump would take a moment.
+  static const _samePlace = 0.005;
+
+  static const _closed = PlayerException('Closed');
+
+  final web.HTMLVideoElement _video;
+  final Wanted _wanted;
+  final void Function() _onSize;
+  final void Function() _onClosed;
+  final _calls = PlayerCalls();
+  final _events = StreamController<PlayerEvent>.broadcast();
+  final _ending = web.AbortController();
+  final _waits = <({bool Function() isSo, Completer<void> done})>{};
+  Future<void>? _prepared;
+  PieceStream? _pieces;
+  PlayerException? _problem;
+  Timer? _drought;
+
+  /// Where it was sent last, and how many pictures there had been until then. Null once more have come.
+  ({double to, int pictures})? _jump;
+  bool _isPlayWanted = false;
+  bool _isReady = false;
+  bool _isOver = false;
+
+  Uri get uri => _wanted.uri;
+
+  /// Whether nothing more comes of this, so that it has to be opened anew.
+  bool get isDone => _calls.isClosed || _problem != null;
+
+  void _on(String event, void Function() onEvent) => _video.addEventListener(
+    event,
+    ((web.Event _) => onEvent()).toJS,
+    web.AddEventListenerOptions(signal: _ending.signal),
+  );
+
+  /// Completes as soon as [isSo], which is looked at with everything that the element says.
+  Future<void> _until(bool Function() isSo) {
+    if (_problem ?? (_calls.isClosed ? _closed : null) case final PlayerException problem) {
+      return Future.error(problem);
+    }
+
+    final done = Completer<void>();
+    _waits.add((isSo: isSo, done: done));
+    _look();
+    return done.future.timeout(_patience, onTimeout: () => throw const PlayerException('Nothing came'));
+  }
+
+  void _look() {
+    for (final wait in {..._waits.where((wait) => wait.isSo())}) {
+      _waits.remove(wait);
+      wait.done.complete();
+    }
+  }
+
+  void _endWaits(PlayerException problem) {
+    final waits = {..._waits};
+    _waits.clear();
+    for (final wait in waits) {
+      wait.done.completeError(problem);
+    }
+  }
+
+  /// Whoever waits hears of it, and otherwise it is said once.
+  void _fail(PlayerException problem, {bool isDecoderLost = false}) {
+    if (isDone) {
+      return;
+    }
+
+    _problem = problem;
+    _stopWatching();
+    if (_isReady && _waits.isEmpty) {
+      _events.add(PlayerFailed(problem.reason, isRefusal: problem.isRefusal, isDecoderLost: isDecoderLost));
+    }
+    _endWaits(problem);
+  }
+
+  /// Browsers say the same of a file that they do not know and of one that is not there, so this asks the server.
+  Future<void> _explain() async {
+    final error = _video.error;
+    final reason = '${error?.code} ${error?.message}';
+    switch (error?.code) {
+      case web.MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
+        final isThere = await _isThere();
+        _fail(PlayerException(reason, isRefusal: isThere));
+      case web.MediaError.MEDIA_ERR_DECODE:
+        _fail(PlayerException(reason, isRefusal: !_isReady), isDecoderLost: _isReady);
+      case _:
+        _fail(PlayerException(reason));
+    }
+  }
+
+  Future<bool> _isThere() async {
+    final ending = web.AbortController();
+    try {
+      final asked = web.window.fetch('$uri'.toJS, web.RequestInit(signal: ending.signal)).toDart;
+      return (await asked.timeout(_droughtLimit)).ok;
+    } on Object {
+      return false;
+    } finally {
+      // Nobody wants what is in it.
+      ending.abort();
+    }
+  }
+
+  /// Looks once a second whether it goes on, while it is meant to.
+  void _watch() {
+    _stopWatching();
+    var (seen, since) = (_progress, 0);
+    _drought = Timer.periodic(_droughtStep, (_) {
+      final now = _progress;
+      since = now == seen ? since + 1 : 0;
+      seen = now;
+      if (_droughtStep * since >= _droughtLimit && !_isWaitingWorthIt) {
+        _fail(const PlayerException('Nothing comes any more'));
+      } else if (_isBlind) {
+        _fail(const PlayerException('No picture came after a jump', isRefusal: true));
+      }
+    });
+  }
+
+  /// hls.js says itself when pieces do not come, and those of a channel take their time.
+  bool get _isWaitingWorthIt => _pieces != null || _wanted.isGrowing;
+
+  /// Whether the picture stands still since the last jump while the sound goes on. Firefox before 160 did so with HEVC in an
+  /// MKV. Out of sight a browser makes no pictures, and then this says nothing.
+  bool get _isBlind {
+    final jump = _jump;
+    if (jump == null || web.document.hidden) {
+      _jump = null;
+      return false;
+    }
+    if (_shownPictures != jump.pictures || _video.videoWidth == 0) {
+      _jump = null;
+      return false;
+    }
+
+    return _video.currentTime - jump.to > _blindLimit;
+  }
+
+  int get _shownPictures => _video.getVideoPlaybackQuality().totalVideoFrames;
+
+  /// Where it is, and how much waits to be shown.
+  (double, Duration?) get _progress => (_video.currentTime, _findRange()?.ahead);
+
+  void _stopWatching() {
+    _drought?.cancel();
+    _drought = null;
+  }
+
+  @override
+  Stream<PlayerEvent> get events => _events.stream;
+
+  /// A song that follows another is prepared before anybody opens it.
+  @override
+  Future<void> prepare({Duration? start}) =>
+      _calls.run(() => _prepared ??= _prepare(_toSeconds(start ?? Duration.zero)));
+
+  Future<void> _prepare(double start) async {
+    if (PieceStream.isPossible && uri.path.endsWith('.m3u8')) {
+      final pieces = await PieceStream.open(_video, uri, start: start, isGrowing: _wanted.isGrowing, onFailed: _fail);
+      if (_calls.isClosed) {
+        return pieces.close();
+      }
+
+      _pieces = pieces;
+    } else {
+      _video.src = '$uri';
+    }
+    await _until(() => _video.readyState >= web.HTMLMediaElement.HAVE_METADATA);
+    if (_wanted.hasPicture && _video.videoWidth == 0) {
+      throw const PlayerException('No picture that this browser knows', isRefusal: true);
+    }
+    if (_pieces == null && start > 0) {
+      _goTo(_clamp(start));
+    }
+    await _until(() => _isShown);
+    if (_wanted.hasSound && _isMute) {
+      throw const PlayerException('No sound that this browser knows', isRefusal: true);
+    }
+    _isReady = true;
+  }
+
+  bool get _isShown => !_video.seeking && _video.readyState >= web.HTMLMediaElement.HAVE_CURRENT_DATA;
+
+  /// Whether the browser leaves out the sound, which it does without a word. Each has a name of its own for that.
+  bool get _isMute => switch (_video) {
+    _ when _video.has('audioTracks') => _video.audioTracks.length == 0,
+    _ when _video.has('mozHasAudio') => !_video.mozHasAudio!,
+    _ => false,
+  };
+
+  @override
+  Future<void> play() => _calls.run(() async {
+    _isPlayWanted = true;
+    // It would begin again.
+    if (_video.ended) {
+      return _end();
+    }
+
+    _watch();
+    _video.play().toDart.then((_) {}, onError: _onPlayRefused).ignore();
+  });
+
+  /// Without a press before, no page may make a sound. Pausing or closing it meanwhile ends up here as well.
+  void _onPlayRefused(Object error) {
+    if (_isPlayWanted && !isDone && '$error'.contains('NotAllowed')) {
+      _isPlayWanted = false;
+      _events.add(const PlayerInterrupted());
+    }
+  }
+
+  @override
+  Future<void> pause() => _calls.run(() async {
+    _isPlayWanted = false;
+    _stopWatching();
+    _video.pause();
+  });
+
+  /// Phones do so for a call, and some browsers have a button of their own.
+  void _onPause() {
+    if (_isPlayWanted && _video.paused && !_video.ended && !isDone) {
+      _isPlayWanted = false;
+      _events.add(const PlayerInterrupted());
+    }
+  }
+
+  void _onPlay() {
+    if (!_isPlayWanted && !_video.paused && !isDone) {
+      _isPlayWanted = true;
+      _events.add(const PlayerReleased());
+    }
+  }
+
+  void _end() {
+    if (!_isOver) {
+      _isOver = true;
+      _stopWatching();
+      _events.add(const PlayerEnded());
+    }
+  }
+
+  @override
+  Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) =>
+      _calls.run(() async {
+    final place = _clamp(_toSeconds(position));
+    if (_wanted.isGrowing && place > _reach) {
+      throw const PlayerException('It has not got that far');
+    }
+
+    _isOver = false;
+    if (_video.seeking || (place - _video.currentTime).abs() > _samePlace) {
+      _goTo(place);
+    }
+    await _until(() => _isShown);
+  });
+
+  void _goTo(double place) {
+    _jump = (to: place, pictures: _shownPictures);
+    _video.currentTime = place;
+  }
+
+  /// How far a video goes that is still being made, in seconds.
+  double get _reach {
+    final seekable = _video.seekable;
+    return _pieces?.reach ?? (seekable.length == 0 ? 0 : seekable.end(seekable.length - 1));
+  }
+
+  double _clamp(double place) {
+    final end = _wanted.isGrowing ? double.infinity : _video.duration;
+    return end.isNaN ? place : min(place, end);
+  }
+
+  static double _toSeconds(Duration position) => position.inMicroseconds / Duration.microsecondsPerSecond;
+
+  static Duration _toDuration(double seconds) =>
+      Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+
+  /// Safari alone lets a page choose.
+  @override
+  Future<bool> selectAudio(int? Function(int count) find) => _calls.run(() async {
+    final tracks = _video.has('audioTracks') ? _video.audioTracks : null;
+    final wanted = tracks == null || tracks.length == 0 ? null : find(tracks.length);
+    if (wanted == null) {
+      return false;
+    }
+
+    for (var at = 0; at < tracks!.length; at++) {
+      tracks[at].enabled = at == wanted;
+    }
+    return true;
+  });
+
+  @override
+  Future<List<InnerTrack>> listSubtitles() async => const [];
+
+  @override
+  Stream<List<InnerPiece>> readSubtitles(int place) => const Stream.empty();
+
+  @override
+  Future<bool> setSpeed(double speed) => _calls.run(() async {
+    _video.playbackRate = speed;
+    return true;
+  });
+
+  @override
+  Future<Duration> getPosition() => _calls.run(() async => _toDuration(_video.currentTime));
+
+  /// What nobody may fail with. Null when there is nothing to tell.
+  T? _ask<T>(T? Function() ask) {
+    try {
+      return isDone ? null : ask();
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<ShownRange?> getShownRange() async => _ask(() {
+    if (_video.videoWidth == 0 || !_isShown) {
+      return null;
+    }
+
+    final picture = web.VideoFrame(_video);
+    try {
+      final range = switch (picture.colorSpace.transfer) {
+        // Firefox does not say.
+        null => null,
+        'pq' => VideoRangeType.hdr10,
+        'hlg' => VideoRangeType.hlg,
+        _ => VideoRangeType.sdr,
+      };
+      if (range == null) {
+        return null;
+      }
+
+      final isConverted = range != VideoRangeType.sdr && !BrowserAbilities.hasHdrScreen;
+      return (range: isConverted ? VideoRangeType.sdr : range, isConverted: isConverted);
+    } finally {
+      picture.close();
+    }
+  });
+
+  @override
+  Future<PictureWork?> getPictureWork() async => _ask(
+    () => _video.videoWidth == 0
+        ? null
+        : (
+            decoder: null,
+            name: null,
+            dropped: _video.getVideoPlaybackQuality().droppedVideoFrames,
+            screenRate: null,
+            tries: null,
+          ),
+  );
+
+  @override
+  Future<PlayedSound?> getPlayedSound() async => _ask(() => _pieces?.sound);
+
+  @override
+  Future<Arrival> getArrival() async =>
+      _ask(() {
+        final range = _findRange();
+        return Arrival(
+          received: _pieces?.received,
+          busy: _pieces?.busy,
+          buffered: range?.ahead ?? Duration.zero,
+          kept: range?.behind,
+        );
+      }) ??
+      const Arrival();
+
+  /// How much there is of the video around the place where it is.
+  ({Duration behind, Duration ahead})? _findRange() {
+    final now = _video.currentTime;
+    final ranges = _video.buffered;
+    for (var at = 0; at < ranges.length; at++) {
+      if (ranges.start(at) <= now && now <= ranges.end(at)) {
+        return (behind: _toDuration(now - ranges.start(at)), ahead: _toDuration(ranges.end(at) - now));
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> setBitrate(int bitrate) async {}
+
+  @override
+  Future<void> setVolume(double volume) => _calls.run(() async => _video.volume = volume);
+
+  @override
+  Future<void> close() async {
+    if (_calls.isClosed) {
+      return;
+    }
+
+    _calls.close();
+    _ending.abort();
+    _stopWatching();
+    // Those who wait have heard of it.
+    _prepared?.ignore();
+    _endWaits(_closed);
+    _pieces?.close();
+    _video
+      ..pause()
+      ..removeAttribute('src')
+      // Lets go of what it has loaded, and of the line to the server.
+      ..load();
+    _onClosed();
+    unawaited(_events.close());
+  }
+}
+
+extension on web.HTMLVideoElement {
+  external bool? get mozHasAudio;
+}

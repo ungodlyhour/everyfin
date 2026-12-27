@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/web.dart';
@@ -20,9 +22,14 @@ import 'web_player.dart';
 class WebPlatform implements ClientPlatform {
   WebPlatform._({required this.store, required this.page, required BrowserAbilities abilities, required Logger logger})
     : _abilities = abilities,
-      player = WebPlayer(logger),
+      player = WebPlayer(),
       spare = BrowserFiles(logger, name: nameOfStore(Uri.base)),
-      _light = ScreenLight(logger);
+      _light = ScreenLight(logger) {
+    Timer(_restAtStart, () => unawaited(_abilities.tryHdr()));
+  }
+
+  /// Until then the browser is busy with the first pages.
+  static const _restAtStart = Duration(seconds: 2);
 
   /// The letters of all languages, see tool/toolchain/web_letters.py, and what hands pieces of a video to a browser.
   static const licences = {'Noto': 'noto', 'hls.js': 'hls'};

@@ -51,7 +51,7 @@ enum PictureDecoder { graphicsChip, processor }
 /// How the pictures of a video get on the screen. The [name] of what decodes them tells more to people who know it.
 /// [dropped] is how many came too late to be shown, and [screenRate] how many the screen shows a second. [tries] is how
 /// often the player began until the first of them came. Null for what the device does not say.
-typedef PictureWork = ({PictureDecoder decoder, String? name, int? dropped, double? screenRate, int? tries});
+typedef PictureWork = ({PictureDecoder? decoder, String? name, int? dropped, double? screenRate, int? tries});
 
 /// The sound that comes out of a video. The server looks at a channel once and keeps what it saw, so this can be another
 /// than it says. The [codec] goes by the name that servers have for it. Null for what the device does not say.

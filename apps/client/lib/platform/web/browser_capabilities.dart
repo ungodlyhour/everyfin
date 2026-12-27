@@ -4,8 +4,17 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 /// A video that a browser is asked about.
 typedef VideoQuestion = ({String type, int width, int height, int rate, bool isHdr});
 
-/// What a browser says yes to: [videos] and [types] as whole files, and [pieces] where a script hands them over.
-typedef BrowserAnswers = ({Set<VideoQuestion> videos, Set<String> types, Set<String> pieces, bool hasHdrScreen});
+/// What a browser says yes to: [videos] and [types] as whole files, and [pieces] where a script hands them over. Whether it
+/// [convertsHdr] to ordinary colours by itself only matters when the screen has no other. Not every one lets a page choose
+/// among the sounds of a file ([picksSound]).
+typedef BrowserAnswers = ({
+  Set<VideoQuestion> videos,
+  Set<String> types,
+  Set<String> pieces,
+  bool hasHdrScreen,
+  bool convertsHdr,
+  bool picksSound,
+});
 
 /// One size of a codec, by its names with 8 and with 10 bits a colour.
 typedef _Step = ({String? plain, String? deep, int width, int height, int rate, int? level});
@@ -66,7 +75,7 @@ const _codecs = [
   ),
 ];
 
-/// The server's names for sound, and what a browser calls it.
+/// The server's names for sound, and what a browser calls it, also by itself in a file for videos.
 const _sounds = {
   'aac': 'audio/mp4; codecs="mp4a.40.2"',
   'mp3': 'audio/mpeg',
@@ -77,6 +86,17 @@ const _sounds = {
   'alac': 'audio/mp4; codecs="alac"',
   'vorbis': 'audio/webm; codecs="vorbis"',
   'pcm_s16le': 'audio/wav; codecs="1"',
+};
+const _soundNames = {
+  'aac': 'mp4a.40.2',
+  'mp3': 'mp3',
+  'ac3': 'ac-3',
+  'eac3': 'ec-3',
+  'opus': 'opus',
+  'flac': 'flac',
+  'alac': 'alac',
+  'vorbis': 'vorbis',
+  'pcm_s16le': '1',
 };
 
 /// Kinds of file for videos and for songs.
@@ -100,8 +120,10 @@ const _songs = {
   'wav': 'audio/wav; codecs="1"',
 };
 
-/// What a WebM may have inside, whatever else the browser knows.
-const _inWebm = ['vp8', 'vp9', 'av1', 'opus', 'vorbis'];
+/// Those that take nothing but codecs without fees.
+const _freeFiles = ['webm'];
+
+String _inFile(String file, String codec) => '${_files[file]}; codecs="$codec"';
 const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 const _hdr = [VideoRangeType.hdr10, VideoRangeType.hdr10Plus, VideoRangeType.hlg];
 
@@ -122,6 +144,10 @@ final videoQuestions = [
 final typeQuestions = {
   ..._sounds.values,
   ..._files.values,
+  for (final file in _files.keys)
+    for (final name in _soundNames.values) _inFile(file, name),
+  for (final file in _freeFiles)
+    for (final codec in _codecs) _inFile(file, codec.steps.first.plain!),
   ..._songs.values,
   for (final codec in _codecs)
     if (codec.otherName case final String name) codec.typeOf(name),
@@ -135,6 +161,9 @@ final pieceQuestions = {
 /// Apple's rules for videos in pieces know these, and MP3 only outside of MP4.
 const _pieceSounds = ['aac', 'ac3', 'eac3', 'opus', 'flac', 'alac'];
 
+/// What hls.js finds in MPEG, where channels have theirs.
+const _channelSounds = ['aac', 'ac3'];
+
 /// What the browser plays by its own [answers].
 PlaybackCapabilities readBrowser(BrowserAnswers answers) {
   final video = [for (final codec in _codecs) ?_readVideo(codec, answers)];
@@ -143,10 +172,26 @@ PlaybackCapabilities readBrowser(BrowserAnswers answers) {
       if (answers.types.contains(type)) name,
   ];
   bool comesInPieces(String type) => answers.pieces.contains(type);
+  final inPieces = [
+    for (final name in _pieceSounds)
+      if (sounds.contains(name) && comesInPieces(_sounds[name]!)) name,
+  ];
 
+  final files = _listFiles(_files, answers);
   return PlaybackCapabilities(
-    containers: _listFiles(_files, answers),
-    codecsIn: const {'webm': _inWebm},
+    containers: [...files.where((file) => !_freeFiles.contains(file))],
+    codecsIn: {
+      for (final file in files.where(_freeFiles.contains))
+        file: [
+          for (final codec in _codecs)
+            if (answers.types.contains(_inFile(file, codec.steps.first.plain!))) codec.name,
+        ],
+    },
+    soundsIn: {
+      for (final file in files)
+        if (sounds.any((name) => !answers.types.contains(_inFile(file, _soundNames[name]!))))
+          file: [...sounds.where((name) => answers.types.contains(_inFile(file, _soundNames[name]!)))],
+    },
     video: video,
     audioCodecs: sounds,
     segmentFormat: SegmentFormat.fmp4,
@@ -156,11 +201,13 @@ PlaybackCapabilities readBrowser(BrowserAnswers answers) {
             comesInPieces(codec.typeOf(codec.steps.first.plain!)))
           codec.name,
     ],
-    segmentAudioCodecs: [
-      for (final name in _pieceSounds)
-        if (sounds.contains(name) && comesInPieces(_sounds[name]!)) name,
-    ],
+    segmentAudioCodecs: inPieces,
+    channelAudioCodecs: [..._channelSounds.where(inPieces.contains)],
     audioContainers: _listFiles(_songs, answers),
+    opensPieceLists: true,
+    goesByPieces: true,
+    landsExactly: true,
+    picksSound: answers.picksSound,
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: answers.hasHdrScreen ? _hdr : const [],
@@ -183,6 +230,10 @@ VideoSupport? _readVideo(_Codec codec, BrowserAnswers answers) {
     return null;
   }
 
+  // Some say yes to HDR whatever the screen is, and then show it in faint colours.
+  final isHdrRight = answers.hasHdrScreen
+      ? plays(step, step.deep, isHdr: true)
+      : answers.convertsHdr && plays(step, step.deep);
   return VideoSupport(
     codec: codec.name,
     maxWidth: step.width,
@@ -190,7 +241,7 @@ VideoSupport? _readVideo(_Codec codec, BrowserAnswers answers) {
     isUprightShown: true,
     maxBitDepth: plays(step, step.deep) ? 10 : 8,
     maxLevel: step.level,
-    ranges: [VideoRangeType.sdr, if (plays(step, step.deep, isHdr: true)) ..._hdr],
+    ranges: [VideoRangeType.sdr, if (isHdrRight) ..._hdr],
     refusedTags: [
       if (codec.otherName case final String name when !answers.types.contains(codec.typeOf(name))) codec.otherTag!,
     ],

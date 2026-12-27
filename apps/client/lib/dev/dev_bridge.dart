@@ -308,7 +308,7 @@ class DevBridge {
     return {
       'range': shown?.range.value,
       'isConverted': shown?.isConverted,
-      'decoder': work?.decoder.name,
+      'decoder': work?.decoder?.name,
       'dropped': work?.dropped,
       'tries': work?.tries,
       'sound': sound?.codec,
