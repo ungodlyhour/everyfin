@@ -1179,6 +1179,10 @@ Quick Connect gives a device a number, and whoever is signed in elsewhere says t
 - **What a list begins with is a part of it** (`ListHead`), for menus and settings as for rows with pictures. The field to search in is in there and not above it, so on a phone on its side it leaves the room to the list. While someone types, the list stays the same one with other lines, or the field in it would lose the keyboard.
 - **Turning off "Always ask for my PIN" takes the PIN**, turning it on does not. Otherwise somebody who was handed the phone could make sure to get in later.
 
+### What a page says of a file
+
+The labels have a ground of their own that nothing shines through, so they are read on every picture without any blur, and the names are written out, because the signs of Dolby and DTS need a licence. Their place has the same height whatever they say (`FileBadges`), because a card knows nothing of the file and the answer only comes when the page is open.
+
 ### Subtitles
 
 Subtitles and sounds have their names from one place (`nameTracks`), which looks at all of them together, because only then does it show what tells one from another: the language, a mark, a title that says more than the codec, or a number. The name that Jellyfin puts together (`English - SUBRIP - External`) is never shown, and is only read for the language where 10.11 says that nowhere else.

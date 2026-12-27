@@ -695,7 +695,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 ### PPL-5: settings that follow the person
 
-- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is on a TV, the typeface, how subtitles look, what happens at intros and credits and after a long pause, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is on a TV, the typeface, how subtitles look, what happens at intros and credits and after a long pause, loudness, theme songs, what the page of a title says of its file, the next episode, books and slideshows. It is also back after the app was removed and installed again.
 - Not what belongs to the device: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR, and how large everything is at a desk. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
@@ -870,14 +870,22 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 **Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Press the button without the internet.
 
-### TTL-9: how good the picture is
+### TTL-9: what the file is
 
-- The line of facts under a title has one word for the size of the picture and one for its colours: "4K" and "Dolby Vision". It says what the chosen version is, not what this device makes of it.
-- The words are HDR10, HDR10+, HLG and Dolby Vision. With several in one file it is Dolby Vision, whatever else is inside. "HDR" alone is for files that are HDR and break the rules of their kind, and for servers that do not tell the kinds apart. A film in 3D is called that, and never HDR for it.
-- Cards in rows and lists do not have these words.
+- The page of everything that has a file says what that is, in small labels between the facts and the buttons: films, episodes, videos, music videos, recordings, trailers and audiobooks. A series, a season, a collection and an episode that is not there have none. Neither have cards and the heading of the first page.
+- In this order, each only when the server says so: the size of the picture ("4K"), its codec ("HEVC"), its kind of HDR, the sound ("Dolby Atmos 7.1", "AAC Stereo"), how many subtitles there are or the language of the only ones, the kind of file with its bitrate ("MKV · 25.9 Mbps"), and "3D".
+- It is about the chosen version, and not about what this device makes of it. The sound is the one that would play. Whoever chooses another version or another sound sees that there at once.
+- The kinds of HDR are HDR10, HDR10+, HLG and Dolby Vision. With several in one file it is Dolby Vision, whatever else is inside. "HDR" alone is for files that are HDR and break the rules of their kind, and for servers that do not tell the kinds apart. A film in 3D is called that, and never HDR for it.
+- Atmos and DTS:X are only named when the server has found them in the sound. A title that says so is not enough.
+- An album says what all its songs share: "FLAC", "24-bit / 96 kHz", and the bitrate if it is the same for all. An audiobook says the same of itself.
+- HDR has a colour of its own, and so has sound from Dolby and DTS. They stay the same whatever colours the icon has. The words can be read on every picture.
+- It is one row. On a page as narrow as a phone upright a video has two: what is seen, and what is heard. What does not fit is left out, first the kind of file, then the subtitles.
+- Their place is there from the start, so nothing below moves for them when the server has answered. Only where it knows nothing at all of a file, that place goes again on a phone. They take no question of their own.
+- They are no buttons, so the highlight never stops on them. A screen reader says them as one sentence, with what did not fit.
+- "Picture and sound quality on the pages of titles", in the settings under Display, turns them off for this person on all devices. Then the line of facts has one word for the size of the picture and one for its colours, as "4K" and "Dolby Vision".
 - About says which kinds of HDR the screen of this device shows.
 
-**Check:** open a film in each kind, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two. Compare the line in About with the specifications of the device.
+**Check:** open a film in each kind of HDR, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two, then another sound. Open a film with Atmos, and one that has the word only in the title of its sound. Open an album in FLAC, and one with songs of two kinds. Do it on a TV, on a phone upright and with the largest texts, on a slow line, and see that nothing below the labels moves. Turn them off and open the first film again. Compare the line in About with the specifications of the device.
 
 ### TTL-10: the page of a person
 
