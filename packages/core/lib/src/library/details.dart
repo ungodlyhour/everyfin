@@ -36,10 +36,10 @@ class ItemDetails {
         : ItemDetails(item: item, version: version, nextUp: nextUp, following: following, isInterim: true);
   }
 
-  /// For when it was watched to the end, and the server has not said so yet.
-  ItemDetails get asWatched => ItemDetails(
-    item: item.asWatched,
-    version: version.asWatched,
+  /// For when the title or a version of it [isOver], and the server has not said so yet. Another version keeps its place.
+  ItemDetails asWatched(bool Function(String id) isOver) => ItemDetails(
+    item: isOver(item.id!) ? item.asWatched : item,
+    version: isOver(version.id!) ? version.asWatched : version,
     nextUp: nextUp,
     following: following,
     isInterim: isInterim,
@@ -143,7 +143,7 @@ class DetailsLoader {
   /// Finds the version this device plays best.
   final MediaSourceInfo? Function(BaseItemDto item)? _findVersion;
 
-  /// Whether a title was watched to the end here just now, which the server may not know yet.
+  /// Whether a title or a version was watched to the end here just now, which the server may not know yet.
   final bool Function(String itemId)? _isOver;
 
   /// Everything about what a [card] stands for. It may know little more than the id. Starts with the version watched
@@ -163,7 +163,7 @@ class DetailsLoader {
       isWatchedEpisode ? _optional(_library.getFollowing(item, limit: 1), const []) : Future.value(const []),
     ).wait;
     final details = ItemDetails(item: item, version: version, nextUp: nextUp, following: following.firstOrNull);
-    return _isOver?.call(id) ?? false ? details.asWatched : details;
+    return _isOver == null ? details : details.asWatched(_isOver);
   }
 
   /// The season that [card] stands for. Its episodes come with it when the card says which series it is from.

@@ -215,8 +215,8 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
 
   /// Both the button and the row of episodes move on, whichever the remote is on. Music that ends moves nothing.
   void _onPlayed(LastPlayed? last) {
-    if (last?.isOver(_item.id!) ?? false) {
-      setState(() => _watched = widget.details.asWatched);
+    if (last != null && last.isOver(_item.id!)) {
+      setState(() => _watched = widget.details.asWatched(last.isOver));
     }
     if (!_isInSeries(last?.item) && !_isInSeries(last?.upNext)) {
       return;

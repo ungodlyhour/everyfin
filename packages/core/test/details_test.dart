@@ -46,6 +46,11 @@ void main() {
       'UserData': {'PlaybackPositionTicks': 100},
     };
 
+    final half = {
+      ...other,
+      'UserData': {'PlaybackPositionTicks': const Duration(minutes: 5).inTicks},
+    };
+
     group('of an episode', () {
       Map<String, Object?> episode(Map<String, Object?> marks) => {
         'Id': 'e1',
@@ -97,11 +102,22 @@ void main() {
     });
 
     test('has nothing left of a film that is over here, whatever the server still says', () async {
-      final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other}, isOver: (id) => id == 'm1');
+      final (sut, _, _) = newSut({
+        'GET /Items/m1': film,
+        'GET /Items/m1-4k': half,
+      }, isOver: const {'m1', 'm1-4k'}.contains);
 
       final ItemDetails(:item, :version) = await sut.load(const BaseItemDto({'Id': 'm1'}));
 
       expect((item.isPlayed, version.isPlayed, version.resumePosition), (true, true, Duration.zero));
+    });
+
+    test('leaves a version its own place while another one is over here', () async {
+      final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': half}, isOver: (id) => id == 'm1');
+
+      final ItemDetails(:item, :version) = await sut.load(const BaseItemDto({'Id': 'm1'}));
+
+      expect((item.isPlayed, version.isPlayed, version.resumePosition), (true, false, const Duration(minutes: 5)));
     });
 
     test('asks once when the wanted version is the item itself', () async {

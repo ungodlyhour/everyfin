@@ -596,6 +596,7 @@ void main() {
         await pumpEventQueue();
 
         expectWatched();
+        expect(ctx.sut.lastPlayed.value!.isOver('short'), isTrue);
       });
 
       test('counts as watched at its own end', () async {

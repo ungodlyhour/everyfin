@@ -959,13 +959,14 @@ class QueuePlayer {
 
     // While the next one loads, the player still says how the one before ended.
     final isOpen = state.value.phase == QueuePhase.open;
-    final PlaybackState(:phase, :duration) = playback.state.value;
+    final PlaybackState(:phase, :source, :duration) = playback.state.value;
     final position = isOpen ? playback.position.value : Duration.zero;
     final isWatched = duration > Duration.zero && position >= duration * watchedShare;
     final isFinished =
         state.value.phase == QueuePhase.upNext || (isOpen && (phase == PlaybackPhase.ended || isWatched));
     return LastPlayed(
       item: current.item,
+      versionId: source?.id,
       upNext: isFinished ? after?.item : current.item,
       position: isFinished ? after?.item.resumePosition ?? Duration.zero : position,
       played: {for (final entry in entries.take(index + 1)) entry.item.id!},

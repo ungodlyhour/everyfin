@@ -13,6 +13,10 @@ const _length = Duration(minutes: 20);
 
 /// Has one film, and answers late when it hears where that stopped.
 class _Server {
+  _Server({this.other});
+
+  /// Another version of it.
+  final Map<String, Object?>? other;
   var _marks = <String, Object?>{'PlaybackPositionTicks': const Duration(minutes: 16).inTicks};
   final told = Completer<void>();
 
@@ -24,7 +28,8 @@ class _Server {
       {'Name': 'End credits', 'StartPositionTicks': const Duration(minutes: 17).inTicks},
     ],
     'MediaSources': [
-      {'Id': 'm1', 'Container': 'mkv', 'RunTimeTicks': _length.inTicks, 'SupportsDirectPlay': true},
+      {'Id': 'm1', 'Name': 'Short', 'Container': 'mkv', 'RunTimeTicks': _length.inTicks, 'SupportsDirectPlay': true},
+      ?other,
     ],
     'UserData': _marks,
   };
@@ -74,6 +79,33 @@ void main() {
     await ctx.settle();
     expect(resume, findsNothing);
     expect(ctx.session.player.playback.isOver('m1'), isFalse, reason: 'the server knows more from here on');
+    await ctx.finish();
+  });
+
+  testWidgets('another version of it keeps its place, also before the server has heard of the end', (tester) async {
+    final server = _Server(other: {'Id': 'long', 'Name': 'Long', 'RunTimeTicks': _length.inTicks});
+    final ctx = await TestContext.onPageOf(tester, server.film, {
+      ...server.answers,
+      'GET /Items/long': {
+        ...server.film,
+        'Id': 'long',
+        'UserData': {'PlaybackPositionTicks': const Duration(minutes: 5).inTicks},
+      },
+    });
+    unawaited(ctx.session.player.play(BaseItemDto(server.film), tracks: const TrackChoice(sourceId: 'm1')));
+    await ctx.settle();
+    ctx.platform.player.sessions.last.position = const Duration(minutes: 17, seconds: 5);
+    await ctx.settle();
+    await ctx.press([up, select]);
+    await ctx.settle();
+    expect(find.text('Version: Short'), findsOneWidget);
+    expect(find.textContaining('Resume'), findsNothing);
+
+    await ctx.press([down, select, down, select]);
+
+    expect(find.text('Version: Long'), findsOneWidget);
+    expect(find.text('Resume from 5:00'), findsOneWidget);
+    server.told.complete();
     await ctx.finish();
   });
 }

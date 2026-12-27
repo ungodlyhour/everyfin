@@ -117,6 +117,13 @@ void main() {
     expect((left.isOver('m1'), watched.isOver('m1'), watched.isOver('m0')), (false, true, false));
   });
 
+  test('is over in the version that was on, and in no other', () {
+    final left = LastPlayed(item: item('m1'), upNext: item('m1'), versionId: 'short');
+    final watched = LastPlayed(item: item('m1'), upNext: null, versionId: 'short');
+
+    expect((left.isOver('short'), watched.isOver('short'), watched.isOver('long')), (false, true, false));
+  });
+
   group('placeIn', () {
     final sut = LastPlayed(item: item('e2'), upNext: item('e3'));
 
