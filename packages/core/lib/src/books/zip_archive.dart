@@ -145,7 +145,9 @@ class ZipArchive {
 
   /// The first [size] bytes or fewer, without fetching the rest.
   Future<Uint8List> readStart(ZipEntry entry, int size) async {
-    final packed = await _readPart(entry, min(entry.packedSize, max(size, _smallestStart)));
+    // What does not get any smaller when it is packed gets a little larger, by 5 bytes for each 16 kB at most.
+    final packedSize = size + size ~/ _smallestStart + 5;
+    final packed = await _readPart(entry, min(entry.packedSize, max(packedSize, _smallestStart)));
     return packed.unpack(limit: size);
   }
 

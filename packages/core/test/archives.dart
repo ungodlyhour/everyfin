@@ -9,6 +9,7 @@ import 'adapters.dart';
 Uint8List newZip(
   Map<String, Object> files, {
   bool isDeflated = true,
+  bool isTight = true,
   bool isLocked = false,
   List<int> before = const [],
   int method = 8,
@@ -17,7 +18,7 @@ Uint8List newZip(
   final index = BytesBuilder();
   for (final MapEntry(key: name, value: content) in files.entries) {
     final bytes = content is String ? utf8.encode(content) : content as List<int>;
-    final packed = isDeflated ? deflate(bytes) : bytes;
+    final packed = isDeflated ? deflate(bytes, isTight: isTight) : bytes;
     final title = utf8.encode(name);
     // The same numbers stand in front of the file and in the index.
     final facts = _numbers([

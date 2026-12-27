@@ -109,6 +109,8 @@ void main() {
       test('refuses a book $name', () async => expectLater(openEpub(files), throwsProblem(BookProblem.damaged)));
     }
 
+    // For WebAssembly, Dart's own reader of texts has an assertion that some of these do not meet (3.14). Only tests have assertions.
+    // Without them it reads as everywhere else.
     test('survives damage anywhere', () async {
       final whole = newZip(newNovel(), isDeflated: false);
       final random = Random(5);
@@ -126,7 +128,7 @@ void main() {
           // The only thing it may throw.
         }
       }
-    });
+    }, testOn: '!dart2wasm');
 
     test('reads on past a broken file', () async {
       final bytes = newZip(newNovel());
@@ -169,14 +171,17 @@ void main() {
     });
   });
 
-  test('measures a photo with a lot written in front of it', () async {
-    // The facts of a picture come in pieces of at most 64 KB.
-    final note = [0xff, 0xe2, 0xff, 0xff, ...Uint8List(0xfffd)];
-    final photo = [0xff, 0xd8, ...note, ...note, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0];
-    final sut = await openEpub(newNovel(extra: {'OEBPS/photo.jpg': photo}));
+  for (final (isTight, how) in [(true, 'well'), (false, 'without getting any smaller')]) {
+    test('measures a photo with a lot written in front of it, which was packed $how', () async {
+      // The facts of a picture come in pieces of at most 64 KB.
+      final note = [0xff, 0xe2, 0xff, 0xff, ...Uint8List(0xfffd)];
+      final photo = [0xff, 0xd8, ...note, ...note, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0];
+      final book = newZip(newNovel(extra: {'OEBPS/photo.jpg': photo}), isTight: isTight);
+      final sut = await Epub.open(await openZip(book));
 
-    expect(await sut.getPictureSize('OEBPS/photo.jpg'), (width: 600, height: 400));
-  });
+      expect(await sut.getPictureSize('OEBPS/photo.jpg'), (width: 600, height: 400));
+    });
+  }
 
   group('places', () {
     test('are counted as the official app does', () async {
