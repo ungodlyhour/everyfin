@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/option_menu.dart';
 import '../components/setting_list.dart';
+import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -19,6 +20,9 @@ bool hasBrowser(BuildContext context) {
 /// A page of the server's own, at the address that it is reached at now.
 Uri _serverPage(BuildContext context, String place) =>
     SessionScope.of(context).client.resolve('/web/').replace(fragment: place);
+
+/// Where our plugin is set up.
+Uri pluginPage(BuildContext context) => _serverPage(context, '/configurationpage?name=$appName');
 
 /// The way to the pages where the server is looked after, for whoever does that. Null for all others.
 SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.isAdministrator && hasBrowser(context)

@@ -14,6 +14,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../find_server.dart';
 import '../web_pages.dart';
+import 'plugin_rows.dart';
 import 'settings_page.dart';
 
 /// The server someone is signed in to, and the way there.
@@ -109,9 +110,12 @@ class _ServerPageState extends State<ServerPage> {
   };
 
   @override
-  Widget build(BuildContext context) => Observe(
-    _addresses.all,
-    builder: (context, addresses) => SettingsPage(
+  Widget build(BuildContext context) =>
+      ObserveAll([_addresses.all, _session.plugin.answer, _session.profile.user], builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
+    final addresses = _addresses.all.value;
+    return SettingsPage(
       title: _session.account.serverName,
       detail: [_version, _place].where((part) => part.isNotEmpty).join(' · '),
       rows: [
@@ -138,7 +142,8 @@ class _ServerPageState extends State<ServerPage> {
           onSelect: (_) => _addAddress(),
         ),
         ?keeperRow(context),
+        ...pluginRows(_session),
       ],
-    ),
-  );
+    );
+  }
 }

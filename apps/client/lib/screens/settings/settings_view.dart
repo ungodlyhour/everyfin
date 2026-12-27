@@ -24,6 +24,7 @@ import 'display_page.dart';
 import 'home_settings.dart';
 import 'language_row.dart';
 import 'playback_settings.dart';
+import 'plugin_rows.dart';
 import 'profile_page.dart';
 import 'requests_page.dart';
 import 'screensaver_page.dart';
@@ -122,6 +123,7 @@ class _SettingsViewState extends State<SettingsView> {
           ])
             SettingRow(label: t(key), icon: icon, onSelect: _opens(const ServerPage())),
           ?keeperRow(context),
+          ...pluginRows(session),
         ],
       ),
       (
