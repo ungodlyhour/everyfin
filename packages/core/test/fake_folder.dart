@@ -28,7 +28,7 @@ class MemoryFolder implements DownloadFolder {
   /// For what goes behind what is there already.
   Exception? appendFailure;
 
-  /// What a file waits for before it gets another name or goes.
+  /// What a file waits for before it is written, gets another name or goes.
   Future<void>? Function(String what)? hold;
 
   /// What was done to it, such as `append song.mp3`.
@@ -88,6 +88,7 @@ class MemoryFolder implements DownloadFolder {
   @override
   Future<void> write(String name, Uint8List bytes) async {
     _note('write $name');
+    await hold?.call('write');
     files[name] = bytes;
   }
 

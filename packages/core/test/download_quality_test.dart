@@ -390,6 +390,29 @@ void main() {
       expect(ctx.of().find('series')?.unplayedCount, 3);
     });
 
+    for (final (name, take) in [
+      ('in its place', (PersonDownloads here, DownloadOffer offer) => here.replace([here.find('s1e1')!], [offer])),
+      ('beside what is here', (PersonDownloads here, DownloadOffer offer) => here.add(offer)),
+    ]) {
+      test(
+        'was watched all the same when it was asked for before that and is wanted $name without the server',
+        () async {
+          addEpisodes(2);
+          await ctx.take('s1e1', quality: _small);
+          await settle();
+          final offer = await look('s1e1', Quality.best);
+          home.mark('s1e1', {'Played': true});
+          await ctx.run(ctx.of().compare);
+          home.isAway = true;
+
+          await ctx.run(() => take(ctx.of(), offer));
+          expect(titles(), [('s1e1', Quality.best)]);
+          expect(ctx.of().wishes.single.titles.single.isPlayed, isTrue);
+          expect(ctx.of().find('series')?.unplayedCount, 3);
+        },
+      );
+    }
+
     test('is wanted for as long as it is on its way, while the copy plays', () async {
       addEpisodes(5);
       await ctx.take('series', kind: DownloadKind.next, quality: _small);

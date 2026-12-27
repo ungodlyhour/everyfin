@@ -712,7 +712,7 @@ void main() {
     test('everything takes along what becomes whole while the rest goes', () async {
       final whole = Completer<void>();
       final gone = Completer<void>();
-      ctx.folder.hold = (what) => what == 'rename' ? whole.future : gone.future;
+      ctx.folder.hold = (what) => {'rename': whole.future, 'delete': gone.future}[what];
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
       await ctx.take('film');
       expect(ctx.folder.log.last, 'rename srv-film.mkv.1000.part');

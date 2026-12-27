@@ -76,7 +76,7 @@ class DownloadOffer {
   /// What somebody chose. What comes of it is a matter of each file, see [TitleFile.forecast].
   final Quality quality;
 
-  /// How often the server had said how it stands with what is here when this was asked for. Someone may take a while to choose.
+  /// How much news of the server [PersonDownloads] had counted when this was asked for. Someone may take a while to choose.
   final int round;
 
   /// See [DownloadWish.key]. Null when there is nothing.
@@ -204,7 +204,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<bool>? _comparing;
   Future<void>? _refreshingNext;
 
-  /// How often the server has said how it stands with what is here.
+  /// How often the server has said how it stands with what is here, or has heard that something was watched.
   int _round = 0;
 
   /// One word of the server is written down at a time, because each says how many more were watched since the last one.
@@ -523,23 +523,32 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       return;
     }
 
-    await _downloads.put(
-      _account.id,
-      DownloadWish(
-        kind: offer.kind,
-        titles: titles,
-        addedAt: _now(),
-        holder: offer.holder,
-        parents: offer.parents,
-        mayCost: mayCost,
-        quality: offer.quality,
+    // What is just being written down is known then, and has this wish as well.
+    await _inTurn(
+      () => _downloads.put(
+        _account.id,
+        DownloadWish(
+          kind: offer.kind,
+          titles: titles,
+          addedAt: _now(),
+          holder: offer.holder,
+          parents: offer.parents,
+          mayCost: mayCost,
+          quality: offer.quality,
+        ).map(_bringUpToDate),
+        outdated: _listOutdated(titles),
       ),
-      outdated: _listOutdated(titles),
     );
     if (!isAll) {
       unawaited(refreshAgain());
     }
   }
+
+  /// [item] from an offer with what is known of it by now. Someone may have taken a while to choose.
+  BaseItemDto _bringUpToDate(BaseItemDto item) => switch (_known.titles[item.id] ?? _known.others[item.id]) {
+    BaseItemDto(:final UserItemDataDto userData) => BaseItemDto({...item.json, 'UserData': userData.json}),
+    _ => item,
+  };
 
   /// Has what is in [offers] brought here in the place of these [copies], wherever this person wanted those. All else that
   /// was chosen with them stays as it is. [file] is for one title by itself, and otherwise each keeps its version. The rest
@@ -585,7 +594,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       return wish;
     }
 
-    final titles = [for (final title in wish.titles) others[_nameOf(title)] ?? title];
+    final titles = [
+      for (final title in wish.titles)
+        switch (others[_nameOf(title)]) {
+          final BaseItemDto other => _bringUpToDate(other),
+          null => title,
+        },
+    ];
     final qualities = {for (final title in titles) TitleCopy.qualityOf(title.mediaSources.first)};
     return wish.copyWith(
       titles: titles,
@@ -776,7 +791,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     required bool isTold,
     bool isMoving = false,
   }) async {
-    await _notes.change(id, change, isTold: isTold, isMoving: isMoving);
+    final before = _notes[id]?.isPlayed;
+    final noted = _notes.change(id, change, isTold: isTold, isMoving: isMoving);
+    if (isTold && _notes[id]?.isPlayed != before) {
+      // The server counts otherwise from now on.
+      _round++;
+    }
+    await noted;
     _downloads.recountUntold();
     final isNext = wishes.any((wish) => wish.kind == DownloadKind.next && wish.titles.any((title) => title.id == id));
     if (isTold && isNext && (_notes[id]?.isPlayed ?? false)) {

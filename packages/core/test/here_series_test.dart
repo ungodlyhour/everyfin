@@ -292,6 +292,77 @@ void main() {
       expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
     });
 
+    group('when what was asked before is wanted without the server,', () {
+      late DownloadOffer offer;
+
+      setUp(() async {
+        home.isAway = false;
+        await ctx.run(sut.look);
+        offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['s2e1']!), DownloadKind.title));
+      });
+
+      Future<void> leave() async {
+        home.isAway = true;
+        await ctx.run(sut.look);
+      }
+
+      for (final (name, watchOne) in [
+        (
+          'and the app has compared since',
+          () async {
+            home.mark('s1e1', {'Played': true});
+            await ctx.run(ctx.of().compare);
+          },
+        ),
+        (
+          'and the server has heard of one since',
+          () async {
+            await leave();
+            await watch('s1e1');
+            home.isAway = false;
+            await ctx.run(ctx.of().tell);
+          },
+        ),
+        ('and one was watched since', () => watch('s1e1')),
+        (
+          'and one was watched and taken away since',
+          () async {
+            await watch('s1e1');
+            await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
+          },
+        ),
+      ]) {
+        test(name, () async {
+          await watchOne();
+          await leave();
+          await ctx.run(() => ctx.of().add(offer));
+          expect(ctx.of().hasTitle('s2e1'), isTrue);
+          expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+          await ctx.restart();
+          expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+        });
+      }
+    });
+
+    test('when an older offer is wanted while the app writes down what it has compared', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      final person = ctx.of();
+      final offer = await ctx.run(() => person.look(BaseItemDto(home.items['s2e1']!), DownloadKind.title));
+      home.mark('s1e1', {'Played': true});
+      final written = Completer<void>();
+      ctx.folder.hold = (_) => written.future;
+      final compared = ctx.run(person.compare);
+      await pumpEventQueue();
+      home.isAway = true;
+      final added = ctx.run(() => person.add(offer));
+      await pumpEventQueue();
+      written.complete();
+      await (compared, added).wait;
+      expect(person.hasTitle('s2e1'), isTrue);
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
     test('when one is watched here that was watched elsewhere before more of the series came', () async {
       home
         ..isAway = false
