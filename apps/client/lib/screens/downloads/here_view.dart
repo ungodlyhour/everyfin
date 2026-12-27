@@ -292,7 +292,7 @@ class _HereViewState extends State<HereView> {
 
   Section _buildComing(DownloadWish wish) {
     final progress = _here.sumUp(wish);
-    final DownloadWish(:item) = wish;
+    final item = _here.find(wish.item.id!) ?? wish.item;
     return _row(
       id: 'coming-${wish.key}',
       item: item,
