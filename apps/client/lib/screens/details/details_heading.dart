@@ -272,7 +272,10 @@ class _DetailsHeadingState extends State<DetailsHeading> {
         ? ShadedName(
             child: WholeWords(_name, style: style, maxLines: _mostNameLines),
           )
-        : Text(_name, style: style, maxLines: 2);
+        : ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: Backdrop.wordsWidthOf(context)),
+            child: Text(_name, style: style, maxLines: 3),
+          );
   }
 }
 

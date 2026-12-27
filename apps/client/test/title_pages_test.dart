@@ -14,6 +14,7 @@ import 'package:client/screens/open_item.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -409,6 +410,23 @@ void main() {
         final beside = await ctx.brightestIn(Rect.fromLTRB(2, place.top, place.left - 2, place.bottom));
         expect(contrast(Palette.text, beside), greaterThan(3));
         await ctx.finish();
+      });
+    }
+
+    for (final size in const [_tablet, Size(1024, 768)]) {
+      testWidgets('stays where the picture is dark at $size, and is whole', (tester) async {
+        for (final name in const [
+          name,
+          'Borat: Kulturelle Lernung von Amerika, um Benefiz für glorreiche Nation von Kasachstan zu machen',
+        ]) {
+          final ctx = await _open(tester, {...film, 'Name': name}, size: size);
+
+          final words = nameOf(name);
+          final paragraph = find.descendant(of: words, matching: find.byType(RichText));
+          expect(tester.renderObject<RenderParagraph>(paragraph).didExceedMaxLines, isFalse, reason: name);
+          expect(tester.getRect(words).right, lessThan(size.width * 0.701), reason: name);
+          await ctx.finish();
+        }
       });
     }
   });
