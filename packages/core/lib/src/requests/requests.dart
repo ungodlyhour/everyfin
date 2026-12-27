@@ -22,6 +22,9 @@ enum RequestFilter { waiting, all, own }
 
 const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
 
+/// Numbers count only until another service answers.
+typedef _RequestKey = ({int moves, int id});
+
 /// What can be found by its name.
 const _named = {..._kinds, BaseItemKind.person: OutsideKind.person};
 
@@ -40,7 +43,9 @@ class Requests {
        _client = client,
        _profile = profile,
        _now = now,
-       _logger = logger;
+       _logger = logger {
+    connection.moves.listen((_) => _askAnew());
+  }
 
   final SeerrConnection _connection;
   final JellyfinClient _client;
@@ -57,12 +62,13 @@ class Requests {
   /// How many wait for an answer, for those who decide. Otherwise 0.
   final waiting = Observable(0);
 
-  /// Goes up with everything someone here asked for, took back or decided, also when it was refused.
+  /// Goes up with everything someone here asked for, took back or decided, also when it was refused. And when another
+  /// service answers from now on.
   final acts = Observable(0);
 
   /// What became of those that waited until someone here decided or took them back, which a list on its way may not know
   /// yet. Null where someone else was quicker.
-  final _settled = <int, Standing?>{};
+  final _settled = <_RequestKey, Standing?>{};
 
   final _reports = <String, Report>{};
 
@@ -626,6 +632,7 @@ class Requests {
     final waiting = ref.kind == OutsideKind.series ? ownWaiting(title.report(is4k: is4k)) : null;
     if (waiting != null) {
       try {
+        await _requireSame(service, waiting);
         final changed = await service.changeSeasons(waiting, {...waiting.seasons, ...seasons}.toList()..sort());
         return _compare(changed, seasons);
       } on SeerrRefused catch (error) {
@@ -668,10 +675,14 @@ class Requests {
       report.requests.where((request) => request.status == RequestStatus.waiting && _isOwn(request)).firstOrNull;
 
   /// Whether nobody has to decide on a request any more that a list still has as waiting.
-  bool isSettled(TitleRequest request) => request.status == RequestStatus.waiting && _settled.containsKey(request.id);
+  bool isSettled(TitleRequest request) =>
+      request.status == RequestStatus.waiting && _settled.containsKey(_keyOf(request));
+
+  _RequestKey _keyOf(TitleRequest request) => (moves: _connection.moves.value, id: request.id);
 
   /// How it stands with what was asked for. Null as long as nobody knows what someone else decided.
-  Standing? standingOf(RequestEntry entry) => isSettled(entry.request) ? _settled[entry.request.id] : entry.standing;
+  Standing? standingOf(RequestEntry entry) =>
+      isSettled(entry.request) ? _settled[_keyOf(entry.request)] : entry.standing;
 
   Future<void> withdraw(TitleRequest request) =>
       _settle(request, (service) => service.withdraw(request.id), becomes: Standing.free);
@@ -689,23 +700,42 @@ class Requests {
     );
   }
 
-  Future<void> retry(TitleRequest request) => _change(request.title, (service) => service.retry(request.id));
+  Future<void> retry(TitleRequest request) => _change(request.title, (service) async {
+    await _requireSame(service, request);
+    await service.retry(request.id);
+  });
+
+  /// Another service can have the number of [request] for something else. So once one has taken over, it is looked at
+  /// there before anything is done to it.
+  Future<void> _requireSame(SeerrClient service, TitleRequest request) async {
+    if (_connection.moves.value == 0) {
+      return;
+    }
+
+    final title = await service.getTitle(request.title, language: language());
+    final known = title.report(is4k: request.is4k).requests;
+    if (!known.any((other) => other.id == request.id && other.askedAt == request.askedAt)) {
+      throw const SeerrRefused(Refusal.gone);
+    }
+  }
 
   Future<void> _settle(
     TitleRequest request,
     Future<void> Function(SeerrClient service) change, {
     required Standing becomes,
   }) => _change(request.title, (service) async {
+    await _requireSame(service, request);
+    final key = _keyOf(request);
     try {
       await change(service);
     } on SeerrRefused catch (error) {
       // Someone else was quicker.
       if (const {Refusal.decided, Refusal.gone}.contains(error.reason)) {
-        _settled[request.id] = error.reason == Refusal.gone ? Standing.free : null;
+        _settled[key] = error.reason == Refusal.gone ? Standing.free : null;
       }
       rethrow;
     }
-    _settled[request.id] = becomes;
+    _settled[key] = becomes;
   });
 
   /// Whatever was asked before this is out of date by then, also when it was refused.
@@ -713,11 +743,17 @@ class Requests {
     try {
       await _connection.runWithoutPictures(change);
     } finally {
-      _changed[outsideId(title.kind, title.number)] = ++_turn;
-      acts.value++;
+      _changed[outsideId(title.kind, title.number)] = _turn + 1;
+      _askAnew();
       unawaited(_getTitle(title).then<void>((_) {}, onError: (Object error) => _logger.debug('Not renewed: $error')));
-      unawaited(countWaiting());
     }
+  }
+
+  /// Has everyone who shows requests ask for them again.
+  void _askAnew() {
+    _turn++;
+    acts.value++;
+    unawaited(countWaiting());
   }
 
   /// Newest first. One's own come quickly, so that more of them are asked for at once.

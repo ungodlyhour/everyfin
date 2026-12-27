@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import 'adapters.dart';
 import 'fakes.dart';
+import 'requests_test.dart' show newRequest, newTitle;
 import 'seerr_server.dart';
 
 const _about = 'GET /everyfin/api/about';
@@ -465,6 +466,135 @@ void main() {
         expect(store.hasSession(newAccount().id), isFalse);
         await ask(sut);
         expect(server.to(trending.split(' ').last), hasLength(1));
+      });
+    });
+
+    group('what was asked for before the server took over', () {
+      const list = 'GET /api/v1/request';
+      const count = 'GET /api/v1/request/count';
+      const changes = '$throughServer/api/v1/request';
+
+      /// The service beside the server has request 4, and the one that the server asks has [there] of the same number.
+      Future<({SeerrServer server, Requests requests, ServerPlugin plugin, RequestEntry entry})> newRequests({
+        required Map<String, Object?> there,
+        List<int> seasons = const [],
+      }) async {
+        final path = seasons.isEmpty ? 'movie/9' : 'tv/9';
+        final (:server, :sut, :plugin, store: _, :profile) = newContext(
+          isConnected: true,
+          answers: {
+            list: {
+              'results': [newRequest(4, seasons: seasons)],
+            },
+            count: const {'pending': 1},
+            _me: const {'id': 2, 'jellyfinUserId': theirId, 'permissions': 2},
+            'GET $changes': {
+              'results': [there],
+            },
+            'GET $changes/count': const {'pending': 7},
+            'GET $throughServer/api/v1/$path': newTitle(9, status: 2, requests: [there]),
+            for (final change in ['POST $changes/4/approve', 'POST $changes/4/retry', 'DELETE $changes/4'])
+              change: there,
+            'PUT $changes/4': newRequest(4, seasons: const [1, 2]),
+            'POST $changes': newRequest(5, seasons: const [2]),
+            'POST /api/v1/request/4/approve': newRequest(4),
+          },
+        );
+        server.me = {...server.me, 'permissions': 2};
+        sut.start();
+        await profile.load();
+        final requests = Requests(
+          connection: sut,
+          client: server.client(address: 'http://home:8096'),
+          profile: profile,
+          language: () => _english,
+          now: () => DateTime.utc(2026, 12, 22),
+          logger: MemoryLogger(),
+        );
+        final entry = (await requests.newRequestList(RequestFilter.waiting).take(20)).single;
+        return (server: server, requests: requests, plugin: plugin, entry: entry);
+      }
+
+      Future<void> takeOver(SeerrServer server, ServerPlugin plugin) async {
+        server.answers[_about] = _plugin();
+        await plugin.ask();
+      }
+
+      final another = newRequest(4, askedAt: DateTime.utc(2025));
+      for (final (what, change, does) in [
+        (
+          'is approved',
+          (Requests sut, RequestEntry entry) => sut.decide(entry, isApproved: true),
+          'POST $changes/4/approve',
+        ),
+        ('is taken back', (Requests sut, RequestEntry entry) => sut.withdraw(entry.request), 'DELETE $changes/4'),
+        ('is tried again', (Requests sut, RequestEntry entry) => sut.retry(entry.request), 'POST $changes/4/retry'),
+      ]) {
+        test('$what there', () async {
+          final (:server, :requests, :plugin, :entry) = await newRequests(there: newRequest(4));
+          await takeOver(server, plugin);
+
+          await change(requests, entry);
+
+          expect(server.changes.skipWhile((change) => change.endsWith('logout')), [does]);
+        });
+
+        test('never $what where another request has its number', () async {
+          final (:server, :requests, :plugin, :entry) = await newRequests(there: another);
+          await takeOver(server, plugin);
+
+          await expectLater(change(requests, entry), refuses(Refusal.gone));
+
+          expect(server.changes, ['POST /api/v1/auth/logout']);
+          final now = (await requests.newRequestList(RequestFilter.waiting).take(20)).single;
+          expect((now.request.askedAt, requests.isSettled(now.request)), (DateTime.utc(2025), false));
+        });
+      }
+
+      for (final (what, there, does) in [
+        ('gets more seasons there', newRequest(4, seasons: const [1]), 'PUT $changes/4'),
+        (
+          'leaves another one with its number alone, and the seasons are asked for anew',
+          newRequest(4, seasons: const [1], askedAt: DateTime.utc(2025)),
+          'POST $changes',
+        ),
+      ]) {
+        test(what, () async {
+          final (:server, :requests, :plugin, :entry) = await newRequests(there: there, seasons: const [1]);
+          final shown = OutsideTitle(
+            item: BaseItemDto.of(id: outsideId(OutsideKind.series, 9), type: BaseItemKind.series),
+            normal: Report(standing: Standing.waiting, requests: [entry.request]),
+          );
+          await takeOver(server, plugin);
+
+          await requests.ask(shown, is4k: false, seasons: const [2]);
+
+          expect(server.changes.skip(1), [does]);
+        });
+      }
+
+      test('is asked for again, and so is how many wait', () async {
+        final (:server, :requests, :plugin, entry: _) = await newRequests(there: another);
+        await requests.countWaiting();
+        expect(requests.waiting.value, 1);
+        final before = requests.acts.value;
+
+        await takeOver(server, plugin);
+        await pumpEventQueue();
+
+        expect(requests.acts.value, before + 1);
+        expect(requests.waiting.value, 7);
+      });
+
+      test('and decided says nothing about another one with its number', () async {
+        final (:server, :requests, :plugin, :entry) = await newRequests(there: another);
+        await requests.decide(entry, isApproved: true);
+        expect(requests.isSettled(entry.request), isTrue);
+
+        await takeOver(server, plugin);
+
+        final now = (await requests.newRequestList(RequestFilter.waiting).take(20)).single;
+        expect(requests.isSettled(now.request), isFalse);
       });
     });
 

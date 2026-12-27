@@ -131,6 +131,9 @@ class SeerrConnection {
   /// Whether our server does it for this person or keeps it from them, and nobody connects anything here.
   final isUpToServer = Observable(false);
 
+  /// Goes up whenever another service may answer from now on. The number of a request says nothing there.
+  final moves = Observable(0);
+
   /// What our server answers when it asks for them. Null while it does not.
   int? _version;
   bool _isLeftOut = false;
@@ -174,8 +177,7 @@ class SeerrConnection {
     _followServer(_plugin.answer.value);
     if (address case final url? when !isUpToServer.value) {
       if (_store.cookieOf(_account.id, url: url) case final cookie?) {
-        _service = _newService(url, cookie);
-        state.value = SeerrState.on;
+        _serve(_newService(url, cookie));
       }
     }
     _plugin.answer.listen(_followServer);
@@ -214,10 +216,20 @@ class SeerrConnection {
       return;
     }
 
-    // It is the same account there. So whoever was connected keeps what is on the screen, and hears nothing of it.
+    // Mostly it is the same account there. So whoever was connected keeps what is on the screen, and hears nothing of it.
     _leaveService();
-    _service = _pictures = SeerrClient.throughServer(_client, version: version);
+    _serve(SeerrClient.throughServer(_client, version: version));
+  }
+
+  /// Has [service] answer from now on.
+  void _serve(SeerrClient service) {
+    final last = _pictures?.baseUrl;
+    _service = _pictures = service;
     state.value = SeerrState.on;
+    // Before the first answer there is nothing that could be from another one.
+    if (_facts != null && last != service.baseUrl) {
+      moves.value++;
+    }
   }
 
   void _forgetSession() {
@@ -267,7 +279,6 @@ class SeerrConnection {
   Future<void> connect(Uri url, {String? password}) async {
     await _limits.get();
     await _signIn(url, password: password, isAsked: true);
-    _startOver();
   }
 
   /// Only for this person. Nobody signs them in again but themselves.
@@ -532,8 +543,8 @@ class SeerrConnection {
     final url = address!;
     _helper = null;
     _hasSearched = false;
-    _service = _newService(url, _store.cookieOf(_account.id, url: url)!);
     _startOver();
+    _serve(_newService(url, _store.cookieOf(_account.id, url: url)!));
   }
 
   Future<void> _follow(Uri url) async {
@@ -627,9 +638,11 @@ class SeerrConnection {
         throw const SeerrRefused(Refusal.notAllowed);
       }
     }
+    if (isAsked) {
+      _startOver();
+    }
     _person = me;
-    _service = _newService(url, guest.cookie!);
-    state.value = SeerrState.on;
+    _serve(_newService(url, guest.cookie!));
   }
 
   /// Ids come with and without dashes.
@@ -637,7 +650,7 @@ class SeerrConnection {
 
   SeerrClient _newService(Uri url, String cookie) {
     late final SeerrClient service;
-    return _pictures = service = SeerrClient(
+    return service = SeerrClient(
       transport: _transport,
       baseUrl: url,
       cookie: cookie,

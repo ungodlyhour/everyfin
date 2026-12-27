@@ -660,6 +660,20 @@ void main() {
       expect(server.asked.last, 'POST /auth/logout');
     });
 
+    test('says so when another service answers than before, whose numbers are its own', () async {
+      final (server: _, :sut, store: _, kept: _, :profile) = newContext(address: beside, cookie: 'one');
+      sut.start();
+      await profile.load();
+      final moves = <int>[];
+      for (final url in [beside, elsewhere, elsewhere, beside]) {
+        await sut.refreshPerson();
+        await sut.connect(url);
+        moves.add(sut.moves.value);
+      }
+
+      expect(moves, [0, 1, 1, 2]);
+    });
+
     test('does not bring back someone who left meanwhile', () async {
       final (:server, :sut, :store, kept: _, :profile) = newContext(address: beside);
       final held = Completer<Object?>();

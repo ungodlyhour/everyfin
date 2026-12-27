@@ -1461,6 +1461,7 @@ In the app, `SeerrConnection` decides which way it is, and asks nobody for it: i
 
 - **Whoever was connected goes over at once**, without waiting for a first answer. If Seerr cannot be reached that way, they hear that it is away, and going back to the old way would sign them in and out in turns.
 - **What is on its way straight to Seerr at that moment** may fail once. What is asked again goes the new way.
+- **The number of a request counts only at the Seerr that gave it.** Nothing says whether both ways lead to the same one. So `SeerrConnection.moves` goes up when another address answers than before, and every list is asked for again. From then on until the app starts anew, `Requests` looks for a request with the same number and the same time at the title before it changes one. That is one more question for each decision, and none for whoever never went over.
 - **Pictures come through the plugin on every device.** Only those that Seerr has kept already come quicker straight from it, and each device keeps what it has shown. The app's own store asked for 20 at once, none of which it had, seven times over. Half of the times all were there after this long:
 
 | | Posters (342 wide) | Backdrops (1280 wide) |
