@@ -288,6 +288,28 @@ Opening the player takes two answers from the server: the title as it is now, an
 
 What the server says of a channel can be out of date: it looks at each once and keeps that. So the playback information also has the sound from the player (`getPlayedSound`). Media3 and mpv tell of it once some has been decoded. Apple's player and an LG TV name the track that they play, though an LG TV leaves out the codec in a TS file. An LG TV names it when a film begins. Nobody has seen it do so once another one is chosen, so there the choice counts that it said yes to. The player of a Samsung TV has a number of channels for its tracks but no codec, so nothing is said there.
 
+### Moving along a line
+
+Films, recordings, channels, songs, books that are read out and what another device plays each have a line with a mark on it. The rules for that mark are `LineMark` in the core, once for all of them. `Scrubber` says what they need to know of what plays here, and `RemoteMark` of what plays elsewhere. Nothing goes to the mark before somebody has found the place.
+
+- **A held key is a time, not a number of repeats** (`HeldRun`). The repeats only say that the key is still down. The speed doubles every 0.4 seconds, from half a minute of the video in a second to a fifth of the whole of it. So a run is the same with every remote:
+
+| | First repeat | Then every | From |
+| --- | --- | --- | --- |
+| Android, Fire TV | 400 ms, 500 up to Android 10 | 50 ms, of which our host lets through every other | `ViewConfiguration` of Android, and seen on emulators |
+| Apple TV | 400 ms | 80 ms | the engine's `TvRemoteConfig` |
+| Samsung | the TV decides | the TV decides, taken for 100 ms | read in the source of the engine, not measured |
+| LG | not known | not known | the tests take a slow and uneven one |
+| Windows | 250 to 1000 ms | 33 to 400 ms | what its settings allow |
+| Linux | 600 or 660 ms | 40 ms | the defaults of Sway and X.org |
+
+- **Letting go goes back by a quarter of a second**, to what was really on the screen then. `LineMark` keeps what it told of the run, so a picture that came late is no error of the hand. Without that everybody lands too far, by more the faster it was.
+- **A key that nobody lets go of** ends the run half a second after its last repeat, where that was. The app looks twice before it believes that, because a busy device hands over late what the remote said in time.
+- **The film waits while the key is down**, for half a second at the most. A first repeat can come later than the rest that follows a press, and the film would jump and then run.
+- **A frame costs a line and nothing more.** The mark is a `ValueListenable` that the painter of the line and the `Flow` above it repaint by (`MarkMotion`, `AboveMark`). Nothing is built or laid out for it. The time and the picture are told twenty times a second. While a key is held only one sheet of pictures is on its way, for where the mark is once that has come, because an unpacked one takes 23 MB.
+- **A hand on the line** is `LineHold`. Within 48 units of it (80 for a remote that points) the mark is under the hand. Beyond that a step to the side is worth less by the same factor for each unit, down to half a second at 0.6 of the way to the top. Since only the way to the side counts, the mark is no longer under the hand then, and glides back under it at the line. While it glides, no chapter catches it. A line on which each step is that small already, as that of a song, has none of this.
+- **Back and Escape** end a drag for good. Whoever ends it may be the page and not the line, so `LineMouse` asks before each step whether the mark is still held.
+
 ### When the device takes the sound away
 
 On Android a call, another app or pulled out headphones pause the player without anyone asking. To our own code that looked like a picture that stands still, which is opened again after 15 seconds. So a player says it (`PlayerInterrupted`), and says when it may go on (`PlayerReleased`).
@@ -591,7 +613,7 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself. What plays is a part of its own, see below, and so is what installs new versions, see [there](#new-versions). The same file runs on [phones and tablets](#android-on-phones-and-tablets).
 
 - **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide. A build for development takes either from whoever starts it, and with or without Impeller, for `tool/device/measure_android.py`.
-- **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
+- **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through. The lists still go by that, the lines no longer do.
 - **Back belongs to the app on a TV.** Since Android 13 the system may take Back for itself and leave the app without asking it. Then it could not close a menu or its screensaver, so the host always says there that the app wants it.
 - **Leaving puts the app away and does not end it**, as Android itself does since version 12. So coming back is not a new start.
 - **What was on is there again, whatever became of the app.** The player goes back to the device as soon as nobody sees the app, and is opened again, paused, for whoever returns. Android ends apps out of sight when it needs their memory. It starts them with a saved state then, and without one after somebody closed them, so the host passes that on (`isComingBack`). What was on is kept in the settings, for one person at a time (`Comeback`). Devices that do not say whether somebody comes back are left as they were: a Samsung TV shows black until Play is pressed.
