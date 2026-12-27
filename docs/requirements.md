@@ -970,7 +970,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them.
 - The limit is kept while ticking, because Seerr refuses a request that is too large as a whole.
-- More seasons for a request that still waits are added to it.
+- More seasons for a request that still waits are added to it. Seerr leaves out without a word what somebody else has just requested, so its answer is compared with what was wanted, and what is missing is said.
 - On the page of a series in the library, the row of seasons ends with how many more can be requested, or else with how it stands with those that were. OK opens the same choice. What the library has counts as there, whatever Seerr knows.
 - On a phone they are chosen on a sheet. How many seasons and episodes that is stands above its button, which is always in sight.
 

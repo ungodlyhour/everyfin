@@ -273,7 +273,7 @@ void main() {
       ('auth-me-without-cookie', 'POST /request', askFilm, Refusal.unclear),
       ('ask-nothing-left', 'PUT /request/25', change, Refusal.nothingLeft),
       ('withdraw-unknown', 'PUT /request/25', change, Refusal.gone),
-      ('withdraw-too-late', 'DELETE /request/25', withdraw, Refusal.tooLate),
+      ('withdraw-too-late', 'DELETE /request/25', withdraw, Refusal.decided),
       ('withdraw-unknown', 'DELETE /request/25', withdraw, Refusal.gone),
       ('approve-not-allowed', 'POST /request/25/approve', approve, Refusal.unclear),
       ('approve-too-late', 'POST /request/25/approve', approve, Refusal.decided),

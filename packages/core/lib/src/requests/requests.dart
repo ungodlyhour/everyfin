@@ -525,14 +525,23 @@ class Requests {
     final waiting = ref.kind == OutsideKind.series ? ownWaiting(title.report(is4k: is4k)) : null;
     if (waiting != null) {
       try {
-        return await service.changeSeasons(waiting, {...waiting.seasons, ...seasons}.toList()..sort());
+        final changed = await service.changeSeasons(waiting, {...waiting.seasons, ...seasons}.toList()..sort());
+        return _compare(changed, seasons);
       } on SeerrRefused catch (error) {
         if (error.reason != Refusal.decided && error.reason != Refusal.gone) {
           rethrow;
         }
       }
     }
-    await service.ask(ref, is4k: is4k, seasons: seasons);
+    _compare(await service.ask(ref, is4k: is4k, seasons: seasons), seasons);
+  }
+
+  /// It leaves out what someone else has asked for meanwhile, without a word.
+  static void _compare(TitleRequest request, List<int> wanted) {
+    final taken = wanted.where((number) => !request.seasons.contains(number)).length;
+    if (taken > 0) {
+      throw SeerrRefused(taken == wanted.length ? Refusal.nothingLeft : Refusal.partlyTaken);
+    }
   }
 
   /// Whether they have a request for it that [before] did not have.
@@ -590,7 +599,7 @@ class Requests {
       await change(service);
     } on SeerrRefused catch (error) {
       // Someone else was quicker.
-      if (const {Refusal.decided, Refusal.tooLate, Refusal.gone}.contains(error.reason)) {
+      if (const {Refusal.decided, Refusal.gone}.contains(error.reason)) {
         _settled[request.id] = error.reason == Refusal.gone ? Standing.free : null;
       }
       rethrow;

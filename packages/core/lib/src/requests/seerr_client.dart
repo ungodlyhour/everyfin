@@ -42,7 +42,7 @@ enum Refusal {
   blocked,
   taken,
   nothingLeft,
-  tooLate,
+  partlyTaken,
   decided,
   gone,
   noDetails,
@@ -423,16 +423,21 @@ class SeerrClient {
     return mapRequest(answer, title: title) ?? (throw const SeerrRefused(Refusal.noDetails));
   }
 
-  /// Puts [seasons] in the place of those that were asked for.
-  Future<void> changeSeasons(TitleRequest request, List<int> seasons) => _act(
-    'PUT',
-    '/request/${request.id}',
-    body: {'mediaType': 'tv', 'seasons': seasons},
-    refusals: const {202: Refusal.nothingLeft, ..._overtaken},
-  );
+  /// Puts [seasons] in the place of those that were asked for. It leaves out what someone else has asked for, so the
+  /// answer has what became of it.
+  Future<TitleRequest> changeSeasons(TitleRequest request, List<int> seasons) async {
+    final path = '/request/${request.id}';
+    final answer = await _act(
+      'PUT',
+      path,
+      body: {'mediaType': 'tv', 'seasons': seasons},
+      refusals: const {202: Refusal.nothingLeft, ..._overtaken},
+    );
+    return mapRequest(answer, title: request.title) ?? (throw _nonsense(path));
+  }
 
   Future<void> withdraw(int requestId) =>
-      _act('DELETE', '/request/$requestId', refusals: const {401: Refusal.tooLate, ..._overtaken});
+      _act('DELETE', '/request/$requestId', refusals: const {401: Refusal.decided, ..._overtaken});
 
   Future<void> decide(int requestId, {required bool isApproved}) =>
       _act('POST', '/request/$requestId/${isApproved ? 'approve' : 'decline'}', refusals: _overtaken);

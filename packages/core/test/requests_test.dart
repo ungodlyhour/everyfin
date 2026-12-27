@@ -995,6 +995,28 @@ void main() {
         expect(server.to('/api/v1/request'), isEmpty);
       });
 
+      for (final (taken, refusal) in [
+        ([1, 2], Refusal.nothingLeft),
+        ([2], Refusal.partlyTaken),
+        (const <int>[], null),
+      ]) {
+        test('${refusal == null ? 'is done' : 'fails as ${refusal.name}'} when someone else took $taken', () async {
+          Object? answer(ApiRequest request) {
+            final wanted = (request.body! as Map<String, Object?>)['seasons']! as List<Object?>;
+            return newRequest(4, seasons: [...wanted.cast<int>().where((season) => !taken.contains(season))]);
+          }
+
+          final (server: _, :sut, :connection, logger: _) = newContext({change: answer, _ask: answer});
+          await connection.refreshPerson();
+
+          for (final asker in [2, 3]) {
+            final asked = sut.ask(newSeries(asker: asker), is4k: false, seasons: [1, 2]);
+
+            await (refusal == null ? expectLater(asked, completes) : expectLater(asked, refuses(refusal)));
+          }
+        });
+      }
+
       test('asks anew when that was decided meanwhile', () async {
         final (:server, :sut, :connection, logger: _) = newContext({
           change: const ApiResponse(409, {'message': 'Only pending requests can be modified.'}),
