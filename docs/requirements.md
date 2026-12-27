@@ -166,7 +166,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-1: moving through a video
 
 - Left and right move a mark along the time line first, with its picture and time. The video goes there when the hand rests for a moment, or at once on OK. That moment is shorter for a file that is played as it is, because one that is converted starts anew with every jump. Back puts the mark back where the video is.
-- Holding the key goes faster and faster, so that any place in a long film is a few seconds away. A short video never rushes by.
+- Holding the key runs along the line, faster and faster. It begins with half a minute of the video in a second, and at full speed the whole video would be over in five. That goes by time and not by how often a remote repeats its keys, so it is the same on every TV and every keyboard. A short video never rushes by.
+- The mark moves evenly then, with its picture and its time, and one to three arrows beside the time say how fast it goes. The video stays where it is, and the server is asked for one jump, at the end.
+- Letting go puts the mark at what was to be seen a quarter of a second before, because every hand is late by that much. Where a chapter or an intro begins or ends just there, it stands exactly at that. A key that was held only a little too long was one press.
+- After that, presses are for coming closer. The first is as long as that speed asks for, 60, 30 or 10 seconds, and each turn makes them shorter, down to 2. The video goes there a little later than after a press by itself, and then a press is as long as the person has chosen again.
+- While a key is held, the other arrow ends that and is the first turn. OK goes there at once, and Back leaves everything as it was. The key does nothing more after those two until it is pressed again. When a TV never says that a key was let go, the mark stands half a second later, where it was last heard of.
 - The mark stops a little before the end, because the end itself starts the next video.
 - Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.
 - A jump back never ends later than the place it was made for by more than two seconds, so pressing it again and again always gets further back. Some videos can only start every ten seconds, and there it goes a little further back. The same goes for a video that is resumed: a few seconds are seen again, and none are missed.

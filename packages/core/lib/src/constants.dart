@@ -738,12 +738,34 @@ const fileScrubDelay = Duration(milliseconds: 400);
 const scrubDelay = Duration(milliseconds: 700);
 const heldScrubDelay = Duration(milliseconds: 1500);
 
-/// While the key is held each step doubles after this many, this often.
-const repeatsPerScrubStep = 6;
-const scrubDoublings = 4;
+/// What a held key does: at first the mark goes this many seconds of the video in a second. That doubles this often, until
+/// a whole video would be over in the last of these.
+const scrubStartSpeed = 30.0;
+const scrubDoubling = Duration(milliseconds: 400);
+const scrubCrossing = Duration(seconds: 5);
 
-/// Holding the key takes at least this many steps for a whole video.
-const fewestScrubSteps = 60;
+/// How often the time and the picture of a mark that runs are told. The mark itself moves with every frame.
+const scrubTelling = Duration(milliseconds: 50);
+
+/// A hand lets go this long after its eyes have seen the place, give or take the second of these.
+const handDelay = Duration(milliseconds: 250);
+const handScatter = Duration(milliseconds: 50);
+
+/// Every remote repeats a held key sooner than this, and starts to at most this long after somebody else would have let go.
+/// When nothing comes for longer, the word that the key was let go is lost.
+const keyRepeatTimeout = Duration(milliseconds: 500);
+
+/// How far a press goes once a held key has come near the place. Each turn takes the next smaller one. The first is one of
+/// the largest three, and no longer than what the key covered in [scrubStepReach].
+const scrubSteps = [
+  Duration(seconds: 60),
+  Duration(seconds: 30),
+  Duration(seconds: 10),
+  Duration(seconds: 5),
+  Duration(seconds: 2),
+];
+const largestScrubSteps = 3;
+const scrubStepReach = Duration(milliseconds: 100);
 
 /// The timeline stops this long before the end, because the end itself would start the next video.
 const scrubMargin = Duration(seconds: 2);

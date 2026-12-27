@@ -2,13 +2,25 @@ import 'dart:async';
 
 import '../constants.dart';
 import '../observable.dart';
+import 'held_run.dart';
 
 /// Where a hand on a line gets to. At live there is nothing newer.
 typedef Aim = ({Duration place, bool isLive});
 
+/// What a held key does right now: 1 on or -1 back, and how fast.
+typedef RunSign = ({int direction, RunPace pace});
+
 /// The mark on the line of something that plays. Keys and hands move the mark, and what plays goes there only once someone
 /// has found the place they want.
+///
+/// A press is a skip. A held key runs, faster and faster. Once it is let go, presses are for coming closer: they are as long
+/// as that speed asks for, and shorter with each turn.
 abstract class LineMark {
+  LineMark({required Duration Function() steady}) : _steady = steady;
+
+  /// See [AppClock.steady].
+  final Duration Function() _steady;
+
   /// Of what plays. A place in one title is none in the next.
   String? get itemId;
   bool get canSeek;
@@ -39,37 +51,187 @@ abstract class LineMark {
 
   void jumpToLive();
 
-  /// Where the mark is. Null while it is not being moved.
+  /// Where the mark is. Null while it is not being moved. While a key is held this changes now and then, see [running].
   final target = Observable<Duration?>(null);
-  Timer? _settling;
+
+  /// Null while no key is held.
+  final sign = Observable<RunSign?>(null);
+  Timer? _timer;
+
+  /// Until then the hand has to rest.
+  Duration _restsUntil = Duration.zero;
 
   /// Whether the mark is at the end of something that is still coming in. That end moves on while the hand rests.
   bool get isAtLive => _isAtLive && target.value != null;
   bool _isAtLive = false;
   String? _itemId;
-  int _repeats = 0;
 
   /// Whether a hand holds the mark, which then goes nowhere before that lets go.
   bool get isHeld => _isHeld && target.value != null;
   bool _isHeld = false;
 
-  /// Goes one way, 1 or -1. Holding the key covers ground faster and faster.
-  void move(int direction, {bool isRepeat = false}) {
-    if (!canSeek) {
+  /// The way of the key that is down. A key does nothing more after OK and Back until it is pressed again.
+  int? _down;
+
+  HeldRun? _run;
+  Duration _repeatedAt = Duration.zero;
+  bool _isSilent = false;
+
+  /// What was told of the run, and when.
+  final _told = <({Duration at, Duration place})>[];
+
+  /// Which of [scrubSteps] a press takes, and the way of the last one. Null while a press is a skip.
+  int? _rung;
+  int _way = 0;
+
+  /// One skip, for a button that says so.
+  void move(int direction) => _press(direction, isSkip: true);
+
+  /// The key for one way, 1 or -1, went down. What plays waits until it is let go, or it would go there before a slow remote
+  /// says that the key is held.
+  void press(int direction) {
+    _press(direction, wait: keyRepeatTimeout);
+    _down = isHeld ? null : direction;
+  }
+
+  void _press(int direction, {bool isSkip = false, Duration wait = Duration.zero}) {
+    if (!canSeek || isHeld) {
       return;
     }
 
-    final skip = skipOf(direction);
-    if (length == Duration.zero && !isComingIn) {
-      jumpTo(position + skip * direction);
+    if (_isEndless) {
+      jumpTo(position + skipOf(direction) * direction);
       return;
     }
 
-    _repeats = isRepeat ? _repeats + 1 : 0;
-    final from = target.value ?? position;
-    final place = from + (isRepeat ? _speedUp(skip) : skip) * direction;
-    final isLive = isComingIn && direction > 0 && last - place <= liveLag;
-    put(isLive ? last : _clamp(place), isLive: isLive, delay: isRepeat ? heldScrubDelay : rest);
+    _endRun(_steady());
+    _rung = isSkip ? null : _rungAfter(direction);
+    _way = direction;
+    final step = _rung == null ? skipOf(direction) : scrubSteps[_rung!];
+    _put((target.value ?? position) + step * direction, direction: direction);
+    _settle(_rest, wait: wait);
+  }
+
+  /// That key is still down. The run goes by the time since the first of these, and not by how many come.
+  void repeat(int direction) {
+    if (_down != direction || !canSeek || isHeld) {
+      return;
+    }
+
+    if (_isEndless) {
+      return move(direction);
+    }
+
+    final now = _steady();
+    _repeatedAt = now;
+    if (_run == null) {
+      _run = HeldRun(from: target.value ?? position, direction: direction, since: now, length: length);
+      _itemId = itemId;
+      _told.clear();
+      _follow();
+    }
+  }
+
+  /// That key was let go.
+  void release(int direction) {
+    if (_down != direction) {
+      return;
+    }
+
+    _down = null;
+    final now = _steady();
+    if (_run != null) {
+      _endRun(now);
+    } else if (target.value != null) {
+      _settle(_restsUntil - now);
+    }
+  }
+
+  /// Nobody knows how long it is, so there is no place on it for a mark.
+  bool get _isEndless => length == Duration.zero && !isComingIn;
+
+  /// Where the mark is at this moment, while a key is held. For drawing it in every frame.
+  Duration? get running => switch (_run) {
+    final HeldRun run => _clamp(run.at(_steady()).place),
+    null => null,
+  };
+
+  /// Tells where the run is, again and again.
+  void _follow() {
+    final run = _run!;
+    if (itemId != _itemId) {
+      return cancel();
+    }
+
+    final now = _steady();
+    final isSilent = now - _repeatedAt > keyRepeatTimeout;
+    // After a while in which the app was busy, what the remote has said meanwhile comes only now.
+    if (isSilent && _isSilent) {
+      return _endRun(_repeatedAt, isExact: true);
+    }
+
+    _isSilent = isSilent;
+    final (:place, speed: _) = run.at(now);
+    _put(place, direction: run.direction);
+    _told.add((at: now, place: place));
+    if (_told.length > 1 && _told[1].at <= now - handDelay) {
+      _told.removeAt(0);
+    }
+    sign.value = (direction: run.direction, pace: run.paceAt(now));
+    _timer?.cancel();
+    _timer = Timer(scrubTelling, _follow);
+  }
+
+  /// The mark stands at what was to be seen when the hand began to let go, unless the end of the run [isExact]. At an end of
+  /// the video, and at live, nobody has gone too far.
+  void _endRun(Duration time, {bool isExact = false}) {
+    final run = _run;
+    if (run == null) {
+      return;
+    }
+
+    _run = null;
+    _isSilent = false;
+    final HeldRun(:from, :direction) = run;
+    final (:place, :speed) = run.at(time);
+    final isAtEnd = _clamp(place) != place || _isLive(place, direction);
+    final seen = isAtEnd || isExact
+        ? place
+        : _told.lastWhere((told) => told.at <= time - handDelay, orElse: () => _told.first).place;
+    // Held only a little too long, it was a press.
+    final hasRun = seen != from;
+    if (hasRun) {
+      _rung = _rungFor(speed);
+      _way = direction;
+    }
+    final found = hasRun && !isAtEnd ? _attract(seen, handScatter * speed) : seen;
+    _put((found - from) * direction < Duration.zero ? from : found, direction: direction);
+    _settle(_rest);
+    sign.value = null;
+  }
+
+  Duration get _rest => _rung == null ? rest : heldScrubDelay;
+
+  int _rungFor(double speed) {
+    final reach = scrubStepReach * speed;
+    final rung = scrubSteps.indexWhere((step) => step <= reach);
+    return rung < 0 || rung >= largestScrubSteps ? largestScrubSteps - 1 : rung;
+  }
+
+  int? _rungAfter(int direction) => switch (_rung) {
+    final int rung when direction != _way && rung < scrubSteps.length - 1 => rung + 1,
+    final rung => rung,
+  };
+
+  /// Where the next press leads, back and on, once the mark stands after a run. Null while a press is a skip.
+  ({Duration back, Duration on})? get steps {
+    final place = target.value;
+    if (place == null || _rung == null || _run != null || isHeld) {
+      return null;
+    }
+
+    Duration after(int direction) => _clamp(place + scrubSteps[_rungAfter(direction)!] * direction);
+    return (back: after(-1), on: after(1));
   }
 
   /// Where someone gets to who points at [wanted]. That is always a place there is, and exactly at one of the [edges]
@@ -98,25 +260,54 @@ abstract class LineMark {
   /// Takes the mark along with a hand that holds it, until [confirm] or [cancel].
   void hold(Aim aim) {
     if (canSeek) {
+      _timer?.cancel();
+      _down = null;
+      _run = null;
+      _rung = null;
+      sign.value = null;
       _isHeld = true;
-      put(aim.place, isLive: aim.isLive);
+      _tell(aim.place, isLive: aim.isLive);
     }
   }
 
-  /// Moves the mark, and goes there after [delay]. Without one it waits for [confirm].
-  void put(Duration place, {bool isLive = false, Duration? delay}) {
+  /// Moves the mark to [place], and what plays once the hand rests.
+  void put(Duration place) {
+    _endRun(_steady());
+    _tell(place);
+    _settle(_rest);
+  }
+
+  void _put(Duration place, {required int direction}) {
+    final isLive = _isLive(place, direction);
+    _tell(isLive ? last : _clamp(place), isLive: isLive);
+  }
+
+  void _tell(Duration place, {bool isLive = false}) {
     _itemId = itemId;
     _isAtLive = isLive;
     target.value = landingFor(place);
-    _settling?.cancel();
-    _settling = delay == null ? null : Timer(delay, confirm);
+  }
+
+  bool _isLive(Duration place, int direction) => isComingIn && direction > 0 && last - place <= liveLag;
+
+  /// Goes to the mark after a [rest], and while the key is down up to [wait] later.
+  void _settle(Duration rest, {Duration wait = Duration.zero}) {
+    _restsUntil = _steady() + rest;
+    _timer?.cancel();
+    rest + wait > Duration.zero ? _timer = Timer(rest + wait, _go) : _go();
   }
 
   /// Goes to the mark without waiting for the hand to rest.
   void confirm() {
+    _endRun(_steady(), isExact: true);
+    _down = null;
+    _go();
+  }
+
+  void _go() {
     final place = target.value;
     final isLive = isAtLive;
-    cancel();
+    _forget();
     // The next title may have started meanwhile.
     if (place != null && itemId == _itemId) {
       isLive ? jumpToLive() : jumpTo(place);
@@ -124,16 +315,17 @@ abstract class LineMark {
   }
 
   void cancel() {
-    _settling?.cancel();
-    _isHeld = false;
-    target.value = null;
+    _down = null;
+    _forget();
   }
 
-  /// Never so fast that a short video is over in a blink.
-  Duration _speedUp(Duration skip) {
-    final fast = skip * (1 << (_repeats ~/ repeatsPerScrubStep).clamp(0, scrubDoublings));
-    final limit = length ~/ fewestScrubSteps;
-    return fast < limit ? fast : limit;
+  void _forget() {
+    _timer?.cancel();
+    _run = null;
+    _rung = null;
+    _isHeld = false;
+    sign.value = null;
+    target.value = null;
   }
 
   Duration _clamp(Duration place) {

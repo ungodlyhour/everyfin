@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/line_mouse.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -21,6 +22,7 @@ class SeekBubble extends StatelessWidget {
     required this.isLive,
     this.programme,
     this.rest = Duration.zero,
+    this.sign,
     this.isForFingers = false,
   });
 
@@ -38,6 +40,9 @@ class SeekBubble extends StatelessWidget {
 
   /// See [SeekPreviewImage.rest].
   final Duration rest;
+
+  /// How the hand moves the mark right now, beside the time. What is there has no name meanwhile.
+  final String? sign;
 
   /// Whether it has no edges of its own, and says how far behind a broadcast that is.
   final bool isForFingers;
@@ -86,31 +91,39 @@ class SeekBubble extends StatelessWidget {
   Widget _buildWords(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-    child: Text(
-      describePlace(context, player, place, isLive: isLive, programme: programme),
-      style: TextStyles.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
+    child: switch (sign) {
+      final String sign => SignedTime(_told(context), sign: sign, style: TextStyles.label),
+      null => Text(
+        describePlace(context, player, place, isLive: isLive, programme: programme),
+        style: TextStyles.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    },
   );
+
+  String _told(BuildContext context) => isLive ? t('live') : _timeAt(context, player, place, programme);
 
   Widget _buildTime(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
-    child: Text.rich(
-      TextSpan(
-        style: TextStyles.small.copyWith(color: Palette.text),
-        children: [
-          TextSpan(
-            text: isLive ? t('live') : _timeAt(context, player, place, programme),
-            style: TextStyles.heading.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-          ),
-          if (_describeWhere(context) case final String where) TextSpan(text: '   $where'),
-        ],
+    child: switch (sign) {
+      final String sign => SignedTime(_told(context), sign: sign, style: TextStyles.heading),
+      null => Text.rich(
+        TextSpan(
+          style: TextStyles.small.copyWith(color: Palette.text),
+          children: [
+            TextSpan(
+              text: _told(context),
+              style: TextStyles.heading.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+            if (_describeWhere(context) case final String where) TextSpan(text: '   $where'),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
+    },
   );
 
   /// Of a broadcast people want to know how old it is, and of anything else what comes there.

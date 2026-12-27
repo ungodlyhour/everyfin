@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
+import 'held_keys.dart';
 import 'live_tv_context.dart' show LiveTvContext, newChannel;
 import 'queue_player_test.dart' show TestContext, newItem;
 
@@ -16,7 +17,7 @@ void main() {
   setUp(() async {
     ctx = TestContext();
     timers = HeldTimers();
-    sut = Scrubber(player: ctx.sut, profile: ctx.profile);
+    sut = Scrubber(player: ctx.sut, profile: ctx.profile, steady: () => timers.elapsed);
     await ctx.sut.play(BaseItemDto(newItem('e1')), from: const Duration(minutes: 10));
     await pumpEventQueue();
     ctx.player.current.log.clear();
@@ -204,29 +205,11 @@ void main() {
     expect(ctx.sut.playback.position.value, const Duration(minutes: 10));
   });
 
-  test('speeds up while the key is held, up to a sixtieth of the video', () {
-    timers.run(() {
-      sut.move(-1);
-      final places = [seconds()!];
-      for (var i = 0; i < 16; i++) {
-        sut.move(-1, isRepeat: true);
-        places.add(seconds()!);
-      }
-      final steps = [for (var i = 1; i < places.length; i++) places[i - 1] - places[i]];
-      expect(steps, [10, 10, 10, 10, 10, for (var i = 0; i < 11; i++) 20]);
-    });
-    expect(timers.delays, [heldScrubDelay]);
-  });
-
   test('stays inside the video, short of its very end', () {
     timers.run(() {
-      for (var i = 0; i < 200; i++) {
-        sut.move(1, isRepeat: i > 0);
-      }
+      final key = HeldKey(sut, timers)..hold(1, const Duration(seconds: 9));
       expect(seconds(), 20 * 60 - scrubMargin.inSeconds);
-      for (var i = 0; i < 200; i++) {
-        sut.move(-1, isRepeat: i > 0);
-      }
+      key.hold(-1, const Duration(seconds: 9));
       expect(seconds(), 0);
     });
   });
@@ -319,7 +302,7 @@ void main() {
     /// Five minutes have come in, and someone is [behind] what is broadcast now.
     Future<void> tuneIn({required Duration behind, PlaylistRelay? relay}) async {
       live = LiveTvContext(relay: relay);
-      sut = Scrubber(player: live.queuePlayer, profile: live.profile);
+      sut = Scrubber(player: live.queuePlayer, profile: live.profile, steady: () => timers.elapsed);
       await live.queuePlayer.play(BaseItemDto(newChannel(1)));
       await live.queuePlayer.tick();
       // The list is read beside that.

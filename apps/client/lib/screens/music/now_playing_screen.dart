@@ -83,7 +83,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   final _buttonsNode = FocusNode();
   final _offerNode = FocusNode();
   final _tilesNode = FocusNode();
-  late final _scrubber = Scrubber(player: _player, profile: _session.profile);
+  late final _scrubber = Scrubber(player: _player, profile: _session.profile, steady: () => _services.clock.steady);
   bool _hasQueue = false;
 
   /// More time before the sleep timer stops the music.

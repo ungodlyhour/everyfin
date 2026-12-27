@@ -167,6 +167,9 @@ class HeldTimers {
   /// How much longer the ones still running take.
   Iterable<Duration> get delays => _timers.where((timer) => timer.isActive).map((timer) => timer.due - _elapsed);
 
+  /// What has passed by now, for whoever wants to know what time it is.
+  Duration get elapsed => _elapsed;
+
   T run<T>(T Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(
@@ -187,6 +190,14 @@ class HeldTimers {
     _elapsed += duration;
     _fireWhere((timer) => timer.due <= _elapsed);
     await pumpEventQueue();
+  }
+
+  /// Lets time pass in small steps, for timers that begin again each time.
+  void pass(Duration duration, {Duration step = const Duration(milliseconds: 1)}) {
+    for (final end = _elapsed + duration; _elapsed < end;) {
+      _elapsed += step;
+      _fireWhere((timer) => timer.due <= _elapsed);
+    }
   }
 
   /// Sets off all of them, however long they still had to go.

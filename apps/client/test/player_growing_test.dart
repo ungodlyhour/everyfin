@@ -129,7 +129,11 @@ void main() {
     await ctx.settle();
     final session = ctx.session;
     final now = testNow(tester);
-    final scrubber = Scrubber(player: session.player, profile: session.profile);
+    final scrubber = Scrubber(
+      player: session.player,
+      profile: session.profile,
+      steady: () => ctx.services.clock.steady,
+    );
     final focus = FocusNode();
     addTearDown(focus.dispose);
     final timeline = Timeline(

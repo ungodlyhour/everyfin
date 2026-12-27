@@ -20,6 +20,33 @@ Future<void> pumpArea(WidgetTester tester, List<String> typed, {bool isText = fa
 }
 
 void main() {
+  testWidgets('says which key was let go, to the areas around it as well', (tester) async {
+    final released = <(String, RemoteKey)>[];
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: RemoteArea(
+          onPress: (_) => true,
+          onRelease: (key) => released.add(('page', key)),
+          child: RemoteArea(
+            isAutofocused: true,
+            onPress: (_) => true,
+            onRelease: (key) => released.add(('line', key)),
+            child: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    expect(released, isEmpty);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+
+    // Mirrored, as the press was.
+    expect(released, [('line', RemoteKey.left), ('page', RemoteKey.left)]);
+  });
+
   testWidgets('a number is typed with either row of digits, and any dash', (tester) async {
     final typed = <String>[];
     await pumpArea(tester, typed);

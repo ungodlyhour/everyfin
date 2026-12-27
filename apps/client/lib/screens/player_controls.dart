@@ -96,10 +96,11 @@ class PlayerControls extends StatelessWidget {
               child: Padding(
                 padding: Room.marginsOf(context),
                 // The preview above the timeline takes its place.
-                child: Observe(
-                  scrubber.target,
-                  builder: (context, target) => Visibility.maintain(
-                    visible: target == null,
+                child: ObserveWhat(
+                  [scrubber.target],
+                  read: () => scrubber.target.value == null,
+                  builder: (context, isShown) => Visibility.maintain(
+                    visible: isShown,
                     child: Column(children: [_buildNote(), _buildTitle()]),
                   ),
                 ),

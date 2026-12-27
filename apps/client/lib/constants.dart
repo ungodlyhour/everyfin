@@ -40,6 +40,9 @@ const routeDuration = Duration(milliseconds: 180);
 /// For a page that moves under a finger.
 const pageDuration = Duration(milliseconds: 250);
 const shadeDuration = Duration(milliseconds: 400);
+
+/// How long the mark on a line takes to where a press puts it.
+const markGlide = Duration(milliseconds: 150);
 const backdropDelay = Duration(milliseconds: 300);
 const backdropFade = Duration(milliseconds: 400);
 const screensaverFade = Duration(milliseconds: 1500);

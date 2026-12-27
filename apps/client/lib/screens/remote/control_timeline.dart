@@ -138,6 +138,7 @@ class _ControlTimelineState extends State<ControlTimeline> {
     final track = TimelineTrack(
       span: span,
       position: position,
+      mark: AlwaysStoppedAnimation(span.shareOf(_target ?? position)),
       target: _target,
       hasFocus: _hasFocus,
       isForFingers: areFingers,

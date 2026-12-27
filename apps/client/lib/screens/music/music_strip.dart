@@ -69,7 +69,8 @@ class MusicStrip extends StatefulWidget {
 
 class _MusicStripState extends State<MusicStrip> {
   late final Session _session = SessionScope.of(context);
-  late final _scrubber = Scrubber(player: _session.player, profile: _session.profile);
+  late final AppClock _clock = ServicesScope.of(context).clock;
+  late final _scrubber = Scrubber(player: _session.player, profile: _session.profile, steady: () => _clock.steady);
 
   @override
   Widget build(BuildContext context) {

@@ -80,7 +80,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Setting<bool> _isInfoShown = _session.preferences.isInfoShown;
   late final Hands? _hands = _services.hands;
   late final bool _hasVolume = _services.platform.hasVolume;
-  late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
+  late final Scrubber _scrubber = Scrubber(
+    player: _player,
+    profile: _session.profile,
+    steady: () => _services.clock.steady,
+  );
   late final PlayerMenu _menu = PlayerMenu(
     session: _session,
     findCapabilities: () => _services.platform.capabilities,
@@ -779,9 +783,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
 
-    _showControls(_resting);
-    _scrubber.move(direction, isRepeat: press.isRepeat);
+    if (press.isRepeat) {
+      _scrubber.repeat(direction);
+    } else {
+      _showControls(_resting);
+      _scrubber.press(direction);
+    }
   }
+
+  void _onRelease(RemoteKey key) => switch (key) {
+    RemoteKey.left || RemoteKey.rewind => _scrubber.release(-1),
+    RemoteKey.right || RemoteKey.forward => _scrubber.release(1),
+    _ => null,
+  };
 
   void _scrubToChapter(int direction) {
     if (_isReady && _player.chapters.value.length > 1) {
@@ -873,6 +887,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           isAutofocused: true,
           takesLetters: true,
           onPress: _onPress,
+          onRelease: _onRelease,
           onTab: _onTab,
           onNumber: _live.isOn ? _onNumber : null,
           canBeginWithDash: !_hasVolume,

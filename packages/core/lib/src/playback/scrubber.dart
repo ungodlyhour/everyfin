@@ -13,7 +13,9 @@ import 'viewing_settings.dart';
 
 /// Moves along what plays here, also from chapter to chapter.
 class Scrubber extends LineMark {
-  Scrubber({required QueuePlayer player, required Profile profile}) : _player = player, _profile = profile;
+  Scrubber({required QueuePlayer player, required Profile profile, required super.steady})
+    : _player = player,
+      _profile = profile;
 
   final QueuePlayer _player;
   final Profile _profile;
@@ -75,7 +77,7 @@ class Scrubber extends LineMark {
         ? chapters.where((chapter) => chapter.start > from).firstOrNull?.start
         : chapters.where((chapter) => chapter.start < from - margin).lastOrNull?.start ?? Duration.zero;
     if (place != null) {
-      put(place, delay: rest);
+      put(place);
     }
   }
 

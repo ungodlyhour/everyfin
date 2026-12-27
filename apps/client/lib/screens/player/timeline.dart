@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
+import '../../components/mark_motion.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/spoken_line.dart';
@@ -114,7 +115,14 @@ class _TimelineState extends State<Timeline> {
       onPress: (_) => false,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: ObserveAll(
-        [_playback.position, _playback.reach, _scrubber.target, widget.player.chapters, widget.player.parts],
+        [
+          _playback.position,
+          _playback.reach,
+          _scrubber.target,
+          _scrubber.sign,
+          widget.player.chapters,
+          widget.player.parts,
+        ],
         builder: (context) {
           final now = SessionScope.of(context).liveTv.now();
           final target = _scrubber.target.value;
@@ -127,16 +135,28 @@ class _TimelineState extends State<Timeline> {
           final told = _isForFingers && _scrubber.isHeld ? null : target;
           final (:text, :isLive) = _describeRest(told);
           final span = TimelineSpan.of(_playback, now: now, programme: programme);
-          final track = TimelineTrack(
+          final sign = _scrubber.sign.value;
+          final track = MarkMotion(
+            mark: _scrubber,
             span: span,
-            position: _playback.position.value,
-            reach: _playback.isComingIn ? _playback.reach.value : null,
-            target: target,
-            chapters: widget.player.chapters.value,
-            parts: _isNear ? widget.player.parts.value : const [],
-            hasFocus: _hasFocus,
-            isForFingers: _isForFingers,
-            bubble: target == null || !_hasBubble ? null : _buildBubble(target, isLive: _scrubber.isAtLive),
+            builder: (context, mark) => TimelineTrack(
+              span: span,
+              position: _playback.position.value,
+              mark: mark,
+              reach: _playback.isComingIn ? _playback.reach.value : null,
+              target: target,
+              chapters: widget.player.chapters.value,
+              parts: _isNear ? widget.player.parts.value : const [],
+              hasFocus: _hasFocus,
+              isForFingers: _isForFingers,
+              bubble: target == null || !_hasBubble
+                  ? null
+                  : _buildBubble(
+                      target,
+                      isLive: _scrubber.isAtLive,
+                      sign: sign == null ? null : formatRun(sign, Directionality.of(context)),
+                    ),
+            ),
           );
           final line = Row(
             spacing: _isForFingers ? 14 : 18,
@@ -237,14 +257,16 @@ class _TimelineState extends State<Timeline> {
   BoxConstraints _widthOf(double width) =>
       _isNear ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
 
-  Widget _buildBubble(Duration place, {required bool isLive, Duration rest = Duration.zero}) => SeekBubble(
-    player: widget.player,
-    place: place,
-    isLive: isLive,
-    programme: _programme,
-    rest: rest,
-    isForFingers: _isForFingers,
-  );
+  Widget _buildBubble(Duration place, {required bool isLive, Duration rest = Duration.zero, String? sign}) =>
+      SeekBubble(
+        player: widget.player,
+        place: place,
+        isLive: isLive,
+        programme: _programme,
+        rest: rest,
+        sign: sign,
+        isForFingers: _isForFingers,
+      );
 
   /// How much is left, or how far behind the broadcast it is. On a channel that is at live, when the programme ends.
   ({String text, bool isLive}) _describeRest(Duration? target) {
@@ -334,6 +356,7 @@ class TimelineTrack extends StatelessWidget {
     super.key,
     required this.span,
     required this.position,
+    required this.mark,
     required this.hasFocus,
     this.reach,
     this.target,
@@ -348,10 +371,13 @@ class TimelineTrack extends StatelessWidget {
   final TimelineSpan span;
   final Duration position;
 
+  /// Where the mark is from frame to frame, see [MarkMotion].
+  final ValueListenable<double> mark;
+
   /// How much there is so far. Null when all of it is there.
   final Duration? reach;
 
-  /// Where the mark is while it is being moved.
+  /// Where the mark goes while it is being moved.
   final Duration? target;
   final List<Chapter> chapters;
 
@@ -371,17 +397,18 @@ class TimelineTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: _height,
-    child: LayoutBuilder(
-      builder: (context, constraints) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          // The mark is drawn anew with every frame while it moves, and nothing around it is.
+          child: RepaintBoundary(
             child: CustomPaint(
               painter: _TrackPainter(
                 first: span.shareOf(Duration.zero),
                 last: reach == null ? 1 : span.shareOf(reach!),
                 progress: span.shareOf(position),
-                mark: span.shareOf(target ?? position),
+                mark: mark,
                 cuts: [
                   for (final chapter in chapters)
                     if (chapter.start > Duration.zero) span.shareOf(chapter.start),
@@ -394,24 +421,22 @@ class TimelineTrack extends StatelessWidget {
               ),
             ),
           ),
-          if (bubble case final Widget bubble)
-            Positioned(
-              bottom: _height + 10,
-              left: _placeBubble(span.shareOf(target ?? position) * constraints.maxWidth, constraints.maxWidth),
-              width: _bubbleWidth,
-              child: bubble,
-            ),
-        ],
-      ),
+        ),
+        if (bubble case final Widget bubble)
+          Positioned(
+            bottom: _height + 10,
+            left: 0,
+            right: 0,
+            height: 0,
+            child: AboveMark(share: mark, width: _bubbleWidth, child: bubble),
+          ),
+      ],
     ),
   );
-
-  /// Above the mark, but never past the ends of the line.
-  double _placeBubble(double mark, double width) => (mark - _bubbleWidth / 2).clamp(0, max(0, width - _bubbleWidth));
 }
 
 class _TrackPainter extends CustomPainter {
-  const _TrackPainter({
+  _TrackPainter({
     required this.first,
     required this.last,
     required this.progress,
@@ -422,7 +447,7 @@ class _TrackPainter extends CustomPainter {
     required this.isForFingers,
     required this.live,
     required this.was,
-  });
+  }) : super(repaint: mark);
 
   static const _cutWidth = 3.0;
   static const _liveMark = Size(4, 17);
@@ -433,7 +458,7 @@ class _TrackPainter extends CustomPainter {
   final double last;
 
   final double progress;
-  final double mark;
+  final ValueListenable<double> mark;
 
   /// Where chapters begin.
   final List<double> cuts;
@@ -459,6 +484,7 @@ class _TrackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final thickness = _thickness;
+    final mark = this.mark.value;
     final middle = size.height / 2;
     final line = Rect.fromLTWH(0, middle - thickness / 2, size.width, thickness);
     Rect between(double from, double to) =>

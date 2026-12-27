@@ -243,6 +243,31 @@ class LineLabel extends StatelessWidget {
   );
 }
 
+/// A time on a line, and beside it how the hand moves the mark there.
+class SignedTime extends StatelessWidget {
+  const SignedTime(this.time, {super.key, required this.sign, required this.style});
+
+  final String time;
+  final String sign;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      text: time,
+      style: style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      children: [
+        TextSpan(
+          text: '  $sign',
+          style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
+}
+
 /// Puts something above a place on a line, but never past its ends.
 class _AboveLine extends SingleChildLayoutDelegate {
   const _AboveLine({required this.line, required this.share});

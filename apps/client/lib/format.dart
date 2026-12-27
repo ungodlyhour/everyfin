@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -13,6 +15,10 @@ String formatClock(Duration duration) {
   final seconds = pad(duration.inSeconds % 60);
   return duration.inHours == 0 ? '$minutes:$seconds' : '${duration.inHours}:${pad(minutes)}:$seconds';
 }
+
+/// Which way a held key takes the mark, and how fast: one arrow, two or three.
+String formatRun(RunSign sign, TextDirection direction) =>
+    ((sign.direction > 0) == (direction == TextDirection.ltr) ? '›' : '‹') * (sign.pace.index + 1);
 
 /// The end of a text's key for a choice: `seriesStatus` is found under `series_status`.
 String keyOf(Enum value) => value.name.replaceAllMapped(RegExp('[A-Z]'), (capital) => '_${capital[0]!.toLowerCase()}');

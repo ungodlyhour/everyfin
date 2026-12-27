@@ -121,6 +121,7 @@ export 'src/playback/custom_quality.dart';
 export 'src/playback/device_profile.dart';
 export 'src/playback/growing_list.dart';
 export 'src/playback/growing_session.dart';
+export 'src/playback/held_run.dart';
 export 'src/playback/inner_subtitles.dart';
 export 'src/playback/language_wishes.dart';
 export 'src/playback/languages.dart';
