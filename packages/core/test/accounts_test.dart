@@ -124,6 +124,14 @@ void main() {
       });
     }
 
+    test('finds the server at one address, and looks nowhere else', () async {
+      final server = FakeServer({'GET https://jelly.example.com/jf/System/Info/Public': _info});
+      final sut = ServerConnector(server, MemoryLogger());
+
+      expect((await sut.find(Uri.parse('https://jelly.example.com/jf')))?.id, 's1');
+      expect(await sut.find(Uri.parse('https://jelly.example.com')), isNull);
+    });
+
     test('says why it failed', () {
       expect(connect(const {}, 'not an address'), failsWith(ConnectFailure.invalidAddress));
       expect(connect({'GET /System/Info/Public': const ServerUnreachable('')}), failsWith(ConnectFailure.unreachable));
@@ -328,6 +336,26 @@ void main() {
         expect(AccountStore(store).active.value, isNull);
       });
 
+      for (final (pin, away, isAsking) in [
+        (null, visitLimit - const Duration(seconds: 1), false),
+        (null, visitLimit, true),
+        ('1234', lockedReturnLimit - const Duration(seconds: 1), false),
+        ('1234', lockedReturnLimit, true),
+      ]) {
+        test(
+          '${isAsking ? 'asks' : 'goes on'} ${pin == null ? '' : 'with a PIN '}when it only was gone for $away',
+          () async {
+            final store = await newStore([newAccount(), newAccount(userId: 'u2')]);
+            final first = AccountStore(store);
+            await first.update(first.last!, (account) => account.copyWith(pin: () => pin));
+
+            final sut = AccountStore(store, away: away, isAskingWho: () => true);
+
+            expect(sut.active.value?.userId, isAsking ? null : 'u2');
+          },
+        );
+      }
+
       test('asks when the server has ended the sign-in', () async {
         final store = await newStore([newAccount()]);
         await AccountStore(store).expire('t1');
@@ -344,6 +372,37 @@ void main() {
         await first.remove(first.last!);
 
         expect(AccountStore(store, isAskingWho: () => true).active.value?.userId, 'u1');
+      });
+    });
+
+    group('beside another copy of the app', () {
+      late MemoryStore store;
+      late AccountStore sut;
+
+      setUp(() async {
+        store = MemoryStore();
+        sut = AccountStore(store);
+        await sut.signIn(newAccount(), address: _home);
+      });
+
+      test('knows who has signed in there, and stays with whom it has', () async {
+        await AccountStore(store).signIn(newAccount(userId: 'u2'), address: _home);
+
+        sut.reread();
+
+        expect([for (final account in sut.all.value) account.userId], ['u1', 'u2']);
+        expect(sut.active.value?.userId, 'u1');
+      });
+
+      test('lets go of whom somebody has signed out there', () async {
+        final other = AccountStore(store);
+        await other.remove(other.last!);
+
+        sut.reread();
+
+        expect(sut.all.value, isEmpty);
+        expect(sut.active.value, isNull);
+        expect(sut.addressesOf('s1'), isNull);
       });
     });
 

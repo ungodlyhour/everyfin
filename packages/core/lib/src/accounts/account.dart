@@ -120,9 +120,11 @@ enum Absence { outOfSight, idle }
 
 /// The people signed in on this device, and who is using it now.
 class AccountStore {
-  /// [check] asks whether the server with an ID answers at an address, see [KnownAddresses].
+  /// [check] asks whether the server with an ID answers at an address, see [KnownAddresses]. Whoever was here last was [away]
+  /// that long, where this only goes on, such as when their page is loaded again. Without it the app has just been opened.
   AccountStore(
     this._store, {
+    Duration? away,
     DeviceUse use = DeviceUse.shared,
     Network? network,
     bool Function()? isAskingWho,
@@ -136,7 +138,7 @@ class AccountStore {
     final last = this.last;
     if (last != null && !last.isSignedOut) {
       active.value = last;
-      _ask(_findQuestion(last, absence: Absence.outOfSight));
+      _ask(_findQuestion(last, absence: Absence.outOfSight, away: away));
       if (question.value == null && active.value != null && last.id != _lastId) {
         // The only one left is here without a word from anybody. If this cannot be kept, their next PIN is asked for once.
         unawaited(activate(last).onError<Exception>((_, _) {}));
@@ -145,8 +147,9 @@ class AccountStore {
     network?.way.listen((way) => way.kind == NetworkKind.none ? null : lookAround());
   }
 
-  static const _accountsKey = 'accounts';
-  static const _lastKey = 'active_account';
+  /// Where everyone is kept, and who was here last.
+  static const accountsKey = 'accounts';
+  static const lastKey = 'active_account';
 
   final KeyValueStore _store;
   final DeviceUse _use;
@@ -158,7 +161,7 @@ class AccountStore {
   final _addresses = <String, KnownAddresses>{};
 
   /// Who was here last, or has signed in since then and still has to enter their PIN.
-  late String? _lastId = _store.read(_lastKey);
+  late String? _lastId = _store.read(lastKey);
 
   /// Where servers are or were since the start, also those that nobody uses any more.
   final hosts = <String>{};
@@ -229,7 +232,7 @@ class AccountStore {
     active.value = isIn ? kept : null;
     question.value = null;
     // While their PIN is asked for nobody was here last, or the next start would let them in without it.
-    return Future.wait([_save(), _store.write(_lastKey, isIn ? kept.id : null)]);
+    return Future.wait([_save(), _store.write(lastKey, isIn ? kept.id : null)]);
   }
 
   /// Somebody else is on this device from now on, on a server that is known here. Whoever is watching goes on.
@@ -261,7 +264,7 @@ class AccountStore {
     active.value = known;
     question.value = null;
     if (known != null) {
-      await _store.write(_lastKey, known.id);
+      await _store.write(lastKey, known.id);
     }
   }
 
@@ -382,18 +385,26 @@ class AccountStore {
 
   /// Whoever is watching leaves without a sign-in.
   Future<void> _setAll(List<Account> accounts) {
+    _take(accounts);
+    return _save();
+  }
+
+  /// Another copy of the app has written down who is here, such as in a second tab. Without this, the next change here would
+  /// bring back whom somebody has just signed out there.
+  void reread() => _take(_readAccounts());
+
+  void _take(List<Account> accounts) {
     all.value = List.unmodifiable(accounts);
     final known = find(active.value?.id);
     active.value = (known?.isSignedOut ?? true) ? null : known;
     question.value = active.value == null ? null : question.value;
     final servers = {for (final account in accounts) account.serverId};
     _addresses.removeWhere((id, _) => !servers.contains(id));
-    return _save();
   }
 
   /// The one in use goes by the name it had when there was only one.
   Future<void> _save() => _store.write(
-    _accountsKey,
+    accountsKey,
     jsonEncode([
       for (final account in all.value)
         {...account.toJson(), ..._writeAddresses(_addresses[account.serverId]!.all.value)},
@@ -411,10 +422,10 @@ class AccountStore {
 
   List<Account> _readAccounts() {
     try {
-      final last = _store.read(_lastKey);
+      final last = _store.read(lastKey);
       final accounts = <Account>[];
       final addresses = <String, List<Uri>>{};
-      for (final stored in jsonDecode(_store.read(_accountsKey) ?? '[]') as List<Object?>) {
+      for (final stored in jsonDecode(_store.read(accountsKey) ?? '[]') as List<Object?>) {
         final json = stored! as Map<String, Object?>;
         final account = Account.fromJson(json);
         accounts.add(account);
@@ -422,7 +433,7 @@ class AccountStore {
         final known = addresses[account.serverId] ??= [];
         known.insertAll(account.id == last ? 0 : known.length, _readAddresses(json));
       }
-      addresses.forEach(_open);
+      addresses.forEach((id, all) => _addresses[id] ?? _open(id, all));
       return List.unmodifiable(accounts);
     } on Object {
       // Settings cut short by a power loss: signing in again beats never starting.
