@@ -10,6 +10,7 @@ import '../../components/load_view.dart';
 import '../../components/outside_gate.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -266,26 +267,43 @@ class _OutsideScreenState extends State<OutsideScreen> {
   );
 }
 
-/// One sentence about how it stands, with a line for a download.
+/// How it stands in a sentence or two, with a line for a download. On a TV it has two lines of text and no more.
 class _Standing extends StatelessWidget {
   const _Standing({required this.text, required this.progress});
 
   static const _width = 760.0;
 
+  /// So that hardly any text needs a second line, which leaves no room between the line for the download and the buttons.
+  static const _widthAbove = 1180.0;
+
   final String text;
   final double? progress;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: _width,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        Text(text, style: TextStyles.body, maxLines: progress == null ? 2 : 1, overflow: TextOverflow.ellipsis),
-        if (progress case final double progress) ProgressLine(progress: progress),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final Room(:isAmple) = Room.of(context);
+    // Closer together, the line for the download has room below both.
+    final isTight = isAmple && progress != null;
+    return SizedBox(
+      width: isTight ? _widthAbove : _width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: isTight ? 5 : 10,
+        children: [
+          Text(
+            text,
+            style: isTight ? TextStyles.body.copyWith(height: 1.25) : TextStyles.body,
+            maxLines: isAmple ? 2 : null,
+            overflow: isAmple ? TextOverflow.ellipsis : null,
+          ),
+          if (progress case final double progress)
+            SizedBox(
+              width: _width,
+              child: ProgressLine(progress: progress),
+            ),
+        ],
+      ),
+    );
+  }
 }

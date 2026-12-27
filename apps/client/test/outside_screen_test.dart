@@ -9,6 +9,7 @@ import 'package:client/screens/details/person_screen.dart';
 import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -283,6 +284,43 @@ void main() {
       await ctx.finish();
     });
   });
+
+  for (final (where, phone) in [
+    ('a TV', null),
+    ('a phone', const Size(390, 844)),
+    ('a small one', const Size(320, 640)),
+  ]) {
+    testWidgets('all that it says about the seasons can be read on $where', (tester) async {
+      final series = newMedia(
+        3,
+        requests: [
+          newRequestAnswer(1, seasons: [1, 2]),
+          newRequestAnswer(2, askerId: 2, seasons: [3]),
+        ],
+        downloads: [
+          {
+            ...halfThere,
+            'status': 'warning',
+            'episode': {'seasonNumber': 3},
+          },
+        ],
+      );
+      final ctx = await openOutside(
+        tester,
+        OutsideServer(series: series),
+        item: newOutsideSeries(),
+        phone: phone,
+      );
+
+      final sentence = find.textContaining('Seasons 1–2 requested today.');
+      expect(find.textContaining("It isn't moving at the moment."), findsOneWidget);
+      expect(tester.renderObject<RenderParagraph>(sentence).didExceedMaxLines, isFalse);
+      // The line for the download would touch the buttons below a second one.
+      expect(tester.getSize(sentence).height, phone == null ? lessThan(30) : greaterThan(30));
+      await ctx.shoot('seasons-stand ${phone?.width.round() ?? 'tv'}');
+      await ctx.finish();
+    });
+  }
 
   testWidgets('a film is asked for with one press and taken back in the same place', (tester) async {
     final server = OutsideServer();
