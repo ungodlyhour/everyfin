@@ -1987,7 +1987,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - A tap shows the controls or hides them. It never pauses.
 - Two taps on the left or the right third go back or on by as much as is set for it. Every further tap adds to that, and a sign says how much it is. Two taps in the middle pause. The controls stay as they were before.
-- Pulling the line takes everything away but the picture of the place and its time. Pulling sideways on the picture does the same, only finer: all across it is 90 seconds. Back to where it began, nothing happens, and it can be felt. A pull right after some taps goes on from where they lead. One that is still held when the next video begins is over.
+- Pulling the line takes everything away but the picture of the place and its time. The farther the finger is from the line, the finer it gets, as with a mouse and with the same signs (DSK-10). Pulling sideways on the picture does the same, only finer: all across it is 90 seconds. Back to where it began, nothing happens, and it can be felt. A pull right after some taps goes on from where they lead. One that is still held when the next video begins is over.
 - While the picture fills the screen, a pull up or down makes it brighter on the left and the sound louder on the right. "Playback" in the settings switches that off. Where only the keys may change how loud it is, as on an iPhone, there is just the left one.
 - Holding a finger on the picture plays at double speed until it is lifted.
 - Pulling two fingers apart fills the screen, and pushing them together shows all of the picture again.
@@ -1995,7 +1995,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - What begins at the edge of the screen is for the system: going back, going home, the notices. One finger does one thing, and a second one ends it without a jump.
 - Everything here has a button too, or a key of the device.
 
-**Check:** on a film, tap once and once more. Tap twice on the right, four times on the left, and twice in the middle. Pull the line far and back to where it was. Pull across the picture. Lying, make it dark and quiet, leave the film: the phone is as bright as before. Hold for a while. Pull two fingers apart. Lock it, press Space on a keyboard, and give it to someone else for a minute. Pull from each edge, and pull down the notices. Do it with an iPhone too.
+**Check:** on a film, tap once and once more. Tap twice on the right, four times on the left, and twice in the middle. Pull the line far and back to where it was. Pull it once more, go up to the top of the screen and then to the side: it goes on by seconds. Come back down, and the mark is under the finger again. Pull across the picture. Lying, make it dark and quiet, leave the film: the phone is as bright as before. Hold for a while. Pull two fingers apart. Lock it, press Space on a keyboard, and give it to someone else for a minute. Pull from each edge, and pull down the notices. Do it with an iPhone too.
 
 ### PHN-20: a video in the small window
 

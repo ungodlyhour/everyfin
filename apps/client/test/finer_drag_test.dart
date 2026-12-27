@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'held_key.dart';
 import 'music_server.dart';
@@ -39,7 +40,7 @@ void main() {
       ctx.platform.player.sessions.last.log.where((entry) => entry.startsWith('seek'));
 
   /// Two hours long, with a chapter at half past one.
-  Future<TestContext> play(WidgetTester tester, {void Function(FakePlatform platform)? prepare}) async {
+  Future<TestContext> play(WidgetTester tester, {Size? phone, void Function(FakePlatform platform)? prepare}) async {
     final sources = [
       {
         ...(newFilm(500)['MediaSources']! as List<Object?>).first! as Map<String, Object?>,
@@ -50,7 +51,7 @@ void main() {
       'POST /Items/m500/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': sources},
     });
     prepare?.call(ctx.platform);
-    await ctx.start(window: prepare == null ? window : null);
+    await ctx.start(window: prepare == null && phone == null ? window : null, phone: phone);
     await ctx.play({
       ...newFilm(500),
       'RunTimeTicks': film.inTicks,
@@ -167,6 +168,32 @@ void main() {
     await hand.release();
     expect(jumps(ctx), isEmpty);
     expect(find.byType(PlayerScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('goes for a finger, which feels nothing of the places that the mark glides past', (tester) async {
+    final felt = feel(tester);
+    final ctx = await play(tester, phone: const Size(390, 844));
+    ctx.platform.player.sessions.last.position = film * 0.4;
+    await ctx.settle();
+    final start = placeAt(tester, 0.3);
+    final finger = await ctx.fingers.touch(start);
+    await finger.moveTo(Offset(start.dx, 20));
+    await tester.pump();
+    final before = target(tester)!;
+    await finger.moveTo(Offset(start.dx + 40, 20));
+    await tester.pump();
+    expect((target(tester)! - before).inMilliseconds, closeTo(40 * finestScrub.inMilliseconds, 2));
+    expect(find.textContaining('  1/', findRichText: true), findsOneWidget);
+
+    await finger.moveTo(Offset(placeAt(tester, 0.6).dx, 20));
+    await finger.moveTo(placeAt(tester, 0.6));
+    await passFrames(ctx, markGlide + frame);
+    expect(mark(tester), closeTo(0.6, 1e-3));
+    expect(felt, isEmpty);
+    await finger.up();
+    await ctx.settle();
+    expect(jumps(ctx), hasLength(1));
     await ctx.finish();
   });
 

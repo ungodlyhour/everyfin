@@ -146,7 +146,7 @@ class _LineMouseState extends State<LineMouse> with SingleTickerProviderStateMix
 
     _held = event.pointer;
     _hold = LineHold(
-      finest: event.kind == PointerDeviceKind.mouse ? widget.finest : null,
+      finest: widget.finest,
       zone: ServicesScope.of(context).platform.isPointedAt ? pointerLineZone : lineZone,
     );
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
