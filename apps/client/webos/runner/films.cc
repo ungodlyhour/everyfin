@@ -25,7 +25,8 @@ constexpr char kLibrary[] = "libNDL_media.so.1";
 constexpr auto kEndLimit = std::chrono::seconds(3);
 
 enum class Call : int32_t { kTake, kLoad, kPlay, kPause, kSeek, kSpeed, kSound, kPosition, kUnload };
-enum Refusal : int64_t { kRefused = -1, kMissing = -2 };
+/// Too old is a library that lacks a function.
+enum Refusal : int64_t { kRefused = -1, kMissing = -2, kTooOld = -3 };
 /// The answer to an unload where there was no film.
 constexpr int64_t kNothingThere = 1;
 
@@ -42,6 +43,7 @@ struct Library {
   EACH_FUNCTION(HOLD)
 #undef HOLD
 
+  bool is_found = false;
   bool is_open = false;
 
   /// Says what is missing.
@@ -54,6 +56,8 @@ struct Library {
     if (!file) {
       return dlerror();
     }
+
+    is_found = true;
 
 #define FIND(name)                                                                              \
   if (!(name = reinterpret_cast<decltype(&NDL_Media##name)>(dlsym(file, "NDL_Media" #name)))) { \
@@ -175,7 +179,7 @@ int Do(const Question& question) {
 Answer Ask(const Question& question) {
   Library& tv = films.library;
   if (std::string missing = tv.Open(); !missing.empty()) {
-    return {kMissing, std::move(missing)};
+    return {tv.is_found ? kTooOld : kMissing, std::move(missing)};
   }
 
   // Which place is meant is one setting for the whole library.

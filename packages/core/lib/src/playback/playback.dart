@@ -80,7 +80,16 @@ enum _IndexHelp {
   failed,
 }
 
-enum PlaybackProblem { serverUnreachable, notAllowed, unplayable, noPlayer }
+enum PlaybackProblem {
+  serverUnreachable,
+  notAllowed,
+  unplayable,
+  noPlayer,
+  systemTooOld;
+
+  /// Nothing else can play here either.
+  bool get isOfDevice => this == noPlayer || this == systemTooOld;
+}
 
 /// The version and tracks someone picked before starting. Null leaves it to the server.
 class TrackChoice {
@@ -3229,6 +3238,7 @@ class Playback {
         ServerUnreachable() => PlaybackProblem.serverUnreachable,
         NoPlayableStream(code: PlaybackErrorCode.notAllowed) => PlaybackProblem.notAllowed,
         RequestRejected(statusCode: 401 || 403) => PlaybackProblem.notAllowed,
+        SystemTooOld() => PlaybackProblem.systemTooOld,
         PlayerMissing() => PlaybackProblem.noPlayer,
         _ => PlaybackProblem.unplayable,
       },

@@ -18,7 +18,7 @@
 // has said a time from the new one, as a TV with webOS 11.2.0 did.
 //
 // With unload.waits=1, closing waits until whoever the film comes from has answered.
-#include "NDL/NDL_media.h"
+#include <NDL/NDL_media.h>
 
 #include <netdb.h>
 #include <sys/socket.h>
@@ -357,7 +357,9 @@ int NDL_MediaSetPlayer(int place) {
   return 0;
 }
 int NDL_MediaInit(int) { return Call("begin", ""); }
+#ifndef OLD_TV
 int NDL_MediaInitWithWindowId(int, const char* window) { return Call("begin", std::string(" ") + window); }
+#endif
 int NDL_MediaSubscribeEvents(void (*hear)(char*)) {
   Lock lock(mutex);
   listeners[chosen] = hear;

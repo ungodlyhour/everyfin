@@ -5,11 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The way to an LG TV's library for films as it is in the app, compiled for this computer into the [folder], with one of
-/// the stand-ins beside this for the library of the TV.
-Future<({DynamicLibrary tv, DynamicLibrary app})> openFilms(Directory folder, {required String standIn}) async {
+/// the stand-ins beside this for the library of the TV, or for that of a TV that [isOld].
+Future<({DynamicLibrary tv, DynamicLibrary app})> openFilms(
+  Directory folder, {
+  required String standIn,
+  bool isOld = false,
+}) async {
   Future<void> compile(String source, String library) async {
     final result = await Process.run('c++', [
-      ...['-std=c++17', '-O1', '-fPIC', '-shared', '-pthread', '-Itest/stand_ins', source],
+      if (isOld) '-DOLD_TV',
+      ...['-std=c++17', '-O1', '-fPIC', '-shared', '-pthread', '-Iwebos/ndl', source],
       ...['-Wl,-soname,$library', '-o', '${folder.path}/$library', '-ldl'],
     ]);
     expect(result.exitCode, 0, reason: '${result.stderr}');

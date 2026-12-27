@@ -198,7 +198,7 @@ class FakePlayer implements VideoPlayer {
 
   /// How many times opening fails before it works.
   int openFailures = 0;
-  bool isMissing = false;
+  PlayerMissing? missing;
   bool canSetSpeed = true;
   bool? isGrowing;
   ExpectedPicture? picture;
@@ -239,8 +239,8 @@ class FakePlayer implements VideoPlayer {
     bool hasSound = false,
     bool isSoundAlone = false,
   }) async {
-    if (isMissing) {
-      throw const PlayerMissing('no graphics');
+    if (missing case final missing?) {
+      throw missing;
     }
 
     if (openFailures > 0) {
@@ -664,16 +664,21 @@ void main() {
       });
     }
 
-    test('asks for no other way when there is no player', () async {
-      final ctx = TestContext();
-      ctx.player.isMissing = true;
+    for (final (missing, problem) in [
+      (const PlayerMissing('no graphics'), PlaybackProblem.noPlayer),
+      (const SystemTooOld('no graphics'), PlaybackProblem.systemTooOld),
+    ]) {
+      test('asks for no other way when there is no player: ${problem.name}', () async {
+        final ctx = TestContext();
+        ctx.player.missing = missing;
 
-      await ctx.sut.start(ctx.item);
+        await ctx.sut.start(ctx.item);
 
-      expect(ctx.sut.state.value.problem, PlaybackProblem.noPlayer);
-      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
-      expect(ctx.logger.errors.single, contains('no graphics'), reason: 'only the log can tell what is missing');
-    });
+        expect(ctx.sut.state.value.problem, problem);
+        expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+        expect(ctx.logger.errors.single, contains('no graphics'), reason: 'only the log can tell what is missing');
+      });
+    }
 
     test('reports the previous item under its own name when the next one starts', () async {
       final ctx = TestContext();

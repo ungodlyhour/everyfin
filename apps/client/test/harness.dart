@@ -242,7 +242,7 @@ class FakePlayer implements VideoPlayer {
 
   /// How often it was told that nothing follows.
   int rests = 0;
-  bool isMissing = false;
+  PlayerMissing? missing;
 
   /// The subtitles that it finds in every file.
   List<InnerTrack> inside = const [];
@@ -264,8 +264,8 @@ class FakePlayer implements VideoPlayer {
     bool hasSound = false,
     bool isSoundAlone = false,
   }) async {
-    if (isMissing) {
-      throw const PlayerMissing();
+    if (missing case final missing?) {
+      throw missing;
     }
 
     sessions.add(FakeSession(uri)..inside = inside);

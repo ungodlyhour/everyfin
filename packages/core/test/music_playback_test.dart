@@ -441,15 +441,20 @@ void main() {
       });
     }
 
-    test('is not passed over when there is no player for the next one either', () async {
-      final ctx = MusicContext();
-      ctx.device.isMissing = true;
+    for (final (missing, problem) in [
+      (const PlayerMissing(), PlaybackProblem.noPlayer),
+      (const SystemTooOld('old'), PlaybackProblem.systemTooOld),
+    ]) {
+      test('is not passed over when there is no player for the next one either: ${problem.name}', () async {
+        final ctx = MusicContext();
+        ctx.device.missing = missing;
 
-      await ctx.player.playAll(ctx.songs);
-      await pumpEventQueue();
+        await ctx.player.playAll(ctx.songs);
+        await pumpEventQueue();
 
-      expect((ctx.playing, ctx.player.playback.state.value.problem), ('s1', PlaybackProblem.noPlayer));
-    });
+        expect((ctx.playing, ctx.player.playback.state.value.problem), ('s1', problem));
+      });
+    }
 
     test('is waited for when the server restarts just before it', () async {
       final ctx = MusicContext();

@@ -1,7 +1,7 @@
 #pragma once
 
 // The functions of an LG TV's media library that `films.cc` asks for, as LG's open plugins call them
-// (https://github.com/lg-flutter-webos/plugins). For the stand-in beside this: the app for a TV is built with LG's own.
+// (https://github.com/lg-flutter-webos/plugins). Written for this app, and enough to build it without LG's kit.
 extern "C" {
 int NDL_MediaSetPlayer(int place);
 int NDL_MediaInit(int);

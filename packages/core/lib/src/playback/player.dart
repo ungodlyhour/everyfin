@@ -106,6 +106,11 @@ class PlayerMissing extends PlayerException {
   const PlayerMissing([super.reason = 'There is none']);
 }
 
+/// There will be a player here once the device has a newer system.
+class SystemTooOld extends PlayerMissing {
+  const SystemTooOld(super.reason);
+}
+
 /// How loud the player is within what the device is set to.
 class PlaybackVolume {
   const PlaybackVolume({this.level = highest, this.isMuted = false});

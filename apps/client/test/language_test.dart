@@ -116,6 +116,7 @@ void main() {
       'new_version_permit_fire_tv',
       'ok',
       'on_tv',
+      'player_error_system_too_old',
       'sign_in_tv',
       'start_page',
     };

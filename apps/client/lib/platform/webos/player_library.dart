@@ -90,6 +90,9 @@ class FilmLibrary {
   /// What comes instead of a value where there is no such library.
   static const _missing = -2;
 
+  /// And where it lacks something, as before webOS 26.
+  static const _tooOld = -3;
+
   /// These come many times a second. The first of them show what they look like on this TV.
   static final _frequent = RegExp(r'^\s*\{\s*"(?:currentTime|bufferRange|videoFrame)"');
   static const _shownFrequent = 4;
@@ -213,7 +216,11 @@ class FilmLibrary {
     // Whoever asked may have given up.
     answer.future.ignore();
     final reason = withoutSecrets(text);
-    answer.completeError(value == _missing ? PlayerMissing(reason) : FilmRefusal(reason));
+    answer.completeError(switch (value) {
+      _missing => PlayerMissing(reason),
+      _tooOld => SystemTooOld(reason),
+      _ => FilmRefusal(reason),
+    });
   }
 
   void _note(int place, FilmCall call, {required Duration took, required Duration waited, String? refusal}) {
