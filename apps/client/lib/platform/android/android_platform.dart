@@ -54,7 +54,14 @@ class AndroidPlatform implements ClientPlatform {
 
   /// What only the package for Android holds, by its name, and the file with its licence. That lies beside the code for
   /// Android, so that no other device gets it.
-  static const licences = {'AndroidX': 'apache_2', 'Guava': 'apache_2', 'Kotlin': 'apache_2', 'ZXing': 'apache_2'};
+  static const licences = {
+    'AndroidX': 'apache_2',
+    'Guava': 'apache_2',
+    'Kotlin': 'apache_2',
+    'libdovi': 'libdovi',
+    'Rust': 'apache_2',
+    'ZXing': 'apache_2',
+  };
 
   static const _device = AndroidDevice();
 

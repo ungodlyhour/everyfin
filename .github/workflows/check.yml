@@ -99,7 +99,8 @@ jobs:
           path: |
             .toolchain/flutter
             .toolchain/pub-cache
-          key: android-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
+            .toolchain/dolby_vision
+          key: android-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'tool/toolchain/android.Dockerfile', 'tool/toolchain/dolby_vision*', 'apps/client/android/dolby_vision/**', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
       - run: tool/setup.sh android
       - run: tool/build_android.sh
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -108,6 +109,7 @@ jobs:
           path: |
             .toolchain/flutter
             .toolchain/pub-cache
+            .toolchain/dolby_vision
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
   # The app for browsers, and what it does in one, with a server of each kind.

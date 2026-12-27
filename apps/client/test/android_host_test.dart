@@ -288,7 +288,10 @@ void main() {
 
   test('brings the licences that only it needs', () {
     for (final file in AndroidPlatform.licences.values) {
-      expect(read('assets/flutter_assets/assets/licences/$file.txt'), contains('Apache License'));
+      expect(
+        read('assets/flutter_assets/assets/licences/$file.txt'),
+        anyOf(contains('Apache License'), contains('Permission is hereby granted')),
+      );
     }
   });
 }

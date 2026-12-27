@@ -1112,6 +1112,28 @@ Films, channels and music play through Media3, Google's own player, with the dec
 - **The two permissions that Media3 brings along are left out**: it needs neither, and people would see them in the store.
 - `tool/test_android_player.sh` has the real player keep the same promises as the one on a computer, on a device or in an emulator.
 
+### Dolby Vision from discs
+
+An untouched copy of a UHD disc has Dolby Vision in two layers (profile 7): a whole picture in HDR10, a second layer in units of kind 63, and what Dolby says about each picture (RPU) in units of kind 62. Hardly any device with Android has a decoder for that. Many have one for a single layer (profile 8.1), and other players give such a film to that one: they leave the second layer out and rewrite each RPU, which dovi_tool calls mode 2. What the second layer adds to the picture is lost.
+
+`DiscDolbyVision.kt` rewrites one RPU. **The player does not call it yet.**
+
+- **[libdovi](https://github.com/quietvoid/dovi_tool/tree/main/dolby_vision) does the work**, from the author of dovi_tool, in Rust and under the MIT License. The only other code of ours in Rust is what Java calls (`apps/client/android/dolby_vision`). It takes a unit out of one direct buffer and writes the new one into another or the same, and nothing is left in Java for the garbage collector. libdovi itself asks for memory 18 to 28 times for each picture, 3 KB in all, and gives it back.
+- **It is built from source, in a container, and only once something about it has changed**, like the player for a computer. `tool/build_android.sh` sees to that, so nobody needs Rust on their PC and no copy of the app lacks it. That takes a minute and a half the first time, and nothing after that. GitHub keeps the result beside Flutter. A finished file to download would save that minute, but somebody would have to make it, put it somewhere and write down its checksum after every change, and nobody could tell that it comes from this source. Rust, libdovi and everything it needs have their versions and checksums in `dolby_vision.Dockerfile` and `Cargo.lock`.
+- **A copy that was built without that script** plays everything as before. `isThere` says that the library is missing.
+- **No start waits for it.** Android loads it when somebody asks for it first.
+- **Damaged data is an answer and never ends the app.** libdovi compares the checksum before it reads anything. Should it ever fail on something that passes, that is caught at the border to Java. None of 2.4 million damaged RPUs with a right checksum made it fail, and no number in there makes it ask for much memory. The tests of the app turn every bit and cut at every length.
+- **It works with pages of 16 KB**, which Google's shop asks for. The build stops when it does not.
+- **The file on GitHub grows by 685 KB** of 47 MB: 386 for 64 bits and 299 for 32. Out of a bundle a device gets one of the two, about 200 KB packed. Two thirds of it are what Rust brings along to catch a fault. Doing without takes a part of its compiler that is not finished.
+
+| One RPU, 40,000 times each | In the middle | 99 of 100 below |
+| --- | --- | --- |
+| On a PC, called from Java | 1.7 to 2.8 µs | 4 µs |
+| In an emulator of Android TV 16 | 2.3 to 3.7 µs | 5 µs |
+| The same with the code for ARM, which the emulator translates | 16 to 22 µs | 114 µs |
+
+At 24 pictures a second there are 41,700 µs for each. Loading it takes 1 to 6 ms, once. The code for 32 bits has run only in a program that pretends to be such a processor, with the same results. No TV has run any of it yet.
+
 ### The player on iPhone and iPad
 
 Films, channels and music play through AVPlayer, Apple's own player (`Video.swift`). Its picture lies on a layer below the app (`PictureView.swift`), so HDR and Dolby Vision reach the screen as they are. The half in Dart is the one of Android (`SystemPlayer`), and both programs around the app answer the same questions.

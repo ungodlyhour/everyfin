@@ -43,6 +43,7 @@ linux_image=${LINUX_IMAGE:-everyfin-linux-build}
 player_image=${PLAYER_IMAGE:-everyfin-linux-build-player}
 windows_player_image=${WINDOWS_PLAYER_IMAGE:-everyfin-windows-build-player}
 android_image=${ANDROID_IMAGE:-everyfin-android-build}
+dolby_vision_image=${DOLBY_VISION_IMAGE:-everyfin-android-build-dolby-vision}
 webos_image=${WEBOS_IMAGE:-everyfin-webos-build}
 plugin_image=${PLUGIN_IMAGE:-everyfin-plugin-build}
 # What tool/toolchain/web_letters.py finds for this Flutter.

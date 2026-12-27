@@ -81,6 +81,8 @@ android {
 
     // Nothing else is ever built.
     testBuildType = "release"
+    // tool/build_android.sh puts the library of `DiscDolbyVision.kt` there, as it is for this PC.
+    testOptions.unitTests.all { it.systemProperty("java.library.path", file("src/test/library").path) }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

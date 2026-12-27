@@ -29,6 +29,7 @@ assets/flutter_assets/assets/licences/figtree.txt
 assets/flutter_assets/assets/licences/flutter_tizen.txt
 assets/flutter_assets/assets/licences/flutter_tvos.txt
 assets/flutter_assets/assets/licences/flutter_webos.txt
+assets/flutter_assets/assets/licences/libdovi.txt
 assets/flutter_assets/assets/licences/material_icons.txt
 assets/flutter_assets/assets/licences/nlohmann_json.txt
 assets/flutter_assets/assets/licences/noto.txt
@@ -49,8 +50,10 @@ kotlin/kotlin.kotlin_builtins
 kotlin/ranges/ranges.kotlin_builtins
 kotlin/reflect/reflect.kotlin_builtins
 lib/arm64-v8a/libapp.so
+lib/arm64-v8a/libdisc_dolby_vision.so
 lib/arm64-v8a/libflutter.so
 lib/armeabi-v7a/libapp.so
+lib/armeabi-v7a/libdisc_dolby_vision.so
 lib/armeabi-v7a/libflutter.so
 org.everyfin.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 resources.arsc

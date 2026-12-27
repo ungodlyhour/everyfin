@@ -39,10 +39,19 @@ fi
 # Copies for trying go over each other in any order, so all of them have the same.
 number=1000
 [[ $suffix ]] || number=$(build_number)
+"$root/tool/build_dolby_vision.sh"
 copy=$root/.toolchain/android
 home=$root/.toolchain/android-home
 mkdir -p "$home"
 copy_code "$copy"
+# Only for the chips that the app itself is for. On any other, Android would find this library alone and take the app for one of its kind.
+targets=${TARGETS:-android-arm,android-arm64}
+declare -A chips=([android-arm]=armeabi-v7a [android-arm64]=arm64-v8a [android-x64]=x86_64)
+library=libdisc_dolby_vision.so
+for target in ${targets//,/ }; do
+  install -D "$root/.toolchain/dolby_vision/${chips[$target]}/$library" "$copy/apps/client/android/app/src/main/jniLibs/${chips[$target]}/$library"
+done
+install -D "$root/.toolchain/dolby_vision/pc/$library" "$copy/apps/client/android/app/src/test/library/$library"
 checksums=apps/client/android/gradle/verification-metadata.xml
 more=apps/client/android/cast/verification-metadata.xml
 if [[ $google_cast == yes && ${CHECKSUMS:-} != new ]]; then
@@ -80,7 +89,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
     fi
     # The tests of what is written in Kotlin. Those in Dart need no Android, see tool/check.sh.
     gradle testReleaseUnitTest --quiet' build "$flutter" build "$kind" --no-pub --release --target lib/main_android.dart \
-  --target-platform "${TARGETS:-android-arm,android-arm64}" --build-number "$number" "$@"
+  --target-platform "$targets" --build-number "$number" "$@"
 if [[ ${CHECKSUMS:-} == new && $google_cast == yes ]]; then
   "$root/tool/google_cast.py" take "$copy/$checksums" "$root/$checksums" "$root/$more"
 elif [[ ${CHECKSUMS:-} == new ]]; then
