@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/seek_preview.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'held_key.dart';
 
 const _length = Duration(minutes: 10);
 
@@ -160,6 +162,58 @@ void main() {
 
     expect(tester.takeException(), isNull);
     await ctx.finish();
+  });
+
+  group('while a key is held', () {
+    Duration place(WidgetTester tester) => tester.widget<SeekPreviewImage>(find.byType(SeekPreviewImage)).position;
+
+    testWidgets('asks for one sheet at a time, and then for the one that the mark is on', (tester) async {
+      final ctx = await play(tester);
+      final slow = pictures.hold = Completer();
+      await holdDown(ctx, right, const Duration(seconds: 3));
+      expect(place(tester), greaterThan(const Duration(minutes: 4)));
+      expect(sheets(), ['0.jpg']);
+
+      pictures.hold = null;
+      slow.complete();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump();
+      expect(sheets().take(2), ['0.jpg', '${place(tester).inMinutes ~/ 2}.jpg']);
+
+      await tester.sendKeyUpEvent(right);
+      await ctx.finish();
+    });
+
+    testWidgets('and then let go, asks at once for the place where the mark stands', (tester) async {
+      final ctx = await play(tester);
+      final slow = pictures.hold = Completer();
+      await holdDown(ctx, right, const Duration(seconds: 3));
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      expect(sheets(), ['0.jpg', '${place(tester).inMinutes ~/ 2}.jpg']);
+
+      pictures.hold = null;
+      slow.complete();
+      await ctx.settlePictures();
+      expect(drawn(tester), isNotNull);
+      await ctx.finish();
+    });
+
+    testWidgets('has the pictures of the next steps from the same sheet, and asks for nothing', (tester) async {
+      final ctx = await play(tester);
+      await holdDown(ctx, right, const Duration(milliseconds: 1500));
+      await ctx.settlePictures();
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      await ctx.settlePictures();
+      final asked = sheets().toSet();
+      expect(find.byType(SeekStep), findsNWidgets(2));
+      await move(ctx, left);
+      await move(ctx, right);
+
+      expect(sheets().toSet(), asked);
+      await ctx.finish();
+    });
   });
 
   group('of what a video took', () {

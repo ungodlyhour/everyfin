@@ -26,14 +26,17 @@ class PreviewSheetsState extends State<PreviewSheets> {
 
   /// By their addresses, the last one that was used at the end.
   final _packed = <Uri, Future<Uint8List>>{};
-  ({Uri uri, ui.Image image})? _last;
+  final _last = ValueNotifier<({Uri uri, ui.Image image})?>(null);
 
   /// Ends with the unpacking that was asked for last.
   Future<void> _turn = Future.value();
   int _clears = 0;
 
+  /// Tells when another one is unpacked.
+  Listenable get unpacked => _last;
+
   /// The sheet when it is still unpacked. Whoever gets one gives it back.
-  ui.Image? find(Uri uri) => switch (_last) {
+  ui.Image? find(Uri uri) => switch (_last.value) {
     (uri: final here, :final image) when here == uri => image.clone(),
     _ => null,
   };
@@ -101,14 +104,15 @@ class PreviewSheetsState extends State<PreviewSheets> {
   }
 
   void _keep(({Uri uri, ui.Image image})? sheet) {
-    _last?.image.dispose();
-    _last = sheet;
+    _last.value?.image.dispose();
+    _last.value = sheet;
     heldForVideo['previews'] = sheet == null ? 0 : sheet.image.width * sheet.image.height * 4;
   }
 
   @override
   void dispose() {
     _keep(null);
+    _last.dispose();
     super.dispose();
   }
 

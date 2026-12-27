@@ -85,26 +85,45 @@ class _MarkMotionState extends State<MarkMotion> with SingleTickerProviderStateM
 /// Puts what belongs to a mark above it, but never past the ends of the line. All of that is there already, so nothing is
 /// built or measured while the mark moves.
 class AboveMark extends StatelessWidget {
-  const AboveMark({super.key, required this.share, required this.width, required this.child});
+  const AboveMark({
+    super.key,
+    required this.share,
+    required this.width,
+    this.beside,
+    this.beyond = (before: 0, after: 0),
+    required this.child,
+  });
 
   final ValueListenable<double> share;
 
   /// Of the [child].
   final double width;
+
+  /// What stands on both sides of the [child].
+  final ({Widget before, Widget after})? beside;
+
+  /// How far those may reach past the ends of the line.
+  final ({double before, double after}) beyond;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Flow(
     clipBehavior: Clip.none,
-    delegate: _AboveMark(share),
-    children: [SizedBox(width: width, child: child)],
+    delegate: _AboveMark(share, beyond),
+    children: [
+      SizedBox(width: width, child: child),
+      if (beside case (:final before, :final after)?) ...[before, after],
+    ],
   );
 }
 
 class _AboveMark extends FlowDelegate {
-  _AboveMark(this.share) : super(repaint: share);
+  _AboveMark(this.share, this.beyond) : super(repaint: share);
+
+  static const _gap = 10.0;
 
   final ValueListenable<double> share;
+  final ({double before, double after}) beyond;
 
   @override
   Size getSize(BoxConstraints constraints) => Size(constraints.maxWidth, 0);
@@ -116,10 +135,21 @@ class _AboveMark extends FlowDelegate {
   void paintChildren(FlowPaintingContext context) {
     final width = context.size.width;
     final own = context.getChildSize(0)!;
-    final left = (share.value * width - own.width / 2).clamp(0.0, max(0.0, width - own.width)).toDouble();
-    context.paintChild(0, transform: Matrix4.translationValues(left, -own.height, 0));
+    double hold(double left, double least, double most) => min(max(left, least), max(least, most));
+    void paint(int child, double left) =>
+        context.paintChild(child, transform: Matrix4.translationValues(left, -context.getChildSize(child)!.height, 0));
+    final left = hold(share.value * width - own.width / 2, 0, width - own.width);
+    if (context.childCount == 1) {
+      return paint(0, left);
+    }
+
+    final (before, after) = (context.getChildSize(1)!.width + _gap, context.getChildSize(2)!.width + _gap);
+    final middle = hold(left, before - beyond.before, width + beyond.after - after - own.width);
+    paint(0, middle);
+    paint(1, middle - before);
+    paint(2, middle + own.width + _gap);
   }
 
   @override
-  bool shouldRepaint(_AboveMark old) => old.share != share;
+  bool shouldRepaint(_AboveMark old) => old.share != share || old.beyond != beyond;
 }

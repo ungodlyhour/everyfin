@@ -213,6 +213,50 @@ void main() {
     expect(find.byType(AboveMark), findsNothing);
     await ctx.finish();
   });
+
+  group('beside the picture', () {
+    Iterable<String> times(WidgetTester tester) => tester
+        .widgetList<Text>(find.descendant(of: find.byType(SeekStep), matching: find.byType(Text)))
+        .map((text) => text.data!);
+
+    testWidgets('is where the next press leads, once the key is let go', (tester) async {
+      final ctx = await play(tester);
+      await tester.sendKeyDownEvent(right);
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      expect(find.byType(SeekStep), findsNothing, reason: 'a press is a skip');
+
+      await holdDown(ctx, right, const Duration(seconds: 3));
+      expect(find.byType(SeekStep), findsNothing);
+      await tester.sendKeyUpEvent(right);
+      await tester.pump();
+      final there = target(tester)!;
+      String at(int seconds) => formatted(there + Duration(seconds: seconds));
+      expect(times(tester), [at(-30), at(60)]);
+
+      await sendKey(tester, left);
+      await tester.pump();
+      expect(times(tester), [at(-60), at(-20)]);
+      final steps = find.byType(SeekStep);
+      final middle = tester.getRect(find.byType(SeekBubble));
+      expect(tester.getRect(steps.first).right, lessThan(middle.left));
+      expect(tester.getRect(steps.last).left, greaterThan(middle.right));
+
+      await ctx.settle(heldScrubDelay);
+      expect(jumps(ctx), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('is nothing where there is nothing more to go to', (tester) async {
+      final ctx = await play(tester);
+      await holdDown(ctx, left, const Duration(seconds: 5));
+      await tester.sendKeyUpEvent(left);
+      await tester.pump();
+      expect(target(tester), Duration.zero);
+      expect(times(tester), hasLength(1));
+      await ctx.finish();
+    });
+  });
 }
 
 String formatted(Duration time) => '${time.inMinutes}:${'${time.inSeconds % 60}'.padLeft(2, '0')}';

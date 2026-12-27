@@ -53,6 +53,12 @@ void main() {
   /// Everything happens in the zone in which time only passes when told to.
   void inTime(void Function() body) => timers.run(body);
 
+  /// Where the next press leads, back and on.
+  ({Duration back, Duration on})? steps() => switch (sut.steps) {
+    (:final back, :final on) => (back: back.place, on: on.place),
+    null => null,
+  };
+
   void rest(int milliseconds) => timers.pass(Duration(milliseconds: milliseconds));
 
   void hold(int direction, int milliseconds, {bool isLetGo = true}) =>
@@ -379,7 +385,7 @@ void main() {
   });
 
   group('after a held key', () {
-    List<int> steps(List<int> directions) {
+    List<int> takeSteps(List<int> directions) {
       final steps = <int>[];
       for (final direction in directions) {
         final before = seconds()!;
@@ -403,7 +409,7 @@ void main() {
           hold(1, 2900);
           final all = [60, 30, 10, 5, 2];
           final smaller = all.sublist(all.indexOf(first) + 1);
-          expect(steps([1, for (var i = 0; i < 6; i++) i.isEven ? -1 : 1]), [
+          expect(takeSteps([1, for (var i = 0; i < 6; i++) i.isEven ? -1 : 1]), [
             first,
             for (var i = 0; i < 6; i++) (i.isEven ? -1 : 1) * (i < smaller.length ? smaller[i] : 2),
           ]);
@@ -414,7 +420,7 @@ void main() {
     test('presses are short when it was not fast yet', () {
       inTime(() {
         hold(1, 900);
-        expect(steps([1, 1, -1]), [10, 10, -5]);
+        expect(takeSteps([1, 1, -1]), [10, 10, -5]);
       });
     });
 
@@ -422,11 +428,26 @@ void main() {
       inTime(() {
         hold(1, 3000);
         final there = sut.target.value!;
-        expect(sut.steps, (back: there - scrubSteps[1], on: there + scrubSteps[0]));
+        expect(steps(), (back: there - scrubSteps[1], on: there + scrubSteps[0]));
         key.press(-1);
-        expect(sut.steps, (back: there - scrubSteps[1] * 2, on: there - scrubSteps[1] + scrubSteps[2]));
+        expect(steps(), (back: there - scrubSteps[1] * 2, on: there - scrubSteps[1] + scrubSteps[2]));
         hold(1, 9000);
-        expect(sut.steps!.on, sut.last, reason: 'there is nothing after that');
+        expect(steps()!.on, sut.last, reason: 'there is nothing after that');
+      });
+    });
+
+    test('says when the next press leads to live', () {
+      inTime(() {
+        sut.isComingIn = true;
+        for (final (seconds, isLive) in [(110, true), (30, false)]) {
+          sut
+            ..cancel()
+            ..position = Duration(minutes: 118, seconds: seconds);
+          hold(-1, 700);
+          final (:back, :on) = sut.steps!;
+          expect((back.isLive, on.isLive), (false, isLive));
+          expect(on.place == sut.length, isLive);
+        }
       });
     });
 
@@ -463,7 +484,7 @@ void main() {
         sut
           ..release(1)
           ..release(-1);
-        expect(sut.steps, (back: there - scrubSteps[1], on: there + scrubSteps[2]));
+        expect(steps(), (back: there - scrubSteps[1], on: there + scrubSteps[2]));
       });
     });
 

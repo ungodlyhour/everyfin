@@ -224,13 +224,18 @@ abstract class LineMark {
   };
 
   /// Where the next press leads, back and on, once the mark stands after a run. Null while a press is a skip.
-  ({Duration back, Duration on})? get steps {
+  ({Aim back, Aim on})? get steps {
     final place = target.value;
     if (place == null || _rung == null || _run != null || isHeld) {
       return null;
     }
 
-    Duration after(int direction) => _clamp(place + scrubSteps[_rungAfter(direction)!] * direction);
+    Aim after(int direction) {
+      final wanted = _clamp(place + scrubSteps[_rungAfter(direction)!] * direction);
+      final isLive = _isLive(wanted, direction);
+      return (place: landingFor(isLive ? last : wanted), isLive: isLive);
+    }
+
     return (back: after(-1), on: after(1));
   }
 

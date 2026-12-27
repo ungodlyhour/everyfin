@@ -23,6 +23,7 @@ class SeekBubble extends StatelessWidget {
     this.programme,
     this.rest = Duration.zero,
     this.sign,
+    this.isRunning = false,
     this.isForFingers = false,
   });
 
@@ -44,6 +45,9 @@ class SeekBubble extends StatelessWidget {
   /// How the hand moves the mark right now, beside the time. What is there has no name meanwhile.
   final String? sign;
 
+  /// See [SeekPreviewImage.isRunning].
+  final bool isRunning;
+
   /// Whether it has no edges of its own, and says how far behind a broadcast that is.
   final bool isForFingers;
 
@@ -53,13 +57,10 @@ class SeekBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final PlaybackState(:item, :source) = _playback.state.value;
-    final previews = item == null || source == null
-        ? null
-        : SeekPreviews.of(item, source, maxWidth: (_width * MediaQuery.devicePixelRatioOf(context)).ceil());
+    final previews = _previewsOf(context, player, width: _width);
     final picture = previews == null
         ? _pictureOf(_chapterAt(player, place))
-        : SeekPreviewImage(previews: previews, position: place, rest: rest, width: _width);
+        : SeekPreviewImage(previews: previews, position: place, rest: rest, isRunning: isRunning, width: _width);
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
@@ -141,6 +142,62 @@ class SeekBubble extends StatelessWidget {
           child: ArtworkImage(artwork: chapter!.picture, width: _width, icon: AppIcons.movie),
         );
 }
+
+/// Where the next press leads, beside the [SeekBubble] of where the mark is.
+class SeekStep extends StatelessWidget {
+  const SeekStep({super.key, required this.player, required this.aim, required this.from, this.programme});
+
+  static const width = 156.0;
+
+  final QueuePlayer player;
+  final Aim aim;
+
+  /// Where the mark is.
+  final Duration from;
+
+  /// See [Timeline.programme].
+  final ProgrammeTimes? programme;
+
+  @override
+  Widget build(BuildContext context) {
+    // The same ones as those of the mark.
+    final previews = _previewsOf(context, player, width: SeekPreviewImage.usualWidth);
+    final (:place, :isLive) = aim;
+    return SizedBox(
+      width: width,
+      child: place == from
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                if (previews != null && previews.at(place) != previews.at(from))
+                  SeekStepImage(previews: previews, position: place, width: width),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+                  child: Text(
+                    isLive ? t('live') : _timeAt(context, player, place, programme),
+                    style: TextStyles.small.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Null when the server has made none.
+SeekPreviews? _previewsOf(BuildContext context, QueuePlayer player, {required double width}) =>
+    switch (player.playback.state.value) {
+      PlaybackState(:final BaseItemDto item, :final MediaSourceInfo source) => SeekPreviews.of(
+        item,
+        source,
+        maxWidth: (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
+      ),
+      _ => null,
+    };
 
 /// The time at a [place] in a video, and what the part there is called.
 String describePlace(

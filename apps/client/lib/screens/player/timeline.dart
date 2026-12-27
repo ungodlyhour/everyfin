@@ -155,7 +155,9 @@ class _TimelineState extends State<Timeline> {
                       target,
                       isLive: _scrubber.isAtLive,
                       sign: sign == null ? null : formatRun(sign, Directionality.of(context)),
+                      isRunning: sign != null,
                     ),
+              beside: target == null || !_hasBubble ? null : _buildSteps(target),
             ),
           );
           final line = Row(
@@ -257,16 +259,31 @@ class _TimelineState extends State<Timeline> {
   BoxConstraints _widthOf(double width) =>
       _isNear ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
 
-  Widget _buildBubble(Duration place, {required bool isLive, Duration rest = Duration.zero, String? sign}) =>
-      SeekBubble(
-        player: widget.player,
-        place: place,
-        isLive: isLive,
-        programme: _programme,
-        rest: rest,
-        sign: sign,
-        isForFingers: _isForFingers,
-      );
+  /// Where the next press leads, once there is more to a press than a skip.
+  ({Widget before, Widget after})? _buildSteps(Duration target) {
+    Widget step(Aim aim) => SeekStep(player: widget.player, aim: aim, from: target, programme: _programme);
+    return switch (_scrubber.steps) {
+      (:final back, :final on) => (before: step(back), after: step(on)),
+      null => null,
+    };
+  }
+
+  Widget _buildBubble(
+    Duration place, {
+    required bool isLive,
+    Duration rest = Duration.zero,
+    String? sign,
+    bool isRunning = false,
+  }) => SeekBubble(
+    player: widget.player,
+    place: place,
+    isLive: isLive,
+    programme: _programme,
+    rest: rest,
+    sign: sign,
+    isRunning: isRunning,
+    isForFingers: _isForFingers,
+  );
 
   /// How much is left, or how far behind the broadcast it is. On a channel that is at live, when the programme ends.
   ({String text, bool isLive}) _describeRest(Duration? target) {
@@ -363,10 +380,14 @@ class TimelineTrack extends StatelessWidget {
     this.chapters = const [],
     this.parts = const [],
     this.bubble,
+    this.beside,
     this.isForFingers = false,
   });
 
   static const _height = 26.0;
+
+  /// Room beside the line, which its times have.
+  static const _beside = (before: 136.0, after: 100.0);
 
   final TimelineSpan span;
   final Duration position;
@@ -387,6 +408,9 @@ class TimelineTrack extends StatelessWidget {
 
   /// What stands above the mark while it is being moved.
   final Widget? bubble;
+
+  /// See [AboveMark.beside].
+  final ({Widget before, Widget after})? beside;
 
   /// Whether there is always something to take hold of. Then it also shows where live is, and where the video was before
   /// the mark was moved.
@@ -428,7 +452,7 @@ class TimelineTrack extends StatelessWidget {
             left: 0,
             right: 0,
             height: 0,
-            child: AboveMark(share: mark, width: _bubbleWidth, child: bubble),
+            child: AboveMark(share: mark, width: _bubbleWidth, beside: beside, beyond: _beside, child: bubble),
           ),
       ],
     ),
