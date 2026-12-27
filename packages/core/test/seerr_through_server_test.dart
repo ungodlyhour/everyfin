@@ -46,6 +46,19 @@ Map<String, Object?> _plugin({
   },
 };
 
+/// Takes its time with what is kept about requests.
+class _SlowStore extends MemoryStore {
+  _SlowStore(super.values, {this.written});
+
+  final Future<void>? written;
+
+  @override
+  Future<void> write(String key, String? value) async {
+    await super.write(key, value);
+    await (key.contains('requests') ? written : null);
+  }
+}
+
 final _notForThem = _plugin(isOn: false, state: 'not_for_you');
 final _nobodyConnected = _plugin(isOn: false, state: 'off');
 
@@ -228,13 +241,14 @@ void main() {
       bool isConnected = false,
       bool isOff = false,
       String address = 'http://home:5055',
+      Future<void>? written,
     }) {
       final server = SeerrServer({
         ..._answering(['me', 'facts']),
         _about: ?told,
         ...answers,
       });
-      final kept = MemoryStore({if (told != null) '${newAccount().id}/plugin': jsonEncode(told)});
+      final kept = _SlowStore({if (told != null) '${newAccount().id}/plugin': jsonEncode(told)}, written: written);
       final store = RequestsStore(kept);
       if (isConnected) {
         server.sessions.add('one');
@@ -412,6 +426,45 @@ void main() {
 
         expect((sut.state.value, sut.isUpToServer.value), (SeerrState.off, true));
         expect(server.to('$throughServer/api/v1/auth/me'), isEmpty);
+      });
+    });
+
+    group('who signs in by themselves', () {
+      final beside = Uri.parse('http://home:5055');
+
+      test('cannot any more once the server does it', () async {
+        final (:server, :sut, :plugin, :store, :profile) = newContext(answers: trendingAnswer);
+        sut.start();
+        await profile.load();
+        server.answers[_about] = _plugin();
+        await plugin.ask();
+
+        await expectLater(sut.connect(beside, password: 'secret'), refuses(Refusal.notAllowed));
+
+        expect(server.asked, isEmpty);
+        expect((store.addressOf('s1'), store.hasSession(newAccount().id)), (null, false));
+        await ask(sut);
+        expect(server.to(trending.split(' ').last), hasLength(1));
+      });
+
+      test('stays with the server when it takes over while that is written down', () async {
+        final written = Completer<void>();
+        final (:server, :sut, :plugin, :store, :profile) = newContext(answers: trendingAnswer, written: written.future);
+        sut.start();
+        await profile.load();
+        final connected = expectLater(sut.connect(beside), refuses(Refusal.notAllowed));
+        await pumpEventQueue();
+        expect(store.hasSession(newAccount().id), isTrue);
+
+        server.answers[_about] = _plugin();
+        await plugin.ask();
+        written.complete();
+        await connected;
+
+        expect(server.asked.last, 'POST /auth/logout');
+        expect(store.hasSession(newAccount().id), isFalse);
+        await ask(sut);
+        expect(server.to(trending.split(' ').last), hasLength(1));
       });
     });
 

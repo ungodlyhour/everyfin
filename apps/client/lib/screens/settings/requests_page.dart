@@ -67,10 +67,13 @@ class _RequestsPageState extends State<RequestsPage> {
   /// Goes up whenever the page has something else to say.
   int _turn = 0;
 
+  /// Whether something about connecting is in front of the page.
+  bool _isSettingUp = false;
+
   @override
   void initState() {
     super.initState();
-    _stops = [_seerr.state.listen((_) => _renew()), _seerr.isUpToServer.listen((_) => _renew())];
+    _stops = [_seerr.state.listen((_) => _follow()), _seerr.isUpToServer.listen((_) => _follow())];
   }
 
   @override
@@ -79,6 +82,30 @@ class _RequestsPageState extends State<RequestsPage> {
       stop();
     }
     super.dispose();
+  }
+
+  void _follow() {
+    if (!mounted) {
+      return;
+    }
+
+    if (_seerr.isUpToServer.value) {
+      _endSetUp();
+    }
+    _renew();
+  }
+
+  Future<void> _setUp(Future<void> Function() steps) {
+    _isSettingUp = true;
+    return steps().whenComplete(() => _isSettingUp = false);
+  }
+
+  /// What is asked there is of no use once our server does it.
+  void _endSetUp() {
+    final own = ModalRoute.of(context);
+    if (_isSettingUp && (own?.isActive ?? false)) {
+      Navigator.of(context).popUntil((route) => route == own);
+    }
   }
 
   void _renew() => mounted ? setState(() => _turn++) : null;
@@ -208,7 +235,7 @@ class _RequestsPageState extends State<RequestsPage> {
     label: label,
     detail: () => _describeAddress(url),
     icon: AppIcons.requests,
-    onSelect: (_) => _connect(url),
+    onSelect: (_) => _setUp(() => _connect(url)),
   );
 
   /// First on the page, so that the highlight stays on it when it is pressed.
@@ -227,15 +254,16 @@ class _RequestsPageState extends State<RequestsPage> {
     label: t('connect_enter_address'),
     detail: () => t('requests_address_detail'),
     icon: AppIcons.edit,
-    onSelect: (_) => _enterAddress(),
+    onSelect: (_) => _setUp(_enterAddress),
   );
 
-  SettingRow get _leaveRow => SettingRow(label: t('disconnect'), icon: AppIcons.disconnect, onSelect: (_) => _leave());
+  SettingRow get _leaveRow =>
+      SettingRow(label: t('disconnect'), icon: AppIcons.disconnect, onSelect: (_) => _setUp(_leave));
 
   /// Asks for the address until the service is there, and connects.
   Future<void> _enterAddress() async {
     var detail = '';
-    while (mounted) {
+    while (mounted && !_seerr.isUpToServer.value) {
       final entered = await enterAddress(
         context,
         title: t('requests_address'),
@@ -265,6 +293,10 @@ class _RequestsPageState extends State<RequestsPage> {
       try {
         await _seerr.connect(url, password: password);
       } on SeerrRefused catch (error) {
+        if (_seerr.isUpToServer.value) {
+          return;
+        }
+
         if (error.reason != Refusal.quickConnectOff && error.reason != Refusal.quickConnectUnknown) {
           rethrow;
         }

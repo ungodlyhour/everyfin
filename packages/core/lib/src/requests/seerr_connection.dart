@@ -592,7 +592,7 @@ class SeerrConnection {
   /// Keeps nothing until it is certain whose account it is.
   Future<void> _signIn(Uri url, {String? password, bool isAsked = false}) async {
     // It makes an account for whoever signs in, which would stay there.
-    if (_profile.hasAgeLimit ?? true) {
+    if (isUpToServer.value || (_profile.hasAgeLimit ?? true)) {
       throw const SeerrRefused(Refusal.notAllowed);
     }
 
@@ -622,6 +622,10 @@ class SeerrConnection {
         _store.setAddress(_account.serverId, url),
         _store.setCookie(_account.id, guest.cookie!, url: url),
       ]);
+      // Whatever ended it meanwhile has ended this session as well.
+      if (turn != _turn) {
+        throw const SeerrRefused(Refusal.notAllowed);
+      }
     }
     _person = me;
     _service = _newService(url, guest.cookie!);

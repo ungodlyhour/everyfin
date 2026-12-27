@@ -1057,7 +1057,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Where an administrator has connected Seerr for everybody (SRV-5), that way comes first. Whoever signs in has Discover and the row in the search at once, with nothing to connect and no password. So does the web app, and so does a device away from home that only reaches the server. Everything else is as in REQ-4 to REQ-14, whichever way it comes.
 - Settings, Requests says "Set up by your server", and has a switch for people who do not want it. It is theirs on this device, and also stays off when the server turns requests off and on again. Whoever had disconnected by themselves before keeps it off.
-- Whoever is connected by themselves already goes over without a word. It is the same account in Seerr, so what they requested and what they may do stays, and what is on the screen as well. The client ends its own session there and deletes it.
+- Whoever is connected by themselves already goes over without a word. It is the same account in Seerr, so what they requested and what they may do stays, and what is on the screen as well. The client ends its own session there and deletes it. If they were just about to connect, what they were asked for closes, and the settings say that the server does it.
 - Every state has its words, and nothing is offered that cannot work:
   - Kept from this person: no page, no row and no button, and nobody can connect by themselves instead. The settings say that whoever runs the server decides that, or that it is the age limit (REQ-4).
   - Unknown to Seerr, which lets nobody new in: Discover and the settings say that they have no account for requests yet and who can add them, and OK tries again. The search does not have the row.

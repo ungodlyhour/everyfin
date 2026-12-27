@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:client/components/artwork_image.dart';
@@ -5,6 +6,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/requests/discover_view.dart';
+import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:client/screens/settings/settings_page.dart';
 import 'package:core/core.dart';
@@ -39,6 +41,13 @@ extension on TestContext {
 
   Future<void> openTab() async {
     session.places.add(Place.discover);
+    await settle();
+  }
+
+  /// The server says something else about requests from now on.
+  Future<void> hear(Object? says) async {
+    server.answers[_about] = says;
+    await session.plugin.ask();
     await settle();
   }
 }
@@ -108,11 +117,78 @@ void main() {
     await ctx.open();
     expect(ctx.text, startsWith('Connected as Zed'));
 
-    ctx.server.answers[_about] = sayRequests();
-    await ctx.session.plugin.ask();
-    await ctx.settle();
+    await ctx.hear(sayRequests());
 
     expect(ctx.text, startsWith('Set up by your server.'));
+    await ctx.finish();
+  });
+
+  group('who is about to connect when the server takes over', () {
+    const signIn = 'POST /api/v1/auth/jellyfin';
+    const authenticate = '$signIn/quickconnect/authenticate';
+
+    Future<TestContext> open(WidgetTester tester, Map<String, Object?> answers) async {
+      final ctx = TestContext(tester, {...newSeerrAnswers(), ...newServerAnswers(), _about: 404, ...answers});
+      await ctx.start();
+      await ctx.open();
+      await ctx.press([select]);
+      return ctx;
+    }
+
+    testWidgets('has nothing to enter any more', (tester) async {
+      final ctx = await open(tester, {'GET /QuickConnect/Enabled': false});
+      expect(find.text('Password for Zed'), findsOneWidget);
+
+      await ctx.hear(sayRequests());
+
+      expect(find.text('Password for Zed'), findsNothing);
+      expect(ctx.text, startsWith('Set up by your server.'));
+      expect(ctx.askedSeerr, isNot(contains('POST /auth/jellyfin')));
+      await ctx.finish();
+    });
+
+    testWidgets('hears nothing of what was on its way', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await open(tester, {authenticate: answer});
+      expect(find.text('Connecting'), findsOneWidget);
+
+      await ctx.hear(sayRequests());
+      answer.complete(newSeerrPerson());
+      await ctx.settle();
+
+      expect(ctx.text, startsWith('Set up by your server.'));
+      expect(ctx.services.toasts.shown.value, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the page as well when it is not for them', (tester) async {
+      final ctx = await open(tester, {'GET /QuickConnect/Enabled': false});
+
+      await ctx.hear(sayRequests(isOn: false, state: 'not_for_you'));
+
+      expect(find.text('Password for Zed'), findsNothing);
+      expect(find.byType(RequestsPage), findsNothing);
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('what somebody looks at stays when the server takes over', (tester) async {
+    final ctx = TestContext(tester, {
+      ...newSeerrAnswers(),
+      ...newServerAnswers(),
+      _about: 404,
+      'GET /api/v1/user/1/requests': const {'results': <Object?>[]},
+    });
+    await ctx.connectSeerr();
+    await ctx.start();
+    await ctx.open();
+    await ctx.choose('Your requests');
+    expect(find.byType(RequestListScreen), findsOneWidget);
+
+    await ctx.hear(sayRequests());
+
+    expect(find.byType(RequestListScreen), findsOneWidget);
     await ctx.finish();
   });
 
@@ -215,9 +291,7 @@ void main() {
       await ctx.openTab();
       await ctx.open();
 
-      ctx.server.answers[_about] = 404;
-      await ctx.session.plugin.ask();
-      await ctx.settle();
+      await ctx.hear(404);
 
       // The same as for somebody new without the plugin.
       expect(ctx.text, startsWith('Ask for films and series'));
@@ -257,9 +331,7 @@ void main() {
       await ctx.settle();
       expect(ctx.lines.where((row) => row.startsWith('Requests')), isEmpty);
 
-      ctx.server.answers[_about] = sayRequests();
-      await ctx.session.plugin.ask();
-      await ctx.settle();
+      await ctx.hear(sayRequests());
 
       expect(ctx.lines, contains('Requests: Set up by your server'));
       await ctx.finish();
