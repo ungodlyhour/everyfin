@@ -20,6 +20,7 @@ class PlaybackSnapshot {
     this.marks,
     this.entryId,
     this.canSeek = true,
+    this.isAtEnd = false,
     this.isLeftEarly = false,
     this.volume = const PlaybackVolume(),
   });
@@ -38,6 +39,9 @@ class PlaybackSnapshot {
   final int? subtitleIndex;
   final bool canSeek;
   final PlaybackVolume volume;
+
+  /// Watched to the end, or what is left of it was passed over.
+  final bool isAtEnd;
 
   /// Stopped before the end of a video whose length the server does not know yet.
   final bool isLeftEarly;
@@ -116,6 +120,9 @@ class PlaybackReporter {
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
+        if (snapshot.isAtEnd) {
+          await _markVersion(snapshot);
+        }
         _onStopped?.call(_describe(snapshot));
       } finally {
         // The place in a film goes first, because the app may be about to disappear.
@@ -161,7 +168,7 @@ class PlaybackReporter {
   Future<void> withdraw() => _enqueue(noted: () async {}, unnoted: _withdraw);
 
   /// The title is over. What was noted of it until now stays, unless someone went on to [place] while nothing was open.
-  Future<void> end({Duration? place}) => _enqueue(
+  Future<void> end({Duration? place, bool isAtEnd = false}) => _enqueue(
     noted: () async {
       final noted = _noted;
       _noted = null;
@@ -178,6 +185,9 @@ class PlaybackReporter {
           positionTicks: place.inTicks,
         ),
       );
+      if (isAtEnd) {
+        await _markVersion(noted);
+      }
       _onStopped?.call(_describe(noted));
     },
     unnoted: () async {
@@ -192,6 +202,24 @@ class PlaybackReporter {
   /// A row to go on from can hold a film by the version that was watched.
   static LibraryChange _describe(PlaybackSnapshot snapshot) =>
       LibraryChange.marked({snapshot.itemId, ?snapshot.plan.source.id, ?snapshot.marks?.key});
+
+  /// Before version 12 the server notes the end for the title alone. Each version has marks of its own all the same, also
+  /// from apps that play it by itself, and its page shows those.
+  Future<void> _markVersion(PlaybackSnapshot snapshot) async {
+    final id = snapshot.plan.source.id;
+    if (id == null || id == snapshot.itemId || snapshot.plan.isChannel) {
+      return;
+    }
+
+    try {
+      final version = await _client.library.getItem(itemId: id);
+      if (!version.isPlayed || version.resumePosition > Duration.zero) {
+        await _client.userData.markPlayedItem(itemId: id);
+      }
+    } on ApiException catch (error) {
+      _logger.debug('The version that was watched has no marks: $error');
+    }
+  }
 
   /// The server takes any video without a length for watched as soon as it stops.
   Future<void> _undoPlayed(String itemId) async {

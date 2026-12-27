@@ -3010,7 +3010,7 @@ class Playback {
     // Whoever hears of the end may go on to something else at once, so the report comes first.
     final wasStarted = _isStarted;
     final closing = _close(isAtEnd: true);
-    unawaited(_reporter.end(place: wasStarted ? null : _endOfTitle));
+    unawaited(_reporter.end(place: wasStarted ? null : _endOfTitle, isAtEnd: true));
     _keepEnd();
     _set(phase: PlaybackPhase.ended);
     await closing;
@@ -3209,7 +3209,7 @@ class Playback {
       final closed = isMade ? _limitClosing(closing, plan) : null;
       report = wasStarted
           ? _reporter.stop(
-              _snapshot(plan, place: isAtEnd ? _endOfTitle : null, isLeftEarly: !isAtEnd && _isEarly(session)),
+              _snapshot(plan, isAtEnd: isAtEnd, isLeftEarly: !isAtEnd && _isEarly(session)),
               closed: closed,
             )
           : _reporter.abandon(plan, closed: closed);
@@ -3879,16 +3879,17 @@ class Playback {
     _reportProgress();
   }
 
-  PlaybackSnapshot _snapshot(PlaybackPlan plan, {Duration? place, bool isLeftEarly = false}) => PlaybackSnapshot(
+  PlaybackSnapshot _snapshot(PlaybackPlan plan, {bool isAtEnd = false, bool isLeftEarly = false}) => PlaybackSnapshot(
     itemId: state.value.item!.id!,
     marks: _marks,
     entryId: _entryId,
     plan: plan,
-    position: place ?? position.value,
+    position: isAtEnd ? _endOfTitle : position.value,
     isPaused: isPaused.value,
     audioIndex: state.value.audioIndex,
     subtitleIndex: state.value.subtitleIndex,
     canSeek: canSeek,
+    isAtEnd: isAtEnd,
     isLeftEarly: isLeftEarly,
     volume: volume.value,
   );

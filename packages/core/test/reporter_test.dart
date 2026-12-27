@@ -27,6 +27,7 @@ PlaybackSnapshot _newSnapshot({
   PlayMethod method = PlayMethod.transcode,
   MediaSourceInfo source = _film,
   UserItemDataDto? marks,
+  bool isAtEnd = false,
   bool isLeftEarly = false,
 }) => PlaybackSnapshot(
   itemId: 'item1',
@@ -36,6 +37,7 @@ PlaybackSnapshot _newSnapshot({
   audioIndex: null,
   subtitleIndex: null,
   marks: marks,
+  isAtEnd: isAtEnd,
   isLeftEarly: isLeftEarly,
 );
 
@@ -78,6 +80,56 @@ void main() {
       ending.complete();
       await ctx.sut.isDone;
       expect(ctx.changes, hasLength(1));
+    });
+
+    group('that has other versions', () {
+      const mark = 'POST /UserPlayedItems/source1';
+      const place = 'PlaybackPositionTicks';
+      final later = const Duration(minutes: 5).inTicks;
+
+      /// Ends it after the version was left like this. A server before version 12 leaves that so.
+      Future<void> end(Object? answer, {MediaSourceInfo source = _film, bool isAtEnd = true}) async {
+        ctx.server.answers.addAll({'GET /Items/source1': answer, mark: <String, Object?>{}});
+        await ctx.sut.stop(_newSnapshot(method: PlayMethod.directPlay, source: source, isAtEnd: isAtEnd));
+      }
+
+      Map<String, Object?> version(Map<String, Object?> marks) => {'Id': 'source1', 'UserData': marks};
+
+      for (final (reason, marks) in [
+        ('was not watched before', <String, Object?>{}),
+        ('was left somewhere once', {'Played': true, place: later}),
+      ]) {
+        test('marks the one that was on when it $reason', () async {
+          await end(version(marks));
+
+          expect(ctx.server.changes, [_report, mark]);
+          expect(ctx.changes, hasLength(1));
+        });
+      }
+
+      test('marks nothing where the server has done that', () async {
+        await end(version({'Played': true}));
+
+        expect(ctx.server.changes, [_report]);
+      });
+
+      test('is noted also when nobody knows that version', () async {
+        await end(404);
+
+        expect(ctx.server.changes, [_report]);
+        expect(ctx.changes, hasLength(1));
+      });
+
+      for (final (reason, source, isAtEnd) in [
+        ('somebody left before the end', _film, false),
+        ('the version is the title itself', const MediaSourceInfo({'Id': 'item1'}), true),
+      ]) {
+        test('is not asked about them when $reason', () async {
+          await end(version({}), source: source, isAtEnd: isAtEnd);
+
+          expect(ctx.server.requests, hasLength(1));
+        });
+      }
     });
 
     test('does not have the server clear up before it notes the place', () async {
