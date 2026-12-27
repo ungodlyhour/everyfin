@@ -125,6 +125,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says that it is ready to whoever hears the page', variant: _desks, (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await _startAtAddress(tester);
+
+      expect(
+        tester.getSemantics(find.byType(EditableText)),
+        isSemantics(isTextField: true, isFocused: true, hasEnabledState: true, isEnabled: true),
+      );
+      semantics.dispose();
+      await ctx.finish();
+    });
+
     testWidgets('ends with Enter, and keeps all letters to itself', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
       await ctx.enter('mkf');

@@ -259,7 +259,8 @@ class _DeskTextState extends State<DeskText> {
           skipTraversal: true,
           onKeyEvent: _onKey,
           child: MergeSemantics(
-            child: Semantics(label: widget.label, child: _text(context)),
+            // A browser lets nobody type who uses a screen reader, unless a field says that it is ready.
+            child: Semantics(label: widget.label, enabled: true, child: _text(context)),
           ),
         ),
       ),
