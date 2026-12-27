@@ -92,6 +92,36 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal(["1.srt: words", $"2.srt: {NoWords}"], _jellyfin.ListFiles(film));
     }
 
+    // Jellyfin takes them out of one file after the other, and gives up at the first in which a track is empty.
+    [Theory]
+    [InlineData("10.11.11")]
+    [InlineData("12.4.0")]
+    public async Task Words_beside_the_film_come_out_also_when_a_track_inside_is_empty(string version)
+    {
+        _jellyfin.Version = new(version);
+        var film = _jellyfin.AddFilm("Film", Words(), Words(), Beside("/films/Film.mks"), Beside("/films/Film.mks"), Beside("/films/Film.de.mks"));
+        (_jellyfin.Inside[2], _jellyfin.Inside[4]) = (string.Empty, string.Empty);
+
+        await Take(film);
+
+        Assert.Equal(
+            ["1.srt: words", $"2.srt: {NoWords}", "3.srt: words", $"4.srt: {NoWords}", "5.srt: words"],
+            _jellyfin.ListFiles(film).Where(file => !file.EndsWith(": note", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Words_beside_the_film_come_out_also_when_there_are_none_inside()
+    {
+        _jellyfin.Version = new(10, 11, 11);
+        var film = _jellyfin.AddFilm("Film", Words(), Beside("/films/Film.mks"));
+        _jellyfin.Inside[1] = string.Empty;
+
+        await Take(film);
+
+        Assert.Equal([$"1.srt: {NoWords}", "2.srt: words"], _jellyfin.ListFiles(film));
+        Assert.Equal(["Film: 1", "Film: 2", "Film: 1"], _jellyfin.Read);
+    }
+
     [Fact]
     public async Task What_was_empty_by_chance_is_not_empty()
     {

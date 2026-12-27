@@ -69,17 +69,23 @@ public sealed class Extraction
 
     private async Task Take(MediaSourceInfo file, MediaStream[] tracks, IReadOnlyList<string> wasThere, CancellationToken stop)
     {
-        var places = await FindPlaces(file, tracks);
-        await TakeTracks(file, tracks, places, tracks, wasThere, stop);
-        var empty = Enumerable.Range(0, tracks.Length).Where(at => !IsThere(places[at])).ToArray();
-        if (empty.Length == tracks.Length)
+        var film = new Film(file, tracks, await FindPlaces(file, tracks), wasThere);
+
+        // Jellyfin goes from the film to each file of subtitles beside it, but no further than to the first in which a track is empty.
+        var sources = tracks.GroupBy(track => track.Path).Select(source => source.ToArray()).ToArray();
+        foreach (var source in sources)
+        {
+            await TakeTracks(film, source, stop);
+        }
+
+        if (film.FindEmpty(tracks).Length == tracks.Length)
         {
             throw new InvalidDataException($"Jellyfin has got no subtitles out of {file.Path}");
         }
 
-        if (empty.Length > 0)
+        foreach (var source in sources)
         {
-            await StandIn(file, tracks, places, empty, wasThere, stop);
+            await StandIn(film, source, stop);
         }
 
         if (file.MediaAttachments.Count > 0 && tracks.Any(track => track.Codec is "ass" or "ssa"))
@@ -92,60 +98,59 @@ public sealed class Extraction
     /// For as long as one track gives nothing, Jellyfin reads the whole film again whenever somebody asks for any of them. So something is put
     /// in its place that shows nothing.
     /// </summary>
-    private async Task StandIn(MediaSourceInfo file, MediaStream[] tracks, string[] places, int[] empty, IReadOnlyList<string> wasThere, CancellationToken stop)
+    private async Task StandIn(Film film, MediaStream[] source, CancellationToken stop)
     {
         // Once may have been chance.
-        await TakeTracks(file, tracks, places, [.. empty.Select(at => tracks[at])], wasThere, stop);
-        empty = [.. empty.Where(at => !IsThere(places[at]))];
+        await TakeTracks(film, film.FindEmpty(source), stop);
+        var empty = film.FindEmpty(source);
         if (empty.Length == 0)
         {
             return;
         }
 
         // Jellyfin 12 notes what the others are taken from, but not while one of them fails. Earlier ones have nothing to do here.
-        var others = Enumerable.Range(0, tracks.Length).Except(empty).ToArray();
-        await TakeTracks(file, tracks, places, [.. others.Select(at => tracks[at])], wasThere, stop);
-        foreach (var at in empty)
+        var others = source.Except(empty).ToArray();
+        await TakeTracks(film, others, stop);
+        var note = others.Select(track => $"{film.FindPlace(track)}.meta").FirstOrDefault(File.Exists);
+        foreach (var place in empty.Select(film.FindPlace))
         {
-            if (!Nothing.TryGetValue(Path.GetExtension(places[at]), out var nothing))
+            if (!Nothing.TryGetValue(Path.GetExtension(place), out var nothing))
             {
                 continue;
             }
 
-            await File.WriteAllBytesAsync(places[at], nothing, CancellationToken.None);
-            var note = others.Where(other => tracks[other].Path == tracks[at].Path).Select(other => $"{places[other]}.meta").FirstOrDefault(File.Exists);
+            await File.WriteAllBytesAsync(place, nothing, CancellationToken.None);
             if (note is not null)
             {
-                File.Copy(note, $"{places[at]}.meta", overwrite: true);
+                File.Copy(note, $"{place}.meta", overwrite: true);
             }
         }
     }
 
-    /// <summary>Where Jellyfin has each track, once it is taken out.</summary>
-    private async Task<string[]> FindPlaces(MediaSourceInfo file, MediaStream[] tracks)
+    /// <summary>Where Jellyfin has each track by its number, once it is taken out.</summary>
+    private async Task<Dictionary<int, string>> FindPlaces(MediaSourceInfo file, MediaStream[] tracks)
     {
-        var places = new string[tracks.Length];
+        var places = new Dictionary<int, string>();
         Offer(tracks, []);
         for (var at = 0; at < tracks.Length; at++)
         {
-            places[at] = await _subtitles.GetSubtitleFilePath(tracks[at], file, CancellationToken.None);
+            places[tracks[at].Index] = await _subtitles.GetSubtitleFilePath(tracks[at], file, CancellationToken.None);
         }
 
         return places;
     }
 
-    /// <summary>Has Jellyfin take out some of the tracks, all of them in one reading.</summary>
-    private async Task TakeTracks(
-        MediaSourceInfo file, MediaStream[] all, string[] places, MediaStream[] these, IReadOnlyList<string> wasThere, CancellationToken stop)
+    /// <summary>Has Jellyfin take out some of the tracks that lie in one file, all of them in one reading.</summary>
+    private async Task TakeTracks(Film film, MediaStream[] these, CancellationToken stop)
     {
-        Offer(all, these);
-        var taking = _subtitles.ExtractAllExtractableSubtitles(file, stop);
+        Offer(film.Tracks, these);
+        var taking = _subtitles.ExtractAllExtractableSubtitles(film.File, stop);
         try
         {
             if (!_stopsWhenTold)
             {
                 await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
-                await End(taking, [.. places.Except(wasThere)]);
+                await End(taking, [.. these.Select(film.FindPlace).Except(film.WasThere)]);
             }
         }
         finally
@@ -155,11 +160,11 @@ public sealed class Extraction
 
         // By now somebody else who has waited for them may have half of them there.
         stop.ThrowIfCancellationRequested();
-        if (!File.Exists(file.Path))
+        if (!File.Exists(film.File.Path))
         {
             // Its disk has gone in the middle of it. Jellyfin takes what it has got until then for all that there is.
-            _shelf.Delete(file.Id, wasThere);
-            throw new FileNotFoundException($"{file.Path} went away while it was read");
+            _shelf.Delete(film.File.Id, film.WasThere);
+            throw new FileNotFoundException($"{film.File.Path} went away while it was read");
         }
     }
 
@@ -265,5 +270,16 @@ public sealed class Extraction
         {
             track.SupportsExternalStream = these.Contains(track);
         }
+    }
+
+    /// <param name="File">As Jellyfin knows it.</param>
+    /// <param name="Tracks">All of its subtitles that can be taken out.</param>
+    /// <param name="Places">Where each of them goes, by its number.</param>
+    /// <param name="WasThere">What was there before.</param>
+    private sealed record Film(MediaSourceInfo File, MediaStream[] Tracks, IReadOnlyDictionary<int, string> Places, IReadOnlyList<string> WasThere)
+    {
+        public string FindPlace(MediaStream track) => Places[track.Index];
+
+        public MediaStream[] FindEmpty(MediaStream[] tracks) => [.. tracks.Where(track => !IsThere(FindPlace(track)))];
     }
 }

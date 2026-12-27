@@ -204,16 +204,25 @@ public sealed class Cinema : IDisposable
         return Path.Combine(Places.GetSubtitleFolderPath(file.Id), $"{track.Index}.{kind}");
     }
 
-    /// <summary>As Jellyfin does it: whatever is there and has a note is not taken again, and only a whole reading without a fault leaves notes.</summary>
+    /// <summary>As Jellyfin does it: first what is inside of the film, then each file beside it, and nothing more after one with an empty track.</summary>
     private async Task Take(MediaSourceInfo file, CancellationToken stop)
     {
-        var tracks = file.MediaStreams.Where(track => track.SupportsExternalStream && !File.Exists($"{GetPlace(track, file)}.meta")).ToArray();
-        if (tracks.Length == 0)
+        var tracks = file.MediaStreams.Where(track => track.SupportsExternalStream && !IsDone(GetPlace(track, file))).ToArray();
+        foreach (var source in tracks.OrderBy(track => track.IsExternal).GroupBy(track => track.Path ?? file.Path))
         {
-            return;
+            if (!await Take(file, source.Key, [.. source], stop))
+            {
+                return;
+            }
         }
+    }
 
-        Read.Enqueue($"{Path.GetFileNameWithoutExtension(file.Path)}: {string.Join(", ", tracks.Select(track => track.Index))}");
+    /// <summary>Before Jellyfin 12, whatever is there is done. That one wants a note beside it, which only a whole reading without a fault leaves.</summary>
+    private bool IsDone(string place) => Version.Major >= 12 ? File.Exists($"{place}.meta") : new FileInfo(place) is { Exists: true, Length: > 0 };
+
+    private async Task<bool> Take(MediaSourceInfo file, string source, MediaStream[] tracks, CancellationToken stop)
+    {
+        Read.Enqueue($"{Path.GetFileNameWithoutExtension(source)}: {string.Join(", ", tracks.Select(track => track.Index))}");
         var places = tracks.Select(track => GetPlace(track, file)).ToArray();
         Directory.CreateDirectory(Places.GetSubtitleFolderPath(file.Id));
         if (Reading is not null)
@@ -225,7 +234,7 @@ public sealed class Cinema : IDisposable
             catch (Exception)
             {
                 // It only writes that into its log.
-                return;
+                return false;
             }
         }
 
@@ -237,10 +246,17 @@ public sealed class Cinema : IDisposable
             }
         }
 
-        if (Version.Major >= 12 && places.All(File.Exists))
+        if (!places.All(File.Exists))
+        {
+            return false;
+        }
+
+        if (Version.Major >= 12)
         {
             Array.ForEach(places, place => File.WriteAllText($"{place}.meta", "note"));
         }
+
+        return true;
     }
 
     private async Task TakeFonts(string id, CancellationToken stop)
