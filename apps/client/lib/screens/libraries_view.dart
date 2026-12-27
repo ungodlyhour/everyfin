@@ -10,6 +10,7 @@ import '../components/item_card.dart';
 import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/outside_gate.dart';
 import '../components/picture_card.dart';
 import '../components/pressable.dart';
 import '../components/pull_to_load.dart';
@@ -168,7 +169,13 @@ class _LibrariesViewState extends State<LibrariesView> {
                   0 => null,
                   final count => plural('requests_waiting', count),
                 },
-                onSelect: () => _openPlace(t('discover'), (node) => DiscoverView(focusNode: node)),
+                onSelect: () => _openPlace(
+                  t('discover'),
+                  (node) => OutsideGate(
+                    openIn: SeerrState.withPage,
+                    child: DiscoverView(focusNode: node),
+                  ),
+                ),
               ),
           ],
         );

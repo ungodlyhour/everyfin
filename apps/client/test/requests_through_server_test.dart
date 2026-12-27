@@ -3,8 +3,10 @@ import 'dart:convert';
 
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
@@ -41,6 +43,12 @@ extension on TestContext {
 
   Future<void> openTab() async {
     session.places.add(Place.discover);
+    await settle();
+  }
+
+  Future<void> touch(Finder what) async {
+    await fingers.tap(tester.getCenter(what));
+    await settleMessages();
     await settle();
   }
 
@@ -192,6 +200,34 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('Discover below the libraries of a phone closes for whoever is left out', (tester) async {
+    final ctx = TestContext(tester, {
+      ...newServerAnswers(),
+      'GET /UserViews': newPage([
+        for (final (id, name) in [('films', 'Films'), ('series', 'Series')])
+          {'Id': id, 'Name': name, 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      ]),
+    });
+    await ctx.tellRequests();
+    await ctx.start(phone: phoneSize, edges: phoneEdges);
+    await ctx.touch(find.descendant(of: find.byType(PlacesBar), matching: find.text('Libraries')));
+    await ctx.touch(find.text('Discover'));
+    expect(find.byType(DiscoverView), findsOneWidget);
+
+    // Whoever Seerr does not know has it said there.
+    ctx.server.answers[_me] = _unknown;
+    await expectLater(ctx.session.seerr.refreshPerson(), throwsA(isA<SeerrRefused>()));
+    await ctx.settle();
+    expect(ctx.session.seerr.state.value, SeerrState.noAccount);
+    expect(find.byType(DiscoverView), findsOneWidget);
+
+    await ctx.hear(sayRequests(isOn: false, state: 'not_for_you'));
+
+    expect(find.byType(DiscoverView), findsNothing);
+    expect(find.byType(LibrariesView), findsOneWidget);
+    await ctx.finish();
+  });
+
   group('every state of the server has its words:', () {
     testWidgets('away', (tester) async {
       final ctx = TestContext(tester, {...newServerAnswers(), _me: _away});
@@ -336,6 +372,26 @@ void main() {
       expect(ctx.lines, contains('Requests: Set up by your server'));
       await ctx.finish();
     });
+
+    for (final (what, says) in [
+      ('is turned off', sayRequests(isOn: false, state: 'off')),
+      ('goes with the plugin', 404),
+    ]) {
+      testWidgets('closes the settings of it when it $what, and looks for nothing by itself', (tester) async {
+        final ctx = await open(tester, sayRequests());
+        ctx.session.places.add(Place.settings);
+        await ctx.settle();
+        await ctx.choose('Requests');
+        expect(find.byType(RequestsPage), findsOneWidget);
+
+        await ctx.hear(says);
+
+        expect(find.byType(RequestsPage), findsNothing);
+        expect(ctx.lines.where((row) => row.startsWith('Requests')), isEmpty);
+        expect(ctx.server.requests.where((request) => request.uri.port == seerrPort), isEmpty);
+        await ctx.finish();
+      });
+    }
   });
 
   testWidgets('pictures come from the server, with a sign-in', (tester) async {

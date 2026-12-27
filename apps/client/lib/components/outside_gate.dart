@@ -3,6 +3,16 @@ import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
 
+/// Closes the page that [context] is on, also when something else is in front of it by now.
+void closePage(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) {
+    return;
+  }
+
+  route.isCurrent ? Navigator.of(context).pop() : Navigator.of(context).removeRoute(route);
+}
+
 /// Around every page of what is not in our library, and every menu and question about it. Takes that away when this person
 /// may no longer see it.
 class OutsideGate extends StatefulWidget {
@@ -35,15 +45,7 @@ class _OutsideGateState extends State<OutsideGate> {
     super.dispose();
   }
 
-  void _follow(SeerrState state) {
-    final route = mounted ? ModalRoute.of(context) : null;
-    if (route == null || !route.isActive || widget.openIn.contains(state)) {
-      return;
-    }
-
-    // Something else can be in front of it by now.
-    route.isCurrent ? Navigator.of(context).pop() : Navigator.of(context).removeRoute(route);
-  }
+  void _follow(SeerrState state) => mounted && !widget.openIn.contains(state) ? closePage(context) : null;
 
   @override
   Widget build(BuildContext context) => widget.child;

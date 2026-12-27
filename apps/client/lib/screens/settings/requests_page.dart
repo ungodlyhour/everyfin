@@ -70,6 +70,9 @@ class _RequestsPageState extends State<RequestsPage> {
   /// Whether something about connecting is in front of the page.
   bool _isSettingUp = false;
 
+  /// A page that a server hands out can ask nobody else.
+  late final bool _hasOnlyServer = ServicesScope.of(context).platform.page?.server != null;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +94,8 @@ class _RequestsPageState extends State<RequestsPage> {
 
     if (_seerr.isUpToServer.value) {
       _endSetUp();
+    } else if (_hasOnlyServer) {
+      return closePage(context);
     }
     _renew();
   }
