@@ -557,6 +557,7 @@ void main() {
     testWidgets('has the pages beside this one ready again for someone who is back in the app', (tester) async {
       final ctx = await openPages(tester, page: 3);
       await ctx.settlePictures();
+      await ctx.settlePictures();
       final page = tester.widget<Image>(find.byType(Image)).image as BookPicture;
       final cache = PaintingBinding.instance.imageCache;
       final beside = [
@@ -693,6 +694,7 @@ void main() {
       const pageBytes = 30 * 120 * 4;
       cache.maximumSizeBytes = pageBytes * 2;
       final ctx = await openPages(tester, count: 3, page: 1, isStrip: true);
+      await ctx.settlePictures();
       await ctx.settlePictures();
       expect((cache.pendingImageCount, cache.currentSizeBytes), (0, pageBytes * 2));
 

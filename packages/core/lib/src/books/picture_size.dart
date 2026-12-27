@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'book_exception.dart';
@@ -55,6 +56,59 @@ PictureSize? readPictureSize(Uint8List bytes) {
   }
 
   return _isJpeg(bytes) ? _readJpeg(bytes, data) : null;
+}
+
+/// Whether the file of a picture says that what lies behind it may be seen, as with a drawing that is nothing but its
+/// lines. It may still turn out to cover everything. Only the first bytes are looked at.
+bool isSeeThrough(Uint8List bytes) {
+  bool says(int at, String mark) =>
+      bytes.length >= at + mark.length && String.fromCharCodes(bytes, at, at + mark.length) == mark;
+  if (says(1, 'PNG')) {
+    return _isPngSeeThrough(bytes);
+  }
+
+  if (says(8, 'WEBP') && bytes.length >= 30) {
+    // "VP8X" has a mark for it, and "VP8L" a bit after the size. The plain "VP8 " cannot do it.
+    return says(12, 'VP8X') && bytes[20] & 0x10 != 0 || says(12, 'VP8L') && bytes[24] & 0x10 != 0;
+  }
+
+  return says(0, 'GIF') && _isGifSeeThrough(bytes);
+}
+
+/// Where at the latest a GIF says how its first picture lies over what is behind it: after its colours and a remark or two.
+const _gifStart = 2048;
+
+bool _isGifSeeThrough(Uint8List bytes) {
+  for (var at = 13; at < min(bytes.length - 3, _gifStart); at++) {
+    if (bytes[at] == 0x21 && bytes[at + 1] == 0xf9 && bytes[at + 2] == 4) {
+      return bytes[at + 3] & 1 != 0;
+    }
+  }
+  return false;
+}
+
+/// Each point says how much it covers, or a list in front of the picture says it for its colours.
+bool _isPngSeeThrough(Uint8List bytes) {
+  if (bytes.length < 26) {
+    return false;
+  }
+
+  // Greys, or colours, with how much of each.
+  if (const {4, 6}.contains(bytes[25])) {
+    return true;
+  }
+
+  final data = ByteData.sublistView(bytes);
+  var at = 8;
+  while (at + 8 <= bytes.length) {
+    final name = String.fromCharCodes(bytes, at + 4, at + 8);
+    if (name == 'tRNS' || name == 'IDAT') {
+      return name == 'tRNS';
+    }
+
+    at += 12 + data.getUint32(at);
+  }
+  return false;
 }
 
 PictureSize? _readWebp(Uint8List bytes, ByteData data) => switch (bytes[15]) {

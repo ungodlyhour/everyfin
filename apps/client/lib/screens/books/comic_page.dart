@@ -7,15 +7,18 @@ import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../icons.dart';
 import '../../theme.dart';
+import 'book_image.dart';
+import 'book_picture.dart';
+import 'page_look.dart';
 
 /// A page of a comic, as far as it has come.
 class ComicPicture {
   const ComicPicture({required this.picture, this.closer, this.size, this.problem});
 
-  final ImageProvider picture;
+  final BookPicture picture;
 
   /// With more detail, while someone looks closely.
-  final ImageProvider? closer;
+  final BookPicture? closer;
 
   /// Null until it has loaded.
   final Size? size;
@@ -23,6 +26,9 @@ class ComicPicture {
   /// Why there is nothing to see.
   final String? problem;
 }
+
+/// Comics lie on black, whatever somebody chose for pages of text.
+final _paints = paintsOf(PageColours.dark);
 
 /// All of one page, or of two beside each other.
 class ComicSpread extends StatelessWidget {
@@ -52,11 +58,10 @@ class ComicSpread extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   for (final picture in [page.picture, ?page.closer])
-                    Image(
-                      image: picture,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                      excludeFromSemantics: true,
+                    BookImage(
+                      picture: picture,
+                      paints: _paints,
+                      isGapless: true,
                       // Two pages meet in the middle, as in print.
                       alignment: pages.length == 1
                           ? Alignment.center
@@ -107,7 +112,7 @@ class ComicStrip extends StatelessWidget {
             child: picture,
           ),
           child: RepaintBoundary(
-            child: Image(image: page.picture, fit: BoxFit.fill, excludeFromSemantics: true),
+            child: BookImage(picture: page.picture, paints: _paints),
           ),
         );
       },

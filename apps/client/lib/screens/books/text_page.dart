@@ -2,6 +2,8 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../theme.dart';
+import 'book_image.dart';
+import 'book_picture.dart';
 import 'page_layout.dart';
 
 /// One page of text over the whole screen, with where it is in the book below it.
@@ -15,7 +17,7 @@ class TextPageView extends StatelessWidget {
   });
 
   final BookPage page;
-  final ImageProvider Function(PictureBlock picture) getPicture;
+  final BookPicture Function(PictureBlock picture) getPicture;
   final String heading;
   final String progress;
 
@@ -37,10 +39,10 @@ class TextPageView extends StatelessWidget {
             if (piece case PicturePiece(:final place, :final picture))
               Positioned.fromRect(
                 rect: place,
-                child: Image(
-                  image: getPicture(picture),
-                  fit: BoxFit.contain,
-                  semanticLabel: picture.description,
+                child: BookImage(
+                  picture: getPicture(picture),
+                  paints: page.look.paints,
+                  description: picture.description,
                   errorBuilder: (_, _, _) => Center(
                     child: Text(picture.description, style: _footer, textAlign: TextAlign.center),
                   ),

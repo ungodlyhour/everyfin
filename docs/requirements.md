@@ -1124,8 +1124,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - No line is ever cut in half, and a heading is never the last thing on a page.
 - The contents open at the chapter on screen. A line above the buttons goes anywhere in the book, and says which chapter that is before it goes there.
 - A file inside the book that is broken is passed over.
+- A drawing that is nothing but its lines is seen in all colours, on a page of text and in a comic. Where the page would swallow it, it lies on the colour of the text: black lines on light grey in a dark book, white ones on dark in a light book. A photo looks as it always does.
 
-**Check:** change the size of the text in the middle of a long chapter, five times in each direction. Read a book in Arabic or Hebrew, and one in Japanese.
+**Check:** change the size of the text in the middle of a long chapter, five times in each direction. Read a book in Arabic or Hebrew, and one in Japanese. Go through the drawings of "Alice's Adventures in Wonderland" by Standard Ebooks in all three colours.
 
 ### BKS-3: comics
 
