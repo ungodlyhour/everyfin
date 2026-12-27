@@ -45,7 +45,7 @@ void main() {
 
     await ctx.open();
 
-    expect(ctx.text, startsWith('Ask for films and series'));
+    expect(ctx.text, startsWith('Ask whoever runs your server'));
     expect(ctx.isHighlighted('Seerr'), isTrue);
     expect(find.text('server:5055'), findsOneWidget);
     await ctx.shoot('requests-found');

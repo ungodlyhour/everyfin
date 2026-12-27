@@ -434,14 +434,14 @@ void main() {
 
     await ctx.press([select]);
     expect(find.text('Request Low Tide?'), findsOneWidget);
-    expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsOneWidget);
+    expect(find.text("It goes through right away. Nobody has to approve it."), findsOneWidget);
     expect(server.sent, isEmpty);
     await ctx.press([right, select]);
     expect(server.sent, isEmpty);
 
     await ctx.press([select, select]);
     expect(server.sent, hasLength(1));
-    expect(find.text("Requested. It'll be fetched now"), findsOneWidget);
+    expect(find.text("Requested and approved"), findsOneWidget);
     await ctx.finish();
   });
 

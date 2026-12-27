@@ -283,12 +283,12 @@ void main() {
     final ctx = window.ctx;
 
     await ctx.press([select]);
-    expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsOneWidget);
+    expect(find.text("It goes through right away. Nobody has to approve it."), findsOneWidget);
     expect((window.isTicked('Season 1'), window.isTicked('Season 2')), (null, true));
     await ctx.press([right, down, select]);
     expect(ctx.isHighlighted('In 4K'), isTrue);
     expect((window.isTicked('Season 1'), window.isTicked('Season 2')), (false, null));
-    expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsNothing);
+    expect(find.text("It goes through right away. Nobody has to approve it."), findsNothing);
     await ctx.shoot('seasons-4k');
 
     await ctx.press([up, select]);
@@ -319,7 +319,7 @@ void main() {
       final ctx = window.ctx;
 
       await ctx.press([down, select]);
-      expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsOneWidget);
+      expect(find.text("It goes through right away. Nobody has to approve it."), findsOneWidget);
       await ctx.shoot('seasons-room-${screen?.width}-$zoom');
       expect(tester.takeException(), isNull, reason: 'what happens to it');
       for (final name in ['All that are missing', 'Season 4']) {

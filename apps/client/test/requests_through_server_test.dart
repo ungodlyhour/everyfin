@@ -312,8 +312,8 @@ void main() {
 
         expect(
           ctx.text,
-          "Ask for films and series your server doesn't have. "
-          'They come from Seerr, which whoever runs your server sets up.$text',
+          "Ask whoever runs your server for films and series it doesn't have. "
+          'This needs Seerr, which they set up.$text',
         );
         expect(ctx.lines.first, 'Seerr: server:5055');
         await ctx.finish();
@@ -330,7 +330,7 @@ void main() {
       await ctx.hear(404);
 
       // The same as for somebody new without the plugin.
-      expect(ctx.text, startsWith('Ask for films and series'));
+      expect(ctx.text, startsWith('Ask whoever runs your server'));
       expect(ctx.lines.last, startsWith('Enter an address'));
       await ctx.back();
       expect(find.text('Discover'), findsNothing);
