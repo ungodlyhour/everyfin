@@ -708,10 +708,10 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - This client agrees with it. Tracks chosen meanwhile go for what follows (PLY-4) but are not kept for the series, and the pages behind the video do not move on to the next episode (PLY-3). A playlist that is started meanwhile is not among those used last in a car (CAR-1). What this device learned about a file is kept, such as that it cannot play it: that belongs to the TV and names nobody. A favourite, a mark or a playlist that someone sets by hand is still set.
 - A sign, an eye with a line through it, stands beside the clock in the top bar, beside the picture of the person elsewhere (and, like that, gone while a page is scrolled under it), with the controls of a video, with the song and in the bar of a book.
 - It is for this person on this device, and is not stored. It ends when the app starts again, when the person changes, and after ten minutes out of view, whatever played meanwhile: when the app comes back into view, or before that when something is asked for from elsewhere, such as from a car. Only when something is still on or was left halfway, it goes on with that. So nobody loses their place for weeks.
-- People with an age limit do not get it.
+- People with an age limit do not get it. Tags are none (REQ-4).
 - For whoever builds it: a report of any kind makes the server note a title. Without reports it ends a conversion after a minute, a paused one as well. `POST /Sessions/Playing/Ping` with the `playSessionId` every ten seconds keeps it going. At the end, `POST /Sessions/Playing/Stopped` with only `PlaySessionId`, `LiveStreamId` and `Failed`, and no item, ends the conversion and gives back the tuner. A file that the player reads by itself needs neither. To take back what was noted, send a stop with the item and `Failed` but without the play session, so that the stream goes on, then the marks the title had before (`POST /UserItems/{id}/UserData`). The day can only be emptied with `DELETE /UserPlayedItems/{id}`.
 
-**Check:** switch it on and watch ten minutes of a film that the server has to convert, five of them paused. Look at the dashboard of the server from another device meanwhile. Stop: the film is not under "Continue watching", and its page looks as before. Do the same with a channel, a song and a book. Start an episode that was left halfway, watch a minute, switch it on: the old place is back. Do it again, but hide the app and come back before switching it on. Close the app, start it: the sign is gone. On a phone or a tablet, switch it on, play a single song, leave the app and come back after more than ten minutes, when the song is over: the sign is gone. Do it as someone with an age limit: it is not offered.
+**Check:** switch it on and watch ten minutes of a film that the server has to convert, five of them paused. Look at the dashboard of the server from another device meanwhile. Stop: the film is not under "Continue watching", and its page looks as before. Do the same with a channel, a song and a book. Start an episode that was left halfway, watch a minute, switch it on: the old place is back. Do it again, but hide the app and come back before switching it on. Close the app, start it: the sign is gone. On a phone or a tablet, switch it on, play a single song, leave the app and come back after more than ten minutes, when the song is over: the sign is gone. Do it as someone with an age limit: it is not offered. Do it as someone with a blocked tag: it is.
 
 ## Getting around
 
@@ -857,7 +857,7 @@ On every TV whose remote has number keys.
 - **Which of the two digits are:** in the search the keys on the screen turn into nine with the letters on each at the first press, and letters appear in the line above. In live TV it is a box with a number, a channel and its logo (LTV-1). A digit in the search never leads to a channel, and one in live TV never types a letter.
 - The names come by themselves, half a minute after the start, and wait for as long as a video plays or the app is out of sight. Whoever opens the search earlier has them earlier, and a video that they begin then makes the rest wait as well. The start, the pages and a video are as quick as without them.
 - A title that arrives can be found a minute later, and one that is gone from the server goes from here too.
-- The names are those of one person on one server, in a file of their own, which goes when they sign out. When what they may see changes, all names go until the server has sent new ones, and so does everything that the search has found, also while somebody chooses from it. It is searched for again at once. Somebody with an age limit, or with libraries that they may not see, gets no name on the screen that the server has not just confirmed for them.
+- The names are those of one person on one server, in a file of their own, which goes when they sign out. When what they may see changes, all names go until the server has sent new ones, and so does everything that the search has found, also while somebody chooses from it. It is searched for again at once. Somebody with an age limit, with blocked or allowed tags, or with libraries that they may not see, gets no name on the screen that the server has not just confirmed for them.
 
 **Check:** on a TV with number keys, open the search right after the start and type 3 2 7 5, or the digits of a title that is there. Take one away with Back. Choose another word above the keys, and go on with letters. Type the number of a channel in the search, then the same in the guide: titles here, the channel there. Add a film on the server and find it. Give somebody an age limit while the app is open and type the digits of a film that they may no longer see: nothing has its name, not for a moment. Do it again while such a film is highlighted among what was found: it goes. Press 0 first, and then the digits of "007". Sign them out and look for their file. Do it in a library of 20,000 titles, and start a video while the names still come: the server is asked for no more of them until it is over.
 
@@ -867,7 +867,7 @@ For remotes without number keys, such as those of Apple TV and LG, and for whoev
 
 - A key below the letters turns them into nine large ones with their letters on them, and back. It opens as whoever used the search last had it. Two steps lead from the middle to any key.
 - On an Apple TV the nine keys are there from the beginning, below the line. The line opens the keyboard of tvOS, where one can also speak (APT-3).
-- Keys that lead to no title are faint, with letters as well as with nine keys. They still type, because the server may know more. For somebody with an age limit none is faint: that would tell them that there is something.
+- Keys that lead to no title are faint, with letters as well as with nine keys. They still type, because the server may know more. For somebody from whom the server keeps titles none is faint: that would tell them that there is something.
 - The rest is as with the keys of a remote (FND-1).
 
 **Check:** with the arrows and OK alone, find a film with a long name with the letters and then with the nine keys, and count the presses. Leave the search and come back: the keys are the ones that were used last. Type two letters that begin nothing: the ones after them are faint.
@@ -919,11 +919,12 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-4: people with an age limit do not get it
 
-- Seerr knows nothing of the limits of Jellyfin. Whoever has a highest rating, blocked or allowed tags, or blocked titles without a rating gets no page, no row and no button. The settings say why, and no other place does.
+- Seerr knows nothing of the limits of Jellyfin. Whoever has a highest rating, or for whom titles without a rating are blocked, gets no page, no row and no button. The settings say why, and no other place does.
+- Blocked and allowed tags are no age limit. Many servers use them to keep apart what each person asked for, so whoever has them can request like everyone else.
 - Until the limits of a person are known, nothing from outside the library is shown.
 - A limit that is set later counts at once: the page goes, and what is open from outside the library closes.
 
-**Check:** sign in as someone with a limit, search for a film the library does not have, and open the settings. Give someone who is connected a limit, and see the page go.
+**Check:** sign in as someone with a limit, search for a film the library does not have, and open the settings. Give someone who is connected a limit, and see the page go. Give them a blocked and an allowed tag instead, and see it come back.
 
 ### REQ-5: the library first
 

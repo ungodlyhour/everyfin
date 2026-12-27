@@ -69,6 +69,24 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('is for someone with tags', (tester) async {
+    final ctx = await _start(tester);
+    ctx.session.player.isUnnoted.value = true;
+
+    ctx.server.answers.addAll(
+      _newMe({
+        'BlockedTags': ['ann'],
+        'AllowedTags': ['zed'],
+      }),
+    );
+    await ctx.session.profile.reload();
+    await _openPersonMenu(ctx);
+
+    expect(ctx.choices, contains(_switch));
+    expect(ctx.session.player.isUnnoted.value, isTrue);
+    await ctx.finish();
+  });
+
   testWidgets('is not for someone with an age limit, and ends when they get one', (tester) async {
     final ctx = await _start(tester);
     ctx.session.player.isUnnoted.value = true;

@@ -748,37 +748,27 @@ void main() {
   });
 
   group('an age limit', () {
-    for (final (policy, hasLimit) in [
-      (const <String, Object?>{}, false),
-      (const {'BlockedTags': <String>[], 'AllowedTags': <String>[], 'BlockUnratedItems': <String>[]}, false),
-      (const {'IsAdministrator': true, 'MaxParentalRating': 12}, true),
-      (
-        const {
-          'BlockedTags': ['horror'],
-        },
-        true,
-      ),
-      (
-        const {
-          'AllowedTags': ['children'],
-        },
-        true,
-      ),
-      (
-        const {
-          'BlockUnratedItems': ['Movie'],
-        },
-        true,
-      ),
+    for (final policy in const [
+      {
+        'BlockedTags': ['ann'],
+      },
+      {
+        'AllowedTags': ['zed'],
+      },
+      {
+        'BlockedTags': ['ann'],
+        'AllowedTags': ['zed'],
+      },
     ]) {
-      test('${hasLimit ? 'is' : 'is not'} in $policy', () async {
-        final (:server, sut: _, store: _, kept: _, :profile) = newContext();
+      test('is not in $policy', () async {
+        final (:server, :sut, store: _, kept: _, :profile) = newContext(address: beside);
         server.answers['GET /Users/Me'] = {'Id': theirId, 'Policy': policy};
-        expect(profile.hasAgeLimit, isNull);
+        sut.start();
 
         await profile.load();
+        await pumpEventQueue();
 
-        expect(profile.hasAgeLimit, hasLimit);
+        expect(sut.state.value, SeerrState.on);
       });
     }
 

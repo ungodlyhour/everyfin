@@ -97,7 +97,7 @@ class TitleNames {
 
   /// Whether something may be kept from this person. Then nothing shows a name that the server has not named again.
   bool get isGuarded => switch (_profile.policy) {
-    final UserPolicy policy => policy.hasAgeLimit || policy.libraryLimit != null,
+    final UserPolicy policy => policy.hidesTitles || policy.libraryLimit != null,
     null => true,
   };
 

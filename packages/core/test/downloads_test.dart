@@ -1056,15 +1056,25 @@ void main() {
       expect(ctx.files, {'srv-other.mkv'});
     });
 
-    test('a title that is hidden from a child goes', () async {
-      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
-      await ctx.take('film');
-      home
-        ..items.clear()
-        ..policy = {'MaxParentalRating': 6};
-      await ctx.run(ctx.of().refresh);
-      expect(ctx.folder.files, isEmpty);
-    });
+    for (final policy in const [
+      {'MaxParentalRating': 6},
+      {
+        'BlockedTags': ['ann'],
+      },
+      {
+        'AllowedTags': ['zed'],
+      },
+    ]) {
+      test('a title that is hidden from someone with $policy goes', () async {
+        home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+        await ctx.take('film');
+        home
+          ..items.clear()
+          ..policy = policy;
+        await ctx.run(ctx.of().refresh);
+        expect(ctx.folder.files, isEmpty);
+      });
+    }
 
     group('of someone who does not see every library', () {
       Map<String, Object?> only(List<String> folders) => {'EnableAllFolders': false, 'EnabledFolders': folders};

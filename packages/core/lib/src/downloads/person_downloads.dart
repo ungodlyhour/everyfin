@@ -888,8 +888,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final hidden = isNew && limit != null
         ? await _findHidden([...titles.values.where((title) => found.containsKey(title.id))])
         : const <String>{};
-    // With a limit by age, nobody says whether what is missing was deleted or is kept from this person.
-    final isMissingKept = policy?.hasAgeLimit ?? false;
+    // With a limit by age or by tags, nobody says whether what is missing was deleted or is kept from this person.
+    final isMissingKept = policy?.hidesTitles ?? false;
     final forbidden = {
       for (final id in titles.keys)
         if (hidden.contains(id) || (found[id] == null ? isMissingKept : found[id]!.canDownload == false)) id,

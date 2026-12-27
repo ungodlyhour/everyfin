@@ -322,6 +322,24 @@ void main() {
     });
   });
 
+  testWidgets('people with tags can connect', (tester) async {
+    final ctx = TestContext(
+      tester,
+      newSeerrAnswers(
+        policy: const {
+          'BlockedTags': ['ann'],
+          'AllowedTags': ['zed'],
+        },
+      ),
+    );
+    await ctx.start();
+
+    await ctx.open();
+
+    expect(find.byType(RequestsPage), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('people with an age limit only hear why not', (tester) async {
     final ctx = TestContext(tester, newSeerrAnswers(policy: const {'MaxParentalRating': 9}));
     await ctx.start();

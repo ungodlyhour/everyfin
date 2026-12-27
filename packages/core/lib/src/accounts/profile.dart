@@ -9,9 +9,11 @@ import '../observable.dart';
 import '../ports.dart';
 
 extension PolicyFacts on UserPolicy {
-  /// Whether some titles are kept from this person.
-  bool get hasAgeLimit =>
-      maxParentalRating != null || [blockedTags, allowedTags, blockUnratedItems].any((list) => list.isNotEmpty);
+  /// Whether this person is too young for some titles. Tags do not say that: they also sort titles by who asked for them.
+  bool get hasAgeLimit => maxParentalRating != null || blockUnratedItems.isNotEmpty;
+
+  /// Whether some titles are kept from this person, for whatever reason. Whole libraries are in [libraryLimit].
+  bool get hidesTitles => hasAgeLimit || blockedTags.isNotEmpty || allowedTags.isNotEmpty;
 
   /// Which libraries this person sees, to be compared. Null for someone who sees all of them.
   String? get libraryLimit => enableAllFolders ?? true ? null : jsonEncode([...enabledFolders]..sort());
@@ -66,7 +68,7 @@ class Profile {
   /// Whether the server lets this person play anything. Assumed until it has said so.
   bool get canPlayMedia => policy?.enableMediaPlayback ?? true;
 
-  /// Whether some titles are kept from this person. Null until the server has said so.
+  /// Whether this person is too young for some titles. Null until the server has said so.
   bool? get hasAgeLimit => policy?.hasAgeLimit;
 
   /// Whether an episode under Continue watching and Next up has its own picture, which can give away

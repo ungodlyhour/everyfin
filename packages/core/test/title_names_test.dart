@@ -347,6 +347,36 @@ void main() {
       expect(files.files, hasLength(2));
     });
 
+    for (final (policy, isGuarded) in const [
+      (<String, Object?>{}, false),
+      (
+        {
+          'BlockedTags': ['ann'],
+        },
+        true,
+      ),
+      (
+        {
+          'AllowedTags': ['zed'],
+        },
+        true,
+      ),
+      (
+        {
+          'EnableAllFolders': false,
+          'EnabledFolders': ['films'],
+        },
+        true,
+      ),
+    ]) {
+      test('${isGuarded ? 'wait for the server with' : 'see every name with'} $policy', () async {
+        final ctx = _Context(policy: policy);
+        await ctx.begin();
+
+        expect(ctx.sut.isGuarded, isGuarded);
+      });
+    }
+
     test('leave nothing behind once they are signed out', () async {
       final ctx = _Context()..isKnown = false;
       await ctx.begin();

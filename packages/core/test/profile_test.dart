@@ -190,6 +190,55 @@ void main() {
     });
   }
 
+  for (final (policy, hasAgeLimit, hidesTitles) in [
+    (const <String, Object?>{}, false, false),
+    (const {'BlockedTags': <String>[], 'AllowedTags': <String>[], 'BlockUnratedItems': <String>[]}, false, false),
+    (const {'IsAdministrator': true, 'MaxParentalRating': 12}, true, true),
+    (
+      const {
+        'BlockUnratedItems': ['Movie'],
+      },
+      true,
+      true,
+    ),
+    (
+      const {
+        'BlockedTags': ['ann'],
+      },
+      false,
+      true,
+    ),
+    (
+      const {
+        'AllowedTags': ['zed'],
+      },
+      false,
+      true,
+    ),
+    (
+      const {
+        'BlockedTags': ['ann'],
+        'AllowedTags': ['zed'],
+        'MaxParentalRating': 12,
+      },
+      true,
+      true,
+    ),
+  ]) {
+    test(
+      '$policy ${hasAgeLimit ? 'is' : 'is no'} age limit, and ${hidesTitles ? 'hides' : 'hides no'} titles',
+      () async {
+        final (sut, server, _) = newSut();
+        server.answers['GET /Users/Me'] = {'Id': 'u1', 'Policy': policy};
+        expect(sut.hasAgeLimit, isNull);
+
+        await sut.load();
+
+        expect((sut.hasAgeLimit, sut.policy!.hidesTitles), (hasAgeLimit, hidesTitles));
+      },
+    );
+  }
+
   test('loading completes when the server cannot be reached', () async {
     final (sut, server, logger) = newSut();
     server.answers['GET /Users/Me'] = const ServerUnreachable('');
