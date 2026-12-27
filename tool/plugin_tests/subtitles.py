@@ -1,5 +1,6 @@
 """Subtitles that are ready before somebody asks for them: plugin/Everyfin/Subtitles. The feature "hurry" of the tests is there, so nothing
-waits for minutes. The films are ten minutes long and nearly empty. Reading one takes a moment, or as long as the file "slow" says."""
+waits for minutes. The films are ten minutes long and nearly empty. Reading one takes a moment, or as long as the file "slow" says, and
+ends in the middle while there is a file "broken"."""
 import json, struct, subprocess, time, urllib.error, urllib.request, uuid
 
 LENGTH = 600
@@ -10,7 +11,7 @@ GOOD, OTHER = 1, 2  # The tracks, behind that of the picture.
 
 def check(jellyfin):
     media = jellyfin.config / "media"
-    slow = jellyfin.config / "slow"
+    slow, broken = jellyfin.config / "slow", jellyfin.config / "broken"
 
     def expect(what, found, expected):
         assert found == expected, f"{what}: expected {expected!r}, found {found!r}"
@@ -88,16 +89,20 @@ def check(jellyfin):
         found = subprocess.run(["docker", "exec", jellyfin.name, "sh", "-c", "cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' '"], text=True, stdout=subprocess.PIPE)
         return "-map 0:" in found.stdout
 
-    def begin_slowly(name, seconds):
-        """Has it read a film again, for which it needs so long."""
+    def begin_anew(name):
+        """Has it read a film again."""
         # Before that it may still be noting that the film is done, and would miss the files.
         until(lambda: state().startswith("Ready: 5 titles"), "all are ready")
-        slow.write_text(str(LENGTH - seconds))
         turn(False)
         for file in store(name).glob("*"):
             file.unlink()
         touch()
         turn(True)
+
+    def begin_slowly(name, seconds):
+        """The same, but it needs so long for that."""
+        slow.write_text(str(LENGTH - seconds))
+        begin_anew(name)
         until(lambda: is_read() and there(name), f"{name} is read")
 
     def touch():
@@ -157,9 +162,12 @@ def check(jellyfin):
 
     # Somebody begins to watch, with a word and without one.
     begin_slowly("New Film", 30)
+    copies = ["docker", "exec", "-d", jellyfin.name, "tail", "-f", f"/config/{next(store('New Film').glob('*.srt')).relative_to(jellyfin.config)}"]
+    subprocess.run(copies, check=True)
     report("Playing", "Old Film")
     until(lambda: not is_read(), "it ends for whoever has pressed play", 3)
     until(lambda: there("New Film") == {}, "nothing is left of it", 1)
+    expect("whether somebody else's process goes on", b" tail -f " in b" " + subprocess.check_output(["docker", "top", jellyfin.name]), True)
     time.sleep(3)
     expect("what is read while somebody watches", (is_watched(), is_read()), (True, False))
     report("Playing/Stopped", "Old Film")
@@ -179,12 +187,33 @@ def check(jellyfin):
     send(f"Videos/ActiveEncodings?{pieces}", counts=False, method="DELETE")
     send(f"Videos/{old}/AdditionalParts", counts=False)
 
+    # Whoever stops has stopped, but not somebody else with the same film who says nothing.
+    report("Playing", "Old Film")
+    jellyfin.ask(f"Videos/{old}/stream.mkv?static=true", Authorization=jellyfin.identity())
+    report("Playing/Stopped", "Old Film")
+    until(lambda: not is_watched(), "whoever has stopped watches no more", 1)
+    jellyfin.ask(f"Videos/{old}/stream.mkv?static=true&DeviceId=tablet", Authorization=jellyfin.identity())
+    report("Playing", "Old Film")
+    report("Playing/Stopped", "Old Film")
+    time.sleep(0.5)
+    expect("whether somebody else goes on", is_watched(), True)
+
     # Whoever wants those that are being taken out gets them whole.
     begin_slowly("New Film", 6)
     status, content, _ = ask("New Film", GOOD)
     expect("subtitles in the middle of it", (status, len(content)), (200, whole[GOOD]))
     until(lambda: not is_read(), "all is read", 30)
     expect("what is there of them", there("New Film"), whole)
+
+    # The disk gives only half of the film, such as a share whose server is away for a moment. ffmpeg ends with 0 all the same.
+    broken.touch()
+    before = readings("New Film")
+    begin_anew("New Film")
+    until(lambda: readings("New Film") > before and "was not read to its end" in jellyfin.log(), "half of it is read")
+    expect("what is left of the half", there("New Film"), {})
+    broken.unlink()
+    touch()
+    until(lambda: there("New Film") == whole, "it is made once the disk is there again")
 
     # The server is killed in the middle.
     begin_slowly("New Film", 30)
@@ -234,11 +263,17 @@ def check(jellyfin):
     expect("how often it is read later", readings("Empty Film") - before, 0)
 
     # A file with subtitles is laid beside it, and Jellyfin gives all tracks inside another number. It would hand out the empty one for the good one.
-    beside = media / "films/Empty Film (2020)/Empty Film (2020).de.srt"
-    beside.write_bytes(make_words(20))
+    # The second one is a file as Jellyfin takes it apart by itself, but only when no track inside of the film is empty.
+    beside = [media / f"films/Empty Film (2020)/Empty Film (2020).{ending}" for ending in ("de.srt", "en.mks")]
+    beside[0].write_bytes(make_words(20))
+    subprocess.run(["docker", "exec", jellyfin.name, "/usr/lib/jellyfin-ffmpeg/ffmpeg", "-loglevel", "error", "-i", "/config/media/track1.srt", "-c", "copy", "-f", "matroska",
+                    f"/config/{beside[1].relative_to(jellyfin.config)}"], check=True)
     ids = scan()
-    expect("the words of the good one, under its new number", ask("Empty Film", 2)[1].count(b" --> "), LENGTH // 2 - 1)
-    beside.unlink()
+    expect("the words of the good one, under its new number", ask("Empty Film", 3)[1].count(b" --> "), LENGTH // 2 - 1)
+    until(lambda: state().startswith("Ready: 6 titles"), "it is ready with those beside it")
+    expect("the words beside it", [ask("Empty Film", at)[1].count(b" --> ") for at in (0, 1)], [9, LENGTH // 2 - 1])
+    for file in beside:
+        file.unlink()
     ids = scan()
     expect("the words of the good one, under its old number", ask("Empty Film", 1)[1].count(b" --> "), LENGTH // 2 - 1)
     until(lambda: state().startswith("Ready: 6 titles"), "it is ready again")

@@ -32,8 +32,18 @@ NEWER_MAIN = "main.d07be5a83f2a9c41.js"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}
 FOR_EVER = "public, max-age=31536000, immutable"
 # Takes subtitles out of a film no faster than it plays, but for as many seconds at its beginning as the file "slow" says. So a test can do something meanwhile.
+# While there is a file "broken", the disk gives only the first half of each film, and then an error.
 FFMPEG = """#!/bin/sh
-case "$*" in *"/data/subtitles/"*) [ -e /config/slow ] && set -- -readrate 1 -readrate_initial_burst "$(cat /config/slow)" "$@" ;; esac
+case "$*" in *"/data/subtitles/"*)
+  [ -e /config/slow ] && set -- -readrate 1 -readrate_initial_burst "$(cat /config/slow)" "$@"
+  if [ -e /config/broken ]; then
+    for word; do
+      case "$word" in file:*) head -c $(($(stat -c %s "${word#file:}") / 2)) "${word#file:}" >/tmp/half; word="concat:/tmp/half|/proc/self/mem" ;; esac
+      set -- "$@" "$word"
+      shift
+    done
+  fi ;;
+esac
 exec /usr/lib/jellyfin-ffmpeg/ffmpeg "$@"
 """
 
