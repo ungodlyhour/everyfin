@@ -8,6 +8,7 @@ import '../input/remote.dart';
 import '../screens/screen_corner.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'detail_text.dart';
 import 'option_menu.dart';
 import 'room.dart';
 import 'row_list.dart';
@@ -255,9 +256,9 @@ class _SplitPageState extends State<SplitPage> {
         title,
         if (widget.facts.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+          DetailText(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
-        if (widget.note case final String note) Text(note, style: TextStyles.small),
+        if (widget.note case final String note) DetailText(note, style: TextStyles.small),
       ],
     ),
   );

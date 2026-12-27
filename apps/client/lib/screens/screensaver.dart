@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/artwork_image.dart';
 import '../components/clock.dart';
+import '../components/detail_text.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/shade.dart';
@@ -248,7 +249,7 @@ class _Caption extends StatelessWidget {
         EveryMinute(builder: (context, now) => Text(formatTime(now), style: TextStyles.overPicture)),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
-          child: Text(
+          child: DetailText(
             [?item.name, ?item.productionYear].join(' · '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

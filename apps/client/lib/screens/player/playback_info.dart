@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/detail_text.dart';
 import '../../components/edges.dart';
 import '../../components/room.dart';
 import '../../components/tv_canvas.dart';
@@ -207,7 +208,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
               child: Text(label, style: TextStyles.small),
             ),
             Expanded(
-              child: Text(value, style: TextStyles.small.copyWith(color: Palette.text)),
+              child: DetailText(value, style: TextStyles.small.copyWith(color: Palette.text)),
             ),
           ],
         ),

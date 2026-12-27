@@ -192,8 +192,11 @@ double _heightOf(WidgetTester tester, String name) =>
 String? _highlighted(WidgetTester tester) =>
     tester.widgetList<ItemCard>(find.byType(ItemCard)).where((card) => card.isFocused).firstOrNull?.item.name;
 
-String? _highlightedButton(WidgetTester tester) =>
-    tester.widgetList<Text>(find.byType(Text)).where((text) => text.style?.color == Palette.onFocus).firstOrNull?.data;
+String? _highlightedButton(WidgetTester tester) => tester
+    .widgetList<Text>(find.bySubtype<Text>())
+    .where((text) => text.style?.color == Palette.onFocus)
+    .firstOrNull
+    ?.data;
 
 void main() {
   group('a film on a phone', () {

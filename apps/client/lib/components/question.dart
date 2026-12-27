@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 import 'button_row.dart';
+import 'detail_text.dart';
 import 'edges.dart';
 import 'markable.dart';
 import 'outside_gate.dart';
@@ -139,7 +140,7 @@ class QuestionPanel extends StatelessWidget {
                   spacing: 14,
                   children: [
                     MarkableLine(
-                      child: Text(
+                      child: DetailText(
                         title,
                         style: TextStyles.title,
                         textAlign: TextAlign.center,

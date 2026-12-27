@@ -230,7 +230,7 @@ void main() {
       await mouse.leave();
 
       expect(
-        tester.widgetList<Text>(find.byType(Text)).where((text) => text.style?.color == Palette.onFocus),
+        tester.widgetList<Text>(find.bySubtype<Text>()).where((text) => text.style?.color == Palette.onFocus),
         hasLength(1),
       );
       await ctx.finish();

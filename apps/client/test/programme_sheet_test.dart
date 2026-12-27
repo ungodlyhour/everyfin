@@ -274,7 +274,7 @@ void main() {
 
       await tapAt(ctx, 2, const Duration(minutes: 22, seconds: 30));
       expect(inSheet('Show short'), findsOneWidget);
-      expect(inSheetWith(' · 5m'), findsOneWidget);
+      expect(inSheetWith('· 5m'), findsOneWidget);
       await ctx.finish();
     });
 

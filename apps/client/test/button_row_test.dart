@@ -627,7 +627,7 @@ void main() {
 
     /// What the buttons say, up to their icons.
     List<String> names(WidgetTester tester) => [
-      for (final text in tester.widgetList<Text>(find.byType(Text)))
+      for (final text in tester.widgetList<Text>(find.bySubtype<Text>()))
         (text.data ?? text.textSpan!.toPlainText()).replaceAll('\u00a0', ' '),
     ];
 
@@ -686,7 +686,7 @@ void main() {
 
     testWidgets('the main action is white for fingers alone', (tester) async {
       List<bool> white() => [
-        for (final text in tester.widgetList<Text>(find.byType(Text))) text.style!.color == Palette.onFocus,
+        for (final text in tester.widgetList<Text>(find.bySubtype<Text>())) text.style!.color == Palette.onFocus,
       ];
       final ctx = await show(tester, newActions(), phone: const Size(1180, 820));
       expect(white(), [true, false, false, false]);

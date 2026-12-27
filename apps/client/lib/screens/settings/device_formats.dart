@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/detail_text.dart';
 import '../../components/reading_page.dart';
 import '../../components/room.dart';
 import '../../constants.dart';
@@ -20,7 +21,7 @@ void openDeviceFormats(BuildContext context) {
       Text(t('video'), style: TextStyles.heading),
       for (final video in capabilities.video) _Format(video),
       Text(t('audio'), style: TextStyles.heading),
-      Text(
+      DetailText(
         capabilities.soundCodecs.map(formatCodec).join('  ·  '),
         style: TextStyles.body.copyWith(color: Palette.textMuted),
       ),
@@ -36,7 +37,7 @@ class _Format extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = Text(formatCodec(video.codec));
-    final words = Text(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted));
+    final words = DetailText(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted));
     return Room.of(context).isNarrow
         ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words])
         : Row(

@@ -178,7 +178,9 @@ void main() {
       await ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
       await ctx.settle();
       if (isOut) {
-        final last = tester.getRect(find.descendant(of: find.byType(OptionRow).last, matching: find.byType(Text)).last);
+        final last = tester.getRect(
+          find.descendant(of: find.byType(OptionRow).last, matching: find.byType(RichText)).last,
+        );
         expect(last.bottom, lessThan(tester.getRect(fade).top));
       }
       await ctx.finish();

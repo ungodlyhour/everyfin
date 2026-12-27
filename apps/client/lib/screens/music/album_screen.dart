@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/detail_text.dart';
 import '../../components/edges.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
@@ -233,8 +234,8 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
             const SizedBox(height: 4),
             _buildArtist(),
             const SizedBox(height: 4),
-            Text(_facts().join(' · '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
-            if (takenNote case final String note) Text(note, style: TextStyles.small),
+            DetailText(_facts().join(' · '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (takenNote case final String note) DetailText(note, style: TextStyles.small),
           ],
         ),
       ),
@@ -352,7 +353,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
         ),
         const SizedBox(height: 6),
         Text(_facts().join('   '), style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (takenNote case final String note) Text(note, style: TextStyles.small),
+        if (takenNote case final String note) DetailText(note, style: TextStyles.small),
         const SizedBox(height: 20),
         ButtonRow(
           focusNode: _buttonsNode,

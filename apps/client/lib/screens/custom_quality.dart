@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/button_tiles.dart';
+import '../components/detail_text.dart';
 import '../components/option_menu.dart';
 import '../components/panel.dart';
 import '../components/room.dart';
@@ -316,8 +317,11 @@ class _CustomPageState extends State<_CustomPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              Text(main, style: TextStyles.body.copyWith(color: _forecast == null ? Palette.textMuted : Palette.text)),
-              for (final other in others) Text(other, style: TextStyles.small),
+              DetailText(
+                main,
+                style: TextStyles.body.copyWith(color: _forecast == null ? Palette.textMuted : Palette.text),
+              ),
+              for (final other in others) DetailText(other, style: TextStyles.small),
             ],
           ),
         ),

@@ -15,6 +15,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'detail_text_test.dart' show linesOf;
 import 'downloads_home.dart';
 import 'fingers.dart';
 import 'harness.dart';
@@ -53,6 +54,24 @@ void main() {
       'Small Rooms': '2 songs · 8 MB · AAC',
     });
     expectTargets(tester);
+    await home.finish();
+  });
+
+  testWidgets('has no line that begins with a dot, however wide it is', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1', 'season', 'album', 'film2'], missing: {'film2'});
+    await home.start();
+    await openPage(home);
+    var broken = 0;
+    for (var width = 300.0; width <= 430; width += 5) {
+      tester.view.physicalSize = Size(width, 844);
+      await home.ctx.settle();
+      for (final row in find.descendant(of: find.byType(PictureRow), matching: find.byType(RichText)).evaluate()) {
+        final lines = linesOf(row.renderObject! as RenderParagraph);
+        broken += lines.length - 1;
+        expect(lines.where((line) => line.startsWith('·')), isEmpty, reason: '$width: $lines');
+      }
+    }
+    expect(broken, isPositive, reason: 'else there was nothing to see');
     await home.finish();
   });
 

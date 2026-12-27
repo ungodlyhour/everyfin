@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../theme.dart';
+import 'detail_text.dart';
 import 'edges.dart';
 import 'observe.dart';
 import 'room.dart';
@@ -179,7 +180,7 @@ class Notice extends StatelessWidget {
               children: [
                 if (title case final String title)
                   Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(
+                DetailText(
                   text,
                   style: title == null ? TextStyles.label : TextStyles.small,
                   maxLines: 5,

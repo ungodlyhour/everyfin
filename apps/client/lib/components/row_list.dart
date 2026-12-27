@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'detail_text.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'measured.dart';
@@ -581,9 +582,11 @@ class PictureRow extends StatelessWidget {
           child: Text(title, style: TextStyles.label, maxLines: titleLines, overflow: TextOverflow.ellipsis),
         ),
       if (detail case final String detail when detail.isNotEmpty)
-        _buildDetail(Text(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis)),
+        _buildDetail(
+          DetailText(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis),
+        ),
       if (text case final String text when text.isNotEmpty && textLines > 0)
-        Text(
+        DetailText(
           text,
           style: TextStyles.small.copyWith(fontWeight: FontWeight.w400, height: isTight ? 1.25 : 1.35),
           maxLines: textLines,

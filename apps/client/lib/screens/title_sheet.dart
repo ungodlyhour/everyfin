@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/detail_text.dart';
 import '../components/item_card.dart';
 import '../components/question.dart';
 import '../format.dart';
@@ -99,9 +100,9 @@ class _Title extends StatelessWidget {
               children: [
                 Text(title, style: TextStyles.heading, maxLines: 3, overflow: TextOverflow.ellipsis),
                 if (item.type == BaseItemKind.episode && detail != null)
-                  Text(detail, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  DetailText(detail, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
                 if (facts.isNotEmpty)
-                  Text(facts.join('   '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  DetailText(facts.join('   '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

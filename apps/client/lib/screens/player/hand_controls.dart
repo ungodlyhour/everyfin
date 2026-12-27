@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/button_tiles.dart';
 import '../../components/channel_logo.dart';
+import '../../components/detail_text.dart';
 import '../../components/edges.dart';
 import '../../components/hand_button.dart';
 import '../../components/observe.dart';
@@ -355,7 +356,7 @@ class _Block extends StatelessWidget {
             spacing: 14,
             runSpacing: 2,
             children: [
-              if (caption.detail.isNotEmpty) SpokenAside(child: Text(caption.detail, style: TextStyles.small)),
+              if (caption.detail.isNotEmpty) SpokenAside(child: DetailText(caption.detail, style: TextStyles.small)),
               if (caption.channel == null && controls.isReady) VideoClock.end(playback: controls.player.playback),
               // The white button for the same is on the picture, and gone after a while.
               Pressable(

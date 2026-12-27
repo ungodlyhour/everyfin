@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_tiles.dart';
+import '../../components/detail_text.dart';
 import '../../components/dialog.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
@@ -280,7 +281,7 @@ class _OfferSheetState extends State<OfferSheet> {
         Padding(
           // Below the words of the rows.
           padding: EdgeInsets.symmetric(horizontal: Room.of(context).isNarrow ? OptionRow.inset / 2 : OptionRow.inset),
-          child: Text(line, style: TextStyles.small),
+          child: DetailText(line, style: TextStyles.small),
         ),
       Padding(padding: const EdgeInsets.only(top: 4), child: button),
     ],
@@ -348,7 +349,7 @@ class _OfferSheetState extends State<OfferSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
-              children: [for (final note in _listNotes(offer)) Text(note, style: TextStyles.small)],
+              children: [for (final note in _listNotes(offer)) DetailText(note, style: TextStyles.small)],
             ),
           ),
         ),

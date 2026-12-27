@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_tiles.dart';
+import '../../components/detail_text.dart';
 import '../../components/option_menu.dart';
 import '../../components/outside_gate.dart';
 import '../../components/panel.dart';
@@ -327,7 +328,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
         if (text.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+            child: DetailText(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
           ),
       RemoteArea(
         focusNode: _side,

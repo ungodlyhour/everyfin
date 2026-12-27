@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
+import '../../components/detail_text.dart';
 import '../../components/question.dart';
 import '../../components/room.dart';
 import '../../components/server_picture.dart';
@@ -210,27 +211,26 @@ class _Heading extends StatelessWidget {
       final String plan => (plan, programme.plan == RecordingPlan.skipped ? Palette.textMuted : Palette.recordingText),
       null => (badgeOf(programme, settings), Palette.accent),
     };
+    final facts = [
+      if (!isOn && dayOf(programme.start) != dayOf(now)) describeDay(programme.start.toLocal(), today: now),
+      formatSpan(programme.start, programme.end),
+      if (isOn)
+        t('time_left', {'time': formatRuntime(programme.end.difference(now))})
+      else if (programme.isOverAt(now))
+        t('programme_ended')
+      else
+        formatRuntime(programme.end.difference(programme.start)),
+      ?episodeOf(programme),
+      // The word itself comes in its own colour.
+      if (word != null) '',
+    ].join(' · ');
     return [
-      TextSpan(
-        text: [
-          if (!isOn && dayOf(programme.start) != dayOf(now)) describeDay(programme.start.toLocal(), today: now),
-          formatSpan(programme.start, programme.end),
-          if (isOn)
-            t('time_left', {'time': formatRuntime(programme.end.difference(now))})
-          else if (programme.isOverAt(now))
-            t('programme_ended')
-          else
-            formatRuntime(programme.end.difference(programme.start)),
-          ?episodeOf(programme),
-        ].join(' · '),
-      ),
-      if (word != null) ...[
-        const TextSpan(text: ' · '),
+      TextSpan(text: DetailText.hold(facts)),
+      if (word != null)
         TextSpan(
           text: word,
           style: TextStyle(color: color, fontWeight: FontWeight.w700),
         ),
-      ],
     ];
   }
 }

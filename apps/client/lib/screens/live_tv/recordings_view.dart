@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/clock.dart';
+import '../../components/detail_text.dart';
 import '../../components/item_card.dart';
 import '../../components/kept_page.dart';
 import '../../components/room.dart';
@@ -243,7 +244,7 @@ class _RunningRecording extends StatelessWidget {
           spacing: 4,
           children: [
             Text(programme.name, style: TextStyles.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-            Text(
+            DetailText(
               [
                 ?programme.channelName,
                 if (programme.isOnAt(now)) t('time_left', {'time': formatRuntime(programme.end.difference(now))}),

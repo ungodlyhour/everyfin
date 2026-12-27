@@ -8,6 +8,7 @@ import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'avatar.dart';
+import 'detail_text.dart';
 import 'edges.dart';
 import 'highlight.dart';
 import 'highlight_scroll.dart';
@@ -458,7 +459,7 @@ class OptionRow extends StatelessWidget {
     final hasPicture = option.picture != null || option.icon != null;
     final room = width - 2 * inset - (hasPicture ? iconWidth + _gap : 0) - (isSelected ? _gap + iconSize : 0);
     double height(String text, TextStyle style) =>
-        measureText(text, style, context, (text) => text.height, width: max(0, room));
+        measureText(DetailText.hold(text), style, context, (text) => text.height, width: max(0, room));
     return height(option.label, TextStyles.label) +
         (option.detail == null ? 0 : height(option.detail!, TextStyles.small)) +
         2 * _air +
@@ -510,5 +511,5 @@ class OptionRow extends StatelessWidget {
   }
 
   Widget _line(String text, TextStyle style) =>
-      isWrapping ? Text(text, style: style) : TextLine(text, style: style, isFocused: isFocused);
+      isWrapping ? DetailText(text, style: style) : TextLine(text, style: style, isFocused: isFocused);
 }

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/detail_text.dart';
 import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
@@ -685,7 +686,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [for (final note in notes) Text(note, style: TextStyles.small)],
+            children: [for (final note in notes) DetailText(note, style: TextStyles.small)],
           );
   }
 

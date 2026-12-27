@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'detail_text.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'markable.dart';
@@ -134,7 +135,7 @@ class FactList extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: MarkableLine(child: Text(fact.value, style: TextStyles.body)),
+              child: MarkableLine(child: DetailText(fact.value, style: TextStyles.body)),
             ),
           ],
         ),

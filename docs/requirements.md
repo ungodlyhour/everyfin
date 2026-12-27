@@ -1895,6 +1895,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - One unit is one point of the screen, at a zoom level of 100 %.
 - With less room, margins and cards are smaller and stand closer together, and large headings give way more than small texts do. The usual text never has less than 16 units, and nothing less than 13. In a library, three posters stand beside each other on a phone held upright, and four on a tablet.
 - Where a page is neither wide nor low, the arrow for going back and what is in the corner have a line of their own above it (PHN-8).
+- Facts with dots between them that need a second line end the first with a dot. No line begins with one, and a number stays with its unit.
 - Beside the places of the first page there is no clock where that is narrow.
 - Turning the device, folding it and pulling at a window keep the page, its place, what is highlighted and what was typed.
 

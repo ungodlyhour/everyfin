@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'detail_text.dart';
 import 'room_text.dart';
 
 /// One of a few equal buttons beside each other, with its word below its icon, for a page with no room for a line of
@@ -67,7 +68,7 @@ class ButtonTile extends StatelessWidget {
         spacing: _gap,
         children: [
           if (icon case final Widget icon) _Icon(color: color, child: icon),
-          Text(
+          DetailText(
             label,
             style: _style.copyWith(color: color),
             maxLines: _lines,
@@ -208,12 +209,12 @@ class ButtonName extends StatelessWidget {
     final style = TextStyles.label.copyWith(color: color);
     final detail = this.detail;
     if (detail == null) {
-      return Text(label, style: style, textAlign: textAlign);
+      return DetailText(label, style: style, textAlign: textAlign);
     }
 
     return Text.rich(
       TextSpan(
-        text: '$label${hasLineForDetail ? '\n' : _gap}',
+        text: '${DetailText.hold(label)}${hasLineForDetail ? '\n' : _gap}',
         children: [
           TextSpan(
             text: detail.replaceAll(' ', _solidSpace),
@@ -238,12 +239,14 @@ bool _canHold(
   required double wide,
   required int lines,
   required BuildContext around,
-}) => labels.every(
-  (label) =>
-      // Where there is too little room, a text says of itself that its widest word is as wide as a part of it.
-      measureText(label, style, around, (text) => text.minIntrinsicWidth) <= wide &&
-      measureText(label, style, around, (text) => !text.didExceedMaxLines, width: wide, lines: lines),
-);
+}) => labels
+    .map(DetailText.hold)
+    .every(
+      (label) =>
+          // Where there is too little room, a text says of itself that its widest word is as wide as a part of it.
+          measureText(label, style, around, (text) => text.minIntrinsicWidth) <= wide &&
+          measureText(label, style, around, (text) => !text.didExceedMaxLines, width: wide, lines: lines),
+    );
 
 double _measureHeight(
   String label,
@@ -251,7 +254,7 @@ double _measureHeight(
   required double wide,
   int? lines,
   required BuildContext around,
-}) => measureText(label, style, around, (text) => text.height, width: wide, lines: lines);
+}) => measureText(DetailText.hold(label), style, around, (text) => text.height, width: wide, lines: lines);
 
 class _Icon extends StatelessWidget {
   const _Icon({required this.color, required this.child});

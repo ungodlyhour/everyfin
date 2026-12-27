@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
+import '../../components/detail_text.dart';
 import '../../components/edges.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
@@ -185,7 +186,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             : Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
                       ),
                       if (widget.detail case final String detail)
-                        Text(
+                        DetailText(
                           detail,
                           maxLines: isTight ? null : 2,
                           overflow: isTight ? null : TextOverflow.ellipsis,

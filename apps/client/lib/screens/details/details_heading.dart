@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/backdrop.dart';
+import '../../components/detail_text.dart';
 import '../../components/facts_line.dart';
 import '../../components/markable.dart';
 import '../../components/room.dart';
@@ -177,7 +178,8 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (!room.isLow && !isLarge && (tagline.isNotEmpty || widget.isWaiting && widget.keepsTagline))
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 3),
       if (facts.isNotEmpty) FactsLine(facts: facts, isWrapping: true),
-      if (_credits.isNotEmpty && !isLarge) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
+      if (_credits.isNotEmpty && !isLarge)
+        DetailText(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
     ];
     return Padding(
       padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 8),
