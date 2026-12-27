@@ -9,7 +9,8 @@ mkdir -p "$root/.toolchain"
 work=$(mktemp -d -p "${TMPDIR:-$root/.toolchain}")
 trap 'rm -rf "$work"' EXIT
 export WEB_FILES=${WEB_FILES:-$root/apps/client/build/web} WEB_SERVERS=$(IFS=:; echo "$*")
-export WEB_BROWSER=${BROWSER:-$(command -v chromium google-chrome chromium-browser | head -1)}
+# The Chromium of some systems, such as the one GitHub has, plays neither. Google's always does.
+export WEB_BROWSER=${BROWSER:-$(command -v google-chrome chromium chromium-browser | head -1)}
 # Node.js 20 has what speaks with the browser only when it is asked for that.
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
 reports=(--test-reporter=spec --test-reporter-destination=stdout)
