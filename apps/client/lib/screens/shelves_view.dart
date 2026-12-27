@@ -48,6 +48,7 @@ class ShelvesView extends StatefulWidget {
     this.onOpen,
     this.above = const [],
     this.renewAbove,
+    this.below = const [],
     this.lead,
     this.peek = 0,
   });
@@ -72,6 +73,9 @@ class ShelvesView extends StatefulWidget {
 
   /// Loads that again, for whoever pulls the page down.
   final Future<void> Function()? renewAbove;
+
+  /// What stands below the rows, once there are some.
+  final List<Section> below;
 
   /// What is told of up there, so that its row begins with the second.
   final ShelfLead? lead;
@@ -191,7 +195,11 @@ class _ShelvesViewState extends State<ShelvesView> {
               isAutofocused: widget.isAutofocused,
               isLazy: widget.isLazy,
               peek: widget.peek,
-              sections: [...widget.above, for (final shelf in rows) _section(shelf)],
+              sections: [
+                ...widget.above,
+                for (final shelf in rows) _section(shelf),
+                if (visible?.isNotEmpty ?? false) ...widget.below,
+              ],
             ),
           ),
         ),

@@ -182,7 +182,10 @@ void main() {
         },
       );
 
-      expect(ctx.text?.split('\n').skip(2), ['3 of 5 film requests left, counted over 7 days.', '1 of 1 season left.']);
+      expect(ctx.text?.split('\n').skip(2), [
+        '3 of 5 film requests left, counted over 7 days.',
+        '1 of 1 season request left.',
+      ]);
       await ctx.shoot('requests-limits');
       await ctx.finish();
     });
@@ -264,7 +267,8 @@ void main() {
 
     testWidgets('one of several leaves alone', (tester) async {
       final ctx = await start(tester, hasOthers: true);
-      await ctx.press([down, select, right]);
+      await ctx.choose('Disconnect');
+      await ctx.press([right]);
       expect(ctx.isHighlighted('Only for Zed'), isTrue);
       await ctx.shoot('requests-leaving');
 
@@ -279,7 +283,8 @@ void main() {
     testWidgets('or everyone does', (tester) async {
       final ctx = await start(tester, hasOthers: true);
 
-      await ctx.press([down, select, right, right, select]);
+      await ctx.choose('Disconnect');
+      await ctx.press([right, right, select]);
 
       expect(ctx.session.seerr.address, isNull);
       expect(ctx.isHighlighted('Seerr'), isTrue);

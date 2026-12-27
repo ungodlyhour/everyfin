@@ -1,14 +1,17 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/room.dart';
+import '../../components/section_column.dart';
 import '../../components/shelves_with_heading.dart';
 import '../../i18n.dart';
 import '../../input/hands.dart';
 import '../../scope.dart';
 import '../settings/requests_page.dart';
 import '../shelves_view.dart';
+import 'request_list_screen.dart';
 
 /// What there is beyond the library: what waits for approval, what someone asked for, and the rows that whoever runs the
 /// server set up.
@@ -52,12 +55,32 @@ class _DiscoverViewState extends State<DiscoverView> {
               shelves: _session.discover.shelves,
               focusNode: widget.focusNode,
               emptyMessage: t('discover_empty'),
+              below: [_requestsSection(context)],
             ),
           )
         : ShelvesWithHeading(
             shelves: _session.discover.shelves,
             focusNode: widget.focusNode,
             emptyMessage: t('discover_empty'),
+            below: [_requestsSection(context)],
           ),
   );
+
+  /// The rows of requests are only there while they have something new. This leads to the lists at any time.
+  Section _requestsSection(BuildContext context) {
+    final filters = requestFiltersOf(_session.seerr.person);
+    final isOnlyOwn = filters.length == 1;
+    return buttonSection(
+      context,
+      id: 'requests',
+      title: t(isOnlyOwn ? 'your_requests' : 'requests'),
+      actions: [
+        for (final filter in filters)
+          RowAction(
+            label: isOnlyOwn ? t('show_all') : describeFilter(filter),
+            onSelect: () => openRequests(context, filter: filter),
+          ),
+      ],
+    );
+  }
 }

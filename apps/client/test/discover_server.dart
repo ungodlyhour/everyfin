@@ -33,7 +33,9 @@ class Wish {
   final String? serverId;
 
   /// As the test begins, on the first of January 2015.
-  static final _askedAt = DateTime(2014, 12, 30, 12).toUtc();
+  DateTime _askedAt = DateTime(2014, 12, 30, 12).toUtc();
+
+  void askedLongAgo() => _askedAt = DateTime(2014).toUtc();
 
   bool get isFilm => seasons.isEmpty;
 

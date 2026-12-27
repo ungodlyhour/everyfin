@@ -12,6 +12,7 @@ import 'item_heading.dart';
 import 'observe.dart';
 import 'room.dart';
 import 'room_text.dart';
+import 'section_column.dart';
 import 'shelf_row.dart';
 
 const _headingSpace = 10.0;
@@ -37,6 +38,7 @@ class ShelvesWithHeading extends StatefulWidget {
     required this.focusNode,
     this.wideArtwork,
     this.emptyMessage,
+    this.below = const [],
   });
 
   final Shelves shelves;
@@ -47,6 +49,9 @@ class ShelvesWithHeading extends StatefulWidget {
 
   /// See [ShelvesView.emptyMessage].
   final String? emptyMessage;
+
+  /// See [ShelvesView.below].
+  final List<Section> below;
 
   @override
   State<ShelvesWithHeading> createState() => _ShelvesWithHeadingState();
@@ -89,6 +94,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           focusNode: widget.focusNode,
           wideArtwork: widget.wideArtwork,
           emptyMessage: widget.emptyMessage,
+          below: widget.below,
           isLazy: true,
           onHighlight: (item) => _highlighted.value = item,
         ),

@@ -1013,14 +1013,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-13: the list of requests
 
-- The rows of requests on Discover always end with "Show all". It opens a list of what waits, one of everything, and one's own. Only whoever decides has the first, and only whoever may see the requests of others in Seerr has the second. Someone who has just their own finds no tabs.
+- The rows of requests on Discover always end with "Show all". Those rows come and go with what is new, so the page itself always ends with a way to the lists, and the page of requests in the settings has one as well. There is a list of what waits, one of everything, and one's own. Only whoever decides has the first, and only whoever may see the requests of others in Seerr has the second. Someone who has just their own finds no tabs.
 - A line has the picture and name of the title, the year or the seasons that were requested, whether it is about 4K, how it stands, and since when. Except among one's own it also has who requested it.
 - What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time, from the highlight outwards. Someone who goes far does not wait for the names of the lines in between, and a slow one holds up no other. A bar holds the place of each, and one that could not be had is asked for again when someone gets there. Once the list is closed, nothing more is asked for it.
 - For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
 - What was taken back leaves every list. The highlight stays on its request when others come or go around it.
 - On a narrow page, how it stands is below the name.
 
-**Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
+**Check:** with nothing that waits and nothing requested lately, open it from the end of Discover and from the settings. Open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
 
 ### REQ-14: what the server has, but not for this person
 

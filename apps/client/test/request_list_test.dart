@@ -6,6 +6,7 @@ import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
+import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -112,6 +113,45 @@ void main() {
     await ctx.back();
     expect(ctx.line, 'Wish 1');
     await ctx.finish();
+  });
+
+  group('without a row of requests on Discover', () {
+    for (final (name, permissions, ways, tab) in [
+      ('has one button for each list', 2, ['Waiting', 'All', 'Yours'], 'All'),
+      ('has one button for someone who only has their own', 32, ['Show all'], null),
+    ]) {
+      testWidgets(name, (tester) async {
+        final server = DiscoverServer([Wish(1, askerId: 1, status: 3)..askedLongAgo()], permissions: permissions);
+        final ctx = await openDiscover(tester, server);
+        expect(find.text('Waiting for approval'), findsNothing);
+        expect(highlighted(tester), 'Outside 500');
+
+        await ctx.press([for (var row = 0; row < 3; row++) down]);
+        expect([for (final way in ways) find.text(way).evaluate().length], everyElement(1));
+        if (tab != null) {
+          await ctx.press([right]);
+        }
+        await ctx.press([select]);
+
+        expect(find.byType(RequestListScreen), findsOneWidget);
+        expect(ctx.tabs, tab == null ? isEmpty : ways);
+        expect(ctx.lines, ['Wish 1']);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('opens from the settings', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer(const [], rows: const []));
+      openRequestsPage(tester.element(find.byType(HomeView)));
+      await ctx.settle();
+
+      await ctx.press([down]);
+      expect(ctx.isHighlighted('Your requests'), isTrue);
+      await ctx.press([select]);
+
+      expect(find.text("You haven't requested anything yet"), findsOneWidget);
+      await ctx.finish();
+    });
   });
 
   testWidgets('says that they asked for nothing', (tester) async {

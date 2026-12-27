@@ -16,6 +16,7 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
 import '../find_server.dart';
+import '../requests/request_list_screen.dart';
 import '../requests/request_texts.dart';
 import '../text_entry_screen.dart';
 import 'settings_page.dart';
@@ -122,6 +123,11 @@ class _RequestsPageState extends State<RequestsPage> {
         text: [connected, t('requests_where'), ...await _describeRights()].join('\n'),
         rows: [
           SettingRow(label: t('open_discover'), icon: AppIcons.look, onSelect: (_) => _openDiscover()),
+          SettingRow(
+            label: t('your_requests'),
+            icon: AppIcons.requests,
+            onSelect: (_) => openRequests(context, filter: RequestFilter.own),
+          ),
           _leaveRow,
         ],
       );

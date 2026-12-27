@@ -32,6 +32,19 @@ import 'request_texts.dart';
 void openRequests(BuildContext context, {required RequestFilter filter}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(RequestListScreen(filter: filter))));
 
+/// The lists there are for someone.
+List<RequestFilter> requestFiltersOf(SeerrPerson? person) => [
+  if (person?.canDecide ?? false) RequestFilter.waiting,
+  if (person?.canSeeOthers ?? false) RequestFilter.all,
+  RequestFilter.own,
+];
+
+String describeFilter(RequestFilter filter) => switch (filter) {
+  RequestFilter.waiting => t('waiting'),
+  RequestFilter.all => t('all'),
+  RequestFilter.own => t('yours'),
+};
+
 /// Requests under each other, with who asked and what became of it.
 class RequestListScreen extends StatefulWidget {
   const RequestListScreen({super.key, required this.filter});
@@ -55,15 +68,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
   @override
   void initState() {
     super.initState();
-    final me = _session.seerr.person;
-    _lists = {
-      for (final filter in [
-        if (me?.canDecide ?? false) RequestFilter.waiting,
-        if (me?.canSeeOthers ?? false) RequestFilter.all,
-        RequestFilter.own,
-      ])
-        filter: _session.discover.openList(filter),
-    };
+    _lists = {for (final filter in requestFiltersOf(_session.seerr.person)) filter: _session.discover.openList(filter)};
     _stops = [
       _session.requests.acts.listen((_) => _lists.forEach(_renew)),
       // Someone who was signed out is back.
@@ -103,11 +108,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
                         for (final filter in _lists.keys)
                           ViewTab(
                             id: filter.name,
-                            label: switch (filter) {
-                              RequestFilter.waiting => t('waiting'),
-                              RequestFilter.all => t('all'),
-                              RequestFilter.own => t('yours'),
-                            },
+                            label: describeFilter(filter),
                             count: filter == RequestFilter.waiting ? waiting : 0,
                             builder: (node) => _list(filter, node),
                           ),
