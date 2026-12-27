@@ -313,9 +313,10 @@ for (const file of WEB_SERVERS.split(':')) {
       await sleep(600);
       await key('MediaPlayPause');
       await isPaused(true);
-      // Some browsers hand on the same press in both ways.
+      // Some browsers hand on the same press in both ways, and of some keys only one of them hears.
       await ask('play');
-      await sleep(300);
+      await ask('seekto', { seekTime: 20 });
+      await wait('What was pressed right after it', async () => (await look()).at < 30);
       assert.equal((await look()).isPaused, true);
       await page.run('history.back()');
       await wait('Nothing of it any more', async () => (await say()).join() === ',none');

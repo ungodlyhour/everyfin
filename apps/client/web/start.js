@@ -16,14 +16,27 @@
     return zooms.has(code) || '+-=_0'.includes(key) || key.toLowerCase() === 'q' || (metaKey && '[]'.includes(key));
   };
   // A browser may hand on a key for what plays to its own controls and to the page. Whoever hears of it first has it, and
-  // `browser_controls.dart` looks at the same.
-  const isHeardTwice = ({ key }) => {
-    if (!key.startsWith('Media')) return false;
-    const { at, isKey } = self.everyfinPress ?? { isKey: true };
-    if (!isKey && performance.now() - at < 500) return true;
-    self.everyfinPress = { at: performance.now(), isKey: true };
-    return false;
+  // `browser_controls.dart` asks here as well, by the names that those controls have. One and the same key pauses and plays.
+  const presses = {
+    MediaPlayPause: 'play',
+    MediaPlay: 'play',
+    MediaPause: 'play',
+    pause: 'play',
+    MediaStop: 'stop',
+    MediaTrackNext: 'nexttrack',
+    MediaTrackPrevious: 'previoustrack',
+    MediaFastForward: 'seekforward',
+    MediaRewind: 'seekbackward',
   };
+  const heard = {};
+  self.everyfinIsFirst = (name, way) => {
+    const press = presses[name] ?? name;
+    const last = heard[press];
+    if (last && last.way !== way && performance.now() - last.at < 500) return false;
+    heard[press] = { way, at: performance.now() };
+    return true;
+  };
+  const isHeardTwice = ({ key }) => key.startsWith('Media') && !self.everyfinIsFirst(key, 'key');
   const taken = new Set();
   let hasControl = false;
   addEventListener('keydown', (event) => {

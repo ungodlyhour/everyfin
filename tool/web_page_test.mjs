@@ -1,4 +1,4 @@
-// Which of the two builds a browser is given by the page of the web app. Run by tool/test_site.sh, without a browser:
+// Which of the two builds a browser is given by the page of the web app, and which presses the app hears of. Run by tool/test_site.sh, without a browser:
 // tool/test_web.sh has the app itself in one.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ const SAFARI = { vendor: 'Apple Computer, Inc.', userAgent: 'Mozilla/5.0 (Macint
 async function open(browser, { search = '', isBroken = false } = {}) {
   const fetched = [];
   const offered = [];
+  const listeners = {};
   const page = {
     everyfinFiles: files,
     navigator: { platform: 'MacIntel', ...browser },
@@ -26,7 +27,9 @@ async function open(browser, { search = '', isBroken = false } = {}) {
       createElement: () => ({}),
       head: { append: ({ href }) => fetched.push(href) },
     },
-    addEventListener: () => {},
+    addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+    performance: { now: () => page.time },
+    time: 0,
     URLSearchParams,
     _flutter: {
       loader: {
@@ -42,7 +45,14 @@ async function open(browser, { search = '', isBroken = false } = {}) {
   page.self = page;
   runInContext(script, createContext(page));
   await new Promise(setImmediate);
-  return { fetched, offered };
+  /** Whether the app hears of a [key]. */
+  const press = (key) => {
+    let isHeard = true;
+    const event = { key, code: key, stopImmediatePropagation: () => (isHeard = false) };
+    for (const listener of listeners.keydown) listener(event);
+    return isHeard;
+  };
+  return { fetched, offered, page, press };
 }
 
 test('gives WebAssembly to Chromium', async () => {
@@ -72,4 +82,39 @@ test('goes on with JavaScript when WebAssembly does not come', async () => {
   const { offered } = await open(CHROME, { isBroken: true });
 
   assert.deepEqual(offered, ['dart2wasm', 'dart2js']);
+});
+
+// By way of the page, and of the controls that a browser has of its own.
+const ways = [
+  ['MediaPlayPause', 'play'],
+  ['MediaPlayPause', 'pause'],
+  ['MediaStop', 'stop'],
+  ['MediaTrackNext', 'nexttrack'],
+  ['MediaTrackPrevious', 'previoustrack'],
+  ['MediaFastForward', 'seekforward'],
+  ['MediaRewind', 'seekbackward'],
+];
+for (const [key, action] of ways) {
+  test(`hears ${key} once when it also comes as ${action}, whichever is first`, async () => {
+    const { page, press } = await open(CHROME);
+    const pressControl = () => page.everyfinIsFirst(action, 'control');
+
+    assert.deepEqual([press(key), pressControl()], [true, false]);
+    page.time += 600;
+    assert.deepEqual([pressControl(), press(key)], [true, false]);
+  });
+}
+
+test('hears each of two presses that follow at once, also when they come in different ways', async () => {
+  const { page, press } = await open(CHROME);
+
+  assert.deepEqual([press('MediaPlayPause'), page.everyfinIsFirst('nexttrack', 'control'), press('MediaRewind')], [true, true, true]);
+  assert.deepEqual([page.everyfinIsFirst('pause', 'control'), press('MediaTrackNext')], [false, false], 'the same ones once more');
+});
+
+test('hears a key again that is pressed again at once', async () => {
+  const { page, press } = await open(CHROME);
+
+  assert.deepEqual([press('MediaPlayPause'), press('MediaPlayPause')], [true, true]);
+  assert.equal(page.everyfinIsFirst('play', 'control'), false);
 });

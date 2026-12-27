@@ -102,7 +102,7 @@ class BrowserControls implements MediaControls {
   /// Null takes the button away. What a browser does not know it does not take.
   void _offer(String action, ControlRequest Function(_Asked asked)? request) {
     void press(_Asked asked) {
-      if (_isFirst()) {
+      if (_isFirst(action, 'control')) {
         _requests.add(request!(asked));
       }
     }
@@ -114,34 +114,15 @@ class BrowserControls implements MediaControls {
     }
   }
 
-  /// Some browsers hand on a key of the keyboard to the page as well. `web/start.js` has seen it then.
-  static bool _isFirst() {
-    final before = _lastPress;
-    final now = web.window.performance.now();
-    if (before != null && before.isKey && now - before.at < 500) {
-      return false;
-    }
-
-    _lastPress = _Press(at: now, isKey: false);
-    return true;
-  }
-
   static double _toSeconds(Duration time) => time.inMicroseconds / Duration.microsecondsPerSecond;
 
   static Duration _toDuration(double seconds) =>
       Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
 }
 
-@JS('everyfinPress')
-external _Press? get _lastPress;
-@JS('everyfinPress')
-external set _lastPress(_Press? press);
-
-extension type _Press._(JSObject _) implements JSObject {
-  external factory _Press({double at, bool isKey});
-  external double get at;
-  external bool get isKey;
-}
+/// Some browsers hand on a key of the keyboard to the page as well. `web/start.js` has seen it then.
+@JS('everyfinIsFirst')
+external bool _isFirst(String press, String way);
 
 extension type _Asked._(JSObject _) implements JSObject {
   external double? get seekOffset;
