@@ -1661,6 +1661,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Everything that can be pressed can be clicked, and the pointer is a hand over it. The highlight goes along with the mouse, and nothing scrolls or opens because of it. The other button of the mouse does what holding OK does.
 - After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before. A long text goes on from there as well.
 - The wheel moves the page also from its margin, or from what is said above the rows. Over the bar at the top it moves the bar.
+- Where the rows of home and of Discover scroll under what is said above them, they go out softly, so that the wheel never leaves half a line of words there. A row that the keys went to is there whole.
 - A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. Names at the top and buttons that do not all fit have it all the time. A list has a bar at its side at a desk, while it moves and while the mouse is there.
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
 - A double click on a title opens one page.
@@ -1670,7 +1671,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote. One whose own remote points does more (LGT-2).
 
-**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone, and drag along its line to another chapter. Do the same with a song, an audiobook and a film on another device. Turn the wheel over the page about a title, and over the words of a song, and press Down.
+**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone, and drag along its line to another chapter. Do the same with a song, an audiobook and a film on another device. Turn the wheel over the page about a title, and over the words of a song, and press Down. On the home page turn it notch by notch, and look at where the rows go out.
 
 ### DSK-5: typing
 

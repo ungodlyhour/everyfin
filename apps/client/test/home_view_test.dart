@@ -7,6 +7,7 @@ import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/components/shelf_row.dart';
+import 'package:client/components/soft_top.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/constants.dart';
 import 'package:client/theme.dart';
@@ -239,6 +240,47 @@ void main() {
         await ctx.finish();
       });
     }
+  });
+
+  group('rows under the heading', () {
+    final answers = {
+      _settings: newSections(const ['resume', 'nextup', 'latestmedia']),
+      'GET /UserItems/Resume': newPage([newFilm(1), newFilm(2)]),
+      'GET /Shows/NextUp': newPage([newFilm(3), newFilm(4)]),
+    };
+
+    testWidgets('go out softly where the wheel stopped, and are all there where the keys go', (tester) async {
+      final ctx = TestContext(tester, answers);
+      await ctx.start(window: const Size(1280, 800));
+      final mouse = TestMouse(ctx);
+      final list = find.byType(SoftTop);
+      double softness() => tester.renderObject<RenderSoftTop>(list).length;
+      expect(softness(), 0);
+
+      final title = tester.getRect(find.byType(ShelfTitle).first);
+      await mouse.moveTo(tester.getCenter(list));
+      await mouse.scroll(title.height / 2);
+      expect(tester.getTopLeft(list).dy + softness(), greaterThan(title.bottom - title.height / 2));
+
+      // The next row has just come up.
+      final next = tester.getTopLeft(find.byType(ShelfRow).at(1)).dy - tester.getTopLeft(list).dy;
+      await mouse.scroll(next - 10);
+      expect(softness(), closeTo(10, 1));
+
+      await ctx.press([down]);
+      expect(softness(), 0);
+      await mouse.scroll(-2000);
+      expect(softness(), 0);
+      await ctx.finish();
+    });
+
+    testWidgets('are drawn as ever on a TV', (tester) async {
+      final ctx = TestContext(tester, answers);
+      await ctx.start();
+
+      expect(find.byType(SoftTop), findsNothing);
+      await ctx.finish();
+    });
   });
 
   testWidgets('says so when there is nothing, and still lets the remote out', (tester) async {

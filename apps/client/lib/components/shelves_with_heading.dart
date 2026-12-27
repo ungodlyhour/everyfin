@@ -113,6 +113,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           below: widget.below,
           hasLibraries: widget.hasLibraries,
           isLazy: true,
+          isUnderWords: true,
           onHighlight: (item) => _lastHighlighted.value = item,
         ),
       ),

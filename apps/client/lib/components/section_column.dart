@@ -11,6 +11,7 @@ import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'measured.dart';
 import 'room.dart';
+import 'soft_top.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
 
@@ -102,6 +103,7 @@ class SectionColumn extends StatefulWidget {
     this.peek = 0,
     this.isLazy = false,
     this.isOpenEnded = false,
+    this.isUnderWords = false,
   });
 
   final List<Section> sections;
@@ -123,6 +125,10 @@ class SectionColumn extends StatefulWidget {
   /// Whether down at its end is left to whatever is around it.
   final bool isOpenEnded;
 
+  /// Whether it scrolls under words on a picture, without anything between them. The wheel stops anywhere, so there it
+  /// goes out softly. Across the room a section always stops where it begins.
+  final bool isUnderWords;
+
   @override
   State<SectionColumn> createState() => _SectionColumnState();
 }
@@ -133,6 +139,12 @@ class _SectionColumnState extends State<SectionColumn> {
 
   /// Below the last section, where fingers bring up by themselves what they want to see.
   static const _end = 24.0;
+
+  /// See [SectionColumn.isUnderWords].
+  static const _softness = 44.0;
+
+  /// The title of a section goes out so much sooner than it is scrolled away, and is never seen in half.
+  static const _haste = 3;
 
   late final _scroll = PlacedScroll(_findPlace, onHand: Hands.follow(context, _stayInSight));
 
@@ -539,6 +551,24 @@ class _SectionColumnState extends State<SectionColumn> {
     return index < 0 ? null : index;
   }
 
+  /// How far it takes to go out at the top. Nothing where a section begins there.
+  double _measureSoftness() {
+    final offset = _scroll.hasClients ? _scroll.offset : 0.0;
+    var top = 0.0;
+    for (var index = 0; index < widget.sections.length && top < offset; index++) {
+      final bottom = top + _heightIn(widget.sections, index);
+      if (offset < bottom) {
+        return min(_softness, min((offset - top) * _haste, bottom - offset));
+      }
+      top = bottom;
+    }
+    return 0;
+  }
+
+  Widget _soften(Widget list) => widget.isUnderWords && Hands.near(context) != null
+      ? SoftTop(scroll: _scroll, measure: _measureSoftness, child: list)
+      : list;
+
   /// So many of the first ones, all of them always there.
   Widget _stack(int count) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,34 +591,34 @@ class _SectionColumnState extends State<SectionColumn> {
           builder: (context, constraints) {
             final padding = EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight));
             if (!widget.isLazy) {
-              return SingleChildScrollView(
-                controller: _scroll,
-                padding: padding,
-                child: _stack(widget.sections.length),
+              return _soften(
+                SingleChildScrollView(controller: _scroll, padding: padding, child: _stack(widget.sections.length)),
               );
             }
 
             // The same list in every form of the page, or it would begin at its top again.
             final first = _countFlowing();
-            return CustomScrollView(
-              controller: _scroll,
-              scrollCacheExtent: _readyAhead,
-              semanticChildCount: first == 0 ? widget.sections.length : null,
-              slivers: [
-                if (first > 0) _Above(child: _stack(first)),
-                SliverPadding(
-                  padding: padding,
-                  sliver: SliverVariedExtentList.builder(
-                    itemCount: widget.sections.length - first,
-                    itemExtentBuilder: (index, _) => widget.sections.elementAtOrNull(first + index)?.height,
-                    findChildIndexCallback: (key) => switch (_findPlaceOf(key)) {
-                      final int index when index >= first => index - first,
-                      _ => null,
-                    },
-                    itemBuilder: (context, index) => _section(first + index),
+            return _soften(
+              CustomScrollView(
+                controller: _scroll,
+                scrollCacheExtent: _readyAhead,
+                semanticChildCount: first == 0 ? widget.sections.length : null,
+                slivers: [
+                  if (first > 0) _Above(child: _stack(first)),
+                  SliverPadding(
+                    padding: padding,
+                    sliver: SliverVariedExtentList.builder(
+                      itemCount: widget.sections.length - first,
+                      itemExtentBuilder: (index, _) => widget.sections.elementAtOrNull(first + index)?.height,
+                      findChildIndexCallback: (key) => switch (_findPlaceOf(key)) {
+                        final int index when index >= first => index - first,
+                        _ => null,
+                      },
+                      itemBuilder: (context, index) => _section(first + index),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         ),

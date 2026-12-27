@@ -54,6 +54,7 @@ class ShelvesView extends StatefulWidget {
     this.below = const [],
     this.lead,
     this.peek = 0,
+    this.isUnderWords = false,
     this.hasLibraries = false,
   });
 
@@ -88,6 +89,9 @@ class ShelvesView extends StatefulWidget {
 
   /// See [SectionColumn.peek].
   final double peek;
+
+  /// See [SectionColumn.isUnderWords].
+  final bool isUnderWords;
 
   /// Whether all libraries stand above this already, so that no row needs to have them.
   final bool hasLibraries;
@@ -217,6 +221,7 @@ class _ShelvesViewState extends State<ShelvesView> {
               isAutofocused: widget.isAutofocused,
               isLazy: widget.isLazy,
               peek: widget.peek,
+              isUnderWords: widget.isUnderWords,
               sections: [
                 ...widget.above,
                 for (final shelf in rows) _section(shelf),
