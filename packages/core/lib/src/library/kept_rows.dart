@@ -58,6 +58,9 @@ class KeptRows {
   bool Function()? _isBusy;
   Timer? _timer;
 
+  /// Whether nothing else needs the device, and this person is here.
+  bool get _isFree => !(_isBusy?.call() ?? true);
+
   static String fileOf(String accountId) => 'home-${accountId.replaceAll('/', '-')}';
 
   /// Reads them, and asks the server meanwhile which of the titles may be shown. Null when there are none, or it does not
@@ -130,7 +133,7 @@ class KeptRows {
   }
 
   Future<void> _keep() async {
-    if (_isBusy?.call() ?? true) {
+    if (!_isFree) {
       return _plan();
     }
 
@@ -142,7 +145,16 @@ class KeptRows {
 
     _written = rows;
     final bytes = await _pack(rows);
-    if (identical(rows, _written) && _isKnown()) {
+    if (!identical(rows, _written)) {
+      return;
+    }
+
+    if (bytes == null) {
+      _written = null;
+      return _plan();
+    }
+
+    if (_isKnown()) {
       await _files.write(_file, bytes);
     }
   }
@@ -189,8 +201,8 @@ class KeptRows {
       rows.length == _written?.length &&
       rows.entries.every((row) => _written!.containsKey(row.key) && identical(row.value, _written![row.key]));
 
-  /// One title after the other, because the TV may have something to draw meanwhile.
-  Future<Uint8List> _pack(RowItems rows) async {
+  /// One title after the other, because the TV may have something to draw meanwhile. Null once it has a video to play.
+  Future<Uint8List?> _pack(RowItems rows) async {
     final header = _Header(
       limit: _limit!,
       rows: rows.map((id, items) => MapEntry(id, items == null ? null : [for (final item in items) item.id!])),
@@ -205,6 +217,9 @@ class KeptRows {
         ..add(_encoder.convert(item.json));
       separator = ',';
       await Future<void>.delayed(Duration.zero);
+      if (!_isFree) {
+        return null;
+      }
     }
     packed.add(utf8.encode(separator == '[' ? '[]' : ']'));
     return packed.takeBytes();

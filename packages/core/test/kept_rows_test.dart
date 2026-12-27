@@ -405,6 +405,36 @@ void main() {
     expect(ctx.files.writes, hasLength(1));
   });
 
+  test('are not written when a video starts meanwhile, but once it is over', () async {
+    final ctx = _Context();
+    await ctx.open();
+    ctx.timers.pass(keptRowsDelay, step: keptRowsDelay);
+    ctx.isBusy = true;
+    await pumpEventQueue();
+    expect(ctx.files.writes, isEmpty);
+
+    ctx.isBusy = false;
+    await ctx.timers.elapse(keptRowsDelay);
+    expect(ctx.files.writes, [_file]);
+    ctx.holdRows();
+    await ctx.open();
+    expect(ctx.shown, all);
+  });
+
+  test('are not written when their person goes meanwhile, but once they are back', () async {
+    final ctx = _Context();
+    await ctx.open();
+    ctx.timers.pass(keptRowsDelay, step: keptRowsDelay);
+    ctx.sut.stop();
+    await pumpEventQueue();
+    await ctx.timers.elapse(keptRowsDelay);
+    expect(ctx.files.writes, isEmpty);
+
+    ctx.timers.run(() => ctx.sut.start(isBusy: () => false));
+    await ctx.timers.elapse(keptRowsDelay);
+    expect(ctx.files.writes, [_file]);
+  });
+
   test('are not written for somebody who has left', () async {
     final ctx = _Context()..isKnown = false;
     await ctx.open(isLong: true);
