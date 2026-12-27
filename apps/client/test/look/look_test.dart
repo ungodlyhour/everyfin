@@ -64,7 +64,7 @@ const _keys = {
 /// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:
 /// `tap:Some_text` or `tap:200,400`, `hold:200,400`, `pull:200,600,200,200` slowly, `throw:200,600,200,200`, and
 /// `pinch:200,400,2` to make it twice as large. `reach:Some_text` goes down the list of the page to that, and taps it.
-/// `pull:200,600,200,200:NAME` takes a picture before it lets go.
+/// `pull:200,600,200,200:NAME` takes a picture before it lets go, and so does `hold:right:2:NAME` for a key.
 /// `hide` and `show` leave the app and come back to it.
 /// CAMERA=on is one that the app may use, CAMERA=ask one that it may use when asked, and CAMERA=never one that it may not.
 /// VOICE=stays is a device that writes down by itself what somebody says, VOICE=never one that may not listen, and anything
@@ -279,6 +279,9 @@ void main() {
           for (var i = 0; i < 10 * double.parse(rest.elementAtOrNull(1) ?? '1'); i++) {
             await tester.sendKeyRepeatEvent(_keys[rest.first]!);
             await wait(0.1);
+          }
+          if (rest.length > 2) {
+            await saveScreen('${environment['SHOTS'] ?? '.'}/${rest.last}.png');
           }
           await tester.sendKeyUpEvent(_keys[rest.first]!);
         case 'type':
