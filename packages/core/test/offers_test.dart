@@ -529,6 +529,62 @@ void main() {
       });
     });
 
+    group('a version that is shorter than the title', () {
+      late TestContext ctx;
+      setUp(() async {
+        ctx = newContext(const []);
+        final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+        final own = (item['MediaSources']! as List<Object?>).first! as Map<String, Object?>;
+        final other = {...own, 'Id': 'short', 'RunTimeTicks': _at(15).inTicks};
+        ctx.server.answers.addAll({
+          'GET /Items/e1': {
+            ...item,
+            'MediaSources': [own, other],
+          },
+          'POST /Items/e1/PlaybackInfo': {
+            'PlaySessionId': 'e1',
+            'MediaSources': [other],
+          },
+          'GET /MediaSegments/short': {
+            'Items': [newSegment('Outro', _at(13), _at(15))],
+          },
+        });
+        await ctx.sut.playAll([BaseItemDto(newItem('e1'))], tracks: const TrackChoice(sourceId: 'short'));
+        await ctx.playUpTo(_at(13, 5));
+      });
+
+      // Before version 12 the server compares this with the length of the title.
+      void expectWatched() => expect(
+        ctx.server.to('/Sessions/Playing/Stopped').single.body,
+        allOf(containsPair('PositionTicks', _at(20).inTicks), containsPair('MediaSourceId', 'short')),
+      );
+
+      test('counts as watched once its credits are passed over', () async {
+        await ctx.sut.acceptOffer();
+        await pumpEventQueue();
+
+        expectWatched();
+      });
+
+      test('counts as watched at its own end', () async {
+        await ctx.playUpTo(_at(14, 59));
+        ctx.player.current.emit(const PlayerEnded());
+        await pumpEventQueue();
+
+        expectWatched();
+      });
+
+      test('keeps its own place for someone who leaves', () async {
+        await ctx.sut.stop();
+        await pumpEventQueue();
+
+        expect(
+          ctx.server.to('/Sessions/Playing/Stopped').single.body,
+          containsPair('PositionTicks', _at(13, 5).inTicks),
+        );
+      });
+    });
+
     test('has nothing to offer once playback is over', () async {
       final ctx = newContext([intro]);
       await ctx.sut.play(BaseItemDto(newItem('e1')));

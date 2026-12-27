@@ -3001,14 +3001,13 @@ class Playback {
 
   Future<void> _finish() async {
     _attempt++;
-    // The full length tells the server that this was watched to the end.
     if (state.value.duration > Duration.zero) {
       position.value = state.value.duration;
     }
     // Whoever hears of the end may go on to something else at once, so the report comes first.
-    final place = _untoldPlace;
+    final wasStarted = _isStarted;
     final closing = _close(isAtEnd: true);
-    unawaited(_reporter.end(place: place));
+    unawaited(_reporter.end(place: wasStarted ? null : _endOfTitle));
     _set(phase: PlaybackPhase.ended);
     await closing;
   }
@@ -3192,7 +3191,10 @@ class Playback {
       final isMade = plan.method != PlayMethod.directPlay && !plan.isChannel;
       final closed = isMade ? _limitClosing(closing, plan) : null;
       report = wasStarted
-          ? _reporter.stop(_snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session)), closed: closed)
+          ? _reporter.stop(
+              _snapshot(plan, place: isAtEnd ? _endOfTitle : null, isLeftEarly: !isAtEnd && _isEarly(session)),
+              closed: closed,
+            )
           : _reporter.abandon(plan, closed: closed);
     }
     await closing;
@@ -3860,12 +3862,12 @@ class Playback {
     _reportProgress();
   }
 
-  PlaybackSnapshot _snapshot(PlaybackPlan plan, {bool isLeftEarly = false}) => PlaybackSnapshot(
+  PlaybackSnapshot _snapshot(PlaybackPlan plan, {Duration? place, bool isLeftEarly = false}) => PlaybackSnapshot(
     itemId: state.value.item!.id!,
     marks: _marks,
     entryId: _entryId,
     plan: plan,
-    position: position.value,
+    position: place ?? position.value,
     isPaused: isPaused.value,
     audioIndex: state.value.audioIndex,
     subtitleIndex: state.value.subtitleIndex,
@@ -3873,6 +3875,13 @@ class Playback {
     isLeftEarly: isLeftEarly,
     volume: volume.value,
   );
+
+  /// The place that tells the server that this was watched to the end. Before version 12 it compares that with the length of
+  /// the title, whichever version of it was on, and a shorter one would never get there.
+  Duration get _endOfTitle {
+    final own = (state.value.item?.runTimeTicks ?? 0).ticks;
+    return position.value > own ? position.value : own;
+  }
 
   /// Whether there is much left of a recording that was running when it was opened. Someone who had watched
   /// all of it before has still done so.
