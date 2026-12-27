@@ -16,7 +16,9 @@ class Shades {
     final size = Size(image.width.toDouble(), image.height.toDouble());
     const place = Rect.fromLTWH(0, 0, _side * 1.0, _side * 1.0);
     final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawImageRect(image, Offset.zero & size, place, Paint());
+    // Each point is the mean of what lies around it. Otherwise thin lines could all lie between the points.
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    Canvas(recorder).drawImageRect(image, Offset.zero & size, place, paint);
     final drawn = recorder.endRecording();
     final points = await drawn.toImage(_side, _side);
     drawn.dispose();

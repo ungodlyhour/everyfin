@@ -35,16 +35,29 @@ const _photo =
 
 const _blue = Color(0xFF000080);
 
-/// Darker than most of a page, and with round corners.
-Future<List<int>> _drawRound() async {
+Future<List<int>> _draw(int width, int height, void Function(Canvas canvas) paint) async {
   final recorder = ui.PictureRecorder();
-  Canvas(recorder).drawRRect(
-    RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 480, 320), const Radius.circular(20)),
-    Paint()..color = _blue,
-  );
-  final image = await recorder.endRecording().toImage(480, 320);
+  paint(Canvas(recorder));
+  final image = await recorder.endRecording().toImage(width, height);
   return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 }
+
+/// Darker than most of a page, and with round corners.
+Future<List<int>> _drawRound() => _draw(
+  480,
+  320,
+  (canvas) => canvas.drawRRect(
+    RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 480, 320), const Radius.circular(20)),
+    Paint()..color = _blue,
+  ),
+);
+
+/// Black lines as thin as can be, with seven times as much room between them.
+Future<List<int>> _drawThin(int width, int height) => _draw(width, height, (canvas) {
+  for (var x = 0.0; x < width; x += 8) {
+    canvas.drawRect(Rect.fromLTWH(x, 0, 1, height * 1.0), Paint());
+  }
+});
 
 double _contrast(Color one, Color other) {
   final lights = [one.computeLuminance(), other.computeLuminance()];
@@ -93,6 +106,17 @@ void main() {
         await ctx.finish();
       });
     }
+  }
+
+  for (final (shape, width, height) in [('square', 512, 512), ('wide', 512, 8)]) {
+    testWidgets('a $shape drawing of thin lines is seen on a dark page', (tester) async {
+      final ctx = await openPage(tester, (await tester.runAsync(() => _drawThin(width, height)))!);
+      for (final colours in [PageColours.dark, PageColours.light]) {
+        await choose(ctx, colours);
+        expect(_contrast(await colourBeside(tester, ctx), const Color(0xFF000000)), greaterThan(5), reason: '$colours');
+      }
+      await ctx.finish();
+    });
   }
 
   testWidgets('a drawing that is seen on the page has no other ground', (tester) async {
