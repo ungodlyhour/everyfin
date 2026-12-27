@@ -1477,7 +1477,7 @@ The app for Android can have it, for now only to try it. `google_cast` in `tool/
   - Google's code is made when the list opens for the first time, or when the app goes back to what this person has left playing. Its guide wants that at the start of the app. It works as well later.
   - Google's part of the manifest would let Android start several things. Three are taken out, as they are for Google's own notice, session and questions. The three that send its reports are switched off there, and Google's code gets them from the first use until somebody switches casting off. Android remembers that beyond the end of the app, so `Reports.kt` takes it back without Google's code, whether or not that was used since the start.
   - **Android's compiler has to be told to keep classes apart** (`disableHorizontalClassMerging`). It makes one class of several small ones, and had mixed Google's with others, so that 33 of them were loaded with each start. `tool/google_cast.py asleep` stops a build in which that has happened, or in which the manifest has something new of Google's that could begin by itself. The compiler has no documented switch for it.
-  - In an emulator with Android 15, 0 of the app's 28 340 classes were Google's after the start, 313 with the list open, 410 after a cast that did not work, and again 0 after switching casting off and starting anew. With Google Play services switched off or missing there were never any.
+  - In an emulator with Android 15, 0 of the app's 28 358 classes were Google's after the start, 425 after a cast that did not work, and again 0 after switching casting off and starting anew. With Google Play services switched off or missing there were never any (Android 7.1 and 16).
 - **Google always brings a page along when it gets to a device.** It cannot only look, or only join. So whatever only looks goes over a line of our own, which is closed again right after that: whether the device knows our page, what is on there, and whether what this person has left is still on. Google's code is asked once our page is to come or is there.
 - **It forgets every device once nobody looks for any.** Android then lets go of the part of Google Play services that knows them, some hundredths of a second after the list has closed. So each start looks for the device first. That takes 10 to 20 milliseconds when Google has seen it lately.
 - **Its session comes back for nobody.** Google keeps its last one and would go on with it by itself, also for the next person. That is switched off (`Options.kt`), and so are its notice, its controls and its handing over to other devices. What leads back is our own note, which each person has for themselves (`Casts.rejoin`). A session that nobody here asked for is ended, with the page if that came along with it. One may still be on its way when casting is switched off or the app is closed. So `Google.kt` tells Google to give up and goes on listening, and there is one of it for as long as the process lasts.
@@ -1493,17 +1493,21 @@ The app for Android can have it, for now only to try it. `google_cast` in `tool/
 
 - **How far an emulator gets:** with the pretended device of `packages/cast/test` behind an answer to the search, Google finds it, asks it for our page, opens its line and asks for its proof, before any greeting. There it ends, 0.12 seconds after the choice: "Path does not chain with any of the trust anchors" (status 2280), as only Google can sign for a device. All that comes after that has only been seen with a pretended Google (`google_cast_test.dart`).
 - **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything.
-- **What it costs**, in an emulator with Android 15 and each in turns with a build without it:
+- **What it costs**, in an emulator with Android 15, all three in turns, on a PC that was busy with other things as well. So only the difference tells anything:
 
-| | Without | With |
-| --- | --- | --- |
-| Start, middle of 40 | 399 ms | 392 ms |
-| Memory after that | 98 MB | 99 MB |
-| From the button to the list, middle of 15 | 24 ms | 25 ms |
-| Memory with the list open | 93 MB | 103 MB |
-| File for one kind of processor | 26.9 MB | 27.9 MB |
+| | Without | 22.3.1 | 23.0.0 |
+| --- | --- | --- | --- |
+| Start, middle of 80 | 840 ms | 826 ms | 817 ms |
+| Memory after that | 86 MB | 87 MB | 87 MB |
+| From the button to the whole list, middle of 15 | 62 ms | 50 ms | 41 ms |
+| Memory with the list open | 90 MB | 100 MB | 100 MB |
+| `everyfin.apk` | 48.5 MB | | 49.7 MB |
 
-- **What changes on the day that it goes out:** `google_cast` in `tool/env.sh`, the first point of CST-2, what the [privacy page](https://everyfin.org/privacy) says about Google, and the form about data in Google's shop. The terms also want the newest version of the code (2.3). That is 23.0, which has to be compiled for Android 17, and this is 22.3.1.
+- **It is Google's newest version** (23.0.0 of October 2026), as the terms want (2.3), and runs from Android 7 on.
+  - It has to be compiled for Android 17, because `mediarouter`, which finds the devices, has to be. The app goes on saying that it was made for Android 16 (`targetSdk`), which shops take. With 17 it would have to ask people before it may look for anything at home, for our own line as well.
+  - It asks for a beta of `mediarouter`. We take 1.9.1, which no longer ends the app over some of what other apps offer as devices.
+  - For the next version the number in `cast/build.gradle.kts` changes, and `CHECKSUMS=new GOOGLE_CAST=yes tool/build_android.sh` writes down the checksums and the licences of what is in it (`google_cast.txt`), for the page with the licences.
+- **What changes on the day that it goes out:** `google_cast` in `tool/env.sh` with the test that it is off, `docs/news.md`, and the form about data in Google's shop. The [privacy page](https://everyfin.org/privacy) is worded for copies with and without it.
 
 #### What the app and the page say to each other
 

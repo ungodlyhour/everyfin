@@ -29,7 +29,8 @@ kotlin {
 }
 
 dependencies {
-    // 23.0 wants to be compiled for Android 17.
-    implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
+    implementation("com.google.android.gms:play-services-cast-framework:23.0.0")
+    // It asks for a beta of this, which ends the app over some of what other apps offer as devices.
+    implementation("androidx.mediarouter:mediarouter:1.9.1")
     testImplementation("junit:junit:4.13.2")
 }
