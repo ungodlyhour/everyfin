@@ -48,7 +48,7 @@ void main() {
 
   describePlayer(
     () async => MpvPlayer(await open(), screen: NoScreen(), logger: MemoryLogger()),
-    videos: videos,
+    serve: VideoServer.from(videos),
     handsOutSubtitles: true,
     keepsPlayed: true,
   );

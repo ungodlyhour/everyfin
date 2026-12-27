@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../harness.dart';
 import '../stand_ins/webos_stand_in.dart';
 import 'player_promises.dart';
+import 'video_server.dart';
 
 /// The player for LG TVs, with mpv where the TV has its own.
 void main() {
@@ -29,7 +30,7 @@ void main() {
         appId: 'org.everyfin',
       );
     },
-    videos: Directory(Platform.environment['TEST_VIDEOS']!),
+    serve: VideoServer.from(Directory(Platform.environment['TEST_VIDEOS']!)),
     // Only a TV knows these, and it counts what comes from elsewhere.
     knowsSdr: false,
     knowsHdr: false,

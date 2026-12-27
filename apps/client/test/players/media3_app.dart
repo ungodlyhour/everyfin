@@ -22,7 +22,13 @@ Future<void> main() async {
 
   // An emulator has no decoder for it, and many devices have none either.
   final decodesEac3 = abilities.capabilities.audioCodecs.contains('eac3');
-  describePlayer(() async => sut, videos: videos, decodesEac3: decodesEac3, handsOutSubtitles: true, keepsPlayed: true);
+  describePlayer(
+    () async => sut,
+    serve: VideoServer.from(videos),
+    decodesEac3: decodesEac3,
+    handsOutSubtitles: true,
+    keepsPlayed: true,
+  );
 
   group('Media3', () {
     late VideoServer server;

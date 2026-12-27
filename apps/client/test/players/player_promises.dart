@@ -1,23 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 
-import 'video_server.dart';
+import 'video_source.dart';
 
-/// What the app counts on from every [VideoPlayer], tried on a real one. The [videos] are those of
-/// `tool/make_test_videos.sh`, in files of the [kind] that it was told to make.
+/// What the app counts on from every [VideoPlayer], tried on a real one. It gets the videos of `tool/make_test_videos.sh` from
+/// [serve], in files of the [kind] that this was told to make.
 ///
 /// Some players leave something to the device: whether it says what the screen shows of an ordinary film ([knowsSdr]) and
 /// of one in HDR ([knowsHdr]), whether it counts what comes from the device itself ([countsOwn]), and whether it decodes
-/// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]), or can be told to keep
-/// some of what they have played ([keepsPlayed]).
+/// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]), can be told to keep some
+/// of what they have played ([keepsPlayed]), let anybody choose among its sounds ([picksSound]) or know which one comes out
+/// ([knowsSound]). What [opensPieceLists] is never told what a list calls the pieces in another. One that never
+/// [reconnects] by itself has to say that nothing comes any more.
 void describePlayer(
   Future<VideoPlayer> Function() create, {
-  required Directory videos,
+  required Serve serve,
   String kind = 'mkv',
   bool knowsSdr = true,
   bool knowsHdr = true,
@@ -25,6 +26,10 @@ void describePlayer(
   bool decodesEac3 = true,
   bool handsOutSubtitles = false,
   bool keepsPlayed = false,
+  bool picksSound = true,
+  bool knowsSound = true,
+  bool opensPieceLists = false,
+  bool reconnects = true,
 }) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
@@ -36,9 +41,9 @@ void describePlayer(
   const instant = Duration(milliseconds: 300);
 
   late VideoPlayer sut;
-  late VideoServer server;
+  late VideoSource server;
   setUpAll(() async => sut = await create());
-  setUp(() async => server = await VideoServer.start(videos));
+  setUp(() async => server = await serve());
   tearDown(() => server.close());
 
   Future<PlayerSession> open(
@@ -107,7 +112,7 @@ void describePlayer(
     });
 
     test('takes nothing from a server that nobody vouches for, as someone may stand between', () async {
-      final untrusted = await VideoServer.startUntrusted(videos);
+      final untrusted = await serve(isTrusted: false);
       addTearDown(untrusted.close);
       final session = await sut.open(untrusted.find('film.$kind'));
       addTearDown(session.close);
@@ -122,7 +127,7 @@ void describePlayer(
     });
 
     test('closes at once while the server does not answer, and the next one plays', () async {
-      final stuck = await sut.open(server.find(VideoServer.silent));
+      final stuck = await sut.open(server.find(VideoSource.silent));
       final failing = expectLater(stuck.prepare(), throwsA(isA<PlayerException>()));
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
@@ -205,12 +210,12 @@ void describePlayer(
           server.isEmpty = true;
           const room = Duration(seconds: 1);
           for (final (back, isRough) in const [(Duration(seconds: 3), false), (Duration(seconds: 4), true)]) {
-            final asked = server.asked.length;
+            final asked = await server.countAsked();
             final to = place - back;
             await (isRough ? session.seek(to, early: room, late: room) : session.seek(to)).timeout(limit);
 
             expect(await session.getPosition(), isNear(to, by: isRough ? room + near : near));
-            expect(server.asked.length, asked);
+            expect(await server.countAsked(), asked);
           }
 
           await session.play();
@@ -229,12 +234,12 @@ void describePlayer(
       expect(await session.getPosition(), isNear(last, by: const Duration(milliseconds: 500)));
     });
 
-    test('chooses its sound by the order in the file', () async {
+    test(picksSound ? 'chooses its sound by the order in the file' : 'says that nobody chooses its sound', () async {
       final session = await open('film.$kind');
       int? count;
 
-      expect(await session.selectAudio((found) => (count = found) - 1), isTrue);
-      expect(count, 2);
+      expect(await session.selectAudio((found) => (count = found) - 1), picksSound);
+      expect(count, picksSound ? 2 : null);
       expect(await session.selectAudio((_) => null), isFalse);
     });
 
@@ -246,24 +251,26 @@ void describePlayer(
         return session.getPlayedSound();
       }
 
-      expect(await play('film.$kind'), (codec: 'aac', channels: 1, sampleRate: 48000));
+      expect(await play('film.$kind'), knowsSound ? (codec: 'aac', channels: 1, sampleRate: 48000) : null);
       expect(await play('hdr.$kind'), isNull);
     });
 
-    test('says so of another sound as well once that is chosen', () async {
-      final session = await open('film.$kind');
-      await session.play();
-      await session.selectAudio((count) => count - 1);
+    if (picksSound && knowsSound) {
+      test('says so of another sound as well once that is chosen', () async {
+        final session = await open('film.$kind');
+        await session.play();
+        await session.selectAudio((count) => count - 1);
 
-      PlayedSound? sound;
-      await waitUntil(() async => (sound = await session.getPlayedSound())?.channels == 2);
+        PlayedSound? sound;
+        await waitUntil(() async => (sound = await session.getPlayedSound())?.channels == 2);
 
-      expect(sound, (codec: 'aac', channels: 2, sampleRate: 48000));
-    });
+        expect(sound, (codec: 'aac', channels: 2, sampleRate: 48000));
+      });
+    }
 
     for (final (list, codec, isDecoded) in [
-      ('aac-called-eac3', 'aac', true),
-      ('eac3-called-aac', 'eac3', decodesEac3),
+      (opensPieceLists ? 'live' : 'aac-called-eac3', 'aac', true),
+      (opensPieceLists ? 'eac3' : 'eac3-called-aac', 'eac3', decodesEac3),
     ]) {
       test('goes by the sound in the pieces and not by what their list calls it, as in $list', () async {
         if (!isDecoded) {
@@ -303,21 +310,29 @@ void describePlayer(
     });
 
     test('does not take a connection that broke off for the end', () async {
-      final session = await open('${VideoServer.cut}.$kind', start: const Duration(seconds: 8));
-      await session.setSpeed(2);
-      final ending = session.events.first;
-      await session.play();
+      final session = await sut.open(server.find('${VideoSource.cut}.$kind'));
+      addTearDown(session.close);
+      final ending = session.events.first..ignore();
+      Future<PlayerEvent> play() async {
+        await session.prepare(start: const Duration(seconds: 8));
+        await session.setSpeed(2);
+        await session.play();
+        return ending;
+      }
 
-      expect(await ending.timeout(const Duration(seconds: 20)), isA<PlayerFailed>());
+      // One player reads so far ahead that it says so at once.
+      final heard = play().onError<PlayerException>((error, _) => PlayerFailed(error.reason));
+
+      expect(await heard.timeout(const Duration(seconds: 20)), isA<PlayerFailed>());
     });
 
     test('goes on to the end when the connection comes back', () async {
-      final session = await open('${VideoServer.interrupted}.$kind', start: const Duration(seconds: 8));
+      final session = await open('${VideoSource.interrupted}.$kind', start: const Duration(seconds: 8));
       await session.setSpeed(2);
       final ending = session.events.first;
       await session.play();
 
-      expect(await ending.timeout(const Duration(seconds: 20)), isA<PlayerEnded>());
+      expect(await ending.timeout(const Duration(seconds: 20)), reconnects ? isA<PlayerEnded>() : isA<PlayerFailed>());
     });
 
     test('plays a song', () async {
@@ -342,7 +357,7 @@ void describePlayer(
 
     if (countsOwn) {
       test('counts nothing while nothing comes in', () async {
-        final session = await open('${VideoServer.stalled}.$kind');
+        final session = await open('${VideoSource.stalled}.$kind');
         await session.play();
         Future<int> count() async => (await session.getArrival()).received ?? 0;
         await waitUntil(() async => await count() > 0);

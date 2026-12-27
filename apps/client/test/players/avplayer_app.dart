@@ -35,7 +35,7 @@ Future<void> _try() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, videos: videos, kind: 'mp4', keepsPlayed: true);
+  describePlayer(() async => sut, serve: VideoServer.from(videos), kind: 'mp4', keepsPlayed: true);
 
   group('AVPlayer', () {
     late VideoServer server;

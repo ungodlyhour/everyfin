@@ -35,7 +35,7 @@ void _try() {
   final videos = File(Platform.resolvedExecutable).parent;
 
   // A TV that says SDR may not know better, and it counts only what comes over cable and Wi-Fi.
-  describePlayer(() async => sut, videos: videos, knowsSdr: false, countsOwn: false);
+  describePlayer(() async => sut, serve: VideoServer.from(videos), knowsSdr: false, countsOwn: false);
 
   // Somebody's TV froze at this, so it comes last.
   test('An LG TV opens and closes a film twenty times', () async {

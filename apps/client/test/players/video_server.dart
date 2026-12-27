@@ -3,8 +3,10 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-/// Hands out the videos of `tool/make_test_videos.sh`, and misbehaves where a test wants that.
-class VideoServer {
+import 'video_source.dart';
+
+/// A [VideoSource] in the program that runs the tests.
+class VideoServer implements VideoSource {
   VideoServer._(this._server, this._files, {this.scheme = 'http'}) {
     // A handshake that a player breaks off is an error here as well.
     _server.listen((request) => _answer(request).onError<IOException>((_, _) {}), onError: (_) {});
@@ -21,33 +23,30 @@ class VideoServer {
     return VideoServer._(await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context), files, scheme: 'https');
   }
 
-  /// Never answers.
-  static const silent = 'silent';
-
-  // The names of films in any kind of file, to be asked for with the ending of that.
-
-  /// Ends the connection halfway through a film, and has no more of it after that.
-  static const cut = 'cut';
-
-  /// Ends the connection halfway through a film, and goes on when it is asked again.
-  static const interrupted = 'interrupted';
-
-  /// Falls silent halfway through a film, without ending the connection. What comes before that takes two seconds.
-  static const stalled = 'stalled';
+  static Serve from(Directory files) =>
+      ({isTrusted = true}) => isTrusted ? start(files) : startUntrusted(files);
 
   static final _playlist = ContentType('application', 'vnd.apple.mpegurl');
+
+  /// What a server calls these. A browser believes it, and looks no further.
+  static final _types = {
+    'mp4': ContentType('video', 'mp4'),
+    'mkv': ContentType('video', 'x-matroska'),
+    'ts': ContentType('video', 'mp2t'),
+    'flac': ContentType('audio', 'flac'),
+  };
 
   final HttpServer _server;
   final Directory _files;
   final String scheme;
 
-  /// How many pieces there are by now of the video that is still being made.
+  @override
   int pieces = 3;
 
   /// The names of everything it was asked for, in that order.
   final asked = <String>[];
 
-  /// Whether it has nothing any more for whoever asks from now on.
+  @override
   bool isEmpty = false;
 
   /// How many bytes a second the line carries, for all requests together. Null is as many as there are.
@@ -56,17 +55,24 @@ class VideoServer {
   /// When everything that was sent so far is through a slow line.
   DateTime _free = DateTime(0);
 
+  @override
+  Future<int> countAsked() async => asked.length;
+
+  @override
   Uri find(String name) => Uri(scheme: scheme, host: _server.address.host, port: _server.port, path: name);
 
+  @override
   Future<void> close() => _server.close(force: true);
 
   Future<void> _answer(HttpRequest request) async {
     final wanted = request.uri.pathSegments.single;
     asked.add(wanted);
+    // A page in a browser comes from another address.
+    request.response.headers.set(HttpHeaders.accessControlAllowOriginHeader, '*');
     final [name, ...kind] = wanted.split('.');
-    final stopsHalfway = const {cut, interrupted, stalled}.contains(name);
+    final stopsHalfway = const {VideoSource.cut, VideoSource.interrupted, VideoSource.stalled}.contains(name);
     final file = File('${_files.path}/${stopsHalfway ? 'film.${kind.single}' : wanted}');
-    if (name == silent) {
+    if (name == VideoSource.silent) {
       return;
     }
 
@@ -83,19 +89,20 @@ class VideoServer {
     final (length, half) = (file.lengthSync(), file.lengthSync() ~/ 2);
     final end = min(length, (int.tryParse(range?[2] ?? '') ?? length) + 1);
     // What is in an MKV is said at its end, and a player may look there first.
-    if (name == cut && (kind.single == 'mkv' ? from == half : from >= half)) {
+    if (name == VideoSource.cut && (kind.single == 'mkv' ? from == half : from >= half)) {
       return _refuse(request);
     }
 
     final response = request.response
       ..statusCode = range == null ? HttpStatus.ok : HttpStatus.partialContent
       ..contentLength = end - from
+      ..headers.contentType = _types[kind.lastOrNull]
       ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
     if (range != null) {
       response.headers.set(HttpHeaders.contentRangeHeader, 'bytes $from-${end - 1}/$length');
     }
     if (stopsHalfway && from < half && end > half) {
-      return _sendPart(response, file.readAsBytesSync().sublist(from, half), isLast: name == stalled);
+      return _sendPart(response, file.readAsBytesSync().sublist(from, half), isLast: name == VideoSource.stalled);
     }
 
     await response.addStream(file.openRead(from, end).asyncMap(_wait));
