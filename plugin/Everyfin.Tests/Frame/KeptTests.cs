@@ -182,6 +182,25 @@ public sealed class KeptTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_folder_that_cannot_be_deleted_does_not_keep_the_others()
+    {
+        var sut = NewKept();
+        var people = Enumerable.Range(0, 5).Select(_ => new Person(Guid.NewGuid())).ToArray();
+        foreach (var person in people)
+        {
+            sut.SetNote("a", new Thing("a"), person);
+        }
+
+        var stuck = Directory.EnumerateDirectories(_server.At("data/everyfin/people")).First();
+        File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        Assert.Equal([stuck], sut.ForgetAllBut(new HashSet<Guid> { _kim.Id }));
+
+        File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Equal([stuck], Directory.EnumerateDirectories(_server.At("data/everyfin/people")));
+    }
+
+    [Fact]
     public async Task The_server_forgets_who_is_gone_when_it_starts()
     {
         await using var server = new WebServer();

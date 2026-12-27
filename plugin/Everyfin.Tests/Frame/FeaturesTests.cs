@@ -223,6 +223,27 @@ public sealed class FeaturesTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.NotFound, null), await _sut.AskAs("administrator", "/everyfin/api/settings/nobody", HttpMethod.Post, new { }));
     }
 
+    [Theory]
+    [InlineData("people")]
+    [InlineData("people/7a1d3c526f0e4b7b9d5e0c1f2a3b4c5e")]
+    public async Task Whoever_could_not_be_forgotten_is_a_day_later(string closed)
+    {
+        await using var sut = new WebServer([typeof(EchoFeature)]);
+        new Kept(sut.Paths).SetNote("echo", new EchoNote(1), new(new("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5e")));
+        var people = sut.At("data/everyfin/people");
+        File.SetUnixFileMode(sut.At($"data/everyfin/{closed}"), UnixFileMode.None);
+        await sut.InitializeAsync();
+        await sut.AskAs("kim", "/everyfin/api/about");
+        File.SetUnixFileMode(sut.At($"data/everyfin/{closed}"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Single(Directory.EnumerateDirectories(people));
+
+        sut.Clock.PassADay();
+
+        await WaitUntil(() => !Directory.EnumerateDirectories(people).Any());
+        Assert.Empty(Directory.EnumerateDirectories(people));
+        Assert.Single(sut.Log.Lines, line => line.StartsWith("Everyfin cannot forget", StringComparison.Ordinal));
+    }
+
     // A service is told only once every request is over, and Jellyfin waits for a film for half a minute.
     [Fact]
     public async Task Whoever_works_is_told_to_stop_while_somebody_still_watches()

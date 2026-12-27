@@ -85,25 +85,20 @@ public sealed class Kept(IApplicationPaths paths)
         }
     }
 
-    /// <summary>Forgets what was noted for people who are gone.</summary>
-    internal void ForgetAllBut(IReadOnlySet<Guid> people)
+    /// <summary>Forgets what was noted for people who are gone. Returns what could not be deleted.</summary>
+    internal IReadOnlyList<string> ForgetAllBut(IReadOnlySet<Guid> people)
     {
         lock (_turn)
         {
             // There is always somebody. An empty list means that Jellyfin has not read it yet.
             if (people.Count == 0 || !Directory.Exists(People))
             {
-                return;
+                return [];
             }
 
-            foreach (var folder in Directory.GetDirectories(People))
-            {
-                // What has another name was put there by somebody else.
-                if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var id) && !people.Contains(id))
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-            }
+            // What has another name was put there by somebody else.
+            return [.. Directory.GetDirectories(People).Where(folder =>
+                Guid.TryParseExact(Path.GetFileName(folder), "N", out var id) && !people.Contains(id) && !TryDelete(folder, DeleteFolder))];
         }
     }
 
@@ -128,7 +123,8 @@ public sealed class Kept(IApplicationPaths paths)
             delete(place);
             return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        // What goes wrong more than once in a folder comes as one.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException)
         {
             return false;
         }

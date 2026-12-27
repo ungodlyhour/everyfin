@@ -53,7 +53,7 @@ public sealed class WebServer : IAsyncLifetime
         registrator.RegisterServices(builder.Services, null!);
         if (features.Length > 0)
         {
-            builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features));
+            builder.Services.AddSingleton(services => new Features(services, services.GetRequiredService<ILogger<Features>>(), features, Clock));
         }
 
         builder.Services.AddResponseCompression();
@@ -76,6 +76,9 @@ public sealed class WebServer : IAsyncLifetime
     public IServiceProvider Services => _app.Services;
 
     public ServerLog Log { get; } = new();
+
+    /// <summary>What the plugin goes by when it has features of the tests.</summary>
+    public StandingClock Clock { get; } = new();
 
     internal IApplicationPaths Paths { get; }
 
@@ -181,6 +184,25 @@ public class JellyfinStub : DispatchProxy
     }
 
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _answers[targetMethod!.Name](args ?? []);
+}
+
+/// <summary>Its one timer rings only when a test lets the time pass.</summary>
+public sealed class StandingClock : TimeProvider
+{
+    private Action _ring = () => { };
+    private TimeSpan _due = Timeout.InfiniteTimeSpan;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        (_ring, _due) = (() => callback(state), dueTime);
+        return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+
+    public void PassADay()
+    {
+        Assert.Equal(TimeSpan.FromDays(1), _due);
+        _ring();
+    }
 }
 
 /// <summary>What the plugin has written into the log of the server.</summary>

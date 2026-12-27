@@ -45,5 +45,5 @@ public sealed class PluginTests
         Assert.Contains("<span>Delete everything</span>", text, StringComparison.Ordinal);
     }
 
-    private static Plugin NewPlugin() => new(new(null!, NullLogger<Features>.Instance, []));
+    private static Plugin NewPlugin() => new(new(null!, NullLogger<Features>.Instance, [], TimeProvider.System));
 }

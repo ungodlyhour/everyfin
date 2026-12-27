@@ -13,9 +13,10 @@ namespace Jellyfin.Plugin.Everyfin.Frame;
 /// The one service that Jellyfin gets from the plugin. It needs nothing that a Jellyfin could lack, because one that cannot be made ends the
 /// server. It makes, runs and ends the features, each behind its <see cref="GuardedFeature"/>.
 /// </summary>
-public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger, IEnumerable<Type> types) : IHostedService, IDisposable
+public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger, IEnumerable<Type> types, TimeProvider clock) : IHostedService, IDisposable
 {
     private const string Deleted = "Everything was deleted. It begins anew when Jellyfin starts again.";
+    private const string CannotForget = "Everyfin cannot forget what it noted for people who are gone";
 
     private static readonly TimeSpan TimeToStop = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
@@ -143,10 +144,10 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         try
         {
             var (people, kept) = (_parts.GetRequiredService<People>(), _parts.GetRequiredService<Kept>());
-            using var timer = new PeriodicTimer(Day);
+            using var timer = new PeriodicTimer(Day, clock);
             do
             {
-                kept.ForgetAllBut(people.GetIds());
+                Forget(people, kept);
             }
             while (await timer.WaitForNextTickAsync(_stop.Token));
         }
@@ -156,7 +157,24 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Everyfin cannot forget what it noted for people who are gone");
+            logger.LogWarning(e, CannotForget);
+        }
+    }
+
+    // What fails today may work tomorrow.
+    private void Forget(People people, Kept kept)
+    {
+        try
+        {
+            var left = kept.ForgetAllBut(people.GetIds());
+            if (left.Count > 0)
+            {
+                logger.LogWarning(CannotForget + ". Could not be deleted: {Left}", string.Join(", ", left));
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, CannotForget);
         }
     }
 
