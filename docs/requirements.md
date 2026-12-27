@@ -196,12 +196,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - Each kind has a choice of its own: ask, skip or nothing. Asking shows a button for 8 seconds, and with the controls for as long as that part is on. Back takes it away for this part only.
 - A part that is skipped by itself is shown to someone who goes back into it. What counts is the place they asked for, because the video may begin a little before that (PLY-1). In the same way a part that somebody has passed over is not offered again while its last seconds are still to be seen.
-- Credits up to the end of a video end it, so that it counts as watched and the next one starts.
+- Credits up to the end of a video end it at once, so that it counts as watched and the next one starts. That goes for a jump that is still under way as well, and for a player that is just being opened again. Black and logos of up to 10 seconds after the credits are not worth waiting for. What is longer is shown, because it can be a scene, and so is a shorter part that is known to be something else, such as a preview.
+- What ended that way is over everywhere: watched in whichever version of it was on, with no place to resume from, and gone from "Continue watching". Its page shows so before the server has heard of it. A server that did not hear is told twice more.
 - Two parts of the same kind that overlap count as one, because servers can have two detectors that disagree about a second.
 - What the server did not find is looked for in the names of the chapters: a chapter of an episode called "Intro", "OP", "Ending" and the like, and in a film only names such as "End credits" that mean nothing else. Only whole names count, and only up to 3 minutes, except for credits at the very end. Such a part is only offered, never skipped by itself.
 - Nothing is skipped by itself while people watch together.
 
-**Check:** set intros to skip and credits to ask. Play an episode, go back into its intro, and watch it through. Play an episode without an intro on the server that has a chapter called "Intro".
+**Check:** set intros to skip and credits to ask. Play an episode, go back into its intro, and watch it through. Play an episode without an intro on the server that has a chapter called "Intro". Play a film with long credits, rewind a little before them and skip them, once as soon as the button is back and once after the jump: its page says that it was watched and offers nothing to resume, and "Continue watching" does not have it. Do that with the shorter of two versions on a server before version 12 too, and with a film that a Chromecast plays.
 
 ### PLY-3: the next episode
 
