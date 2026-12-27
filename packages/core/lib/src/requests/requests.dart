@@ -73,6 +73,9 @@ class Requests {
   /// Those on their way. Several parts of a page can want the same one, which is long.
   final _titles = <(OutsideRef, int), Future<OutsideTitle>>{};
 
+  /// The same for pages of requests. After a decision every list of them wants the newest.
+  final _pages = <(RequestFilter, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
+
   /// The collection each known film belongs to.
   final _collections = <OutsideRef, int?>{};
 
@@ -627,22 +630,35 @@ class Requests {
   /// Newest first. One's own come quickly, so that more of them are asked for at once.
   PagedList<RequestEntry> newRequestList(RequestFilter filter) => PagedList(
     pageSize: filter == RequestFilter.own ? pageSize : shelfLimit,
-    load: (start, limit) async {
-      final asked = _turn;
-      final (:entries, :total) = await _connection.runWithoutPictures(
-        (service) => service.getRequests(
-          personId: filter == RequestFilter.own ? _connection.person!.id : null,
-          isWaitingOnly: filter == RequestFilter.waiting,
-          start: start,
-          limit: limit,
-        ),
-      );
-      final titles = _summarizeTitles(entries);
-      _learn(titles, asked: asked);
-      _followKept(titles);
-      return (items: entries, total: total);
+    load: (start, limit) {
+      final question = (filter, start, limit, _turn);
+      return _pages[question] ??= _askForRequests(
+        filter,
+        start: start,
+        limit: limit,
+      ).whenComplete(() => unawaited(_pages.remove(question)));
     },
   );
+
+  Future<({List<RequestEntry> items, int total})> _askForRequests(
+    RequestFilter filter, {
+    required int start,
+    required int limit,
+  }) async {
+    final asked = _turn;
+    final (:entries, :total) = await _connection.runWithoutPictures(
+      (service) => service.getRequests(
+        personId: filter == RequestFilter.own ? _connection.person!.id : null,
+        isWaitingOnly: filter == RequestFilter.waiting,
+        start: start,
+        limit: limit,
+      ),
+    );
+    final titles = _summarizeTitles(entries);
+    _learn(titles, asked: asked);
+    _followKept(titles);
+    return (items: entries, total: total);
+  }
 
   /// Asks again for what is in [list]. What someone here did shows at once, because the answer can take long.
   void renewList(PagedList<RequestEntry> list, RequestFilter filter) => list

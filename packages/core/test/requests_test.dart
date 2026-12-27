@@ -1280,6 +1280,35 @@ void main() {
       });
     }
 
+    test('is asked for once by all who show it, until something changes', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/request': recorded('requests-own'),
+        'DELETE /api/v1/request/4': recorded('withdraw'),
+        'GET /api/v1/movie/9': newTitle(9),
+      });
+      final lists = [for (var i = 0; i < 2; i++) sut.newRequestList(RequestFilter.waiting)];
+      await Future.wait([for (final list in lists) list.ensure(0)]);
+      expect(server.to('/api/v1/request'), hasLength(1));
+      expect(lists.map((list) => list.total), [5, 5]);
+
+      final before = lists.first.renew();
+      await sut.withdraw(
+        TitleRequest(
+          id: 4,
+          title: (kind: OutsideKind.film, number: 9),
+          status: RequestStatus.waiting,
+          is4k: false,
+          askerId: 2,
+          askerName: 'someone',
+          askedAt: DateTime.utc(2026),
+          changedAt: DateTime.utc(2026),
+        ),
+      );
+      final after = lists.last.renew();
+      await Future.wait([before, after]);
+      expect(server.to('/api/v1/request'), hasLength(3));
+    });
+
     test('says how it stands with its titles, of which the furthest request counts and none in 4K', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/request': {
