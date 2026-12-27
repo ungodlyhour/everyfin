@@ -28,6 +28,9 @@ class RemoteMark extends LineMark {
   Duration get position => _remote.position;
 
   @override
+  bool get isPlaying => _remote.isPlaying;
+
+  @override
   Duration get length => _remote.duration;
 
   @override

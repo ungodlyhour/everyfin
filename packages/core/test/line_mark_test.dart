@@ -17,6 +17,8 @@ class FakeLine extends LineMark {
   @override
   Duration position = const Duration(minutes: 20);
   @override
+  bool isPlaying = true;
+  @override
   Duration length = const Duration(hours: 2);
   @override
   bool isComingIn = false;

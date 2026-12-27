@@ -773,6 +773,36 @@ const scrubSteps = [
 const largestScrubSteps = 3;
 const scrubStepReach = Duration(milliseconds: 100);
 
+/// How far a thumb has to go on the touch surface of a remote before it takes the mark, in widths of that surface, and how
+/// far once it has done so before. One that rests or brushes moves nothing.
+const thumbGrip = 0.2;
+const thumbRest = 0.08;
+
+/// Up to the first a thumb is slow, and faster than the second counts for nothing more: widths of the surface in a second.
+const slowThumb = 0.5;
+const fastThumb = 4.0;
+
+/// How far the mark goes for one width of the surface: with a slow thumb that far, and with a fast one so much of what plays.
+const slowSweep = Duration(seconds: 30);
+const fastSweep = 0.25;
+
+/// How fast a thumb is right now goes by the last of these.
+const thumbWindow = Duration(milliseconds: 60);
+
+/// When a thumb that is faster than the first is lifted, the mark glides on. After the second it is three times as slow.
+const glideStart = 1.0;
+const thumbGlide = Duration(milliseconds: 300);
+
+/// A thumb that has not come this far for so long lies still, however it trembles.
+const thumbTremble = 0.01;
+const thumbStill = Duration(milliseconds: 200);
+
+/// A thumb slips a little before it presses. That is not meant.
+const pressSlip = Duration(milliseconds: 100);
+
+/// How long a mark that a thumb has moved waits for OK, while the film plays on.
+const thumbPatience = Duration(seconds: 10);
+
 /// How far above or below a line a hand still counts as on it, in units of the page. A remote that points trembles more.
 const lineZone = 48.0;
 const pointerLineZone = 80.0;

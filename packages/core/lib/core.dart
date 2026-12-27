@@ -168,6 +168,7 @@ export 'src/playback/subtitle_shifts.dart';
 export 'src/playback/subtitles.dart';
 export 'src/playback/supply_guess.dart';
 export 'src/playback/theme_player.dart';
+export 'src/playback/thumb.dart';
 export 'src/playback/timeline_span.dart';
 export 'src/playback/title_copy.dart';
 export 'src/playback/titles_here.dart';

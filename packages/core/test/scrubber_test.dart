@@ -7,6 +7,7 @@ import 'growing_session_test.dart' show FakeRelay;
 import 'held_keys.dart';
 import 'live_tv_context.dart' show LiveTvContext, newChannel;
 import 'queue_player_test.dart' show TestContext, newItem;
+import 'thumbs.dart';
 
 void main() {
   late TestContext ctx;
@@ -277,6 +278,40 @@ void main() {
           expect(sut.aim(Duration(seconds: wanted), reach: reach).place.inSeconds, place);
         });
       }
+    });
+  });
+
+  group('with a thumb on the remote', () {
+    Future<void> sweepAndPress() async {
+      timers.run(() => ThumbRecording.slow.play(sut, pass: timers.pass));
+      await pumpEventQueue();
+      sut.confirm();
+      await pumpEventQueue();
+    }
+
+    test('OK goes there, and plays on after a pause', () async {
+      await ctx.sut.pause();
+      ctx.player.current.log.clear();
+      await sweepAndPress();
+
+      expect(ctx.player.current.log, [startsWith('seek 6'), 'play']);
+      expect(ctx.sut.playback.isPaused.value, isFalse);
+    });
+
+    test('OK only goes there while it plays', () async {
+      await sweepAndPress();
+
+      expect(ctx.player.current.log, [startsWith('seek 6')]);
+    });
+
+    test('a press on the ring by itself leaves a pause as it is', () async {
+      await ctx.sut.pause();
+      ctx.player.current.log.clear();
+      timers.run(() => sut.move(1));
+      timers.fire();
+      await pumpEventQueue();
+
+      expect(ctx.player.current.log, ['seek 630']);
     });
   });
 

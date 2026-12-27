@@ -32,6 +32,9 @@ class Scrubber extends LineMark {
   Duration get position => _playback.position.value;
 
   @override
+  bool get isPlaying => _playback.state.value.phase == PlaybackPhase.playing;
+
+  @override
   Duration get length {
     final PlaybackState(:duration, :isGrowing) = _playback.state.value;
     return isGrowing ? _playback.reach.value : duration;
@@ -59,7 +62,15 @@ class Scrubber extends LineMark {
   Duration landingFor(Duration place) => _playback.landingFor(place);
 
   @override
-  void jumpTo(Duration place) => unawaited(_player.seekTo(place));
+  void jumpTo(Duration place) => unawaited(_jumpTo(place, hasToPlay: isByThumb && _playback.isPaused.value));
+
+  /// Whoever sent it there with a thumb and OK wants to watch it.
+  Future<void> _jumpTo(Duration place, {required bool hasToPlay}) async {
+    await _player.seekTo(place);
+    if (hasToPlay) {
+      await _player.unpause();
+    }
+  }
 
   @override
   void jumpToLive() => _playback.isBehind ? unawaited(_player.catchUp()) : null;
