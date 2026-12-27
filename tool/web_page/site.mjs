@@ -1,0 +1,72 @@
+// Hands out the built app as the plugin does, with the plugin's own rules, and the server behind it at all other addresses.
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createServer, request as ask } from 'node:http';
+import { extname, join } from 'node:path';
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+const plugin = readFileSync(new URL('../../plugin/Everyfin/WebController.cs', import.meta.url), 'utf8');
+/** `Policy` in the plugin, which stands there in pieces. */
+const policy = [...plugin.match(/string Policy =([^]*?);\n/)[1].matchAll(/"([^"]*)"/g)].map(([, piece]) => piece).join('');
+
+/** [files] is the built folder, [server] the address behind it, and [folder] where a proxy has put all of it: "" or "/some". */
+export async function openSite({ files, server, folder = '' }) {
+  const { hostname, port } = new URL(server);
+  const start = `${folder}/everyfin/`;
+  const pass = ({ method, url, headers }) => ask({ hostname, port, method, path: url.slice(folder.length), headers });
+  const site = {
+    /** What the server was asked for. */
+    asked: [],
+    /** Files that do not come. */
+    missing: /^$/,
+    close: () => door.closeAllConnections() || door.close(),
+  };
+  const door = createServer((request, response) => {
+    const { pathname } = new URL(request.url, server);
+    if (!pathname.startsWith(start)) {
+      site.asked.push(`${request.method} ${pathname}`);
+      if (!pathname.startsWith(`${folder}/`)) return response.writeHead(404).end();
+      const passed = pass(request);
+      passed.on('error', () => response.destroy());
+      passed.on('response', (answer) => answer.pipe(response.writeHead(answer.statusCode, answer.headers)));
+      response.on('close', () => passed.destroy());
+      return request.pipe(passed);
+    }
+    const name = decodeURIComponent(pathname.slice(start.length)) || 'index.html';
+    const file = join(files, name);
+    if (site.missing.test(name) || !existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+    // A browser takes brotli only from https and from this very PC, which it is here.
+    const isPacked = existsSync(`${file}.br`);
+    response.writeHead(200, {
+      'Content-Type': types[extname(file)] || 'application/octet-stream',
+      'Content-Security-Policy': policy,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-cache',
+      ...(isPacked && { 'Content-Encoding': 'br' }),
+    });
+    return createReadStream(isPacked ? `${file}.br` : file).pipe(response);
+  });
+  door.on('upgrade', (request, socket) => {
+    const passed = pass(request);
+    // A browser may go before the server has answered, and nothing would end the line to that then.
+    socket.on('error', () => {}).on('close', () => passed.destroy());
+    passed.on('error', () => socket.destroy());
+    passed.on('response', () => socket.destroy());
+    passed.on('upgrade', ({ rawHeaders }, line) => {
+      const headers = rawHeaders.map((it, at) => (at % 2 ? `${it}\r\n` : `${it}: `)).join('');
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`);
+      socket.on('close', () => line.destroy());
+      line.on('error', () => socket.destroy()).pipe(socket).pipe(line);
+    });
+    passed.end();
+  });
+  await new Promise((done, fail) => door.once('error', fail).listen(0, '127.0.0.1', done));
+  site.address = `http://127.0.0.1:${door.address().port}${start}`;
+  return site;
+}

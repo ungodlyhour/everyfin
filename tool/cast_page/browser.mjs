@@ -12,10 +12,10 @@ const SAID = 600;
 const ANSWERS = 90000;
 const free = ['--autoplay-policy=no-user-gesture-required', '--ignore-certificate-errors', '--remote-debugging-port=0'];
 
-/** Opens [url] in the browser at [path]. [early] runs before anything of the page does. */
-export async function openBrowser(path, url, { width = 1920, height = 1080, early } = {}) {
+/** Opens [url] in the browser at [path]. [early] runs before anything of the page does. [more] are switches of the browser. */
+export async function openBrowser(path, url, { width = 1920, height = 1080, early, more = [] } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'cast-page-'));
-  const child = spawn(path, [...flags, ...free, `--window-size=${width},${height}`, `--user-data-dir=${home}`, 'about:blank'], {
+  const child = spawn(path, [...flags, ...free, ...more, `--window-size=${width},${height}`, `--user-data-dir=${home}`, 'about:blank'], {
     stdio: ['ignore', 'ignore', 'pipe'],
     // They form a group, which can be ended as one.
     detached: true,
@@ -78,10 +78,12 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
     asked,
     logged,
     problems,
+    send,
     async run(code) {
       const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
       if (exceptionDetails) throw new Error(`${code}: ${JSON.stringify(exceptionDetails).slice(0, 300)}`);
-      return result.value;
+      // Between two pages there is nobody to ask.
+      return result?.value;
     },
     async shoot(file) {
       writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

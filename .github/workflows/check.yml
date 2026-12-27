@@ -110,6 +110,38 @@ jobs:
             .toolchain/pub-cache
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
+  # The app for browsers, and what it does in one, with a server of each kind.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
+        with:
+          path: |
+            .toolchain/flutter
+            .toolchain/pub-cache
+            .toolchain/letters
+          key: web-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends brotli ffmpeg fonts-dejavu-core
+      - run: tool/setup.sh web
+      - run: tool/build_web.sh
+      - run: tool/test_server/start.py .test-server
+      - run: tool/test_web.sh .test-server/server.json
+      - run: tool/test_server/start.py .test-server --version 10.11 --port 18097
+      - run: tool/test_web.sh .test-server/server.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .toolchain/flutter
+            .toolchain/pub-cache
+            .toolchain/letters
+          key: ${{ steps.tools.outputs.cache-primary-key }}
+
   # The page for Chromecasts, in the browsers of the oldest and of those of today, with a server of each kind.
   cast-page:
     runs-on: ubuntu-24.04

@@ -1,0 +1,115 @@
+// What the app has to do as a page, with a real server and in a real browser: tool/test_web.sh.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { afterEach, suite, test } from 'node:test';
+import { openRig } from './rig.mjs';
+
+const { WEB_SERVERS, WEB_BROWSER, WEB_FILES } = process.env;
+
+for (const file of WEB_SERVERS.split(':')) {
+  const account = JSON.parse(readFileSync(file, 'utf8'));
+  suite(`Jellyfin ${account.version}`, () => {
+    let ctx;
+    const open = async (more) => (ctx = await openRig({ browser: WEB_BROWSER, account, files: WEB_FILES, ...more }));
+    afterEach(async () => {
+      const { page, site } = ctx;
+      const { origin } = new URL(site.address);
+      const strangers = page.asked.filter((url) => /^(https?|wss?):/.test(url) && !url.startsWith(origin));
+      const wrong = page.problems.concat(page.logged.filter((line) => /Content Security Policy/i.test(line)));
+      await ctx.close();
+      assert.deepEqual({ strangers, wrong }, { strangers: [], wrong: [] });
+    });
+
+    test('has the letters of all languages beside it', async () => {
+      const { page, press, isTyping, type, signIn, wait } = await open();
+      await signIn();
+      await press('Search');
+      await isTyping('text');
+      const before = page.asked.length;
+      await type('\u6771\u4eac \u0e01\u0e23\u0e38\u0e07 \u05e9\u05dc\u05d5\u05dd');
+      const find = () => page.asked.slice(before).filter((url) => /\/letters[./]/.test(url));
+      await wait('Letters', () => find().length >= 3);
+    });
+
+    for (const [name, more] of Object.entries({
+      'WebAssembly': {},
+      'JavaScript, for browsers without it': { start: '?js' },
+      'JavaScript when the other one does not come': { missing: /^main\..*wasm$/ },
+      'a folder of a proxy': { folder: '/some/where' },
+      'an address that nobody can read': { start: '#title/%ff/1' },
+    })) {
+      test(`starts and signs in: ${name}`, async () => {
+        const { page, signIn } = await open(more);
+        await signIn();
+        const isScript = page.asked.some((url) => /main\.[^/]*\.js$/.test(url));
+        assert.equal(isScript, !!(more.start === '?js' || more.missing));
+      });
+    }
+
+    test('says so when it cannot start', async () => {
+      const { page, wait } = await open({ missing: /^main\./ });
+      await wait('A word about it', () => page.run(`document.querySelector('#start.failed button')?.textContent === 'Try again'`));
+    });
+
+    test('has an address for every page, for back, forward and once more', async () => {
+      const { page, press, see, signIn, wait, getAddress } = await open();
+      const goTo = (to, address) => page.run(to).then(() => wait(`${address} after ${to}`, async () => (await getAddress()) === address));
+      await signIn();
+      const home = await getAddress();
+      await press('Films');
+      const films = await wait('Another address', async () => (await getAddress()) !== home && getAddress());
+      await press('Curtain Wall');
+      const title = await wait('Another address', async () => (await getAddress()) !== films && getAddress());
+      await see('Play');
+      await goTo('history.back()', films);
+      await goTo('history.back()', home);
+      await see('New in Books');
+      await goTo('history.go(2)', title);
+      await see('Play');
+      await page.send('Page.reload');
+      await see('Play');
+      assert.equal(await getAddress(), title);
+      await goTo('history.back()', films);
+      await see('Nine Small Doors');
+    });
+
+    test('leaves the browser its keys', async () => {
+      const { page, key, signIn, wait } = await open();
+      await signIn();
+      const isTaken = async (code, more) => {
+        await page.run('self.keys = {}');
+        await key(code, more);
+        const [said] = await wait(code, () => page.run(`self.keys.${code}`).then((it) => it !== undefined && [it]));
+        return said;
+      };
+      for (const [code, more] of [['Equal', { withControl: true, key: '=' }], ['KeyC', { withControl: true, key: 'c' }], ['F11'], ['F12']]) {
+        assert.equal(await isTaken(code, more), false, code);
+      }
+      assert.equal(await isTaken('KeyF', { withControl: true, key: 'f' }), true);
+    });
+
+    for (const [name, { width, height }, isAll] of [
+      ['all of a window', { width: 1600, height: 900 }, true],
+      ['the upper part of a phone', { width: 390, height: 844 }, false],
+    ]) {
+      test(`plays a film in ${name}`, async () => {
+        const { page, site, findFilm, press, signIn, wait } = await open({ width, height });
+        await signIn();
+        await page.run(`location.hash = '${await findFilm('Curtain Wall')}'`);
+        await press('Play');
+        const place = await wait('A film', () =>
+          page.run(`(() => {
+            const film = document.querySelector('video');
+            const { x, y, width, height } = film?.getBoundingClientRect() ?? {};
+            return film?.currentTime > 1 && { x, y, width, height };
+          })()`),
+        );
+        assert.deepEqual({ ...place, height: 0 }, { x: 0, y: 0, width, height: 0 });
+        assert.equal(place.height === height, isAll);
+        await page.run('history.back()');
+        await wait('The end of it', () => site.asked.includes('POST /Sessions/Playing/Stopped'));
+        await wait('Nothing behind the page', () => page.run(`!document.querySelector('video')`));
+      });
+    }
+  });
+}
