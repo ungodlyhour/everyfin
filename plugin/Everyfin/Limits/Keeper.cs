@@ -144,7 +144,7 @@ internal sealed class Keeper
     /// <summary>Whether somebody may begin to watch a title. When not, they are told why.</summary>
     public bool MayBegin(Person person, Guid title, string? device)
     {
-        if (Find(person.Id) is not { } allowance || allowance.MayHave(title) || IsSound(title))
+        if (Find(person.Id) is not { } allowance || allowance.MayHave(title, device) || IsSound(title))
         {
             return true;
         }
@@ -173,7 +173,7 @@ internal sealed class Keeper
 
         return film.IsDownload
             ? _library.GetItemById<BaseItem>(film.Title) is not { MediaType: MediaType.Video }
-            : allowance.MayHave(film.Title) || allowance.MayHave(film.Version);
+            : allowance.MayHave(film.Title, film.NamedDevice) || allowance.MayHave(film.Version, film.NamedDevice);
     }
 
     /// <summary>Has the limits as they are set now. Who has watched how much today stays.</summary>
@@ -225,7 +225,7 @@ internal sealed class Keeper
         foreach (var player in theirs)
         {
             // One that says nothing is told once. Later it may play music, of which the server hears nothing either.
-            var goesOn = player.Title is { } title ? !allowance.MayHave(title) && !WasLately(_ordered, player.Id, BetweenOrders) : word == Word.Over && player.IsSilent;
+            var goesOn = player.Title is { } title ? !allowance.MayHave(title, player.Device) && !WasLately(_ordered, player.Id, BetweenOrders) : word == Word.Over && player.IsSilent;
             if (goesOn)
             {
                 _ordered[player.Id] = _clock.GetTimestamp();

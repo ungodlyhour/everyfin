@@ -24,7 +24,7 @@ In [`about`](../../examples/about/with-a-limit.json):
 | --- | --- |
 | `off` | No limit. Everything else is `null` |
 | `on` | `left` are the seconds that are left today |
-| `finishing` | The time is over. The episode that was playing may finish, and nothing else begins |
+| `finishing` | The time is over. The episode that was playing may finish in the app where it plays, and nothing else begins |
 | `over` | The time is over |
 
 `next` is when the next day begins, which is at 4:00 in the morning where these people live. Each state has an example in [plugin/examples/limits](../../examples/limits). Nobody can ask about somebody else, and nothing here changes a limit.

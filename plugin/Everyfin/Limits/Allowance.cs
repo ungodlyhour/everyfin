@@ -32,8 +32,8 @@ internal sealed class Allowance(LimitsNote note)
     private TimeSpan _unconfirmed;
     private Player[] _playing = [];
 
-    // What may finish, up to when, and for how long nobody has watched it.
-    private HashSet<Guid> _finishing = [];
+    // What may finish and where, up to when, and for how long nobody has watched it.
+    private Player[] _finishing = [];
     private TimeSpan _end;
     private TimeSpan _absent;
     private bool _isOver;
@@ -70,16 +70,17 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return _used >= Limit && _finishing.Count > 0;
+                return _used >= Limit && _finishing.Length > 0;
             }
         }
     }
 
-    public bool MayHave(Guid title)
+    /// <param name="device">Null when it is not known for certain.</param>
+    public bool MayHave(Guid title, string? device)
     {
         lock (_turn)
         {
-            return _used < Limit || (_finishing.Contains(title) && _used < _end);
+            return _used < Limit || (_used < _end && _finishing.Any(player => player.Title == title && (device is null || player.Device == device)));
         }
     }
 
@@ -149,19 +150,19 @@ internal sealed class Allowance(LimitsNote note)
     {
         if (!_isOver)
         {
-            var last = _playing.Where(player => player.Rest <= MostToFinish).ToArray();
             (_isOver, _said, _absent) = (true, null, TimeSpan.Zero);
-            _finishing = [.. last.Select(player => player.Title!.Value)];
-            _end = _used + Slack + (last.Max(player => player.Rest) ?? TimeSpan.Zero);
-            return _finishing.Count > 0 ? Word.MayFinish : Word.Over;
+            // What somebody else plays for them as well finishes without them.
+            _finishing = [.. _playing.Where(player => player.IsTheirs && player.Rest <= MostToFinish)];
+            _end = _used + Slack + (_finishing.Max(player => player.Rest) ?? TimeSpan.Zero);
+            return _finishing.Length > 0 ? Word.MayFinish : Word.Over;
         }
 
-        if (_finishing.Count == 0)
+        if (_finishing.Length == 0)
         {
             return null;
         }
 
-        _absent = alive.Any(player => _finishing.Contains(player.Title!.Value)) ? TimeSpan.Zero : _absent + passed;
+        _absent = alive.Any(player => _finishing.Any(last => (last.Title, last.Device) == (player.Title, player.Device))) ? TimeSpan.Zero : _absent + passed;
         if (_used < _end && _absent < Slack)
         {
             return null;

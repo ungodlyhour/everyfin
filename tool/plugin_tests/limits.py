@@ -372,6 +372,8 @@ def check(jellyfin):
     expect("what somebody is told whose episode may finish", ([said["Text"] for _, said in app.messages], app.orders), ([FINISH], []))
     expect("how they stand", stand(app)["state"], "finishing")
     expect("another one, and the same one", [bool(app.find(title, AS_IT_IS)["MediaSources"]) for title in (last, episode)], [False, True])
+    elsewhere = App(jellyfin, "nearly", device="phone-of-nearly")
+    expect("the same one in another app", (elsewhere.find(episode, AS_IT_IS), load(f"/Videos/{episode}/stream?static=true&DeviceId={elsewhere.device}", elsewhere)), (refused, 403))
 
     # Whoever has little left when they begin.
     expect("what somebody with two minutes is told", [said["Text"] for _, said in apps["warned"].messages][:1], ["2 minutes left today."])

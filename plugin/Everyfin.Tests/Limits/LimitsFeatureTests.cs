@@ -209,9 +209,49 @@ public sealed class LimitsFeatureTests : IDisposable
         Watch(_kim, Minute, app: "tv", kind: BaseItemKind.Episode, at: 95 * Minute);
 
         Assert.Equal(("tv", "That's it for today. This episode may finish."), _jellyfin.Sent[^1]);
-        Assert.Null(Ask(_kim).Result);
-        Assert.NotNull(Ask(_kim, title: Guid.NewGuid()).Result);
+        Assert.Null(Ask(_kim, app: "tv").Result);
+        Assert.NotNull(Ask(_kim, title: Guid.NewGuid(), app: "tv").Result);
         Assert.DoesNotContain(("tv", Stop), _jellyfin.Sent);
+    }
+
+    [Fact]
+    public async Task An_episode_finishes_only_where_it_plays()
+    {
+        await Save((_kim, 1));
+        var phone = _jellyfin.Open(_kim, "phone", title: Title);
+        _jellyfin.Report(phone, isPaused: true);
+
+        Watch(_kim, Minute, app: "tv", kind: BaseItemKind.Episode, at: 95 * Minute);
+
+        Assert.Contains(("phone", Stop), _jellyfin.Sent);
+        Assert.NotNull(Ask(_kim).Result);
+        Assert.Equal((403, null), (Load("?static=true&deviceId=phone"), Load("?static=true&deviceId=tv")));
+        // Some apps do not say which device it is for. A Chromecast has the sign-in of the phone.
+        Assert.Equal((null, null), (Load("?static=true"), Load("?static=true", "phone")));
+
+        int? Load(string query, string? signedIn = null)
+        {
+            var film = NewRequest(_kim, "Videos", "GetVideoStream", query, device: signedIn);
+            _watching.Look(film);
+            return (film.Result as StatusCodeResult)?.StatusCode;
+        }
+    }
+
+    // That one is of whoever plays it.
+    [Fact]
+    public async Task Nobody_begins_an_episode_that_finishes_for_somebody_else()
+    {
+        await Save((_kim, 1));
+        _together.Add("evening", "tv", _dad, new Dictionary<Guid, TimeSpan?> { [Title] = null }, [_kim]);
+        var tv = _jellyfin.Open(_dad, "tv", title: Title, kind: BaseItemKind.Episode);
+        for (var second = 0; second < 60; second++)
+        {
+            _jellyfin.Report(tv, 95 * Minute);
+            Look(Second);
+        }
+
+        Assert.NotNull(Ask(_kim).Result);
+        Assert.NotNull(Ask(_kim, app: "tv").Result);
     }
 
     // Only once, because from then on it may play music, of which the server hears no more either.

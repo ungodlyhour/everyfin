@@ -24,7 +24,7 @@ public sealed class AllowanceTests
     {
         Pass(Minute);
 
-        Assert.Equal((60 * Minute, true), (_sut.Left, _sut.MayHave(Guid.NewGuid())));
+        Assert.Equal((60 * Minute, true), (_sut.Left, _sut.MayHave(Guid.NewGuid(), "tv")));
     }
 
     [Fact]
@@ -125,10 +125,10 @@ public sealed class AllowanceTests
         Pass(9 * Minute);
         Assert.Equal([Word.FewMinutes, Word.LastMinute], _said);
         Pass(Minute - Second);
-        Assert.True(_sut.MayHave(_players["tv"].Title!.Value));
+        Assert.True(_sut.MayHave(_players["tv"].Title!.Value, "tv"));
         Pass(Second);
         Assert.Equal([Word.FewMinutes, Word.LastMinute, Word.Over], _said);
-        Assert.Equal((TimeSpan.Zero, false, false), (_sut.Left, _sut.MayHave(_players["tv"].Title!.Value), _sut.IsFinishing));
+        Assert.Equal((TimeSpan.Zero, false, false), (_sut.Left, _sut.MayHave(_players["tv"].Title!.Value, "tv"), _sut.IsFinishing));
 
         Pass(5 * Minute);
         Assert.Equal(3, _said.Count);
@@ -159,7 +159,7 @@ public sealed class AllowanceTests
         Pass(60 * Minute);
 
         Assert.Equal(mayFinish ? Word.MayFinish : Word.Over, _said[^1]);
-        Assert.Equal((mayFinish, false, mayFinish), (_sut.MayHave(title), _sut.MayHave(Guid.NewGuid()), _sut.IsFinishing));
+        Assert.Equal((mayFinish, false, mayFinish), (_sut.MayHave(title, "tv"), _sut.MayHave(Guid.NewGuid(), "tv"), _sut.IsFinishing));
     }
 
     // It is no way to watch it again.
@@ -169,10 +169,10 @@ public sealed class AllowanceTests
         var title = Play("tv", rest: 5 * Minute);
         Pass(60 * Minute);
         Pass(6 * Minute - Second);
-        Assert.True(_sut.MayHave(title));
+        Assert.True(_sut.MayHave(title, "tv"));
 
         Pass(Second);
-        Assert.Equal((false, Word.Over), (_sut.MayHave(title), _said[^1]));
+        Assert.Equal((false, Word.Over), (_sut.MayHave(title, "tv"), _said[^1]));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class AllowanceTests
         Play("tv", title, isPaused: true, rest: 5 * Minute);
         Pass(60 * Minute);
 
-        Assert.True(_sut.MayHave(title));
+        Assert.True(_sut.MayHave(title, "tv"));
     }
 
     [Fact]
@@ -195,13 +195,28 @@ public sealed class AllowanceTests
         // Its line to the server was gone for a moment.
         _players.Clear();
         Pass(Minute - Second);
-        Assert.True(_sut.MayHave(title));
+        Assert.True(_sut.MayHave(title, "tv"));
         Play("tv", title, rest: Minute);
         Pass(Second);
         Stop("tv");
         Pass(Minute);
 
-        Assert.Equal((false, false, Word.MayFinish), (_sut.MayHave(title), _sut.IsFinishing, _said[^1]));
+        Assert.Equal((false, false, Word.MayFinish), (_sut.MayHave(title, "tv"), _sut.IsFinishing, _said[^1]));
+    }
+
+    [Fact]
+    public void It_finishes_nowhere_else()
+    {
+        var title = Play("tv", rest: 5 * Minute);
+        Play("phone", title, isPaused: true, rest: 5 * Minute);
+        Pass(60 * Minute);
+
+        // Some films go out without a word of the device.
+        Assert.Equal((true, false, true), (_sut.MayHave(title, "tv"), _sut.MayHave(title, "phone"), _sut.MayHave(title, null)));
+
+        Stop("tv");
+        Pass(Minute);
+        Assert.False(_sut.IsFinishing);
     }
 
     [Fact]
@@ -210,7 +225,7 @@ public sealed class AllowanceTests
         Play("tv");
         Pass(60 * Minute);
 
-        Assert.False(_sut.MayHave(Play("tv", rest: Minute)));
+        Assert.False(_sut.MayHave(Play("tv", rest: Minute), "tv"));
     }
 
     [Fact]
@@ -222,7 +237,7 @@ public sealed class AllowanceTests
 
         _sut.Limit += 15 * Minute;
         Pass(Second);
-        Assert.Equal((true, 15 * Minute - Second), (_sut.MayHave(title), _sut.Left));
+        Assert.Equal((true, 15 * Minute - Second), (_sut.MayHave(title, "tv"), _sut.Left));
         Pass(15 * Minute);
         Assert.Equal([Word.FewMinutes, Word.LastMinute, Word.Over], _said);
     }
@@ -232,12 +247,12 @@ public sealed class AllowanceTests
     {
         var title = Play("tv");
         Pass(60 * Minute);
-        Assert.False(_sut.MayHave(title));
+        Assert.False(_sut.MayHave(title, "tv"));
 
         _today = Today.AddDays(1);
         Pass(Second);
 
-        Assert.Equal((true, 60 * Minute - Second), (_sut.MayHave(title), _sut.Left));
+        Assert.Equal((true, 60 * Minute - Second), (_sut.MayHave(title, "tv"), _sut.Left));
         Assert.Equal(new(_today, 1), _sut.Note);
     }
 
