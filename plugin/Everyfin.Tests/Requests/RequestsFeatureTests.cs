@@ -181,6 +181,25 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_was_saved_last_counts_also_when_Seerr_is_slow()
+    {
+        await Save();
+        var slow = new TaskCompletionSource();
+        _seerr.Forget();
+        _seerr.Wait = _ => slow.Task;
+        var first = Save(key: "");
+        await Wait(() => _seerr.All.Length > 0);
+
+        var last = Save("", "");
+        await GiveTime(last);
+        slow.SetResult();
+
+        Assert.Equal([null, null], await Task.WhenAll(first, last));
+        Assert.Equal("off", (await GetState(_anna)).State);
+        Assert.Null((string?)(await GetSettings())["address"]);
+    }
+
+    [Fact]
     public async Task The_page_names_everybody()
     {
         var junior = _sut.AddAccount("Junior", user => user.MaxParentalRatingScore = 6);
@@ -688,6 +707,9 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
 
         Assert.True(isSo());
     }
+
+    /// <summary>For what should not happen, unless this is over before.</summary>
+    private static async Task GiveTime(Task? unless = null) => await Task.WhenAny(unless ?? Task.Delay(Timeout.Infinite), Task.Delay(300));
 
     private string AddKnown(string name, Action<User>? change = null)
     {

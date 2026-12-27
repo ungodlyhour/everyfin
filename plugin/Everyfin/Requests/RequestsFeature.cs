@@ -45,6 +45,7 @@ internal sealed class RequestsFeature : Feature
 
     private volatile Setup _setup;
     private CancellationToken _serverStops;
+    private Task<string?> _lastSave = Task.FromResult<string?>(null);
 
     public RequestsFeature(Kept kept, Readers readers, Pictures pictures, IServerApplicationHost host, TimeProvider clock)
     {
@@ -92,13 +93,35 @@ internal sealed class RequestsFeature : Feature
         return new { settings.Address, HasKey = settings.Key is not null, settings.Without, People = _readers.GetAll() };
     }
 
+    /// <summary>One after the other, so that what was sent last counts, however long Seerr takes to answer for what was sent before.</summary>
+    public override Task<string?> SaveSettings(JsonElement settings)
+    {
+        var sent = settings.Deserialize<RequestsSettings>(JsonSerializerOptions.Web)!;
+        lock (_turn)
+        {
+            return _lastSave = Save(sent, _lastSave);
+        }
+    }
+
+    public override string? GetState() => _setup.Seerr?.State;
+
+    private static string? ReadAddress(string typed)
+    {
+        var isWhole = Uri.TryCreate(typed.Contains("://", StringComparison.Ordinal) ? typed : $"http://{typed}", UriKind.Absolute, out var address);
+        return isWhole && address!.Scheme is "http" or "https" && address.UserInfo.Length == 0 ? address.GetLeftPart(UriPartial.Path).TrimEnd('/') : null;
+    }
+
+    private static IResult Say(string state, int status = StatusCodes.Status200OK) => Results.Json(new { state }, JsonSerializerOptions.Web, statusCode: status);
+
+    private Seerr NewSeerr(string address, string key) => new(Http, address, key, _server, _clock);
+
     /// <summary>
     /// Another address or key counts only once Seerr has answered there. What has not changed is kept also while it is away, and the line on the
     /// page says how it stands.
     /// </summary>
-    public override async Task<string?> SaveSettings(JsonElement settings)
+    private async Task<string?> Save(RequestsSettings sent, Task last)
     {
-        var sent = settings.Deserialize<RequestsSettings>(JsonSerializerOptions.Web)!;
+        await last.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         var (typed, key) = (sent.Address?.Trim() ?? "", sent.Key?.Trim() ?? "");
         var without = _readers.GetAll().Select(reader => reader.Id).Intersect(sent.Without ?? []).ToArray();
         if (typed.Length == 0 && key.Length == 0)
@@ -147,25 +170,10 @@ internal sealed class RequestsFeature : Feature
         return problem;
     }
 
-    public override string? GetState() => _setup.Seerr?.State;
-
-    private static string? ReadAddress(string typed)
-    {
-        var isWhole = Uri.TryCreate(typed.Contains("://", StringComparison.Ordinal) ? typed : $"http://{typed}", UriKind.Absolute, out var address);
-        return isWhole && address!.Scheme is "http" or "https" && address.UserInfo.Length == 0 ? address.GetLeftPart(UriPartial.Path).TrimEnd('/') : null;
-    }
-
-    private static IResult Say(string state, int status = StatusCodes.Status200OK) => Results.Json(new { state }, JsonSerializerOptions.Web, statusCode: status);
-
-    private Seerr NewSeerr(string address, string key) => new(Http, address, key, _server, _clock);
-
     private void Keep(RequestsSettings settings, Seerr? seerr)
     {
-        lock (_turn)
-        {
-            _kept.SetSettings(Name, settings);
-            _setup = new(settings, seerr);
-        }
+        _kept.SetSettings(Name, settings);
+        _setup = new(settings, seerr);
     }
 
     /// <summary>Without asking Seerr.</summary>
