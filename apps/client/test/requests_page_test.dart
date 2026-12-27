@@ -66,6 +66,7 @@ void main() {
     expect(ctx.isHighlighted('Enter an address'), isTrue);
 
     await ctx.press([select]);
+    expect(find.text('Address of Seerr'), findsOneWidget);
     await ctx.enter('nowhere');
     expect(find.text('Nothing answered at that address'), findsOneWidget);
     expect(find.text('nowhere'), findsOneWidget);

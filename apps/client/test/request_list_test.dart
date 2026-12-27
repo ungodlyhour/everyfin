@@ -413,7 +413,7 @@ void main() {
     });
 
     await ctx.press([up, right, down]);
-    expect(find.text('Sign in again under Settings, Requests'), findsOneWidget);
+    expect(find.text('The service for requests wants you to sign in again'), findsOneWidget);
 
     ctx.server.answers.addAll({_all: server.answers[_all], 'GET /api/v1/auth/me': newSeerrPerson(permissions: 2)});
     await ctx.press([right, select]);

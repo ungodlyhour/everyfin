@@ -1200,6 +1200,7 @@
   "requested": "Requested",
   "requests": "Requests",
   "requests_about": "Ask for films and series your server doesn't have. They come from Seerr, which whoever runs your server sets up.",
+  "requests_address": "Address of Seerr",
   "requests_address_detail": "When it runs somewhere else",
   "requests_age_limit": "Not for people with an age limit",
   "requests_age_limit_detail": "It lists every film and series there is, for any age, and knows nothing of the limit your account has.",

@@ -791,7 +791,7 @@ void main() {
         'GET /api/v1/auth/me': const ApiResponse(403, {'status': 403, 'error': 'You do not have permission'}),
       },
     );
-    expect(find.text('Sign in again under Settings, Requests'), findsOneWidget);
+    expect(find.text('The service for requests wants you to sign in again'), findsOneWidget);
 
     expect(ctx.buttons, ['Try again', 'Sign in again']);
     await ctx.press([right, select]);

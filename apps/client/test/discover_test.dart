@@ -363,7 +363,7 @@ void main() {
         },
       );
       expect(ctx.tabs, contains('Discover'));
-      expect(find.text('Sign in again under Settings, Requests'), findsOneWidget);
+      expect(find.text('The service for requests wants you to sign in again'), findsOneWidget);
       await ctx.shoot('discover-signed-out');
 
       ctx.server.answers['GET /api/v1/auth/me'] = newSeerrPerson();

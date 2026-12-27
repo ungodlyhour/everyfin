@@ -20,12 +20,13 @@ typedef _Look = ({ServerInfo? server, SearchRefused? refusal});
 /// Asks for the address of a server, which usually has this [port]. Returns null when left with Back.
 Future<String?> enterAddress(
   BuildContext context, {
+  String? title,
   String initial = '',
   String detail = '',
   int port = defaultHttpPort,
 }) => enterText(
   context,
-  title: t('server_address'),
+  title: title ?? t('server_address'),
   detail: detail,
   initial: initial,
   shortcuts: ['https://', '192.168.', '.com', '.net', '.org', ':$port'],

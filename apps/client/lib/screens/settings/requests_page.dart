@@ -29,16 +29,19 @@ void openRequestsPage(BuildContext context) => unawaited(
       : Navigator.of(context).push(screenRoute<void>(const RequestsPage())),
 );
 
-/// Stands where something from outside could not be loaded.
+/// Stands where something from outside could not be loaded. Whoever was signed out has the way back beside it, and need
+/// not be told of it.
 Widget explainOutside(BuildContext context, Object error, VoidCallback retry, {FocusNode? focusNode}) => ErrorPanel.of(
   error,
+  message: _isSignedOut(error) ? t('requests_signed_out') : null,
   focusNode: focusNode,
   onRetry: retry,
   otherActions: [
-    if (error case SeerrRefused(reason: Refusal.signedOut))
-      RowAction(label: t('sign_in_again'), onSelect: () => openRequestsPage(context)),
+    if (_isSignedOut(error)) RowAction(label: t('sign_in_again'), onSelect: () => openRequestsPage(context)),
   ],
 );
+
+bool _isSignedOut(Object error) => error is SeerrRefused && error.reason == Refusal.signedOut;
 
 /// What stands on the page. The first of the [rows] is what most would do now.
 typedef _Content = ({String? detail, String text, List<SettingRow> rows});
@@ -195,6 +198,7 @@ class _RequestsPageState extends State<RequestsPage> {
     while (mounted) {
       final entered = await enterAddress(
         context,
+        title: t('requests_address'),
         initial: _typed ?? '${_seerr.address ?? ''}',
         detail: detail,
         port: seerrPort,
