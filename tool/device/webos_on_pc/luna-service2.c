@@ -1,11 +1,12 @@
-// The bus of the TV, on which programs ask its services. This writes down every question, says that every service is
-// there and that the app is known, and otherwise answers with what answers.txt has for the end of the address, and with what comes
-// on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses in those words.
+// The bus of the TV, on which programs ask its services. This writes down every question and answers with what answers.txt has for
+// the address, and with what comes on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses
+// in those words, and so it does with an address that is not in answers.txt: a TV has no such service.
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 // From glib, which needs no headers for this.
 extern void* g_idle_source_new(void);
@@ -44,6 +45,7 @@ static struct {
   Listener listener;
   void* data;
   const char* method;
+  bool is_refused;
 } calls[MOST_CALLS];
 static unsigned long count;
 
@@ -72,6 +74,7 @@ static void answer(unsigned long call, const char* payload) {
   Answer* made = malloc(sizeof *made);
   made->call = call;
   made->payload = strdup(payload);
+  calls[call].is_refused = strstr(payload, "\"returnValue\":false");
   void* source = g_idle_source_new();
   g_source_set_callback(source, deliver, made, NULL);
   g_source_attach(source, calls[call].handle->context);
@@ -108,20 +111,24 @@ static bool refuse(unsigned long call, const char* address, const char* payload)
   return false;
 }
 
-// What a TV says right away. Whoever has subscribed hears more of it later, from the pipe. $APP stands for who asks.
+// What a TV says right away, if anything. Whoever has subscribed hears more of it later, from the pipe. $APP stands for who asks.
 static void answer_from_file(unsigned long call, const char* address) {
+  static const char scheme[] = "luna://";
+  bool is_known = false;
   char line[4096];
   FILE* file = fopen("/code/answers.txt", "r");
   while (file && fgets(line, sizeof line, file)) {
-    line[strcspn(line, "\n")] = 0;
-    char* payload = strchr(line, ' ');
-    if (!payload) {
+    size_t name_length = strcspn(line, " \n");
+    if (strncmp(address, scheme, strlen(scheme)) || strncmp(address + strlen(scheme), line, name_length) ||
+        address[strlen(scheme) + name_length]) {
       continue;
     }
 
-    *payload++ = 0;
-    if (!ends_with(address, line) || !strchr("/.", address[strlen(address) - strlen(line) - 1])) {
-      continue;
+    is_known = true;
+    char* payload = line + name_length + 1;
+    payload[strcspn(payload, "\n")] = 0;
+    if (!line[name_length] || !*payload) {
+      break;
     }
 
     char text[sizeof line + 256];
@@ -134,6 +141,12 @@ static void answer_from_file(unsigned long call, const char* address) {
   }
   if (file) {
     fclose(file);
+  }
+  if (!is_known) {
+    char text[512];
+    fprintf(stderr, "[bus] refused: no TV has %s\n", address);
+    snprintf(text, sizeof text, "{\"returnValue\":false,\"errorCode\":-1,\"errorText\":\"Service does not exist: %.200s.\"}", address);
+    answer(call, text);
   }
 }
 
@@ -153,10 +166,18 @@ static void* read_pipe(void* data) {
       }
 
       *payload++ = 0;
+      bool is_heard = false;
       for (unsigned long call = 1; call <= count && call < MOST_CALLS; call++) {
-        if (!strcmp(calls[call].method, line)) {
+        if (!strcmp(calls[call].method, line) && !calls[call].is_refused) {
           answer(call, payload);
+          is_heard = true;
         }
+      }
+      // An app that has not said that it is there is ended when somebody opens it again, and started anew.
+      if (!is_heard && !strcmp(line, "registerNativeApp")) {
+        fprintf(stderr, "[bus] the app never said that it is there, so the TV starts it anew\n");
+        fclose(fopen("/run/anew", "w"));
+        _exit(1);
       }
     }
     fclose(pipe);
@@ -182,6 +203,16 @@ void LSErrorPrint(LSError* error, FILE* file) {}
 void LSErrorLogDefault(const char* id, LSError* error) {}
 
 bool LSRegister(const char* name, LSHandle** handle, LSError* error) {
+  // An app may have its own ID as a name, with something behind it, or none.
+  char folder[4096];
+  const char* id = getcwd(folder, sizeof folder) ? strrchr(folder, '/') + 1 : "";
+  fprintf(stderr, "[bus] joined as \"%s\"\n", name ? name : "");
+  if (name && strncmp(name, id, strlen(id))) {
+    error->code = -1;
+    error->message = "Invalid permissions for that name";
+    return false;
+  }
+
   *handle = calloc(1, sizeof **handle);
   return true;
 }
@@ -223,9 +254,6 @@ bool LSCallFromApplication(LSHandle* handle, const char* address, const char* pa
     snprintf(text, sizeof text, "{\"returnValue\":true,\"connected\":true,\"serviceName\":\"%.*s\"}",
              (int)strcspn(name, "\""), name);
     answer(call, text);
-  }
-  if (!strcmp(calls[call].method, "registerNativeApp")) {
-    answer(call, "{\"returnValue\":true,\"subscribed\":true,\"event\":\"registered\",\"message\":\"registered\"}");
   }
   if (!refuse(call, address, payload)) {
     answer_from_file(call, address);

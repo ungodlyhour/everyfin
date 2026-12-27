@@ -25,7 +25,7 @@ compiler=gcc
 library libwayland-webos-client.so.1 "${names[@]}" "/usr/lib/$arm/libwayland-client.so.0"
 library libPmLogLib.so.3 /code/pmlog.c
 library libluna-service2.so.3 /code/luna-service2.c "/usr/lib/$arm/libglib-2.0.so.0"
-# What NDK 12 makes asks for the TV's graphics by the name of its chip.
+# What LG's NDK 12 makes asks for the TV's graphics by the name of its chip.
 library libmali.so.0 -x c /dev/null -x none -Wl,--no-as-needed "/usr/lib/$arm/libEGL.so.1" "/usr/lib/$arm/libGLESv2.so.2"
 compiler=g++
 # The TV's own library has as functions what is only in the headers of the open one.
@@ -33,7 +33,9 @@ library libluna-service2++.so.3 -fkeep-inline-functions /code/luna-service2++.cc
   -I. -I"$bus/include/public" -I"$bus/include/public/luna-service2++" -I"$bus/src/libluna-service2++" \
   -I/glib/usr/include/glib-2.0 -I"/glib/usr/lib/$arm/glib-2.0/include"
 library libwebosi18n.so.1 /code/webosi18n.cc
-gcc -shared -fPIC -O1 -Wall -Wno-incompatible-pointer-types -o /tv/tv.so /code/tv.c webos-shell.c webos-foreign.c webos-input-manager.c text.c -I. \
+gcc -shared -fPIC -O1 -Wall -Wno-incompatible-pointer-types -o /tv/webos-shell.so /code/tv.c webos-shell.c webos-foreign.c webos-input-manager.c text.c -I. \
   $(pkg-config --cflags --libs weston libweston-14 wayland-server xkbcommon)
 # Where the TV has it, and the program looks for it.
 ln -sf "/usr/lib/$arm/ld-linux.so.3" /usr/lib/ld-linux.so.3
+# Every TV has this name for it as well.
+ln -sf libwayland-egl.so.1 "/usr/lib/$arm/libwayland-egl.so"

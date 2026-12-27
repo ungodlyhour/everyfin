@@ -9,13 +9,14 @@ RUN dpkg --add-architecture armel && apt-get update && DEBIAN_FRONTEND=nonintera
     libwayland-egl1:armel libxkbcommon0:armel \
     && mkdir /glib && cd /tmp && apt-get download libgio-2.0-dev:armel && dpkg -x libgio-2.0-dev_*.deb /glib \
     && rm -rf /tmp/*.deb /var/lib/apt/lists/*
-RUN mkdir /open && cd /open && while read -r name commit sum; do \
+# Older makers of images do nothing at all here, without a word, when this list is given in the way of a file.
+RUN mkdir /open && cd /open && printf '%s\n' \
+      'luna-service2 5bc38aa348b35f5799f1bf9ed7c6cb513bc5f702 01e8f17ab5c1dba45c45f741976c18c76689d1f2525a716d5d14da04eaf6963c' \
+      'pmloglib 543c9caf6bd4f4e72e25140bb5821e7829c92eb5 7ee7498a97f102d6a13c50e2ce4fb3197e2edb014fb3451d1249b506a31fa6cc' \
+      'webos-wayland-extensions 4b243378b451bd139466c242ae1e58753fea0fbf f348d91e20d730d888ad1338cc1bf9a963516fa539c9c9a7451bf8af4fbc70ab' \
+    | while read -r name commit sum; do \
       curl -fsSL "https://codeload.github.com/webosose/$name/tar.gz/$commit" -o code.tar.gz && echo "$sum  code.tar.gz" | sha256sum -c \
-      && mkdir "$name" && tar -xzf code.tar.gz -C "$name" --strip-components=1 && rm code.tar.gz || exit 1; done <<END
-luna-service2 5bc38aa348b35f5799f1bf9ed7c6cb513bc5f702 01e8f17ab5c1dba45c45f741976c18c76689d1f2525a716d5d14da04eaf6963c
-pmloglib 543c9caf6bd4f4e72e25140bb5821e7829c92eb5 7ee7498a97f102d6a13c50e2ce4fb3197e2edb014fb3451d1249b506a31fa6cc
-webos-wayland-extensions 4b243378b451bd139466c242ae1e58753fea0fbf f348d91e20d730d888ad1338cc1bf9a963516fa539c9c9a7451bf8af4fbc70ab
-END
+      && mkdir "$name" && tar -xzf code.tar.gz -C "$name" --strip-components=1 && rm code.tar.gz || exit 1; done
 # For films that are really played, see webos_on_pc.sh.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2:armel \
     && rm -rf /var/lib/apt/lists/*

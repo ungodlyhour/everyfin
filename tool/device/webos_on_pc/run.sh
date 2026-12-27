@@ -9,9 +9,11 @@ PATIENCE=${PATIENCE:-2.5}
 export XDG_RUNTIME_DIR=/run/tv-user WAYLAND_DISPLAY=tv
 mkdir -m 700 -p "$XDG_RUNTIME_DIR" && mkfifo /run/tv /run/luna
 
-weston --backend=headless --renderer=pixman --width=1920 --height=1080 --shell=kiosk --modules=/tv/tv.so --socket=tv \
-  --debug --idle-time=0 >/out/tv.log 2>&1 &
-until [ -S "$XDG_RUNTIME_DIR/tv" ]; do sleep 0.1; done
+weston --backend=headless --renderer=pixman --width=1920 --height=1080 --shell=/tv/webos --socket=tv \
+  --debug --idle-time=0 >>/out/tv.log 2>&1 &
+until [ -S "$XDG_RUNTIME_DIR/tv" ]; do
+  jobs %1 >/dev/null 2>&1 && sleep 0.1 || { cat /out/tv.log; exit 1; }
+done
 
 # The app fetches and opens films as on a TV, and nobody sees them.
 source=ndl_media.cc
@@ -22,7 +24,7 @@ fi
 export STAND_IN=/run/film
 touch "$STAND_IN"
 mkdir -p /out/lib
-arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 -I/stand_ins "/stand_ins/$source" \
+arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 ${OLD_TV:+-DOLD_TV} -I/ndl "/stand_ins/$source" \
   -o /out/lib/libNDL_media.so.1
 
 cd /app/usr/palm/applications/*
@@ -30,8 +32,12 @@ id=$(sed -nE 's/.*"id": *"([^"]+)".*/\1/p' appinfo.json)
 start() {
   local program
   program=$(sed -nE 's/.*"main": *"([^"]+)".*/\1/p' appinfo.json)
-  LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${SWITCHES:+"{\"engine-switches\":$SWITCHES}"} 2>&1
+  LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${PARAMETERS:+"$PARAMETERS"} 2>&1
   echo "The app ended with $?"
+  if [ -e /run/anew ]; then
+    rm /run/anew
+    start
+  fi
 }
 start >>/out/app.log &
 
@@ -42,6 +48,31 @@ press() {
   tell /run/tv "key $code"
   sleep "$PATIENCE"
 }
+hold() {
+  local code=${codes[$1]:-$1}
+  tell /run/tv "down $code"
+  for ((time = 0; time < 20; time++)); do
+    sleep 0.1
+    tell /run/tv "repeat $code"
+  done
+  tell /run/tv "up $code"
+  sleep "$PATIENCE"
+}
+# How often the main thread of the app has gone to sleep. Whoever is asleep has not looked whether there is something to do.
+naps() {
+  local program
+  for program in /proc/[0-9]*; do
+    [[ $(readlink "$program/exe") == */qemu-arm* ]] || continue
+    awk '/^voluntary/ {print $2}' "$program/status"
+    return
+  done
+}
+idle() {
+  local before
+  before=$(naps)
+  sleep "$1"
+  echo "[tv] in $1 s the app looked $(($(naps) - before)) times for something to do" >>/out/tv.log
+}
 for step in "$@"; do
   value=${step#*:}
   case $step in
@@ -50,6 +81,9 @@ for step in "$@"; do
     (cd "$XDG_RUNTIME_DIR" && rm -f wayland-screenshot* && weston-screenshooter 2>/dev/null && mv wayland-screenshot* "/out/$value.png") ;;
   hide) tell /run/tv "state 1" && event background ;;
   show) tell /run/tv "state 3" && event foreground ;;
+  hold:*) hold "$value" ;;
+  down:* | up:*) tell /run/tv "${step%%:*} ${codes[$value]:-$value}" ;;
+  idle:*) idle "$value" ;;
   film:*) echo "$value" >"$STAND_IN" ;;
   again) tell /run/luna 'registerNativeApp {"returnValue":true,"event":"relaunch","message":"relaunch","parameters":{}}' ;;
   bus:*) tell /run/luna "$value" ;;

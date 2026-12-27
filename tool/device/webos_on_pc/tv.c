@@ -1,6 +1,6 @@
 // A module for Weston that adds what the window system of an LG TV has beyond Wayland, as webOS OSE describes it, and a
-// remote. That does what comes on the pipe /run/tv: key|down|up <code>, move <x> <y>, click, wheel <steps>, type <text>,
-// state <number>, focus <0|1>, close.
+// remote. It is the shell itself, so that nothing is there which no TV has, such as xdg_wm_base. The remote does what comes on
+// the pipe /run/tv: key|down|repeat|up <code>, move <x> <y>, click, wheel <steps>, type <text>, state <number>, focus <0|1>, close.
 #include <fcntl.h>
 #include <libweston/libweston.h>
 #include <libweston/shell-utils.h>
@@ -226,6 +226,16 @@ static void press(double code, enum wl_keyboard_key_state state, const struct ti
   notify_key(&seat, now, code, state, STATE_UPDATE_AUTOMATIC);
 }
 
+// Weston passes a button on once, and leaves the rest to the app. On a TV it comes again and again, always as a new press.
+static void press_again(uint32_t code, const struct timespec* now) {
+  struct weston_keyboard* keys = weston_seat_get_keyboard(&seat);
+  struct wl_resource* hears;
+  wl_resource_for_each(hears, &keys->focus_resource_list) {
+    wl_keyboard_send_key(hears, wl_display_next_serial(compositor->wl_display), now->tv_sec * 1000 + now->tv_nsec / 1000000, code,
+                         WL_KEYBOARD_KEY_STATE_PRESSED);
+  }
+}
+
 static void obey(const char* line) {
   char what[32] = "";
   double first = 0, second = 0;
@@ -235,6 +245,9 @@ static void obey(const char* line) {
 #define IS(word) (strcmp(what, word) == 0)
   if (IS("key") || IS("down")) {
     press(first, WL_KEYBOARD_KEY_STATE_PRESSED, &now);
+  }
+  if (IS("repeat")) {
+    press_again(first, &now);
   }
   if (IS("key") || IS("up")) {
     press(first, WL_KEYBOARD_KEY_STATE_RELEASED, &now);
@@ -293,7 +306,27 @@ static int hear(int pipe, uint32_t mask, void* data) {
   return 1;
 }
 
-WL_EXPORT int wet_module_init(struct weston_compositor* running, int* count, char* arguments[]) {
+// What an app asks for about the arrow. With two numbers in place of where it points the TV draws its own or none, and else the
+// picture of the app is the arrow. Without a picture the pointer ends for good on some TVs. Here the app does, so nobody misses it.
+static void hear_about_arrow(void* data, enum wl_protocol_logger_type type, const struct wl_protocol_logger_message* said) {
+  enum { SERIAL, PICTURE, LEFT, TOP };
+  enum { ITS_OWN = 255, NONE = 254 };
+  if (type != WL_PROTOCOL_LOGGER_REQUEST || strcmp(said->message->name, "set_cursor") != 0) {
+    return;
+  }
+  if (!said->arguments[PICTURE].o) {
+    SAY("refused: the app asks for an arrow without a picture");
+    wl_resource_post_error(said->resource, WL_DISPLAY_ERROR_INVALID_OBJECT, "an arrow without a picture");
+    return;
+  }
+
+  int left = said->arguments[LEFT].i, top = said->arguments[TOP].i;
+  SAY("the arrow is %s", left == ITS_OWN && top == ITS_OWN ? "that of the TV"
+                         : left == NONE && top == NONE     ? "gone"
+                                                           : "a picture of the app");
+}
+
+WL_EXPORT int wet_shell_init(struct weston_compositor* running, int* count, char* arguments[]) {
   static const Offer offers[] = {
       {&wl_shell_interface, &early_shell_functions},
       {&wl_webos_shell_interface, &shell_functions},
@@ -310,6 +343,10 @@ WL_EXPORT int wet_module_init(struct weston_compositor* running, int* count, cha
   keyboard_functions.activate = ask_keyboard;
   keyboard_functions.deactivate = leave_keyboard;
   keyboard_functions.set_surrounding_text = describe_text;
+
+  wl_display_add_protocol_logger(compositor->wl_display, hear_about_arrow, NULL);
+  // On a TV whoever has the button repeats it, and not the app.
+  compositor->kb_repeat_rate = 0;
 
   weston_layer_init(&layer, compositor);
   weston_layer_set_position(&layer, WESTON_LAYER_POSITION_NORMAL);
