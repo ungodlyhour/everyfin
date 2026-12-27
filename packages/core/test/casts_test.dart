@@ -194,6 +194,23 @@ void main() {
       });
     }
 
+    check('keeps what somebody begins there during the question', (ctx) async {
+      final answer = Completer<bool>();
+      ctx
+        ..finding = ProofFinding.unknown
+        ..answer = answer;
+      final done = ctx.choose();
+      await ctx.time.pass(minute);
+      ctx.device.show('other');
+
+      answer.complete(true);
+      await ctx.time.pass(second * 5);
+
+      expect(await done, isTrue);
+      expect((ctx.device.pageId, ctx.questions.length), ('other', 1));
+      expect(ctx.tokens, ['t1']);
+    });
+
     check('that shows nothing is a question, and a no is no trouble', (ctx) async {
       ctx.device.proof = Uint8List(0);
       ctx.answer = false;

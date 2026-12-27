@@ -591,9 +591,11 @@ class Casts {
   /// A page may come to a device that nobody uses. It would end whatever else is on, and a new sign-in would end what this
   /// person has on elsewhere.
   Future<void> _look(CastLink link, _Cast cast) async {
+    final wasTrusted = cast.isTrusted;
     final looking = link.carrier.look()..ignore();
     await link.carrier.vouch();
-    final (:shown, :isFree) = await looking;
+    // While the person was asked about it, somebody else may have begun something there.
+    final (:shown, :isFree) = await (cast.isTrusted == wasTrusted ? looking : link.carrier.look());
     if (shown?.id == cast.page!.id) {
       await link.meet();
     }
