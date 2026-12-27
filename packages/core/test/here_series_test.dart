@@ -331,6 +331,14 @@ void main() {
             await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
           },
         ),
+        (
+          'and one was watched and taken away since, of which the server has not heard',
+          () async {
+            await leave();
+            await watch('s1e1');
+            await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
+          },
+        ),
       ]) {
         test(name, () async {
           await watchOne();
@@ -393,6 +401,89 @@ void main() {
       await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
       home.isAway = false;
       await ctx.run(ctx.of().refreshAgain);
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    group('when one was taken away and the server takes no word of it', () {
+      setUp(() async {
+        await watch('s1e1');
+        await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
+        home
+          ..isAway = false
+          ..statuses['/UserItems/s1e1/UserData'] = 500;
+      });
+
+      test('until it does', () async {
+        await ctx.run(ctx.of().refresh);
+        expect(home.marks['ann/s1e1'], isNull);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+        await ctx.restart();
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+
+        home
+          ..statuses.clear()
+          ..mark('s2e1', {'Played': true});
+        await ctx.run(ctx.of().tell);
+        expect(home.marks['ann/s1e1'], containsPair('Played', true));
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+        await ctx.run(ctx.of().compare);
+        expect((look('series'), look('season1')), ((4, false), (2, false)));
+      });
+
+      test('and more of the series comes', () async {
+        await ctx.take('s2e1');
+        expect((look('series'), look('season1'), look('season2')), ((5, false), (2, false), (3, false)));
+        await ctx.take('series', kind: DownloadKind.next);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+      });
+
+      test('which has it as watched by now', () async {
+        home.mark('s1e1', {'Played': true});
+        await ctx.run(ctx.of().refresh);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+      });
+
+      test('and does not have it any more', () async {
+        home.items.remove('s1e1');
+        await ctx.run(ctx.of().refresh);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+      });
+
+      test('and it is taken along once more', () async {
+        await ctx.take('s1e1');
+        expect(ctx.of().find('s1e1')?.isPlayed, isTrue);
+        expect((look('series'), look('season1')), ((5, false), (2, false)));
+      });
+    });
+
+    test('when an older offer brings one back that was watched here, taken away, and watched elsewhere', () async {
+      home.isAway = false;
+      await ctx.run(sut.look);
+      final person = ctx.of();
+      final offer = await ctx.run(() => person.look(BaseItemDto(home.items['s1e1']!), DownloadKind.title));
+      home.isAway = true;
+      await ctx.run(sut.look);
+      await watch('s1e1');
+      await ctx.run(() => person.removeTitles({'s1e1'}));
+      home
+        ..isAway = false
+        ..statuses['/UserItems/s1e1/UserData'] = 500
+        ..mark('s1e1', {'Played': true});
+      await ctx.run(person.refresh);
+      home.isAway = true;
+      await ctx.run(() => person.add(offer));
+      expect(person.find('s1e1')?.isPlayed, isTrue);
+      expect((look('series'), look('season1')), ((5, false), (2, false)));
+    });
+
+    test('when one that was watched goes because this person may not see it any more', () async {
+      await watch('s1e1');
+      home
+        ..isAway = false
+        ..policy = {'MaxParentalRating': 5}
+        ..items.remove('s1e1');
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.of().hasTitle('s1e1'), isFalse);
       expect((look('series'), look('season1')), ((5, false), (2, false)));
     });
 

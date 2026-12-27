@@ -173,6 +173,15 @@ BaseItemDto countLeft(BaseItemDto holder, {required int watched}) {
   return (place: hasPlace ? ticks : 0, isOver: isOver);
 }
 
+/// Of a title that was taken away before the server has heard what was watched of it: the IDs of what it belongs to, and
+/// whether the server has it as watched. Without that nobody could say how many are left there.
+typedef LeftTitle = ({Set<String> holders, bool isPlayed});
+
+LeftTitle? _readLeft(Map<String, Object?> json) => switch (json['holders']) {
+  final List<Object?> holders => (holders: {...holders.cast()}, isPlayed: json['wasPlayed']! as bool),
+  _ => null,
+};
+
 /// All the notes about the titles that one person has on this device. They go with the person.
 class WatchNotes {
   WatchNotes({
@@ -185,8 +194,9 @@ class WatchNotes {
        _isKnown = isKnown,
        _now = now {
     if (store.read(_key) case final String saved) {
-      final notes = jsonDecode(saved) as Map<String, Object?>;
-      _notes.addAll(notes.map((id, note) => MapEntry(id, WatchNote.fromJson(note! as Map<String, Object?>))));
+      final notes = (jsonDecode(saved) as Map<String, Object?>).cast<String, Map<String, Object?>>();
+      _notes.addAll(notes.map((id, note) => MapEntry(id, WatchNote.fromJson(note))));
+      _left.addAll({for (final MapEntry(key: id, value: note) in notes.entries) id: ?_readLeft(note)});
     }
   }
 
@@ -195,6 +205,7 @@ class WatchNotes {
   final bool Function() _isKnown;
   final DateTime Function() _now;
   final _notes = <String, WatchNote>{};
+  final _left = <String, LeftTitle>{};
   DateTime? _savedAt;
 
   WatchNote? operator [](String id) => _notes[id];
@@ -204,6 +215,9 @@ class WatchNotes {
     _notes.entries.where((entry) => !entry.value.isTold).toList()
       ..sort((a, b) => (a.value.at ?? _never).compareTo(b.value.at ?? _never)),
   );
+
+  /// By their IDs, for as long as the server has not heard of them.
+  Map<String, LeftTitle> get left => _left;
 
   bool get hasUntold => _notes.values.any((note) => !note.isTold);
 
@@ -231,6 +245,7 @@ class WatchNotes {
     final before = _notes.length;
     _notes.removeWhere((id, note) => identical(notes[id], note));
     if (_notes.length < before) {
+      _left.removeWhere((id, _) => !_notes.containsKey(id));
       await _save();
     }
   }
@@ -241,9 +256,34 @@ class WatchNotes {
       if (!ids.contains(id) && note.isTold) id: note,
   });
 
+  /// Remembers these [titles] where the server has not heard of them. Null is for one that the server does not count.
+  Future<void> leave(Map<String, LeftTitle?> titles) async {
+    final news = {
+      for (final MapEntry(key: id, value: title) in titles.entries)
+        if (!(_notes[id]?.isTold ?? true) && title != _left[id]) id: title,
+    };
+    if (news.isEmpty) {
+      return;
+    }
+
+    _left
+      ..addAll({for (final MapEntry(key: id, value: title) in news.entries) id: ?title})
+      ..removeWhere((id, _) => news.containsKey(id) && news[id] == null);
+    await _save();
+  }
+
   Future<void> _save() async {
     if (_isKnown()) {
-      final notes = {for (final MapEntry(:key, :value) in _notes.entries) key: value.toJson()};
+      final notes = {
+        for (final MapEntry(key: id, value: note) in _notes.entries)
+          id: {
+            ...note.toJson(),
+            if (_left[id] case (:final holders, :final isPlayed)) ...{
+              'holders': [...holders],
+              'wasPlayed': isPlayed,
+            },
+          },
+      };
       await _store.write(_key, notes.isEmpty ? null : jsonEncode(notes));
     }
   }

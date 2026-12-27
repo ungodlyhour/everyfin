@@ -290,10 +290,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// which there is nothing new.
   int _countWatched(String id, bool? Function(String title) isPlayed) {
     final (:titles, :parts, here: _, others: _) = _known;
+    final own = parts[id] ?? const <String>{};
+    final left = _notes.left;
+    final away = left.keys.where((title) => left[title]!.holders.contains(id) && !own.contains(title));
     var more = 0;
-    for (final part in parts[id] ?? const <String>{}) {
+    for (final part in own.followedBy(away)) {
       final now = isPlayed(part);
-      if (now != null && now != titles[part]!.isPlayed) {
+      if (now != null && now != (titles[part]?.isPlayed ?? left[part]!.isPlayed)) {
         more += now ? 1 : -1;
       }
     }
@@ -545,10 +548,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// [item] from an offer with what is known of it by now. Someone may have taken a while to choose.
-  BaseItemDto _bringUpToDate(BaseItemDto item) => switch (_known.titles[item.id] ?? _known.others[item.id]) {
-    BaseItemDto(:final UserItemDataDto userData) => BaseItemDto({...item.json, 'UserData': userData.json}),
-    _ => item,
-  };
+  BaseItemDto _bringUpToDate(BaseItemDto item) {
+    final known = _known.titles[item.id] ?? _known.others[item.id];
+    final marks = switch (_notes.left[item.id]) {
+      (:final isPlayed, holders: _) when known == null => {...?item.userData?.json, 'Played': isPlayed},
+      _ => known?.userData?.json,
+    };
+    return marks == null ? item : BaseItemDto({...item.json, 'UserData': marks});
+  }
 
   /// Has what is in [offers] brought here in the place of these [copies], wherever this person wanted those. All else that
   /// was chosen with them stays as it is. [file] is for one title by itself, and otherwise each keeps its version. The rest
@@ -886,18 +893,24 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Writes down what the server knows of each title, where that is news. Of a series or a season without [marks] of its own
   /// it is news how many are left, when some of its titles were watched.
-  Future<void> _setMarks(Map<String, UserItemDataDto> marks) {
-    final done = _marking.then((_) => _writeMarks(marks));
+  Future<void> _setMarks(Map<String, UserItemDataDto> marks) => _inTurn(() => _writeMarks(marks));
+
+  Future<void> _inTurn(Future<void> Function() write) {
+    final done = _marking.then((_) => write());
     _marking = done.onError((_, _) {});
     return done;
   }
 
-  Future<void> _writeMarks(Map<String, UserItemDataDto> marks) {
+  Future<void> _writeMarks(Map<String, UserItemDataDto> marks) async {
     final watched = {
       for (final id in _known.others.keys)
         if (!marks.containsKey(id)) id: _countWatched(id, (title) => marks[title]?.played),
     };
-    return _change(
+    await _notes.leave({
+      for (final MapEntry(key: id, value: (:holders, isPlayed: _)) in _notes.left.entries)
+        if (marks[id]?.played case final bool isPlayed) id: (holders: holders, isPlayed: isPlayed),
+    });
+    await _change(
       (item) => switch (marks[item.id]) {
         null => countLeft(item, watched: watched[item.id] ?? 0),
         final UserItemDataDto own when isSameJson(own.json, item.userData?.json) => item,
@@ -924,8 +937,23 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     return isCounted;
   }
 
-  /// Titles with these [ids] are about to go. What was watched of a series stays so without them.
-  Future<void> _writeNotesOf(Set<String> ids) => _setMarks(_readNotes(ids.contains));
+  /// Titles with these [ids] are about to go. What was watched of a series stays so without them. What the server has not
+  /// heard of yet it does not count either, however often it is asked until then.
+  Future<void> _writeNotesOf(Set<String> ids) => _inTurn(() async {
+    await _writeMarks(_readNotes((id) => ids.contains(id) && !isUntold(id)));
+    final (:titles, :parts, here: _, others: _) = _known;
+    await _notes.leave({
+      for (final id in ids)
+        if (titles[id] case final BaseItemDto title)
+          id: (
+            holders: {
+              for (final MapEntry(key: holder, value: own) in parts.entries)
+                if (own.contains(id)) holder,
+            },
+            isPlayed: title.isPlayed,
+          ),
+    });
+  });
 
   /// How it stands with those titles that [isMeant], where something was noted of them.
   Map<String, UserItemDataDto> _readNotes(bool Function(String id) isMeant) => {
@@ -987,11 +1015,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final (:titles, :others, here: _, parts: _) = _known;
     final finder = _newFinder();
     final before = {for (final id in titles.keys) id: ?_notes[id]};
-    final found = {
-      for (final item in await finder.getMarks({...titles.keys, ...others.keys})) item.id!: item,
-    };
+    final asked = {...titles.keys, ...others.keys, ..._notes.left.keys};
+    final found = {for (final item in await finder.getMarks(asked)) item.id!: item};
     _round++;
     await _removeForbidden(titles, found);
+    await _notes.leave({
+      for (final id in asked)
+        if (!found.containsKey(id)) id: null,
+    });
     await _setMarks({for (final MapEntry(key: id, value: item) in found.entries) id: ?item.userData});
     await _notes.forget({
       for (final MapEntry(key: id, value: note) in before.entries)
