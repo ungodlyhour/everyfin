@@ -14,13 +14,18 @@ class KeptPage extends StatefulWidget {
   /// kept beside others ever waits, and never one that another lies over. However often it was wanted, it is done once
   /// then. So give it a method, and not a new function each time.
   static void whenShown(BuildContext context, VoidCallback act) {
-    final page = context.getInheritedWidgetOfExactType<_KeptScope>()?.page;
+    final page = _pageOf(context);
     if (page == null || page._isOpen) {
       return act();
     }
 
     page._due[act] = context;
   }
+
+  /// Whether [whenShown] does it at once.
+  static bool isOpen(BuildContext context) => _pageOf(context)?._isOpen ?? true;
+
+  static _KeptPageState? _pageOf(BuildContext context) => context.getInheritedWidgetOfExactType<_KeptScope>()?.page;
 
   @override
   State<KeptPage> createState() => _KeptPageState();

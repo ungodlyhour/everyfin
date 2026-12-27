@@ -75,17 +75,20 @@ class _LiveTvViewState extends State<LiveTvView> {
   late final Session _session = SessionScope.of(context);
   late final List<void Function()> _stops;
 
-  /// Everything that was there since this is open. Nothing goes from under whoever is on it.
+  /// Everything that was there since this was opened. Nothing goes from under whoever is on it.
   final _tabs = <LiveTvTab>{};
+  LiveTvTab? _open;
+
+  /// Whether [_tabs] are still those from the last time, because the server has not said since what there is now.
+  bool _areOld = true;
 
   @override
   void initState() {
     super.initState();
     final Session(:liveTv, :library, :profile) = _session;
     _stops = [
-      liveTv.filledTabs.listen((_) => setState(() {})),
-      for (final change in [liveTv.revision, library.revision, profile.user])
-        change.listen((_) => KeptPage.whenShown(context, _look)),
+      liveTv.filledTabs.listen((_) => setState(_leaveOutEmpty)),
+      for (final change in [liveTv.revision, library.revision, profile.user]) change.listen((_) => _onChange()),
     ];
     unawaited(liveTv.findFilledTabs());
   }
@@ -96,6 +99,18 @@ class _LiveTvViewState extends State<LiveTvView> {
       stop();
     }
     super.dispose();
+  }
+
+  void _onChange() {
+    _areOld |= !KeptPage.isOpen(context);
+    KeptPage.whenShown(context, _look);
+  }
+
+  void _leaveOutEmpty() {
+    if (_areOld) {
+      _tabs.retainAll({_open, ..._session.liveTv.tabs});
+      _areOld = false;
+    }
   }
 
   /// Somebody may also be allowed more than before.
@@ -120,7 +135,7 @@ class _LiveTvViewState extends State<LiveTvView> {
           id: tab.id,
           label: tab.label,
           hasTools: tab == LiveTvTab.guide || tab == LiveTvTab.channels,
-          builder: (node) => _build(tab, node),
+          builder: (node) => _build(_open = tab, node),
         ),
     ],
   );

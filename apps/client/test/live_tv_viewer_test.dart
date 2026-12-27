@@ -107,6 +107,57 @@ void main() {
     await ctx.finish();
   });
 
+  group('opened again', () {
+    const series = 'GET /LiveTv/SeriesTimers';
+    final rules = newPage(const [
+      {'Id': 's1', 'Name': 'Night Boat'},
+    ]);
+
+    for (final (screen, phone) in const [('a TV', null), ('a phone', Size(390, 844))]) {
+      testWidgets('on $screen has no part that has emptied since', (tester) async {
+        final server = newServer(tester, answers: {series: rules});
+        final ctx = await server.open(phone: phone);
+        expect(tabsOf(tester), contains(t('recording_series')));
+        await ctx.openPlace('Home');
+        ctx.server.answers[series] = newPage(const []);
+        await server.say(SessionMessageType.seriesTimerCancelled);
+
+        await ctx.openPlace('Live TV');
+
+        expect(tabsOf(tester), isNot(contains(t('recording_series'))));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('leaves a part to whoever is on it by the time that it turns out to be empty', (tester) async {
+      final server = newServer(tester, answers: {series: rules});
+      final ctx = await server.open();
+      await ctx.openPlace('Home');
+      final slow = ctx.server.answers[series] = Completer<Object?>();
+      await ctx.openPlace('Live TV');
+      await ctx.press([up, up, right, right, right, down]);
+
+      slow.complete(newPage(const []));
+      await ctx.settle();
+
+      expect(find.text(t('rules_none')), findsOneWidget);
+      expect(tabsOf(tester), contains(t('recording_series')));
+      await ctx.finish();
+    });
+
+    testWidgets('has a part whose content the server does not say', (tester) async {
+      final server = newServer(tester, answers: {series: rules});
+      final ctx = await server.open();
+      await ctx.openPlace('Home');
+      ctx.server.answers[series] = 500;
+
+      await ctx.openPlace('Live TV');
+
+      expect(tabsOf(tester), contains(t('recording_series')));
+      await ctx.finish();
+    });
+  });
+
   testWidgets('begins on the recordings for whoever wants that, also while there are none', (tester) async {
     final server = newServer(
       tester,
