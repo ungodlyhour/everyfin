@@ -18,7 +18,7 @@ const takesPieces = 'MediaSource' in self || 'ManagedMediaSource' in self;
 /** What stands in site/try/library.json. */
 const SERVER = '2ed38546dbde52ff298784813d92d6f2';
 /** Where the app begins, by the picture that was on the TV. */
-export const STARTS = [
+const STARTS = [
   { shows: 'Home' },
   { shows: 'Matinee', address: `title/${SERVER}/8fb130951c8e11a50ad2679830443c16`, plays: takesPieces },
   { shows: 'Live TV', address: 'place/54c4e8dbdc43511d9b3a452c48adf58a' },
@@ -27,7 +27,7 @@ export const STARTS = [
   { shows: 'Who is watching', asksWho: true },
 ];
 
-export const WORDS = {
+const WORDS = {
   old: 'This browser cannot run the app. The pictures stay, and below is the app for your devices.',
   line: 'The line broke off before the app was here. The pictures stay.',
   broken: 'The app did not start here. The pictures stay.',
@@ -80,7 +80,7 @@ style().catch(() => {});
  * The app in the TV, from the moment somebody wants it until it is switched off. It says "change" when the keys go somewhere else,
  * "press" for each key in the app, and "end".
  */
-export class Live extends EventTarget {
+class Live extends EventTarget {
   isOn = false;
   isFilled = false;
   /** Whether the app has the keys. */
@@ -456,7 +456,7 @@ export class Live extends EventTarget {
 const HONEST = 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.';
 
 /** Who has the keys, for the place under the TV while the app is on. */
-export function tellKeys(live) {
+function tellKeys(live) {
   const words = make('p', { className: 'keys' });
   words.setAttribute('role', 'status');
   const learned = new Set();
@@ -490,7 +490,7 @@ function makePanel(live) {
 }
 
 /** Whether this browser can run the app at all. */
-export const isAble = () => typeof WebAssembly === 'object';
+const isAble = () => typeof WebAssembly === 'object';
 
 /** One sentence for whoever waited. */
 export const nameProblem = ({ message }) => (Object.values(WORDS).includes(message) ? message : WORDS.broken);

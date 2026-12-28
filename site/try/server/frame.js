@@ -21,7 +21,7 @@ export function shareFrame(page, host) {
 
   let held = [];
   return {
-    press: (key, type) => press(page, key, type),
+    press: (key) => press(page, key),
     /** Whoever comes in with the keys of a keyboard is where the highlight is. The first stop of Flutter is one for screen readers, which find it anyway. */
     enter() {
       if (!isTyping(page)) page.document.querySelector('flutter-view')?.focus({ preventScroll: true });
@@ -103,9 +103,8 @@ function shareKeys(page, host) {
   };
 }
 
-/** One press, or only its beginning or end with a [type]. */
-function press(page, key, type) {
-  for (const it of type ? [type] : ['keydown', 'keyup']) {
+function press(page, key) {
+  for (const it of ['keydown', 'keyup']) {
     page.document.body.dispatchEvent(new page.KeyboardEvent(it, { key, code: key, bubbles: true, cancelable: true }));
   }
 }
