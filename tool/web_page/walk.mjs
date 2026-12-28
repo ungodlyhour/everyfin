@@ -7,6 +7,8 @@ import { find, openRig } from './rig.mjs';
 
 const isThere = (name) => `!!${find(name)}`;
 const { WEB_SERVERS, WEB_BROWSER, WEB_FILES } = process.env;
+/** So many seconds behind live count as there: `liveLag` in packages/core/lib/src/constants.dart. */
+const LIVE_LAG = 20;
 
 for (const file of WEB_SERVERS.split(':')) {
   const account = JSON.parse(readFileSync(file, 'utf8'));
@@ -317,6 +319,21 @@ for (const file of WEB_SERVERS.split(':')) {
       if (!Items.length) t.skip('no channels, see tool/test_server/live_tv.py');
       return Items.length && ((number) => Items.find((it) => it.ChannelNumber === number));
     };
+    /**
+     * Presses "Go to live" from far behind it. By playing on nobody comes any nearer to that, so what is right there soon after
+     * has jumped.
+     */
+    const goToLive = async ({ look, page, point, press, wait }) => {
+      await point();
+      const words = `[...document.querySelectorAll('flt-semantics-host *')].map((it) => it.getAttribute('aria-label') ?? '').join().match(/-([0-9]+):([0-9]+)/)`;
+      const [, minutes, seconds] = await wait('How far behind live that is', () => page.run(words));
+      const [{ at }, since] = [await look(), Date.now()];
+      const behind = minutes * 60 + +seconds;
+      assert.ok(behind > LIVE_LAG + 5, `Only ${behind} s behind live`);
+      await press('Go to live');
+      const isLive = (film) => !film.isJumping && at + behind + (Date.now() - since) / 1000 - film.at < LIVE_LAG;
+      return wait('A jump to live', () => look().then((film) => isLive(film) && film), 10000);
+    };
     /** Has the channel [Id] play in one tab until there are so many [seconds] of it. */
     const watchChannel = async ({ page, ask, look, press, wait }, { Id }, seconds) => {
       const server = await ask('/System/Info/Public');
@@ -352,20 +369,15 @@ for (const file of WEB_SERVERS.split(':')) {
     });
 
     test('goes back in a channel, and to live again', async (t) => {
-      const { jumpTo, look, page, point, press, see, signIn, wait } = await open();
+      const { jumpTo, look, page, signIn, wait } = await open();
       const find = await findChannels(t, ctx);
       if (!find) return;
       await signIn();
-      const { src } = await watchChannel(ctx, find('10.2'), 30);
+      const { src } = await watchChannel(ctx, find('10.2'), 40);
 
       await jumpTo(3);
       await wait('A jump back', async () => (({ at, isJumping }) => !isJumping && at > 3 && at < 10)(await look()));
-      await point();
-      const behind = `[...document.querySelectorAll('flt-semantics-host *')].map((it) => it.getAttribute('aria-label') ?? '').join().match(/-0:([0-9]+)/)?.[1]`;
-      const seconds = await wait('How far behind live that is', () => page.run(behind));
-      assert.ok(seconds >= 20 && seconds < 60, seconds);
-      await press('Go to live');
-      const film = await wait('A jump to live', async () => (({ at, ...film }) => at > 15 && film)(await look()));
+      const film = await goToLive(ctx);
 
       assert.equal(film.src, src);
       const lists = page.asked.filter((url) => url.includes('.m3u8'));
@@ -388,7 +400,7 @@ for (const file of WEB_SERVERS.split(':')) {
     });
 
     test('plays from its beginning what is still being recorded, up to its end', async (t) => {
-      const { ask, jumpTo, look, page, point, press, see, signIn, wait, watch } = await open();
+      const { ask, jumpTo, look, page, press, see, signIn, wait, watch } = await open();
       const find = await findChannels(t, ctx);
       if (!find) return;
       // It has films at any hour, and those are long.
@@ -399,7 +411,7 @@ for (const file of WEB_SERVERS.split(':')) {
         (await ask('/LiveTv/Recordings?isInProgress=true')).Items.find((it) => it.Name === CurrentProgram.Name),
       );
       await signIn();
-      await sleep(30000);
+      await sleep(40000);
       await page.run(`location.hash = '#title/${(await ask('/System/Info/Public')).Id}/${Id}'`);
       await press('Play');
       const { at } = await watch('The recording');
@@ -409,9 +421,7 @@ for (const file of WEB_SERVERS.split(':')) {
       await wait('A jump ahead', async () => (({ at, isJumping }) => !isJumping && at > 12 && at < 20)(await look()));
       await jumpTo(1);
       await wait('A jump back', async () => (({ at, isJumping }) => !isJumping && at > 1 && at < 9)(await look()));
-      await point();
-      await press('Go to live');
-      await wait('A jump to live', async () => (await look()).at > 15);
+      await goToLive(ctx);
       const { Items } = await ask('/LiveTv/Timers?isActive=true');
       await ask(`/LiveTv/Timers/${Items.find((it) => it.ChannelId === channelId).Id}`, { method: 'DELETE' });
 
