@@ -37,7 +37,11 @@ class TvBus {
   /// Services that never say anything.
   final silent = <String>{};
 
-  final asked = <({String address, Map<String, Object?> question})>[];
+  /// Services that say nothing before that.
+  final late = <String, Future<void>>{};
+
+  /// Under which name each was asked, which is none for the app itself.
+  final asked = <({String address, Map<String, Object?> question, String? name})>[];
   final _followers = <String, int>{};
   MockStreamHandlerEventSink? _sink;
 
@@ -46,7 +50,9 @@ class TvBus {
       if (question.address == address) question.question,
   ];
 
-  /// Tells everybody who follows [address].
+  bool isFollowed(String address) => _followers.containsKey(address);
+
+  /// Tells whoever follows [address].
   Future<void> say(String address, Map<String, Object?> answer) async {
     _sink!.success({'number': _followers[address], 'answer': answer});
     await pumpEventQueue();
@@ -54,9 +60,14 @@ class TvBus {
 
   Future<Object?> _answer(MethodCall call) async {
     final asks = (call.arguments as Map<Object?, Object?>).cast<String, Object?>();
+    if (call.method == 'forget') {
+      _followers.removeWhere((_, number) => number == asks['number']);
+      return null;
+    }
+
     final address = (asks['address']! as String).replaceFirst('luna://', '');
     final question = (asks['question']! as Map<Object?, Object?>).cast<String, Object?>();
-    asked.add((address: address, question: question));
+    asked.add((address: address, question: question, name: asks['name'] as String?));
     if (silent.contains(address)) {
       return Completer<Object?>().future;
     }
@@ -65,6 +76,7 @@ class TvBus {
         (address == _configService ? _describe(question) : answers[address]) ??
         {'returnValue': false, 'errorCode': -1, 'errorText': 'Denied method call'};
     if (call.method == 'ask') {
+      await late[address];
       return answer;
     }
 

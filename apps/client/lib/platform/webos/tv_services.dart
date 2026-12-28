@@ -29,12 +29,17 @@ class TvServices {
   bool hasRefused(String address) => _refused.contains(address);
 
   /// Null when the TV refuses, or says nothing at all.
-  Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async {
+  Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async =>
+      _understand(await put(address, question), address);
+
+  /// What the TV says, also when that is a no. Null when it says nothing within the [limit]. Some services only answer who has a
+  /// certain [name] on the bus. Without one it is the app.
+  Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration limit = _limit}) async {
     try {
       final answer = await _questions
-          .invokeMapMethod<Object?, Object?>('ask', {'address': _bus + address, 'question': question})
-          .timeout(_limit);
-      return _understand(answer?.cast(), address);
+          .invokeMapMethod<Object?, Object?>('ask', _describe(address, question, name: name))
+          .timeout(limit);
+      return answer?.cast();
     } on Exception catch (error) {
       _logger.debug('The TV did not answer $address: $error');
       return null;
@@ -42,25 +47,48 @@ class TvServices {
   }
 
   /// Hears now how things are, and again each time that changes, for as long as the app runs.
-  void follow(String address, TvAnswer question, {required void Function(TvAnswer answer) onAnswer}) {
-    final number = ++_followed;
-    _heard.where((told) => told.number == number).listen((told) {
-      if (_understand(told.answer, address) case final TvAnswer answer) {
+  void follow(String address, TvAnswer question, {required void Function(TvAnswer answer) onAnswer}) => hear(
+    address,
+    question,
+    onAnswer: (said) {
+      if (_understand(said, address) case final TvAnswer answer) {
         onAnswer(answer);
       }
-    });
-    unawaited(_begin(address, question, number: number));
+    },
+  );
+
+  /// The same with every no, and only until somebody calls what comes back. For the [name] see [put].
+  void Function() hear(
+    String address,
+    TvAnswer question, {
+    String name = '',
+    required void Function(TvAnswer answer) onAnswer,
+  }) {
+    final number = ++_followed;
+    final hearing = _heard.where((told) => told.number == number).listen((told) => onAnswer(told.answer));
+    unawaited(
+      _tell('follow', {
+        ..._describe(address, {...question, 'subscribe': true}, name: name),
+        'number': number,
+      }),
+    );
+    return () {
+      unawaited(hearing.cancel());
+      unawaited(_tell('forget', {'number': number}));
+    };
   }
 
-  Future<void> _begin(String address, TvAnswer question, {required int number}) async {
+  static Map<String, Object?> _describe(String address, TvAnswer question, {required String name}) => {
+    'address': _bus + address,
+    'question': question,
+    if (name.isNotEmpty) 'name': name,
+  };
+
+  Future<void> _tell(String what, Map<String, Object?> how) async {
     try {
-      await _questions.invokeMethod<void>('follow', {
-        'address': _bus + address,
-        'question': {...question, 'subscribe': true},
-        'number': number,
-      });
+      await _questions.invokeMethod<void>(what, how);
     } on Exception catch (error) {
-      _logger.debug('The TV does not tell of $address: $error');
+      _logger.debug('The TV did not take "$what" $how: $error');
     }
   }
 

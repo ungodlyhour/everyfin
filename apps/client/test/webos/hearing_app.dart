@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:client/logger.dart';
 import 'package:client/platform/webos/development_log.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_window.dart';
+import 'package:client/platform/webos/service_films.dart';
 import 'package:client/platform/webos/tv_services.dart';
 import 'package:client/platform/webos/webos_links.dart';
 import 'package:core/core.dart';
@@ -72,24 +74,29 @@ Future<void> _hear() async {
   const power = 'com.webos.service.tvpower/power2/getPowerState';
   _say('power, asked once: ${(await services.ask(power))?['state']}');
   services.follow(power, const {}, onAnswer: (answer) => _say('power ${answer['state']}'));
-  final films = FilmWindow(logger: logger);
-  _say('film window ${await films.open(isFree: true)}');
-  await films.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));
+  final window = FilmWindow(logger: logger);
+  _say('film window ${await window.open(isFree: true)}');
+  await window.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));
   // The real app has much to do before it gets there, and somebody may open it again meanwhile.
   await Future<void>.delayed(const Duration(seconds: 12));
   await WebosLinks().begin((address) {
     _say('address $address');
     if (address == _film) {
-      unawaited(_play(films, logger));
+      unawaited(_play(window, services, logger));
     }
   });
 }
 
 /// It never ends: whoever ends the app does so in the middle of it.
-Future<void> _play(FilmWindow window, Logger logger) async {
-  final films = FilmLibrary(NativeFilms(), logger: logger);
-  final place = await films.take(await window.open(isFree: true), (_) {});
-  await films.ask(FilmCall.load, place: place, text: _film, options: '{}');
+Future<void> _play(FilmWindow window, TvServices services, Logger logger) async {
+  final service = ServiceFilms(services, appId: Platform.environment['FLUTTER_APP_ID']!);
+  final films = FilmLibrary(
+    FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
+    logger: logger,
+  );
+  final name = await window.open(isFree: true);
+  final place = await films.take(name, (_) {});
+  await films.ask(FilmCall.load, place: place, text: _film, options: '{"option":{"windowId":"$name"}}');
   await films.ask(FilmCall.play, place: place);
   _say('film plays');
 }

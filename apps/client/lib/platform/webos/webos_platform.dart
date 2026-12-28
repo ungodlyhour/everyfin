@@ -17,9 +17,6 @@ import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/video_hole.dart';
 import 'back_button.dart';
-import 'player_library.dart';
-import 'player_services.dart';
-import 'player_window.dart';
 import 'tv_memory.dart';
 import 'tv_place.dart';
 import 'tv_services.dart';
@@ -31,7 +28,7 @@ import 'webos_player.dart';
 import 'webos_report.dart';
 import 'webos_screen.dart';
 
-/// LG TVs. Films play from webOS 26 on.
+/// LG TVs, from webOS 5 on.
 class WebosPlatform implements ClientPlatform {
   WebosPlatform._({
     required WebosFacts facts,
@@ -78,20 +75,13 @@ class WebosPlatform implements ClientPlatform {
       FileStore.open(Directory(directory)),
     ).wait;
     final appId = surroundings['FLUTTER_APP_ID'] ?? 'org.everyfin';
-    final forPlayer = PlayerServices(services, logger: logger, appId: appId);
     final platform = WebosPlatform._(
       facts: facts,
       store: store,
       clock: LinuxClock(rule: timeZone),
       screen: WebosScreen(services, appId: appId, logger: logger),
       otherApps: WebosApps(services),
-      player: WebosPlayer(
-        films: FilmLibrary(NativeFilms(), logger: logger),
-        window: FilmWindow(logger: logger),
-        appId: appId,
-        askShownRange: forPlayer.askShownRange,
-        changeVolume: forPlayer.changeVolume,
-      ),
+      player: WebosPlayer.onTv(services, logger: logger, appId: appId),
       memory: readMemory(),
       directory: directory,
       http: http,

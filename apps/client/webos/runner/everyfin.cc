@@ -122,7 +122,10 @@ int main(int count, char** arguments) {
   view.use_mouse_cursor = true;
   // Out here, so that the answers are on their way while the engine starts.
   Bus bus;
-  bus.Join(id);
+  // An app may use its ID as its name, or the one that the open webOS hands to each program. Without a name it can
+  // still ask.
+  const char* given = getenv("LS2_NAME");
+  bus.Join({id, given ? given : "", ""});
   flutter::FlutterViewController controller(view, flutter::DartProject(std::wstring(folder.begin(), folder.end())));
   auto* display = flutter::WebosWindow::Get().display();
   if (!controller.engine() || !controller.view() || !display) {
@@ -139,5 +142,6 @@ int main(int count, char** arguments) {
   }
   // Before the window goes away: a TV may freeze when a film outlives the window that shows it.
   EndFilms();
+  channels.EndFilms();
   return EXIT_SUCCESS;
 }

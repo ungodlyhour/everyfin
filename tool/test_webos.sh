@@ -97,13 +97,21 @@ expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"
 
-PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film" film:"unload.after=800" wait:8 end wait:3
-both
-expect "a film plays" "heard: film plays"
-expect "the app ends by itself, as after a word" "The app ended with 0\$"
-expect "and with all that belongs to an end" "The program ends by itself"
-expect "its window goes" "_Window_Id_1 is gone"
-expect_none "and no film outlives that" "the TV freezes"
+for old in "" yes; do
+  OLD_TV=$old PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film${old:+, on a TV with webOS 5}" \
+    film:"unload.after=800" wait:8 end wait:3
+  both
+  if [ "$old" ]; then
+    expect "its media service has the film" "Films go to the media service of the TV: .* has no NDL_MediaSetPlayer" "\[bus\] <- luna://com.webos.media/load"
+  else
+    expect_none "its library has the film" "luna://com.webos.media"
+  fi
+  expect "a film plays" "heard: film plays"
+  expect "the app ends by itself, as after a word" "The app ended with 0\$"
+  expect "and with all that belongs to an end" "The program ends by itself"
+  expect "its window goes" "_Window_Id_1 is gone"
+  expect_none "and no film outlives that" "the TV freezes"
+done
 
 NO_WINDOW=yes try "A TV without a window for it"
 both

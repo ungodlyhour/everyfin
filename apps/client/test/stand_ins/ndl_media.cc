@@ -367,13 +367,14 @@ __attribute__((visibility("default"))) const char* stand_in_said() {
 }
 }
 
+int NDL_MediaInit(int) { return Call("begin", ""); }
+#ifndef OLD_TV
+// webOS 5 has neither of these, and webOS 6 to 25 lack the second.
 int NDL_MediaSetPlayer(int place) {
   Lock lock(mutex);
   chosen = place;
   return 0;
 }
-int NDL_MediaInit(int) { return Call("begin", ""); }
-#ifndef OLD_TV
 int NDL_MediaInitWithWindowId(int, const char* window) { return Call("begin", std::string(" ") + window); }
 #endif
 int NDL_MediaSubscribeEvents(void (*hear)(char*)) {

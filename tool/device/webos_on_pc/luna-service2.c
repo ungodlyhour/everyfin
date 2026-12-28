@@ -1,6 +1,8 @@
 // The bus of the TV, on which programs ask its services. This writes down every question and answers with what answers.txt has for
 // the address, and with what comes on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses
-// in those words, and so it does with an address that is not in answers.txt: a TV has no such service.
+// in those words, and so it does with an address that is not in answers.txt: a TV has no such service. For films there is
+// apps/client/test/stand_ins/media_service.cc.
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -14,9 +16,14 @@ extern void g_source_set_callback(void*, int (*)(void*), void*, void*);
 extern unsigned g_source_attach(void*, void*);
 extern void g_source_unref(void*);
 extern void* g_main_loop_get_context(void*);
+extern void g_main_context_wakeup(void*);
+
+static const char media_clients[] = "com.webos.media.client.";
+static const char media_service[] = "luna://com.webos.media/";
 
 typedef struct {
   void* context;
+  char* name;
 } LSHandle;
 
 typedef struct {
@@ -47,6 +54,7 @@ typedef struct {
   const char* method;
   bool is_once;
   bool is_refused;
+  bool is_of_media;
 } Call;
 static Call calls[MOST_CALLS];
 static unsigned long count;
@@ -92,6 +100,8 @@ static void answer(unsigned long call, const char* payload) {
   g_source_set_callback(source, deliver, made, NULL);
   g_source_attach(source, calls[call].handle->context);
   g_source_unref(source);
+  // On a TV it comes in at a connection, which wakes whoever waits for that.
+  g_main_context_wakeup(calls[call].handle->context);
 }
 
 // With one of these words in it, a question is refused as a whole.
@@ -129,7 +139,7 @@ static void answer_from_file(unsigned long call, const char* address) {
   static const char scheme[] = "luna://";
   bool is_known = false;
   char line[4096];
-  FILE* file = fopen("/code/answers.txt", "r");
+  FILE* file = fopen("/run/answers.txt", "r");
   while (file && fgets(line, sizeof line, file)) {
     size_t name_length = strcspn(line, " \n");
     if (strncmp(address, scheme, strlen(scheme)) || strncmp(address + strlen(scheme), line, name_length) ||
@@ -161,6 +171,24 @@ static void answer_from_file(unsigned long call, const char* address) {
     snprintf(text, sizeof text, "{\"returnValue\":false,\"errorCode\":-1,\"errorText\":\"Service does not exist: %.200s.\"}", address);
     answer(call, text);
   }
+}
+
+static void on_media(unsigned long call, char* payload) {
+  pthread_mutex_lock(&lock);
+  answer(call, payload);
+  pthread_mutex_unlock(&lock);
+  free(payload);
+}
+
+static void* find_media(const char* name) {
+  static void* library;
+  library = library ? library : dlopen("libmedia_service.so", RTLD_NOW);
+  void* found = library ? dlsym(library, name) : NULL;
+  if (!found) {
+    fprintf(stderr, "[bus] there is no media service: %s\n", dlerror());
+    abort();
+  }
+  return found;
 }
 
 static void* read_pipe(void* data) {
@@ -222,13 +250,15 @@ bool LSRegister(const char* name, LSHandle** handle, LSError* error) {
   char folder[4096];
   const char* id = getcwd(folder, sizeof folder) ? strrchr(folder, '/') + 1 : "";
   fprintf(stderr, "[bus] joined as \"%s\"\n", name ? name : "");
-  if (name && strncmp(name, id, strlen(id))) {
+  // Whoever installs an app also lets it ask for films, for which every program has such a name (seen from webOS 5.4 to 11.2).
+  if (name && strncmp(name, id, strlen(id)) && strncmp(name, media_clients, strlen(media_clients))) {
     error->code = -1;
     error->message = "Invalid permissions for that name";
     return false;
   }
 
   *handle = calloc(1, sizeof **handle);
+  (*handle)->name = strdup(name ? name : "");
   return true;
 }
 bool LSRegisterApplicationService(const char* name, const char* app, LSHandle** handle, LSError* error) {
@@ -266,6 +296,13 @@ static bool ask(Call asked, const char* address, const char* payload, unsigned l
     *token = call;
   }
 
+  if (!strncmp(address, media_service, strlen(media_service))) {
+    calls[call].is_of_media = true;
+    void (*ask_media)(const char*, const char*, const char*, unsigned long, void (*)(unsigned long, char*)) =
+        find_media("media_service_ask");
+    ask_media(asked.handle->name, asked.method, payload, call, on_media);
+    return true;
+  }
   if (!strcmp(calls[call].method, "registerServerStatus")) {
     char text[512];
     const char* name = strstr(payload, "\"serviceName\":\"");
@@ -317,6 +354,10 @@ bool LSCallCancel(LSHandle* handle, unsigned long call, LSError* error) {
   pthread_mutex_lock(&lock);
   if (call < MOST_CALLS) {
     calls[call].listener = NULL;
+    if (calls[call].is_of_media) {
+      void (*leave)(const char*) = find_media("media_service_leave");
+      leave(handle->name);
+    }
   }
   pthread_mutex_unlock(&lock);
   return true;

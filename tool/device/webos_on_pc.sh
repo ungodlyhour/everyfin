@@ -18,7 +18,7 @@
 #   bus:"<method> <json>"   an answer of the TV to what the app asked on its bus
 #   wait:<seconds>, shot:<name>             it takes about 8 seconds until the first page is there
 # What the services of the TV answer is in tool/device/webos_on_pc/answers.txt. Without an answer a service is there and silent.
-# ANSWERS=<file> takes another one, for another TV. OLD_TV=yes has a library for films as before webOS 26.
+# ANSWERS=<file> takes another one, for another TV. OLD_TV=yes is one with webOS 5, whose library for films lacks what later ones have.
 # REAL_FILMS=yes has mpv decode the films, without showing them, so that they end and fail as they are. The rules count for nothing then.
 # NETWORK=<network of docker> lets the app reach a test server. Otherwise it has none. KEEP=yes goes on with the data of the
 # last time. PARAMETERS='{"switches":{"enable-impeller":true}}' starts the app with these. WAYLAND_DEBUG=1 writes down all that the app and
