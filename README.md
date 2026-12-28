@@ -4,6 +4,10 @@
 
 A native client for Jellyfin: one app for TVs, phones, tablets, computers and browsers, and the same on all of them.
 
+[![A film goes on from the TV to the phone, the tablet and the computer](docs/film.webp)](https://everyfin.org/film/)
+
+[Watch the whole film](https://everyfin.org/film/), 45 seconds with sound, or [try the app in your browser](https://everyfin.org/#try).
+
 It runs on [Android TV and Fire TV](#trying-it-on-a-fire-tv-or-android-tv), [Apple TV](#trying-it-on-an-apple-tv), [iPhone and iPad](#trying-it-on-an-iphone-or-ipad), [Android](#trying-it-on-an-android-phone-or-tablet), [Android Auto](#trying-it-in-a-car), [Windows](#trying-it-on-windows), [Mac](#trying-it-on-a-mac), [Linux](#trying-it-on-linux), in [browsers](#in-a-browser), on [Samsung TVs](#trying-it-on-a-samsung-tv) and [LG TVs](#trying-it-on-an-lg-tv).
 
 It plays films, series, live TV, recordings, music, photos and books, for everyone in the house. What it does and does not do yet, next to the official app, is in [docs/parity.md](docs/parity.md).
