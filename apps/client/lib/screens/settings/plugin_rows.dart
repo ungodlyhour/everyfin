@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/dialog.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -37,7 +38,7 @@ List<SettingRow> _listFeatures(PluginAnswer answer) {
       if (answer.isOn(feature) case final bool isOn)
         SettingRow(
           label: label,
-          detail: () => _describe(isOn: isOn, people: answer.countOf(feature)),
+          detail: () => _describe(answer, feature, isOn: isOn),
           icon: icon,
           onSelect: onSelect,
         ),
@@ -54,8 +55,26 @@ List<SettingRow> _listFeatures(PluginAnswer answer) {
 }
 
 /// Some are only on for those whom an administrator has chosen.
-String _describe({required bool isOn, required int? people}) =>
-    isOn && people != null ? plural('plugin_on_for', people) : SettingRow.describeFlag(isOn: isOn);
+String _describe(PluginAnswer answer, PluginFeature feature, {required bool isOn}) => switch (answer.countOf(feature)) {
+  final int people when isOn => plural('plugin_on_for', people),
+  _ => SettingRow.describeFlag(isOn: isOn, about: isOn ? _describeHours(answer.offer(feature)) : null),
+};
+
+/// Between which times a feature works, where it has any: `from 1:00 to 7:00`, by the clock of whoever has set them.
+String? _describeHours(FeatureOffer? offer) => switch (offer?.values) {
+  {'from': final String from, 'to': final String to} when from == to => t('plugin_downloads_always'),
+  {'from': final String from, 'to': final String to} => t('plugin_downloads_hours', {
+    'from': _formatHour(from),
+    'to': _formatHour(to),
+  }),
+  _ => null,
+};
+
+/// The plugin says `01:00`.
+String _formatHour(String hour) => switch (DateTime.tryParse('2000-01-01T$hour')) {
+  final DateTime time => formatTime(time),
+  null => hour,
+};
 
 String _describeChange() => t('plugin_change', {'app': appName});
 

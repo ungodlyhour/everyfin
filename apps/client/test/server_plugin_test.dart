@@ -123,6 +123,31 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (from, to, words) in [
+      ('01:00', '07:00', 'On  ·  from 01:00 to 07:00'),
+      ('03:00', '03:00', 'On  ·  at any hour'),
+      ('late', 'soon', 'On  ·  from late to soon'),
+    ]) {
+      testWidgets('an administrator reads when films are made: $words', (tester) async {
+        final ctx = await open(
+          tester,
+          answer: {
+            'plugin': '0.5.0',
+            'features': {
+              'downloads': {
+                'v': [1],
+                'on': true,
+                'from': from,
+                'to': to,
+              },
+            },
+          },
+        );
+        expect(ctx.lines.last, 'Downloads made overnight: $words');
+        await ctx.finish();
+      });
+    }
+
     testWidgets('nobody else hears of it', (tester) async {
       final ctx = await open(tester, isAdministrator: false);
 

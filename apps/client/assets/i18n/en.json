@@ -1101,6 +1101,8 @@
   "plugin_cancelled": "Installing {name} was cancelled",
   "plugin_change": "Whoever runs the server changes this in the Dashboard, under {app}.",
   "plugin_downloads": "Downloads made overnight",
+  "plugin_downloads_always": "at any hour",
+  "plugin_downloads_hours": "from {from} to {to}",
   "plugin_failed": "{name} couldn't be installed",
   "plugin_here": "{app} on this server",
   "plugin_installed": "{name} is installed",
