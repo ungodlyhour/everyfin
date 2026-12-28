@@ -20,7 +20,7 @@ void main() {
     expect(
       home.texts,
       says(
-        'Overnight, it is ready by about 04:15 tomorrow. It loads quickly then, as nothing has to be converted meanwhile.',
+        'Overnight, it is ready by about 04:15 tomorrow. It loads quickly then, by itself while this phone charges.',
       ),
     );
     expect((home.isLit('Overnight'), home.isLit('Now')), (true, false));

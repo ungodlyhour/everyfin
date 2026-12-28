@@ -501,6 +501,16 @@ class FakeTitles implements TitleKeeping {
 
   @override
   Future<void> tellWaiting({required bool isWaiting}) async => waiting.add(isWaiting);
+
+  /// The same of what servers make while nobody watches, and of what has come of that.
+  final toldNight = <NightNews?>[];
+  final toldArrived = <ArrivalNews?>[];
+
+  @override
+  Future<void> tellNight(NightNews? news) async => toldNight.add(news);
+
+  @override
+  Future<void> tellArrived(ArrivalNews? news) async => toldArrived.add(news);
 }
 
 class FakeSurface implements RemoteSurface {

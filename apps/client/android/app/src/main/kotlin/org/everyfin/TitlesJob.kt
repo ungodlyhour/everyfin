@@ -8,10 +8,7 @@ import android.content.Intent
 
 /** Has the program there while titles come. See [Titles]. */
 class TitlesJob : JobService() {
-    override fun onStartJob(params: JobParameters): Boolean {
-        Titles.of(this).onJob(this, params)
-        return true
-    }
+    override fun onStartJob(params: JobParameters) = Titles.of(this).onJob(this, params)
 
     /** The network is gone, or Android wants the room for others. */
     override fun onStopJob(params: JobParameters) = Titles.of(this).onJobEnd(params)

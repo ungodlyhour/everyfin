@@ -90,6 +90,9 @@ const downloadRoomInterval = Duration(seconds: 10);
 /// How often that is asked on other pages, so that what is made by then is loaded.
 const nightInterval = Duration(minutes: 1);
 
+/// At which hour people hear what has come to their phone while nobody looked.
+const arrivalHour = 7;
+
 /// To which times it is rounded up when something is ready, as nobody knows that to the minute.
 const readyStep = Duration(minutes: 15);
 

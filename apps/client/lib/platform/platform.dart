@@ -437,6 +437,34 @@ class DownloadNews {
   int get hashCode => _facts.hashCode;
 }
 
+/// What servers make for this device while nobody watches, and what of that is on its way since. Nobody sees any of it.
+class NightNews {
+  const NightNews({required this.next, required this.isLoading, required this.isRunning, required this.mayCost});
+
+  /// When it is worth asking them next. Null when they have made all of it.
+  final DateTime? next;
+
+  /// Whether some of it is made and not here yet.
+  final bool isLoading;
+
+  /// Whether that comes right now. Otherwise it waits for something, such as another network.
+  final bool isRunning;
+
+  /// Whether some of it may come where every byte costs something.
+  final bool mayCost;
+
+  (DateTime?, bool, bool, bool) get _facts => (next, isLoading, isRunning, mayCost);
+
+  @override
+  bool operator ==(Object other) => other is NightNews && other._facts == _facts;
+
+  @override
+  int get hashCode => _facts.hashCode;
+}
+
+/// What has come to this device while nobody looked, in words that the system can show.
+typedef ArrivalNews = ({String title, String detail, String kind, DateTime at});
+
 /// Keeps titles on this device, and has them come also while nobody looks at the app. See [Downloads].
 abstract interface class TitleKeeping {
   /// The device itself first, then what cards there are in it.
@@ -468,8 +496,15 @@ abstract interface class TitleKeeping {
   /// as there is any network, and again later until nothing is left. To be said after each try.
   Future<void> tellWaiting({required bool isWaiting});
 
-  /// The device has a network for that now.
+  /// The device has the app ask servers now, or tell them something.
   Stream<void> get wakes;
+
+  /// To be told whenever that changes, and only once servers were asked. The device starts the app at about that time, where it has
+  /// power and a network for it, and keeps it for what is on its way. It shows nothing of that. Null once nothing is left.
+  Future<void> tellNight(NightNews? news);
+
+  /// Has the device say once and without a sound, in the morning, what has come. Null when somebody has seen it by then.
+  Future<void> tellArrived(ArrivalNews? news);
 }
 
 /// The keyboard that the system of a TV has for all its apps. It fills the screen for one line of text.

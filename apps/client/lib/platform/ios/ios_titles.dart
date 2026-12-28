@@ -81,6 +81,13 @@ class IosTitles implements TitleKeeping {
   /// iOS decides when that is. See `Refresh.swift`.
   @override
   Future<void> tellWaiting({required bool isWaiting}) => _channel.invokeMethod('waiting', isWaiting);
+
+  @override
+  Future<void> tellNight(NightNews? news) async {}
+
+  /// iOS would first ask people whether the app may say anything at all, and nothing else here does.
+  @override
+  Future<void> tellArrived(ArrivalNews? news) async {}
 }
 
 /// What iOS loads by itself. It lies in a folder of its own until the app has put it together.

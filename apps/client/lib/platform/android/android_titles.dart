@@ -116,4 +116,27 @@ class AndroidTitles implements TitleKeeping {
 
   @override
   Future<void> tellWaiting({required bool isWaiting}) => _channel.invokeMethod('waiting', isWaiting);
+
+  /// See `Nights.kt`.
+  @override
+  Future<void> tellNight(NightNews? news) => _channel.invokeMethod('night', switch (news) {
+    null => null,
+    NightNews(:final next, :final isLoading, :final isRunning, :final mayCost) => {
+      'next': next?.millisecondsSinceEpoch,
+      'isLoading': isLoading,
+      'isRunning': isRunning,
+      'mayCost': mayCost,
+    },
+  });
+
+  @override
+  Future<void> tellArrived(ArrivalNews? news) => _channel.invokeMethod('arrived', switch (news) {
+    null => null,
+    (:final title, :final detail, :final kind, :final at) => {
+      'title': title,
+      'detail': detail,
+      'kind': kind,
+      'at': at.millisecondsSinceEpoch,
+    },
+  });
 }

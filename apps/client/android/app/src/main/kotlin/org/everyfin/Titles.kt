@@ -39,7 +39,7 @@ private const val UNASKED_NOTICE = 2002
 private const val OPEN = "titles"
 
 /** How long the program stays for titles that only wait, or until Dart has begun and says how it stands. */
-private const val PATIENCE_MS = 60_000L
+const val TITLES_PATIENCE_MS = 60_000L
 
 /**
  * How long a line stays that nothing renews. Before Android 14 it does not go with a job: when somebody swipes the app away, Android
@@ -111,6 +111,38 @@ fun nextOrder(known: TitlesOrder?, mayCost: Boolean, isRunning: Boolean, canBeBy
     else -> null
 }
 
+/** For as soon as there is a network, also after a restart of the phone. */
+fun newTitlesJob(app: Context, id: Int, mayCost: Boolean): JobInfo.Builder =
+    JobInfo.Builder(id, ComponentName(app, TitlesJob::class.java)).setPersisted(true).apply {
+        if (Build.VERSION.SDK_INT >= 28) {
+            // A server at home is there also where the internet is not, and behind a VPN.
+            val way = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            if (!mayCost) {
+                way.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            }
+            setRequiredNetwork(way.build())
+        } else {
+            setRequiredNetworkType(if (mayCost) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED)
+        }
+    }
+
+/** What leads to the titles on this phone. Makes no sound. */
+@Suppress("DEPRECATION") // Before Android 8 there were no channels.
+fun newTitlesNotice(app: Context, kind: String): Notification.Builder {
+    val open = Intent(app, MainActivity::class.java).setAction(OPEN)
+    val page = PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_IMMUTABLE)
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+        // Android takes none without a name.
+        val name = kind.ifEmpty { app.applicationInfo.loadLabel(app.packageManager) }
+        val channel = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW)
+        app.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        Notification.Builder(app, CHANNEL)
+    } else {
+        Notification.Builder(app).setPriority(Notification.PRIORITY_LOW)
+    }
+    return builder.setSmallIcon(R.drawable.notice).setContentIntent(page)
+}
+
 /**
  * Titles that are on their way to this phone. Dart fetches them. This keeps the program for that when there is no page, begins it again
  * for the rest, and shows how far it is. There is one per process of a phone.
@@ -133,6 +165,7 @@ class Titles private constructor(private val app: Context) {
     private val asked = Errand(JOB, TITLES_NOTICE, isAsked = true)
     private val unasked = Errand(JOB_UNASKED, UNASKED_NOTICE, isAsked = false)
     private val errands = listOf(asked, unasked)
+    private val nights = Nights(app, begin = ::wake, onEnd = { Outside.of(app).onTitles() })
 
     /** For what somebody pressed for. */
     private var service: TitlesService? = null
@@ -149,7 +182,7 @@ class Titles private constructor(private val app: Context) {
     private val giveUpTelling = Runnable { hearWaiting(isWaiting = true) }
 
     /** Whether the program has to stay. */
-    val isBusy get() = telling != null || errands.any { it.isFetching }
+    val isBusy get() = telling != null || nights.isBusy || errands.any { it.isFetching }
 
     /** What Android is told of what somebody pressed for, or of what comes by itself. */
     private inner class Errand(val id: Int, val notice: Int, val isAsked: Boolean) {
@@ -178,6 +211,8 @@ class Titles private constructor(private val app: Context) {
                     "tell" -> hear(AllTitlesNews.read(call.arguments()!!))
                     "ask" -> ask()
                     "waiting" -> hearWaiting(call.arguments()!!)
+                    "night" -> nights.hear(call.arguments<Map<String, Any?>>()?.let(NightNews::read))
+                    "arrived" -> nights.hearArrived(call.arguments())
                     "begin" -> {
                         isHeard = true
                         hold()
@@ -255,7 +290,7 @@ class Titles private constructor(private val app: Context) {
                 stand()
             }
         } else if (errand.isFetching && !main.hasCallbacks(errand.giveUp)) {
-            main.postDelayed(errand.giveUp, PATIENCE_MS)
+            main.postDelayed(errand.giveUp, TITLES_PATIENCE_MS)
         }
     }
 
@@ -275,14 +310,14 @@ class Titles private constructor(private val app: Context) {
     /** An ordinary job may be kept for hours until the phone is on Wi-Fi or charges. */
     private fun tellAtOnce() {
         if (Build.VERSION.SDK_INT >= 31) {
-            jobs.schedule(newJob(JOB_TO_TELL, mayCost = true).setExpedited(true).build())
+            jobs.schedule(newTitlesJob(app, JOB_TO_TELL, mayCost = true).setExpedited(true).build())
         } else {
             tellLater(delay = 0)
         }
     }
 
     private fun tellLater(delay: Long) {
-        val order = newJob(JOB_TO_TELL_LATER, mayCost = true)
+        val order = newTitlesJob(app, JOB_TO_TELL_LATER, mayCost = true)
             .setMinimumLatency(delay)
             .setBackoffCriteria(TELL_AGAIN_MS, JobInfo.BACKOFF_POLICY_LINEAR)
         jobs.schedule(order.build())
@@ -321,7 +356,7 @@ class Titles private constructor(private val app: Context) {
         }
     }
 
-    private fun build(errand: Errand, now: TitlesNews, order: TitlesOrder): JobInfo = newJob(errand.id, order.mayCost)
+    private fun build(errand: Errand, now: TitlesNews, order: TitlesOrder): JobInfo = newTitlesJob(app, errand.id, order.mayCost)
         .setExtras(now.keep().apply { putBoolean("mayCost", order.mayCost) })
         .apply {
             if (hasJobsByHand && order.isByHand) {
@@ -329,22 +364,6 @@ class Titles private constructor(private val app: Context) {
             }
         }
         .build()
-
-    /** For as soon as there is a network, also after a restart of the phone. */
-    private fun newJob(id: Int, mayCost: Boolean) = JobInfo.Builder(id, ComponentName(app, TitlesJob::class.java))
-        .setPersisted(true)
-        .apply {
-            if (Build.VERSION.SDK_INT >= 28) {
-                // A server at home is there also where the internet is not, and behind a VPN.
-                val way = NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                if (!mayCost) {
-                    way.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-                }
-                setRequiredNetwork(way.build())
-            } else {
-                setRequiredNetworkType(if (mayCost) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED)
-            }
-        }
 
     /** Before Android 14 the service has to begin while somebody looks. From there on it may not begin at all, see the manifest. */
     private fun stand() {
@@ -400,19 +419,32 @@ class Titles private constructor(private val app: Context) {
         }
     }
 
-    /** Android has a network for it. */
-    fun onJob(job: TitlesJob, params: JobParameters) {
-        val errand = errands.find { it.id == params.jobId } ?: return onJobToTell(job, params)
-        errand.job = job to params
-        hold()
-        show()
-        begin(errand)
+    /** Android has a network for it. Returns whether it goes on after this. */
+    fun onJob(job: TitlesJob, params: JobParameters): Boolean {
+        if (nights.owns(params)) {
+            return nights.onJob(job, params)
+        }
+
+        val errand = errands.find { it.id == params.jobId }
+        if (errand == null) {
+            onJobToTell(job, params)
+        } else {
+            errand.job = job to params
+            hold()
+            show()
+            begin(errand)
+        }
+        return true
     }
 
-    /** Dart tells everything by itself when it begins. */
     private fun onJobToTell(job: TitlesJob, params: JobParameters) {
         telling = job to params
-        main.postDelayed(giveUpTelling, PATIENCE_MS)
+        main.postDelayed(giveUpTelling, TITLES_PATIENCE_MS)
+        wake()
+    }
+
+    /** Dart tells and asks everything by itself when it begins. */
+    private fun wake() {
         val isThere = program != null
         Program.begin(app, emptyList(), isComingBack = false)
         if (isThere) {
@@ -422,6 +454,10 @@ class Titles private constructor(private val app: Context) {
 
     /** Returns whether something is left. */
     fun onJobEnd(params: JobParameters): Boolean {
+        if (nights.owns(params)) {
+            return nights.onJobEnd(params)
+        }
+
         val errand = errands.find { it.id == params.jobId } ?: return stopTelling(params, isWaiting = true)
         errand.job = null
         errand.isOrdered = false
@@ -450,7 +486,7 @@ class Titles private constructor(private val app: Context) {
             channel?.invokeMethod("go", null)
         }
         if (errand.news?.isRunning != true) {
-            main.postDelayed(errand.giveUp, PATIENCE_MS)
+            main.postDelayed(errand.giveUp, TITLES_PATIENCE_MS)
         }
     }
 
@@ -460,7 +496,7 @@ class Titles private constructor(private val app: Context) {
 
     /** Zero [lastsMs] is for as long as it is wanted. */
     private fun draw(now: TitlesNews?, lastsMs: Long = 0): Notification {
-        val builder = newBuilder(now?.kind.orEmpty())
+        val builder = newTitlesNotice(app, now?.kind.orEmpty())
             .setContentTitle(now?.title)
             .setContentText(now?.detail)
             .setOngoing(true)
@@ -478,21 +514,6 @@ class Titles private constructor(private val app: Context) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
         return builder.build()
-    }
-
-    @Suppress("DEPRECATION") // Before Android 8 there were no channels.
-    private fun newBuilder(kind: String): Notification.Builder {
-        val open = Intent(app, MainActivity::class.java).setAction(OPEN)
-        val page = PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_IMMUTABLE)
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            // Android takes none without a name.
-            val name = kind.ifEmpty { app.applicationInfo.loadLabel(app.packageManager) }
-            notices.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW))
-            Notification.Builder(app, CHANNEL)
-        } else {
-            Notification.Builder(app).setPriority(Notification.PRIORITY_LOW)
-        }
-        return builder.setSmallIcon(R.drawable.notice).setContentIntent(page)
     }
 
     companion object {

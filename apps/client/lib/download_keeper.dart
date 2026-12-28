@@ -18,6 +18,10 @@ void keepTitles(Services services) {
 
 typedef _Missing = ({Account account, PersonDownloads person, DownloadWish wish, DownloadProgress progress});
 
+/// Who has a title come: somebody who pressed for it, or the app by itself. Or somebody who has ordered it for the night, and who
+/// has not looked at the app since it was made.
+enum _Wisher { person, app, night }
+
 /// See [TitleKeeping.tell].
 typedef _AllNews = ({DownloadNews? asked, DownloadNews? unasked});
 
@@ -34,6 +38,7 @@ class DownloadKeeper {
        _keeping = keeping,
        _session = session,
        _isSeen = isSeen {
+    _downloads.isSeen = isSeen;
     _stops = [
       session.listen((_) => unawaited(_enter())),
       if (_services.platform.network case Network(:final way))
@@ -77,6 +82,13 @@ class DownloadKeeper {
   _AllNews _told = (asked: null, unasked: null);
   bool _hasTold = false;
 
+  /// The same of what servers make while nobody watches.
+  NightNews? _toldNight;
+  bool _hasToldNight = false;
+
+  /// How many titles have come while nobody looked. Null until what is here was read.
+  int? _arrived;
+
   void close() {
     for (final stop in [..._stops, ..._ofSession]) {
       stop();
@@ -89,10 +101,19 @@ class DownloadKeeper {
 
   /// Someone sees the app again.
   void show() {
+    _onSeen();
     unawaited(_isOpen ? _refresh() : _open());
     unawaited(_removeWatched());
     unawaited(_findServer());
     _look();
+  }
+
+  /// They see by themselves what has come meanwhile.
+  void _onSeen() {
+    if (_downloads.unseen.isNotEmpty) {
+      unawaited(_try(_downloads.see));
+      unawaited(_try(() => _keeping.tellArrived(null)));
+    }
   }
 
   /// Someone who has something here hears within a second that the server is away. When it is there, nothing waits for it
@@ -163,6 +184,9 @@ class DownloadKeeper {
     _opening?.cancel();
     await _try(_downloads.open);
     _isOpen = true;
+    if (_isSeen()) {
+      _onSeen();
+    }
     _tellSoon();
     if (_session.value case final Session session) {
       _follow(session);
@@ -179,9 +203,10 @@ class DownloadKeeper {
     _tellWaiting();
   });
 
-  /// The device may end the program as soon as it hears that all is told.
+  /// The device may end the program as soon as it hears that all is told, so what is on its way comes first.
   void _tellWaiting() => unawaited(
     _try(() async {
+      await _try(_tellNow);
       await _services.platform.store.flush();
       await _keeping.tellWaiting(isWaiting: _downloads.hasUntold.value);
     }),
@@ -253,16 +278,16 @@ class DownloadKeeper {
     }
   }
 
-  /// What is on its way, each wish with only those titles that somebody pressed for, or that the app has found by itself. One
-  /// that is both is where somebody pressed for it. The system need not keep the app for what a server has still to make.
-  Iterable<_Missing> _listMissing({required bool isAsked}) sync* {
+  /// What is on its way, each wish with only those titles that this [wisher] has come. One that the app has found by itself and
+  /// that somebody pressed for as well is theirs. The system need not keep the app for what a server has still to make.
+  Iterable<_Missing> _listMissing(_Wisher wisher) sync* {
     for (final account in _services.accounts.all.value) {
       final person = _downloads.of(account);
       for (final wish in person.wishes.where((wish) => !wish.isPaused)) {
-        bool isOfThese(BaseItemDto title) =>
-            wish.unasked.contains(title.id) ? !isAsked && !person.isAsked(title) : isAsked;
         final part = wish.copyWith(
-          titles: [...wish.titles.where((title) => isOfThese(title) && !person.isMadeLater(title))],
+          titles: [
+            ...wish.titles.where((title) => _findWisher(person, wish, title) == wisher && !person.isMadeLater(title)),
+          ],
         );
         final progress = person.sumUp(part);
         if (progress.phase == FetchPhase.running || progress.phase == FetchPhase.waiting) {
@@ -272,10 +297,23 @@ class DownloadKeeper {
     }
   }
 
+  /// Null where the same title is on its way for another wish.
+  static _Wisher? _findWisher(PersonDownloads person, DownloadWish wish, BaseItemDto title) {
+    if (person.isUnseen(title)) {
+      return _Wisher.night;
+    }
+
+    if (!wish.unasked.contains(title.id)) {
+      return _Wisher.person;
+    }
+
+    return person.isAsked(title) ? null : _Wisher.app;
+  }
+
   Future<void> _pauseAll() async {
     for (final (:person, :wish, account: _, progress: _) in [
-      ..._listMissing(isAsked: true),
-      ..._listMissing(isAsked: false),
+      ..._listMissing(_Wisher.person),
+      ..._listMissing(_Wisher.app),
     ]) {
       await person.pause(wish, isPaused: true);
     }
@@ -283,23 +321,86 @@ class DownloadKeeper {
 
   void _tellSoon() {
     if (_isOpen) {
-      _telling ??= Timer(downloadNewsInterval, () {
-        _telling = null;
-        final news = _findAllNews();
-        if (news != _told || !_hasTold) {
-          _told = news;
-          _hasTold = true;
-          unawaited(_try(() => _keeping.tell(asked: news.asked, unasked: news.unasked)));
-        }
-      });
+      _telling ??= Timer(downloadNewsInterval, () => unawaited(_try(_tellNow)));
     }
   }
+
+  Future<void> _tellNow() async {
+    _telling?.cancel();
+    _telling = null;
+    await _tellNight();
+    final news = _findAllNews();
+    if (news != _told || !_hasTold) {
+      _told = news;
+      _hasTold = true;
+      await _keeping.tell(asked: news.asked, unasked: news.unasked);
+    }
+    await _tellArrived();
+  }
+
+  /// The system may let the app go as soon as it hears when to begin it next. Until servers were asked nobody knows that.
+  Future<void> _tellNight() async {
+    final news = _findNightNews();
+    if (_refreshing == null && (news != _toldNight || !_hasToldNight)) {
+      _toldNight = news;
+      _hasToldNight = true;
+      await _keeping.tellNight(news);
+    }
+  }
+
+  /// Once for each that has come while nobody looked, together with the others.
+  Future<void> _tellArrived() async {
+    final arrived = [
+      for (final account in _services.accounts.all.value)
+        for (final title in _downloads.of(account).unseenHere) (account: account, title: title),
+    ];
+    final before = _arrived;
+    final count = {for (final (account: _, :title) in arrived) title.id}.length;
+    _arrived = count;
+    if (before == null || count <= before) {
+      return;
+    }
+
+    final (:account, :title) = arrived.first;
+    final now = _services.now().toLocal();
+    await _keeping.tellArrived((
+      title: count == 1 && account.pin == null ? nameDownload(title) : plural('downloads', count),
+      detail: t('ready_here'),
+      kind: t('downloads'),
+      at: DateTime(now.year, now.month, now.day + (now.hour < arrivalHour ? 0 : 1), arrivalHour),
+    ));
+  }
+
+  NightNews? _findNightNews() {
+    final next = _downloads.findNextNight();
+    final loading = [if (_downloads.unseen.isNotEmpty) ..._listMissing(_Wisher.night)];
+    if (next == null && loading.isEmpty) {
+      return null;
+    }
+
+    return NightNews(
+      next: next,
+      isLoading: loading.isNotEmpty,
+      isRunning: loading.any((one) => one.progress.phase == FetchPhase.running),
+      mayCost: _services.accounts.all.value.map(_downloads.of).any(_mayNightCost),
+    );
+  }
+
+  bool _mayNightCost(PersonDownloads person) => person.wishes.any(
+    (wish) =>
+        !wish.isPaused &&
+        wish.titles.any(
+          (title) => person.isMadeLater(title)
+              ? _downloads.mayCost(wish)
+              : person.isUnseen(title) && _mayCostNow(person, title),
+        ),
+  );
 
   /// Nothing is said of what comes by itself while it waits for what somebody pressed for. The device has the app there for
   /// that, and would only keep it for the other as well.
   _AllNews _findAllNews() {
-    final asked = _findNews([..._listMissing(isAsked: true)]);
-    final unasked = _findNews([..._listMissing(isAsked: false)]);
+    final asked = _findNews([..._listMissing(_Wisher.person)]);
+    final unasked = _findNews([..._listMissing(_Wisher.app)]);
     final isHeldBack = (asked?.isRunning ?? false) && !(unasked?.isRunning ?? false);
     return (asked: asked, unasked: isHeldBack ? null : unasked);
   }

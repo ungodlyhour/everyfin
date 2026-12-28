@@ -1,0 +1,186 @@
+import 'dart:async';
+
+import 'package:client/constants.dart';
+import 'package:client/platform/platform.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../../packages/core/test/fake_nights.dart';
+import 'downloads_home.dart';
+import 'harness.dart';
+import 'night_home.dart';
+
+/// What the server makes while nobody watches comes while nobody looks at the app: the device starts it for that, shows nothing of
+/// it, and says once in the morning what is there.
+void main() {
+  /// Somebody has put the phone away, with these ordered for the night.
+  Future<NightHome> sleep(WidgetTester tester, List<String> ids) async {
+    final home = await NightHome.start(tester, time: DownloadTime.overnight);
+    for (final id in ids) {
+      await home.take(id);
+    }
+    hideApp(tester);
+    await home.ctx.settle();
+    home.titles.told.clear();
+    home.titles.toldArrived.clear();
+    return home;
+  }
+
+  Future<void> wake(NightHome home) async {
+    home.titles.wake();
+    await home.ctx.settle(const Duration(seconds: 2));
+  }
+
+  /// Nothing of a file comes after its first words, until it is let go of.
+  void Function() hold(NightHome home) {
+    final held = Completer<void>();
+    home.titles.source.hold = () => held.isCompleted ? null : held.future;
+    return held.complete;
+  }
+
+  /// The next test begins with an app that somebody sees.
+  Future<void> finish(NightHome home) async {
+    if (home.ctx.tester.binding.lifecycleState == AppLifecycleState.paused) {
+      showApp(home.ctx.tester);
+    }
+    await home.finish();
+  }
+
+  testWidgets('the device hears when to begin the app, and that there is nothing to keep it for', (tester) async {
+    final home = await sleep(tester, ['film']);
+    final NightNews(:next, :isLoading, :isRunning, :mayCost) = home.titles.toldNight.last!;
+    final late = next!.difference(home.nights.readyAt);
+    expect(late, allOf(greaterThanOrEqualTo(nightAskDelay), lessThan(nightAskDelay + nightAskStep)));
+    expect((isLoading, isRunning, mayCost), (false, false, false));
+    await finish(home);
+  });
+
+  testWidgets('it hears so once where nobody has ordered anything', (tester) async {
+    final home = await NightHome.start(tester);
+    await home.wait();
+    expect(home.titles.toldNight, [null]);
+    await finish(home);
+  });
+
+  testWidgets('a film that is made comes without a word, and is told of in the morning', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.make('order1', 5000000);
+    final letGo = hold(home);
+    await wake(home);
+    final news = home.titles.toldNight.last!;
+    expect((news.next, news.isLoading, news.isRunning), (null, true, true));
+    expect(home.titles.toldArrived, isEmpty);
+
+    letGo();
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.here.titles.single.id, 'film');
+    expect(home.titles.toldNight.last, isNull);
+    expect(home.nights.orders, isEmpty);
+    expect(home.titles.told.nonNulls, isEmpty);
+    final (:title, :detail, :kind, :at) = home.titles.toldArrived.single!;
+    expect((title, detail, kind), ('The Long Way Home', 'Ready on this phone', 'Downloads'));
+    final now = testNow(tester).toLocal();
+    expect(at, DateTime(now.year, now.month, now.day, arrivalHour));
+    await finish(home);
+  });
+
+  testWidgets('the next one is asked for after a while, and both are told of together', (tester) async {
+    final home = await sleep(tester, ['film', 'season']);
+    home.nights.make('order1', 5000);
+    await wake(home);
+    final NightNews(:next, :isLoading, isRunning: _, mayCost: _) = home.titles.toldNight.last!;
+    expect((next != null, isLoading), (true, false));
+
+    home.nights.makeAll(5000);
+    await wake(home);
+    expect(home.titles.toldArrived.map((news) => news!.title), ['The Long Way Home', '3 downloads']);
+    await finish(home);
+  });
+
+  testWidgets('nobody hears by name what someone with a PIN has', (tester) async {
+    final home = await sleep(tester, ['film']);
+    final accounts = home.ctx.services.accounts;
+    await accounts.update(accounts.active.value!, (known) => known.copyWith(pin: () => '1234'));
+    home.nights.make('order1', 5000);
+    await wake(home);
+    expect(home.titles.toldArrived.last!.title, '1 download');
+    await finish(home);
+  });
+
+  testWidgets('whoever comes back meanwhile sees it come like all else, and is told nothing', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.make('order1', 5000000);
+    final letGo = hold(home);
+    await wake(home);
+    showApp(tester);
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.told.last!.isRunning, isTrue);
+    expect(home.titles.toldNight.last, isNull);
+
+    hideApp(tester);
+    letGo();
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.here.titles, hasLength(1));
+    expect(home.titles.toldArrived.nonNulls, isEmpty);
+    await finish(home);
+  });
+
+  testWidgets('whoever comes back later hears no more of it', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.make('order1', 5000);
+    await wake(home);
+    showApp(tester);
+    await home.ctx.settle();
+    expect(home.titles.toldArrived.last, isNull);
+    hideApp(tester);
+    await wake(home);
+    expect(home.titles.toldArrived.last, isNull);
+    await finish(home);
+  });
+
+  testWidgets('a program that the device begins without a page says nothing a second time', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1']);
+    final store = home.ctx.platform.store.values;
+    store['downloads_unseen'] = home.titles.folder.files.keys.singleWhere((name) => !name.startsWith('wish-'));
+    hideApp(tester);
+    await home.ctx.begin(phone: DownloadsHome.phone);
+    await home.ctx.settle(const Duration(seconds: 3));
+    expect(home.here.titles, hasLength(1));
+    expect(home.titles.toldArrived, isEmpty);
+
+    showApp(tester);
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.toldArrived, [null]);
+    expect(store, isNot(contains('downloads_unseen')));
+    await home.finish();
+  });
+
+  testWidgets('it may come over any network where somebody allowed that', (tester) async {
+    final home = await sleep(tester, ['film']);
+    await home.here.allowCost(home.here.wishes.single, isAllowed: true);
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.toldNight.last!.mayCost, isTrue);
+    await finish(home);
+  });
+
+  testWidgets('the device hears nothing new until the server has answered', (tester) async {
+    final home = await sleep(tester, ['film']);
+    final held = Completer<void>();
+    home.nights.make('order1', 5000);
+    const question = 'GET ${FakeNights.root}/orders';
+    final answers = home.ctx.server.answers;
+    final answer = answers[question]! as Object Function(ApiRequest request);
+    answers[question] = (ApiRequest request) => held.future.then((_) => (answer(request) as ApiResponse).body);
+    home.titles.toldNight.clear();
+    await wake(home);
+    expect(home.titles.toldNight, isEmpty);
+    final said = home.titles.waiting.length;
+
+    held.complete();
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect((home.titles.toldNight.last, home.titles.waiting.length), (null, said + 1));
+    await finish(home);
+  });
+}

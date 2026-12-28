@@ -9,7 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../packages/core/test/fake_folder.dart';
 import 'harness.dart';
 
-/// What Android is told of downloads. What it does with that is tested in `TitlesTest.kt`.
+/// What of a [file] of the app for Android a [pattern] finds.
+Set<String?> _findWords(String file, String pattern) => {
+  for (final match in RegExp(
+    pattern,
+  ).allMatches(File('android/app/src/main/kotlin/org/everyfin/$file').readAsStringSync()))
+    match[1],
+};
+
+/// What Android is told of downloads. What it does with that is tested in `TitlesTest.kt` and `NightsTest.kt`.
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   const channel = MethodChannel('client/titles');
@@ -80,10 +88,37 @@ void main() {
       {'asked': written, 'unasked': null},
       {'asked': null, 'unasked': written},
     ]);
-    final kotlin = File('android/app/src/main/kotlin/org/everyfin/Titles.kt').readAsStringSync();
-    expect(
-      {for (final match in RegExp(r'said\["(\w+)"\]').allMatches(kotlin)) match[1]},
-      {'asked', 'unasked', ...written.keys},
-    );
+    expect(_findWords('Titles.kt', r'said\["(\w+)"\]'), {'asked', 'unasked', ...written.keys});
   });
+
+  test(
+    'Android hears when to begin the app for the night, and what to say in the morning, in words that it knows',
+    () async {
+      final told = <(String, Object?)>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        told.add((call.method, call.arguments));
+        return null;
+      });
+      final sut = AndroidTitles(MemoryLogger(), isLineCostly: () => false);
+      await pumpEventQueue();
+      told.clear();
+
+      final next = DateTime.utc(2026, 1, 1, 4);
+      await sut.tellNight(NightNews(next: next, isLoading: true, isRunning: false, mayCost: true));
+      await sut.tellNight(null);
+      await sut.tellArrived((title: 'A film', detail: 'Ready', kind: 'Downloads', at: next));
+      await sut.tellArrived(null);
+
+      final at = next.millisecondsSinceEpoch;
+      final (night, arrived) = (
+        {'next': at, 'isLoading': true, 'isRunning': false, 'mayCost': true},
+        {'title': 'A film', 'detail': 'Ready', 'kind': 'Downloads', 'at': at},
+      );
+      expect(told.map((call) => call.$1), ['night', 'night', 'arrived', 'arrived']);
+      expect(told.map((call) => call.$2), [night, null, arrived, null]);
+      expect(_findWords('Nights.kt', r'said\["(\w+)"\]'), {...night.keys});
+      expect(_findWords('Nights.kt', r'"(title|detail|kind|at)"'), {...arrived.keys});
+      expect(_findWords('Titles.kt', r'"(\w+)" ->'), containsAll(['night', 'arrived']));
+    },
+  );
 }
