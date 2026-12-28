@@ -219,6 +219,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       !_isCovered &&
       !_isLocked &&
       !_isScrubbing &&
+      !_isHeldFast &&
       (_player.offer.value != null || _isLiveOffered) &&
       (_hasControls || !_isOfferOld);
 
@@ -449,16 +450,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     };
     _lastOffer = offer;
     if (!isSame) {
-      _renewOffer(isPassing: offer is SkipOffer || offer == null && _isLiveOffered);
+      _renewOffer(isPassing: _isOfferPassing);
     }
     _refresh();
   }
+
+  bool get _isOfferPassing => _lastOffer is SkipOffer || _lastOffer == null && _isLiveOffered;
 
   /// One that [isPassing] is only in sight for a while. After that it comes with the controls.
   void _renewOffer({required bool isPassing}) {
     _offerEnd?.cancel();
     _isOfferOld = false;
-    if (isPassing) {
+    if (isPassing && !_isHeldFast) {
       _offerEnd = Timer(offerTimeout, _ageOffer);
     }
   }
@@ -802,6 +805,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onHeldFast(bool isHeldFast) {
     if (mounted) {
       _isHeldFast = isHeldFast;
+      _offerEnd?.cancel();
+      if (!isHeldFast && !_isOfferOld) {
+        // Nobody saw it meanwhile.
+        _renewOffer(isPassing: _isOfferPassing);
+      }
       _refresh();
       _hideSoon();
     }

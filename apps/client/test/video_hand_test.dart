@@ -22,6 +22,8 @@ import 'live_tv_server.dart';
 const _upright = Size(390, 844);
 const _lying = Size(844, 390);
 const _start = Duration(minutes: 5);
+const _beforeIntro = Duration(seconds: 20);
+const _inIntro = Duration(seconds: 31);
 
 void main() {
   Future<TestContext> watch(
@@ -29,12 +31,13 @@ void main() {
     Size phone = _lying,
     EdgeInsets edges = EdgeInsets.zero,
     bool hasLevelPulls = true,
+    Duration from = _start,
   }) async {
     final ctx = TestContext(tester, newSeriesAnswers());
     await ctx.start(phone: phone, edges: edges);
     ctx.services.preferences.hasLevelPulls.value = hasLevelPulls;
     await ctx.play(newEpisode(1));
-    ctx.platform.player.sessions.last.position = _start;
+    ctx.platform.player.sessions.last.position = from;
     await ctx.settle(const Duration(seconds: 1));
     return ctx;
   }
@@ -572,6 +575,47 @@ void main() {
       await ctx.settle();
 
       expect((speed(ctx), hasControls(ctx)), (1, true));
+      await ctx.finish();
+    });
+
+    testWidgets('puts away what is offered, which has all of its time after that', (tester) async {
+      final skip = find.text('Skip intro');
+      final ctx = await watch(tester, from: _beforeIntro);
+      await hideControls(ctx);
+      ctx.platform.player.sessions.last.position = _inIntro;
+      await ctx.settle();
+      expect(skip, findsOneWidget);
+
+      final (finger, _) = await holdFast(ctx);
+      expect(skip, findsNothing);
+      await ctx.settle(offerTimeout);
+      await finger.up();
+      await ctx.settle();
+      expect(skip, findsOneWidget);
+      expect(hasControls(ctx), isFalse);
+      await ctx.settle(offerTimeout);
+
+      expect(skip, findsNothing);
+      final (again, _) = await holdFast(ctx);
+      await again.up();
+      await ctx.settle();
+      expect(skip, findsNothing, reason: 'that time was over');
+      await ctx.finish();
+    });
+
+    testWidgets('keeps what is offered meanwhile for later', (tester) async {
+      final skip = find.text('Skip intro');
+      final ctx = await watch(tester, from: _beforeIntro);
+      await hideControls(ctx);
+
+      final (finger, _) = await holdFast(ctx);
+      ctx.platform.player.sessions.last.position = _inIntro;
+      await ctx.settle(offerTimeout + const Duration(seconds: 1));
+      expect(skip, findsNothing);
+      await finger.up();
+      await ctx.settle();
+
+      expect(skip, findsOneWidget);
       await ctx.finish();
     });
 
