@@ -9,6 +9,10 @@ class ClientIdentity {
   final String version;
   final String device;
   final String deviceId;
+
+  /// The same app, as another device.
+  ClientIdentity on(String deviceId) =>
+      ClientIdentity(client: client, version: version, device: device, deviceId: deviceId);
 }
 
 class ApiRequest {
@@ -167,6 +171,10 @@ class JellyfinClient {
 
   JellyfinClient withToken(String? token) =>
       JellyfinClient(route: route, identity: identity, transport: transport, token: token);
+
+  /// The same sign-in from another device. A server does not mind.
+  JellyfinClient on(String deviceId) =>
+      JellyfinClient(route: route, identity: identity.on(deviceId), transport: transport, token: token);
 
   /// The only sign-in header Jellyfin 12 accepts by default. 10.11 accepts it too.
   String get authorization {

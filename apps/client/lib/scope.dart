@@ -940,6 +940,7 @@ class Session {
                   logger: _services.logger,
                 )
               : null,
+          seats: _services.platform.isAlone ? null : ChannelSeats(store: _services.platform.store),
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),

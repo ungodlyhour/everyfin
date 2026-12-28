@@ -7,6 +7,7 @@ import '../library/item_facts.dart';
 import '../library/library_change.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'channel_seats.dart';
 import 'kept_channel.dart';
 import 'open_streams.dart';
 import 'planner.dart';
@@ -31,6 +32,8 @@ enum _WayBack {
 
   /// Whether the server has the channel back also when the app does nothing more.
   bool get isLeftToServer => this == goodbye || this == conversion;
+
+  bool get isByReport => this == report || this == goodbye;
 }
 
 class PlaybackSnapshot {
@@ -82,6 +85,7 @@ class PlaybackReporter {
     required PlayQueue queue,
     OpenStreams? streams,
     KeptChannel? kept,
+    ChannelSeats? seats,
     void Function(LibraryChange change)? onStopped,
     DateTime Function() now = DateTime.now,
   }) : _client = client,
@@ -89,6 +93,7 @@ class PlaybackReporter {
        _queue = queue,
        _streams = streams ?? OpenStreams(),
        _kept = kept,
+       _seats = seats,
        _onStopped = onStopped,
        _now = now;
 
@@ -100,6 +105,13 @@ class PlaybackReporter {
 
   /// Null where nothing outlives the app.
   final KeptChannel? _kept;
+
+  /// Null where no other copy of the app can be open.
+  final ChannelSeats? _seats;
+
+  /// As whom the server has the channel that is claimed. That is this device, unless another copy of the app has a channel too.
+  late JellyfinClient _viewer = _client;
+  bool get _isSeated => _viewer != _client;
 
   /// Goes on while the device sleeps.
   final DateTime Function() _now;
@@ -163,6 +175,8 @@ class PlaybackReporter {
       return;
     }
 
+    final seat = channel.isConverted ? _seats?.take() ?? 1 : 1;
+    _viewer = seat == 1 ? _client : _client.on('${_client.identity.deviceId}-$seat');
     _claimed = plan;
     _isInSession = true;
     _heardAt = null;
@@ -171,7 +185,10 @@ class PlaybackReporter {
       await _reportOpen(channel);
     } on ServerUnreachable catch (error) {
       // Otherwise the server may know, and must not be told in another way that the channel is free.
-      _claimed = error.wasHeard ? plan : null;
+      if (!error.wasHeard) {
+        _claimed = null;
+        _seats?.free();
+      }
       rethrow;
     }
   }
@@ -205,7 +222,7 @@ class PlaybackReporter {
   }
 
   /// Of anything that moves the server reports on by itself, and would never notice that nobody is there.
-  Future<void> _reportOpen(OpenChannel? channel) => _client.session.reportPlaybackProgress(
+  Future<void> _reportOpen(OpenChannel? channel) => _viewer.session.reportPlaybackProgress(
     body: PlaybackProgressInfo.of(
       liveStreamId: channel?.liveStreamId,
       playSessionId: channel?.playSessionId,
@@ -384,9 +401,11 @@ class PlaybackReporter {
         try {
           await (plan.isChannel ? _reportStopped(stop) : _reportPlace(stop));
         } finally {
-          // That report does not name it, so this is its only way back, whether or not the server heard of the stop.
+          // That report does not name it then, so this is its only way back, whether or not the server heard of the stop.
           if (plan.channel case final OpenChannel channel when way == _WayBack.number) {
             await _closeUnclaimed(channel);
+          } else if (plan.channel case final OpenChannel channel when _isSeated && way.isByReport) {
+            await _reportEnd(channel, playSessionId: plan.playSessionId);
           }
         }
         _strike(plan, way);
@@ -571,6 +590,9 @@ class PlaybackReporter {
     await report();
     _wasSilent = _isSilentAt(sentAt);
     _heardAt = sentAt;
+    if (_claimed != null) {
+      _seats?.keep();
+    }
   }
 
   bool _isSilentAt(DateTime moment) =>
@@ -639,9 +661,7 @@ class PlaybackReporter {
       return;
     }
 
-    if (way == _WayBack.goodbye) {
-      _streams.settle(channel.liveStreamId);
-    }
+    way == _WayBack.goodbye ? _streams.settle(channel.liveStreamId) : _seats?.free();
     _kept?.strike(channel);
   }
 
@@ -659,6 +679,7 @@ class PlaybackReporter {
     }
 
     _leaveToServer(channel);
+    _seats?.leave();
     return isSilent ? _WayBack.conversion : _WayBack.goodbye;
   }
 
@@ -688,7 +709,7 @@ class PlaybackReporter {
   );
 
   /// Gives back what the server knows to be open here, and nothing else.
-  Future<void> _reportEnd(OpenChannel channel, {String? playSessionId}) => _client.session.reportPlaybackStopped(
+  Future<void> _reportEnd(OpenChannel channel, {String? playSessionId}) => _viewer.session.reportPlaybackStopped(
     body: PlaybackStopInfo.of(liveStreamId: channel.liveStreamId, playSessionId: playSessionId, failed: true),
   );
 
@@ -698,15 +719,20 @@ class PlaybackReporter {
     _kept?.strike(channel);
   }
 
-  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way) => PlaybackStopInfo.of(
-    itemId: snapshot.itemId,
-    playlistItemId: snapshot.entryId,
-    mediaSourceId: snapshot.plan.source.id,
-    liveStreamId: way == _WayBack.report || way == _WayBack.goodbye ? snapshot.plan.source.liveStreamId : null,
-    // The conversion of a film ends afterwards.
-    playSessionId: snapshot.plan.isChannel && way != _WayBack.conversion ? snapshot.plan.playSessionId : null,
-    positionTicks: snapshot.position.inTicks,
-  );
+  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, _WayBack way) {
+    final isGivenBack = way.isByReport && !_isSeated;
+    return PlaybackStopInfo.of(
+      itemId: snapshot.itemId,
+      playlistItemId: snapshot.entryId,
+      mediaSourceId: snapshot.plan.source.id,
+      liveStreamId: isGivenBack ? snapshot.plan.source.liveStreamId : null,
+      // The conversion of a film ends afterwards.
+      playSessionId: snapshot.plan.isChannel && (isGivenBack || way == _WayBack.number)
+          ? snapshot.plan.playSessionId
+          : null,
+      positionTicks: snapshot.position.inTicks,
+    );
+  }
 
   /// What the end of the session is to give back.
   String? _findInSession(PlaybackPlan plan) =>

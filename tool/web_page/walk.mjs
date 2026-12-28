@@ -407,6 +407,28 @@ for (const file of WEB_SERVERS.split(':')) {
       await ask(`/Items/${Id}`, { method: 'DELETE' });
     });
 
+    test('gives a channel back for each of two tabs that have it', async (t) => {
+      const { ask, openTab, page, signIn, wait } = await open();
+      const find = await findChannels(t, ctx);
+      if (!find) return;
+      const { TunerHosts } = await ask('/System/Configuration/livetv');
+      const tuner = new URL('open.json', TunerHosts[0].Url);
+      const countOpen = async () => (await (await fetch(tuner)).json()).filter((name) => name === find('82').Name).length;
+      const before = await countOpen();
+      await signIn();
+      await watchChannel(ctx, find('82'), 2);
+      // From then on the first is out of sight, and draws nothing.
+      const other = await openTab();
+      await watchChannel(other, find('82'), 2);
+
+      for (const tab of [page, other.page]) {
+        await tab.send('Page.navigate', { url: 'about:blank' });
+        await sleep(3000);
+      }
+
+      await wait('A tuner that is free', async () => (await countOpen()) === before);
+    });
+
     test('goes along with the buttons of the browser, and with media keys', async () => {
       const { page, key, look, play, signIn, wait } = await open();
       const ask = (action, more) => page.run(`self.offered.${action}(${JSON.stringify({ action, ...more })})`);

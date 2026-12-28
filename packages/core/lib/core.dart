@@ -118,6 +118,7 @@ export 'src/photos/picture_zoom.dart';
 export 'src/playback/anew_session.dart';
 export 'src/playback/bitrate_steps.dart';
 export 'src/playback/capabilities.dart';
+export 'src/playback/channel_seats.dart';
 export 'src/playback/chapters.dart';
 export 'src/playback/comeback.dart';
 export 'src/playback/connection.dart';

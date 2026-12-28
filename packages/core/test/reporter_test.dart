@@ -164,6 +164,22 @@ class _Context {
     List<Map<String, Object?>?> after = const [_still],
   }) => showSession(playing: null, before: before, after: after);
 
+  /// Another copy of the app that has the same [store] open, as another tab of a browser has.
+  PlaybackReporter openCopy() => PlaybackReporter(
+    client: server.client(),
+    logger: MemoryLogger(),
+    queue: PlayQueue(),
+    seats: ChannelSeats(store: store, now: () => time),
+    now: () => time,
+  );
+
+  /// Who told the server what, and about which channel and conversion.
+  Iterable<(String?, String, Object?, Object?)> get told => server.requests.map((request) {
+    final body = request.body as Map<String, Object?>?;
+    final device = RegExp('DeviceId="([^"]+)"').firstMatch(request.headers['Authorization']!)?[1];
+    return (device, '${request.method} ${request.uri.path}', body?['LiveStreamId'], body?['PlaySessionId']);
+  });
+
   /// What the server is told to be on here, by each report until its end.
   Iterable<Object?> get liveStreams => server.requests
       .where((request) => {'/Sessions/Playing', '/Sessions/Playing/Progress'}.contains(request.uri.path))
@@ -173,6 +189,9 @@ class _Context {
 
   Map<String, Object?> get report => reports.single! as Map<String, Object?>;
 }
+
+Matcher isToldBy(String device) =>
+    predicate<(String?, String, Object?, Object?)>((told) => told.$1 == device, 'told by $device');
 
 void main() {
   late _Context ctx;
@@ -1436,5 +1455,99 @@ void main() {
         expect(ctx.server.changes, [_end, _close]);
       });
     }
+  });
+
+  group('a channel that two copies of the app have on this device', () {
+    final snapshot = _newSnapshot(source: _channel);
+    late PlaybackReporter first;
+    late PlaybackReporter second;
+    setUp(() async {
+      (first, second) = (ctx.openCopy(), ctx.openCopy());
+      await first.claim(snapshot.plan);
+      await first.start(snapshot);
+      ctx.server.requests.clear();
+    });
+
+    Future<void> openSecond() async {
+      await second.claim(snapshot.plan);
+      await second.start(snapshot);
+    }
+
+    test('is claimed by each under a name of its own, while both play as this device', () async {
+      await openSecond();
+
+      expect(ctx.told, [
+        ('test-2', _claim, 'tuner1', 'session1'),
+        ('test-2', _claim, null, null),
+        ('test', 'POST /Sessions/Playing', null, 'session1'),
+      ]);
+    });
+
+    for (final isGoodbye in [false, true]) {
+      test('is given back by each under that name${isGoodbye ? ' when the copy ends' : ''}', () async {
+        await openSecond();
+        ctx.server.requests.clear();
+
+        await second.stop(snapshot, isGoodbye: isGoodbye);
+        await first.stop(snapshot, isGoodbye: isGoodbye);
+
+        final reports = ctx.told.where((told) => told.$2 == _report);
+        expect(reports, [
+          ('test', _report, null, null),
+          ('test-2', _report, 'tuner1', 'session1'),
+          ('test', _report, 'tuner1', 'session1'),
+        ]);
+      });
+    }
+
+    test('is given back under that name also when it never played', () async {
+      await second.claim(snapshot.plan);
+      ctx.server.requests.clear();
+
+      await second.abandon(snapshot.plan);
+
+      expect(ctx.told.last, ('test-2', _report, 'tuner1', null));
+    });
+
+    test('has this device to itself again once the first has given it back', () async {
+      await first.stop(snapshot);
+      ctx.server.requests.clear();
+
+      await openSecond();
+
+      expect(ctx.told.map((told) => told.$1), everyElement('test'));
+    });
+
+    test('leaves that name to the first for as long as the server may count that', () async {
+      await first.stop(snapshot, isGoodbye: true);
+      await openSecond();
+      expect(ctx.told.last.$1, 'test');
+      expect(ctx.told.where((told) => told.$2 == _claim), everyElement(isToldBy('test-2')));
+
+      ctx.now += leftConversionLimit;
+      ctx.server.requests.clear();
+      await ctx.openCopy().claim(snapshot.plan);
+      expect(ctx.told.first.$1, 'test');
+    });
+
+    test('keeps its name while it goes on', () async {
+      for (var span = 0; span < 4; span++) {
+        ctx.now += heardConversionLimit;
+        await first.progress(snapshot);
+      }
+      ctx.server.requests.clear();
+
+      await openSecond();
+
+      expect(ctx.told.first.$1, 'test-2');
+    });
+
+    test('is one of this device where nothing is converted, because its session gives that back', () async {
+      final plain = _newSnapshot(source: _channel, method: PlayMethod.directPlay);
+
+      await second.claim(plain.plan);
+
+      expect(ctx.told, [('test', _claim, 'tuner1', 'session1')]);
+    });
   });
 }
