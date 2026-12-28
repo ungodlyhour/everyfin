@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Front;
@@ -140,6 +141,21 @@ public sealed class FrontFeatureTests : IAsyncLifetime
         await _jellyfin.AskAs("administrator", "/everyfin/api/settings", HttpMethod.Delete);
 
         Assert.Equal(("web/", null), await Open("/"));
+    }
+
+    // Another administrator may press Save at that moment. It is on its way for as long as the disk takes to write.
+    [Fact]
+    public async Task What_is_still_being_saved_when_everything_is_deleted_does_not_turn_it_on_again()
+    {
+        var entrance = new Entrance();
+        var sut = new FrontFeature(new Kept(_jellyfin.Paths), entrance);
+        using var stop = new CancellationTokenSource();
+        await sut.Run(stop.Token);
+
+        await stop.CancelAsync();
+        await sut.SaveSettings(JsonSerializer.SerializeToElement(new FrontSettings(true)));
+
+        Assert.False(entrance.IsOurs);
     }
 
     [Fact]

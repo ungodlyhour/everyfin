@@ -4,10 +4,14 @@ namespace Jellyfin.Plugin.Everyfin.Frame;
 public sealed class Entrance
 {
     private volatile bool _isOurs;
+    private volatile bool _isClosed;
 
     public bool IsOurs
     {
-        get => _isOurs;
+        get => _isOurs && !_isClosed;
         set => _isOurs = value;
     }
+
+    /// <summary>Leads nobody to Everyfin until Jellyfin starts again, whatever is still being saved meanwhile.</summary>
+    public void Close() => _isClosed = true;
 }

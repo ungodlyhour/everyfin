@@ -24,7 +24,7 @@ public sealed class FrontFeature : Feature
     /// <summary>When everything is deleted, Jellyfin goes on without it at once.</summary>
     public override Task Run(CancellationToken stop)
     {
-        stop.Register(() => _entrance.IsOurs = false);
+        stop.Register(_entrance.Close);
         return Task.CompletedTask;
     }
 
