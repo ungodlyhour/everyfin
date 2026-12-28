@@ -50,8 +50,13 @@ static void fill(void* functions, size_t size) {
   }
 }
 
+static void come_to_front(void);
 static void forget(struct wl_resource* resource) {
-  window = window == resource ? NULL : window;
+  if (window == resource) {
+    window = NULL;
+    // Whichever app comes next is in front, also when this one was behind another.
+    come_to_front();
+  }
   keyboard = keyboard == resource ? NULL : keyboard;
 }
 
@@ -258,6 +263,13 @@ static void give_buttons(uint32_t state) {
     weston_keyboard_start_grab(keys, &other_app);
   } else {
     weston_keyboard_end_grab(keys);
+  }
+}
+
+static void come_to_front(void) {
+  is_behind = false;
+  if (weston_seat_get_keyboard(&seat)) {
+    give_buttons(WL_WEBOS_SHELL_SURFACE_STATE_FULLSCREEN);
   }
 }
 

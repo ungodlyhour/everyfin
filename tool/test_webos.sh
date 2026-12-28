@@ -81,6 +81,10 @@ expect "it comes to the front by itself, whichever word the TV has for that" "he
   "heard: state resumed" "heard: button down right" "heard: state paused" "The TV says of the app: relaunch" "heard: state resumed" "heard: button down left"
 expect_none "and is not started anew" "starts it anew"
 
+try "Closed behind another app" hide close wait:3 start wait:12 right
+both
+expect "the next one has the buttons" "heard: state paused" "heard: size" "heard: button down right"
+
 address='everyfin://title/s1/m1'
 PARAMETERS="{\"windowLog\":true,\"parameters\":{\"contentTarget\":\"$address\"},\"switches\":{\"enable-impeller\":true,\"dart-flags\":\"x\"}}" \
   try "Started with parameters" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://title/s1/m2"}}' \
