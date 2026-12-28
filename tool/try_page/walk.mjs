@@ -202,7 +202,8 @@ suite('The try-out', () => {
     // The value stands on the second line of the row.
     const isSaid = async () => (await listNames('Start early')).includes('Start early\n5 minutes');
     await wait('The row with it', isSaid);
-    await wait('The page behind it', async () => !(await isThere('Start early')) || (await press('Close'), false));
+    // The menu may go by itself between the look and the press, so this never waits for its button.
+    await wait('The page behind it', async () => !(await isThere('Start early')) || page.run(`${find('Close')}?.click()`));
     await press('Recording options');
     await wait('The row with it once more', isSaid);
   });
