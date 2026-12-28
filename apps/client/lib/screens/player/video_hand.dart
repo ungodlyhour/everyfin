@@ -83,6 +83,30 @@ enum _Side { left, middle, right }
 
 enum _Pull { none, place, level, shape }
 
+/// Holding is for one finger. A second one ends the wait for it, because two could not pinch any more once this has won.
+class _Hold extends LongPressGestureRecognizer {
+  _Hold() : super(supportedDevices: fingers);
+
+  /// After that it cannot be taken back, and whoever listens has to end it.
+  bool _hasBegun = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    if (event.pointer == primaryPointer) {
+      _hasBegun = false;
+    } else if (!_hasBegun) {
+      resolve(GestureDisposition.rejected);
+    }
+  }
+
+  @override
+  void didExceedDeadline() {
+    _hasBegun = true;
+    super.didExceedDeadline();
+  }
+}
+
 class _VideoHandState extends State<VideoHand> {
   /// A pull all across the picture goes as far as this.
   static const _reach = Duration(seconds: 90);
@@ -458,31 +482,41 @@ class _VideoHandState extends State<VideoHand> {
       _onUp(event);
       _endPull(isMeant: false);
     },
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: RawGestureDetector(
       excludeFromSemantics: true,
-      supportedDevices: fingers,
-      onTapUp: _onTap,
-      onLongPress: () => _isSpent ? null : _speedUp(),
-      onLongPressUp: _slowDown,
-      onLongPressCancel: _slowDown,
-      onScaleStart: _startPull,
-      onScaleUpdate: _goOn,
-      onScaleEnd: (_) => _endPull(isMeant: true),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.buildClicks(onHold: _speedUp, onLetGo: _slowDown),
-          IgnorePointer(
-            child: ValueListenableBuilder(
-              valueListenable: _sign,
-              builder: (context, sign, _) => AnimatedSwitcher(
-                duration: focusDuration,
-                child: sign == null ? null : Align(key: ValueKey(_signPlace), alignment: _signPlace, child: sign),
+      gestures: {
+        _Hold: GestureRecognizerFactoryWithHandlers<_Hold>(
+          _Hold.new,
+          (hold) => hold
+            ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+            ..onLongPress = (() => _isSpent ? null : _speedUp())
+            ..onLongPressUp = _slowDown
+            ..onLongPressCancel = _slowDown,
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: fingers,
+        onTapUp: _onTap,
+        onScaleStart: _startPull,
+        onScaleUpdate: _goOn,
+        onScaleEnd: (_) => _endPull(isMeant: true),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.buildClicks(onHold: _speedUp, onLetGo: _slowDown),
+            IgnorePointer(
+              child: ValueListenableBuilder(
+                valueListenable: _sign,
+                builder: (context, sign, _) => AnimatedSwitcher(
+                  duration: focusDuration,
+                  child: sign == null ? null : Align(key: ValueKey(_signPlace), alignment: _signPlace, child: sign),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

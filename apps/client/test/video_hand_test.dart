@@ -512,6 +512,37 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is for one finger, and two that rested can still pinch', (tester) async {
+      final ctx = await watch(tester);
+      final finger = await ctx.fingers.touch(at(ctx, 0.3));
+      await tester.pump(kPressTimeout);
+      final from = at(ctx, 0.5);
+      final other = await ctx.fingers.touch(from);
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      expect((speed(ctx), hasControls(ctx)), (1, true));
+      expect(find.text('2×'), findsNothing);
+
+      await goOn(ctx, other, from, const [60, 120, 180]);
+      expect(ctx.services.preferences.pictureShape.value, PictureShape.zoom);
+      await finger.up();
+      await other.up();
+      await ctx.settle();
+
+      expect(did(ctx, 'speed 2'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('does not begin after another finger was there', (tester) async {
+      final ctx = await watch(tester);
+      final finger = await ctx.fingers.touch(at(ctx, 0.3));
+      await ctx.fingers.tap(at(ctx, 0.5));
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+
+      expect(did(ctx, 'speed 2'), isEmpty);
+      await finger.up();
+      await ctx.finish();
+    });
+
     for (final (name, stop, isOver) in <(String, Future<void> Function(TestContext ctx), bool)>[
       ('is paused from elsewhere', (ctx) => ctx.session.player.pause(), false),
       ('ends', (ctx) async => ctx.platform.player.sessions.last.sink.add(const PlayerEnded()), true),
