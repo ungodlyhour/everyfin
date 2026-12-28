@@ -112,6 +112,21 @@ jobs:
             .toolchain/dolby_vision
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
+  # The app for LG TVs, whose build looks at everything that is in the package. Nothing of it is kept from one time to the next, because
+  # GitHub throws away what is oldest above 10 GB, and there is more than that already.
+  lg-tv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/setup.sh webos
+      - run: tool/build_webos.sh
+      # On a pretended TV, which draws by software and goes by the clock.
+      - run: tool/test_webos.sh
+        if: github.event_name == 'push'
+
   # The app for browsers, and what it does in one, with a server of each kind.
   web:
     runs-on: ubuntu-24.04
