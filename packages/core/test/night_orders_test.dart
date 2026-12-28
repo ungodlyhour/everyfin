@@ -1216,6 +1216,18 @@ void main() {
       expect(nights.asked, ['POST /forecast']);
     });
 
+    test('of the next episodes only those are asked about that do not come with their season', () async {
+      addEpisodes(3);
+      await take('season1', kind: DownloadKind.whole, quality: Quality.best);
+      await ctx.run(() => ctx.of().removeTitles({'s1e2'}));
+      final draft = await begin(['series']);
+      expect((draft.canWait, draft.nightCount), (true, 1));
+      expect(nights.foretold.single['source'], 's1e2');
+      await ctx.run(() => draft.add(time: _night));
+      await settle();
+      expect([for (final wish in nights.wishes) wish['source']], ['s1e2']);
+    });
+
     test('there is nothing to wait for where the file comes as it is', () async {
       final draft = draftOf(['film']);
       await ctx.run(() => draft.chooseQuality(OfferPart.videos, Quality.best));

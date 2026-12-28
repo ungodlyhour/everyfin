@@ -607,9 +607,10 @@ class _OfferSheetState extends State<OfferSheet> {
       else if (missing > 0 && !(all == 1 && _draft.file != null)) ...[
         t(offer.refusal == CopyRefusal.notAllowed ? 'download_no_copies' : 'download_unplayable'),
         if (all > 1) t('download_left_out', {'missing': missing, 'count': all}),
-      ] else if (offer.titles.isEmpty)
+      ] else if (offer.titles.isEmpty && offer.known.isEmpty)
         t('download_nothing_next'),
       if (_draft.isHereAlready) t('download_here_already'),
+      if (_draft.isSomeKnown) t('download_known_stay'),
       if (_draft.hasNext) plural('download_series_next', _draft.readyCount),
       if (!_draft.canCome) ..._describeGaps(),
       if (_session.profile.isAdministrator && _draft.gaps.any((it) => it.gap == QualityGap.codecSwitchedOff))

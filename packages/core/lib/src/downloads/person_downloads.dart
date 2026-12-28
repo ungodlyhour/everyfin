@@ -46,6 +46,7 @@ class DownloadOffer {
     required this.kind,
     required this.titles,
     required this.room,
+    this.known = const [],
     this.holder,
     this.parents = const [],
     this.quality = Quality.best,
@@ -59,25 +60,30 @@ class DownloadOffer {
     [final only] => only,
     _ => DownloadOffer(
       kind: DownloadKind.whole,
-      titles: [
-        ...{
-          for (final offer in offers)
-            for (final title in offer.titles) title.item.id: title,
-        }.values,
-      ],
+      titles: _listOnce(offers.expand((offer) => offer.titles)),
+      known: _listOnce(offers.expand((offer) => offer.known)),
       room: offers.map((offer) => offer.room).reduce(min),
       quality: offers.first.quality,
     ),
   };
 
+  static List<OfferedTitle> _listOnce(Iterable<OfferedTitle> titles) => [
+    ...{for (final title in titles) title.item.id: title}.values,
+  ];
+
   final DownloadKind kind;
   final List<OfferedTitle> titles;
+
+  /// Those of the next episodes that somebody has already, or that come with something else, such as their season. In
+  /// whatever quality that is, they do not come a second time, so nothing is said here of their files.
+  final List<OfferedTitle> known;
 
   /// The same with only those that [isMeant].
   DownloadOffer withTitles(bool Function(OfferedTitle title) isMeant) => DownloadOffer(
     kind: kind,
     titles: [...titles.where(isMeant)],
     room: room,
+    known: [...known.where(isMeant)],
     holder: holder,
     parents: parents,
     quality: quality,
@@ -124,7 +130,7 @@ class DownloadOffer {
   Set<QualityGap> get gaps => {for (final title in titles) ...?chooseFile(title.files)?.gaps};
 
   /// All that the server has told of for it: the titles, and what they belong to.
-  Iterable<BaseItemDto> get _items => [for (final title in titles) title.item, ?holder, ...parents];
+  Iterable<BaseItemDto> get _items => [for (final title in titles.followedBy(known)) title.item, ?holder, ...parents];
 
   /// How many titles come as a copy that the server makes for this device. Then [size] is only a guess.
   int get copyCount => titles.where((title) => chooseFile(title.files)?.copy != null).length;
@@ -545,9 +551,21 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       refused: findNextOf(item)?.refused ?? const {},
     );
     final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
+    final others = kind == DownloadKind.next
+        ? _listOthers(DownloadWish.keyOf(kind, item), quality: quality)
+        : const <String, BaseItemDto>{};
+    bool isKnown(BaseItemDto title) => others.containsKey(title.id);
     return DownloadOffer(
       kind: kind,
-      titles: await _offer(titles, isEachFile: kind == DownloadKind.title, quality: quality),
+      titles: await _offer(
+        [...titles.where((title) => !isKnown(title))],
+        isEachFile: kind == DownloadKind.title,
+        quality: quality,
+      ),
+      known: [
+        for (final title in titles.where(isKnown))
+          (item: title, files: const [], isHere: _known.here.containsKey(title.id)),
+      ],
       room: await _downloads.getRoom(),
       holder: holder,
       parents: await finder.getParents(titles, holder: holder),
@@ -566,6 +584,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       isEachFile: offer.kind == DownloadKind.title,
       quality: quality,
     ),
+    known: offer.known,
     room: await _downloads.getRoom(),
     holder: offer.holder,
     parents: offer.parents,
@@ -706,15 +725,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     DownloadTime time = DownloadTime.now,
   }) async {
     final isAll = await _takeOffers([offer]);
-    final titles = await _choose(
-      offer.titles,
-      wanted: file,
-      audioIndex: audioIndex,
-      time: time,
-      // Whoever has just chosen another version or sound of one of them means that one.
-      known: offer.kind == DownloadKind.next ? _listOthers(offer.key!, quality: offer.quality) : const {},
-    );
-    if (titles.isEmpty && offer.kind != DownloadKind.next) {
+    final isNext = offer.kind == DownloadKind.next;
+    // Whoever has just chosen another version or sound of one of them means that one.
+    final others = isNext ? _listOthers(offer.key!, quality: offer.quality) : const <String, BaseItemDto>{};
+    final titles = [
+      ...offer.known.map((title) => others[title.item.id]).nonNulls,
+      ...await _choose(offer.titles, wanted: file, audioIndex: audioIndex, time: time, known: others),
+    ];
+    if (titles.isEmpty && !isNext) {
       return;
     }
 
@@ -725,7 +743,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         _account.id,
         DownloadWish(
           kind: offer.kind,
-          titles: offer.kind == DownloadKind.next ? _withHere(before, titles) : titles,
+          titles: isNext ? _withHere(before, titles) : titles,
           addedAt: _now(),
           holder: offer.holder,
           parents: offer.parents,
@@ -743,12 +761,19 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
   }
 
-  /// Those of all wishes but the one with this [key], as they are meant to come. Only of those in one [quality], if any.
-  Map<String, BaseItemDto> _listOthers(String key, {Quality? quality}) => {
-    for (final wish in wishes)
-      if (wish.key != key && wish.quality == (quality ?? wish.quality))
+  /// The titles of all wishes but the one with this [key], as they are meant to come. Of one that several have it is the one
+  /// in this [quality], if there is any.
+  Map<String, BaseItemDto> _listOthers(String key, {required Quality quality}) {
+    final others = wishes.where((wish) => wish.key != key);
+    final (same, different) = (
+      others.where((wish) => wish.quality == quality),
+      others.where((wish) => wish.quality != quality),
+    );
+    return {
+      for (final wish in different.followedBy(same))
         for (final title in wish.titles) title.id!: title,
-  };
+    };
+  }
 
   /// The next episodes with those that are here of what was wanted [before]. Nobody has said that these are to go.
   List<BaseItemDto> _withHere(DownloadWish? before, List<BaseItemDto> next) {
@@ -1614,7 +1639,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       );
       final ids = {for (final title in next) title.id};
       final known = {for (final title in wish.titles) title.id};
-      final others = _listOthers(wish.key);
+      final others = _listOthers(wish.key, quality: wish.quality);
       final unknown = [...next.where((title) => !known.contains(title.id))];
       final added = [
         ...unknown.map((title) => others[title.id]).nonNulls,

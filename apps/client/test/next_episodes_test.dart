@@ -94,6 +94,26 @@ void main() {
     });
   });
 
+  testWidgets('have no size where all of them come with their season, in whatever quality', (tester) async {
+    final home = await NightHome.start(tester);
+    for (final id in ['e1', 'e2']) {
+      (home.items[id]!['MediaSources']! as List<Map<String, Object?>>).single['Bitrate'] = 4000000;
+    }
+    await home.take('season');
+    await home.tap(home.button('Now'));
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.here.titles, hasLength(2));
+
+    await home.take('series', isAsked: true);
+    await home.tap(row(_keep));
+    await home.tap(find.text('As it is on your server'));
+    await home.ctx.shoot('with-season');
+    expect(home.buttons, ['Download']);
+    expect(home.texts, says('Episodes that are here already, or on their way, stay as they are.'));
+    expect(home.texts, isNot(says('You have seen every episode')));
+    await home.finish();
+  });
+
   testWidgets('one that came by itself as well goes at once, and stays away', (tester) async {
     final home = DownloadsHome(tester)..have(['e1', 'series']);
     await home.start();

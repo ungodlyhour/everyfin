@@ -463,6 +463,73 @@ void main() {
       expect((removesWatched, quality), (true, _small));
     });
 
+    group('that come with their season in another quality', () {
+      setUp(() async {
+        for (var episode = 1; episode <= 5; episode++) {
+          home.addFile('/Items/s2e$episode/Download', size);
+        }
+        await ctx.take('season1', kind: DownloadKind.whole, quality: _small);
+      });
+
+      test('do not come a second time, and only the others have a size', () async {
+        final before = ctx.files;
+        final asked = questions().length;
+        final sut = await ask(['series']);
+        expect((sut.size, sut.sizeIn(OfferPart.videos, _small)), (0, 0));
+        expect((sut.canCome, sut.isHereAlready, sut.isWorthAsking), (true, false, false));
+        expect((sut.isSomeKnown, sut.bitrateOf(OfferPart.videos)), (true, fileOf('s1e1')['Bitrate']));
+        // The only one that is new is nobody's choice.
+        await ctx.run(() => sut.chooseReadyCount(6));
+        expect((sut.size, sut.files.length), (size, 0));
+        await ctx.run(() => sut.chooseReadyCount(7));
+        expect((sut.size, sut.sizeIn(OfferPart.videos, _small)), (2 * size, 2 * (100000 * 18 ~/ 8)));
+
+        await ctx.run(sut.add);
+        expect(questions(), hasLength(asked));
+        expect(ctx.files.difference(before), {'srv-s2e1.mkv', 'srv-s2e2.mkv'});
+        final DownloadWish(:titles, :quality) = ctx.of().wishes.last;
+        expect((titles.length, quality), (7, Quality.best));
+
+        final again = await ask(['series']);
+        await ctx.run(() => again.chooseReadyCount(7));
+        expect((again.isHereAlready, again.canCome, again.isSomeKnown), (true, false, false));
+      });
+
+      test('are new only where one of them is chosen by itself as well', () async {
+        final sut = await ask(['s1e1']);
+        await ctx.run(() => sut.chooseReadyCount(1));
+        expect((sut.size, sut.isSomeKnown), (size, false));
+        await ctx.run(() => sut.chooseReadyCount(2));
+        expect((sut.size, sut.isSomeKnown), (size, true));
+      });
+
+      test('are here already once they are followed, whichever quality somebody looks at', () async {
+        await ctx.take('series', kind: DownloadKind.next);
+        final sut = await ask(['series']);
+        expect((sut.isHereAlready, sut.isSomeKnown), (true, false));
+        await ctx.run(() => sut.chooseQuality(OfferPart.videos, _small));
+        expect((sut.isHereAlready, sut.isSomeKnown), (false, true));
+      });
+
+      test('are not here already while they are on their way', () async {
+        await ctx.run(ctx.of().removeAll);
+        home.source.isAway = true;
+        await ctx.take('season1', kind: DownloadKind.whole);
+        await ctx.take('series', kind: DownloadKind.next);
+        final sut = await ask(['series']);
+        expect((sut.isHereAlready, sut.isSomeKnown, sut.size), (false, true, 0));
+      });
+
+      test('are the one that was chosen by itself, where that is in their quality', () async {
+        home.addFile('/Items/s1e1/Download', size);
+        await ctx.take('s1e1');
+        await ctx.take('season1', kind: DownloadKind.whole, quality: _small);
+        await ctx.take('series', kind: DownloadKind.next);
+        final files = [for (final title in ctx.of().wishes.last.titles) title.mediaSources.single];
+        expect([for (final file in files) TitleCopy.of(file)?.quality], [null, _small, _small]);
+      });
+    });
+
     test('are nothing to choose with an episode where they come already', () async {
       await ctx.take('series', kind: DownloadKind.next);
       expect((await ask(['s1e1'])).hasReadyCount, isFalse);

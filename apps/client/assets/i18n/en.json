@@ -384,6 +384,7 @@
   "download_heard": "Music and books",
   "download_held": "Needs your server",
   "download_here_already": "It is here like this already.",
+  "download_known_stay": "Episodes that are here already, or on their way, stay as they are.",
   "download_here_as": "On this {device}: {facts}",
   "download_instead": "{made} instead of {promised}",
   "download_keep_next": "Keep the next episodes ready",

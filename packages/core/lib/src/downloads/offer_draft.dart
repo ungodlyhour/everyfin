@@ -295,7 +295,7 @@ class OfferDraft {
 
   /// The files of a title by itself, where somebody may choose one.
   List<TitleFile> get files => switch (_offers) {
-    [DownloadOffer(titles: [final only]), ...] when items.length == 1 => only.files,
+    [DownloadOffer(titles: [final only], known: []), ...] when items.length == 1 => only.files,
     _ => const [],
   };
 
@@ -342,12 +342,15 @@ class OfferDraft {
       audioIndex == null &&
       _offers.isNotEmpty &&
       _isAnswered &&
-      _offers.every(
-        (offer) =>
-            offer.titles.isNotEmpty &&
-            offer.titles.every((title) => title.isHere) &&
-            _here.wishes.any((wish) => _isMet(offer, by: wish)),
-      );
+      _offers.every((offer) {
+        final all = offer.titles.followedBy(offer.known);
+        return all.isNotEmpty &&
+            all.every((title) => title.isHere) &&
+            _here.wishes.any((wish) => _isMet(offer, by: wish));
+      });
+
+  /// Whether some of the next episodes stay as somebody has them, or as they come with something else, whatever is chosen here.
+  bool get isSomeKnown => !isHereAlready && _distinct.any((offer) => offer.known.isNotEmpty);
 
   bool _isMet(DownloadOffer offer, {required DownloadWish by}) =>
       by.key == offer.key &&
@@ -401,6 +404,9 @@ class OfferDraft {
     final rates = [
       for (final (_, offer) in _of(part))
         for (final title in offer.titles) _fileOf(title)?.source.bitrate,
+      // Those that come later are about like the ones that are here.
+      for (final (_, offer) in _of(part))
+        for (final title in offer.known) title.item.mediaSources.firstOrNull?.bitrate,
     ];
     return rates.isEmpty || rates.contains(null)
         ? null
