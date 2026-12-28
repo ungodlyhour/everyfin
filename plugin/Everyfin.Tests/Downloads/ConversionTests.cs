@@ -187,7 +187,7 @@ public sealed class ConversionTests : IDisposable
     [Theory]
     [InlineData("other graphics")]
     [InlineData("another ffmpeg")]
-    [InlineData("another file that Jellyfin has not seen yet")]
+    [InlineData("another file of the same date")]
     public async Task It_begins_anew_when_the_rest_would_not_fit(string what)
     {
         var film = _jellyfin.AddFilm();
@@ -205,7 +205,8 @@ public sealed class ConversionTests : IDisposable
                 _jellyfin.EncoderVersion = new(8, 1);
                 break;
             default:
-                File.WriteAllText(film.Path, "another film");
+                film.Replace();
+                File.SetLastWriteTimeUtc(film.Path, film.DateModified);
                 break;
         }
 
@@ -358,6 +359,19 @@ public sealed class ConversionTests : IDisposable
         _jellyfin.Tell("ffprobe", $"#!/bin/sh\necho another film > {film.Path}\necho 0");
 
         await Assert.ThrowsAsync<InvalidDataException>(() => DoNext(sut));
+    }
+
+    // The tracks may have other numbers in there. Once Jellyfin has seen it, whoever has ordered it hears that it is another one.
+    [Fact]
+    public void A_film_that_was_replaced_waits_until_Jellyfin_has_seen_it()
+    {
+        var film = _jellyfin.AddFilm();
+        var ordered = _jellyfin.Order(_kim, film);
+        var other = _jellyfin.Order(_kim, _jellyfin.AddFilm());
+        film.Replace();
+
+        Assert.Equal(other.Id, FindNext(_jellyfin.NewConversion())?.Id);
+        Assert.False(_jellyfin.Find(ordered).HasFailed);
     }
 
     [Fact]
@@ -579,6 +593,7 @@ public sealed class ConversionTests : IDisposable
         {
             case "replaced":
                 film.Replace();
+                film.Scan();
                 break;
             case "deleted":
                 _jellyfin.Films.Clear();

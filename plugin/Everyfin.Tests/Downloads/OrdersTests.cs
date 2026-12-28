@@ -31,6 +31,7 @@ public sealed class OrdersTests : IDisposable
 
         Assert.All(changes, change => _jellyfin.Orders.Add(kim, "phone", _jellyfin.Plan(film, change)));
         film.Replace();
+        film.Scan();
         _jellyfin.Order(kim, film);
 
         Assert.Equal(changes.Length + 1, _jellyfin.Orders.Films.Count);

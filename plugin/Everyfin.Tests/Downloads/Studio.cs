@@ -157,7 +157,9 @@ internal sealed class Studio : IPlace, IDisposable
     {
         var id = Guid.NewGuid();
         var path = Path.Combine(Directory.CreateDirectory(Jellyfin.At("films")).FullName, $"{id:N}.mkv");
+        var seen = Jellyfin.Clock.GetUtcNow().UtcDateTime;
         File.WriteAllText(path, "film");
+        File.SetLastWriteTimeUtc(path, seen);
         MediaStream[] tracks =
         [
             new() { Type = MediaStreamType.Video, Codec = "hevc", Width = 1920, Height = 800, BitRate = 12_000_000, BitDepth = 8, RealFrameRate = 25, AverageFrameRate = 25 },
@@ -174,7 +176,7 @@ internal sealed class Studio : IPlace, IDisposable
             Id = id,
             Path = path,
             Size = 1000,
-            DateModified = Jellyfin.Clock.GetUtcNow().UtcDateTime,
+            DateModified = seen,
             File = new()
             {
                 Id = id.ToString("N"),
@@ -265,10 +267,16 @@ internal sealed class PretendedFilm : Movie
 
     public override bool CanDownload() => true;
 
-    /// <summary>Somebody has laid another file in its place, and Jellyfin has seen it.</summary>
-    public void Replace()
+    // Jellyfin's own asks the disk through a part of it that is not there.
+    public override bool RequiresRefresh() => DateModified != System.IO.File.GetLastWriteTimeUtc(Path);
+
+    /// <summary>Somebody has laid another file in its place, which Jellyfin sees only when it looks the next time.</summary>
+    public void Replace() => System.IO.File.WriteAllText(Path, "another film");
+
+    /// <summary>Jellyfin has looked at it again.</summary>
+    public void Scan()
     {
-        System.IO.File.WriteAllText(Path, "another film");
         Size++;
+        DateModified = System.IO.File.GetLastWriteTimeUtc(Path);
     }
 }

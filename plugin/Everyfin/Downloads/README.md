@@ -47,7 +47,7 @@ The answer says what comes of that, as Jellyfin decides it for a film that is co
 
 | `state` | `POST` | `GET orders/<id>/file` | |
 | --- | --- | --- | --- |
-| `waiting` | 200 | 409 | For its turn, for the hours, or for a quiet moment |
+| `waiting` | 200 | 409 | For its turn, for the hours, for a quiet moment, or for Jellyfin to look at a file that was replaced |
 | `making` | 200 | 409 | |
 | `made` | 200 | 200, 206 | It waits 14 days for its device. Then the order is gone |
 | `no_room` | 200 | 409 | There is not enough of it, on the disk or by what an administrator allows. It goes on by itself |

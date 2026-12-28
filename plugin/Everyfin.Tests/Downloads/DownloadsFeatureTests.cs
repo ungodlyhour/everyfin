@@ -171,6 +171,7 @@ public sealed class DownloadsFeatureTests : IAsyncLifetime
                 break;
             case "changed":
                 _film.Replace();
+                _film.Scan();
                 break;
             case "impossible":
                 body["codec"] = "vp9";

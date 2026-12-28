@@ -54,6 +54,9 @@ public sealed class Versions(ILibraryManager library, IUserManager users, IMedia
     /// <summary>Whether it is still the file that was ordered.</summary>
     public bool IsThere(Recipe recipe) => FindVersion(recipe.Source) is { } version && Describe(version) == recipe.Of;
 
+    /// <summary>Whether the file has changed since Jellyfin looked at it, so that nobody knows what is in there.</summary>
+    public bool IsUnseen(Guid source) => FindVersion(source)?.RequiresRefresh() ?? false;
+
     /// <summary>The file with all that Jellyfin knows of it, and which one it is by now. Null when it cannot be converted beforehand.</summary>
     public (MediaSourceInfo File, string Of)? Find(Guid source) =>
         FindVersion(source) is { } version

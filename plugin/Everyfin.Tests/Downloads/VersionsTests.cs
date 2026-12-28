@@ -103,11 +103,13 @@ public sealed class VersionsTests : IDisposable
     {
         var (sut, person, film) = (_jellyfin.NewVersions(), _jellyfin.AddPerson(), _jellyfin.AddFilm());
         var recipe = _jellyfin.Plan(film);
-        Assert.True(sut.IsThere(recipe));
+        Assert.Equal((true, false), (sut.IsThere(recipe), sut.IsUnseen(film.Id)));
 
         film.Replace();
+        Assert.Equal((true, true), (sut.IsThere(recipe), sut.IsUnseen(film.Id)));
+        film.Scan();
 
-        Assert.Equal((false, State.Changed), (sut.IsThere(recipe), sut.Refuse(person.Id, recipe)));
+        Assert.Equal((false, false, State.Changed), (sut.IsThere(recipe), sut.IsUnseen(film.Id), sut.Refuse(person.Id, recipe)));
     }
 
     [Theory]

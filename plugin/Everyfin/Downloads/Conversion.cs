@@ -158,7 +158,7 @@ public sealed class Conversion : Work
     {
         try
         {
-            if (_clock.GetUtcNow() - film.FailedAt < BetweenTries || !IsWanted(film) || !HasRoom(film) || _versions.Find(film.Recipe.Source) is not var (file, _) || !File.Exists(file.Path))
+            if (_clock.GetUtcNow() - film.FailedAt < BetweenTries || !IsWanted(film) || !HasRoom(film) || _versions.Find(film.Recipe.Source) is not var (file, _) || !File.Exists(file.Path) || _versions.IsUnseen(film.Recipe.Source))
             {
                 return null;
             }
