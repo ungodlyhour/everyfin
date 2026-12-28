@@ -127,16 +127,29 @@ function look(page) {
   return halves.flat().some(Boolean) ? halves : null;
 }
 
-/** As bright as all [points] are together. For the colour, those that have one count for more than white and grey, because that is what one sees on a wall. */
-function mix(points) {
-  let [weight, sums, plain] = [0, [0, 0, 0], [0, 0, 0]];
+/** Red, yellow, green and so on, as directions on the wheel of colours. */
+const HUES = Array.from({ length: 12 }, (_, at) => [Math.cos((at * Math.PI) / 6), Math.sin((at * Math.PI) / 6)]);
+/** So much of the light has the one colour that there is most of. The rest is what all come to together, which is mostly grey. */
+const CLEAR = 0.75;
+
+/** The light that [points] give together, which lie one after the other with four numbers each. */
+export function mix(points) {
+  const heaps = HUES.map(() => ({ weight: 0, sums: [0, 0, 0] }));
+  let [light, all] = [0, [0, 0, 0]];
   for (let at = 0; at < points.length; at += 4) {
     const point = [...points.subarray(at, at + 3)];
-    const share = 1 + (Math.max(...point) - Math.min(...point)) / 8;
-    weight += share;
-    sums = sums.map((sum, part) => sum + point[part] * share);
-    plain = plain.map((sum, part) => sum + point[part]);
+    const [red, green, blue] = point;
+    light += Math.max(...point) / (points.length / 4);
+    all = all.map((sum, part) => sum + point[part]);
+    // Where it is on the wheel of colours, and how far from the grey in its middle.
+    const [x, y] = [red - (green + blue) / 2, ((green - blue) * Math.sqrt(3)) / 2];
+    heaps.forEach((heap, hue) => {
+      const share = Math.max(0, x * HUES[hue][0] + y * HUES[hue][1]) ** 2 / (Math.hypot(x, y) || 1);
+      heap.weight += share;
+      heap.sums = heap.sums.map((sum, part) => sum + point[part] * share);
+    });
   }
-  const strength = Math.max(...plain) / (points.length / 4) / (Math.max(...sums) / weight || 1);
-  return sums.map((sum) => Math.round((sum / weight) * strength));
+  const { weight, sums } = heaps.reduce((most, heap) => (heap.weight > most.weight ? heap : most));
+  const [clear, grey] = [weight ? sums : all, all].map((sum) => sum.map((part) => part / (Math.max(...sum) || 1)));
+  return clear.map((part, at) => Math.round((part * CLEAR + grey[at] * (1 - CLEAR)) * light));
 }

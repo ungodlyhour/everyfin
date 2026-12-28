@@ -11,6 +11,8 @@ const LISTS = `ids fields enableImageTypes includeItemTypes excludeItemTypes exc
   subtitleLanguages excludeArtistIds excludePersonTypes type mediaType`.split(/\s+/);
 /** Names may have a comma in them. */
 const NAMES = 'genres studios tags officialRatings artists albums'.split(' ');
+/** What is a yes or a no. Everywhere else those are words, such as those that somebody looks for. */
+const FLAG = /^((is|has|enable|include|exclude|add|collapse|disable|group|inherit)[A-Z\d]|recursive$)/;
 /** These only say how much an answer may leave out, and none here leaves out anything. */
 const IGNORED = new Set(`userId fields enableImages enableImageTypes imageTypeLimit enableUserData enableTotalRecordCount tag quality collapseBoxSetItems
   recursive includeHidden groupItems enableRewatching hasAired deviceId ApiKey excludeActiveSessions isLibraryItem status enableFavoriteSorting inheritFromParent
@@ -36,7 +38,7 @@ export function readQuestion(search) {
   const asked = {};
   for (const [name, value] of new URLSearchParams(search)) {
     if (LISTS.includes(name) || NAMES.includes(name)) (asked[name] ??= []).push(...value.split(NAMES.includes(name) ? '|' : ','));
-    else asked[name] = value === 'true' ? true : value === 'false' ? false : value;
+    else asked[name] = FLAG.test(name) ? value === 'true' : value;
   }
   return asked;
 }
@@ -50,10 +52,11 @@ export class Server {
 
   /**
    * [recorded] is library.json. [readFile] gets what lies beside the page, and [placeOf] says where that is on the server.
-   * [greeting] is a title and a text for whoever comes.
+   * [greeting] is a title and a text for whoever comes. [takesPieces] says whether a script can hand the browser what plays. An
+   * older iPhone gets it from the network by itself, where there is no server.
    */
-  constructor(recorded, { readFile, placeOf, greeting = null, now = Date.now }) {
-    Object.assign(this, { recorded, readFile, placeOf, now });
+  constructor(recorded, { readFile, placeOf, greeting = null, takesPieces = true, now = Date.now }) {
+    Object.assign(this, { recorded, readFile, placeOf, takesPieces, now });
     this.#greeting = greeting;
     this.guide = new Guide(recorded);
     this.library = new Library(recorded, now);
@@ -61,6 +64,8 @@ export class Server {
     this.people = recorded.people.map((person) => ({ ...person, configuration: { ...recorded.configuration }, password: '', token: `try-${person.Name.toLowerCase()}` }));
     /** What nobody has an answer for. The tests want this to stay empty. */
     this.unanswered = [];
+    /** How often something was opened to play it. */
+    this.opened = 0;
   }
 
   // ---- People ----
@@ -228,10 +233,13 @@ export class Server {
     return { ...this.guide.describe(programme), ...this.recordings.noteOf(programme.id), ServerId: this.recorded.server.Id, UserData: { PlaybackPositionTicks: 0, PlayCount: 0, IsFavorite: false, Played: false, Key: programme.id, ItemId: programme.id } };
   }
 
-  /** Those that somebody would rather see come first: what goes out live, and films. */
+  /** Those that somebody would rather see come first: what goes out live, and films. What is on another channel as well comes last there. */
   #recommended(asked, person) {
-    const worth = ({ name }) => (this.recorded.programmes[name].IsLive ? 2 : 0) + (this.recorded.programmes[name].IsMovie ? 1 : 0);
-    return page(this.#programmes({ ...asked, isAiring: asked.isAiring ?? true }, person).sort((a, b) => worth(b) - worth(a)).map((one) => this.#describeProgramme(one)), asked);
+    const listed = this.#programmes({ ...asked, isAiring: asked.isAiring ?? true }, person);
+    const isThere = (one, at) => listed.findIndex(({ name }) => name === one.name) < at;
+    const worth = (one, at) => (isThere(one, at) ? 0 : 1 + (this.recorded.programmes[one.name].IsLive ? 2 : 0) + (this.recorded.programmes[one.name].IsMovie ? 1 : 0));
+    const sorted = listed.map((one, at) => [one, worth(one, at)]).sort(([, a], [, b]) => b - a);
+    return page(sorted.map(([one]) => this.#describeProgramme(one)), asked);
   }
 
   // ---- What plays ----
@@ -244,6 +252,7 @@ export class Server {
   }
 
   #askPlayback(item) {
+    this.opened++;
     const session = hex();
     if (item.Plays) {
       const video = item.Source.MediaStreams.find(({ Type }) => Type === 'Video');
@@ -254,11 +263,18 @@ export class Server {
     const isChannel = item.Type === 'TvChannel';
     const recording = this.recordings.find(item.Id);
     if (!isChannel && !recording) return { MediaSources: [], PlaySessionId: session, ErrorCode: 'NotAllowed' };
+    if (!this.takesPieces) {
+      this.say('Not in this browser', 'It is too old for channels and recordings of the try-out. Its films and music play.');
+      return { MediaSources: [], PlaySessionId: session, ErrorCode: 'NoCompatibleStream' };
+    }
     const film = this.#filmFor(isChannel ? this.guide.onNow(item.Id, this.now()).name : recording.programme.name);
     const count = Math.round(film.RunTimeTicks / 10_000 / PIECE);
+    // Somebody may stop a recording that is being watched, or throw it away.
+    let latest = recording;
+    const readEnd = () => (latest = this.recordings.find(item.Id) ?? latest).until;
     const stream = isChannel
       ? new Stream({ plays: film.Plays, count, began: this.now(), isTunedIn: true, first: Math.floor(this.now() / PIECE) % count })
-      : new Stream({ plays: film.Plays, count, began: recording.began, ended: recording.programme.end });
+      : new Stream({ plays: film.Plays, count, began: recording.began, readEnd });
     this.#open.set(session, stream);
     const isGrowing = isChannel || recording.isRunning;
     const source = {
@@ -539,10 +555,10 @@ export class Server {
     ['GET /LiveTv/Timers/Defaults', ({ asked }) => this.recordings.offer(asked.programId) ?? { status: 404 }],
     ['GET /LiveTv/Timers/:id', ({ id }) => this.recordings.timers().find(({ Id }) => Id === id) ?? { status: 404 }],
     ['POST /LiveTv/Timers', ({ body }) => {
-      this.tell('TimerCreated', { Id: this.recordings.add(body.ProgramId), ProgramId: body.ProgramId });
+      this.tell('TimerCreated', { Id: this.recordings.add(body.ProgramId, body), ProgramId: body.ProgramId });
       return { status: 204 };
     }],
-    ['POST /LiveTv/Timers/:id', () => ({ status: 204 })],
+    ['POST /LiveTv/Timers/:id', ({ id, body }) => ({ status: this.recordings.change(id, body) ? 204 : 404 })],
     ['DELETE /LiveTv/Timers/:id', ({ id }) => {
       this.recordings.drop(id);
       this.tell('TimerCancelled', { Id: id });

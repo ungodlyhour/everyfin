@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { afterEach, suite, test } from 'node:test';
-import { Server } from '../site/try/server/answers.js';
+import { readQuestion, Server } from '../site/try/server/answers.js';
 import { Guide } from '../site/try/server/guide.js';
-import { shareFrame } from '../site/try/server/frame.js';
+import { mix, shareFrame } from '../site/try/server/frame.js';
 import { rank } from '../site/try/server/library.js';
 import { pretend } from '../site/try/server/page.js';
 import { moveTimes, PIECE, readClocks } from '../site/try/server/stream.js';
@@ -19,10 +19,10 @@ const TICKS = 10_000;
 const NOON = new Date(2026, 5, 10, 12).getTime();
 const buffer = (path) => new Uint8Array(readFileSync(new URL(`site/try/${path}`, root))).buffer;
 /** With the clock of the test, which can go on. */
-function start(now = NOON) {
+function start(now = NOON, options = {}) {
   const clock = { now };
   const readFile = async (path) => new Response(buffer(path));
-  const server = new Server(structuredClone(recorded), { readFile, placeOf: (path) => `/try/${path}`, now: () => clock.now });
+  const server = new Server(structuredClone(recorded), { readFile, placeOf: (path) => `/try/${path}`, now: () => clock.now, ...options });
   const ask = async (route, { person = 'Alex', body } = {}) => {
     const [method, address] = route.split(' ');
     const { pathname, search } = new URL(address, 'http://server');
@@ -165,6 +165,16 @@ suite('Lists', () => {
     assert.ok((await names('/Items?recursive=true&searchTerm=harbour%20l&includeItemTypes=LiveTvProgram')).every((name) => name === 'Harbour Lights'));
   });
 
+  test('finds words that a browser would write for yes and no', async () => {
+    const { ask, names } = start();
+    for (const word of ['true', 'false']) {
+      assert.deepEqual(await names(`/Items?recursive=true&searchTerm=${word}`), []);
+      await ask(`POST /Collections?name=${word}`);
+      assert.deepEqual(await names(`/Items?recursive=true&searchTerm=${word}`), [word]);
+      assert.deepEqual(await names(`/Items?recursive=true&includeItemTypes=BoxSet&nameStartsWith=${word}`), [word]);
+    }
+  });
+
   test('that people make grow, change their order and go again', async () => {
     const { ask, names, list, find } = start();
     const { Id } = (await ask('POST /Playlists', { body: { Name: 'Mine', Ids: [find('Sintel').Id, find('Caminandes').Id], MediaType: 'Video' } })).json;
@@ -283,6 +293,90 @@ suite('Recordings', () => {
     await ask(`DELETE /LiveTv/SeriesTimers/${rule.Id}`);
     assert.deepEqual(await ofRule(), []);
   });
+
+  /** Has what is on now recorded for five minutes. */
+  async function record() {
+    const it = start();
+    const [programme] = (await it.list('/LiveTv/Programs?isAiring=true')).filter(({ EndDate }) => Date.parse(EndDate) > it.clock.now + HOUR / 4);
+    await it.ask('POST /LiveTv/Timers', { body: { ProgramId: programme.Id } });
+    it.clock.now += 300 * SECOND;
+    const [running] = await it.list('/LiveTv/Recordings?isInProgress=true');
+    return { ...it, programme, running };
+  }
+
+  test('stay as far as they came when somebody stops them', async () => {
+    const { ask, list, clock, programme, running } = await record();
+    const { MediaSources: [source] } = (await ask(`POST /Items/${running.Id}/PlaybackInfo`, { body: {} })).json;
+    await ask(`DELETE /LiveTv/Timers/${running.TimerId}`);
+    assert.deepEqual(await list('/LiveTv/Recordings?isInProgress=true'), []);
+    assert.equal((await ask(`GET /LiveTv/Programs/${programme.Id}`)).json.TimerId, undefined);
+    clock.now += HOUR;
+    const [kept] = (await list('/LiveTv/Recordings')).filter(({ Id }) => Id === running.Id);
+    assert.deepEqual([kept.Status, kept.RunTimeTicks, kept.CanDelete], ['Completed', 300 * SECOND * TICKS, true]);
+    // Also for whoever is watching it.
+    const { text } = await ask(`GET ${source.TranscodingUrl}`);
+    assert.deepEqual([text.match(/#EXTINF/g).length, /ENDLIST/.test(text)], [100, true]);
+    await ask(`DELETE /Items/${running.Id}`);
+    assert.equal((await ask(`GET /Items/${running.Id}`)).status, 404);
+  });
+
+  test('go on in the same one when somebody wants them again', async () => {
+    const { ask, list, clock, programme, running } = await record();
+    await ask(`DELETE /LiveTv/Timers/${running.TimerId}`);
+    await ask('POST /LiveTv/Timers', { body: { ProgramId: programme.Id } });
+    clock.now += 60 * SECOND;
+    const found = (await list('/LiveTv/Recordings')).filter(({ Name }) => Name === programme.Name);
+    assert.deepEqual(found.map(({ Id, Status }) => [Id, Status]), [[running.Id, 'InProgress']]);
+  });
+
+  test('of a series stay when nothing more of it is wanted, or less', async () => {
+    for (const change of [(rule) => ({ ...rule, RecordNewOnly: true }), () => null]) {
+      const { ask, list, names, clock } = start();
+      const [rule] = await list('/LiveTv/SeriesTimers');
+      clock.now += 4 * DAY;
+      const made = async () => (await list('/LiveTv/Recordings')).filter(({ Name }) => Name === rule.Name).map(({ Id }) => Id);
+      const before = await made();
+      assert.ok(before.length > 2, `${before.length} recordings`);
+      const body = change(rule);
+      await ask(`${body ? 'POST' : 'DELETE'} /LiveTv/SeriesTimers/${rule.Id}`, { body });
+      assert.deepEqual(await made(), before);
+      await ask(`DELETE /Items/${before[0]}`);
+      assert.deepEqual(await made(), before.slice(1));
+      if (!body) assert.ok(!(await names('/LiveTv/Timers')).includes(rule.Name));
+    }
+  });
+
+  test('begin earlier and end later when somebody says so', async () => {
+    const { ask, list, clock } = start();
+    const [planned] = (await list('/LiveTv/Timers')).filter(({ Name }) => Name === 'Harbour Lights');
+    await ask(`POST /LiveTv/Timers/${planned.Id}`, { body: { ...planned, PrePaddingSeconds: 300, PostPaddingSeconds: 600 } });
+    const read = async () => (await ask(`GET /LiveTv/Timers/${planned.Id}`)).json;
+    const { PrePaddingSeconds, PostPaddingSeconds, StartDate } = await read();
+    assert.deepEqual([PrePaddingSeconds, PostPaddingSeconds, StartDate], [300, 600, planned.StartDate]);
+    clock.now = Date.parse(planned.StartDate) - 200 * SECOND;
+    assert.equal((await read()).Status, 'InProgress');
+    clock.now = Date.parse(planned.EndDate) + 500 * SECOND;
+    const running = (await list('/LiveTv/Recordings?isInProgress=true')).find(({ Name }) => Name === 'Harbour Lights');
+    clock.now += 200 * SECOND;
+    const { RunTimeTicks, Status } = (await ask(`GET /Items/${running.Id}`)).json;
+    assert.deepEqual([RunTimeTicks, Status], [(Date.parse(planned.EndDate) - Date.parse(planned.StartDate) + 900 * SECOND) * TICKS, 'Completed']);
+    assert.equal((await ask('POST /LiveTv/Timers/ec1dffffffffff000000000000000000', { body: {} })).status, 404);
+  });
+
+  test('of a series do so by its rule, but what is there stays as long as it is', async () => {
+    const { ask, list, clock } = start();
+    const [rule] = await list('/LiveTv/SeriesTimers');
+    const ofRule = async (address) => (await list(address)).filter(({ Name }) => Name === rule.Name);
+    clock.now += 3 * DAY;
+    const [made] = (await ofRule('/LiveTv/Recordings')).filter(({ Status }) => Status === 'Completed');
+    await ask(`POST /LiveTv/SeriesTimers/${rule.Id}`, { body: { ...rule, PostPaddingSeconds: 120 } });
+    const [next, after] = await ofRule('/LiveTv/Timers?isScheduled=true');
+    assert.equal(next.PostPaddingSeconds, 120);
+    assert.equal((await ask(`GET /Items/${made.Id}`)).json.RunTimeTicks, made.RunTimeTicks);
+    await ask(`POST /LiveTv/Timers/${next.Id}`, { body: { ...next, PostPaddingSeconds: 0 } });
+    const now = Object.fromEntries((await ofRule('/LiveTv/Timers')).map((one) => [one.Id, one.PostPaddingSeconds]));
+    assert.deepEqual([now[next.Id], now[after.Id]], [0, 120]);
+  });
 });
 
 suite('What plays', () => {
@@ -312,6 +406,23 @@ suite('What plays', () => {
     const begins = [];
     for (const piece of pieces.slice(0, 40)) begins.push(beginOf((await ask(`GET ${base}/${piece}`)).bytes));
     begins.forEach((begin, at) => assert.ok(Math.abs(begin - (at * PIECE) / SECOND) < 0.2, `piece ${at} begins at ${begin} s`));
+  });
+
+  test('is only what lies beside the page where a browser plays a list by itself', async () => {
+    const { ask, find, server, list } = start(NOON, { takesPieces: false });
+    const heard = [];
+    server.connect(server.people[0], (news) => heard.push(news));
+    const [recording] = await list('/LiveTv/Recordings');
+    for (const { Id } of [find('Harbour One'), recording]) {
+      const { MediaSources, ErrorCode } = (await ask(`POST /Items/${Id}/PlaybackInfo`, { body: {} })).json;
+      assert.deepEqual([MediaSources, ErrorCode], [[], 'NoCompatibleStream']);
+      assert.match(heard.pop().Data.Arguments.Text, /films and music/);
+    }
+    for (const name of ['Spring', 'Aria']) {
+      const { MediaSources: [{ TranscodingUrl }] } = (await ask(`POST /Items/${find(name).Id}/PlaybackInfo`, { body: {} })).json;
+      assert.match(TranscodingUrl, /^\/try\/play\//);
+    }
+    assert.deepEqual(heard, []);
   });
 
   test('never begins before its beginning', () => {
@@ -383,6 +494,18 @@ suite('Questions', () => {
     assert.deepEqual(missing.sort(), Object.values(WITHOUT).flat().sort(), 'site/try/server/answers.js answers all that the app asks for, but what WITHOUT says here');
   });
 
+  test('have yes and no where the app means that, and words everywhere else', () => {
+    const operations = read('packages/jellyfin_api/lib/src/operations.g.dart');
+    const server = ['answers', 'library'].map((name) => read(`site/try/server/${name}.js`)).join('\n');
+    const words = new Set(server.match(/\b\w+\b/g));
+    const named = (kind) => new Set([...operations.matchAll(new RegExp(`${kind}\\?? (\\w+)`, 'g'))].map(([, name]) => name).filter((name) => words.has(name)));
+    const [flags, texts] = [named('bool'), named('String')];
+    assert.ok(flags.size > 30 && texts.size > 10, `${flags.size} flags and ${texts.size} texts`);
+    for (const name of flags) assert.strictEqual(readQuestion(`?${name}=true`)[name], true, name);
+    // Some names stand for a list in one question and for one word in another.
+    for (const name of texts) assert.deepEqual([readQuestion(`?${name}=true`)[name]].flat(), ['true'], name);
+  });
+
   test('without an answer are counted, and end calmly', async () => {
     const { server, ask } = start();
     assert.equal((await ask('GET /Something/New')).status, 404);
@@ -393,7 +516,7 @@ suite('Questions', () => {
 
 suite('The page', () => {
   /** A window with only what the pretended server takes the place of. */
-  function openPage(address = 'https://site.example/try/', { isInside = false } = {}) {
+  function openPage(address = 'https://site.example/try/', { isInside = false, takesPieces = true } = {}) {
     const asked = [];
     class Asker extends EventTarget {
       open(method, address) {
@@ -410,6 +533,7 @@ suite('The page', () => {
       fetch: async (address) => asked.push(`${address}`) && new Response('a file'),
     });
     page.parent = isInside ? {} : page;
+    if (takesPieces) page.ManagedMediaSource = class {};
     page.history = { replaceState: (state, _, address) => (page.location = new URL(address, page.location)), get length() { return 1; } };
     return Object.assign(page, { try: pretend(page, structuredClone(recorded), { pictures: 'pictures.1234' }) });
   }
@@ -431,6 +555,15 @@ suite('The page', () => {
     const all = await (await page.fetch(TranscodingUrl)).text();
     const rest = await page.fetch(TranscodingUrl, { headers: { Range: 'bytes=20-' } });
     assert.deepEqual([rest.status, rest.headers.get('Content-Range'), await rest.text()], [206, `bytes 20-${all.length - 1}/${all.length}`, all.slice(20)]);
+  });
+
+  test('opens no channel in a browser that no script can hand anything', async () => {
+    for (const takesPieces of [true, false]) {
+      const page = openPage(undefined, { takesPieces });
+      pretend(page, structuredClone(recorded), {});
+      const { MediaSources } = await (await page.fetch(`/Items/${recorded.channels[0].Id}/PlaybackInfo`, { method: 'POST' })).json();
+      assert.equal(MediaSources.length, takesPieces ? 1 : 0);
+    }
   });
 
   test('says where an answer came from to whoever reads lists', async () => {
@@ -576,6 +709,15 @@ suite('The page around the app', () => {
     assert.equal(document.fullscreenElement, document.documentElement);
     await document.exitFullscreen();
     assert.deepEqual(ran, [['fill', true], ['fill', false]]);
+  });
+
+  test('has the light of the colour that there is most of, and as much as there is in all', () => {
+    const points = (...colours) => new Uint8ClampedArray(colours.flatMap((colour) => [...colour, 255]));
+    const [red, green, blue] = mix(points([200, 60, 20], [180, 50, 20], [20, 40, 120], [60, 60, 60]));
+    assert.ok(red > 2 * green && red > 2 * blue, `${[red, green, blue]}`);
+    assert.equal(red, (200 + 180 + 120 + 60) / 4);
+    assert.deepEqual(mix(points([80, 80, 80], [40, 40, 40])), [60, 60, 60]);
+    assert.deepEqual(mix(points([0, 0, 0])), [0, 0, 0]);
   });
 
   test('has only those films go on that were playing', () => {

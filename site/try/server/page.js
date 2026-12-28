@@ -50,7 +50,8 @@ export function pretend(page, recorded, files) {
   };
   // Inside of another page that one says it.
   const greeting = page.parent === page ? ['Everyfin, to try out', 'This is the real app, with parts of free films and an invented server. Nothing you do here leaves your browser.'] : null;
-  const server = new Server(recorded, { readFile, greeting, placeOf: (path) => base.pathname.slice(around.pathname.length - 1) + name(path) });
+  const takesPieces = 'MediaSource' in page || 'ManagedMediaSource' in page;
+  const server = new Server(recorded, { readFile, greeting, takesPieces, placeOf: (path) => base.pathname.slice(around.pathname.length - 1) + name(path) });
 
   /** Where something is: a file beside the page, a question for the server, or somebody else, of whom nobody is ever asked. */
   const judge = (address) => {

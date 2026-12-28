@@ -5,19 +5,19 @@ export const PIECE = 3000;
 /** So many are there at once when somebody tunes in. */
 const AHEAD = 3;
 
-/** One video that grows from [began] on, or that [ended]. The film has [count] pieces, and [first] is on when it begins. */
+/** One video that grows from [began] on, for as long as [readEnd] says. The film has [count] pieces, and [first] is on when it begins. */
 export class Stream {
-  constructor({ plays, count, began, ended = Infinity, isTunedIn = false, first = 0 }) {
-    Object.assign(this, { plays, count, began, ended, first, ahead: isTunedIn ? AHEAD : 0 });
+  constructor({ plays, count, began, readEnd = () => Infinity, isTunedIn = false, first = 0 }) {
+    Object.assign(this, { plays, count, began, readEnd, first, ahead: isTunedIn ? AHEAD : 0 });
   }
 
   /** How many there are by [now]. */
   length(now) {
-    return Math.max(1, Math.floor((Math.min(now, this.ended) - this.began) / PIECE) + this.ahead);
+    return Math.max(1, Math.floor((Math.min(now, this.readEnd()) - this.began) / PIECE) + this.ahead);
   }
 
   isOver(now) {
-    return now >= this.ended;
+    return now >= this.readEnd();
   }
 
   /** The list that a player reads, whose pieces lie in the folder [folder]. */

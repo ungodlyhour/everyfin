@@ -28,8 +28,9 @@ suite('The try-out', () => {
     assert.deepEqual({ strangers, wrong, missing, ...seen }, { strangers: [], wrong: [], missing: [], unanswered: [], refused: [] });
   });
 
-  const open = async (start = '') => {
-    page = await openBrowser(browser, `${site.origin}/try/${start}`, { width, height, early, more });
+  /** [first] runs before anything of the page does. */
+  const open = async (start = '', first = '') => {
+    page = await openBrowser(browser, `${site.origin}/try/${start}`, { width, height, early: early + first, more });
     return begin(page);
   };
   const begin = async (page) => {
@@ -122,6 +123,16 @@ suite('The try-out', () => {
     await wait('The next round', async () => (await look()).at > at + 21);
   });
 
+  test('says so where a browser is too old for a channel', async () => {
+    const { press, see, look } = await open('', 'delete self.MediaSource; delete self.ManagedMediaSource;');
+    await press('Live TV');
+    await press('Channels');
+    await press('Harbour One');
+    await see('Not in this browser');
+    await see("This channel can't be opened");
+    assert.equal((await look())?.width ?? 0, 0);
+  });
+
   test('plays an album, one song after the other', async () => {
     const { press, see, watch } = await open();
     await press('Music');
@@ -157,6 +168,43 @@ suite('The try-out', () => {
     await wait('A mark in the guide', async () => (await listNames(`${name}, Harbour Two`)).some((name) => name.endsWith('Will be recorded')));
     await press('Schedule');
     await see(name);
+  });
+
+  test('keeps what there is of a recording that somebody stops', async () => {
+    const { press, pressFirst, pressLast, see, wait } = await open();
+    await press('Live TV');
+    const guide = new Guide(library);
+    const { Id } = library.channels.find(({ Name }) => Name === 'Harbour Two');
+    const { name } = guide.onNow(Id, Date.now());
+    await pressFirst(`${name}, Harbour Two`);
+    await press('Record');
+    await see('Record the series');
+    await press('Record');
+    await press('Stop recording');
+    await see('Record the series');
+    await press('Stop recording');
+    await see('What has been recorded so far is kept.');
+    await pressLast('Stop recording');
+    await wait('A recording that is over', () => page.run(`everyfinTry.server.recordings.made.some(({ programme, until, isRunning }) => programme.channelId === '${Id}' && !isRunning && until < programme.end)`));
+    await press('Back');
+    await press('Recordings');
+    await see(name);
+  });
+
+  test('has a recording begin as early as somebody says', async () => {
+    const { press, pressFirst, listNames, wait, isThere } = await open();
+    await press('Live TV');
+    await press('Schedule');
+    await pressFirst('Harbour Lights');
+    await press('Recording options');
+    await press('Start early');
+    await press('5 minutes');
+    // The value stands on the second line of the row.
+    const isSaid = async () => (await listNames('Start early')).includes('Start early\n5 minutes');
+    await wait('The row with it', isSaid);
+    await wait('The page behind it', async () => !(await isThere('Start early')) || (await press('Close'), false));
+    await press('Recording options');
+    await wait('The row with it once more', isSaid);
   });
 
   test('is another one for each person', async () => {

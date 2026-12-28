@@ -1,5 +1,8 @@
-// What somebody has recorded and wants to have recorded. All of it follows from the guide, so nothing has to run for it.
+// What somebody has recorded and wants to have recorded. What is wanted follows from the guide and the clock, so nothing has to run
+// for it. As soon as somebody changes their mind, what there is by then is written down, and stays.
 import { Guide, TICKS } from './guide.js';
+
+const SECOND = 1000;
 
 /** What begins the ID of a timer and of a recording, instead of that of the programme they are for. */
 const [TIMER, RECORDING] = ['ec1d', 'ec2d'];
@@ -11,8 +14,10 @@ const rename = (id, mark) => mark + id.slice(4);
 const programmeOf = (id) => rename(id, 'ec0d');
 
 export class Recordings {
-  /** By the ID of the programme: since when it was wanted, and which rule wants it. */
+  /** By the ID of the programme: since when it was wanted, what somebody chose for this one alone, and what was made of it for good. */
   #wanted = new Map();
+  #choices = new Map();
+  #kept = new Map();
   #rules = new Map();
   #skipped = new Set();
 
@@ -71,63 +76,104 @@ export class Recordings {
 
   changeRule(id, rule) {
     const known = this.#rules.get(id);
-    if (known) this.#rules.set(id, { ...known, ...rule, Id: id });
+    if (known) this.#settle(() => this.#rules.set(id, { ...known, ...rule, Id: id }));
     return !!known;
   }
 
   dropRule(id) {
-    return this.#rules.delete(id);
+    this.#settle(() => this.#rules.delete(id));
   }
 
   get rules() {
     return [...this.#rules.values()].map(({ since, ...rule }) => rule).sort((a, b) => a.Name.localeCompare(b.Name));
   }
 
-  add(programmeId) {
+  /** Whoever stopped one and wants it after all goes on with it. */
+  add(programmeId, choice = {}) {
     this.#skipped.delete(programmeId);
-    this.#wanted.set(programmeId, { since: this.now() });
+    this.#wanted.set(programmeId, { since: this.#kept.get(programmeId)?.began ?? this.now() });
+    this.#kept.delete(programmeId);
+    this.#choose(programmeId, choice);
     return rename(programmeId, TIMER);
   }
 
-  drop(timerId) {
+  change(timerId, choice) {
     const id = programmeOf(timerId);
-    this.#skipped.add(id);
-    return this.#wanted.delete(id) || !!this.guide.find(id);
+    if (!this.#list().some(({ programme }) => programme.id === id)) return false;
+    this.#settle(() => this.#choose(id, choice));
+    return true;
   }
 
-  /** Everything that is wanted, with the programme it is for and since when it is being recorded. */
+  #choose(id, { PrePaddingSeconds = 0, PostPaddingSeconds = 0 }) {
+    this.#choices.set(id, { PrePaddingSeconds, PostPaddingSeconds });
+  }
+
+  drop(timerId) {
+    this.#settle(() => this.#leaveOut(programmeOf(timerId)));
+  }
+
+  #leaveOut(id) {
+    this.#skipped.add(id);
+    this.#wanted.delete(id);
+    this.#choices.delete(id);
+  }
+
+  /** Has [change] change what is wanted. Whatever is over by then, or ends with it, stays as it is. */
+  #settle(change) {
+    const before = this.#begun;
+    change();
+    const still = new Set(this.#list().map(({ programme }) => programme.id));
+    for (const one of before) {
+      const { id } = one.programme;
+      if (one.until <= this.now() || !still.has(id)) this.#kept.set(id, { ...one, until: Math.min(one.until, this.now()) });
+    }
+  }
+
+  /** What becomes of a [programme], with a while before and after it. */
+  #plan(programme, since, rule) {
+    const { PrePaddingSeconds, PostPaddingSeconds } = this.#choices.get(programme.id) ?? rule ?? { PrePaddingSeconds: 0, PostPaddingSeconds: 0 };
+    const [from, until] = [programme.start - PrePaddingSeconds * SECOND, programme.end + PostPaddingSeconds * SECOND];
+    return { programme, from, until, began: Math.max(from, since), PrePaddingSeconds, PostPaddingSeconds, rule: rule?.Id };
+  }
+
+  /** Everything that is wanted and not settled, in the order of the guide. */
   #list() {
-    const all = new Map([...this.#wanted].map(([id, { since }]) => [id, { programme: this.guide.find(id), since }]));
+    const all = new Map([...this.#wanted].map(([id, { since }]) => [id, this.#plan(this.guide.find(id), since)]));
     for (const rule of this.#rules.values()) {
       const channels = rule.RecordAnyChannel ? null : [rule.ChannelId];
       for (const programme of this.guide.list(channels, rule.since, Guide.reach(this.now()).to)) {
         if (programme.name !== rule.Name || (rule.RecordNewOnly && programme.isRepeat) || this.#skipped.has(programme.id)) continue;
-        all.set(programme.id, { programme, since: rule.since, rule: rule.Id });
+        all.set(programme.id, this.#plan(programme, rule.since, rule));
       }
     }
-    return [...all.values()].sort((a, b) => a.programme.start - b.programme.start);
+    return [...all.values()].filter(({ programme }) => !this.#kept.has(programme.id)).sort((a, b) => a.programme.start - b.programme.start);
   }
 
-  #statusOf({ start, end }) {
-    return this.now() < start ? 'New' : this.now() < end ? 'InProgress' : 'Completed';
+  /** What of that there is by now. */
+  get #begun() {
+    return this.#list().filter(({ began, until }) => began <= this.now() && began < until);
+  }
+
+  #statusOf({ from, until }) {
+    return this.now() < from ? 'New' : this.now() < until ? 'InProgress' : 'Completed';
   }
 
   /** What the guide says of a programme beyond what it is. */
   noteOf(id) {
     const wanted = this.#list().find(({ programme }) => programme.id === id);
-    if (!wanted || this.now() > wanted.programme.end) return {};
-    return { TimerId: rename(id, TIMER), Status: this.#statusOf(wanted.programme), ...(wanted.rule && { SeriesTimerId: wanted.rule }) };
+    if (!wanted || this.now() > wanted.until) return {};
+    return { TimerId: rename(id, TIMER), Status: this.#statusOf(wanted), ...(wanted.rule && { SeriesTimerId: wanted.rule }) };
   }
 
   /** [isActive] are those being recorded now, and [isScheduled] those that are still to come. */
   timers({ isActive, isScheduled, seriesTimerId } = {}) {
     return this.#list()
-      .map(({ programme, rule }) => {
+      .map(({ programme, rule, PrePaddingSeconds, PostPaddingSeconds, ...plan }) => {
         const said = { ...this.guide.describe(programme), ...this.noteOf(programme.id) };
         const { Id, Name, Overview, ChannelId, ChannelName, ChannelPrimaryImageTag, StartDate, EndDate, RunTimeTicks } = said;
         return {
-          ...{ Id: rename(Id, TIMER), Type: 'Timer', Status: this.#statusOf(programme), ProgramId: Id, ProgramInfo: said, Name, Overview, ChannelId, ChannelName },
-          ...{ ChannelPrimaryImageTag, StartDate, EndDate, RunTimeTicks, PrePaddingSeconds: 0, PostPaddingSeconds: 0, KeepUntil: 'UntilDeleted', ServiceName: 'Emby' },
+          ...{ Id: rename(Id, TIMER), Type: 'Timer', Status: this.#statusOf(plan), ProgramId: Id, ProgramInfo: said, Name, Overview, ChannelId, ChannelName },
+          ...{ ChannelPrimaryImageTag, StartDate, EndDate, RunTimeTicks, PrePaddingSeconds, PostPaddingSeconds, KeepUntil: 'UntilDeleted', ServiceName: 'Emby' },
           ...(rule && { SeriesTimerId: rule }),
         };
       })
@@ -137,17 +183,15 @@ export class Recordings {
 
   /** What there is to watch, the newest first. */
   get made() {
-    return this.#list()
-      .filter(({ programme }) => programme.start <= this.now())
-      .map(({ programme, since }) => ({ programme, began: Math.max(programme.start, since), isRunning: programme.end > this.now() }))
-      .filter(({ began, programme }) => began < programme.end)
-      .reverse();
+    return [...this.#begun, ...this.#kept.values()]
+      .map((one) => ({ ...one, isRunning: one.until > this.now() }))
+      .sort((a, b) => b.programme.start - a.programme.start);
   }
 
-  describe({ programme, began, isRunning }) {
+  describe({ programme, began, until, isRunning }) {
     const { ParentId, ChannelId, Type, ...said } = this.guide.describe(programme);
     const id = rename(programme.id, RECORDING);
-    const ticks = isRunning ? {} : { RunTimeTicks: (programme.end - began) * TICKS };
+    const ticks = isRunning ? {} : { RunTimeTicks: (until - began) * TICKS };
     const { RunTimeTicks, ...rest } = said;
     return {
       ...rest,
@@ -172,7 +216,7 @@ export class Recordings {
   }
 
   remove(id) {
-    this.#skipped.add(programmeOf(id));
-    return this.#wanted.delete(programmeOf(id));
+    this.#leaveOut(programmeOf(id));
+    this.#kept.delete(programmeOf(id));
   }
 }
