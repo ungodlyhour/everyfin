@@ -2723,7 +2723,9 @@ What someone has taken along to where the server cannot be reached.
 
 ### SRV-7: time for children
 
-- An administrator says on the page of the plugin how many minutes somebody may watch in a day. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
+- An administrator says on the page of the plugin how many minutes somebody may watch in a day, and if they like, which days have others. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
+- They can give 15 minutes more for today, as often as they like, and take them back. The same press never counts twice. It works while a film runs and when the time is over, and is gone with the next day.
+- When two administrators change the time of the same person, the second one is told and nothing of the first is lost.
 - It holds in every app for Jellyfin, on every device together: films, series, recordings and live TV, as they are and converted, also in private and as a copy. Music, audiobooks and books do not count and go on.
 - What counts is the time in which something plays. A pause costs nothing, two devices at once cost no more than one, and a TV that was switched off costs nothing more, also when the server starts again meanwhile. What no player tells of costs as much as the film in it lasts, however quickly it was loaded. It shares its time with other devices as well, except for what was loaded for later.
 - They are told when ten minutes are left, when one is, and when it is over. Then the player stops within a second or two, and the film keeps its place. One that goes on gets nothing more: the next piece is refused, and what still goes out is cut after ten seconds. Nothing new begins that day, in any app.
@@ -2733,7 +2735,7 @@ What someone has taken along to where the server cannot be reached.
 - A day begins at 4:00 in the morning where these people live, whatever the clock of the server says. What was watched stays after a restart, and at most a minute is lost when the server is killed. Taking somebody's limit away and setting it again gives them no new day, and neither does a clock that is put back, by however much, as in a server without a battery after a power cut.
 - Without a limit for anybody the server does nothing more than before, and with one it costs somebody else nothing that they could notice.
 
-**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, where ten people watch at once on one address, as a file, in pieces and live TV, with apps that obey and apps that do not. Then once with real ones: set two minutes for somebody, and have them watch a film on a TV, live TV on a phone and something in Jellyfin's own page. Watch the same channel yourself meanwhile: yours goes on.
+**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, where ten people watch at once on one address, as a file, in pieces and live TV, with apps that obey and apps that do not. Then once with real ones: set two minutes for somebody, and have them watch a film on a TV, live TV on a phone and something in Jellyfin's own page. Watch the same channel yourself meanwhile: yours goes on. Open the page of the plugin in two browsers, change the same child in both and save both: the second one says that somebody else was there.
 
 ### SRV-8: smaller films ready for the journey
 

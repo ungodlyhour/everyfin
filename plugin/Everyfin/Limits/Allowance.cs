@@ -19,6 +19,9 @@ internal sealed class Allowance(LimitsNote note)
     /// <summary>An episode that has no more left when the time is over may finish.</summary>
     internal static readonly TimeSpan MostToFinish = TimeSpan.FromMinutes(10);
 
+    /// <summary>So many gifts of a day are told apart.</summary>
+    private const int MostOrders = 20;
+
     /// <summary>What a player says of its place may be some seconds old, and it may lose its line to the server for a moment.</summary>
     private static readonly TimeSpan Slack = TimeSpan.FromMinutes(1);
 
@@ -31,6 +34,8 @@ internal sealed class Allowance(LimitsNote note)
     // What the clock says. It is an earlier day than that after it was put back.
     private DateOnly _today = note.Today ?? note.Day;
     private TimeSpan _used = TimeSpan.FromSeconds(note.Seconds);
+    private TimeSpan _extra = TimeSpan.FromSeconds(note.Extra);
+    private string[] _orders = note.Orders?.Split(' ') ?? [];
     private Player[] _playing = [];
 
     // What may finish and where, up to when, and for how long nobody has watched it.
@@ -40,7 +45,43 @@ internal sealed class Allowance(LimitsNote note)
     private bool _isOver;
     private Word? _said;
 
-    public TimeSpan Limit { get; set; }
+    /// <summary>How long they may watch on which day.</summary>
+    public Limit Rule { get; set; } = new(null);
+
+    /// <summary>For all of the day, with what they were given for it.</summary>
+    public TimeSpan Whole
+    {
+        get
+        {
+            lock (_turn)
+            {
+                return GetWhole();
+            }
+        }
+    }
+
+    public TimeSpan Used
+    {
+        get
+        {
+            lock (_turn)
+            {
+                return _used;
+            }
+        }
+    }
+
+    /// <summary>What they were given for this day alone.</summary>
+    public TimeSpan Extra
+    {
+        get
+        {
+            lock (_turn)
+            {
+                return _extra;
+            }
+        }
+    }
 
     /// <summary>What is known for certain. After a restart nobody could say any more that a player was switched off before it.</summary>
     public LimitsNote Note
@@ -49,7 +90,8 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today);
+                var orders = _orders.Length > 0 ? string.Join(' ', _orders) : null;
+                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today, _extra.TotalSeconds, orders);
             }
         }
     }
@@ -72,7 +114,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return _used < Limit ? Limit - _used : TimeSpan.Zero;
+                return _used < GetWhole() ? GetWhole() - _used : TimeSpan.Zero;
             }
         }
     }
@@ -84,7 +126,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return _used >= Limit && _finishing.Length > 0;
+                return _used >= GetWhole() && _finishing.Length > 0;
             }
         }
     }
@@ -94,7 +136,25 @@ internal sealed class Allowance(LimitsNote note)
     {
         lock (_turn)
         {
-            return _used < Limit || (_used < _end && _finishing.Any(player => player.Title == title && (device is null || player.Device == device)));
+            return _used < GetWhole() || (_used < _end && _finishing.Any(player => player.Title == title && (device is null || player.Device == device)));
+        }
+    }
+
+    /// <summary>Gives them more for this day alone, or takes some of that back.</summary>
+    /// <param name="order">The same one counts once, however often it comes.</param>
+    public void Give(TimeSpan more, string order)
+    {
+        lock (_turn)
+        {
+            if (_orders.Contains(order))
+            {
+                return;
+            }
+
+            _orders = [.. _orders.TakeLast(MostOrders - 1), order];
+            // An episode that was allowed to finish took more than there was. That is not to cost them what they are given now.
+            var over = more > TimeSpan.Zero && _used > GetWhole() ? _used - GetWhole() : TimeSpan.Zero;
+            _extra = _extra + over + more > TimeSpan.Zero ? _extra + over + more : TimeSpan.Zero;
         }
     }
 
@@ -111,7 +171,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             if (today > _today && today != _day)
             {
-                (_day, _used, _last) = (today, TimeSpan.Zero, new());
+                (_day, _used, _extra, _last) = (today, TimeSpan.Zero, TimeSpan.Zero, new());
             }
 
             _today = today;
@@ -134,14 +194,17 @@ internal sealed class Allowance(LimitsNote note)
                 _used += _last.Load(loaded);
             }
 
-            return _used < Limit ? Warn(isWatching: _playing.Length > 0 || unreported.Count > 0) : End(passed, alive);
+            var isWatching = _playing.Length > 0 || unreported.Count > 0;
+            return _used < GetWhole() ? Warn(isWatching) : End(passed, alive, isWatching);
         }
     }
+
+    private TimeSpan GetWhole() => Rule.On(_day) + _extra;
 
     private Word? Warn(bool isWatching)
     {
         (_isOver, _finishing) = (false, []);
-        var left = Limit - _used;
+        var left = GetWhole() - _used;
         var due = Warnings.Where(warning => left <= warning.Left).Select(warning => (Word?)warning.Word).FirstOrDefault();
         if (due is null || _said > due)
         {
@@ -158,7 +221,7 @@ internal sealed class Allowance(LimitsNote note)
         return due;
     }
 
-    private Word? End(TimeSpan passed, IReadOnlyList<Player> alive)
+    private Word? End(TimeSpan passed, IReadOnlyList<Player> alive, bool isWatching)
     {
         if (!_isOver)
         {
@@ -166,7 +229,8 @@ internal sealed class Allowance(LimitsNote note)
             // What somebody else plays for them as well finishes without them.
             _finishing = [.. _playing.Where(player => player.IsTheirs && player.Rest <= MostToFinish)];
             _end = _used + Slack + (_finishing.Max(player => player.Rest) ?? TimeSpan.Zero);
-            return _finishing.Length > 0 ? Word.MayFinish : Word.Over;
+            // A day without any time begins at night, when nobody is to be told of it.
+            return _finishing.Length > 0 ? Word.MayFinish : isWatching || _used > TimeSpan.Zero ? Word.Over : null;
         }
 
         if (_finishing.Length == 0)

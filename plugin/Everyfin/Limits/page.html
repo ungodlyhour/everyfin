@@ -1,8 +1,8 @@
 <div data-feature="limits" style="order: 4">
   <h2>Time for children</h2>
   <p>How long somebody may watch in a day, in every app for Jellyfin. Films, series and live TV count. Music and audiobooks do not.</p>
-  <div class="everyfin-children" style="display: flex; flex-wrap: wrap; gap: 0 1.5em"></div>
-  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Whoever has one cannot download films and episodes.</div>
+  <div class="everyfin-children"></div>
+  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Whoever has one cannot download films and episodes. Administrators find the same in Everyfin, in the settings under Server.</div>
   <div class="inputContainer" style="margin-top: 1.5em">
     <input is="emby-input" type="text" name="zone" label="Time zone" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="fieldDescription">Where they live, such as Europe/Berlin. A day begins there at 4:00 in the morning.</div>
@@ -12,27 +12,67 @@
     {
       const part = everyfinPage.querySelector('[data-feature=limits]');
       const [list, zone] = [part.querySelector('.everyfin-children'), part.querySelector('[name=zone]')];
+      const week = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+
+      const addTo = (parent, name, settings = {}) => {
+        const element = document.createElement(name);
+        for (const [key, value] of Object.entries(settings)) element[key] = value;
+        parent.append(element);
+        return element;
+      };
+      const addMinutes = (parent, label, value) => {
+        const field = addTo(parent, 'div', { className: 'inputContainer' });
+        field.style.width = '10em';
+        field.innerHTML = '<input is="emby-input" type="number" min="0" max="1440" step="1">';
+        const input = field.firstChild;
+        input.setAttribute('label', label);
+        input.value = value ?? '';
+        return input;
+      };
+      const readMinutes = (input) => input.value === '' ? null : Number(input.value);
+      const newOrder = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+      const addPerson = ({ id, name, minutes, days, rev }) => {
+        const person = addTo(list, 'div', { className: 'everyfin-child' });
+        person.dataset.person = id;
+        person.style.marginBottom = '1em';
+        addTo(person, 'h3', { textContent: name });
+        const every = addMinutes(person, 'Every day', minutes);
+        const others = addTo(person, 'details', { open: Object.keys(days ?? {}).length > 0 });
+        addTo(others, 'summary', { textContent: 'Other days' }).style.cursor = 'pointer';
+        const row = addTo(others, 'div');
+        row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 0 1em; margin-top: 1em';
+        const own = Object.entries(week).map(([day, label]) => [day, addMinutes(row, label, days?.[day])]);
+        addTo(others, 'div', { className: 'fieldDescription', textContent: 'A day that stays empty has as much as every day. With 0 there is nothing on it.' });
+        person.read = () => ({ rev, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
+
+        if (!rev) return;
+        const more = addTo(person, 'button', { type: 'button', className: 'raised everyfin-more', textContent: '15 more minutes today' });
+        const said = addTo(person, 'span', { className: 'fieldDescription' });
+        said.setAttribute('role', 'status');
+        said.style.marginLeft = '1em';
+        more.addEventListener('click', async () => {
+          more.disabled = true;
+          try {
+            const now = await everyfinPage.ask('POST', 'limits/1/people/' + id + '/today', { more: 15, order: newOrder() });
+            said.textContent = 'Now ' + Math.ceil(now.today.left / 60) + ' minutes are left today.';
+          } catch {
+            said.textContent = 'That did not work. Try it again.';
+          }
+          more.disabled = false;
+        });
+      };
 
       part.show = (settings) => {
         // Containers often go by UTC, so the first guess is where this browser is.
         zone.value = settings.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
         list.textContent = '';
-        for (const { id, name, minutes } of settings.people) {
-          const field = document.createElement('div');
-          field.className = 'inputContainer';
-          field.style.width = '12em';
-          field.innerHTML = '<input is="emby-input" type="number" min="1" max="1440" step="1">';
-          const input = field.firstChild;
-          input.setAttribute('label', name);
-          input.dataset.person = id;
-          input.value = minutes ?? '';
-          list.append(field);
-        }
+        settings.people.forEach(addPerson);
       };
 
       part.read = () => ({
         zone: zone.value,
-        people: Object.fromEntries([...list.querySelectorAll('input')].filter((input) => input.value !== '').map((input) => [input.dataset.person, { minutes: Number(input.value) }])),
+        people: Object.fromEntries([...list.children].map((person) => [person.dataset.person, person.read()])),
       });
     }
   </script>

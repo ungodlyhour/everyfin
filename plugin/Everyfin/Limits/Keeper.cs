@@ -85,16 +85,57 @@ internal sealed class Keeper
 
     public Allowance? Find(Guid person) => _allowances.GetValueOrDefault(person);
 
-    /// <summary>When the day ends on which this was watched.</summary>
-    public DateTimeOffset GetEndOfDay(Allowance allowance) => _days.GetEnd(allowance.LastDay);
+    /// <summary>When there is more: at the beginning of the next day with any time. Null when there is no such day.</summary>
+    public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? _days.GetEnd(day.AddDays(-1)) : null;
 
-    public void Change(LimitsSettings settings)
+    /// <summary>
+    /// Changes what is set, which nobody else does meanwhile, and tells those of it who have more time now, or who did not have a limit before.
+    /// </summary>
+    /// <param name="change">Is given what is set now, and returns null when nothing is to change after all.</param>
+    /// <returns>Whether anything has changed.</returns>
+    public bool Change(Func<LimitsSettings, LimitsSettings?> change)
     {
+        Dictionary<Guid, TimeSpan> before;
         lock (_turn)
         {
+            if (change(Settings) is not { } settings)
+            {
+                return false;
+            }
+
+            before = _allowances.ToDictionary(one => one.Key, one => one.Value.Left);
             _kept.SetSettings(Name, settings);
             Settings = settings;
             Refresh();
+        }
+
+        foreach (var person in before.Keys.Union(_allowances.Keys))
+        {
+            var allowance = Find(person);
+            var hadTime = before.TryGetValue(person, out var left) && left > TimeSpan.Zero;
+            if (!hadTime && allowance?.Left != TimeSpan.Zero)
+            {
+                TellAll(person, DescribeLeft(allowance));
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Gives somebody with a limit more time for today, or takes some of that back, and tells them.</summary>
+    public void Give(Guid person, int minutes, string order)
+    {
+        if (Find(person) is not { } allowance)
+        {
+            return;
+        }
+
+        var before = allowance.Left;
+        allowance.Give(TimeSpan.FromMinutes(minutes), order);
+        Note(person, allowance);
+        if (allowance.Left != before)
+        {
+            TellAll(person, minutes > 0 ? minutes == 1 ? "1 more minute today." : string.Create(CultureInfo.InvariantCulture, $"{minutes} more minutes today.") : DescribeLeft(allowance));
         }
     }
 
@@ -154,13 +195,25 @@ internal sealed class Keeper
         return false;
     }
 
-    private static string Describe(Word word, TimeSpan left) => word switch
+    private static string Describe(Word word, Allowance allowance) => word switch
     {
-        Word.FewMinutes => string.Create(CultureInfo.InvariantCulture, $"{Math.Ceiling(left.TotalMinutes)} minutes left today."),
+        Word.FewMinutes => DescribeLeft(allowance),
         Word.LastMinute => "1 minute left today.",
         Word.MayFinish => "That's it for today. This episode may finish.",
-        _ => "That's it for today. You can go on tomorrow.",
+        _ => string.Join(' ', "That's it for today.", DescribeNext(allowance)).TrimEnd(),
     };
+
+    private static string DescribeLeft(Allowance? allowance) =>
+        allowance is null || allowance.Whole >= TimeSpan.FromMinutes(Limit.WholeDay) ? "There is no limit today." : $"{Count((int)Math.Ceiling(allowance.Left.TotalMinutes))} left today.";
+
+    private static string DescribeNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) switch
+    {
+        null => "",
+        { } day when day == allowance.LastDay.AddDays(1) => "You can go on tomorrow.",
+        { } day => $"You can go on again on {day.DayOfWeek}.",
+    };
+
+    private static string Count(int minutes) => minutes == 1 ? "1 minute" : string.Create(CultureInfo.InvariantCulture, $"{minutes} minutes");
 
     /// <summary>What is not known counts as a film. Jellyfin fails when it is asked about no title at all.</summary>
     private bool IsSound(Guid title) => title != Guid.Empty && _library.GetItemById<BaseItem>(title) is { MediaType: MediaType.Audio };
@@ -187,10 +240,10 @@ internal sealed class Keeper
             var after = ImmutableDictionary.CreateBuilder<Guid, Allowance>();
             foreach (var (id, limit) in Settings.People ?? new Dictionary<Guid, Limit>())
             {
-                if (limit.Minutes is { } minutes && !_children.IsAdministrator(id))
+                if (limit.Tidy() is { } rule && !_children.IsAdministrator(id))
                 {
                     var allowance = before.GetValueOrDefault(id) ?? NewAllowance(id);
-                    allowance.Limit = TimeSpan.FromMinutes(minutes);
+                    allowance.Rule = rule;
                     after.Add(id, allowance);
                 }
             }
@@ -237,7 +290,7 @@ internal sealed class Keeper
 
     private void Tell(IEnumerable<Player> players, Word word, Allowance allowance)
     {
-        var text = Describe(word, allowance.Left);
+        var text = Describe(word, allowance);
         foreach (var player in players)
         {
             if (word == Word.Over)
@@ -245,10 +298,24 @@ internal sealed class Keeper
                 _told[player.Id] = _clock.GetTimestamp();
             }
 
-            // By the last one, an app with words of its own knows what it is.
-            var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = "time" }) { Name = GeneralCommandType.DisplayMessage };
-            _ = Send(stop => _sessions.SendGeneralCommand(null, player.Id, message, stop));
+            Tell(player, text);
         }
+    }
+
+    /// <summary>Whatever this person is signed in with, whether or not anything plays there.</summary>
+    private void TellAll(Guid person, string text) => Guard(() =>
+    {
+        foreach (var player in _watching.FindPlayers(person).Where(player => player.IsTheirs))
+        {
+            Tell(player, text);
+        }
+    });
+
+    private void Tell(Player player, string text)
+    {
+        // By the last one, an app with words of its own knows what it is.
+        var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = "time" }) { Name = GeneralCommandType.DisplayMessage };
+        _ = Send(stop => _sessions.SendGeneralCommand(null, player.Id, message, stop));
     }
 
     private bool WasLately(ConcurrentDictionary<string, long> when, string player, TimeSpan time) =>

@@ -65,21 +65,21 @@ public sealed class LimitsFeatureTests : IDisposable
     [Fact]
     public async Task It_is_off_until_an_administrator_sets_a_time()
     {
-        Assert.Equal(("""{"on":false,"minutes":null}""", """{"on":false,"minutes":null}""", null), (Describe(_kim), Describe(_dad), _sut.GetState()));
+        Assert.Equal(("""{"on":false,"minutes":null,"people":null}""", """{"on":false,"minutes":null,"people":0}""", null), (Describe(_kim), Describe(_dad), _sut.GetState()));
         Assert.Empty(_watching.Counted);
         Assert.Null(Ask(_kim).After);
 
         Assert.Null(await Save((_kim, 120)));
 
-        Assert.Equal("""{"on":true,"minutes":120}""", Describe(_kim));
-        Assert.Equal("""{"on":true,"minutes":null}""", Describe(_dad));
-        Assert.Equal("""{"on":false,"minutes":null}""", Describe(_tom));
+        Assert.Equal("""{"on":true,"minutes":120,"people":null}""", Describe(_kim));
+        Assert.Equal("""{"on":true,"minutes":null,"people":1}""", Describe(_dad));
+        Assert.Equal("""{"on":false,"minutes":null,"people":null}""", Describe(_tom));
         Assert.Equal([_kim], _watching.Counted);
     }
 
     [Theory]
-    [InlineData(0, Berlin, "A day has between 1 and 1440 minutes. Leave it empty for no limit.")]
-    [InlineData(1441, Berlin, "A day has between 1 and 1440 minutes. Leave it empty for no limit.")]
+    [InlineData(-1, Berlin, "A day has between 0 and 1440 minutes. Leave it empty for no limit.")]
+    [InlineData(1441, Berlin, "A day has between 0 and 1440 minutes. Leave it empty for no limit.")]
     [InlineData(60, "Berlin", "This is no time zone. One looks like this: Europe/Berlin")]
     [InlineData(60, " ", "This is no time zone. One looks like this: Europe/Berlin")]
     [InlineData(60, $" {Berlin} ", null)]
@@ -98,9 +98,9 @@ public sealed class LimitsFeatureTests : IDisposable
 
         _sut = NewSut();
 
-        Assert.Equal("""{"on":true,"minutes":120}""", Describe(_kim));
+        Assert.Equal("""{"on":true,"minutes":120,"people":null}""", Describe(_kim));
         Assert.Equal(
-            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120},{"id":"{{_tom}}","name":"tom","minutes":null}]}""",
+            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120"},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":""}]}""",
             JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
@@ -114,7 +114,7 @@ public sealed class LimitsFeatureTests : IDisposable
         _accounts[_kim].SetPermission(PermissionKind.IsAdministrator, true);
         Look(Minute);
 
-        Assert.Equal(("""{"on":true,"minutes":null}""", """{"on":true,"minutes":60}"""), (Describe(_kim), Describe(_tom)));
+        Assert.Equal(("""{"on":true,"minutes":null,"people":1}""", """{"on":true,"minutes":60,"people":null}"""), (Describe(_kim), Describe(_tom)));
     }
 
     [Fact]
@@ -434,11 +434,20 @@ public sealed class LimitsFeatureTests : IDisposable
     [Fact]
     public async Task Another_time_counts_at_once_and_what_was_watched_stays()
     {
+        _jellyfin.Open(_kim, "phone");
         await Save((_kim, 1));
+        Assert.Equal([("phone", "1 minute left today.")], _jellyfin.Sent);
         Watch(_kim, Minute);
         Assert.NotNull(Ask(_kim).Result);
 
+        // Whoever has none left hears that there is some, wherever they are signed in, and nobody hears of every change.
+        _jellyfin.Sent.Clear();
         await Save((_kim, 16));
+        Assert.Contains(("phone", "15 minutes left today."), _jellyfin.Sent);
+        _jellyfin.Sent.Clear();
+        await Save((_kim, 30));
+        await Save((_kim, 16));
+        Assert.Empty(_jellyfin.Sent);
         Assert.Null(Ask(_kim).Result);
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
 
@@ -447,6 +456,39 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.False(_keeper.IsNeeded);
         await Save((_kim, 16));
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+    }
+
+    [Fact]
+    public async Task More_time_is_told_everywhere_and_noted_at_once()
+    {
+        await Save((_kim, 1));
+        Watch(_kim, Minute, app: "tv");
+        _jellyfin.Open(_kim, "phone");
+        _jellyfin.Open(_kim, "tablet", title: Title);
+        _jellyfin.Open(_tom, "laptop");
+        _jellyfin.Sent.Clear();
+
+        _keeper.Give(_kim, 15, "a");
+        _keeper.Give(_kim, 15, "a");
+
+        Assert.Equal([("phone", "15 more minutes today."), ("tablet", "15 more minutes today.")], _jellyfin.Sent);
+        Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+
+        _sut = NewSut();
+        Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+    }
+
+    [Theory]
+    [InlineData("mon", 60, "That's it for today. You can go on tomorrow.")]
+    [InlineData("mon", 0, "That's it for today. You can go on again on Tuesday.")]
+    public async Task The_end_says_when_there_is_more(string day, int minutes, string words)
+    {
+        var days = new Dictionary<string, int> { [day] = minutes };
+        await _sut.SaveSettings(JsonSerializer.SerializeToElement(new { zone = Berlin, people = new Dictionary<Guid, object> { [_kim] = new { minutes = 1, days } } }));
+
+        Watch(_kim, Minute, app: "tv");
+
+        Assert.Contains(("tv", words), _jellyfin.Sent);
     }
 
     // The film is that of whoever plays it. It goes on, as nobody would have proposed it if it were longer than what they had left.
@@ -562,7 +604,7 @@ public sealed class LimitsFeatureTests : IDisposable
         _watching = new(_jellyfin.SessionManager, _jellyfin.Library, viewers, _together, _jellyfin.Clock);
         var logger = LoggerFactory.Create(logs => logs.AddProvider(_log)).CreateLogger<Keeper>();
         _keeper = new(new(_jellyfin.Paths), _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _left, _jellyfin.Clock, logger);
-        return new(_keeper, children, viewers);
+        return new(_keeper, children, viewers, _jellyfin.Clock);
     }
 
     private Task<string?> Save(params (Guid Person, int? Minutes)[] people) => Save(Berlin, people);

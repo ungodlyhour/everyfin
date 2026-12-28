@@ -1,16 +1,16 @@
 # Time for children
 
-An administrator says how long somebody may watch in a day, on the page of the plugin. What it does for people is in [the README of the plugin](../../README.md#time-for-children), how it is built in [docs/design.md](../../../docs/design.md#limits-of-time). It holds in every app for Jellyfin, and an app needs none of what is here. One that asks can say how much is left.
+An administrator says how long somebody may watch in a day, on the page of the plugin or in the app. What it does for people is in [the README of the plugin](../../README.md#time-for-children), how it is built in [docs/design.md](../../../docs/design.md#limits-of-time). It holds in every app for Jellyfin, and an app needs none of what is here. One that asks can say how much is left.
 
 ## For whom
 
 In [`about`](../../examples/about/with-a-limit.json):
 
-| `on` | `minutes` | |
-| --- | --- | --- |
-| `true` | a number | This person may watch so long each day. They cannot download films or episodes |
-| `false` | `null` | They have no limit |
-| `true` | `null` | An administrator, who is [told](../../examples/about/with-limits-for-others.json) that somebody has a limit. They never have one themselves |
+| `on` | `minutes` | `people` | |
+| --- | --- | --- | --- |
+| `true` | a number | `null` | This person may only watch for so long, today for as many minutes as that. All of a day is 1440, for whoever has a limit on other days alone. They cannot download films or episodes |
+| `false` | `null` | `null` | They have no limit |
+| `true` | `null` | a number | An administrator, who is [told](../../examples/about/with-limits-for-others.json) how many people have a limit, or 0 when nobody has. They never have one themselves |
 
 ## What an app asks
 
@@ -27,11 +27,38 @@ In [`about`](../../examples/about/with-a-limit.json):
 | `finishing` | The time is over. The episode that was playing may finish in the app where it plays, and nothing else begins |
 | `over` | The time is over |
 
-`next` is when the next day begins, which is at 4:00 in the morning where these people live. Each state has an example in [plugin/examples/limits](../../examples/limits). Nobody can ask about somebody else, and nothing here changes a limit.
+`minutes` is for today, with what was given for today alone. `next` is when the next day begins on which they may watch at all, which is at 4:00 in the morning where these people live, or `null` when there is none. Each state has an example in [plugin/examples/limits](../../examples/limits). Nobody can ask here about somebody else.
+
+## What an administrator asks and changes
+
+For administrators alone, with a 403 for everybody else. An API key may, too.
+
+| | |
+| --- | --- |
+| `GET 1/people` | Everybody who can have a limit, by their names: [people.json](../../examples/limits/people.json) |
+| `PUT 1/people/<id>` | Sets how long they may watch from now on, and answers as above with this person |
+| `POST 1/people/<id>/today` | Gives them more for today alone, and answers with them as well |
+
+```json
+{"minutes": 120, "days": {"sat": 180, "sun": 0}, "rev": "120", "offsets": [60, 60, 60, 120, 120, 120, 120, 120, 120, 120, 60, 60]}
+```
+
+- `minutes` is for every day that has none of its own in `days`, from `mon` to `sun`. `null` is no limit, 0 is a day without any time, and all of them together are what holds from then on.
+- **`rev` is the one that this app was last told.** When somebody else has changed the time of this person meanwhile, nothing is changed and the answer is a 409. Then the app asks again and shows what is there. What was given for today has nothing to do with it.
+- `offsets` may be left out. They say how many minutes the device is away from UTC at noon on the first day of each month of this year, and the server finds a time zone that does the same. It is only used as long as nobody has chosen one. Apps on some devices know how late it is, but not the name of the place.
+
+```json
+{"more": 15, "order": "1798333200000-7"}
+```
+
+- `more` are minutes, and below 0 they are taken back, though never more than what was given. Each new day begins without any.
+- **`order` is one of the app's own for each press**, of letters, digits and `-`. The same one counts once, so an app that got no answer sends it again.
+
+Whoever is concerned hears of it at once, as below.
 
 ## What an app hears
 
-Nobody has to ask again and again. When ten minutes are left, when one is, and when none is, the server sends Jellyfin's own message (`GeneralCommand`, `DisplayMessage`) to whatever this person watches with. Its `Arguments` have one more field, `"Everyfin": "time"`. An app with words of its own takes that as a sign to ask, and does not show the text.
+Nobody has to ask again and again. When ten minutes are left, when one is, and when none is, the server sends Jellyfin's own message (`GeneralCommand`, `DisplayMessage`) to whatever this person watches with. Its `Arguments` have one more field, `"Everyfin": "time"`. An app with words of its own takes that as a sign to ask, and does not show the text. The same comes when an administrator gives them more or less for today, and when a change of their limit begins or ends their time.
 
 When the time is over:
 
@@ -63,6 +90,8 @@ Whose a film is that goes out without a sign-in is found out by `Viewers` in [Fr
 | --- | --- |
 | `Allowance` | The rules for one person: what is left, what may finish, and what they are told. It knows nothing of Jellyfin and is given the time |
 | `LastMinutes` | When they have watched lately, so that no moment costs twice, and what is given back when a player was switched off |
-| `Days` | When a day begins |
+| `Days` | When a day begins, and which is the next with any time |
+| `LimitsSettings` | How long each of them may watch on which day |
+| `Zones` | A time zone by what a device knows of its own |
 | `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched for certain |
 | `Children` | Who can have a limit |

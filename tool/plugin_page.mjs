@@ -85,8 +85,8 @@ async function useLimits() {
     await page.run(`Dashboard.navigate('configurationpage?name=Everyfin')`);
     await until(`window.everyfinPage.checkVisibility() && everyfinPage.querySelector('.everyfin-save').checkVisibility()`, 'the page again');
   };
-  // Its label says who it is for. An administrator has none.
-  const fields = () => page.run(`[...everyfinPage.querySelectorAll('${limits} .everyfin-children input')].map((input) => [input.closest('.inputContainer').innerText.trim(), input.value])`);
+  // An administrator has none.
+  const fields = () => page.run(`[...everyfinPage.querySelectorAll('${limits} .everyfin-child')].map((child) => [child.querySelector('h3').textContent, child.querySelector('input').value])`);
   const save = async (minutes, zone) => {
     await page.run(`everyfinPage.querySelector('${limits} .everyfin-children input').value = '${minutes}'; everyfinPage.querySelector('${limits} [name=zone]').value = '${zone}'; everyfinPage.querySelector('.everyfin-save').click()`);
   };
@@ -103,10 +103,24 @@ async function useLimits() {
   await save(45, 'Europe/Berlin');
   await untilSaved();
   await until(`${line} === 'Watched today: Kim 0 of 45 minutes.'`, 'how much was watched');
+  const child = `everyfinPage.querySelector('${limits} .everyfin-child')`;
+  await page.run(`${child}.querySelector('.everyfin-more').click()`);
+  await until(`${child}.querySelector('[role=status]').textContent === 'Now 60 minutes are left today.'`, 'more time for today');
+  await page.run(`${child}.querySelector('details').open = true; [...${child}.querySelectorAll('details input')].slice(5).forEach((input) => { input.value = '90'; })`);
   await page.run(`everyfinPage.querySelector('${limits}').scrollIntoView()`);
   await shoot('limits');
   await load();
-  await until(`everyfinPage.querySelector('${limits} .everyfin-children input')?.value === '45'`, 'the minutes that were saved');
+  // What was not saved is gone.
+  await until(`${child}?.querySelector('details').open === false && ${child}.querySelector('input').value === '45'`, 'the minutes that were saved');
+  // Somebody changes it in an app while this page is open.
+  const { rev } = await ask('PUT', `everyfin/api/limits/1/people/${kim}`, { minutes: 45, days: { sat: 90 }, rev: '45' });
+  assert.equal(rev, '45.sat90');
+  await save(50, 'Europe/Berlin');
+  await until(`${line} === 'Somebody else has changed the time of Kim meanwhile. Load this page again.'`, 'that somebody else was quicker');
+  await load();
+  await until(`${child}?.querySelector('details').open`, 'the day that has a time of its own');
+  assert.equal(await page.run(`${child}.querySelectorAll('details input')[5].value`), '90');
+  await page.run(`${child}.querySelectorAll('details input')[5].value = ''`);
   await save('', 'Europe/Berlin');
   await until(`${line} === ''`, 'the end of the limit');
   await page.run(`ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Users/${kim}') })`);

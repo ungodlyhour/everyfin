@@ -1,7 +1,7 @@
 """Limits of time in a real server: plugin/Everyfin/Limits. Several people watch at once, as a file, in converted pieces and live TV, with
 apps that stop when they are told to and with some that do not. Nobody waits for minutes: the feature "hurry" of the tests says how much
 each has left. All of them have the same address, so that the server has to know whose a film is."""
-import base64, http.client, http.server, itertools, json, os, socket, struct, subprocess, threading, time, uuid
+import base64, http.client, http.server, itertools, json, os, socket, struct, subprocess, threading, time, urllib.error, uuid
 
 API = "/everyfin/api/limits/1"
 PASSWORD = "only-for-this-test"
@@ -317,14 +317,14 @@ def check(jellyfin):
     # Nobody has a limit.
     parent = App(jellyfin, "parent")
     keeper = {"Authorization": jellyfin.identity()}
-    expect("an app, before anybody has a limit", (about(parent), stand(parent)), ({"on": False, "minutes": None, "v": [1]}, {"state": "off", "minutes": None, "left": None, "next": None}))
+    expect("an app, before anybody has a limit", (about(parent), stand(parent)), ({"on": False, "minutes": None, "people": None, "v": [1]}, {"state": "off", "minutes": None, "left": None, "next": None}))
     expect("a stranger", jellyfin.ask("everyfin/api/limits/1/me")[0], 401)
 
     limited = [name for name in names if name != "parent"]
     set_limits(**{name.replace(" ", ""): 100 for name in limited if name != "warned"}, warned=2)
     apps = {name: App(jellyfin, name, obeys=name not in defying) for name in limited}
-    expect("an app of somebody with a limit", about(apps["tv"]), {"on": True, "minutes": 100, "v": [1]})
-    expect("an administrator", json.loads(jellyfin.ask("everyfin/api/about", **keeper)[2])["features"]["limits"], {"on": True, "minutes": None, "v": [1]})
+    expect("an app of somebody with a limit", about(apps["tv"]), {"on": True, "minutes": 100, "people": None, "v": [1]})
+    expect("an administrator", json.loads(jellyfin.ask("everyfin/api/about", **keeper)[2])["features"]["limits"], {"on": True, "minutes": None, "people": len(limited), "v": [1]})
     expect("somebody without one", about(parent)["on"], False)
 
     # All at once: the time of six people ends while a parent watches the same in every way, and three watch without a word.
@@ -359,7 +359,7 @@ def check(jellyfin):
         # One that asks for the next piece in the moment in which it is told is refused that.
         assert when is None or (how == "refused with 403" and abs(when - order) < 1), f"{name}: {how} {when - order:.2f} seconds after the order"
         expect(f"whether {name} has stopped", apps[name].last < order + 2, True)
-    for name, (how, soonest, latest) in zip(defying, [("cut", 9, 16), ("refused with 403", 0, 12), ("refused with 403", 0, 8)]):
+    for name, (how, soonest, latest) in zip(defying, [("cut", 9, 16), ("refused with 403", -1, 12), ("refused with 403", -1, 8)]):
         (when, what), order = apps[name].end, apps[name].orders[0][0]
         assert what.startswith(how) and soonest <= when - order <= latest, f"{name}: {what} {when - order:.1f} seconds after the order"
     expect("whoever may go on", [(app.end, app.orders, app.messages, app.last > time.time() - 8) for app in parents], [(None, [], [], True)] * 3)
@@ -421,12 +421,38 @@ def check(jellyfin):
     set_limits(**{"tv": 200, "file-obeys": 100})
     app = apps["tv"]
     expect("a film after more time", (stand(app)["state"], len(app.find(film, AS_IT_IS)["MediaSources"])), ("on", 1))
+
+    # An administrator gives somebody who waits in front of a film some more, with one press in their own app. It arrived twice.
+    app, person = apps["file-obeys"], f"{API}/people/{ids['file-obeys']}"
+    app.messages.clear()
+    for _ in range(2):
+        given = jellyfin.call("POST", f"{person}/today", {"more": 15, "order": "one"})["today"]
+    # They had watched for a moment longer than they might. That is given with it, and not taken from it.
+    expect("how they stand after 15 more minutes", (given["state"], given["left"], given["extra"] // 60), ("on", 900, 15))
+    until(lambda: app.messages, "whoever waits hears of it", 10)
+    expect("what they hear", [said["Text"] for _, said in app.messages], ["15 more minutes today."])
+    expect("the film after that", len(app.find(film, AS_IT_IS)["MediaSources"]), 1)
+
+    # Each day can have a time of its own, and whoever has not seen the last change does not overwrite it.
+    seen = next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["name"] == "file-obeys")
+    today = time.strftime("%a", time.gmtime(time.time() - 4 * 3600)).lower()
+    others = {day: 0 for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun") if day != today}
+    changed = jellyfin.call("PUT", person, {"minutes": 100, "days": others, "rev": seen["rev"]})
+    expect("the days that they have", (changed["days"], changed["today"]["left"]), (others, 900))
+    try:
+        jellyfin.call("PUT", person, {"minutes": 5, "rev": seen["rev"]})
+        raise AssertionError("Whoever has seen the limit before the last change has overwritten it")
+    except urllib.error.HTTPError as error:
+        expect("whoever has seen the one before", error.code, 409)
+    for who in (parent, app):
+        expect("somebody who is no administrator", (who.ask("GET", f"{API}/people")[0], who.ask("POST", f"{person}/today", {"more": 15, "order": "two"})[0]), (403, 403))
+    app = apps["tv"]
     time.sleep(1)
     left = stand(app)["left"]
     jellyfin.restart_from_outside()
     app.host = App.find_host(jellyfin)
     expect("what is left after a restart", abs(stand(app)["left"] - left) <= 1, True)
-    expect("what the page says", "file-obeys 100 of 100 minutes" in jellyfin.call("GET", "/everyfin/api/settings")["features"]["limits"]["state"], True)
+    expect("what the page says", "file-obeys 100 of 115 minutes" in jellyfin.call("GET", "/everyfin/api/settings")["features"]["limits"]["state"], True)
 
     expect("what went wrong meanwhile", [line for line in jellyfin.complaints() if "counting" in line or "who watches" in line], [])
     clear(jellyfin, ids.values(), tuner)

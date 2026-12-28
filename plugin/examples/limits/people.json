@@ -1,0 +1,6 @@
+{"people": [
+  {"id": "7a1d3c526f0e4b7b9d5e0c1f2a3b4c5d", "name": "Kim", "minutes": 120, "days": {"sun": 180, "sat": 180}, "rev": "120.sun180.sat180",
+    "today": {"state": "on", "minutes": 195, "left": 7380, "next": "2026-12-28T03:00:00Z", "used": 4320, "extra": 900}},
+  {"id": "0f9e8d7c6b5a49382716051423324150", "name": "Tom", "minutes": null, "days": {}, "rev": "",
+    "today": {"state": "off", "minutes": null, "left": null, "next": null, "used": null, "extra": null}}
+]}

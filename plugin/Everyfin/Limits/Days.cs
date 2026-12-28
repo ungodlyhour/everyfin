@@ -12,4 +12,7 @@ internal sealed class Days(TimeZoneInfo zone)
         var end = day.AddDays(1).ToDateTime(Start);
         return new(end, zone.GetUtcOffset(end));
     }
+
+    /// <summary>The next day after this one on which somebody may watch. Null when there is none in the whole week.</summary>
+    public static DateOnly? FindNext(DateOnly day, Limit rule) => Enumerable.Range(1, 7).Select(day.AddDays).Where(one => rule.On(one) > TimeSpan.Zero).Select(one => (DateOnly?)one).FirstOrDefault();
 }

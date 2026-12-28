@@ -69,9 +69,10 @@ With [Seerr](https://seerr.dev), people ask for films and series that your serve
 
 You say how many minutes somebody may watch in a day, and that holds on every device and in every app for Jellyfin, not only in Everyfin. Nobody has a limit until you set one, and nothing changes for everybody else.
 
-1. Open the page of Everyfin in the Dashboard, and enter the minutes beside their name.
+1. Open the page of Everyfin in the Dashboard, and enter the minutes below their name. "Other days" are for the ones on which they may watch for longer, shorter or not at all.
 2. Look whether the time zone is where they live, and press Save.
 
+- **"15 more minutes"** is for today alone, and again and again if you like. It works while a film runs, and also when their time is over: in Everyfin the film then waits on their screen with "Keep watching".
 - Films, series, recordings and live TV count, also when an app is told not to note what is watched. A pause does not count, and two devices at once cost no more than one. Music and audiobooks do not count, and go on when the time is over.
 - They hear when ten minutes are left, and when one is. Then the film stops and keeps its place. An episode with ten minutes left at most may finish.
 - An app that does not obey gets nothing more of the film after ten seconds. It may show for a while what it has loaded already.

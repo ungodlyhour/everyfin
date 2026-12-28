@@ -36,7 +36,7 @@ They are JSON, with names that begin small, and nothing on the way keeps them. W
 | 401 | Nobody is signed in |
 | 403 | Not for this person. An API key is no person, and only gets what administrators get |
 | 404 | No such feature, version or address, or the feature is off. An app asks `about` again |
-| 409 | Not yet: a file was asked for that is still being made |
+| 409 | Not yet: a file was asked for that is still being made. Or not any more: somebody else has changed the same meanwhile, and the app asks again before it does |
 | 424 | Something behind it failed: the other server that a feature needs, or the feature itself. Asking again later may help |
 
 **Nothing of the plugin is above 499.** The app takes a 502, 503 or 504 for a server that is away and keeps asking, and that is what a proxy says with them.
@@ -53,7 +53,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [requests](../plugin/Everyfin/Requests/README.md): people request films and series from Seerr through the server, which an administrator connects once.
 
-- [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets. It holds in every app, and one that asks can say how much is left.
+- [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets, also from an app. It holds in every app, and one that asks can say how much is left.
 
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. No app uses it yet.
 

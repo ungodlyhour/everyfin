@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Model.Dlna;
 using MediaBrowser.Model.MediaInfo;
@@ -15,9 +16,9 @@ namespace Jellyfin.Plugin.Everyfin.Limits;
 /// and that says no. README.md has the addresses.
 /// </summary>
 [Feature("limits", 1)]
-internal sealed class LimitsFeature(Keeper keeper, Children children, Viewers viewers) : Feature
+internal sealed partial class LimitsFeature(Keeper keeper, Children children, Viewers viewers, TimeProvider clock) : Feature
 {
-    private const int MostMinutes = 24 * 60;
+    private const string NoSense = "A day has between 0 and 1440 minutes. Leave it empty for no limit.";
 
     // How it stands for somebody, as apps read it.
     private const string Off = "off";
@@ -25,14 +26,21 @@ internal sealed class LimitsFeature(Keeper keeper, Children children, Viewers vi
     private const string Finishing = "finishing";
     private const string Over = "over";
 
-    /// <summary>An administrator hears that it is on when anybody has a limit, as their app shows what is on. The minutes are those of the person.</summary>
+    /// <summary>An administrator hears that it is on when anybody has a limit, as their app shows what is on, and how many. The minutes are those of the person.</summary>
     public override JsonObject Describe(Person person)
     {
         var minutes = GetMinutes(keeper.Find(person.Id));
-        return new() { ["on"] = minutes is not null || (keeper.IsNeeded && children.IsAdministrator(person.Id)), ["minutes"] = minutes };
+        int? people = children.IsAdministrator(person.Id) ? keeper.All.Count() : null;
+        return new() { ["on"] = minutes is not null || people > 0, ["minutes"] = minutes, ["people"] = people };
     }
 
-    public override void Map(Addresses addresses) => addresses.Get("1/me", GetStanding);
+    public override void Map(Addresses addresses)
+    {
+        addresses.Get("1/me", GetStanding);
+        addresses.Get("1/people", () => Say(new { people = children.GetAll().Select(Show) }), Who.Administrators);
+        addresses.Put("1/people/{person}", SetPerson, Who.Administrators);
+        addresses.Post("1/people/{person}/today", Give, Who.Administrators);
+    }
 
     public override Task Run(CancellationToken stop) => keeper.Run(stop);
 
@@ -72,38 +80,125 @@ internal sealed class LimitsFeature(Keeper keeper, Children children, Viewers vi
     }
 
     public override object GetSettings() =>
-        new { keeper.Settings.Zone, People = children.GetAll().Select(child => new { child.Id, child.Name, keeper.Settings.People?.GetValueOrDefault(child.Id)?.Minutes }) };
+        new { keeper.Settings.Zone, People = children.GetAll().Select(child => ShowForPage(child, GetLimit(keeper.Settings, child.Id))) };
 
     public override Task<string?> SaveSettings(JsonElement settings)
     {
-        var sent = settings.Deserialize<LimitsSettings>(JsonSerializerOptions.Web)!;
-        var allowed = children.GetAll().Select(child => child.Id).ToHashSet();
-        var people = (sent.People ?? new Dictionary<Guid, Limit>()).Where(one => allowed.Contains(one.Key) && one.Value.Minutes is not null).ToDictionary();
-        if (people.Values.Any(limit => limit.Minutes is < 1 or > MostMinutes))
+        var sent = settings.Deserialize<PageSettings>(JsonSerializerOptions.Web)!;
+        var names = children.GetAll().ToDictionary(child => child.Id, child => child.Name);
+        var wishes = (sent.People ?? new Dictionary<Guid, Wish>()).Where(one => names.ContainsKey(one.Key)).ToDictionary();
+        if (wishes.Values.Any(wish => !wish.Limit.MakesSense))
         {
-            return Task.FromResult<string?>($"A day has between 1 and {MostMinutes} minutes. Leave it empty for no limit.");
+            return Task.FromResult<string?>(NoSense);
         }
 
         var zone = sent.Zone?.Trim();
-        if (people.Count > 0 && !TimeZoneInfo.TryFindSystemTimeZoneById(zone ?? "", out _))
+        var people = Tidy(wishes.Select(one => KeyValuePair.Create(one.Key, one.Value.Limit)));
+        if (people.Count > 0 && !IsZone(zone))
         {
             return Task.FromResult<string?>("This is no time zone. One looks like this: Europe/Berlin");
         }
 
-        keeper.Change(new(zone, people));
-        return Task.FromResult<string?>(null);
+        string? problem = null;
+        keeper.Change(now =>
+        {
+            var other = wishes.FirstOrDefault(one => one.Value.Rev is { } rev && rev != GetLimit(now, one.Key).Rev);
+            problem = other.Value is null ? null : $"Somebody else has changed the time of {names[other.Key]} meanwhile. Load this page again.";
+            return problem is null ? new(zone, people) : null;
+        });
+        return Task.FromResult(problem);
     }
 
     public override string? GetState()
     {
         var names = children.GetAll().ToDictionary(child => child.Id, child => child.Name);
         var watched = keeper.All.Where(one => names.ContainsKey(one.Key)).OrderBy(one => names[one.Key], StringComparer.OrdinalIgnoreCase)
-            .Select(one => $"{names[one.Key]} {(int)(one.Value.Limit - one.Value.Left).TotalMinutes} of {GetMinutes(one.Value)} minutes")
+            .Select(one => $"{names[one.Key]} {(int)one.Value.Used.TotalMinutes} of {GetMinutes(one.Value)} minutes")
             .ToArray();
         return watched.Length == 0 ? null : $"Watched today: {string.Join(", ", watched)}. {keeper.Problem}".TrimEnd();
     }
 
-    private static int? GetMinutes(Allowance? allowance) => allowance is null ? null : (int)allowance.Limit.TotalMinutes;
+    private static int? GetMinutes(Allowance? allowance) => allowance is null ? null : (int)allowance.Whole.TotalMinutes;
+
+    private static Limit GetLimit(LimitsSettings settings, Guid person) => settings.People?.GetValueOrDefault(person) ?? new(null);
+
+    private static Dictionary<Guid, Limit> Tidy(IEnumerable<KeyValuePair<Guid, Limit>> people) =>
+        people.Select(one => (one.Key, Limit: one.Value.Tidy())).Where(one => one.Limit is not null).ToDictionary(one => one.Key, one => one.Limit!);
+
+    private static bool IsZone(string? zone) => TimeZoneInfo.TryFindSystemTimeZoneById(zone ?? "", out _);
+
+    private static IResult Say(object content) => Results.Json(content, JsonSerializerOptions.Web);
+
+    /// <summary>What a gift is known by, so that one that is sent again counts once.</summary>
+    [GeneratedRegex("^[A-Za-z0-9-]{1,64}$")]
+    private static partial Regex OrderName();
+
+    private static object ShowForPage(Child child, Limit limit) => new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev };
+
+    private Child? FindChild(Guid person) => children.GetAll().FirstOrDefault(child => child.Id == person);
+
+    /// <summary>What an administrator sees of somebody.</summary>
+    private object Show(Child child)
+    {
+        var limit = GetLimit(keeper.Settings, child.Id);
+        var allowance = keeper.Find(child.Id);
+        var (state, minutes, left, next) = GetStanding(new Person(child.Id));
+        return new
+        {
+            id = child.Id.ToString("N"),
+            name = child.Name,
+            minutes = limit.Minutes,
+            days = limit.Days ?? new Dictionary<string, int>(),
+            rev = limit.Rev,
+            today = new { state, minutes, left, next, used = (int?)allowance?.Used.TotalSeconds, extra = (int?)allowance?.Extra.TotalSeconds },
+        };
+    }
+
+    private IResult SetPerson(Guid person, Wish wish)
+    {
+        if (FindChild(person) is not { } child)
+        {
+            return Results.NotFound();
+        }
+
+        if (!wish.Limit.MakesSense || wish.Rev is null)
+        {
+            return Results.BadRequest();
+        }
+
+        var isSet = keeper.Change(now =>
+        {
+            if (GetLimit(now, person).Rev != wish.Rev)
+            {
+                return null;
+            }
+
+            var others = (now.People ?? new Dictionary<Guid, Limit>()).Where(one => one.Key != person);
+
+            // Whoever changes something on a journey does not take the days of these people along.
+            return new(IsZone(now.Zone) ? now.Zone : FindZone(wish.Offsets), Tidy([.. others, KeyValuePair.Create(person, wish.Limit)]));
+        });
+        return isSet ? Say(Show(child)) : Results.Conflict();
+    }
+
+    /// <summary>Without a zone the days turn as the server has it.</summary>
+    private string? FindZone(IReadOnlyList<int>? offsets) => Zones.Find(offsets ?? [], clock.GetUtcNow()) ?? (IsZone(TimeZoneInfo.Local.Id) ? TimeZoneInfo.Local.Id : null);
+
+    private IResult Give(Guid person, Gift gift)
+    {
+        if (FindChild(person) is not { } child)
+        {
+            return Results.NotFound();
+        }
+
+        if (gift.More is 0 or < -Limit.WholeDay or > Limit.WholeDay || !OrderName().IsMatch(gift.Order ?? ""))
+        {
+            return Results.BadRequest();
+        }
+
+        keeper.Give(person, gift.More, gift.Order!);
+        return Say(Show(child));
+    }
 
     /// <summary>What an app shows to the person themselves.</summary>
     internal Standing GetStanding(Person person)
@@ -115,10 +210,25 @@ internal sealed class LimitsFeature(Keeper keeper, Children children, Viewers vi
 
         var left = (int)allowance.Left.TotalSeconds;
         var state = allowance.IsFinishing ? Finishing : left > 0 ? On : Over;
-        return new Standing(state, GetMinutes(allowance), left, keeper.GetEndOfDay(allowance).UtcDateTime);
+        return new Standing(state, GetMinutes(allowance), left, keeper.FindNext(allowance)?.UtcDateTime);
     }
 
     /// <param name="Left">In seconds.</param>
-    /// <param name="Next">When the next day begins.</param>
+    /// <param name="Next">When the next day begins on which they may watch. Null when there is none.</param>
     internal sealed record Standing(string State, int? Minutes, int? Left, DateTime? Next);
+
+    /// <summary>What the page sends for everybody at once.</summary>
+    internal sealed record PageSettings(string? Zone, IReadOnlyDictionary<Guid, Wish>? People);
 }
+
+/// <summary>How long somebody shall be able to watch from now on.</summary>
+/// <param name="Rev">Of the limit that whoever changes it has seen.</param>
+/// <param name="Offsets">Where they are, see <see cref="Zones"/>. It counts only while nobody has set a time zone.</param>
+public sealed record Wish(int? Minutes, IReadOnlyDictionary<string, int>? Days, string? Rev, IReadOnlyList<int>? Offsets)
+{
+    internal Limit Limit => new(Minutes, Days);
+}
+
+/// <summary>More time for today, or less when it is below 0.</summary>
+/// <param name="Order">Any name for it that is not used twice. The same one counts once.</param>
+public sealed record Gift(int More, string? Order);

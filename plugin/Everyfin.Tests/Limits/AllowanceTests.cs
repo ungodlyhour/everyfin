@@ -271,11 +271,84 @@ public sealed class AllowanceTests
         Pass(60 * Minute);
         _said.Clear();
 
-        _sut.Limit += 15 * Minute;
+        _sut.Rule = new(75);
         Pass(Second);
         Assert.Equal((true, 15 * Minute - Second), (_sut.MayHave(title, "tv"), _sut.Left));
         Pass(15 * Minute);
         Assert.Equal([Word.FewMinutes, Word.LastMinute, Word.Over], _said);
+    }
+
+    [Fact]
+    public void What_is_given_is_for_this_day_and_counts_once()
+    {
+        Play("tv");
+        Pass(60 * Minute);
+        Assert.False(_sut.MayHave(Guid.NewGuid(), "tv"));
+
+        _sut.Give(15 * Minute, "a");
+        _sut.Give(15 * Minute, "a");
+        Assert.Equal((15 * Minute, 75 * Minute, 15 * Minute), (_sut.Left, _sut.Whole, _sut.Extra));
+
+        // Nor after a restart.
+        var again = new Allowance(_sut.Note) { Rule = new(60) };
+        again.Give(15 * Minute, "a");
+        Assert.Equal(15 * Minute, again.Left);
+
+        _today = Today.AddDays(1);
+        Pass(Minute);
+        Assert.Equal((59 * Minute, TimeSpan.Zero), (_sut.Left, _sut.Extra));
+    }
+
+    [Fact]
+    public void An_episode_that_has_finished_takes_nothing_of_it()
+    {
+        Play("tv", rest: 5 * Minute);
+        Pass(64 * Minute);
+        Assert.True(_sut.IsFinishing);
+
+        _sut.Give(15 * Minute, "a");
+
+        Assert.Equal(15 * Minute, _sut.Left);
+        Assert.False(_sut.IsFinishing);
+    }
+
+    [Fact]
+    public void It_can_be_taken_back_but_no_more_than_that()
+    {
+        _sut.Give(15 * Minute, "a");
+        _sut.Give(-30 * Minute, "b");
+
+        Assert.Equal((60 * Minute, TimeSpan.Zero), (_sut.Left, _sut.Extra));
+    }
+
+    [Fact]
+    public void Each_day_has_its_own_time()
+    {
+        _sut.Rule = new(60, new Dictionary<string, int> { ["mon"] = 0, ["tue"] = 90 });
+        Pass(Second);
+        Assert.Equal(60 * Minute, _sut.Left);
+
+        // Nobody is woken at night to be told that Monday has none.
+        _today = Today.AddDays(1);
+        Pass(Minute);
+        Assert.Equal((TimeSpan.Zero, false), (_sut.Left, _sut.MayHave(Guid.NewGuid(), null)));
+        Assert.Empty(_said);
+
+        _today = Today.AddDays(2);
+        Pass(Second);
+        Assert.Equal(90 * Minute, _sut.Left);
+    }
+
+    [Fact]
+    public void Whoever_watches_into_a_day_without_any_time_is_told()
+    {
+        _sut.Rule = new(60, new Dictionary<string, int> { ["mon"] = 0 });
+        Play("tv");
+        Pass(Minute);
+        _today = Today.AddDays(1);
+        Pass(Minute);
+
+        Assert.Equal([Word.Over], _said);
     }
 
     [Fact]
@@ -341,7 +414,7 @@ public sealed class AllowanceTests
 
         TimeSpan GetLeftAfterRestart(int days)
         {
-            var sut = new Allowance(_sut.Note) { Limit = 60 * Minute };
+            var sut = new Allowance(_sut.Note) { Rule = new(60) };
             sut.Count(_today.AddDays(days), Second, Second, [], [], []);
             return sut.Left;
         }
@@ -366,7 +439,7 @@ public sealed class AllowanceTests
         Pass(20 * Minute);
 
         Assert.Equal(new(Today, 1200), _sut.Note);
-        Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left);
+        Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Rule = new(60) }.Left);
     }
 
     [Fact]
@@ -376,7 +449,7 @@ public sealed class AllowanceTests
         Pass(10 * Minute);
         Pass(3 * Minute, isSilent: true);
 
-        Assert.Equal((47 * Minute, 50 * Minute), (_sut.Left, new Allowance(_sut.Note) { Limit = 60 * Minute }.Left));
+        Assert.Equal((47 * Minute, 50 * Minute), (_sut.Left, new Allowance(_sut.Note) { Rule = new(60) }.Left));
     }
 
     private static Loaded ForLater(TimeSpan length) => new(length, new());
@@ -389,7 +462,7 @@ public sealed class AllowanceTests
         return new(later * Minute, watched);
     }
 
-    private static Allowance NewSut(int minutes) => new(new(Today, 0)) { Limit = minutes * Minute };
+    private static Allowance NewSut(int minutes) => new(new(Today, 0)) { Rule = new(minutes) };
 
     private Guid Play(string app, Guid? title = null, bool isPaused = false, TimeSpan? rest = null)
     {
