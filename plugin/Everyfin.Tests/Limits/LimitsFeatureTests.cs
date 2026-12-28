@@ -458,6 +458,52 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
     }
 
+    // An app that knows of no limit offers what they may not have any more, and would take the order to stop for one of somebody else.
+    [Fact]
+    public async Task The_first_limit_is_told_everywhere_also_when_it_leaves_nothing()
+    {
+        _jellyfin.Open(_kim, "phone");
+        var film = _jellyfin.Open(_kim, "tv", title: Title);
+        _jellyfin.Report(film);
+
+        await Save((_kim, 0));
+        Assert.Equal([("phone", "That's it for today."), ("tv", "That's it for today.")], _jellyfin.Sent);
+
+        // What ends there then is not told a second time.
+        _jellyfin.Sent.Clear();
+        Look(Second);
+        Assert.Equal([("tv", Stop)], _jellyfin.Sent);
+    }
+
+    [Theory]
+    [InlineData(60, null, "There is no limit today.")]
+    [InlineData(null, 1440, "There is no limit today.")]
+    [InlineData(null, 0, "That's it for today.")]
+    [InlineData(60, 0, "That's it for today.")]
+    [InlineData(0, null, "There is no limit today.")]
+    [InlineData(0, 60, "60 minutes left today.")]
+    [InlineData(60, 90, null)]
+    [InlineData(0, 0, null)]
+    [InlineData(null, null, null)]
+    public async Task Whoever_browses_hears_that_they_have_a_limit_or_none_or_no_time(int? before, int? after, string? words)
+    {
+        await Set(before);
+        _jellyfin.Open(_kim, "phone");
+
+        await Set(after);
+
+        Assert.Equal(words is null ? [] : [("phone", words)], _jellyfin.Sent);
+        Look(Minute);
+        Assert.Equal(words is null ? 0 : 1, _jellyfin.Sent.Count);
+
+        // All of a Sunday is as good as no limit, for whoever has one on Mondays.
+        Task<string?> Set(int? minutes)
+        {
+            object limit = minutes == Limit.WholeDay ? new { days = new { mon = 0 } } : new { minutes };
+            return _sut.SaveSettings(JsonSerializer.SerializeToElement(new { zone = Berlin, people = new Dictionary<Guid, object> { [_kim] = limit } }));
+        }
+    }
+
     [Fact]
     public async Task More_time_is_told_everywhere_and_noted_at_once()
     {

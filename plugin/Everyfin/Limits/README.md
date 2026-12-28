@@ -58,7 +58,7 @@ Whoever is concerned hears of it at once, as below.
 
 ## What an app hears
 
-Nobody has to ask again and again. When ten minutes are left, when one is, and when none is, the server sends Jellyfin's own message (`GeneralCommand`, `DisplayMessage`) to whatever this person watches with. Its `Arguments` have one more field, `"Everyfin": "time"`. An app with words of its own takes that as a sign to ask, and does not show the text. The same comes when an administrator gives them more or less for today, and when a change of their limit begins or ends their time.
+Nobody has to ask again and again. When ten minutes are left, when one is, and when none is, the server sends Jellyfin's own message (`GeneralCommand`, `DisplayMessage`) to whatever this person watches with. Its `Arguments` have one more field, `"Everyfin": "time"`. An app with words of its own takes that as a sign to ask, and does not show the text. The same comes when an administrator gives them more or less for today, and when a change of their limit begins or ends their time. It also comes with every first limit, however long that is, and when there is none any more: to everything that they are signed in with, whether or not anything plays there. Only a day that begins without any time says nothing, as that is in the night.
 
 When the time is over:
 

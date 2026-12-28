@@ -89,13 +89,14 @@ internal sealed class Keeper
     public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? _days.GetEnd(day.AddDays(-1)) : null;
 
     /// <summary>
-    /// Changes what is set, which nobody else does meanwhile, and tells those of it who have more time now, or who did not have a limit before.
+    /// Changes what is set, which nobody else does meanwhile. Whoever has a limit or time now and did not have it before hears of that, and so
+    /// does whoever has it no more.
     /// </summary>
     /// <param name="change">Is given what is set now, and returns null when nothing is to change after all.</param>
     /// <returns>Whether anything has changed.</returns>
     public bool Change(Func<LimitsSettings, LimitsSettings?> change)
     {
-        Dictionary<Guid, TimeSpan> before;
+        Dictionary<Guid, TimeSpan?> before;
         lock (_turn)
         {
             if (change(Settings) is not { } settings)
@@ -103,7 +104,7 @@ internal sealed class Keeper
                 return false;
             }
 
-            before = _allowances.ToDictionary(one => one.Key, one => one.Value.Left);
+            before = _allowances.ToDictionary(one => one.Key, one => (TimeSpan?)one.Value.Left);
             _kept.SetSettings(Name, settings);
             Settings = settings;
             Refresh();
@@ -112,10 +113,10 @@ internal sealed class Keeper
         foreach (var person in before.Keys.Union(_allowances.Keys))
         {
             var allowance = Find(person);
-            var hadTime = before.TryGetValue(person, out var left) && left > TimeSpan.Zero;
-            if (!hadTime && allowance?.Left != TimeSpan.Zero)
+            var (had, has) = (before.GetValueOrDefault(person), allowance?.Left);
+            if (had.HasValue != has.HasValue || had > TimeSpan.Zero != has > TimeSpan.Zero)
             {
-                TellAll(person, DescribeLeft(allowance));
+                TellAll(person, allowance);
             }
         }
 
@@ -135,7 +136,7 @@ internal sealed class Keeper
         Note(person, allowance);
         if (allowance.Left != before)
         {
-            TellAll(person, minutes > 0 ? minutes == 1 ? "1 more minute today." : string.Create(CultureInfo.InvariantCulture, $"{minutes} more minutes today.") : DescribeLeft(allowance));
+            TellAll(person, allowance, minutes > 0 ? minutes == 1 ? "1 more minute today." : string.Create(CultureInfo.InvariantCulture, $"{minutes} more minutes today.") : null);
         }
     }
 
@@ -267,8 +268,9 @@ internal sealed class Keeper
         var theirs = all.Where(player => player.IsTheirs).ToArray();
         if (word is { } said)
         {
-            // Whoever watches without a word is told wherever they are signed in.
-            Tell(alive.Length > 0 ? theirs.Where(_watching.IsAlive) : theirs, said, allowance);
+            // Whoever watches without a word is told wherever they are signed in. An administrator who ends their time has them told at once.
+            var players = alive.Length > 0 ? theirs.Where(_watching.IsAlive) : theirs;
+            Tell(players.Where(player => said != Word.Over || !WasLately(_told, player.Id, BetweenOrders)), said, allowance);
         }
 
         if (word is Word.Over or Word.MayFinish)
@@ -302,12 +304,20 @@ internal sealed class Keeper
         }
     }
 
-    /// <summary>Whatever this person is signed in with, whether or not anything plays there.</summary>
-    private void TellAll(Guid person, string text) => Guard(() =>
+    /// <summary>Tells somebody what an administrator has changed, wherever they are signed in, whether or not anything plays there.</summary>
+    /// <param name="text">Null for how it stands now.</param>
+    private void TellAll(Guid person, Allowance? allowance, string? text = null) => Guard(() =>
     {
-        foreach (var player in _watching.FindPlayers(person).Where(player => player.IsTheirs))
+        var players = _watching.FindPlayers(person).Where(player => player.IsTheirs);
+        if (allowance?.Left == TimeSpan.Zero)
         {
-            Tell(player, text);
+            Tell(players, Word.Over, allowance);
+            return;
+        }
+
+        foreach (var player in players)
+        {
+            Tell(player, text ?? DescribeLeft(allowance));
         }
     });
 
