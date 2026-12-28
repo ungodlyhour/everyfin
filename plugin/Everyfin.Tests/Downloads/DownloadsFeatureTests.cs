@@ -143,6 +143,27 @@ public sealed class DownloadsFeatureTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.OK, 16), await Load(id, "Range: bytes=10-", "If-Range: \"another\"") is var (code, _, content) ? (code, content.Length) : default);
     }
 
+    [Fact]
+    public async Task A_film_that_was_made_anew_is_told_from_the_one_before()
+    {
+        await Save();
+        var id = await Order();
+        await UntilMade(id);
+        var first = await EditionOf(id);
+        Assert.Equal(HttpStatusCode.OK, (await Ask(HttpMethod.Get, $"orders/{id}/file?edition={first}")).Status);
+
+        // Jellyfin tidies up its cache by itself.
+        Directory.Delete(_jellyfin.Jellyfin.At("cache/everyfin"), recursive: true);
+        Assert.Null(await EditionOf(id));
+        _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromHours(1));
+        await UntilMade(id);
+
+        var second = await EditionOf(id);
+        Assert.NotEqual(first, second);
+        Assert.Equal((HttpStatusCode.Conflict, """{"state":"made"}"""), await Ask(HttpMethod.Get, $"orders/{id}/file?edition={first}"));
+        Assert.Equal(HttpStatusCode.OK, (await Ask(HttpMethod.Get, $"orders/{id}/file?edition={second}")).Status);
+    }
+
     [Theory]
     [InlineData("off")]
     [InlineData("not_for_you")]
@@ -328,6 +349,10 @@ public sealed class DownloadsFeatureTests : IAsyncLifetime
         {
             part.Remove("id");
             part.Remove("source");
+            if (part.ContainsKey("edition"))
+            {
+                part["edition"] = "";
+            }
         }
 
         return copy.ToJsonString();
@@ -355,8 +380,12 @@ public sealed class DownloadsFeatureTests : IAsyncLifetime
         return (string)JsonNode.Parse((await Ask(HttpMethod.Post, "orders", order)).Says)!["id"]!;
     }
 
-    private async Task<string?> StateOf(string order) =>
-        (string?)JsonNode.Parse((await Ask(HttpMethod.Get, "orders")).Says)!["orders"]!.AsArray().Single(one => (string?)one!["id"] == order)!["state"];
+    private async Task<string?> StateOf(string order) => (string?)(await Find(order))["state"];
+
+    private async Task<string?> EditionOf(string order) => (string?)(await Find(order))["edition"];
+
+    private async Task<JsonNode> Find(string order) =>
+        JsonNode.Parse((await Ask(HttpMethod.Get, "orders")).Says)!["orders"]!.AsArray().Single(one => (string?)one!["id"] == order)!;
 
     private Task UntilMade(string order) => Until(async () => await StateOf(order) == "made");
 

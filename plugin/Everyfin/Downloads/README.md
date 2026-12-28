@@ -28,7 +28,7 @@ Below `/everyfin/api/downloads/1/`. Everything belongs to the person and the dev
 | `POST orders` | [The order](../../examples/downloads/ordered.json). Who asks for the same again gets the same one, so it can be sent once more when no answer came |
 | `GET orders` | [All of them](../../examples/downloads/waiting.json), the first one first |
 | `DELETE orders/<id>` | Those that are left. For when the device has the film, or nobody wants it any more. One that is not there is no fault |
-| `GET orders/<id>/file` | The film, an MP4. With `Range` and `If-Range` it goes on where it was broken off. A film that was made anew has another `ETag` |
+| `GET orders/<id>/file` | The film, an MP4. With `Range` and `If-Range` it goes on where it was broken off. A film that was made anew has another `ETag`. With `?edition=<edition>` only the one that `orders` tells of comes |
 
 An order says what a film is to become, and never how:
 
@@ -43,13 +43,15 @@ An order says what a film is to become, and never how:
 
 The answer says what comes of that, as Jellyfin decides it for a film that is converted at once: `codec`, `width`, `height`, `bitrate` and `size`. With few bits a picture can be smaller than it was asked for. The size is a guess that is seldom too small, and exact once the film is made. `progress` is in percent. `readyAt` is when the film should be ready. It moves when somebody watches in these hours, and is `null` when nothing is to be made.
 
+What is [made](../../examples/downloads/made.json) has an `edition`. When the server loses a film that nobody has fetched yet, it makes it anew for the same order, and that is another edition. A part of the one before does not go with it, even if both are equally long. So an app says with each question for the file which one it means, and throws away what it has when that is gone.
+
 ## How it stands
 
 | `state` | `POST` | `GET orders/<id>/file` | |
 | --- | --- | --- | --- |
 | `waiting` | 200 | 409 | For its turn, for the hours, for a quiet moment, or for Jellyfin to look at a file that was replaced |
 | `making` | 200 | 409 | |
-| `made` | 200 | 200, 206 | It waits 14 days for its device. Then the order is gone |
+| `made` | 200 | 200, 206 | It waits 14 days for its device. Then the order is gone. The file of an `edition` that is gone is a 409: an app asks for its orders again |
 | `no_room` | 200 | 409 | There is not enough of it, on the disk or by what an administrator allows. It goes on by itself |
 | `failed` | | 409 | Twice. The log of the server says why. The same order again has it tried again |
 | `changed` | | 409 | The file is another one than when it was ordered. An app orders it anew, as the tracks may have other numbers |

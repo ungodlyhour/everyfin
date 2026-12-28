@@ -159,7 +159,8 @@ public sealed class DownloadsFeature : Feature
     }
 
     /// <summary>A file like any other, so whoever was broken off goes on where that was.</summary>
-    private IResult GetFile(string order, Person person, ClaimsPrincipal who)
+    /// <param name="edition">Which one it has to be, for whoever has a part of that. Null for the one that there is.</param>
+    private IResult GetFile(string order, string? edition, Person person, ClaimsPrincipal who)
     {
         if (!_settings.IsOn)
         {
@@ -173,12 +174,16 @@ public sealed class DownloadsFeature : Feature
 
         return GetStateOf(person, film) switch
         {
+            State.Made when edition is not null && edition != GetEdition(film) => Say(State.Made, StatusCodes.Status409Conflict),
             State.Made => Results.File(
-                _stock.GetFile(film).FullName, "video/mp4", lastModified: film.MadeAt, entityTag: new($"\"{film.Id}-{film.MadeAt!.Value.Ticks:x}\""), enableRangeProcessing: true),
+                _stock.GetFile(film).FullName, "video/mp4", lastModified: film.MadeAt, entityTag: new($"\"{film.Id}-{GetEdition(film)}\""), enableRangeProcessing: true),
             (State.NotForYou or State.Gone) and var state => Say(state, StatusCodes.Status403Forbidden),
             var state => Say(state, StatusCodes.Status409Conflict),
         };
     }
+
+    /// <summary>What was lost is made anew under the same order, and may be as long as before.</summary>
+    private static string GetEdition(Film film) => film.MadeAt!.Value.Ticks.ToString("x", CultureInfo.InvariantCulture);
 
     private string GetStateOf(Person person, Film film)
     {
@@ -204,7 +209,7 @@ public sealed class DownloadsFeature : Feature
         (described["id"], described["state"]) = (order.Id, state);
         if (state == State.Made)
         {
-            described["size"] = film.Size;
+            (described["size"], described["edition"]) = (film.Size, GetEdition(film));
         }
 
         described["progress"] = state == State.Made ? 100 : (int)(100 * _stock.GetMade(film) / film.Recipe.Seconds);
