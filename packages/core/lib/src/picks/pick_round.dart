@@ -17,7 +17,7 @@ enum PickPhase {
   looking,
   ready,
 
-  /// The server has not said what suits them, and [PickState.failure] why.
+  /// The server has not said what suits them, and [PickState.failure] says why.
   failed,
 }
 
@@ -35,6 +35,8 @@ class PickState {
 
   /// Whether the server has more than these.
   final bool hasMore;
+
+  /// Why nothing has come, or nothing more than these when there are some.
   final Exception? failure;
 
   /// As many as can be taken in at a glance.
@@ -112,6 +114,9 @@ class PickRound {
   /// Where the server goes on. Null when it has nothing more.
   int? _next = 0;
   Future<void>? _loading;
+
+  /// Whether somebody has come to the end of what there is, and waits.
+  bool _isAwaited = false;
   bool _isClosed = false;
 
   /// For whoever plays something for them. Null before the server has opened the round.
@@ -170,7 +175,7 @@ class PickRound {
 
       _logger.error('Nobody knows what suits these people', error, stack);
       if (state.value.phase == PickPhase.looking) {
-        state.value = PickState(PickPhase.failed, failure: error);
+        _fail(error);
       }
     }
   }
@@ -195,24 +200,38 @@ class PickRound {
     try {
       await _load(attempt);
       return _isOver(attempt) || state.value.from > 0 || state.value.picks.firstOrNull != picks.first;
-    } on Exception {
+    } on Exception catch (error) {
       if (_isOver(attempt)) {
         return true;
       }
 
-      _show(PickPhase.ready, from: from);
+      _fail(error, from: from);
       rethrow;
     }
   }
 
-  /// Has more ready for whoever is about to see the next handful, or the one after that at [index].
+  /// Has more ready for whoever is about to see the next handful, or the one after that at [index]. Behind the last one they
+  /// wait for it, and [PickState.failure] says when it does not come. Asking again tries again.
   void prepare([int? index]) {
-    final PickState(:phase, :picks, :from, :hasMore) = state.value;
+    final PickState(:phase, :picks, :from, :hasMore, :failure) = state.value;
     final seen = index == null ? from + handfulOfPicks : index + 1;
+    _isAwaited = index != null && index >= picks.length;
     if (phase == PickPhase.ready && hasMore && seen + handfulOfPicks > picks.length) {
-      unawaited(
-        _load(_attempt).onError<Exception>((error, _) => _logger.debug('Nobody knows what else suits them: $error')),
-      );
+      failure == null ? null : _show(PickPhase.ready);
+      unawaited(_loadAhead(_attempt));
+    }
+  }
+
+  Future<void> _loadAhead(int attempt) async {
+    try {
+      await _load(attempt);
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows what else suits them: $error');
+      final PickState(:phase, :picks) = state.value;
+      // Whoever has asked for others meanwhile hears of it as well.
+      if (!_isOver(attempt) && (phase == PickPhase.ready || picks.isEmpty)) {
+        _fail(error);
+      }
     }
   }
 
@@ -226,12 +245,18 @@ class PickRound {
     }
   }
 
-  void _show(PickPhase phase, {List<Pick>? picks, int? from}) => state.value = PickState(
+  void _show(PickPhase phase, {List<Pick>? picks, int? from, Exception? failure}) => state.value = PickState(
     phase,
     picks: picks ?? state.value.picks,
     from: from ?? state.value.from,
     hasMore: _next != null,
+    failure: failure,
   );
+
+  /// What was there before stays, unless it was of a round that is over.
+  void _fail(Exception error, {int? from}) => state.value.picks.isEmpty
+      ? state.value = PickState(PickPhase.failed, failure: error)
+      : _show(PickPhase.ready, from: from, failure: error);
 
   bool _isOver(int attempt) => _isClosed || attempt != _attempt;
 
@@ -269,14 +294,15 @@ class PickRound {
 
         // The server has started again, or nobody has asked for half an hour. Another round has other titles, and nobody
         // has asked for others while there are some to look at.
-        if (state.value.phase == PickPhase.ready) {
+        final isReady = state.value.phase == PickPhase.ready;
+        if (isReady && !_isAwaited) {
           throw const FormatException('The round is over');
         }
 
         _forget();
         isNew = true;
         _next = 0;
-        _show(state.value.phase, picks: const [], from: 0);
+        _show(isReady ? PickPhase.looking : state.value.phase, picks: const [], from: 0);
         continue;
       }
 

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/button_tiles.dart';
 import '../../components/facts_line.dart';
 import '../../components/item_card.dart';
+import '../../components/load_view.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
@@ -39,7 +40,7 @@ class PickDeck extends StatefulWidget {
   final bool isAutofocused;
   final PickState state;
 
-  /// Which one somebody has come to.
+  /// Which one somebody has come to: the last of those in sight. Behind them all they wait for more.
   final ValueChanged<int> onReach;
   final ValueChanged<Pick> onPlay;
 
@@ -79,11 +80,14 @@ class _PickDeckState extends State<PickDeck> {
   /// One more place for what is still to come.
   int get _count => _picks.length + (widget.state.hasMore ? 1 : 0);
 
+  /// Where the page is wide there are several of them beside each other, and the last one never comes to the front.
+  int get _lastInSight => max(_index, min(_count - 1, (_index + 1 / _pages!.viewportFraction - 0.5).floor()));
+
   @override
   void didUpdateWidget(PickDeck old) {
     super.didUpdateWidget(old);
-    if (old.state.picks.firstOrNull?.item.id != _picks.firstOrNull?.item.id) {
-      // They are others, and looked at from the first one on.
+    if (!identical(old.state.picks.firstOrNull, _picks.firstOrNull)) {
+      // They are others, and looked at from the first one on. Another round may begin with the same film.
       _index = 0;
       _renew(null);
     }
@@ -121,7 +125,7 @@ class _PickDeckState extends State<PickDeck> {
 
   void _reach(int index) {
     setState(() => _index = index);
-    widget.onReach(index);
+    widget.onReach(_lastInSight);
   }
 
   bool _onPress(RemotePress press) {
@@ -132,8 +136,8 @@ class _PickDeckState extends State<PickDeck> {
       case RemoteKey.right when _index < _count - 1:
         unawaited(_goTo(_index + 1));
       case RemoteKey.select || RemoteKey.play || RemoteKey.playPause:
-        if (pick != null && !press.isRepeat) {
-          widget.onPlay(pick);
+        if (!press.isRepeat) {
+          pick == null ? _reach(_index) : widget.onPlay(pick);
         }
       case _:
         return false;
@@ -173,7 +177,7 @@ class _PickDeckState extends State<PickDeck> {
                 padding: EdgeInsetsDirectional.only(end: Room.of(context).cardGap),
                 child: switch (_picks.elementAtOrNull(index)) {
                   final Pick pick => _buildCard(pick, index, isLying: isLying),
-                  null => const _Card(child: Center(child: Spinner())),
+                  null => _buildNext(index),
                 },
               ),
             ),
@@ -199,6 +203,46 @@ class _PickDeckState extends State<PickDeck> {
         ),
       ),
     );
+  }
+
+  /// Stands for those that are still to come. When they do not, whoever is there can ask for them again.
+  Widget _buildNext(int index) {
+    final isFocused = _hasFocus && index == _index;
+    return switch (widget.state.failure) {
+      null => _Card(
+        isFocused: isFocused,
+        child: const Center(child: Spinner()),
+      ),
+      final failure => Pressable(
+        onPress: () => unawaited(_goTo(index)),
+        child: _Card(
+          isFocused: isFocused,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
+            children: [
+              Flexible(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    describeError(failure),
+                    style: TextStyles.heading,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.fade,
+                  ),
+                ),
+              ),
+              BroadButton(
+                icon: const Icon(AppIcons.replay),
+                label: t('try_again'),
+                isFocused: isFocused || index == _index && Hands.areFingers(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    };
   }
 }
 

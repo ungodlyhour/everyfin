@@ -529,6 +529,87 @@ void main() {
       expect((round.id, _firstOf(round)), ('r2', 'f1'));
     });
 
+    test('are those of another round when somebody waits for them behind the last one', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      ctx.fake.rounds.clear();
+      round.prepare(5);
+      await pumpEventQueue();
+      expect((round.id, round.state.value.picks.length), ('r1', 10));
+      expect(round.state.value.failure, isNotNull);
+
+      final steps = <(PickPhase, int)>[];
+      round.state.listen((state) => steps.add((state.phase, state.picks.length)));
+      round.prepare(10);
+      await pumpEventQueue();
+      expect(steps, [(PickPhase.ready, 10), (PickPhase.looking, 0), (PickPhase.ready, 10)]);
+      expect((round.id, _firstOf(round)), ('r2', 'f1'));
+      expect((round.state.value.phase, round.state.value.failure), (PickPhase.ready, null));
+    });
+
+    test('that were on their way before somebody waited for them are so as well', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      final answer = ctx.server.answers['GET /everyfin/api/picks/1/r1/titles'] = Completer<Object?>();
+      round
+        ..prepare(5)
+        ..prepare(10);
+      answer.complete(const {'state': 'gone'});
+      await pumpEventQueue();
+      expect((round.id, _firstOf(round), round.state.value.phase), ('r2', 'f1', PickPhase.ready));
+    });
+
+    test('that do not come to whoever waits behind the last one are a failure that can be tried again', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      ctx.fake.fault = const ServerUnreachable('away');
+      round.prepare(10);
+      await pumpEventQueue();
+      final PickState(:phase, :picks, :failure, :hasMore) = round.state.value;
+      expect((phase, picks.length, hasMore), (PickPhase.ready, 10, true));
+      expect(failure, isA<ServerUnreachable>());
+
+      ctx.fake.fault = null;
+      round.prepare(10);
+      await pumpEventQueue();
+      expect((round.state.value.picks.length, round.state.value.failure), (12, null));
+    });
+
+    test('that another round cannot bring leave nothing to choose from', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      ctx.fake.rounds.clear();
+      ctx.server.answers['POST /everyfin/api/picks/1'] = const ServerUnreachable('away');
+      round.prepare(10);
+      await pumpEventQueue();
+      expect(round.state.value.phase, PickPhase.failed);
+      expect(round.state.value.failure, isA<ServerUnreachable>());
+    });
+
+    test('that another round cannot bring to whoever asked for them leave nothing either', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      ctx.fake.rounds.clear();
+      ctx.server.answers['POST /everyfin/api/picks/1'] = const ServerUnreachable('away');
+      await round.showOthers();
+      await expectLater(round.showOthers(), throwsA(isA<ServerUnreachable>()));
+      expect((round.state.value.phase, round.state.value.hasOthers), (PickPhase.failed, false));
+    });
+
+    test('are not those of another round for whoever only looks at the last ones', () async {
+      final ctx = _Context();
+      ctx.fake.unsuited['ben'] = {'f8', 'f9', 'f10'};
+      const titles = 'GET /everyfin/api/picks/1/r1/titles';
+      ctx.server.answers[titles] = Sequence([
+        ctx.server.answers[titles],
+        const {'state': 'gone'},
+      ]);
+      final round = await ctx.open();
+      await round.showOthers();
+      await pumpEventQueue();
+      expect((round.id, _namesOf(round.state.value.handful)), ('r1', 'f6 f7'));
+    });
+
     test('take the place of one that was begun', () async {
       final ctx = _Context();
       final round = await ctx.open();

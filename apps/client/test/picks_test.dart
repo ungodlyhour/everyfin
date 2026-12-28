@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/face.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/spinner.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -21,6 +22,7 @@ import 'fingers.dart';
 import 'harness.dart';
 
 const _phone = Size(390, 844);
+const _tablet = Size(1180, 820);
 const _amy = ('Amy', null);
 const _kim = ('Kim', '1234');
 const _tom = ('Tom', null);
@@ -85,7 +87,7 @@ class _Home {
       ]),
       null => list(request),
     };
-    for (final id in ['f1', 'f2', 'e1']) {
+    for (final id in ['f1', 'f2', 'f11', 'e1']) {
       final title = newTitle(id);
       ctx.server.answers['GET /Items/$id'] = title;
       ctx.server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': title['MediaSources']};
@@ -150,6 +152,14 @@ class _Home {
     await ctx.settle();
     await ctx.session.player.stop();
     await ctx.settle();
+  }
+
+  /// Pulls the deck on by so many cards.
+  Future<void> pull(int cards) async {
+    for (var pulled = 0; pulled < cards; pulled++) {
+      await ctx.tester.fling(find.byType(PickDeck), const Offset(-200, 0), 1000);
+      await ctx.settle();
+    }
   }
 
   /// Whoever is ticked.
@@ -593,12 +603,8 @@ void main() {
       final home = await _Home.open(tester, phone: _phone);
       final _Home(:ctx, :fake) = home;
       await home.openPage();
-      final deck = find.byType(PickDeck);
       expect(home.chosen.join(' '), 'Zed Amy');
-      for (var pulled = 0; pulled < 6; pulled++) {
-        await tester.fling(deck, const Offset(-200, 0), 1000);
-        await ctx.settle();
-      }
+      await home.pull(6);
       expect(find.text('Paper Boats').hitTestable(), findsWidgets);
       expect([for (final question in fake.asked) question.from], [0, 10]);
 
@@ -619,12 +625,76 @@ void main() {
       final home = await _Home.open(tester, phone: _phone, others: const [_amy, _tom], last: '["amy"]');
       final _Home(:ctx, :fake) = home;
       await home.openPage();
-      await tester.fling(find.byType(PickDeck), const Offset(-200, 0), 1000);
-      await ctx.settle();
+      await home.pull(1);
       fake.unsuited['Tom'] = {'f1'};
       await home.tap(find.text('Tom'));
       final first = tester.getTopLeft(find.text('Harbour Lights').last).dx;
       expect(first, lessThan(60));
+      await ctx.finish();
+    });
+
+    testWidgets('more of them can be tried again behind the last one', (tester) async {
+      final home = await _Home.open(tester, phone: _phone);
+      final _Home(:ctx, :fake) = home;
+      await home.openPage();
+      fake.fault = const ServerUnreachable('away');
+      await home.pull(10);
+      expect(find.byType(Spinner), findsNothing);
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      await ctx.shoot('phone-no-more');
+
+      fake.fault = null;
+      await home.tap(find.text('Try again'));
+      expect(find.text('Two for the Ferry').hitTestable(), findsWidgets);
+      expect(find.text("Can't reach your server"), findsNothing);
+      await ctx.finish();
+    });
+
+    for (final (what, size, pulls) in const [('a phone', _phone, 10), ('a tablet', _tablet, 8)]) {
+      testWidgets('others come behind the last one on $what when the server has forgotten the round', (tester) async {
+        final home = await _Home.open(tester, phone: size);
+        final _Home(:ctx, :fake) = home;
+        await home.openPage();
+        fake.rounds.clear();
+        await home.pull(pulls);
+        expect(fake.rounds.keys.single, 'r2');
+        expect(find.text('The Long Way Round').hitTestable(), findsWidgets);
+        await home.tap(find.text('Play').hitTestable().first);
+        expect((home.playing, fake.played.single.round), ('f1', 'r2'));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('more of them can be tried again on a tablet, which shows several at once', (tester) async {
+      final home = await _Home.open(tester, phone: _tablet);
+      final _Home(:ctx, :fake) = home;
+      await home.openPage();
+      fake.fault = const ServerUnreachable('away');
+      await home.pull(10);
+      expect(find.byType(Spinner), findsNothing);
+      await ctx.shoot('tablet-no-more');
+      fake
+        ..fault = null
+        ..rounds.clear();
+      await home.tap(find.text('Try again'));
+      expect(fake.rounds.keys.single, 'r2');
+      expect(find.text('The Long Way Round').hitTestable(), findsWidgets);
+      await ctx.finish();
+    });
+
+    testWidgets('more of them can be tried again with keys', (tester) async {
+      final home = await _Home.open(tester, window: const Size(420, 800));
+      final _Home(:ctx, :fake) = home;
+      await home.openPage();
+      fake.fault = const ServerUnreachable('away');
+      await ctx.press([for (var pressed = 0; pressed < 10; pressed++) right]);
+      expect(find.text('Try again'), findsOneWidget);
+      await ctx.shoot('window-no-more');
+      fake.fault = null;
+      await ctx.press([select]);
+      expect(home.playing, isNull);
+      await ctx.press([select]);
+      expect(home.playing, 'f11');
       await ctx.finish();
     });
 
@@ -668,6 +738,24 @@ void main() {
           // Everybody from the first one on.
           expect(find.text('Zed').hitTestable(), findsOneWidget);
         }
+        await home.ctx.finish();
+      });
+    }
+
+    for (final (what, size, textScale) in const [
+      ('on a small phone with large texts', Size(360, 640), 2.0),
+      ('on a small phone that lies with large texts', Size(640, 360), 1.6),
+    ]) {
+      testWidgets('$what when no more of them come', (tester) async {
+        final home = await _Home.open(tester, phone: size, textScale: textScale);
+        await home.openPage();
+        home.fake.fault = const ServerUnreachable('away');
+        // Such a page is longer than the screen.
+        await tester.drag(find.byType(PickPeople), const Offset(0, -400));
+        await home.pull(10);
+        await home.ctx.shoot('no-more-${what.replaceAll(' ', '-')}');
+        expect(find.text("Can't reach your server"), findsOneWidget);
+        expect(find.text('Try again').hitTestable(), findsOneWidget);
         await home.ctx.finish();
       });
     }
