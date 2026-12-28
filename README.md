@@ -198,6 +198,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for LG TVs. The first time makes Flutter's engine for them, which takes 12 GB of disk and up to an hour or two | `tool/setup.sh webos`, then `tool/build_webos.sh` |
 | Build the app for browsers, as a folder that any server can hand out. It needs `brotli` | `tool/setup.sh web`, then `tool/build_web.sh` |
 | Try that in a browser, with a private Jellyfin | `tool/test_web.sh .test-server/server.json` |
+| Make the folder where anybody can try the app on the site, from what `tool/build_web.sh` has built, and try that | `tool/build_try.py`, then `tool/test_try.sh` |
 | Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for iPhones and iPads, on a Mac with Xcode | `tool/setup.sh ios`, then `tool/build_ios.sh` |
 | The same from another computer, on a Mac that `ssh` reaches | `MAC=<name@address> tool/build_ios.sh` |

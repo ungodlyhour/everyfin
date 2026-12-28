@@ -2705,6 +2705,17 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 
 **Check:** play an album and a film, go to another tab, and use the keys for play, pause and next, and the browser's own list of what plays. Take the film to the small window, pause it there, and bring it back. Leave the film while it is there: the window goes too.
 
+### WEB-10: trying it out without a server
+
+- At `/try/` of the site stands the real web app, built like every other, for anybody to press everything in. It begins at Home, signed in as one of four people, with parts of free films, three albums and invented channels.
+- Its server is only pretended, inside of the page. No server is asked for anything, and nobody else is either: the browser itself refuses every address but the site's own. What somebody does there, such as watching, choosing favourites, making lists or recording a programme, is there until they leave, and then it is gone. The browser keeps nothing of it.
+- Lists, filters, searching, going on where one stopped, switching between people and the guide work as with a real server. The guide is about the present, by the clock of whoever looks.
+- What cannot work there is not offered, such as downloads and other devices, or says in a few words that this is only a try-out, such as the way to Jellyfin's own page.
+- It says what it is as soon as it opens. Inside of another page of the site that page says it, and going back in the browser goes back in that page.
+- A question of the app for which nothing was prepared is answered at once, as a server does with what it does not know.
+
+**Check:** `tool/build_web.sh`, then `tool/test_try.sh`, which also looks for questions without an answer and for anybody else being asked. `tool/test_site.sh` knows every question that the app can ask. Once in Firefox and in Safari: play a film, a channel and an album.
+
 ## Without the server
 
 What someone has taken along to where the server cannot be reached.

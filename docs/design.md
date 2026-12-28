@@ -1020,6 +1020,16 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **Tried** by `tool/test_web.sh`, in a real browser with a real server and the rules of the plugin's page.
 
+**The try-out** at `/try/` of the site is this very app with a Jellyfin that is only pretended (`site/try`).
+- *A script in the page answers, and no service worker.* `page.js` puts itself in the place of `fetch`, `XMLHttpRequest` and `WebSocket` before anything of the app runs. A service worker needs https, so nobody could try it at home first, and it would stay in the browsers of everybody who ever looked. The app knows nothing of all this: `tool/build_try.py` puts the script before `start.js`, and changes nothing else but the title.
+- *It has nothing to keep.* Where a browser keeps things for a page, the script puts a memory that is gone with the page. That is also how somebody is signed in from the beginning: the memory starts with what the app itself writes down after a sign-in.
+- *The titles were recorded* from a real Jellyfin 12 (`tool/record_try.py`), and `library.json` has only facts that the app reads. Lists, orders, filters and what somebody has watched are worked out in the page (`library.js`). The guide and the recordings follow from the clock (`guide.js`, `recordings.js`): each channel has its line of programmes, which begins every evening at six where the visitor is.
+- *What plays lies there in pieces of three seconds.* Cloudflare hands out whole files only, and Safari does not play a film that comes that way. A channel is such a film over and over, whose pieces get a later time as they go through the page (`stream.js`).
+- *`/try/` has rules of its own* in `site/_headers`: a page may ask only the site itself, so also a mistake of ours reaches nobody else.
+- *The history inside of another page* is a list in the memory (`keepHistory`), because the history of a frame is the one of its tab: otherwise going back on the site would lead through everything that was opened in the app.
+- *What the app asks for grows with it.* `tool/try_test.mjs` finds every question in the code of the app and fails for one without an answer. So a new one gets an answer in `answers.js`, or a reason in the test.
+- *It is large, but only for whoever wants it.* The first visit fetches 3.9 MB, of which 3.4 are the app and its engine, and the next one 1 kB. The films, pictures and answers in git are 31 MB, and the built app is not there.
+
 ### The player on a computer
 
 Films, channels and music play through libmpv. What it does for Linux it can do for Windows and the Mac too, so `platform/shared/mpv` knows nothing of the system: it is told which library to load and where to draw (`MpvScreen`).

@@ -9,10 +9,27 @@
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
+- `try`, at `/try/`: the web app to try out, with a server that is only pretended inside of the page. The folder is made and not in git, see below.
 
 `tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so versions that are out need the last two files for good. Android looks for `assetlinks.json` when the app is installed.
 
 To see them as Cloudflare hands them out, copy `public` and `_headers` into one empty folder and run `npx wrangler dev --assets <folder>`. That needs no account, and leaves out only `404.html`.
+
+## The app to try out
+
+`site/try` has what the pretended server knows: its code in `server`, the titles, people and channels in `library.json`, and what there is to see and hear in `pictures`, `previews` and `play`. The web app goes with it into `public/try`:
+
+```sh
+tool/setup.sh web && tool/build_web.sh   # The app itself, as for everybody else
+tool/build_try.py                        # Puts both together
+tool/test_try.sh                         # Goes through it in a browser
+node tool/try_page/site.mjs site/public 8080 0.0.0.0   # Hands out the site as Cloudflare does, for looking at it
+```
+
+- `made-of.json` in there has a checksum of all the files that it was made of. `infra/domain/site.tf` counts them again, and refuses to put the site online when the folder is missing or was made of anything else. So whoever changes the app builds this anew before the next time that the site goes online.
+- `tool/record_try.py` makes `library.json`, `pictures`, `previews` and `play` from a private Jellyfin of one's own. Nothing about that server or its PC goes along, which `tool/test_site.sh` looks for. A change of a name or a text can also be made by hand.
+- What plays are the first seconds of recordings and parts of films that may be shared. `index.html` says at its end who made them, so another one needs a line there.
+- Every piece of a film lasts three seconds, or a channel would stumble over it.
 
 ## Pictures
 
