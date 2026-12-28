@@ -594,7 +594,7 @@ The server converts HDR to ordinary colours well only when tone mapping is turne
 
 ### LG specifics
 
-The app was first on a TV on 26 December 2026, an OLED of 2025 with webOS 11.2.0. "On the TV" is what was seen there, in a package that was still made [with LG's kit](#with-lgs-kit). "Pretended" means that the packaged app ran on a PC, with stand-ins for the parts of the TV ([webos_on_pc.sh](../tool/device/webos_on_pc.sh)). That shows what the program around the app makes of a button, not that a TV sends it. The package without anything of LG's has not been on a TV yet.
+The app was first on a TV on 26 December 2026, an OLED of 2025 with webOS 11.2.0. "On the TV" is what was seen there, first in a package that was still made [with LG's kit](#with-lgs-kit), and since 28 December in the one without anything of LG's. "Pretended" means that the packaged app ran on a PC, with stand-ins for the parts of the TV ([webos_on_pc.sh](../tool/device/webos_on_pc.sh)). That shows what the program around the app makes of a button, not that a TV sends it.
 
 | Finding | Consequence |
 | --- | --- |
@@ -635,7 +635,7 @@ The app was first on a TV on 26 December 2026, an OLED of 2025 with webOS 11.2.0
 | LG's own `connection_manager` says there is no network as soon as the internet is missing. A server at home is there all the same | The app does not ask the TV about its network. Whatever failed tries again by itself. Pretended: 20 seconds after the network came back, a page that had failed was there |
 | A TV takes our app from a computer or a phone, and never from another app | The settings say that a new version is out, and nothing more (`VersionTold`) |
 
-Beside the package made with LG's kit for webOS 26, on the pretended TV: 11.8 MB instead of 17.5, the first picture after 1.1 seconds instead of 1.2, and 310 MB of memory instead of 330, each the middle one of six starts in turn. What that comes to on a TV has to be seen on one.
+Beside the package made with LG's kit for webOS 26, on the pretended TV: 11.8 MB instead of 17.5, the first picture after 1.1 seconds instead of 1.2, and 310 MB of memory instead of 330, each the middle one of six starts in turn. On the TV: the first picture after 0.5 to 0.6 seconds, where the package with the kit had it after 0.3, and 48 MB of its own memory (80 with what programs share), where that one had 68 to 100.
 
 The program around the app is tried without a TV, too:
 
