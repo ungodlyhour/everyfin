@@ -167,6 +167,17 @@ void main() {
     await home.finish();
   });
 
+  testWidgets('what the server does not make any more comes without a word, too', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.isOn = false;
+    await wake(home);
+    expect(home.isConverting, isTrue);
+    expect(home.titles.told.nonNulls, isEmpty);
+    expect(home.here.titles.single.id, 'film');
+    expect(home.titles.toldArrived.single!.title, 'The Long Way Home');
+    await finish(home);
+  });
+
   testWidgets('it may come over any network where somebody allowed that', (tester) async {
     final home = await sleep(tester, ['film']);
     await home.here.allowCost(home.here.wishes.single, isAllowed: true);

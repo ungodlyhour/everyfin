@@ -117,9 +117,10 @@ class Downloads {
   /// Whether somebody looks at the app right now.
   bool Function() isSeen = () => true;
 
-  /// The files that a server has made beforehand while nobody looked at the app, whole by now or on their way. The device knows
-  /// that somebody ordered them for the night, and does without a word about them until they [see] for themselves. This lasts
-  /// longer than the app runs, which the device may end and begin several times in one night.
+  /// The files that a server has made beforehand while nobody looked at the app, or that come then because it does not make them any
+  /// more, whole by now or on their way. The device knows that somebody ordered them for the night, and does without a word about
+  /// them until they [see] for themselves. This lasts longer than the app runs, which the device may end and begin several times in
+  /// one night.
   Set<String> get unseen => _unseen.names;
   late final _unseen = _KeptNames(_store, 'downloads_unseen');
 
@@ -248,7 +249,8 @@ class Downloads {
   });
 
   /// Makes something else of a wish as it is by then. Nothing happens to one that was dropped meanwhile, or when [change]
-  /// returns the same. Files that are [outdated] with that are fetched again.
+  /// returns the same. Files that are [outdated] with that are fetched again. Whoever has ordered something for the night
+  /// sleeps, so what comes otherwise by now is [unseen] like what the server has made.
   Future<void> change(
     String accountId,
     String key,
@@ -262,11 +264,23 @@ class Downloads {
       return;
     }
 
+    await noteUnseen(_listFreed(accountId, wishes[place], changed));
     await _writeWish(accountId, changed);
     wishes[place] = changed;
     await _deleteHere(outdated);
     await _settle();
   });
+
+  /// The names of what no server makes beforehand any more [after] a change, and what is not here.
+  Set<String> _listFreed(String accountId, DownloadWish before, DownloadWish after) {
+    bool isForNight(BaseItemDto title) => TitleCopy.of(title.mediaSources.first)?.night != null;
+    final nights = {...before.titles.where(isForNight).map((title) => title.id)};
+    final freed = after.titles.where((title) => nights.contains(title.id) && !isForNight(title));
+    final serverId = _accounts.find(accountId)?.serverId;
+    return serverId == null
+        ? const {}
+        : {...freed.map((title) => nameOfFile(title, serverId: serverId)).where((name) => !isOnDevice(name))};
+  }
 
   /// [wish] of [person] with those files of the same one [before] that play until there are others.
   static DownloadWish _replace(PersonDownloads person, DownloadWish wish, {required DownloadWish before}) {
@@ -370,11 +384,11 @@ class Downloads {
     await _settle();
   });
 
-  /// Files that a server has [made] just now. They are [unseen] unless somebody looks, or the same one comes already for
-  /// somebody who did not want to wait.
-  Future<void> noteUnseen(Set<String> made) async {
+  /// Files with these [names] that a server has made just now, or does not make any more, so that they come. They are [unseen]
+  /// unless somebody looks, or the same one comes already for somebody who did not want to wait.
+  Future<void> noteUnseen(Set<String> names) async {
     if (!isSeen()) {
-      await _unseen.write(unseen.union(made.difference(_onTheirWay)));
+      await _unseen.write(unseen.union(names.difference(_onTheirWay)));
     }
   }
 

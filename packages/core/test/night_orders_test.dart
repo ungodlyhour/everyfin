@@ -968,6 +968,37 @@ void main() {
       expect(ctx.store.values.keys.where((key) => key.startsWith('downloads_')), isEmpty);
     });
 
+    test('what the server does not make any more comes as unseen, too', () async {
+      final held = Completer<void>();
+      home.source.hold = () => held.isCompleted ? null : held.future;
+      await take('film');
+      nights.isOn = false;
+      await refresh();
+      expect(copy().isNightOver, isTrue);
+      final title = wish().titles.single;
+      expect((ctx.of().isUnseen(title), ctx.of().reportOf(title).phase), (true, FetchPhase.running));
+      held.complete();
+      await settle();
+      expect(ctx.of().unseenHere, hasLength(1));
+    });
+
+    test('what is here already, or was never for the night, is not', () async {
+      ctx.downloads.isSeen = () => true;
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      addFilm('other');
+      await take('other', by: 'ben', time: DownloadTime.now);
+      final other = wish('ben').titles.single;
+      await ctx.run(ctx.of('ben').removeAll);
+      ctx.downloads.isSeen = () => false;
+      final own = wish().titles.single;
+      final now = withFile(own, copy().withoutNight().describe(own.mediaSources.first));
+      await ctx.run(() => ctx.downloads.change('srv/ann', wish().key, (wish) => wish.copyWith(titles: [now, other])));
+      await settle();
+      expect((ctx.files.length, ctx.downloads.unseen.length), (2, 0));
+    });
+
     test('nor is what somebody else has come already, because they did not want to wait', () async {
       final held = Completer<void>();
       home.source.hold = () => held.isCompleted ? null : held.future;
