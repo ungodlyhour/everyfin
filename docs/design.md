@@ -1953,6 +1953,8 @@ Whoever has a limit can take films along on one device that an administrator cho
 - **An app can call itself any device.** So the plugin looks up whether the sign-in is the one of that device (`TakingAlong`), as Jellyfin has noted it when somebody signed in there. What one is chosen from are the devices whose app has said that it counts, because a TV or another app would never do so.
 - **Copies are planned at any hour.** To take a film along the app asks how the server would convert it, which is refused when the time is over, as it is the same question as for playing. It says that it is for a copy (`everyfinCopy=true`), and only the one device gets an answer then. Nothing of a film goes out by it.
 
+Tried with Everyfin on a pretended phone (Android 16) in airplane mode, with Jellyfin 12.4 and 10.11.0. An episode ended by itself when the time was over. A clock put a day ahead and back, an app that was ended in the middle, a restart and somebody else who watched on the same phone gave no more time. Ended in the middle, 60 of 62 seconds were noted. Of a film of 381 seconds, 31 with the server and 350 without, the server had 381 in the end, although it hung for 25 seconds just when the phone told it. A phone whose clock was put a day ahead during a restart played on, and 50 seconds were missing on the next day.
+
 #### Picking for several people
 
 People who sit together get a film or a series that suits all of them ([Pick for us](../plugin/Everyfin/Picks/README.md)). No single account can ask Jellyfin for that, because it answers for one person at a time.
