@@ -19,8 +19,8 @@
 #   wait:<seconds>, shot:<name>             it takes about 8 seconds until the first page is there
 # What the services of the TV answer is in tool/device/webos_on_pc/answers.txt. Without an answer a service is there and silent.
 # ANSWERS=<file> takes another one, for another TV. OLD_TV=yes is one with webOS 5, whose library for films lacks what later ones have.
-# WEBOS=4 has the libraries of a TV of 2018 or 2019, no windows for films, and a kernel that does not know what came later. The package needs
-# to be built with FOR_WEBOS_4=yes for it.
+# WEBOS=4 is a TV of 2018 or 2019: with the libraries of that time, a plane for films instead of windows, and a kernel that does not know what
+# came later. What its services answer is guessed. The package needs to be built with FOR_WEBOS_4=yes for it.
 # REAL_FILMS=yes has mpv decode the films, without showing them, so that they end and fail as they are. The rules count for nothing then.
 # NETWORK=<network of docker> lets the app reach a test server. Otherwise it has none. KEEP=yes goes on with the data of the
 # last time. PARAMETERS='{"switches":{"enable-impeller":true}}' starts the app with these. WAYLAND_DEBUG=1 writes down all that the app and
@@ -34,8 +34,8 @@ package=$(realpath "$1"); shift
 folder=$root/.toolchain/webos_on_pc
 data=$folder/data
 # By its number: from another copy of the code somebody may make another one of this name meanwhile.
-tv=tv
-[ "${WEBOS:-}" != 4 ] || tv=webos4
+tv=tv answers=answers.txt
+[ "${WEBOS:-}" != 4 ] || tv=webos4 answers=answers_webos_4.txt
 image=$(docker build --quiet --target $tv -t "everyfin-webos-on-pc${WEBOS:+-$WEBOS}" "$root/tool/device/webos_on_pc")
 [ -n "${KEEP:-}" ] || rm -rf "$data"
 rm -rf "$folder/app" "$folder/out" "$data/log"
@@ -45,7 +45,7 @@ app=$(echo "$folder"/app/usr/palm/applications/*)
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-6g}" --cpus "${BUILD_CPUS:-4}" --network "${NETWORK:-none}" \
   --tmpfs /run:mode=1777 -v "$folder/app:/app" -v "$data:/app/${app#"$folder/app/"}/appdata" -v "$folder/out:/out" \
   -v "$root/apps/client/test/stand_ins:/stand_ins:ro" -v "$root/apps/client/webos/ndl:/ndl:ro" \
-  -v "$(realpath "${ANSWERS:-$root/tool/device/webos_on_pc/answers.txt}"):/code/answers.txt:ro" \
+  -v "$(realpath "${ANSWERS:-$root/tool/device/webos_on_pc/$answers}"):/code/answers.txt:ro" \
   -e WAYLAND_DEBUG -e PATIENCE -e PARAMETERS -e REAL_FILMS -e TV_KEEPS_LOG -e OLD_TV -e NO_WINDOW -e WEBOS "$image" bash /code/run.sh "$@"
 # A development build writes into a file of its own, as it does on a TV, and keeps the one from before.
 for log in "$data"/log/*.before "$data"/log/*; do

@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 
 #include "bus.h"
@@ -53,9 +54,18 @@ std::string GetText(const rapidjson::Document& json, const char* where) {
   return text && text->IsString() ? text->GetString() : "";
 }
 
+/// Who knows which apps there are, by the names that it has had. LG's open browser for the TVs of 2018 and 2019 asks the
+/// second.
+constexpr const char* kAppManagers[] = {"com.webos.service.applicationmanager", "com.webos.applicationManager"};
+
 /// Tells the TV that the app is there. Otherwise it would end the app and start it anew when somebody opens it again.
-void Register(Bus& bus, Channels& channels) {
-  const auto hear = [&channels](const char* answer) {
+void Register(Bus& bus, Channels& channels, size_t manager = 0) {
+  const auto ask_next = [&bus, &channels, manager] {
+    if (manager + 1 < std::size(kAppManagers)) {
+      Register(bus, channels, manager + 1);
+    }
+  };
+  const auto hear = [&channels, ask_next](const char* answer) {
     rapidjson::Document said;
     said.Parse(answer);
     // To an app that registers in this way webOS 11.2 says "message", and the open webOS says "event".
@@ -71,12 +81,15 @@ void Register(Bus& bus, Channels& channels) {
       channels.OnStart(answer);
     } else if (event == "close") {
       flutter::WebosWindow::Get().on_close();
+    } else if (event.empty() && !error.empty()) {
+      ask_next();
     }
   };
-  const std::string refusal =
-      bus.Ask("luna://com.webos.service.applicationmanager/registerNativeApp", R"({"subscribe":true})", true, hear);
+  const std::string refusal = bus.Ask(std::string("luna://") + kAppManagers[manager] + "/registerNativeApp",
+                                      R"({"subscribe":true})", true, hear);
   if (!refusal.empty()) {
     fprintf(stderr, "The TV does not hear that the app is there: %s\n", refusal.c_str());
+    ask_next();
   }
 }
 
