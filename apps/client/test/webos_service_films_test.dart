@@ -61,8 +61,13 @@ void main() {
   );
 
   /// The film `_1` in the first place, which has begun to play where nothing else is said.
-  Future<FilmLibrary> load({Films? library, bool isPlaying = true, List<String> sounds = const ['aac', 'aac']}) async {
-    final sut = make(library: library);
+  Future<FilmLibrary> load({
+    FilmLibrary? into,
+    Films? library,
+    bool isPlaying = true,
+    List<String> sounds = const ['aac', 'aac'],
+  }) async {
+    final sut = into ?? make(library: library);
     final place = await sut.take('window', events.add);
     await sut.ask(FilmCall.load, place: place, text: 'http://a/film.mkv', options: '{"option":{"windowId":"window"}}');
     await pumpEventQueue();
@@ -200,6 +205,28 @@ void main() {
     await wait();
     expect(await locate(), greaterThan(still));
   });
+
+  for (final (call, value) in [(FilmCall.pause, 0), (FilmCall.speed, 10000)]) {
+    test('keeps a late yes to ${call.name} from the next film in that place', () async {
+      final sut = await load();
+      final answer = Completer<void>();
+      bus.late['$_service/pause'] = bus.late['$_service/setPlayRate'] = answer.future;
+      final asked = sut.ask(call, place: 0, value: value);
+      final going = sut.release(0);
+      await pumpEventQueue();
+      await bus.say(_events, {'unloadCompleted': <String, Object?>{}});
+      await going;
+      await load(into: sut);
+
+      final watch = Stopwatch()..start();
+      await bus.say(_events, {'currentTime': 5000});
+      answer.complete();
+      await asked;
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+
+      expect(await sut.ask(FilmCall.position, place: 0), closeTo(5000 + watch.elapsedMilliseconds, 200));
+    });
+  }
 
   test('goes no further by itself than a second after the last time that it heard', () async {
     final sut = await load();

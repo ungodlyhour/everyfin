@@ -126,15 +126,18 @@ class ServiceFilms implements Films {
     return 0;
   }
 
+  /// Until the answer comes, another film may have the place.
   Future<int> _pause(int place) async {
+    final film = _find(place);
     await _ask(place, 'pause');
-    _find(place).stand();
+    film.stand();
     return 0;
   }
 
   Future<int> _setSpeed(int place, double speed) async {
+    final film = _find(place);
     await _ask(place, 'setPlayRate', {'playRate': speed, 'audioOutput': true});
-    _find(place).speed = speed;
+    film.speed = speed;
     return 0;
   }
 
