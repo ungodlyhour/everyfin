@@ -93,6 +93,9 @@ class Requests {
 
   final _outlooks = <OutsideRef, Outlook>{};
 
+  /// By which our own series are known outside.
+  final _numbers = <String, int>{};
+
   /// Of titles that someone asked for, for lists that have only their numbers.
   late final cards = TitleCards(load: (title) async => (await _getTitle(title)).item, logger: _logger);
 
@@ -558,6 +561,17 @@ class Requests {
     for (final season in (await _client.show.getSeasons(seriesId: seriesId, isMissing: false)).items)
       ?season.indexNumber,
   ];
+
+  /// What is on its way for a series of ours. Null when that is nothing, or when its number is not known.
+  Future<Download?> getComing(String seriesId) async {
+    final number = _numbers[seriesId] ?? await _findNumber(BaseItemDto.of(id: seriesId));
+    if (number == null) {
+      return null;
+    }
+
+    _numbers[seriesId] = number;
+    return (await _getTitle((kind: OutsideKind.series, number: number))).normal.download;
+  }
 
   /// Without an answer as many as they like, because the service itself refuses what is too much.
   Future<Allowance> getAllowance(OutsideKind kind) async {

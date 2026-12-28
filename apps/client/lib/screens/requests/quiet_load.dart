@@ -3,11 +3,20 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/while_seen.dart';
+import '../../constants.dart';
 import '../../scope.dart';
 
 /// Asks the service for requests for something a page can do without. Without an answer nobody hears of it.
 class QuietLoad<T extends Object> extends StatefulWidget {
-  const QuietLoad({super.key, required this.load, required this.builder, this.isReady = true, this.about});
+  const QuietLoad({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.isReady = true,
+    this.about,
+    this.keepsUp,
+  });
 
   final Future<T?> Function() load;
 
@@ -16,6 +25,9 @@ class QuietLoad<T extends Object> extends StatefulWidget {
 
   /// What the answer depends on. Asks again when it changes.
   final Object? about;
+
+  /// Whether an answer can soon be another one. Then this asks again from time to time, as long as somebody sees it.
+  final bool Function(T answer)? keepsUp;
 
   /// Gets null as long as there is no answer, and when nobody is connected any more.
   final Widget Function(BuildContext context, T? answer) builder;
@@ -77,6 +89,14 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
     }
   }
 
+  void _keepUp() {
+    if (_answer case final answer? when widget.keepsUp!(answer)) {
+      _load();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => widget.builder(context, _answer);
+  Widget build(BuildContext context) => widget.keepsUp == null
+      ? widget.builder(context, _answer)
+      : WhileSeen(every: titleRefresh, onTurn: _keepUp, child: widget.builder(context, _answer));
 }

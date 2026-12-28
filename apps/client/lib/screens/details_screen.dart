@@ -34,6 +34,7 @@ import 'details/season_rows.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'requests/coming_episodes.dart';
 import 'requests/missing_around.dart';
 import 'requests/more_to_ask.dart';
 import 'track_options.dart';
@@ -573,7 +574,11 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
 
   /// With [more] at the end, for the seasons that are not here. The [episodes] of the one on show follow, or a row of
   /// them.
-  List<Section> _seasonSections({required RowAction? more, required List<Section>? episodes}) {
+  List<Section> _seasonSections({
+    required RowAction? more,
+    required List<Section>? episodes,
+    required Download? coming,
+  }) {
     final (id: seasonId, :place) = _shownSeason;
     final seriesId = _isSeries ? _item.id : _item.seriesId;
     if (seriesId == null || (seasonId == null && more == null)) {
@@ -619,6 +624,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
             key: PageStorageKey((seasonId, _turns)),
             seriesId: seriesId,
             seasonId: seasonId,
+            season: _shownNumber,
             currentId: widget.details.nextUp?.id ?? _item.id,
             lastPlayed: _lastPlayed,
             pageId: _item.id,
@@ -628,14 +634,25 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
             onSelect: (episode) => openItem(context, episode, isReplacing: _item.type == BaseItemKind.episode),
           ),
         ),
+      ...comingSections(context, coming, except: {for (final season in _related.seasons) season.indexNumber}),
     ];
   }
+
+  /// The number of the season on show.
+  int? get _shownNumber => switch (_shownSeason.place) {
+    < 0 => null,
+    final place => _related.seasons.elementAtOrNull(place)?.indexNumber,
+  };
 
   RowPlace _placeIn(String seasonId) => _places.putIfAbsent(seasonId, RowPlace.new);
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
-  List<Section> _sections({required RowAction? moreSeasons, required List<Section>? episodes}) {
+  List<Section> _sections({
+    required RowAction? moreSeasons,
+    required List<Section>? episodes,
+    required Download? coming,
+  }) {
     final castAndCrew = _item.castAndCrew;
     final guests = _item.guestStars;
     return [
@@ -666,7 +683,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
           // As with episodes, Back leads out of the series in one step.
           onSelect: (volume) => volume.id == _item.id ? null : openItem(context, volume, isReplacing: true),
         ),
-      ..._seasonSections(more: moreSeasons, episodes: episodes),
+      ..._seasonSections(more: moreSeasons, episodes: episodes, coming: coming),
       if (castAndCrew.isNotEmpty)
         creditSection(context, id: 'cast', title: t(_item.isBook ? 'people' : 'cast_and_crew'), credits: castAndCrew),
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
@@ -741,57 +758,64 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final seasonId = _shownSeason.id;
-    return _isSeries && seasonId != null && !Room.of(context).isAmple
-        ? SeasonRows(
-            seriesId: _item.id!,
-            seasonId: seasonId,
-            currentId: widget.details.nextUp?.id,
-            lastPlayed: _lastPlayed,
-            place: _placeIn(seasonId),
-            isShown: Room.of(context).isNarrow,
-            onSelect: (episode) => openItem(context, episode),
-            builder: (_, episodes) => _buildPage(episodes),
-          )
-        : _buildPage(null);
-  }
+  Widget build(BuildContext context) => MoreToAsk(
+    item: _item,
+    isReady: _hasRelated,
+    about: [for (final season in _related.seasons) season.id].join(' '),
+    builder: (context, {seasons, required actions, coming}) {
+      Widget buildPage(List<Section>? episodes) => _buildPage(
+        actions: actions,
+        sections: _sections(moreSeasons: seasons, episodes: episodes, coming: coming),
+      );
 
-  /// With the [episodes] of the season on show under each other, where a row of them would show only one at a time.
-  Widget _buildPage(List<Section>? episodes) => PreparedStart(
+      final seasonId = _shownSeason.id;
+      return ComingScope(
+        download: coming,
+        child: _isSeries && seasonId != null && !Room.of(context).isAmple
+            ? SeasonRows(
+                seriesId: _item.id!,
+                seasonId: seasonId,
+                season: _shownNumber,
+                currentId: widget.details.nextUp?.id,
+                lastPlayed: _lastPlayed,
+                place: _placeIn(seasonId),
+                isShown: Room.of(context).isNarrow,
+                onSelect: (episode) => openItem(context, episode),
+                builder: (_, episodes) => buildPage(episodes),
+              )
+            : buildPage(null),
+      );
+    },
+  );
+
+  /// The episodes of the season on show are among the [sections] under each other, where a row of them would show only one
+  /// at a time.
+  Widget _buildPage({required List<ItemAction> actions, required List<Section> sections}) => PreparedStart(
     key: _page,
     item: _next?.item,
     from: _next?.position ?? Duration.zero,
     tracks: _tracksFor(_next?.item),
-    child: MoreToAsk(
+    child: MissingAround(
       item: _item,
       isReady: _hasRelated,
-      about: [for (final season in _related.seasons) season.id].join(' '),
-      builder: (_, {seasons, required actions}) {
-        final sections = _sections(moreSeasons: seasons, episodes: episodes);
-        return MissingAround(
+      isOnlyRow: sections.isEmpty,
+      builder: (context, missing) => DetailsPage(
+        backdrop: _item.backdrop ?? _item.wide,
+        theme: _item,
+        heading: (node) => DetailsHeading(
           item: _item,
-          isReady: _hasRelated,
-          isOnlyRow: sections.isEmpty,
-          builder: (context, missing) => DetailsPage(
-            backdrop: _item.backdrop ?? _item.wide,
-            theme: _item,
-            heading: (node) => DetailsHeading(
-              item: _item,
-              version: _version,
-              badges: _describeFile(),
-              keepsTagline: widget.keepsTagline,
-              focusNode: node,
-            ),
-            canOpenHeading: hasAbout(_item),
-            note: _buildNote(),
-            onPlay: _onPlayKey,
-            actions: _actions(special: actions),
-            choices: _choices(),
-            sections: [...sections, if (missing.isNotEmpty) missingSection(context, missing)],
-          ),
-        );
-      },
+          version: _version,
+          badges: _describeFile(),
+          keepsTagline: widget.keepsTagline,
+          focusNode: node,
+        ),
+        canOpenHeading: hasAbout(_item),
+        note: _buildNote(),
+        onPlay: _onPlayKey,
+        actions: _actions(special: actions),
+        choices: _choices(),
+        sections: [...sections, if (missing.isNotEmpty) missingSection(context, missing)],
+      ),
     ),
   );
 }

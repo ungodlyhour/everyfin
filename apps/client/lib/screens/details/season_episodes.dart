@@ -14,6 +14,8 @@ import '../../i18n.dart';
 import '../../scope.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
+import '../requests/arrival_texts.dart';
+import '../requests/coming_episodes.dart';
 
 /// The episodes of one season in a row, starting at the one to watch.
 class SeasonEpisodes extends StatelessWidget {
@@ -21,6 +23,7 @@ class SeasonEpisodes extends StatelessWidget {
     super.key,
     required this.seriesId,
     required this.seasonId,
+    required this.season,
     required this.currentId,
     required this.lastPlayed,
     required this.pageId,
@@ -33,6 +36,9 @@ class SeasonEpisodes extends StatelessWidget {
 
   final String seriesId;
   final String seasonId;
+
+  /// Its number. Null as long as nobody knows.
+  final int? season;
   final String? currentId;
 
   /// What was played while the page was open. The highlight goes to what comes next.
@@ -60,13 +66,15 @@ class SeasonEpisodes extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, List<BaseItemDto>? episodes) {
+  Widget _row(BuildContext context, List<BaseItemDto>? loaded) {
     final now = ServicesScope.of(context).now();
+    final coming = ComingScope.of(context);
+    final episodes = loaded == null ? null : withComing(loaded, coming, season: season);
     return ShelfRow(
       title: t('episodes'),
       items: episodes,
       shape: CardShape.wide,
-      caption: (episode) => captionEpisode(episode, now),
+      caption: (episode) => captionEpisode(episode, now, coming: ComingScope.find(context, episode)),
       focusNode: focusNode,
       initialIndex: switch ((episodes, place.line)) {
         (null, _) => 0,
@@ -75,10 +83,11 @@ class SeasonEpisodes extends StatelessWidget {
       },
       restartOn: lastPlayed,
       onHighlight: (episode) => place.line = episodes?.indexOf(episode),
-      onSelect: onSelect,
+      onSelect: (item) => item.isComing ? tellComing(context, item) : onSelect(item),
       onPlay: (item) => playWithKey(context, item),
       playerOf: (item) => pressToPlay(context, item),
-      onHold: (item) => unawaited(showItemMenu(context, item, pageId: pageId)),
+      onHold: (item) =>
+          item.isComing ? tellComing(context, item) : unawaited(showItemMenu(context, item, pageId: pageId)),
     );
   }
 }
@@ -88,10 +97,16 @@ class SeasonEpisodes extends StatelessWidget {
 int findCurrent(List<BaseItemDto> episodes, {required String? currentId, required LastPlayed? lastPlayed}) =>
     max(0, lastPlayed?.placeIn(episodes) ?? episodes.indexWhere((episode) => episode.id == currentId));
 
-/// Like any episode of its series, or when it comes out if there is nothing to watch yet.
-Caption captionEpisode(BaseItemDto episode, DateTime now) => episode.isMissing
-    ? (title: episode.name ?? '', detail: [?episode.episodeCode, describeAbsence(episode, now)].join(' · '))
+/// Like any episode of its series, or when it comes out or is here if there is nothing to watch yet.
+Caption captionEpisode(BaseItemDto episode, DateTime now, {Download? coming}) => episode.isMissing
+    ? (
+        title: episode.name ?? (coming == null ? '' : nameByNumber(episode.indexNumber!)),
+        detail: [?episode.episodeCode, describeAbsence(episode, now, coming: coming)].join(' · '),
+      )
     : captionInSeries(episode);
 
-String describeAbsence(BaseItemDto episode, DateTime now) =>
-    episode.isUnaired(now) ? t('airs_on', {'date': formatDate(episode.premiereDate!)}) : t('not_on_server');
+String describeAbsence(BaseItemDto episode, DateTime now, {Download? coming}) => switch (coming) {
+  final coming? => describeComingShortly(coming, now: now).join(' · '),
+  null when episode.isUnaired(now) => t('airs_on', {'date': formatDate(episode.premiereDate!)}),
+  null => t('not_on_server'),
+};

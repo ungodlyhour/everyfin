@@ -10,6 +10,7 @@ import '../../i18n.dart';
 import '../../scope.dart';
 import '../downloads/here_sign.dart';
 import '../play_item.dart';
+import '../requests/coming_episodes.dart';
 import 'season_episodes.dart';
 
 /// One episode under the others of its season, with what it is about. For a mouse and fingers its picture plays it.
@@ -31,7 +32,9 @@ class EpisodeRow extends StatelessWidget {
     return PictureRow(
       pictureSize: picture,
       picture: ItemPicture(item: episode, artwork: episode.wide, width: picture.width),
-      title: [?episode.indexNumber?.toString(), ?episode.name].join('. '),
+      title: episode.isComing && episode.name == null
+          ? nameByNumber(episode.indexNumber!)
+          : [?episode.indexNumber?.toString(), ?episode.name].join('. '),
       detail: _describe(context),
       sign: SessionScope.of(context).here == null
           ? null
@@ -44,7 +47,8 @@ class EpisodeRow extends StatelessWidget {
 
   String _describe(BuildContext context) {
     if (episode.isMissing) {
-      return describeAbsence(episode, ServicesScope.of(context).now());
+      final now = ServicesScope.of(context).now();
+      return describeAbsence(episode, now, coming: ComingScope.find(context, episode));
     }
 
     final Room(:isAmple, :isNarrow) = Room.of(context);

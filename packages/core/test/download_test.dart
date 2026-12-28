@@ -161,6 +161,13 @@ void main() {
     });
   });
 
+  test('an episode that comes in two files is one', () {
+    final file = ComingFile(id: 'a', stage: DownloadStage.loading, episodes: [newRef(1, 1)]);
+    final other = ComingFile(id: 'b', stage: DownloadStage.waiting, episodes: [newRef(1, 1), newRef(1, 2)]);
+
+    expect(Download([file, other]).episodes, [newRef(1, 1), newRef(1, 2)]);
+  });
+
   for (final (name, file, canBeOver) in [
     (
       'that was about to end',

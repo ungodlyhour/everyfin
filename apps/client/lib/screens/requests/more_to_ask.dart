@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -9,7 +10,7 @@ import 'quiet_load.dart';
 import 'request_actions.dart';
 
 /// Hands [builder] what more someone can ask for around [item], a film or series of the library, once [isReady]:
-/// a button for the end of its seasons, and what goes into the menu of its page.
+/// a button for the end of its seasons, what goes into the menu of its page, and what of it is on its way.
 class MoreToAsk extends StatelessWidget {
   const MoreToAsk({super.key, required this.item, required this.isReady, required this.about, required this.builder});
 
@@ -18,7 +19,8 @@ class MoreToAsk extends StatelessWidget {
 
   /// What the answer depends on, such as the seasons that are there.
   final Object about;
-  final Widget Function(BuildContext context, {RowAction? seasons, required List<ItemAction> actions}) builder;
+  final Widget Function(BuildContext context, {RowAction? seasons, required List<ItemAction> actions, Download? coming})
+  builder;
 
   /// Asks again after everything someone here did about a request. That can end long after they stopped waiting for it.
   @override
@@ -28,6 +30,7 @@ class MoreToAsk extends StatelessWidget {
       load: () => loadOwn(context, item),
       isReady: isReady,
       about: (about, acts),
+      keepsUp: (facts) => facts.title.normal.download != null,
       builder: (context, facts) {
         if (facts == null) {
           return builder(context, actions: const []);
@@ -40,6 +43,7 @@ class MoreToAsk extends StatelessWidget {
               ? null
               : RowAction(label: more.label, icon: more.icon, isNameKept: true, onSelect: more.onSelect),
           actions: ownPageActions(context, facts),
+          coming: facts.title.normal.download,
         );
       },
     ),

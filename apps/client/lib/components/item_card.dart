@@ -9,6 +9,8 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../screens/live_tv/live_tv_texts.dart';
+import '../screens/requests/arrival_texts.dart';
+import '../screens/requests/coming_episodes.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
 import 'focus_frame.dart';
@@ -202,34 +204,39 @@ class ItemPicture extends StatelessWidget {
       : item.progress;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      // The name is beside it as well, wherever it stands.
-      ExcludeSemantics(
-        child: ArtworkImage(
-          artwork: artwork,
-          width: width,
-          name: name,
-          icon: iconOf(item),
-          isWhole: item.type == BaseItemKind.tvChannel,
-          isCard: item.type != BaseItemKind.tvChannel,
+  Widget build(BuildContext context) {
+    final coming = ComingScope.find(context, item);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // The name is beside it as well, wherever it stands.
+        ExcludeSemantics(
+          child: ArtworkImage(
+            artwork: artwork,
+            width: width,
+            name: name,
+            icon: iconOf(item),
+            isWhole: item.type == BaseItemKind.tvChannel,
+            isCard: item.type != BaseItemKind.tvChannel,
+          ),
         ),
-      ),
-      if (item.isOutside)
-        Positioned.fill(child: RequestMark(item: item))
-      else if (_markIn(context) case final Widget mark)
-        PositionedDirectional(top: 8, end: 8, child: mark),
-      if (item.isMissing)
-        PositionedDirectional(
-          top: 8,
-          start: 8,
-          child: _Tag(t(item.isUnaired(ServicesScope.of(context).now()) ? 'unaired' : 'missing')),
-        ),
-      if (_progress(context) case final double progress)
-        Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
-    ],
-  );
+        if (item.isOutside)
+          Positioned.fill(child: RequestMark(item: item))
+        else if (_markIn(context) case final Widget mark)
+          PositionedDirectional(top: 8, end: 8, child: mark),
+        if (coming != null)
+          RequestSign(signOf(Standing.loading)!, label: describeShareOf(coming))
+        else if (item.isMissing)
+          PositionedDirectional(
+            top: 8,
+            start: 8,
+            child: _Tag(t(item.isUnaired(ServicesScope.of(context).now()) ? 'unaired' : 'missing')),
+          ),
+        if (coming?.progress ?? _progress(context) case final double progress)
+          Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
+      ],
+    );
+  }
 }
 
 class _NamePicture extends StatelessWidget {

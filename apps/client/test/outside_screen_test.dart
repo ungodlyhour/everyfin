@@ -319,7 +319,7 @@ void main() {
       final sentence = find.textContaining('Seasons 1–2 requested today.');
       expect(find.textContaining('The first should be here about 01:45, the last about 03:00.'), findsOneWidget);
       expect(tester.renderObject<RenderParagraph>(sentence).didExceedMaxLines, isFalse);
-      final (line, buttons) = (find.byType(ProgressLine), find.byType(ButtonRow).first);
+      final (line, buttons) = (find.byType(ProgressLine).first, find.byType(ButtonRow).first);
       expect(tester.getTopLeft(line).dy, greaterThan(tester.getBottomLeft(sentence).dy));
       expect(tester.getTopLeft(buttons).dy - tester.getBottomLeft(line).dy, greaterThan(8));
       await ctx.shoot('seasons-stand ${phone?.width.round() ?? 'tv'}');

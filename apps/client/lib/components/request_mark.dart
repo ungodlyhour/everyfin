@@ -51,20 +51,8 @@ class RequestMark extends StatelessWidget {
         final sign = isKept == null ? null : signOf(standing, isKept: isKept);
         return Stack(
           children: [
-            if (sign case (:final icon, :final color))
-              PositionedDirectional(
-                top: 8,
-                end: 8,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
-                  child: Icon(
-                    icon,
-                    size: 24,
-                    color: color,
-                    semanticLabel: isKept ?? false ? null : _describeSign(standing, download, now: requests.now()),
-                  ),
-                ),
-              ),
+            if (sign != null)
+              RequestSign(sign, label: isKept ?? false ? null : _describeSign(standing, download, now: requests.now())),
             if (download?.progress case final double progress when standing == Standing.loading)
               Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
           ],
@@ -72,6 +60,26 @@ class RequestMark extends StatelessWidget {
       },
     );
   }
+}
+
+/// One of [signOf], in the corner of a picture.
+class RequestSign extends StatelessWidget {
+  const RequestSign(this.sign, {super.key, this.label});
+
+  final ({IconData icon, Color color}) sign;
+
+  /// What it says to a screen reader.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => PositionedDirectional(
+    top: 8,
+    end: 8,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
+      child: Icon(sign.icon, size: 24, color: sign.color, semanticLabel: label),
+    ),
+  );
 }
 
 /// The sign for how it stands with a title or a season. Null where there is nothing to say. One that [isKept] is on our

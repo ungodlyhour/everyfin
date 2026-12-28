@@ -27,6 +27,7 @@ import '../open_item.dart';
 import '../play_item.dart';
 import '../settings/requests_page.dart';
 import '../shelves_view.dart';
+import 'coming_episodes.dart';
 import 'missing_around.dart';
 import 'request_actions.dart';
 import 'request_texts.dart';
@@ -204,6 +205,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
         onPlay: () => _onPlay(facts.title),
         actions: _actions(facts),
         sections: [
+          ...comingSections(context, _findComing(facts.title)),
           if (facts.title.seasons.isNotEmpty) _seasonSection(facts),
           if (item.castAndCrew.isNotEmpty)
             creditSection(context, id: 'cast', title: t('cast_and_crew'), credits: item.castAndCrew),
@@ -218,6 +220,14 @@ class _OutsideScreenState extends State<OutsideScreen> {
       ? [
           for (final Report(:standing, :download) in [title.normal, title.in4k])
             if (standing == Standing.loading) download,
+        ].firstOrNull
+      : null;
+
+  /// The same with what is new of a title that is there in part. What nobody wants any more can still be loading.
+  static Download? _findComing(OutsideTitle title) => title.inLibrary == null
+      ? [
+          for (final Report(:standing, :isThere, :download) in [title.normal, title.in4k])
+            if (standing.isUnderWay || isThere) ?download,
         ].firstOrNull
       : null;
 

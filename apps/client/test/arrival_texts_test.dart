@@ -186,7 +186,7 @@ void main() {
       ),
     ]) {
       test(name, () {
-        expect(describeDownload(download, now: now), sentences);
+        expect(describeDownload(download, what: countEpisodes(download), now: now), sentences);
         expect(describeComing(download, now: now).join(' · '), line);
         expect(describeComingBriefly(download, now: now).join(' · '), brief);
         expect(captionComing(download, now: now).join(' · '), brief.split(RegExp(' · (?=about)')).last);
@@ -194,14 +194,15 @@ void main() {
     }
   });
 
-  test('describeDownload names the seasons it is about', () {
-    final some = newDownload(episodes: 2, arrivals: [at(21, 37)]);
+  test('countEpisodes names the seasons they are of', () {
+    expect(countEpisodes(newDownload(episodes: 2), seasons: 'Season 1'), '2 episodes of Season 1');
+    expect(countEpisodes(null, seasons: 'Season 1'), 'Season 1');
+    expect(countEpisodes(newDownload()), isNull);
+  });
 
-    expect(
-      describeDownload(some, seasons: 'Season 1', now: now),
-      'On its way: 2 episodes of Season 1, 40%. They should be here about 9:45 pm.',
-    );
-    expect(describeDownload(null, seasons: 'Season 1', now: now), 'On its way: Season 1.');
+  test('describeComingShortly leaves out how far it is', () {
+    expect(describeComingShortly(newDownload(arrivals: [at(21, 37)]), now: now), ['On its way', 'about 9:45 pm']);
+    expect(describeComingShortly(newDownload(stage: DownloadStage.paused), now: now), ['Paused']);
   });
 
   test('describeUnsaid tells a screen reader what only a sign says', () {

@@ -220,6 +220,7 @@ export 'src/remote/remote_question.dart';
 export 'src/remote/server_link.dart';
 export 'src/remote/session_news.dart';
 export 'src/remote_file.dart';
+export 'src/requests/coming_episodes.dart';
 export 'src/requests/discover.dart';
 export 'src/requests/download.dart';
 export 'src/requests/outside_item.dart';

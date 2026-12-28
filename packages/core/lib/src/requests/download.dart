@@ -118,12 +118,17 @@ class Download {
 
   List<DateTime> get _arrivals => [for (final file in files) ?file.arrivesAt]..sort();
 
-  /// By their number.
-  List<EpisodeRef> get episodes => [for (final file in files) ...file.episodes]
-    ..sort((a, b) {
+  /// By their number. Several files can be one episode.
+  List<EpisodeRef> get episodes {
+    final episodes = {
+      for (final file in files)
+        for (final episode in file.episodes) (episode.season, episode.number): episode,
+    };
+    return [...episodes.values]..sort((a, b) {
       final bySeason = a.season.compareTo(b.season);
       return bySeason == 0 ? a.number.compareTo(b.number) : bySeason;
     });
+  }
 
   /// Null when none of them is on its way.
   Download? ofSeasons(Iterable<int> seasons) => _where((episode) => seasons.contains(episode.season));

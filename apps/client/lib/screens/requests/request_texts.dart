@@ -115,7 +115,7 @@ String describeStanding(
   final in4k = switch (title.in4k) {
     Report(standing: Standing.loading, :final download) => [
       t('in_4k'),
-      describeDownload(download, now: today),
+      describeDownload(download, what: countEpisodes(download), now: today),
     ].join(' · '),
     Report(:final standing) => standing.isUnderWay ? t('request_4k_requested') : null,
   };
@@ -134,7 +134,10 @@ String describeStanding(
       if (asked.single.standing == Standing.failed && !me.canDecide) t('request_not_passed_on_detail'),
       ?in4k,
     ].join(' '),
-    Standing.loading => [describeDownload(report.download, now: today), ?in4k].join(' '),
+    Standing.loading => [
+      describeDownload(report.download, what: countEpisodes(report.download), now: today),
+      ?in4k,
+    ].join(' '),
     Standing.waiting when own != null => [
       t('request_own_waits', {'when': when(own.askedAt)}),
       ?in4k,
@@ -172,11 +175,16 @@ String _describeSeasonsAsked(
   final OutsideTitle(:outlook, normal: Report(:download)) = title;
   final (:standing, :seasons, :request) = asked;
   final next = outlook.nextDay(today: today, seasons: seasons);
+  final coming = download?.ofSeasons(seasons);
   final names = {'seasons': describeSeasons(seasons)};
   // Specials are several by themselves.
   final count = seasons.contains(specialsSeason) ? seasons.length + 1 : seasons.length;
   return switch ((standing, request)) {
-    (Standing.loading, _) => describeDownload(download?.ofSeasons(seasons), seasons: names['seasons'], now: today),
+    (Standing.loading, _) => describeDownload(
+      coming,
+      what: countEpisodes(coming, seasons: names['seasons']),
+      now: today,
+    ),
     (Standing.waiting, final request?) when request.askerId == me.id => t('request_seasons_wait', {
       ...names,
       'when': describeWhen(request.askedAt, today: today),

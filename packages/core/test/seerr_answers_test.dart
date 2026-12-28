@@ -199,7 +199,7 @@ void main() {
         expect(download.files.single.timeLeft, const Duration(minutes: 12));
         expect(download.stage, DownloadStage.loading);
         expect(download.episodes, hasLength(recordedDownloads('series-season-loading')));
-        expect(download.episodes.first, (season: 2, number: 1, name: 'Episode 1'));
+        expect(download.episodes.first, (season: 2, number: 1, name: null));
       });
 
       test('of several files is as far as all of them', () {
@@ -263,6 +263,23 @@ void main() {
         expect(one.download!.progress, 0.5);
         expect({...one.download!.files, ...other.download!.files}.map((file) => file.id).toSet(), hasLength(4));
       });
+
+      for (final (title, name) in [
+        ('The Storm', 'The Storm'),
+        ('Episode 4', null),
+        ('TBA', null),
+        ('Episode 4B', 'Episode 4B'),
+      ]) {
+        test('of an episode called $title has ${name == null ? 'no' : 'that'} name', () {
+          final download = read([
+            {
+              'episode': {'seasonNumber': 1, 'episodeNumber': 4, 'title': title},
+            },
+          ])!;
+
+          expect(download.episodes.single.name, name);
+        });
+      }
 
       test('may be more than the service was told once its first page is full', () {
         List<Map<String, Object?>> episodes(int count) => [

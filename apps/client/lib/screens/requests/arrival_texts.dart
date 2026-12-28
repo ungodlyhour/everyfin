@@ -100,17 +100,24 @@ String? describeUnsaid(Download? download, {required List<String> said}) {
   return unsaid.isEmpty ? null : unsaid.join(' · ');
 }
 
+/// The same without how far it is, where a line shows that.
+List<String> describeComingShortly(Download download, {required DateTime now}) => [
+  nameStage(download),
+  ?describeArrival(download.firstArrival, now: now),
+];
+
 /// In sentences, for the page of a title: what happens to it, how far it is, and about when it is here, or else why nobody
-/// knows. Of the [seasons], where only some are on their way.
-String describeDownload(Download? download, {String? seasons, required DateTime now}) {
-  final facts = [?_describeEpisodes(download, seasons: seasons), ?describeShareOf(download)].join(', ');
+/// knows. It names [what] is on its way, where that is not all of it.
+String describeDownload(Download? download, {String? what, required DateTime now}) {
+  final facts = [?what, ?describeShareOf(download)].join(', ');
   return [
     '${[nameStage(download), if (facts.isNotEmpty) facts].join(': ')}.',
     if (download != null) _describeArrivals(download, now: now) ?? _explain(download),
   ].join(' ');
 }
 
-String? _describeEpisodes(Download? download, {required String? seasons}) {
+/// `3 episodes`, or `3 episodes of Season 2` with [seasons]. Null for a film.
+String? countEpisodes(Download? download, {String? seasons}) {
   final count = download?.episodes.length ?? 0;
   if (count == 0) {
     return seasons;

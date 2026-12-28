@@ -20,6 +20,7 @@ import '../downloads/here_sign.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../requests/coming_episodes.dart';
 import 'about_page.dart';
 import 'episode_row.dart';
 
@@ -42,7 +43,16 @@ class SeasonScreen extends StatelessWidget {
         update: (loaded) => (season: update(loaded.season), episodes: [...loaded.episodes.map(update)]),
         placeholder: _SeasonView(key: const ValueKey('card'), season: card),
         // Another one, so that the remote starts at the right place in it.
-        builder: (context, loaded) => _SeasonView(season: loaded.season, episodes: loaded.episodes),
+        builder: (_, loaded) => ComingAround(
+          seriesId: loaded.season.seriesId,
+          isReady: true,
+          child: Builder(
+            builder: (context) => _SeasonView(
+              season: loaded.season,
+              episodes: withComing(loaded.episodes, ComingScope.of(context), season: loaded.season.indexNumber),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -113,7 +123,7 @@ class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
       title: season.name ?? '',
       facts: [
         ?season.productionYear?.toString(),
-        if (!_isWaiting) plural('episode_count', _episodes.length),
+        if (!_isWaiting) plural('episode_count', _episodes.where((episode) => !episode.isComing).length),
       ].join(' · '),
       note: takenNote,
       theme: _isWaiting ? null : season,
@@ -134,8 +144,11 @@ class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
         focusNode: _rowsNode,
         isAutofocused: true,
         onMove: (index) => setState(() => _index = index),
-        onSelect: (index) => openItem(context, _episodes[index]),
-        onHold: (index) => unawaited(showItemMenu(context, _episodes[index])),
+        onSelect: (index) =>
+            _episodes[index].isComing ? tellComing(context, _episodes[index]) : openItem(context, _episodes[index]),
+        onHold: (index) => _episodes[index].isComing
+            ? tellComing(context, _episodes[index])
+            : unawaited(showItemMenu(context, _episodes[index])),
         onPlay: (index) => playWithKey(context, _episodes[index]),
         builder: (context, index, {required isFocused}) => EpisodeRow(episode: _episodes[index], isFocused: isFocused),
       ),

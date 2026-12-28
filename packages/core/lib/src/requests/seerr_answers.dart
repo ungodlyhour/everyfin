@@ -560,8 +560,18 @@ ComingFile _mapFile(String id, List<Object?> entries) {
   );
 }
 
+/// What an episode is called as long as nobody knows its name.
+final _noName = RegExp(r'^(episode \d+|tba)$', caseSensitive: false);
+
 EpisodeRef? _mapEpisode(Object? json) => switch ((_number(json, 'seasonNumber'), _number(json, 'episodeNumber'))) {
-  (final season?, final number?) => (season: season, number: number, name: _text(json, 'title')),
+  (final season?, final number?) => (
+    season: season,
+    number: number,
+    name: switch (_text(json, 'title')) {
+      final String name when !_noName.hasMatch(name) => name,
+      _ => null,
+    },
+  ),
   _ => null,
 };
 

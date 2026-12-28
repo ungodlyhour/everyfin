@@ -989,6 +989,32 @@ void main() {
       await expectLater(outside, throwsA(isA<ServerUnreachable>()));
     });
 
+    test('of the library has what is on its way for it, and its number is looked up once', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/tv/6': {
+          ...newTitle(6),
+          'mediaInfo': {
+            'status': 4,
+            'downloadStatus': [
+              {
+                'downloadId': 'a',
+                'episode': {'seasonNumber': 1, 'episodeNumber': 4},
+              },
+            ],
+          },
+        },
+        'GET /Items/b': newOurs('b', 6, type: 'Series'),
+        'GET /Items/c': {'Id': 'c', 'Type': 'Series'},
+      });
+
+      expect((await sut.getComing('b'))!.ofEpisode(1, 4), isNotNull);
+      await sut.getComing('b');
+
+      expect(server.to('/Items/b'), hasLength(1));
+      expect(await sut.getComing('c'), isNull);
+      expect(server.asked.where((call) => call.startsWith('GET /tv')), hasLength(2));
+    });
+
     test('of the library can only lack its version in 4K', () async {
       final answers = {'GET /api/v1/movie/6': newTitle(6, status: 5)};
       final film = BaseItemDto(newOurs('b', 6));

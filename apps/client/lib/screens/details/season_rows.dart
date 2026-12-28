@@ -16,6 +16,7 @@ import '../../i18n.dart';
 import '../../scope.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
+import '../requests/coming_episodes.dart';
 import 'episode_row.dart';
 import 'season_episodes.dart';
 
@@ -26,6 +27,7 @@ class SeasonRows extends StatefulWidget {
     super.key,
     required this.seriesId,
     required this.seasonId,
+    required this.season,
     required this.currentId,
     required this.lastPlayed,
     required this.place,
@@ -36,6 +38,9 @@ class SeasonRows extends StatefulWidget {
 
   final String seriesId;
   final String seasonId;
+
+  /// Its number. Null as long as nobody knows.
+  final int? season;
   final String? currentId;
 
   /// What was played while the page was open.
@@ -101,7 +106,7 @@ class _SeasonRowsState extends State<SeasonRows> {
         builder: (node, {required isAutofocused}) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
       ),
     ]),
-    builder: (_, episodes) => _buildPage(_rowsOf(episodes)),
+    builder: (_, episodes) => _buildPage(_rowsOf(withComing(episodes, ComingScope.of(context), season: widget.season))),
   );
 
   Widget _buildPage(List<Section> episodes) => widget.builder(context, widget.isShown ? episodes : null);
@@ -150,8 +155,10 @@ class _SeasonRowsState extends State<SeasonRows> {
   Section _episode(int index, BaseItemDto episode) => _row(
     index,
     place: widget.place,
-    onSelect: () => widget.onSelect(episode),
-    onHold: () => unawaited(showItemMenu(context, episode, pageId: widget.seriesId)),
+    onSelect: () => episode.isComing ? tellComing(context, episode) : widget.onSelect(episode),
+    onHold: () => episode.isComing
+        ? tellComing(context, episode)
+        : unawaited(showItemMenu(context, episode, pageId: widget.seriesId)),
     onPlay: () => playWithKey(context, episode),
     builder: ({required isFocused}) => EpisodeRow(episode: episode, isFocused: isFocused),
   );
