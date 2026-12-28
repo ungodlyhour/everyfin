@@ -14,6 +14,9 @@ val suffix = wish("APP_SUFFIX")
 /** Whether Android Auto may have the pages on the screen of a car. See tool/build_android.sh. */
 val isForCarScreen = wish("CAR_SCREEN") == "yes"
 
+/** Whether it is an app of its own for that, beside the usual one: APP_SUFFIX=car with CAR_SCREEN=yes. */
+val isCarApp = isForCarScreen && suffix == "car"
+
 /** Whether this goes to a shop, which sees to new versions itself. See tool/build_android.sh. */
 val isForShops = wish("FOR_SHOPS") == "yes"
 
@@ -39,7 +42,7 @@ android {
     defaultConfig {
         applicationId = "org.everyfin"
         applicationIdSuffix = suffix?.let { ".$it" }
-        manifestPlaceholders["label"] = if (suffix == null) "Everyfin" else "Everyfin ($suffix)"
+        manifestPlaceholders["label"] = if (suffix == null) "Everyfin" else if (isCarApp) "Everyfin video" else "Everyfin ($suffix)"
         // Android 7.1. Newer than 16 would have to ask before it may look for servers at home.
         minSdk = 25
         targetSdk = 36
@@ -68,7 +71,7 @@ android {
     }
 
     if (isForCarScreen) {
-        sourceSets.getByName("release").manifest.srcFile("src/carScreen/AndroidManifest.xml")
+        sourceSets.getByName("release").manifest.srcFile("src/${if (isCarApp) "carApp" else "carScreen"}/AndroidManifest.xml")
     }
     if (isForShops) {
         sourceSets.getByName("release").manifest.srcFile("src/shops/AndroidManifest.xml")
