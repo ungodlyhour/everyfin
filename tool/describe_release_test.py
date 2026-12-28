@@ -61,9 +61,35 @@ class Description(unittest.TestCase):
             describe_release.describe(pathlib.Path(folder), "0.2.0", "")
 
 
+class Copies(unittest.TestCase):
+    def test_have_the_name_that_every_release_has(self):
+        for name, lasting in [
+            ("everyfin-0.6.0.apk", "everyfin.apk"),
+            ("everyfin-0.6.0-x86_64.AppImage", "everyfin-x86_64.AppImage"),
+            ("everyfin-0.6.0-video.apk", "everyfin-car.apk"),
+            # Only for copies of the app that ask for it by themselves.
+            ("everyfin-0.6.0-car.apk", None),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(describe_release.find_lasting_name(name, "0.6.0"), lasting)
+
+    def test_lead_to_the_app_for_the_screen_of_a_car_and_never_to_what_older_copies_get(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            for package, content in [("everyfin-0.6.0.apk", "usual"), ("everyfin-0.6.0-car.apk", "former"), ("everyfin-0.6.0-video.apk", "video")]:
+                (folder / package).write_text(content)
+            files = describe_release.describe(folder, "0.6.0", "")["files"]
+            describe_release.copy_for_good(folder, "0.6.0", files)
+
+            self.assertEqual(sorted(files), ["everyfin-0.6.0-car.apk", "everyfin-0.6.0-video.apk", "everyfin-0.6.0.apk"])
+            self.assertEqual((folder / "everyfin.apk").read_text(), "usual")
+            self.assertEqual((folder / "everyfin-car.apk").read_text(), "video")
+            self.assertEqual(len(list(folder.iterdir())), 5)
+
+
 class Notes(unittest.TestCase):
     def test_say_what_is_new_and_who_the_package_for_cars_is_for(self):
-        both = ["everyfin-0.2.0.apk", "everyfin-0.2.0-car.apk"]
+        both = ["everyfin-0.2.0.apk", "everyfin-0.2.0-video.apk"]
         for news, files, notes in [
             ("Films start sooner.", both, f"Films start sooner.\n\n{describe_release.CAR}\n"),
             ("", both, f"{describe_release.CAR}\n"),
@@ -74,14 +100,14 @@ class Notes(unittest.TestCase):
 
     def test_say_who_the_package_for_servers_is_for(self):
         for files, notes in [
-            (["everyfin-0.2.0-jellyfin.zip", "everyfin-0.2.0-car.apk"], f"News.\n\n{describe_release.SERVERS}\n\n{describe_release.CAR}\n"),
+            (["everyfin-0.2.0-jellyfin.zip", "everyfin-0.2.0-video.apk"], f"News.\n\n{describe_release.SERVERS}\n\n{describe_release.CAR}\n"),
             (["everyfin-0.2.0-windows-x64.zip"], "News.\n"),
         ]:
             with self.subTest(files=files):
                 self.assertEqual(describe_release.write_notes("News.", files), notes)
 
     def test_say_who_the_package_for_lg_tvs_is_for(self):
-        files = ["everyfin-0.2.0-car.apk", "everyfin-0.2.0.ipk"]
+        files = ["everyfin-0.2.0-video.apk", "everyfin-0.2.0.ipk"]
 
         self.assertEqual(describe_release.write_notes("News.", files), f"News.\n\n{describe_release.LG}\n\n{describe_release.CAR}\n")
 

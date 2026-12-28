@@ -2,7 +2,8 @@
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit] [part]
 # The version is the one in the manifest. They land in .toolchain/release: everyfin-<version>.tpk for Samsung TVs,
 # everyfin-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
-# everyfin-<version>.apk for Android and everyfin-<version>-car.apk, an app of its own for the screen of a car, see docs/car.md. newest.json beside
+# everyfin-<version>.apk for Android and everyfin-<version>-video.apk, an app of its own for the screen of a car, see docs/car.md.
+# everyfin-<version>-car.apk is the usual app once more, for whoever had both in one up to 0.5.0. newest.json beside
 # them is what the app reads to find out about a new version, see tool/describe_release.py. everyfin-<version>-jellyfin.zip and
 # manifest.json are for servers, see tool/build_plugin.sh. They land in the folder "unpublished" as long as isPluginPublished in
 # constants.dart is false. everyfin-<version>.ipk is for LG TVs, and webos.json tells their Homebrew Channel about it, see
@@ -124,13 +125,22 @@ ask_android() {
 by_manifest='classes\.dex|resources\.arsc|assets/dexopt/.*|res/.*'
 
 # Everything that makes the file $1 what it is, in lines: who signed it, all of its manifest, and the checksum of every other
-# file but those whose names are like $2. Numbers of pictures and lines are left out, because they change with every picture and
-# line that is added.
+# file but those whose names are like $2, if there are any. Numbers of pictures and lines are left out, because they change with
+# every picture and line that is added.
 describe_android() {
   ask_android "$1" apksigner verify --print-certs
   ask_android "$1" aapt2 dump xmltree --file AndroidManifest.xml |
     sed -E 's/^ +//; s/ \((line=[0-9]+|Raw: ".*")\)$//; s#http://schemas.android.com/apk/res/android:##; s/\(0x[0-9a-f]+\)//; s/=@0x[0-9a-f]+$/=@/'
-  unzip -v "$folder/$1" | awk '$8 { print $7, $8 }' | grep -vE " (AndroidManifest\.xml|$2)\$"
+  unzip -v "$folder/$1" | awk '$8 { print $7, $8 }' | grep -vE " (AndroidManifest\.xml${2:+|$2})\$"
+}
+
+# The file $1 is the usual one, but for what is on the list $2 and for other files whose names are like $3.
+check_difference() {
+  local difference
+  describe_android "everyfin-$version.apk" "${3:-}" >"$folder/usual.txt"
+  describe_android "$1" "${3:-}" >"$folder/other.txt"
+  difference=$(diff --old-line-format='-%L' --new-line-format='+%L' --unchanged-line-format= "$folder"/{usual,other}.txt || [[ $? == 1 ]])
+  check_content "$2" "$difference"
 }
 
 "$folder/code/tool/build_android.sh"
@@ -138,12 +148,12 @@ take_android everyfin.apk "everyfin-$version.apk"
 # Libraries bring permissions along, so those count as well.
 permissions=$(ask_android "everyfin-$version.apk" aapt2 dump permissions | sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
 check_content package_android.txt "$content"$'\n'"$permissions"
-# Everything is there from the build before, apart from the manifest.
+# Everything is there from the build before, apart from the manifest. So that is all that the others may differ in, and only by what
+# they are for. Whatever holds for one holds for the others then.
+CAR_SCREEN=former "$folder/code/tool/build_android.sh"
+take_android everyfin-former-car.apk "everyfin-$version-car.apk"
+check_difference "everyfin-$version-car.apk" former_car.txt
 CAR_SCREEN=yes "$folder/code/tool/build_android.sh"
-take_android everyfin-car.apk "everyfin-$version-car.apk"
-# So that is all that they may differ in, and only by what a car wants. Whatever holds for one holds for the other then.
-describe_android "everyfin-$version.apk" "$by_manifest" >"$folder/usual.txt"
-describe_android "everyfin-$version-car.apk" "$by_manifest" >"$folder/car.txt"
-difference=$(diff --old-line-format='-%L' --new-line-format='+%L' --unchanged-line-format= "$folder"/{usual,car}.txt || [[ $? == 1 ]])
-check_content car_app.txt "$difference"
+take_android everyfin-car.apk "everyfin-$version-video.apk"
+check_difference "everyfin-$version-video.apk" car_app.txt "$by_manifest"
 "$folder/code/tool/describe_release.py" "$folder" "$version"

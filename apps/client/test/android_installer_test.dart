@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_installer.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +20,7 @@ void main() {
     asked.clear();
     folder = Directory.systemTemp.createTempSync('everyfin');
     addTearDown(() => folder.deleteSync(recursive: true));
-    answers = {'findFile': findFile().path, 'isForCarScreen': false};
+    answers = {'findFile': findFile().path};
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       ..setMockMethodCallHandler(channel, (call) async {
         asked.add(call.method);
@@ -36,11 +37,12 @@ void main() {
     expect(await AndroidInstaller.findWay(), isNull);
   });
 
-  for (final (isForCarScreen, ending) in [(false, '.apk'), (true, '-car.apk')]) {
+  for (final (isForCar, ending) in [(false, '.apk'), (true, '-video.apk')]) {
     test(
-      'takes only files that end in $ending, where it is ${isForCarScreen ? '' : 'not '}for the screen of a car',
+      'takes only files that end in $ending, where it is ${isForCar ? '' : 'not '}the app for the screen of a car',
       () async {
-        answers['isForCarScreen'] = isForCarScreen;
+        isCarApp = isForCar;
+        addTearDown(() => isCarApp = false);
 
         expect((await find()).ending, ending);
       },
@@ -62,7 +64,7 @@ void main() {
     await sut.clear();
     await sut.clear();
     expect(findFile().existsSync(), isFalse);
-    expect(asked, ['findFile', 'isForCarScreen', 'callBack', 'callBack']);
+    expect(asked, ['findFile', 'callBack', 'callBack']);
   });
 
   test('says so when the file stops coming', () async {

@@ -285,8 +285,8 @@ void main() {
       expect(installer.log, ['keep 200', 'install']);
     });
 
-    // Android has only one name for both, and puts either over the other.
-    for (final (own, other) in [('.apk', '-car.apk'), ('-car.apk', '.apk')]) {
+    // The usual app, that for the screen of a car, and copies of the usual one from before that was an app of its own.
+    for (final (own, other) in [('.apk', '-car.apk'), ('-video.apk', '-car.apk'), ('-car.apk', '-video.apk')]) {
       withTime(
         'only from everyfin-0.2.0$own where this is one of these, and never from everyfin-0.2.0$other',
         () async {

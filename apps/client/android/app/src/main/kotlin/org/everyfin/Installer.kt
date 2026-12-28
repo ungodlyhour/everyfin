@@ -53,7 +53,6 @@ class Installer(private val app: Context, private val front: Front, messenger: B
         MethodChannel(messenger, "client/installer", StandardMethodCodec.INSTANCE, aside).setMethodCallHandler { call, result ->
             when (call.method) {
                 "findFile" -> result.success(if (isOnItsOwn()) file.path else null)
-                "isForCarScreen" -> result.success(isForCarScreen())
                 "isPermitted" -> result.success(isPermitted())
                 "findPermitPlace" -> result.success(findPermitPlace())
                 "openPermitPage" -> result.success(openPermitPage())
@@ -74,12 +73,6 @@ class Installer(private val app: Context, private val front: Front, messenger: B
     }
 
     private fun isOnItsOwn() = !app.isForDevelopment && !isFromShop()
-
-    /** Whether this is the file with a door for the screen of a car, open or not. The one that everybody gets would take it away. */
-    private fun isForCarScreen(): Boolean {
-        val door = Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.CAR_LAUNCHER").setPackage(app.packageName)
-        return packages.queryIntentActivities(door, PackageManager.MATCH_DISABLED_COMPONENTS).isNotEmpty()
-    }
 
     private fun isFromShop(): Boolean {
         if (Build.VERSION.SDK_INT < 30) {

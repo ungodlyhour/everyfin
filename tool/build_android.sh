@@ -9,6 +9,7 @@
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
 # CAR_SCREEN=yes makes another app, "Everyfin video", which stands beside the usual one: Android Auto has its pages on the screen of a
 # car while that is parked. It says that it is a game, so no shop takes it, and people install it by hand. See docs/car.md.
+# CAR_SCREEN=former makes the usual app for copies of it that had such pages in them, up to 0.5.0. See src/formerCar.
 # FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
 # cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
@@ -31,11 +32,13 @@ car_screen=no
 if [[ ${CAR_SCREEN:-} == yes ]]; then
   car_screen=yes
   name+=-car
+elif [[ ${CAR_SCREEN:-} == former ]]; then
+  name+=-former-car
 fi
 kind=apk
 made=flutter-apk/app-release.apk
 if [[ ${FOR_SHOPS:-} == yes ]]; then
-  [[ $car_screen == no ]] || { echo "No shop takes the app for the screen of a car, because it says that it is a game"; exit 1; }
+  [[ -z ${CAR_SCREEN:-} ]] || { echo "No shop takes the app for the screen of a car, because it says that it is a game"; exit 1; }
   kind=appbundle
   made=bundle/release/app-release.aab
   set -- --dart-define=FOR_SHOPS=yes "$@"

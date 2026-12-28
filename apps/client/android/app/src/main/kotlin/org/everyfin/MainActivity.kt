@@ -27,7 +27,9 @@ const val CAR_APP = ".car"
 val Context.isCarApp get() = packageName.endsWith(CAR_APP)
 
 /** A build for development has another name than this program, and stands beside the real one. */
-val Context.isForDevelopment get() = packageName != MainActivity::class.java.`package`?.name
+fun isForDevelopment(name: String) = name.removeSuffix(CAR_APP) != MainActivity::class.java.`package`?.name
+
+val Context.isForDevelopment get() = isForDevelopment(packageName)
 
 /** The app may be seen through, for the video that lies below it. */
 class MainActivity : FlutterActivity() {

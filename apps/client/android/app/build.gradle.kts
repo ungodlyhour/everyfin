@@ -69,6 +69,9 @@ android {
     if (isCarApp) {
         sourceSets.getByName("release").manifest.srcFile("src/carApp/AndroidManifest.xml")
     }
+    if (wish("CAR_SCREEN") == "former") {
+        sourceSets.getByName("release").manifest.srcFile("src/formerCar/AndroidManifest.xml")
+    }
     if (isForShops) {
         sourceSets.getByName("release").manifest.srcFile("src/shops/AndroidManifest.xml")
     }

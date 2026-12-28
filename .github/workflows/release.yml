@@ -236,18 +236,14 @@ jobs:
           pattern: '{televisions-and-linux,servers,lg-tv,mac,iphone-and-ipad,apple-tv,windows}'
           merge-multiple: true
           path: release
-      # What the app reads to find out about a new version, and the text of the page. With all packages, which no other job has.
-      - run: tool/describe_release.py release "${GITHUB_REF_NAME#v}"
+      # What the app reads to find out about a new version, the text of the page, and everything a second time without the version in
+      # its name. With all packages, which no other job has.
+      - run: tool/describe_release.py release "${GITHUB_REF_NAME#v}" copies
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd release
-          # Everything a second time without the version in its name. So the newest release always has it at the same address,
-          # such as https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk
-          for package in "everyfin-${GITHUB_REF_NAME#v}"*; do
-            cp "$package" "everyfin${package#"everyfin-${GITHUB_REF_NAME#v}"}"
-          done
           # manifest.json is what servers find the plugin with, where there is one, and webos.json is the same for LG TVs.
           shopt -s nullglob
           files=(everyfin* manifest*.json webos.json)

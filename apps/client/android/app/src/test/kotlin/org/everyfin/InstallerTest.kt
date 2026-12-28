@@ -19,6 +19,13 @@ class InstallerTest {
     }
 
     @Test
+    fun `leaves new versions to whoever develops the app, and to nobody where it is one of the two that everybody gets`() {
+        val names = listOf("org.everyfin", "org.everyfin.car", "org.everyfin.dev", "org.everyfin.rig.car")
+
+        assertEquals(listOf(false, false, true, true), names.map(::isForDevelopment))
+    }
+
+    @Test
     fun `says what is in the way of a new version`() {
         val problems = mapOf(
             PackageInstaller.STATUS_FAILURE to "failed",

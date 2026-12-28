@@ -1,0 +1,8 @@
+<!-- Only in the file that CAR_SCREEN=former tool/build_android.sh makes: the usual app, for whoever has it from a file of up to 0.5.0
+     with a door for the screen of a car. Such a copy fetches only files whose names end in "-car.apk", and takes only this app. So it
+     gets this one, goes on as the usual app from then on, and says once that the screen of a car has an app of its own by now. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data android:name="org.everyfin.formerCar" android:value="true"/>
+    </application>
+</manifest>
