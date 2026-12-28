@@ -95,5 +95,5 @@ class ChannelSeats {
 
   /// A clock may be put back.
   bool _isTaken(int heardAt) =>
-      _now().difference(DateTime.fromMillisecondsSinceEpoch(heardAt)).abs() < leftConversionLimit;
+      _now().difference(DateTime.fromMillisecondsSinceEpoch(heardAt)).abs() < unheardViewerLimit;
 }

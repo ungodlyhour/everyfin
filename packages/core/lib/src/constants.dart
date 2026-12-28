@@ -181,6 +181,11 @@ const sessionLoanLimit = Duration(seconds: 2);
 /// last minute was silent, and then deletes the files.
 const leftConversionLimit = Duration(seconds: 130);
 
+/// How long the server may count a viewer who ended without a word. When it never noticed the end of the socket, it goes on
+/// with the playback by itself. Every five minutes it looks who has said nothing for five minutes, and after that the
+/// conversion is only left: [leftConversionLimit].
+const unheardViewerLimit = Duration(minutes: 10, seconds: 130);
+
 /// How long a copy of the app may take to learn from the others which seat is free, see `ChannelSeats`. As a rule that is a
 /// few milliseconds.
 const seatLimit = Duration(seconds: 1);

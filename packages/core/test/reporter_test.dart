@@ -1526,7 +1526,7 @@ void main() {
       expect(ctx.told.last.$1, 'test');
       expect(ctx.told.where((told) => told.$2 == _claim), everyElement(isToldBy('test-2')));
 
-      ctx.now += leftConversionLimit;
+      ctx.now += unheardViewerLimit;
       ctx.server.requests.clear();
       await ctx.openCopy().claim(snapshot.plan);
       expect(ctx.told.first.$1, 'test');

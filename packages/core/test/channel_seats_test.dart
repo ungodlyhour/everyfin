@@ -51,11 +51,19 @@ void main() {
     await left.take();
 
     left.leave();
-    now = now.add(leftConversionLimit - const Duration(seconds: 1));
+    now = now.add(unheardViewerLimit - const Duration(seconds: 1));
     expect(await takeNew(), 2);
 
     now = now.add(const Duration(seconds: 1));
     expect(await takeNew(), 1);
+  });
+
+  test('gives nobody the seat of a page that died, for as long as servers were seen to count one', () async {
+    await takeNew();
+
+    now = now.add(const Duration(minutes: 11, seconds: 33));
+
+    expect(await takeNew(), 2);
   });
 
   test('keeps the one of a copy that goes on telling the server', () async {
@@ -63,7 +71,7 @@ void main() {
     await sut.take();
 
     for (var span = 0; span < 5; span++) {
-      now = now.add(leftConversionLimit ~/ 2);
+      now = now.add(unheardViewerLimit ~/ 2);
       sut.keep();
     }
 
@@ -75,7 +83,7 @@ void main() {
     await sut.take();
     sut.leave();
 
-    now = now.add(leftConversionLimit);
+    now = now.add(unheardViewerLimit);
     sut.keep();
 
     expect(await takeNew(), 1);
@@ -88,7 +96,7 @@ void main() {
     test('leaves a seat to whoever has it now, when a copy $name that was silent for too long', () async {
       final [silent, next] = [newSut(), newSut()];
       await silent.take();
-      now = now.add(leftConversionLimit);
+      now = now.add(unheardViewerLimit);
       await next.take();
       final before = note.text;
       now = now.add(const Duration(minutes: 1));
