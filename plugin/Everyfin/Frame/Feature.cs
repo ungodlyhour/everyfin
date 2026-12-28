@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -45,7 +46,11 @@ public abstract class Feature
 }
 
 /// <summary>What is wrong, or what the page says when it works.</summary>
-public sealed record SettingsTest(string? Problem, string? Answer = null);
+public sealed record SettingsTest(string? Problem, string? Answer = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Details { get; init; }
+}
 
 /// <summary>Names a feature as in its addresses, so that it can also be told of one that could not be made.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]

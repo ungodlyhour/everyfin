@@ -402,6 +402,11 @@ Report mapReport(Object? media, {required OutsideRef title, required bool is4k, 
     requests: requests,
     seasons: _mapSeasonStandings(media, files: files, is4k: is4k),
     serverId: _text(media, 'jellyfinMediaId$suffix'),
+    isAvailableOrBlockedInSeerr: switch (_number(media, 'seerrStatus$suffix')) {
+      null => null,
+      _Media.there || _Media.blocked => true,
+      _ => false,
+    },
     lastArrival: _time(media, 'lastSeasonChange'),
   );
 }

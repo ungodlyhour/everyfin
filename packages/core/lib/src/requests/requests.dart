@@ -718,7 +718,8 @@ class Requests {
   Future<void> decide(RequestEntry entry, {required bool isApproved}) {
     final (:request, :report) = entry;
     // Declining one for a film that is there after all, or blocked, would have it forget that.
-    final isDone = const {Standing.there, Standing.blocked}.contains(report.standing);
+    final isDone =
+        report.isAvailableOrBlockedInSeerr ?? const {Standing.there, Standing.blocked}.contains(report.standing);
     return _settle(
       request,
       (service) => !isApproved && isDone && request.title.kind == OutsideKind.film

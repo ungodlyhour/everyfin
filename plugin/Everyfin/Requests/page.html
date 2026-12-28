@@ -13,6 +13,12 @@
     <button is="emby-button" type="button" class="everyfin-test raised"><span>Test the connection</span></button>
     <span class="everyfin-answer" role="status" style="overflow-wrap: anywhere"></span>
   </div>
+  <div class="everyfin-matching" hidden>
+    <h3>Accounts in Seerr</h3>
+    <p>Check the suggestions before you save. Choose "Nobody" to leave someone without an account for requests.</p>
+    <input is="emby-input" type="search" label="Find a person" autocomplete="off">
+    <div class="everyfin-matches" style="max-height: 28em; overflow: auto"></div>
+  </div>
   <h3 class="checkboxListLabel">Not for</h3>
   <div class="checkboxList everyfin-without"></div>
   <div class="fieldDescription">Whoever has an age limit never gets requests.</div>
@@ -23,30 +29,148 @@
       const [address, key, list] = ['[name=address]', '[name=key]', '.everyfin-without'].map((what) => part.querySelector(what));
       const button = part.querySelector('.everyfin-test');
       const line = part.querySelector('.everyfin-answer');
+      const section = part.querySelector('.everyfin-matching');
+      const search = section.querySelector('input');
+      const rows = section.querySelector('.everyfin-matches');
       let change = 0;
-      const clear = () => {
+      let matching;
+      let draft = {};
+      let people;
+      const boxes = new Map();
+      const clear = (event) => {
+        if (event?.target === search) return;
         change++;
         line.textContent = '';
+        if (event?.target === address) showMatches();
       };
       part.addEventListener('input', clear);
       part.addEventListener('change', clear);
       page.addEventListener('submit', clear);
-      button.addEventListener('click', async () => {
+
+      const filter = () => {
+        const term = search.value.trim().toLowerCase();
+        for (const row of rows.children) row.hidden = !row.words.includes(term);
+      };
+      search.addEventListener('input', filter);
+      search.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') event.preventDefault();
+      });
+
+      const describe = () => {
+        const shared = new Map();
+        for (const { select } of rows.children) {
+          if (select.value && !select.disabled) shared.set(select.value, (shared.get(select.value) ?? 0) + 1);
+        }
+        for (const { select, note, suggested } of rows.children) {
+          const words = [];
+          if (select.value === 'gone') words.push('This account has gone.');
+          else if (!select.value) words.push('No match.');
+          else if (suggested) words.push('Suggested. Press Save to use it.');
+          if (select.disabled) words.push('Requests are off for this person.');
+          else if (shared.get(select.value) > 1 && select.value !== 'gone') words.push("They share limits and see each other's requests.");
+          note.textContent = words.join(' ');
+        }
+      };
+      list.addEventListener('change', (event) => {
+        const row = boxes.get(event.target.value)?.row;
+        if (row) {
+          row.select.disabled = event.target.checked;
+          describe();
+        }
+      });
+
+      const showMatches = (details) => {
+        rows.replaceChildren();
+        search.value = '';
+        section.hidden = !details;
+        if (!details || matching?.address !== details.matching.address || matching?.kind !== details.matching.kind) draft = {};
+        matching = details?.matching;
+        if (!details) return;
+        const { users } = details;
+        const names = new Map();
+        const label = (user) => [user.name || user.username || user.plexUsername, user.email].filter(Boolean).join(' · ') || String(user.account.id);
+        users.sort((a, b) => label(a).localeCompare(label(b)));
+        for (const user of users) {
+          for (const name of [user.username, user.plexUsername, user.email?.split('@')[0]]) {
+            if (!name) continue;
+            const key = name.toLowerCase();
+            if (!names.has(key)) names.set(key, user);
+            else if (names.get(key) !== user) names.set(key, null);
+          }
+        }
+        const byId = new Map(users.map((user) => [String(user.account.id), user]));
+        const options = users.map((user) => new Option(label(user), user.account.id));
+        for (const { id, name } of people) {
+          const box = boxes.get(id);
+          const saved = Object.hasOwn(draft, id) ? draft[id] : matching.choices[id];
+          const suggested = saved === undefined && !box.checked && names.get(name.toLowerCase());
+          const user = suggested || byId.get(String(saved?.id));
+          const gone = saved && saved.createdAt !== user?.account.createdAt;
+          const row = box.row = document.createElement('div');
+          row.innerHTML = '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: .25em 1em; padding: .4em 0"><span style="flex: 1 1 10em; overflow-wrap: anywhere"></span><div style="flex: 3 1 18em; min-width: 0"><select is="emby-select"></select><div class="fieldDescription"></div></div></div>';
+          row.querySelector('span').textContent = name;
+          const select = row.select = row.querySelector('select');
+          row.note = row.querySelector('.fieldDescription');
+          row.suggested = Boolean(suggested);
+          row.words = name.toLowerCase();
+          select.setAttribute('aria-label', name);
+          select.disabled = box.checked;
+          select.add(new Option('Nobody', ''));
+          if (gone) {
+            const option = new Option('Account gone', 'gone', false, true);
+            option.disabled = true;
+            select.add(option);
+          } else if (user) {
+            select.add(new Option(label(user), user.account.id, false, true));
+            row.words += ' ' + label(user).toLowerCase();
+          }
+          // Keep only the current choice until this list is opened, even with hundreds of people on both sides.
+          const fill = () => {
+            const value = select.value;
+            if (select.options.length > 1 && value !== 'gone') select.remove(1);
+            select.append(...options.map((option) => option.cloneNode(true)));
+            select.value = value;
+            select.removeEventListener('pointerdown', fill);
+            select.removeEventListener('focus', fill);
+          };
+          select.addEventListener('pointerdown', fill);
+          select.addEventListener('focus', fill);
+          select.addEventListener('change', () => {
+            row.suggested = false;
+            row.words = (name + ' ' + select.selectedOptions[0].textContent).toLowerCase();
+            draft[id] = byId.get(select.value)?.account ?? null;
+            describe();
+          });
+          row.save = (choices) => {
+            if (!select.disabled && row.suggested) choices[id] = user.account;
+          };
+          rows.append(row);
+        }
+        describe();
+      };
+
+      const test = async (opening) => {
         const before = change;
         button.disabled = true;
-        line.textContent = 'Testing…';
+        line.textContent = opening ? 'Finding accounts…' : 'Testing…';
         try {
-          const { problem, answer } = await page.ask('POST', 'settings/requests/test', part.read());
-          if (before === change) line.textContent = problem ?? answer;
+          const { problem, answer, details } = await page.ask('POST', 'settings/requests/test', part.read(false));
+          if (before !== change) return;
+          line.textContent = problem ?? (opening ? '' : answer);
+          if (!problem) showMatches(details);
         } catch {
           if (before === change) line.textContent = 'That did not work. Try it again.';
         } finally {
           button.disabled = false;
         }
-      });
+      };
+      button.addEventListener('click', () => test(false));
 
       part.show = (settings) => {
         clear();
+        showMatches();
+        people = settings.people;
+        boxes.clear();
         address.value = settings.address ?? '';
         key.value = '';
         key.placeholder = settings.hasKey ? 'Saved. Enter another one to change it.' : '';
@@ -56,19 +180,26 @@
           const [box, label] = ['input', 'span'].map((what) => list.lastElementChild.querySelector(what));
           const isTicked = settings.without.includes(id);
           box.value = id;
+          boxes.set(id, box);
           box.checked = hasAgeLimit || isTicked;
           // The limit may go one day. What was ticked before it still counts then.
           box.disabled = hasAgeLimit;
           box.dataset.isTicked = isTicked;
           label.textContent = hasAgeLimit ? name + ' (age limit)' : name;
         }
+        if (settings.matching) test(true);
       };
 
-      part.read = () => ({
-        address: address.value,
-        key: key.value,
-        without: [...list.querySelectorAll('input')].filter((box) => box.disabled ? box.dataset.isTicked === 'true' : box.checked).map((box) => box.value),
-      });
+      part.read = (saving = true) => {
+        const choices = { ...matching?.choices, ...draft };
+        if (saving) for (const row of rows.children) row.save(choices);
+        return {
+          address: address.value,
+          key: key.value,
+          without: [...boxes.values()].filter((box) => box.disabled ? box.dataset.isTicked === 'true' : box.checked).map((box) => box.value),
+          matching: matching && { ...matching, choices },
+        };
+      };
     }
   </script>
 </div>

@@ -54,6 +54,10 @@ public sealed class WebServer : IAsyncLifetime
         if (!hasLostEverything)
         {
             builder.Services.AddSingleton(Paths);
+            builder.Services.AddSingleton(JellyfinStub.Create<ILibraryManager>(
+                ("GetItemList", _ => Array.Empty<MediaBrowser.Controller.Entities.BaseItem>()),
+                ("add_ItemAdded", _ => null), ("add_ItemUpdated", _ => null), ("add_ItemRemoved", _ => null),
+                ("remove_ItemAdded", _ => null), ("remove_ItemUpdated", _ => null), ("remove_ItemRemoved", _ => null)));
             builder.Services.AddSingleton(JellyfinStub.Create<IUserManager>(("GetUserById", asked => Accounts.GetValueOrDefault((Guid)asked[0]!)), ("get_UsersIds", _ => People)));
             builder.Services.AddSingleton(JellyfinStub.Create<IServerApplicationHost>(("get_SystemId", _ => Id.ToString("N")), ("get_CoreStartupHasCompleted", _ => true)));
             builder.Services.AddSingleton(JellyfinStub.Create<IHttpMessageHandlerFactory>(("CreateHandler", _ => Internet.NewWay())));

@@ -44,7 +44,20 @@ public sealed class ExamplesTests : IAsyncLifetime
         var (method, question) = Split((string)recorded["asked"]!);
         _seerr.People[_anna] = ((int)recorded["by"]!["id"]!, (int)recorded["by"]!["permissions"]!);
         _seerr.Answers[$"{method} {question.Split('?')[0]}"] = ((int)recorded["status"]!, recorded["says"]!.ToJsonString());
-        await Save();
+        if (recorded["by"]!["createdAt"] is { } createdAt)
+        {
+            _seerr.Facts["mediaServerType"] = 1;
+            var (id, rights) = _seerr.People[_anna];
+            _seerr.Add(id, "keeper", rights)["createdAt"] = createdAt.DeepClone();
+            await Save(matching: new Matching(_seerr.Address, 1, new Dictionary<Guid, SeerrAccount?>
+            {
+                [Guid.Parse(_anna)] = new(id, (DateTimeOffset)createdAt),
+            }));
+        }
+        else
+        {
+            await Save();
+        }
 
         var (status, says) = await _sut.AskAs(_anna, $"{Requests}/api/v1/{question}", method, recorded["with"]);
 
@@ -108,9 +121,9 @@ public sealed class ExamplesTests : IAsyncLifetime
 
     private static (HttpMethod Method, string Address) Split(string asked) => asked.Split(' ') is [var method, var address] ? (new(method), address) : throw new ArgumentException(asked);
 
-    private async Task Save(string? without = null)
+    private async Task Save(string? without = null, Matching? matching = null)
     {
-        var settings = new { address = _seerr.Address, key = PretendedSeerr.Key, without = without is null ? [] : new[] { Guid.Parse(without) } };
+        var settings = new { matching, address = _seerr.Address, key = PretendedSeerr.Key, without = without is null ? [] : new[] { Guid.Parse(without) } };
         var (_, says) = await _sut.AskAs("administrator", "/everyfin/api/settings/requests", HttpMethod.Post, settings);
         Assert.Null(says!["problem"]);
     }

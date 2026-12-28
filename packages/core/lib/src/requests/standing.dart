@@ -59,6 +59,7 @@ class Report {
     this.requests = const [],
     this.seasons = const {},
     this.serverId,
+    this.isAvailableOrBlockedInSeerr,
     this.lastArrival,
   });
 
@@ -77,6 +78,9 @@ class Report {
   /// Which item of our server it is, as far as the service knows.
   final String? serverId;
 
+  /// Only when the plugin reports a separate library for Seerr. Declining a film could clear that status there.
+  final bool? isAvailableOrBlockedInSeerr;
+
   /// When a season of it was last complete.
   final DateTime? lastArrival;
 
@@ -92,19 +96,31 @@ class Report {
     },
   );
 
-  Report _with({required Download? download, required Map<int, Standing> seasons}) => Report(
+  Report _with({required Download? download, required Map<int, Standing> seasons, String? serverId}) => Report(
     standing: standing,
     download: download,
     requests: requests,
     seasons: seasons,
-    serverId: serverId,
+    serverId: serverId ?? this.serverId,
+    isAvailableOrBlockedInSeerr: isAvailableOrBlockedInSeerr,
     lastArrival: lastArrival,
   );
 }
 
-/// What a card says about both qualities. A film that is there only in 4K is there.
-Report summarize(Report normal, Report in4k) =>
-    normal.standing == Standing.free && in4k.standing == Standing.there ? in4k : normal;
+/// A card can open the 4K copy even when only some episodes are here.
+Report summarize(Report normal, Report in4k) {
+  if (!in4k.isThere) {
+    return normal;
+  }
+  if (normal.standing == Standing.free) {
+    return in4k;
+  }
+  if (normal.isThere || normal.serverId != null || in4k.serverId == null) {
+    return normal;
+  }
+
+  return normal._with(download: normal.download, seasons: normal.seasons, serverId: in4k.serverId);
+}
 
 /// A line in a list of requests.
 typedef RequestEntry = ({TitleRequest request, Report report});

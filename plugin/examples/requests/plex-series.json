@@ -1,0 +1,19 @@
+{
+ "asked": "GET /api/v1/request",
+ "status": 200,
+ "says": {
+  "results": [{
+   "type": "tv", "is4k": true, "status": 5,
+   "seasons": [{"seasonNumber": 2, "status": 5}],
+   "media": {
+    "mediaType": "tv", "tmdbId": 12, "status": 4, "status4k": 4,
+    "jellyfinMediaId": "c6002e37696c4f5795ca1897cd694f61",
+    "jellyfinMediaId4k": "fd1999de292e48d59f47b2dbdc37d618",
+    "seasons": [
+     {"seasonNumber": 1, "status": 5, "status4k": 1},
+     {"seasonNumber": 2, "status": 1, "status4k": 4}
+    ]
+   }
+  }]
+ }
+}

@@ -85,6 +85,7 @@ void main() {
       ('film-wanted-by-somebody-else', Standing.approved, ''),
       ('film-loading', Standing.loading, null),
       ('film-there', Standing.there, null),
+      ('plex-film', Standing.approved, ''),
       ('film-blocked', Standing.blocked, null),
       ('film-refused-to-me', Standing.declined, null),
       ('film-refused-to-somebody-else', Standing.free, null),

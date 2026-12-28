@@ -69,6 +69,9 @@ async function useRequests() {
   assert.equal(await text(button), 'Test the connection');
   assert.equal(await page.run(`${$(answer)}.getAttribute('role')`), 'status');
 
+  await matchPeople(requests);
+  await until(person, 'the names again');
+
   // Keep an answer on its way until somebody has changed a field.
   const works = 'It works. This is Seerr 3.5.2, and it knows 12 people. Press Save to use it.';
   await page.run(`everyfinPage.askBefore = everyfinPage.ask;
@@ -107,6 +110,73 @@ async function useRequests() {
   await page.run(`${downloads}.click(); ${person}.click(); ${address}.value = ''; ${key}.value = ''; ${save}.click()`);
   await untilSaved();
   assert.deepEqual([await page.run(`${person}.checked`), await text(state), await text('.everyfin-failed')], [true, 'Not connected.', '']);
+}
+
+// The dashboard with a large household. The numbers in the choices belong to Seerr alone.
+async function matchPeople(requests) {
+  const part = $(requests);
+  const found = await page.run(`(async () => {
+    const part = ${part};
+    const ask = everyfinPage.ask;
+    const saved = (await ask('GET', 'settings')).features.requests.settings;
+    const people = Array.from({ length: 200 }, (_, i) => ({ id: String(i), name: 'Reader' + i, hasAgeLimit: i === 7 }));
+    const users = people.map(({ name }, i) => ({
+      name, username: name.toUpperCase(), email: name + '@example.org', account: { id: i + 1, createdAt: '2026-01-01T00:00:00Z' },
+    }));
+    users[0].username = 'other';
+    users[0].email = 'reader1@example.org';
+    users[0].plexUsername = 'READER0';
+    users[2].username = null;
+    const gone = { id: 4, createdAt: '2025-12-01T00:00:00Z' };
+    const matching = { address: 'http://seerr.example.org', kind: 1, choices: { 3: gone, 4: null } };
+    let sent;
+    everyfinPage.ask = async (method, path, settings) => {
+      sent = settings;
+      return { answer: 'This Seerr uses Plex.', details: { matching: structuredClone(matching), users } };
+    };
+    try {
+      part.show({ people, without: ['5'], address: matching.address });
+      part.querySelector('.everyfin-test').click();
+      await new Promise(requestAnimationFrame);
+      const rows = [...part.querySelector('.everyfin-matches').children];
+      const select = (i) => rows[i].querySelector('select');
+      const note = (i) => rows[i].querySelector('.fieldDescription').textContent;
+      const choose = (i, value) => {
+        select(i).dispatchEvent(new Event('pointerdown'));
+        select(i).focus();
+        select(i).value = value;
+        select(i).dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const before = [rows.length, sent.matching == null, select(0).value, select(1).value, select(2).value, select(3).value,
+        select(4).value, select(5).disabled, select(7).disabled, select(199).value, note(0), note(3), note(4)];
+      choose(1, '1');
+      const shared = [note(0), note(1), select(1).options[0].textContent, select(1).options.length, select(1).selectedOptions[0]?.textContent];
+      const choices = part.read().matching.choices;
+      choose(0, '');
+      const search = part.querySelector('input[type=search]');
+      search.value = 'Reader199';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      const key = part.querySelector('[name=key]');
+      key.value = 'replacement';
+      key.dispatchEvent(new Event('input', { bubbles: true }));
+      const draft = part.read().matching?.choices;
+      part.querySelector('.everyfin-test').click();
+      await new Promise(requestAnimationFrame);
+      const again = part.read().matching?.choices;
+      return [before, shared, [choices[0].id, choices[1].id, choices[3], choices[4], part.read().matching.choices[0], note(1)],
+        rows.filter((row) => !row.hidden).length, [draft?.[0], draft?.[1]?.id, again?.[0], again?.[1]?.id]];
+    } finally {
+      everyfinPage.ask = ask;
+      part.show(saved);
+    }
+  })()`);
+  assert.deepEqual(found[0], [200, true, '1', '', '3', 'gone', '', true, true, '200', 'Suggested. Press Save to use it.', 'This account has gone.', 'No match.']);
+  assert.match(found[1][0], /share limits/);
+  assert.match(found[1][1], /share limits/);
+  assert.deepEqual(found[1].slice(2), ['Nobody', 201, 'Reader0 · reader1@example.org']);
+  assert.deepEqual(found[2], [1, 1, { id: 4, createdAt: '2025-12-01T00:00:00Z' }, null, null, '']);
+  assert.equal(found[3], 1);
+  assert.deepEqual(found[4], [null, 1, null, 1]);
 }
 
 async function useLimits() {

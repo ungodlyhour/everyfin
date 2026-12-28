@@ -870,6 +870,40 @@ void main() {
       'mediaInfo': {'status': 5, 'jellyfinMediaId': 'ours'},
     };
 
+    for (final (status, standing) in [(1, Standing.partlyThere), (2, Standing.waiting), (3, Standing.approved)]) {
+      test(
+        'a partly available series only in 4K opens under a different name while the card says ${standing.name}',
+        () async {
+          final media = {'mediaType': 'tv', 'tmdbId': 2, 'status': status, 'status4k': 4, 'jellyfinMediaId4k': 'wide'};
+          final (server: _, :sut, connection: _, logger: _) = newContext({
+            'GET /api/v1/discover/trending': newPage([
+              {...newCard(2, type: 'tv'), 'mediaInfo': media},
+            ]),
+            'GET /api/v1/tv/2': {
+              ...newTitle(2),
+              'mediaInfo': {
+                ...media,
+                if (status > 1)
+                  'requests': [
+                    newRequest(4, status: status - 1, number: 2, seasons: [1]),
+                  ],
+              },
+            },
+            'GET /Items/wide': {...newOurs('wide', 2, type: 'Series'), 'Name': 'Another name'},
+          });
+
+          final card = (await sut.newList(SeerrList.trending).take(20)).single;
+          expect((sut.reportOf(card).standing, sut.reportOf(card).serverId), (standing, 'wide'));
+          final title = await sut.getTitle(card);
+          expect((title.inLibrary?.id, title.inLibrary?.name), ('wide', 'Another name'));
+          if (status > 1) {
+            expect(title.normal.requests.single.id, 4);
+            expect(sut.reportOf(card).standing, standing);
+          }
+        },
+      );
+    }
+
     test('without a number here is known by the id the service has', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/movie/2': {...newTitle(2), ...there},
@@ -1440,6 +1474,39 @@ void main() {
         expect(server.asked.where((call) => !call.startsWith('GET')), [call]);
         expect((sut.waiting.value, sut.acts.value, sut.isSettled(entry.request)), (1, 1, true));
       });
+    }
+
+    for (final is4k in [false, true]) {
+      for (final (where, here, there, call) in [
+        ('only in Plex', 1, 5, 'DELETE /request/4'),
+        ('only in Jellyfin', 5, 2, 'POST /request/4/decline'),
+      ]) {
+        test('declines a film $where in ${is4k ? '4K' : 'ordinary quality'} according to Seerr', () async {
+          final request = newRequest(4, asker: 3, is4k: is4k);
+          final media = {
+            'tmdbId': 9,
+            'status': is4k ? there : here,
+            'status4k': is4k ? here : there,
+            'seerrStatus': is4k ? here : there,
+            'seerrStatus4k': is4k ? there : here,
+          };
+          final (:server, :sut, connection: _, logger: _) = newContext({
+            'GET /api/v1/request': {
+              'results': [
+                {...request, 'media': media},
+              ],
+            },
+            'POST /api/v1/request/4/decline': recorded('approve'),
+            'DELETE /api/v1/request/4': recorded('withdraw'),
+          }, permissions: 2);
+
+          final list = sut.newRequestList(RequestFilter.waiting);
+          await list.ensure(0);
+          expect(list[0]!.report.standing, here == 5 ? Standing.there : Standing.waiting);
+          await sut.decide(list[0]!, isApproved: false);
+          expect(server.asked.where((call) => !call.startsWith('GET')), [call]);
+        });
+      }
     }
 
     test('looks again after a no, because someone else was quicker', () async {

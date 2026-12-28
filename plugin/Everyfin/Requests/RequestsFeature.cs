@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -39,6 +40,7 @@ internal sealed class RequestsFeature : Feature
 
     private readonly Lock _turn = new();
     private readonly Kept _kept;
+    private readonly ILibraryManager _library;
     private readonly Readers _readers;
     private readonly Pictures _pictures;
     private readonly TimeProvider _clock;
@@ -46,15 +48,18 @@ internal sealed class RequestsFeature : Feature
     private readonly ILogger<RequestsFeature> _logger;
 
     private volatile Setup _setup;
+    private volatile Tested? _tested;
     private CancellationToken _serverStops;
     private Task<string?> _lastSave = Task.FromResult<string?>(null);
 
-    public RequestsFeature(Kept kept, Readers readers, Pictures pictures, IServerApplicationHost host, TimeProvider clock, ILogger<RequestsFeature> logger)
+    public RequestsFeature(Kept kept, Readers readers, Pictures pictures, ILibraryManager library, IServerApplicationHost host, TimeProvider clock, ILogger<RequestsFeature> logger)
     {
         (_kept, _readers, _pictures, _clock, _server) = (kept, readers, pictures, clock, Guid.Parse(host.SystemId));
         _logger = logger;
+        _library = library;
         var settings = kept.GetSettings<RequestsSettings>(Name) ?? new(null, null);
-        _setup = new(settings, settings is { Address: { } address, Key: { } key } ? NewSeerr(address, key) : null);
+        _setup = new(settings, settings is { Address: { } address, Key: { } key } ? NewSeerr(address, key) : null,
+            settings.Matching is null ? null : new LocalLibrary(library, clock, logger));
     }
 
     /// <summary>An administrator hears that it is on also when it is not for them, as their app shows what is on. The state has the rest.</summary>
@@ -86,7 +91,11 @@ internal sealed class RequestsFeature : Feature
     public override Task Run(CancellationToken stop)
     {
         _serverStops = stop;
-        stop.Register(() => _setup.Seerr?.End());
+        stop.Register(() =>
+        {
+            _setup.Seerr?.End();
+            _setup.Library?.End();
+        });
         return Task.CompletedTask;
     }
 
@@ -94,23 +103,35 @@ internal sealed class RequestsFeature : Feature
     public override object GetSettings()
     {
         var settings = _setup.Settings;
-        return new { settings.Address, HasKey = settings.Key is not null, settings.Without, People = _readers.GetAll() };
+        return new { settings.Address, HasKey = settings.Key is not null, settings.Without, settings.Matching, People = _readers.GetAll() };
     }
 
     public override async Task<SettingsTest?> TestSettings(JsonElement settings)
     {
         var sent = settings.Deserialize<RequestsSettings>(JsonSerializerOptions.Web)!;
-        var (found, problem) = await Check(sent, saving: false);
+        var (found, problem, users) = await Check(sent, saving: false);
         if (found is null)
         {
             return new(problem);
         }
 
-        var answer = await found.Seerr!.Describe(_serverStops);
+        var answer = await found.Seerr!.Describe(users?.Count, _serverStops);
         var saved = _setup.Settings;
+        var matching = found.Settings.Matching;
         var isSaved = (found.Settings.Address, found.Settings.Key) == (saved.Address, saved.Key)
-            && saved.Without.ToHashSet().SetEquals(sent.Without ?? []);
-        return new(null, isSaved ? answer : answer + " Press Save to use it.");
+            && saved.Without.ToHashSet().SetEquals(sent.Without ?? [])
+            && saved.Matching?.Kind == matching?.Kind
+            && (matching is null || matching.Choices.ToHashSet().SetEquals(saved.Matching!.Choices));
+        if (matching is not null)
+        {
+            _tested = new(matching.Address, found.Settings.Key!, matching.Kind);
+            answer += " " + matching.Explain();
+        }
+
+        return new(null, isSaved ? answer : answer + " Press Save to use it.")
+        {
+            Details = matching is null ? null : new { matching, users },
+        };
     }
 
     /// <summary>One after the other, so that what was sent last counts, however long Seerr takes to answer for what was sent before.</summary>
@@ -123,7 +144,11 @@ internal sealed class RequestsFeature : Feature
         }
     }
 
-    public override string? GetState() => _setup.Seerr is { } seerr ? seerr.State : "Not connected.";
+    public override string? GetState()
+    {
+        var setup = _setup;
+        return setup.Seerr is { } seerr ? seerr.GetState(setup.Settings.Matching) : "Not connected.";
+    }
 
     private static string? ReadAddress(string typed)
     {
@@ -142,39 +167,69 @@ internal sealed class RequestsFeature : Feature
     private async Task<string?> Save(RequestsSettings sent, Task last)
     {
         await last.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        var without = _readers.GetAll().Select(reader => reader.Id).Intersect(sent.Without ?? []).ToArray();
+        var people = _readers.GetAll().Select(reader => reader.Id).ToHashSet();
+        var without = people.Intersect(sent.Without ?? []).ToArray();
         if (string.IsNullOrWhiteSpace(sent.Address) && string.IsNullOrWhiteSpace(sent.Key))
         {
             Keep(new(null, null) { Without = without }, null);
             return null;
         }
 
-        var (found, problem) = await Check(sent, saving: true);
+        // A lookup already on its way must not send a change while Save waits for the new connection.
+        var before = _setup;
+        var replacing = sent.Matching is not null || before.Settings.Matching is not null;
+        if (replacing)
+        {
+            before.Seerr?.End();
+        }
+
+        try
+        {
+            return await SaveConnection(sent, people, without);
+        }
+        finally
+        {
+            if (replacing && ReferenceEquals(_setup, before) && before.Settings is { Address: { } address, Key: { } key })
+            {
+                _setup = before with { Seerr = NewSeerr(address, key) };
+            }
+        }
+    }
+
+    private async Task<string?> SaveConnection(RequestsSettings sent, HashSet<Guid> people, Guid[] without)
+    {
+        var (found, problem, _) = await Check(sent, saving: true);
         if (found is null)
         {
             _logger.LogWarning("Everyfin did not save the Seerr connection");
             return problem;
         }
 
-        Keep(found.Settings with { Without = without }, found.Seerr);
+        var matching = found.Settings.Matching;
+        if (matching is not null)
+        {
+            matching = matching with { Choices = matching.Choices.Where(pair => people.Contains(pair.Key)).ToDictionary() };
+        }
+
+        Keep(found.Settings with { Without = without, Matching = matching }, found.Seerr);
         return null;
     }
 
-    private async Task<(Setup? Found, string? Problem)> Check(RequestsSettings sent, bool saving)
+    private async Task<(Setup? Found, string? Problem, IReadOnlyList<SeerrUser>? Users)> Check(RequestsSettings sent, bool saving)
     {
         var (typed, key) = (sent.Address?.Trim() ?? "", sent.Key?.Trim() ?? "");
         if (ReadAddress(typed) is not { } address)
         {
-            return (null, "This is no address. One looks like this: http://10.0.0.20:5055");
+            return (null, "This is no address. One looks like this: http://10.0.0.20:5055", null);
         }
 
-        var (before, current) = _setup;
+        var (before, current, _) = _setup;
         var useSavedKey = key.Length == 0;
         if (useSavedKey)
         {
             if (before.Key is null || before.Address != address)
             {
-                return (null, "It needs the key of the Seerr at this address.");
+                return (null, "It needs the key of the Seerr at this address.", null);
             }
 
             key = before.Key;
@@ -182,40 +237,73 @@ internal sealed class RequestsFeature : Feature
 
         if (!key.All(sign => sign is > ' ' and <= '~'))
         {
-            return (null, "This is no key.");
-        }
-
-        if (saving && current is not null && (before.Address, before.Key) == (address, key))
-        {
-            // It stays the same one, because it may be adding somebody. A test always asks one of its own.
-            await current.Check(_serverStops);
-            return (new(before, current), null);
+            return (null, "This is no key.", null);
         }
 
         // A page may have been copied. Only a freshly entered key can be tried at the root as well.
-        var root = useSavedKey ? address : new Uri(address).GetLeftPart(UriPartial.Authority);
+        var keep = saving && current is not null && (before.Address, before.Key) == (address, key);
+        var root = useSavedKey || keep ? address : new Uri(address).GetLeftPart(UriPartial.Authority);
         string? problem = null;
         foreach (var candidate in new[] { address, root }.Distinct())
         {
-            var seerr = NewSeerr(candidate, key);
-            problem = await seerr.Check(_serverStops);
-            if (problem is null)
+            const string changed = "This Seerr has changed. Test the connection again before saving the accounts.";
+            if (saving && sent.Matching is { } draft && (draft.Address != candidate || draft.Kind is not (1 or 3) || draft.Choices is null))
             {
-                return (new(new(candidate, key), seerr), null);
+                problem ??= changed;
+                continue;
+            }
+
+            // A Jellyfin may still be adding somebody. A test always asks one of its own.
+            var reuse = keep && sent.Matching is null && before.Matching is null;
+            var seerr = reuse ? current! : NewSeerr(candidate, key);
+            try
+            {
+                var (kind, users) = await seerr.Check(saving ? sent.Matching?.Kind : null, _serverStops);
+                var choices = sent.Matching ?? before.Matching;
+                Matching? matching = users is null ? null
+                    : choices is { Choices: not null } && choices.Address == candidate && choices.Kind == kind ? choices
+                    : new(candidate, kind, new Dictionary<Guid, SeerrAccount?>());
+                if (reuse && matching is not null)
+                {
+                    seerr = NewSeerr(candidate, key);
+                }
+
+                return (new(new(candidate, key) { Matching = matching }, seerr), null, users);
+            }
+            catch (SeerrIsAwayException e)
+            {
+                // The page has already tried this key. Keep the outage on the new connection, and check every choice before use.
+                if (e.IsOutage && saving && sent.Matching is { } selected && (keep || _tested == new Tested(candidate, key, selected.Kind)))
+                {
+                    return (new(new(candidate, key) { Matching = selected }, seerr), null, null);
+                }
+
+                if (e.IsOutage && keep)
+                {
+                    return (new(before, seerr), null, null);
+                }
+
+                problem = e.Message;
             }
         }
 
-        return (null, problem);
+        return (null, problem, null);
     }
 
     private void Keep(RequestsSettings settings, Seerr? seerr)
     {
-        var before = _setup.Seerr;
+        var before = _setup;
         _kept.SetSettings(Name, settings);
-        _setup = new(settings, seerr);
-        if (before != seerr)
+        _tested = null;
+        if (before.Seerr != seerr)
         {
-            before?.End();
+            before.Seerr?.End();
+        }
+
+        _setup = new(settings, seerr, settings.Matching is null ? null : before.Library ?? new LocalLibrary(_library, _clock, _logger));
+        if (settings.Matching is null)
+        {
+            before.Library?.End();
         }
     }
 
@@ -239,7 +327,13 @@ internal sealed class RequestsFeature : Feature
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, _serverStops);
         try
         {
-            return Say(await setup.Seerr!.Find(person.Id, end.Token) is null ? UnknownThere : On);
+            if (await setup.Seerr!.Find(person.Id, setup.Settings.Matching, end.Token) is null)
+            {
+                return Say(UnknownThere);
+            }
+
+            _ = setup.Library?.Prepare();
+            return Say(On);
         }
         catch (SeerrIsAwayException)
         {
@@ -250,18 +344,13 @@ internal sealed class RequestsFeature : Feature
     private Task<IResult> Ask(string? path, HttpRequest request, Person person, CancellationToken stop) =>
         path is null || !Questions.IsKnown(path)
             ? Task.FromResult(Results.NotFound())
-            : Answer(
-                person,
-                (seerr, end) => seerr.Ask(person.Id, path + Questions.PickParameters(request.QueryString), end),
-                answer => Questions.Tidy(path, answer),
-                stop);
+            : Answer(person, HttpMethod.Get, path, Questions.PickParameters(request.QueryString), null, stop);
 
     private Task<IResult> Change(Person person, HttpMethod method, string path, Wish? wish, CancellationToken stop) =>
-        Answer(person, (seerr, end) => seerr.Change(person.Id, method, path, wish, end), Questions.TidyChange, stop);
+        Answer(person, method, path, "", wish, stop);
 
     /// <summary>Hands on what Seerr says, if this person may ask it at all.</summary>
-    private async Task<IResult> Answer(
-        Person person, Func<Seerr, CancellationToken, Task<SeerrAnswer?>> ask, Action<SeerrAnswer> tidy, CancellationToken stop)
+    private async Task<IResult> Answer(Person person, HttpMethod method, string path, string query, Wish? wish, CancellationToken stop)
     {
         var setup = _setup;
         if (Refuse(person, setup) is { } refusal)
@@ -272,7 +361,10 @@ internal sealed class RequestsFeature : Feature
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, _serverStops);
         try
         {
-            if (await ask(setup.Seerr!, end.Token) is not { } answer)
+            var matching = setup.Settings.Matching;
+            var answer = await setup.Seerr!.Ask(person.Id, matching, method, path + query, wish, end.Token);
+            if (answer is null || (answer.Reader.Account is { } account && path == "auth/me" && answer.Status == StatusCodes.Status200OK
+                && Seerr.Account(answer.Says) != account))
             {
                 return Say(UnknownThere, StatusCodes.Status403Forbidden);
             }
@@ -282,9 +374,26 @@ internal sealed class RequestsFeature : Feature
                 return Say(Failed, StatusCodes.Status424FailedDependency);
             }
 
-            tidy(answer);
+            var hasTitles = true;
+            if (method == HttpMethod.Get)
+            {
+                hasTitles = Questions.Tidy(path, answer);
+            }
+            else
+            {
+                Questions.TidyChange(answer);
+            }
+
+            if (hasTitles && setup.Library is { } library && answer.Status is 200 or 201 && answer.Says is JsonObject says)
+            {
+                var snapshot = await library.Prepare().WaitAsync(end.Token);
+                new LocalTitles(snapshot, answer.Reader).Apply(path, says);
+            }
+
             // An app would take a 401 for the end of its sign-in to Jellyfin.
             var status = answer.Status == StatusCodes.Status401Unauthorized ? StatusCodes.Status403Forbidden : answer.Status;
+            // Reading the library may have taken longer than a change of accounts on the dashboard.
+            setup.Seerr.CheckConnected();
             return answer.Says is null ? Results.StatusCode(status) : Results.Json(answer.Says, JsonSerializerOptions.Web, statusCode: status);
         }
         catch (SeerrIsAwayException)
@@ -331,5 +440,7 @@ internal sealed class RequestsFeature : Feature
     };
 
     /// <summary>The settings and the Seerr that they lead to, which change together.</summary>
-    private sealed record Setup(RequestsSettings Settings, Seerr? Seerr);
+    private sealed record Setup(RequestsSettings Settings, Seerr? Seerr, LocalLibrary? Library = null);
+
+    private sealed record Tested(string Address, string Key, int Kind);
 }

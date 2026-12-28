@@ -1,0 +1,10 @@
+{
+ "problem": null,
+ "answer": "It works. This is Seerr 3.5.2, and it knows 1 person. This Seerr uses Plex, so match each person here with their account there. Press Save to use it.",
+ "details": {
+  "matching": {"address": "http://seerr.example.org", "kind": 1, "choices": {}},
+  "users": [
+   {"account": {"id": 8, "createdAt": "2026-01-10T12:00:00+00:00"}, "name": "someone", "email": "someone@example.org", "username": null, "plexUsername": "someone"}
+  ]
+ }
+}

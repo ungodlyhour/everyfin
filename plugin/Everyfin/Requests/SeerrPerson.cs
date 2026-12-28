@@ -16,5 +16,13 @@ internal sealed record SeerrPerson
 
     public int Rights { get; }
 
+    public SeerrAccount? Account { get; init; }
+
+    public bool IsMatched => Account is not null;
+
+    public bool Movie4k { get; init; }
+
+    public bool Series4k { get; init; }
+
     public bool SeesOthers => (Rights & SeeingOthers) != 0;
 }

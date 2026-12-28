@@ -1,10 +1,12 @@
 """Requests in a real server, with a real Seerr of its own beside it: for an administrator, somebody with tags, somebody with an age limit,
 somebody whom Seerr does not know, and somebody who does not get them. Seerr asks TMDB about titles, so this needs the internet."""
-import concurrent.futures, http.client, json, secrets, subprocess, time
+import concurrent.futures, http.client, json, secrets, shutil, subprocess, time
+from test_plugin_in_jellyfin import wait_until
 
 SEERR = "ghcr.io/seerr-team/seerr:v3.5.2"
 API = "/everyfin/api/requests/1"
 METROPOLIS, NOSFERATU = 19, 653
+VERSIONS, PARTS = 11, 13
 
 
 def ask(address, method, path, content=None, **headers):
@@ -89,6 +91,86 @@ def share_film(jellyfin, seerr, number, tag):
         if (seerr.call("GET", f"movie/{number}").get("mediaInfo") or {}).get("jellyfinMediaId") == film["Id"]:
             return film["Id"]
     raise AssertionError("Seerr does not find the film in the library")
+
+
+def add_versions(jellyfin):
+    """Two versions of one film and two parts of another. The next library scan picks up both."""
+    for film, labels in ((VERSIONS, (" - 1080p", " - 4K")), (PARTS, (" cd1", " cd2"))):
+        name = f"Film [tmdbid-{film}]"
+        (jellyfin.config / "films" / name).mkdir()
+        for label, size in zip(labels, ("1920x1080", "3840x2160")):
+            picture = ["-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=1:d=1", "-pix_fmt", "yuv420p"]
+            subprocess.run(["docker", "exec", jellyfin.name, "/usr/lib/jellyfin-ffmpeg/ffmpeg", *picture, f"/config/films/{name}/{name}{label}.mp4"], check=True)
+
+
+def check_versions(jellyfin, seerr, say):
+    """Seerr needs a default 4K server in its settings. It never has to ask it for anything."""
+    setting = seerr.call("POST", "settings/radarr", {
+        "name": "4K", "hostname": "127.0.0.1", "port": 7878, "apiKey": secrets.token_hex(16), "useSsl": False,
+        "activeProfileId": 1, "activeProfileName": "4K", "activeDirectory": "/movies", "minimumAvailability": "released", "is4k": True, "isDefault": True,
+    })
+    expect("a separate 4K server", seerr.call("GET", "settings/public")["movie4kEnabled"], True)
+    films = jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Movie", fields="ProviderIds,MediaSources")["Items"]
+
+    def film(number):
+        (item,) = [item for item in films if item["ProviderIds"].get("Tmdb") == str(number)]
+        return item
+
+    versions = film(VERSIONS)["MediaSources"]
+    ids = {stream["Width"]: source["Id"] for source in versions for stream in source["MediaStreams"] if stream["Type"] == "Video"}
+    expect("widths of the two versions", sorted(ids), [1920, 3840])
+    parts = film(PARTS)["Id"]
+    expect("a second part", len(jellyfin.call("GET", f"/Videos/{parts}/AdditionalParts")["Items"]), 1)
+    copies = say("anna", f"/api/v1/movie/{VERSIONS}")[1]["mediaInfo"]
+    expect("the two versions", (copies.get("status"), copies.get("jellyfinMediaId"), copies.get("status4k"), copies.get("jellyfinMediaId4k")),
+           (5, ids[1920], 5, ids[3840]))
+    split = say("anna", f"/api/v1/movie/{PARTS}")[1]["mediaInfo"]
+    expect("a second part is no 4K version", (split["status"], split["jellyfinMediaId"], split.get("status4k", 1), split.get("jellyfinMediaId4k")), (5, parts, 1, None))
+    seerr.call("DELETE", f"settings/radarr/{setting['id']}")
+
+
+def check_series(jellyfin, say):
+    """A scan completes the first season. Another removes its whole folder, leaving the series in place."""
+    shows = jellyfin.config / "shows"
+    season = shows / "Another name [tmdbid-1396]" / "Season 01"
+    season.mkdir(parents=True)
+    clip = next((jellyfin.config / "films").rglob("*.mp4"))
+    first = season / "Another name S01E01.mp4"
+    rest = season / "Another name S01E02-E07.mp4"
+    shutil.copyfile(clip, first)
+    options = {"PathInfos": [{"Path": "/config/shows"}], "EnableInternetProviders": False}
+    jellyfin.call("POST", "/Library/VirtualFolders", {"LibraryOptions": options}, name="Series", collectionType="tvshows", refreshLibrary="false")
+
+    def scan(files):
+        """10.11.0 sometimes writes an episode down again while it takes it away. Its next scan finds out."""
+        def is_right():
+            jellyfin.server.run_tasks("RefreshLibrary")
+            return len(jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Episode")["Items"]) == files
+
+        wait_until(is_right, f"{files} episodes in Jellyfin")
+
+    def standing():
+        status, title = say("anna", "/api/v1/tv/1396")
+        expect("asking for the series", status, 200)
+        here = title.get("mediaInfo") or {}
+        seasons = {s["seasonNumber"]: s["status"] for s in here.get("seasons", []) if s["status"] in (4, 5)}
+        return here.get("jellyfinMediaId"), here.get("status"), seasons
+
+    scan(1)
+    (series,) = jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Series")["Items"]
+    expect("one episode", standing(), (series["Id"], 4, {1: 4}))
+    second = season.parent / "Season 02"
+    second.mkdir()
+    shutil.copyfile(clip, second / "Another name S02E01.mp4")
+    shutil.copyfile(clip, rest)
+    scan(3)
+    wait_until(lambda: standing() == (series["Id"], 4, {1: 5, 2: 4}), "all seven episodes of the first season")
+    shutil.rmtree(season)
+    scan(1)
+    wait_until(lambda: standing() == (series["Id"], 4, {2: 4}), "only the second season left")
+    shutil.rmtree(second)
+    scan(0)
+    wait_until(lambda: standing()[0] is None, "no playable episode")
 
 
 def check(jellyfin):
@@ -211,6 +293,63 @@ def check_with(jellyfin, seerr):
     there = {name: say(name, f"/api/v1/movie/{NOSFERATU}")[1]["mediaInfo"] for name in ("anna", "ben")}
     expect("that it is there", [(media["status"], media["jellyfinMediaId"]) for media in there.values()], [(5, film)] * 2)
     expect("who asked for it", [[one.get("requestedBy", {}).get("displayName") for one in media["requests"]] for media in there.values()], [[None], ["ben"]])
+
+    # Seerr 3.5.2 can change the kind of server without signing in to Plex. Give it a library different from this one.
+    seerr.call("DELETE", f"media/{there['ben']['id']}")
+    seerr.call("POST", "settings/main", {"mediaServerType": 1})
+    expect("Seerr now uses Plex", seerr.call("GET", "settings/public")["mediaServerType"], 1)
+    everyone = {person["name"]: person["id"] for person in on_page()["settings"]["people"]}
+    details = test(key="")["details"]
+    choices = {person["name"]: person["account"] for person in details["users"]}
+    expect("who can be chosen", sorted(choices), ["anna", "ben", "keeper", "nora"])
+    expect("mail for the dashboard", next(person["email"] for person in details["users"] if person["name"] == "keeper"), "tester@example.org")
+    expect("saving before matching", save(key=""), None)
+    assert "Plex" in on_page()["state"]
+    add("newcomer")
+    expect("no automatic sign-in", (say("ben", ""), say("newcomer", ""), sorted(seerr.people())),
+           ((200, {"state": "unknown_there"}), (200, {"state": "unknown_there"}), sorted(choices)))
+    matching = details["matching"] | {"choices": {everyone[name]: choices["ben"] for name in ("anna", "nora", "junior", "ben")}}
+    expect("two people share, one left out and one too young", save(key="", matching=matching, without=[everyone["ben"]]), None)
+    expect("the two left out", [say(name, "") for name in ("ben", "junior")], [(200, {"state": "not_for_you"})] * 2)
+    expect("what the app needs to connect", say("anna", "/api/v1/settings/public")[1]["mediaServerType"], 2)
+    number = choices["ben"]["id"]
+    for name in ("anna", "nora"):
+        expect("who they are", say(name, "/api/v1/auth/me"), (200, {"id": number, "permissions": 32}))
+        expect("their allowance", say(name, f"/api/v1/user/{number}/quota")[0], 200)
+    add_versions(jellyfin)
+    check_series(jellyfin, say)
+    check_versions(jellyfin, seerr, say)
+    expect("a film only in Jellyfin", say("anna", f"/api/v1/movie/{NOSFERATU}")[1]["mediaInfo"]["jellyfinMediaId"], film)
+    status, made = request("nora", 603, userId=1)
+    expect("asking as ben", (status, made["requestedBy"]), (201, {"id": number}))
+    seerr.call("POST", f"media/{made['media']['id']}/available", {"is4k": False})
+    plex = seerr.call("GET", "movie/603")["mediaInfo"]
+    expect("only in Plex", (plex["status"], plex.get("jellyfinMediaId")), (5, None))
+    here = say("anna", "/api/v1/movie/603")[1]["mediaInfo"]
+    expect("what Seerr says for deciding", (here["seerrStatus"], here["seerrStatus4k"]), (plex["status"], plex["status4k"]))
+    expect("what the other person sees", (here["status"], here["requests"][0]["status"], here["requests"][0]["requestedBy"]), (1, 2, {"id": number}))
+    listed = say("anna", f"/api/v1/user/{number}/requests")[1]["results"]
+    assert not any(word in json.dumps(listed) for word in ("displayName", "email", "username", "plexUsername")), "The app got a name or mail address"
+    expect("how it stands in their list", next(one["media"]["status"] for one in listed if one["id"] == made["id"]), 1)
+    jellyfin.restart_from_outside()
+    expect("still matched", say("anna", ""), (200, {"state": "on"}))
+    seerr.call("POST", "settings/main", {"mediaServerType": 3})
+    expect("it now belongs to Emby", say("anna", ""), (200, {"state": "unknown_there"}))
+    emby = test(key="")["details"]["matching"]
+    expect("no matches carried over", emby["choices"], {})
+    emby["choices"][everyone["anna"]] = choices["nora"]
+    subprocess.run(["docker", "stop", seerr.name], check=True, stdout=subprocess.DEVNULL)
+    expect("saving for Emby while away", save(key="", matching=emby), None)
+    expect("saved for Emby", on_page()["settings"]["matching"], emby)
+    subprocess.run(["docker", "start", seerr.name], check=True, stdout=subprocess.DEVNULL)
+    seerr.wait()
+    # Docker may have given its address to somebody else meanwhile.
+    expect("back again", save(matching=emby | {"address": seerr.inside}), None)
+    expect("matched again", say("anna", "/api/v1/auth/me")[1]["id"], choices["nora"]["id"])
+    seerr.call("DELETE", f"user/{choices['nora']['id']}")
+    expect("an account that has gone", request("anna", METROPOLIS), (403, {"state": "unknown_there"}))
+    seerr.call("POST", "settings/main", {"mediaServerType": 2})
+    expect("this Jellyfin again", (save(key=""), on_page()["settings"]["matching"], say("ben", "")), (None, None, (200, {"state": "on"})))
 
     # Its protection against foreign pages, which counts from its next start.
     seerr.call("POST", "settings/network", seerr.call("GET", "settings/network") | {"csrfProtection": True})

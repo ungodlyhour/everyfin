@@ -6,6 +6,10 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Everyfin.Requests;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,15 +24,40 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
 
     private readonly WebServer _sut;
     private readonly Actions _actions = new();
+    private readonly List<BaseItem> _titles = [];
     private readonly PretendedSeerr _seerr = new();
     private readonly string _anna;
+    private int _reads;
+    private Action? _duringRead;
+    private EventHandler<ItemChangeEventArgs>? _added;
+    private EventHandler<ItemChangeEventArgs>? _updated;
+    private EventHandler<ItemChangeEventArgs>? _removed;
 
     public RequestsFeatureTests()
     {
-        _sut = new([typeof(RequestsFeature)], configure: services => services.Configure<MvcOptions>(options => options.Filters.Add(_actions)));
+        _sut = new([typeof(RequestsFeature)], configure: services =>
+        {
+            services.Configure<MvcOptions>(options => options.Filters.Add(_actions));
+            services.AddSingleton(JellyfinStub.Create<ILibraryManager>(
+                ("GetItemList", _ => ReadLibrary()),
+                ("add_ItemAdded", given => _added += (EventHandler<ItemChangeEventArgs>)given[0]!),
+                ("add_ItemUpdated", given => _updated += (EventHandler<ItemChangeEventArgs>)given[0]!),
+                ("add_ItemRemoved", given => _removed += (EventHandler<ItemChangeEventArgs>)given[0]!),
+                ("remove_ItemAdded", given => _added -= (EventHandler<ItemChangeEventArgs>)given[0]!),
+                ("remove_ItemUpdated", given => _updated -= (EventHandler<ItemChangeEventArgs>)given[0]!),
+                ("remove_ItemRemoved", given => _removed -= (EventHandler<ItemChangeEventArgs>)given[0]!)));
+        });
         _anna = _sut.AddAccount("anna");
         _seerr.People[_anna] = (7, 32);
         _seerr.Answers["GET movie/19"] = (200, Film);
+    }
+
+    private List<BaseItem> ReadLibrary()
+    {
+        Interlocked.Increment(ref _reads);
+        var found = _titles.ToList();
+        _duringRead?.Invoke();
+        return found;
     }
 
     public async ValueTask InitializeAsync()
@@ -186,7 +215,7 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         }
 
         Assert.Equal("This Seerr belongs to another Jellyfin.", await SaveWhen(() => _seerr.Jellyfin = "0f0e0d0c0b0a09080706050403020100"));
-        Assert.Equal("This Seerr is for a Plex or an Emby, and not for a Jellyfin.", await SaveWhen(() => _seerr.Facts["mediaServerType"] = 1));
+        Assert.Equal("This Seerr is not set up yet.", await SaveWhen(() => _seerr.Facts["mediaServerType"] = 4));
         Assert.Equal("This Seerr is not set up yet.", await SaveWhen(() => _seerr.Facts["initialized"] = false));
         Assert.Equal($"There is no Seerr at {address}.", await SaveWhen(() => _seerr.Facts.Remove("mediaServerType")));
         Assert.Equal($"There is no Seerr at {address}.", await SaveWhen(() => _seerr.Answers["GET settings/public"] = (200, "<html>")));
@@ -195,6 +224,963 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
             $"{address} leads on to https://seerr.example.org/. Enter the address that is meant.",
             await SaveWhen(() => _seerr.Answers["GET settings/public"] = (301, "https://seerr.example.org/")));
         Assert.False(File.Exists(_sut.At("config/everyfin.json")));
+    }
+
+    [Theory]
+    [InlineData(1, "Plex")]
+    [InlineData(3, "Emby")]
+    public async Task Only_an_administrator_can_see_the_choices_including_whoever_is_on_the_last_page(int kind, string name)
+    {
+        _seerr.Facts["mediaServerType"] = kind;
+        for (var i = 1; i <= 201; i++)
+        {
+            _seerr.Add(i, $"reader{i}");
+        }
+
+        var test = await Test();
+        Assert.Null(test["problem"]);
+        Assert.Contains(name, (string?)test["answer"]);
+        var users = test["details"]!["users"]!.AsArray();
+        Assert.Equal(201, users.Count);
+        Assert.Equal("reader201@example.org", (string?)users.Last()!["email"]);
+        Assert.DoesNotContain("private", users.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal("off", (await GetState(_anna)).State);
+        Assert.Equal("Seerr does not take this key.", await Save(key: "bad"));
+        Assert.Null(await Save());
+        Assert.Contains(name, await GetLine());
+        Assert.Equal("on", (string?)JsonNode.Parse(await Describe(_anna))!["state"]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _sut.AskAs(_anna, "/everyfin/api/settings/requests/test", HttpMethod.Post, new { })).Status);
+        _seerr.Forget();
+        Assert.Equal((HttpStatusCode.OK, "unknown_there"), await GetState(_anna));
+        Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), await AskForState(_anna, "auth/me"));
+        Assert.Empty(_seerr.All);
+    }
+
+    [Fact]
+    public async Task Only_the_choices_in_the_example_are_saved_and_Nobody_stays_Nobody()
+    {
+        _seerr.Facts["mediaServerType"] = 1;
+        _seerr.Add(8, "someone");
+        var other = _sut.AddAccount("someone");
+        JsonNode Example(string name) => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "settings", name + ".json"))
+            .Replace("http://seerr.example.org", _seerr.Address, StringComparison.Ordinal)
+            .Replace("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d", Guid.Parse(_anna).ToString(), StringComparison.Ordinal)
+            .Replace("9d751fae-4776-4dc9-8722-23a17efa97ff", Guid.Parse(other).ToString(), StringComparison.Ordinal))!;
+
+        Assert.True(JsonNode.DeepEquals(Example("test-plex"), await Test()));
+        Assert.Null(await Save());
+        var sent = Example("save-plex");
+        var (_, result) = await _sut.AskAs("administrator", "/everyfin/api/settings/requests", HttpMethod.Post, sent);
+        Assert.Null(result!["problem"]);
+        Assert.True(JsonNode.DeepEquals(sent["matching"], (await GetSettings())["matching"]));
+        Assert.Equal("on", (await GetState(_anna)).State);
+        Assert.Equal("unknown_there", (await GetState(other)).State);
+    }
+
+    [Theory]
+    [InlineData("""{"pageInfo":{"results":1},"results":[]}""")]
+    [InlineData("""{"pageInfo":{"results":1},"results":[{"id":0,"createdAt":"2026-01-10T12:00:00.000Z"}]}""")]
+    [InlineData("""{"pageInfo":{"results":1},"results":[{"id":1,"createdAt":"yesterday"}]}""")]
+    [InlineData("""{"pageInfo":{"results":2},"results":[{"id":1,"createdAt":"2026-01-10T12:00:00.000Z"}]}""")]
+    public async Task Nobody_chooses_from_an_incomplete_or_uncertain_list(string list)
+    {
+        _seerr.Facts["mediaServerType"] = 3;
+        _seerr.Answers["GET user"] = (200, list);
+        var tested = await Test();
+        Assert.Null(tested["details"]);
+        Assert.NotNull(tested["problem"]);
+        Assert.Equal((string?)tested["problem"], await Save());
+        Assert.Equal("off", (await GetState(_anna)).State);
+    }
+
+    [Fact]
+    public async Task Settings_from_before_matching_work_without_asking_anything_more()
+    {
+        await using var older = new WebServer([typeof(RequestsFeature)]);
+        var person = older.AddAccount("anna");
+        _seerr.People[person] = (7, 32);
+        Directory.CreateDirectory(older.At("config"));
+        var before = new { requests = new { address = _seerr.Address, key = PretendedSeerr.Key, without = Array.Empty<Guid>() } };
+        File.WriteAllText(older.At("config/everyfin.json"), JsonSerializer.Serialize(before));
+        await older.InitializeAsync();
+
+        var (_, answer) = await older.AskAs(person, Requests + "/api/v1/movie/19");
+        Assert.Equal(Film, answer!.ToJsonString());
+        Assert.Equal([$"GET user/jellyfin/{person}", "GET movie/19"], _seerr.All.Select(one => one.What));
+    }
+
+    private object Match(params string[] readers) => new
+    {
+        address = _seerr.Address,
+        kind = 1,
+        choices = readers.ToDictionary(Guid.Parse, _ => new { id = 8, createdAt = "2026-01-10T12:00:00.000Z" }),
+    };
+
+    private async Task MatchAnna()
+    {
+        _seerr.Facts["mediaServerType"] = 1;
+        _seerr.Add(8, "someone");
+        Assert.Null((await SendSettings("", null, null, null, Match(_anna)))["problem"]);
+    }
+
+    [Fact]
+    public async Task Two_people_can_share_an_account_and_its_rights_but_an_age_limit_and_Not_for_come_first()
+    {
+        var ben = _sut.AddAccount("ben");
+        var junior = _sut.AddAccount("junior", user => user.MaxParentalRatingScore = 6);
+        var nora = _sut.AddAccount("nora");
+        _seerr.Facts["mediaServerType"] = 1;
+        var user = _seerr.Add(8, "someone");
+        await SendSettings("", null, null, [nora], Match(_anna, ben, junior, nora));
+        _seerr.Forget();
+
+        Assert.Equal((HttpStatusCode.OK, "not_for_you"), await GetState(junior));
+        Assert.Equal((HttpStatusCode.Forbidden, "not_for_you"), await AskForState(nora, "auth/me"));
+        Assert.Empty(_seerr.All);
+        Assert.Equal((HttpStatusCode.OK, """{"id":8,"permissions":32}"""), await Ask(_anna, "auth/me"));
+        user["permissions"] = 2;
+        Assert.Equal((HttpStatusCode.OK, """{"id":8,"permissions":2}"""), await Ask(ben, "auth/me"));
+        Assert.All(_seerr.All.Where(one => one.What == "GET auth/me"), one => Assert.Equal("8", one.As));
+        Assert.DoesNotContain("someone", File.ReadAllText(_sut.At("config/everyfin.json")), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(404, "{}")]
+    [InlineData(200, """{"id":8,"createdAt":"2026-01-10T12:00:01.000Z","permissions":2}""")]
+    [InlineData(200, """{"id":9,"createdAt":"2026-01-10T12:00:00.000Z","permissions":2}""")]
+    [InlineData(200, """{"id":8,"permissions":2}""")]
+    public async Task A_missing_or_reused_number_never_gets_even_a_question_as_that_person(int status, string says)
+    {
+        await MatchAnna();
+        Assert.Equal("on", (await GetState(_anna)).State);
+        _seerr.Forget();
+        _seerr.Answers["GET user/8"] = (status, says);
+
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+        Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), await AskForState(_anna, "movie/19"));
+        Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), await GetWord(_anna, "/api/v1/request/1", HttpMethod.Delete));
+        Assert.All(_seerr.All, asked => Assert.True(asked.As is null && asked.What is "GET user/8" or "GET settings/public"));
+    }
+
+    [Fact]
+    public async Task Nobody_gets_an_administrators_answer_when_Seerr_answers_for_the_wrong_person()
+    {
+        await MatchAnna();
+        _seerr.Answers["GET auth/me"] = (200, """{"id":1,"permissions":2,"displayName":"private"}""");
+
+        Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), await AskForState(_anna, "auth/me?language=en"));
+    }
+
+    [Fact]
+    public async Task No_rights_go_to_the_person_who_has_somebody_elses_number_by_the_time_Seerr_answers()
+    {
+        await MatchAnna();
+        _seerr.Answers["GET auth/me"] = (200, """{"id":8,"createdAt":"2026-01-10T12:00:01Z","permissions":2}""");
+
+        Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), await AskForState(_anna, "auth/me"));
+    }
+
+    [Theory]
+    [InlineData("kind")]
+    [InlineData("account")]
+    [InlineData("same")]
+    public async Task Only_the_same_account_on_the_same_Seerr_can_repeat_a_change_after_a_refused_token(string changed)
+    {
+        await MatchAnna();
+        _seerr.Forget();
+        _seerr.Answers["DELETE request/1"] = (204, "");
+        _seerr.Wait = what =>
+        {
+            if (what == "DELETE request/1")
+            {
+                _seerr.WantsProof = true;
+                if (changed == "kind")
+                {
+                    _seerr.Facts["mediaServerType"] = 3;
+                }
+                else if (changed == "account")
+                {
+                    _seerr.Users[8]["createdAt"] = "2026-01-10T12:00:01Z";
+                }
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var answer = await GetWord(_anna, "/api/v1/request/1", HttpMethod.Delete);
+        if (changed == "same")
+        {
+            Assert.Equal(HttpStatusCode.NoContent, answer.Status);
+        }
+        else
+        {
+            Assert.Equal((HttpStatusCode.Forbidden, "unknown_there"), answer);
+        }
+
+        Assert.Equal(changed == "same" ? 2 : 1, _seerr.All.Count(one => one.As is not null));
+        Assert.Equal(2, _seerr.All.Count(one => one.What == "GET user/8"));
+        Assert.Equal(2, _seerr.All.Count(one => one.What == "GET settings/public"));
+    }
+
+    [Fact]
+    public async Task Checking_the_account_does_not_wait_for_the_kind_but_the_question_waits_for_both()
+    {
+        await MatchAnna();
+        _seerr.Forget();
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = what => what == "GET settings/public" ? slow.Task : Task.CompletedTask;
+        var asked = Ask(_anna, "auth/me");
+        try
+        {
+            await Wait(() => _seerr.All.Length >= 2);
+            Assert.Equal(["GET settings/public", "GET user/8"], _seerr.All.Select(one => one.What).Order());
+        }
+        finally
+        {
+            slow.SetResult();
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await asked).Status);
+    }
+
+    [Fact]
+    public async Task A_slow_account_answer_does_not_cancel_the_pause_after_public_settings_failed()
+    {
+        await MatchAnna();
+        var matching = (await GetSettings())["matching"]!.Deserialize<Matching>(JsonSerializerOptions.Web);
+        using var http = new HttpClient();
+        var connection = new Seerr(http, _seerr.Address, PretendedSeerr.Key, WebServer.Id, _sut.Clock);
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = what => what == "GET user/8" ? slow.Task : Task.CompletedTask;
+        _seerr.Answers["GET settings/public"] = (502, "");
+        var asked = connection.Find(Guid.Parse(_anna), matching, TestContext.Current.CancellationToken);
+        try
+        {
+            await Wait(() => connection.GetState(null) is not null);
+        }
+        finally
+        {
+            slow.SetResult();
+        }
+
+        await Assert.ThrowsAsync<SeerrIsAwayException>(() => asked);
+        _seerr.Forget();
+        await Assert.ThrowsAsync<SeerrIsAwayException>(() => connection.Find(Guid.Parse(_anna), matching, TestContext.Current.CancellationToken));
+        Assert.Empty(_seerr.All);
+    }
+
+    [Theory]
+    [InlineData(401, "Seerr does not take this key.")]
+    [InlineData(403, "Seerr does not take this key.")]
+    [InlineData(2, "This Seerr now uses another kind of server. Test the connection again before saving the accounts.")]
+    [InlineData(3, "This Seerr now uses another kind of server. Test the connection again before saving the accounts.")]
+    public async Task A_tested_replacement_that_now_refuses_Save_does_not_replace_the_working_connection(int refusal, string why)
+    {
+        await MatchAnna();
+        var before = await GetSettings();
+        await using var other = new PretendedSeerr();
+        await other.InitializeAsync();
+        other.Facts["mediaServerType"] = 1;
+        other.Add(4, "newcomer");
+        var draft = (await Test(other.Address))["details"]!["matching"]!;
+        if (refusal >= 400)
+        {
+            other.Answers["GET user"] = (refusal, "{}");
+        }
+        else
+        {
+            other.Facts["mediaServerType"] = refusal;
+            other.Jellyfin = Guid.NewGuid().ToString();
+            other.Answers["GET user"] = (503, "");
+        }
+
+        var answer = await SendSettings("", other.Address, null, [_anna], draft);
+        Assert.Equal(why, (string?)answer["problem"]);
+        Assert.True(JsonNode.DeepEquals(before, await GetSettings()));
+        Assert.Equal("on", (await GetState(_anna)).State);
+    }
+
+    [Fact]
+    public async Task A_Seerr_that_now_names_another_Jellyfin_refuses_a_save_at_the_saved_address()
+    {
+        Assert.Null(await Save());
+        var before = await GetSettings();
+        _seerr.Jellyfin = Guid.NewGuid().ToString();
+        Assert.Equal("This Seerr belongs to another Jellyfin.", await Save(key: "", without: [_anna]));
+        Assert.True(JsonNode.DeepEquals(before, await GetSettings()));
+    }
+
+    [Theory]
+    [InlineData(403, "Forbidden", "Seerr does not take this key.")]
+    [InlineData(200, "{}", "Seerr could not give the list of people.")]
+    public async Task A_refusal_at_the_saved_address_cannot_change_even_who_is_left_out(int status, string answer, string why)
+    {
+        await MatchAnna();
+        var before = await GetSettings();
+        _seerr.Answers["GET user"] = (status, answer);
+        Assert.Equal(why, await Save(key: "", without: [_anna]));
+        Assert.True(JsonNode.DeepEquals(before, await GetSettings()));
+    }
+
+    [Fact]
+    public async Task A_timeout_keeps_the_choices_for_the_connection_that_was_tested()
+    {
+        _seerr.Facts["mediaServerType"] = 1;
+        _seerr.Add(8, "someone");
+        Assert.Null((await Test())["problem"]);
+        _seerr.Forget();
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = _ => slow.Task;
+        try
+        {
+            var saving = SendSettings("", null, null, null, Match(_anna));
+            await Wait(() => _seerr.All.Length > 0);
+            _sut.Clock.Pass(Seerr.Patience);
+            Assert.Null((await saving)["problem"]);
+            Assert.Equal(8, (int)(await GetSettings())["matching"]!["choices"]![Guid.Parse(_anna).ToString()]!["id"]!);
+        }
+        finally
+        {
+            slow.SetResult();
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 1, 502)]
+    [InlineData(2, 1, 500)]
+    [InlineData(1, 3, 503)]
+    public async Task What_was_chosen_after_a_test_is_kept_even_if_Seerr_goes_away_before_Save(int before, int after, int status)
+    {
+        _seerr.Add(8, "someone");
+        if (before > 0)
+        {
+            _seerr.Facts["mediaServerType"] = before;
+            Assert.Null(await Save());
+        }
+
+        _seerr.Facts["mediaServerType"] = after;
+        var tested = (await Test())["details"]!;
+        var choices = tested["matching"]!;
+        choices["choices"]![Guid.Parse(_anna).ToString()] = tested["users"]![0]!["account"]!.DeepClone();
+        _seerr.Answers[status == 500 ? "GET user" : "GET settings/public"] = (status, "Server error");
+
+        Assert.Null((await SendSettings("", null, null, null, choices))["problem"]);
+        Assert.True(JsonNode.DeepEquals(choices, (await GetSettings())["matching"]));
+        _seerr.Answers.Clear();
+        _seerr.Forget();
+        Assert.Equal("unreachable", (await GetState(_anna)).State);
+        Assert.Empty(_seerr.All);
+        _sut.Clock.Pass(Seerr.Pause);
+        Assert.Equal("on", (await GetState(_anna)).State);
+        Assert.Contains(_seerr.All, one => one.What == "GET user/8");
+    }
+
+    [Fact]
+    public async Task Choosing_Nobody_while_Seerr_is_away_stops_a_change_still_waiting_for_the_old_account()
+    {
+        await MatchAnna();
+        var matching = (await GetSettings())["matching"]!;
+        matching["choices"]![Guid.Parse(_anna).ToString()] = null;
+        var slow = new TaskCompletionSource();
+        _seerr.Wait = what => what == "GET user/8" ? slow.Task : Task.CompletedTask;
+        var asked = GetWord(_anna, "/api/v1/request/1", HttpMethod.Delete);
+        try
+        {
+            await Wait(() => _seerr.All.Any(one => one.What == "GET user/8"));
+            _seerr.Answers["GET settings/public"] = (502, "");
+            Assert.Null((await SendSettings("", null, "", null, matching))["problem"]);
+        }
+        finally
+        {
+            slow.SetResult();
+        }
+
+        await asked;
+        Assert.DoesNotContain(_seerr.All, one => one.As is not null);
+        Assert.Contains("Nobody answers", await GetLine());
+    }
+
+    [Fact]
+    public async Task An_old_answer_is_withheld_as_soon_as_Save_begins_even_while_the_new_connection_is_being_checked()
+    {
+        await MatchAnna();
+        _seerr.Forget();
+        var read = new TaskCompletionSource();
+        var saving = new TaskCompletionSource();
+        _seerr.Wait = what => what == "GET auth/me" ? read.Task : Task.CompletedTask;
+        var answer = Ask(_anna, "auth/me");
+        await Wait(() => _seerr.All.Any(one => one.What == "GET auth/me"));
+        _seerr.Wait = what => what == "GET settings/public" ? saving.Task : Task.CompletedTask;
+        var saved = SendSettings("", null, "", null, Match());
+        try
+        {
+            await Wait(() => _seerr.All.Count(one => one.What == "GET settings/public") == 2);
+            read.SetResult();
+            Assert.Equal(HttpStatusCode.FailedDependency, (await answer).Status);
+        }
+        finally
+        {
+            read.TrySetResult();
+            saving.SetResult();
+        }
+
+        Assert.Null((await saved)["problem"]);
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+    }
+
+    [Fact]
+    public async Task No_new_person_is_added_when_Seerr_changes_to_Plex_before_the_next_save()
+    {
+        await Save();
+        _seerr.Facts["mediaServerType"] = 1;
+        _seerr.Forget();
+
+        Assert.Equal("unknown_there", (await GetState(_sut.AddAccount("newcomer"))).State);
+        Assert.DoesNotContain(_seerr.All, asked => asked.What == "POST user/import-from-jellyfin");
+    }
+
+    [Fact]
+    public async Task Choosing_Nobody_counts_also_while_the_saved_Seerr_is_away()
+    {
+        await MatchAnna();
+        var matching = (await GetSettings())["matching"]!;
+        matching["choices"]![Guid.Parse(_anna).ToString()] = null;
+        _seerr.Answers["GET settings/public"] = (502, "");
+
+        Assert.Null((await SendSettings("", null, "", null, matching))["problem"]);
+        _seerr.Answers.Clear();
+        _sut.Clock.Pass(Seerr.Pause);
+        _seerr.Forget();
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+        Assert.Empty(_seerr.All);
+    }
+
+    [Fact]
+    public async Task The_numbers_belong_to_one_address_and_one_kind_of_server_only()
+    {
+        await MatchAnna();
+        var before = Match(_anna);
+        _seerr.Facts["mediaServerType"] = 3;
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+        Assert.NotNull((await SendSettings("", null, "", null, before))["problem"]);
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+        await using var other = new PretendedSeerr();
+        await other.InitializeAsync();
+        other.Facts["mediaServerType"] = 1;
+        other.Add(8, "someone");
+        Assert.NotNull((await SendSettings("", other.Address, null, null, before))["problem"]);
+        Assert.Equal("unknown_there", (await GetState(_anna)).State);
+        Assert.DoesNotContain(other.All, asked => asked.As is not null);
+    }
+
+    [Fact]
+    public async Task An_app_connects_as_before_and_uses_the_item_here_even_when_Seerr_has_no_record_of_it()
+    {
+        await MatchAnna();
+        Assert.Equal(2, (int)(await _sut.AskAs(_anna, Requests + "/api/v1/settings/public")).Says!["mediaServerType"]!);
+        var film = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.Add(film);
+        _titles.Add(new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } });
+        _titles.Add(Part(_titles[1], 1, 1));
+        _seerr.Answers["GET search"] = (200, """{"results":[{"mediaType":"movie","id":19},{"mediaType":"tv","id":19}]}""");
+
+        var media = (await _sut.AskAs(_anna, Requests + "/api/v1/movie/19")).Says!["mediaInfo"]!;
+        Assert.Equal(film.Id.ToString("N"), (string?)media["jellyfinMediaId"]);
+        Assert.Equal(5, (int)media["status"]!);
+        var cards = (await _sut.AskAs(_anna, Requests + "/api/v1/search")).Says!["results"]!;
+        Assert.Equal(film.Id.ToString("N"), (string?)cards[0]!["mediaInfo"]!["jellyfinMediaId"]);
+        Assert.Equal(_titles[1].Id.ToString("N"), (string?)cards[1]!["mediaInfo"]!["jellyfinMediaId"]);
+    }
+
+    [Fact]
+    public async Task A_series_can_be_found_by_its_TVDB_number_and_the_other_servers_seasons_and_IDs_do_not_count()
+    {
+        await MatchAnna();
+        _seerr.Answers["GET tv/12"] = (200, """
+            {"id":12,"externalIds":{"tvdbId":43},"mediaInfo":{"mediaType":"tv","tmdbId":12,"status":4,"status4k":5,
+             "jellyfinMediaId":"elsewhere","jellyfinMediaId4k":"elsewhere","seasons":[{"seasonNumber":2,"status":5,"status4k":4}],
+             "requests":[{"type":"tv","id":1,"status":5,"seasons":[{"seasonNumber":2,"status":5}],"requestedBy":{"id":8,"displayName":"private"}}]}}
+            """);
+        var path = Requests + "/api/v1/tv/12";
+        var media = (await _sut.AskAs(_anna, path)).Says!["mediaInfo"]!;
+        Assert.DoesNotContain("elsewhere", media.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("private", media.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(1, (int)media["status"]!);
+        Assert.Equal(1, (int)media["status4k"]!);
+        Assert.Equal(1, (int)media["seasons"]![0]!["status"]!);
+        Assert.Equal(2, (int)media["requests"]![0]!["seasons"]![0]!["status"]!);
+
+        var series = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tvdb"] = "43" } };
+        _titles.AddRange([series, Part(series, 2, 1)]);
+        _added!.Invoke(this, new() { Item = series });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        var found = await AfterRefresh("tv/12", item => item?["jellyfinMediaId"] is not null);
+        Assert.Equal(series.Id.ToString("N"), (string?)found["jellyfinMediaId"]);
+    }
+
+    private static Episode Part(BaseItem series, int season, int number, int width = 1920) => new()
+    {
+        Id = Guid.NewGuid(),
+        SeriesId = series.Id,
+        ParentIndexNumber = season,
+        IndexNumber = number,
+        Width = width,
+    };
+
+    private async Task<JsonNode> Media(string path)
+    {
+        var (status, says) = await _sut.AskAs(_anna, Requests + "/api/v1/" + path);
+        Assert.Equal(HttpStatusCode.OK, status);
+        return says!["mediaInfo"]!;
+    }
+
+    [Fact]
+    public async Task A_film_request_keeps_Seerrs_own_status_for_each_quality_alongside_the_local_one()
+    {
+        const string media = """{"mediaType":"movie","tmdbId":19,"status":2,"status4k":5}""";
+        _seerr.Answers["GET request"] = (200, $$"""{"results":[{"type":"movie","status":1,"media":{{media}}}]}""");
+        _seerr.Answers["GET movie/19"] = (200, $$"""{"id":19,"mediaInfo":{{media}}}""");
+        async Task<JsonNode> Listed() => (await _sut.AskAs(_anna, Requests + "/api/v1/request")).Says!["results"]![0]!["media"]!;
+        await Save();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(media), await Listed()));
+
+        await MatchAnna();
+        _seerr.Facts["movie4kEnabled"] = true;
+        _titles.Add(new Movie { Id = Guid.NewGuid(), Width = 1920, ProviderIds = { ["Tmdb"] = "19" } });
+        foreach (var answer in new[] { await Listed(), await Media("movie/19") })
+        {
+            Assert.Equal((5, 1), ((int)answer["status"]!, (int)answer["status4k"]!));
+            Assert.Equal((2, 5), ((int?)answer["seerrStatus"], (int?)answer["seerrStatus4k"]));
+        }
+    }
+
+    [Theory]
+    [InlineData("movie")]
+    [InlineData("tv")]
+    public async Task A_blocked_title_stays_blocked_in_both_qualities_even_when_playable_here(string kind)
+    {
+        await MatchAnna();
+        _seerr.Facts["movie4kEnabled"] = true;
+        _seerr.Facts["series4kEnabled"] = true;
+        var series = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.AddRange([series, Part(series, 1, 1), Part(series, 1, 1, 3840),
+            new Movie { Id = Guid.NewGuid(), Width = 1920, ProviderIds = { ["Tmdb"] = "19" } },
+            new Movie { Id = Guid.NewGuid(), Width = 3840, ProviderIds = { ["Tmdb"] = "19" } }]);
+        _seerr.Answers[$"GET {kind}/19"] = (200, """
+            {"id":19,"seasons":[{"seasonNumber":1,"episodeCount":2}],"mediaInfo":{"status":6,"status4k":6}}
+            """);
+        var media = await Media($"{kind}/19");
+        Assert.Equal((6, 6), ((int)media["status"]!, (int)media["status4k"]!));
+    }
+
+    [Fact]
+    public async Task Each_copy_of_a_film_opens_at_its_own_quality_if_Seerr_has_a_separate_4K_server_for_films()
+    {
+        await MatchAnna();
+        var wide = new Movie { Id = Guid.NewGuid(), Width = 2001, ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.Add(wide);
+        _seerr.Answers["GET movie/19"] = (200, """
+            {"id":19,"mediaInfo":{"status":5,"status4k":5,"requests":[{"type":"movie","is4k":true,"status":5},{"type":"movie","status":5}]}}
+            """);
+        _seerr.Facts["series4kEnabled"] = true;
+        var together = await Media("movie/19");
+        Assert.Equal(wide.Id.ToString("N"), (string?)together["jellyfinMediaId"]);
+        Assert.Null(together["jellyfinMediaId4k"]);
+        _seerr.Facts["movie4kEnabled"] = true;
+        var apart = await Media("movie/19");
+        Assert.Null(apart["jellyfinMediaId"]);
+        Assert.Equal(wide.Id.ToString("N"), (string?)apart["jellyfinMediaId4k"]);
+        Assert.Equal(1, (int)apart["status"]!);
+        Assert.Equal(5, (int)apart["status4k"]!);
+        Assert.Equal(5, (int)apart["requests"]![0]!["status"]!);
+        Assert.Equal(2, (int)apart["requests"]![1]!["status"]!);
+        var other = new Movie { Id = Guid.NewGuid(), Width = 2000, PrimaryVersionId = wide.Id.ToString("N") };
+        _titles.Add(other);
+        _added!.Invoke(this, new() { Item = other });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        var both = await AfterRefresh("movie/19", media => media?["jellyfinMediaId"] is not null);
+        Assert.Equal(other.Id.ToString("N"), (string?)both["jellyfinMediaId"]);
+        Assert.Equal(wide.Id.ToString("N"), (string?)both["jellyfinMediaId4k"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_disc_placeholder_or_a_virtual_film_never_completes_a_request(bool disc)
+    {
+        await MatchAnna();
+        _titles.Add(new Movie { Id = Guid.NewGuid(), IsPlaceHolder = disc, IsVirtualItem = !disc, ProviderIds = { ["Tmdb"] = "19" } });
+        _seerr.Answers["GET movie/19"] = (200, """{"id":19,"mediaInfo":{"status":5,"requests":[{"type":"movie","status":5}]}}""");
+        var media = await Media("movie/19");
+        Assert.Null(media["jellyfinMediaId"]);
+        Assert.Equal(1, (int)media["status"]!);
+        Assert.Equal(2, (int)media["requests"]![0]!["status"]!);
+    }
+
+    [Fact]
+    public async Task Only_playable_episodes_count_towards_a_season_and_only_regular_seasons_towards_a_series()
+    {
+        await MatchAnna();
+        var series = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "12" } };
+        var placeholder = Part(series, 2, 1);
+        placeholder.IsPlaceHolder = true;
+        var missing = Part(series, 2, 2);
+        missing.IsVirtualItem = true;
+        _titles.AddRange([series, placeholder, missing]);
+        _seerr.Answers["GET tv/12"] = (200, """
+            {"id":12,"seasons":[{"seasonNumber":0,"episodeCount":4},{"seasonNumber":1,"episodeCount":2},{"seasonNumber":2,"episodeCount":2}],
+             "mediaInfo":{"status":5,"status4k":5,"seasons":[{"seasonNumber":2,"status":5}],
+             "requests":[{"type":"tv","status":5,"seasons":[{"seasonNumber":1,"status":5},{"seasonNumber":2,"status":5}]}]}}
+            """);
+        var empty = await Media("tv/12");
+        Assert.Null(empty["jellyfinMediaId"]);
+        Assert.Equal(1, (int)empty["status"]!);
+        var first = Part(series, 1, 1);
+        first.IndexNumberEnd = 2;
+        _titles.Add(first);
+        _added!.Invoke(this, new() { Item = first });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        var some = await AfterRefresh("tv/12", media => (int?)media?["status"] == 4);
+        Assert.Equal(4, (int)some["status"]!);
+        Assert.Equal(5, (int)some["seasons"]!.AsArray().Single(season => (int)season!["seasonNumber"]! == 1)!["status"]!);
+        Assert.Equal(2, (int)some["requests"]![0]!["status"]!);
+        Assert.Equal(5, (int)some["requests"]![0]!["seasons"]![0]!["status"]!);
+        Assert.Equal(2, (int)some["requests"]![0]!["seasons"]![1]!["status"]!);
+        _titles.AddRange([Part(series, 2, 1), Part(series, 2, 1)]);
+        _added.Invoke(this, new() { Item = _titles[^1] });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        var partial = await AfterRefresh("tv/12", media => (int?)media?["requests"]![0]!["status"] == 5);
+        Assert.Equal(4, (int)partial["seasons"]![0]!["status"]!);
+        Assert.Equal(5, (int)partial["requests"]![0]!["status"]!);
+        _titles.Add(Part(series, 2, 2));
+        _added.Invoke(this, new() { Item = _titles[^1] });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        await AfterRefresh("tv/12", media => (int?)media?["status"] == 5);
+    }
+
+    [Fact]
+    public async Task Without_episode_counts_only_seasons_available_in_Seerr_and_playable_here_are_complete_at_each_quality()
+    {
+        await MatchAnna();
+        var example = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "requests", "plex-series.json")))!;
+        var expected = example["says"]!["results"]![0]!;
+        var first = new Series { Id = Guid.Parse((string)expected["media"]!["jellyfinMediaId"]!), ProviderIds = { ["Tmdb"] = "12" } };
+        var other = new Series { Id = Guid.Parse((string)expected["media"]!["jellyfinMediaId4k"]!), ProviderIds = { ["Tmdb"] = "12" } };
+        _titles.AddRange([first, other, Part(first, 1, 1), Part(other, 2, 1, 3840)]);
+        _seerr.Answers["GET request"] = (200, """
+            {"results":[{"type":"tv","is4k":true,"status":5,"seasons":[{"seasonNumber":2,"status":5}],
+             "media":{"mediaType":"tv","tmdbId":12,"seasons":[{"seasonNumber":1,"status":5,"status4k":5},{"seasonNumber":2,"status":5,"status4k":1}]}}]}
+            """);
+        async Task<JsonNode> Listed() => (await _sut.AskAs(_anna, Requests + "/api/v1/request")).Says!["results"]![0]!;
+        _seerr.Facts["movie4kEnabled"] = true;
+        Assert.Equal(5, (int)(await Listed())["media"]!["status"]!);
+        _seerr.Facts["series4kEnabled"] = true;
+        var request = await Listed();
+        Assert.True(JsonNode.DeepEquals(expected, request), request.ToJsonString());
+    }
+
+    private async Task<JsonNode> AfterRefresh(string path, Func<JsonNode?, bool> ready)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var media = await Media(path);
+            if (ready(media))
+            {
+                return media;
+            }
+        }
+
+        throw new InvalidOperationException("The new library never appeared.");
+    }
+
+    [Fact]
+    public async Task Removing_a_whole_season_takes_its_episodes_and_the_finished_request_with_it()
+    {
+        await MatchAnna();
+        var series = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "12" } };
+        var season = new Season { Id = Guid.NewGuid(), SeriesId = series.Id, IndexNumber = 1 };
+        var episode = Part(series, 1, 1);
+        episode.SeasonId = season.Id;
+        _titles.AddRange([series, episode, Part(series, 2, 1)]);
+        _seerr.Answers["GET tv/12"] = (200, """
+            {"id":12,"seasons":[{"seasonNumber":1,"episodeCount":1},{"seasonNumber":2,"episodeCount":1}],
+             "mediaInfo":{"seasons":[{"seasonNumber":1,"status":5}],
+             "requests":[{"type":"tv","status":5,"seasons":[{"seasonNumber":1,"status":5}]}]}}
+            """);
+        Assert.Equal(5, (int)(await Media("tv/12"))["status"]!);
+        _titles.Remove(episode);
+        _removed!.Invoke(this, new() { Item = season });
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(5, (int)(await Media("tv/12"))["status"]!);
+        var here = await AfterRefresh("tv/12", media => (int?)media?["status"] == 4);
+        Assert.Equal(1, (int)here["seasons"]![0]!["status"]!);
+        Assert.Equal(2, (int)here["requests"]![0]!["status"]!);
+        Assert.Equal(2, _reads);
+    }
+
+    [Fact]
+    public async Task An_accepted_request_stays_accepted_even_if_Jellyfin_cannot_read_the_library()
+    {
+        await MatchAnna();
+        _duringRead = () => throw new IOException("Cannot read today");
+        _seerr.Answers["POST request"] = (201, """
+            {"id":7,"type":"movie","status":5,"media":{"mediaType":"movie","tmdbId":19,"status":5,"jellyfinMediaId":"elsewhere"}}
+            """);
+
+        var (status, made) = await _sut.AskAs(_anna, Requests + "/api/v1/request", HttpMethod.Post, new { mediaType = "movie", mediaId = 19 });
+
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.Equal(7, (int)made!["id"]!);
+        Assert.Equal(2, (int)made["status"]!);
+        Assert.Equal(1, (int)made["media"]!["status"]!);
+        Assert.Null(made["media"]!["jellyfinMediaId"]);
+        Assert.Null(await Media("movie/19"));
+        Assert.Equal(1, _reads);
+        Assert.Contains("Cannot read today", Assert.Single(_sut.Log.Lines));
+    }
+
+    [Fact]
+    public async Task A_film_added_during_a_failed_read_and_since_removed_never_comes_back_on_retry()
+    {
+        await MatchAnna();
+        var gone = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _duringRead = () =>
+        {
+            _added!.Invoke(this, new() { Item = gone });
+            throw new IOException("Interrupted");
+        };
+
+        await Ask(_anna, "movie/19");
+        _duringRead = null;
+        _titles.Add(new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "20" } });
+        _seerr.Answers["GET movie/20"] = (200, """{"id":20}""");
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        await AfterRefresh("movie/20", media => media is not null);
+        Assert.Null(await Media("movie/19"));
+        Assert.Equal(2, _reads);
+    }
+
+    [Fact]
+    public async Task A_scan_during_a_read_leaves_that_whole_answer_alone_and_calls_for_one_more_read_a_minute_later()
+    {
+        await MatchAnna();
+        var old = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        var current = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.Add(old);
+        _duringRead = () =>
+        {
+            _titles[0] = current;
+            _added!.Invoke(this, new() { Item = current });
+            _removed!.Invoke(this, new() { Item = old });
+            _sut.Clock.Pass(TimeSpan.FromMinutes(2));
+        };
+
+        Assert.Equal(old.Id.ToString("N"), (string?)(await Media("movie/19"))["jellyfinMediaId"]);
+        _duringRead = null;
+        _sut.Clock.Pass(TimeSpan.FromSeconds(59));
+        Assert.Equal(old.Id.ToString("N"), (string?)(await Media("movie/19"))["jellyfinMediaId"]);
+        Assert.Equal(1, _reads);
+        _sut.Clock.Pass(TimeSpan.FromSeconds(1));
+        await AfterRefresh("movie/19", media => (string?)media?["jellyfinMediaId"] == current.Id.ToString("N"));
+        Assert.Equal(2, _reads);
+    }
+
+    [Fact]
+    public async Task Whoever_was_unmatched_while_the_library_was_read_never_gets_the_old_accounts_requests()
+    {
+        await MatchAnna();
+        _seerr.Answers["GET request"] = (200, """{"results":[{"id":7,"media":{"mediaType":"movie","tmdbId":19}}]}""");
+        using var release = new ManualResetEventSlim();
+        var reading = BlockRead(release);
+        var asked = AskForState(_anna, "request");
+        try
+        {
+            await reading;
+            Assert.Null((await SendSettings("", null, "", null, Match()))["problem"]);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.Equal((HttpStatusCode.FailedDependency, "unreachable"), await asked);
+    }
+
+    private Task BlockRead(ManualResetEventSlim release)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _duringRead = () =>
+        {
+            started.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(20), CancellationToken.None);
+        };
+        return started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disconnecting_or_stopping_the_server_stops_listening_without_waiting_for_the_library(bool stopping)
+    {
+        await MatchAnna();
+        using var release = new ManualResetEventSlim();
+        var reading = BlockRead(release);
+        var asked = AskForState(_anna, "movie/19");
+        try
+        {
+            await reading;
+            if (stopping)
+            {
+                await _sut.Stop().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            }
+            else
+            {
+                Assert.Null(await Save("", "").WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            }
+
+            Assert.Null(_added);
+            Assert.Null(_updated);
+            Assert.Null(_removed);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.Equal(HttpStatusCode.FailedDependency, (await asked).Status);
+        if (!stopping)
+        {
+            Assert.Equal("off", (await GetState(_anna)).State);
+        }
+    }
+
+    [Fact]
+    public async Task A_second_library_can_supply_the_4K_copy_by_TVDB_but_never_a_different_series()
+    {
+        await MatchAnna();
+        _seerr.Facts["series4kEnabled"] = true;
+        var ordinary = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "12", ["Tvdb"] = "43" } };
+        var wide = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tvdb"] = "43" } };
+        var wrong = new Series { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "13", ["Tvdb"] = "43" } };
+        _titles.AddRange([ordinary, wide, wrong, Part(ordinary, 1, 1), Part(wide, 1, 1, 3840), Part(wrong, 1, 2, 3840)]);
+        _seerr.Answers["GET tv/12"] = (200, """
+            {"id":12,"externalIds":{"tvdbId":43},"seasons":[{"seasonNumber":1,"episodeCount":2}],
+             "mediaInfo":{"requests":[{"type":"tv","status":5,"is4k":true,"seasons":[{"seasonNumber":1,"status":5}]}]}}
+            """);
+
+        var media = await Media("tv/12");
+        Assert.Equal(ordinary.Id.ToString("N"), (string?)media["jellyfinMediaId"]);
+        Assert.Equal(wide.Id.ToString("N"), (string?)media["jellyfinMediaId4k"]);
+        Assert.Equal(4, (int)media["status"]!);
+        Assert.Equal(4, (int)media["status4k"]!);
+        Assert.Equal(5, (int)media["requests"]![0]!["status"]!);
+    }
+
+    [Fact]
+    public async Task The_library_is_read_beside_the_first_question_of_an_app_and_the_first_page_waits_for_it()
+    {
+        await MatchAnna();
+        _titles.Add(new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } });
+        using var release = new ManualResetEventSlim();
+        var reading = BlockRead(release);
+        Assert.Equal("on", (await GetState(_anna)).State);
+        await reading;
+        Assert.Equal("on", (await GetState(_anna)).State);
+        var page = Media("movie/19");
+        release.Set();
+        Assert.NotNull((await page)["jellyfinMediaId"]);
+        Assert.Equal(1, _reads);
+    }
+
+    [Fact]
+    public async Task Concurrent_pages_share_one_read_and_do_not_wait_for_a_refresh_even_during_a_scan()
+    {
+        await Save();
+        _seerr.Answers["GET search"] = (200, JsonSerializer.Serialize(new { results = Enumerable.Range(1, 60).Select(id => new { id, mediaType = "movie" }) }));
+        await Ask(_anna, "search");
+        Assert.Equal(0, _reads);
+        Assert.Null(_added);
+        await MatchAnna();
+        var film = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.Add(film);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Ask(_anna, "search")));
+        Assert.Equal(1, _reads);
+        film.ProviderIds["Tmdb"] = "20";
+        for (var i = 0; i < 1000; i++)
+        {
+            _updated!.Invoke(this, new() { Item = film });
+        }
+
+        Assert.NotNull(await Media("movie/19"));
+        Assert.Equal(1, _reads);
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        using var release = new ManualResetEventSlim();
+        var reading = BlockRead(release);
+        try
+        {
+            Assert.Equal("on", (await GetState(_anna)).State);
+            await reading;
+            _sut.Clock.Pass(TimeSpan.FromMinutes(2));
+            var pages = Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Media("movie/19")));
+            Assert.All(await pages.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken), Assert.NotNull);
+            Assert.Equal(2, _reads);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await AfterRefresh("movie/19", media => media is null);
+        _seerr.Answers["GET movie/20"] = (200, """{"id":20}""");
+        Assert.NotNull(await Media("movie/20"));
+        _seerr.Facts["mediaServerType"] = 2;
+        Assert.Null(await Save());
+        Assert.Null(_added);
+        Assert.Null(_updated);
+        Assert.Null(_removed);
+    }
+
+    [Fact]
+    public async Task A_failed_refresh_keeps_the_last_whole_library_and_retries_after_a_minute_without_another_event()
+    {
+        await MatchAnna();
+        var film = new Movie { Id = Guid.NewGuid(), ProviderIds = { ["Tmdb"] = "19" } };
+        _titles.Add(film);
+        Assert.NotNull(await Media("movie/19"));
+        _titles.Clear();
+        _removed!.Invoke(this, new() { Item = film });
+        _duringRead = () => throw new IOException("Not today");
+        _sut.Clock.Pass(TimeSpan.FromMinutes(1));
+        Assert.NotNull(await AfterRefresh("movie/19", _ => _sut.Log.Lines.Length != 0));
+        _duringRead = null;
+        _sut.Clock.Pass(TimeSpan.FromSeconds(59));
+        Assert.NotNull(await Media("movie/19"));
+        Assert.Equal(2, _reads);
+        _sut.Clock.Pass(TimeSpan.FromSeconds(1));
+        await AfterRefresh("movie/19", media => media is null);
+        Assert.Equal(3, _reads);
+        Assert.Single(_sut.Log.Lines);
+    }
+
+    [Fact]
+    public async Task A_request_that_only_arrived_in_Plex_is_approved_in_the_list_and_after_a_change()
+    {
+        await MatchAnna();
+        const string made = """
+            {"id":4,"type":"movie","status":5,"media":{"mediaType":"movie","tmdbId":19,"status":5,"ratingKey":"private"},
+             "requestedBy":{"id":8,"displayName":"private","email":"private@example.org"}}
+            """;
+        _seerr.Answers["POST request"] = (201, made);
+        _seerr.Answers["GET user/8/requests"] = (200, $$"""{"results":[{{made}}]}""");
+
+        var (status, request) = await _sut.AskAs(_anna, Requests + "/api/v1/request", HttpMethod.Post, new { mediaType = "movie", mediaId = 19 });
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.Equal("8", Assert.Single(_seerr.All, asked => asked.What == "POST request").As);
+        Assert.Equal(2, (int)request!["status"]!);
+        Assert.Equal(1, (int)request["media"]!["status"]!);
+        Assert.DoesNotContain("private", request.ToJsonString(), StringComparison.Ordinal);
+        Assert.True(JsonNode.DeepEquals(request, (await _sut.AskAs(_anna, Requests + "/api/v1/user/8/requests")).Says!["results"]![0]));
     }
 
     [Fact]
@@ -964,9 +1950,9 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     private async Task<string?> Save(string? address = null, string? key = null, string[]? without = null) =>
         (string?)(await SendSettings("", address, key, without))["problem"];
 
-    private async Task<JsonNode> SendSettings(string path, string? address, string? key, string[]? without)
+    private async Task<JsonNode> SendSettings(string path, string? address, string? key, string[]? without, object? matching = null)
     {
-        var settings = new { address = address ?? _seerr.Address, key = key ?? PretendedSeerr.Key, without = (without ?? []).Select(Guid.Parse) };
+        var settings = new { matching, address = address ?? _seerr.Address, key = key ?? PretendedSeerr.Key, without = (without ?? []).Select(Guid.Parse) };
         var (status, says) = await _sut.AskAs("administrator", "/everyfin/api/settings/requests" + path, HttpMethod.Post, settings);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.DoesNotContain(PretendedSeerr.Key, says!.ToJsonString(), StringComparison.Ordinal);

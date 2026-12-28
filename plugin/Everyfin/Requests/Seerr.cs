@@ -45,41 +45,86 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private volatile bool _hasEnded;
 
     /// <summary>How it stands, in a sentence. Null as long as nobody has asked anything.</summary>
-    public string? State => _absence?.Why ?? (_notAdded.Values.Any(one => one.HasFailed) ? CannotAdd : _hasAnswered ? "Connected." : null);
+    public string? GetState(Matching? matching) => _absence?.Why ?? matching?.Explain()
+        ?? (_notAdded.Values.Any(one => one.HasFailed) ? CannotAdd : _hasAnswered ? "Connected." : null);
 
     private string NoSeerr => $"There is no Seerr at {address}.";
 
-    /// <summary>Nothing more is asked of it, also for somebody whom it was about to add. What it has been asked already goes on.</summary>
+    /// <summary>No more questions and no answers still on their way, even for somebody it was about to add.</summary>
     public void End() => _hasEnded = true;
 
-    /// <summary>
-    /// Whether it can be used for this Jellyfin, whatever it has said before. Returns a sentence about what is wrong, or null.
-    /// </summary>
-    public async Task<string?> Check(CancellationToken stop)
+    internal void CheckConnected()
     {
-        _absence = null;
-        _notAdded.Clear();
-        try
+        if (_hasEnded)
         {
-            await GetFacts(stop);
-            return null;
-        }
-        catch (SeerrIsAwayException e)
-        {
-            return e.Message;
+            throw new SeerrIsAwayException("This Seerr is no longer connected.");
         }
     }
 
+    /// <summary>Checks the key and finds everybody an administrator can choose from, if a choice is needed.</summary>
+    public async Task<(int Kind, IReadOnlyList<SeerrUser>? Users)> Check(int? expectedKind, CancellationToken stop)
+    {
+        _absence = null;
+        _notAdded.Clear();
+        // With choices on the page a different kind already rules out this connection, even if the next question would time out.
+        var facts = expectedKind is null ? await GetFacts(stop) : await PublicSettings(stop);
+        var kind = Read<int>(facts, "mediaServerType");
+        if (expectedKind is not null && expectedKind != kind)
+        {
+            throw new SeerrIsAwayException("This Seerr now uses another kind of server. Test the connection again before saving the accounts.");
+        }
+
+        return (kind, kind == Jellyfin ? null : await GetUsers(stop));
+    }
+
+    private async Task<List<SeerrUser>> GetUsers(CancellationToken stop)
+    {
+        var users = new List<SeerrUser>();
+        var seen = new HashSet<int>();
+        while (true)
+        {
+            var (status, says) = await SendAsAdministrator(HttpMethod.Get, $"user?take=50&skip={users.Count}", null, Patience, stop);
+            if (status != (int)HttpStatusCode.OK || says is not JsonObject list || list["results"] is not JsonArray page
+                || Read<int?>(list["pageInfo"], "results") is not (>= 0 and var count) || (page.Count == 0 && users.Count < count))
+            {
+                throw IsAway("Seerr could not give the list of people.");
+            }
+
+            foreach (var user in page)
+            {
+                if (Account(user) is not { } account || !seen.Add(account.Id))
+                {
+                    throw IsAway("Seerr could not say for certain who everybody is.");
+                }
+
+                string? Name(string field) => Read<string>(user, field) is { } name && !name.Contains(key, StringComparison.Ordinal) ? name : null;
+                users.Add(new(account, Name("displayName"), Name("email"), Name("username"), Name("plexUsername")));
+            }
+
+            if (users.Count >= count)
+            {
+                return users;
+            }
+        }
+    }
+
+    internal static SeerrAccount? Account(JsonNode? user) =>
+        Read<int>(user, "id") is > 0 and var id && Read<DateTimeOffset?>(user, "createdAt") is { } made && made != default ? new(id, made) : null;
+
     /// <summary>Only for the button. What Seerr can tell us about itself does not decide whether it works.</summary>
-    public async Task<string> Describe(CancellationToken stop)
+    public async Task<string> Describe(int? knownCount, CancellationToken stop)
     {
         try
         {
             var (status, facts) = await Send(HttpMethod.Get, "status?checkUpdateAvailable=false", null, Patience, stop);
-            var (listed, users) = await SendAsAdministrator(HttpMethod.Get, "user?take=1", null, Patience, stop);
-            if (status == (int)HttpStatusCode.OK && listed == (int)HttpStatusCode.OK
-                && Read<string>(facts, "version") is { Length: > 0 } version && !version.Contains(key, StringComparison.Ordinal)
-                && users is JsonObject list && Read<int?>(list["pageInfo"], "results") is >= 0 and var count)
+            if (knownCount is null)
+            {
+                var (listed, users) = await SendAsAdministrator(HttpMethod.Get, "user?take=1", null, Patience, stop);
+                knownCount = listed == (int)HttpStatusCode.OK && users is JsonObject list ? Read<int?>(list["pageInfo"], "results") : null;
+            }
+
+            if (status == (int)HttpStatusCode.OK && knownCount is >= 0 and var count
+                && Read<string>(facts, "version") is { Length: > 0 } version && !version.Contains(key, StringComparison.Ordinal))
             {
                 return $"It works. This is Seerr {version}, and it knows {count} {(count == 1 ? "person" : "people")}.";
             }
@@ -96,9 +141,9 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     /// Asks for somebody. Which number they have there is asked along with it, and when it is another one than last time, nobody gets what was
     /// answered to the old one. Null for somebody whom Seerr does not know.
     /// </summary>
-    public async Task<SeerrAnswer?> Ask(Guid person, string path, CancellationToken stop)
+    public async Task<SeerrAnswer?> Ask(Guid person, Matching? matching, HttpMethod method, string path, Wish? content, CancellationToken stop)
     {
-        if (_people.TryGetValue(person, out var before))
+        if (matching is null && method == HttpMethod.Get && _people.TryGetValue(person, out var before))
         {
             using var isNeeded = CancellationTokenSource.CreateLinkedTokenSource(stop);
             var asked = SendAs(before, HttpMethod.Get, path, null, isNeeded.Token);
@@ -116,15 +161,76 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
             }
         }
 
-        return await Find(person, stop) is { } found ? await SendAs(found, HttpMethod.Get, path, null, stop) : null;
+        if (await Find(person, matching, stop) is not { } found)
+        {
+            return null;
+        }
+
+        var answer = await SendAs(found, method, path, content, stop);
+        if (found.IsMatched && NeedsProof(answer.Status, answer.Says))
+        {
+            // Public settings give us fresh proof. The number may have changed hands while Seerr was restarting.
+            return await Find(person, matching, stop) is { } again ? await SendAs(again, method, path, content, stop) : null;
+        }
+
+        return answer;
     }
 
-    /// <summary>Changes something for somebody, once it is certain which number they have.</summary>
-    public async Task<SeerrAnswer?> Change(Guid person, HttpMethod method, string path, object? content, CancellationToken stop) =>
-        await Find(person, stop) is { } found ? await SendAs(found, method, path, content, stop) : null;
+    /// <summary>Only this Jellyfin can let somebody in by itself. A match is checked before even a read, every time.</summary>
+    public async Task<SeerrPerson?> Find(Guid person, Matching? matching, CancellationToken stop)
+    {
+        if (matching is null)
+        {
+            return await Look(person, stop) ?? await Add(person, stop);
+        }
 
-    /// <summary>Finds somebody by their account in Jellyfin, or has Seerr add them if it lets new people in.</summary>
-    public async Task<SeerrPerson?> Find(Guid person, CancellationToken stop) => await Look(person, stop) ?? await Add(person, stop);
+        if (matching.Address != address || matching.Kind is not (1 or 3) || matching.Choices?.GetValueOrDefault(person) is not { Id: > 0 } saved)
+        {
+            return null;
+        }
+
+        var settings = PublicSettings(stop);
+        var account = SendAsAdministrator(HttpMethod.Get, $"user/{saved.Id}", null, Patience, stop);
+        try
+        {
+            await Task.WhenAll(settings, account);
+        }
+        catch (SeerrIsAwayException problem)
+        {
+            // A late success from the other check may have cleared the pause.
+            _absence ??= new(problem.Message, clock.GetUtcNow() + Pause);
+            throw;
+        }
+
+        var facts = await settings;
+        if (Read<int>(facts, "mediaServerType") != matching.Kind)
+        {
+            return null;
+        }
+
+        var (status, user) = await account;
+        if (status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (status != (int)HttpStatusCode.OK)
+        {
+            throw IsAway(NoSeerr);
+        }
+
+        if (Account(user) != saved || Read<int?>(user, "permissions") is not { } rights)
+        {
+            return null;
+        }
+
+        return new(saved.Id, rights)
+        {
+            Account = saved,
+            Movie4k = Read<bool>(facts, "movie4kEnabled"),
+            Series4k = Read<bool>(facts, "series4kEnabled"),
+        };
+    }
 
     private async Task<SeerrPerson?> Look(Guid person, CancellationToken stop)
     {
@@ -167,7 +273,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
             var hasFailed = false;
             // Only whom it would let sign in by themselves.
             var facts = await GetFacts(CancellationToken.None);
-            if (Read<bool>(facts, "mediaServerLogin") && Read<bool>(facts, "newPlexLogin"))
+            if (Read<int>(facts, "mediaServerType") == Jellyfin && Read<bool>(facts, "mediaServerLogin") && Read<bool>(facts, "newPlexLogin"))
             {
                 var people = new { JellyfinUserIds = new[] { person.ToString("N") } };
                 var (status, _) = await SendAsAdministrator(HttpMethod.Post, "user/import-from-jellyfin", people, LongPatience, CancellationToken.None);
@@ -188,8 +294,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         }
     }
 
-    /// <summary>What it says about itself, once it is certain that it is one for this Jellyfin.</summary>
-    private async Task<JsonNode?> GetFacts(CancellationToken stop)
+    private async Task<JsonNode?> PublicSettings(CancellationToken stop)
     {
         // The key goes nowhere before that.
         var (status, facts) = await Send(HttpMethod.Get, Facts, null, Patience, stop);
@@ -198,14 +303,20 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
             throw IsAway(NoSeerr);
         }
 
-        if (!Read<bool>(facts, "initialized"))
+        if (!Read<bool>(facts, "initialized") || kind is not (1 or Jellyfin or 3))
         {
             throw IsAway("This Seerr is not set up yet.");
         }
 
-        if (kind != Jellyfin)
+        return facts;
+    }
+
+    private async Task<JsonNode?> GetFacts(CancellationToken stop)
+    {
+        var facts = await PublicSettings(stop);
+        if (Read<int>(facts, "mediaServerType") != Jellyfin)
         {
-            throw IsAway("This Seerr is for a Plex or an Emby, and not for a Jellyfin.");
+            return facts;
         }
 
         (_, var jellyfin) = await SendAsAdministrator(HttpMethod.Get, "settings/jellyfin", null, Patience, stop);
@@ -215,14 +326,17 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         }
 
         // It would be told that this is no ID. Older ones have nothing at this address.
-        (status, _) = await SendAsAdministrator(HttpMethod.Get, "user/jellyfin/nobody", null, Patience, stop);
+        var (status, _) = await SendAsAdministrator(HttpMethod.Get, "user/jellyfin/nobody", null, Patience, stop);
         return status == (int)HttpStatusCode.NotFound ? throw IsAway("This Seerr is too old. It has to be 3.3 or newer.") : facts;
     }
 
     private async Task<SeerrAnswer> SendAs(SeerrPerson person, HttpMethod method, string path, object? content, CancellationToken stop)
     {
         var number = person.Number.ToString(CultureInfo.InvariantCulture);
-        var (status, says) = await Send(method, path, content, LongPatience, stop, ("X-API-Key", key), ("X-API-User", number));
+        (string, string)[] headers = [("X-API-Key", key), ("X-API-User", number)];
+        var (status, says) = person.IsMatched
+            ? await SendOnce(method, path, content, LongPatience, stop, headers)
+            : await Send(method, path, content, LongPatience, stop, headers);
         return new(status, says, person);
     }
 
@@ -233,6 +347,9 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         return status is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden ? throw IsAway("Seerr does not take this key.") : (status, says);
     }
 
+    private static bool NeedsProof(int status, JsonNode? says) =>
+        status == (int)HttpStatusCode.Forbidden && Read<string>(says, "message") == "invalid csrf token";
+
     private async Task<(int Status, JsonNode? Says)> Send(
         HttpMethod method, string path, object? content, TimeSpan patience, CancellationToken stop, params (string Name, string Value)[] identity)
     {
@@ -242,7 +359,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         }
 
         var (status, says) = await SendOnce(method, path, content, patience, stop, identity);
-        if (status != (int)HttpStatusCode.Forbidden || Read<string>(says, "message") != "invalid csrf token")
+        if (!NeedsProof(status, says))
         {
             return (status, says);
         }
@@ -255,11 +372,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
     private async Task<(int Status, JsonNode? Says)> SendOnce(
         HttpMethod method, string path, object? content, TimeSpan patience, CancellationToken stop, params (string Name, string Value)[] identity)
     {
-        if (_hasEnded)
-        {
-            throw new SeerrIsAwayException("This Seerr is no longer connected.");
-        }
-
+        CheckConnected();
         using var isOver = new CancellationTokenSource(patience, clock);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, isOver.Token);
         using var request = new HttpRequestMessage(method, $"{address}/api/v1/{path}");
@@ -278,10 +391,17 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         try
         {
             using var answer = await http.SendAsync(request, end.Token);
-            // Seerr itself says 500 at most. The rest is what stands in front of it.
-            if (answer.StatusCode > HttpStatusCode.InternalServerError)
+            // An app's own question can get a 500 about a particular title. During a connection check even a 500 means an outage.
+            var checking = method == HttpMethod.Get && identity.Length < 2;
+            if ((int)answer.StatusCode is > 500 and < 600 || (checking && answer.StatusCode == HttpStatusCode.InternalServerError))
             {
-                throw IsAway($"Nobody answers at {address}.");
+                throw IsAway($"Nobody answers at {address}.", outage: true);
+            }
+
+            // A refused key may come with a plain page instead of JSON.
+            if (checking && answer.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return ((int)answer.StatusCode, null);
             }
 
             if (answer.Headers.Location is { } elsewhere)
@@ -294,6 +414,7 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
                 throw IsAway($"{address} leads on to {elsewhere}. Enter the address that is meant.");
             }
 
+            CheckConnected();
             var text = await answer.Content.ReadAsByteArrayAsync(end.Token);
             var says = text.Length == 0 ? null : JsonNode.Parse(text);
             KeepProof(answer.Headers);
@@ -306,20 +427,26 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         }
         catch (HttpRequestException e)
         {
-            throw IsAway(e.HttpRequestError == HttpRequestError.SecureConnectionError ? $"There is no secure connection to {address}. Its certificate may not be trusted." : $"Nobody answers at {address}.", e);
+            if (e.HttpRequestError == HttpRequestError.SecureConnectionError)
+            {
+                throw IsAway($"There is no secure connection to {address}. Its certificate may not be trusted.", e);
+            }
+
+            var lost = e.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError or HttpRequestError.ResponseEnded;
+            throw IsAway($"Nobody answers at {address}.", e, outage: lost);
         }
         // One long answer that does not come in time says nothing about the others.
         catch (OperationCanceledException e) when (!stop.IsCancellationRequested)
         {
             var why = $"Nobody answers at {address} in time.";
-            throw isOver.IsCancellationRequested && patience > Patience ? new SeerrIsAwayException(why, e) : IsAway(why, e);
+            throw isOver.IsCancellationRequested && patience > Patience ? new SeerrIsAwayException(why, e) : IsAway(why, e, outage: true);
         }
     }
 
-    private SeerrIsAwayException IsAway(string why, Exception? reason = null)
+    private SeerrIsAwayException IsAway(string why, Exception? reason = null, bool outage = false)
     {
         _absence = new(why, clock.GetUtcNow() + Pause);
-        return new(why, reason);
+        return new(why, reason) { IsOutage = outage };
     }
 
     private void KeepProof(HttpResponseHeaders headers)

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -42,6 +43,19 @@ public sealed class PretendedSeerr : IAsyncLifetime
 
     /// <summary>Whom it knows, by their accounts in Jellyfin: number and rights.</summary>
     public Dictionary<string, (int Number, int Rights)> People { get; } = [];
+
+    public Dictionary<int, JsonObject> Users { get; } = [];
+
+    public JsonObject Add(int id, string name, int rights = 32) => Users[id] = new()
+    {
+        ["id"] = id,
+        ["permissions"] = rights,
+        ["displayName"] = name,
+        ["plexUsername"] = name,
+        ["email"] = $"{name}@example.org",
+        ["createdAt"] = "2026-01-10T12:00:00.000Z",
+        ["avatar"] = "private",
+    };
 
     /// <summary>Answers beside those that it has by itself, such as for "GET movie/19".</summary>
     public Dictionary<string, (int Status, string Says)> Answers { get; } = [];
@@ -156,6 +170,11 @@ public sealed class PretendedSeerr : IAsyncLifetime
 
         if (path == "auth/me")
         {
+            if (Users.TryGetValue(number, out var user))
+            {
+                return (200, user.ToJsonString());
+            }
+
             var (account, (_, rights)) = People.FirstOrDefault(one => one.Value.Number == number);
             return (200, $$"""{"id":{{number}},"displayName":"Somebody","email":"somebody@example.org","jellyfinUserId":"{{account}}","permissions":{{rights}}}""");
         }
@@ -163,6 +182,19 @@ public sealed class PretendedSeerr : IAsyncLifetime
         if (number != 1)
         {
             return (404, """{"message":"Nothing is pretended for this."}""");
+        }
+
+        if (path == "user" && Users.Count > 0)
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Address + "/" + asked.What[4..]).Query);
+            var skip = int.Parse(query["skip"].FirstOrDefault() ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+            var results = Users.Values.Skip(skip).Take(40);
+            return (200, JsonSerializer.Serialize(new { pageInfo = new { results = Users.Count }, results }));
+        }
+
+        if (path.StartsWith("user/", StringComparison.Ordinal) && Users.TryGetValue(int.TryParse(path[5..], out var id) ? id : -1, out var found))
+        {
+            return (200, found.ToJsonString());
         }
 
         return (method, path) switch

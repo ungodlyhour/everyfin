@@ -1,0 +1,15 @@
+{
+ "asked": "GET /api/v1/movie/19",
+ "status": 200,
+ "says": {
+  "id": 19,
+  "title": "Metropolis",
+  "mediaInfo": {
+   "downloadStatus": [], "downloadStatus4k": [], "id": 1, "mediaType": "movie", "tmdbId": 19, "tvdbId": null,
+   "status": 1, "status4k": 1, "seerrStatus": 5, "seerrStatus4k": 1, "seasons": [],
+   "requests": [
+    {"id": 1, "status": 2, "createdAt": "2026-12-28T23:20:22.000Z", "type": "movie", "is4k": false, "seasons": []}
+   ]
+  }
+ }
+}

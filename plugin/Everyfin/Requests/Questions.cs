@@ -55,6 +55,8 @@ internal static class Questions
     };
 
     private static readonly Action<JsonNode?, SeerrPerson> KeepWords = Keep("message", "error");
+    private static readonly Action<JsonNode?, SeerrPerson> KeepNumber = Keep("id");
+    private static readonly Action<JsonNode?, SeerrPerson> KeepRights = Keep("id", "permissions");
     private static readonly Action<JsonNode?, SeerrPerson> KeepName = Keep("id", "displayName");
     private static readonly Action<JsonNode?, SeerrPerson> KeepRequest = Keep("id", "status", "type", "is4k", "createdAt", "updatedAt", "seasons", "media", Asker);
     private static readonly Action<JsonNode?, SeerrPerson> KeepSeason = Keep("seasonNumber", "status", "status4k");
@@ -73,8 +75,19 @@ internal static class Questions
         return string.Join('&', picked) is { Length: > 0 } some ? $"?{some}" : "";
     }
 
-    /// <summary>Leaves of the answer to a question what its reader may see.</summary>
-    public static void Tidy(string path, SeerrAnswer answer) => Tidy(answer, All[ReplaceNumbers(path)]);
+    /// <summary>Leaves what the reader may see. Returns whether the answer can contain titles to look up here.</summary>
+    public static bool Tidy(string path, SeerrAnswer answer)
+    {
+        var keep = answer.Reader.IsMatched && path == "auth/me" ? KeepRights : All[ReplaceNumbers(path)];
+        Tidy(answer, keep);
+        // Earlier apps check for a Jellyfin even when they connect through this plugin.
+        if (answer.Reader.IsMatched && path == "settings/public" && answer.Status == StatusCodes.Status200OK && answer.Says is JsonObject facts)
+        {
+            facts["mediaServerType"] = 2;
+        }
+
+        return answer.Reader.IsMatched && (keep == TidyTitles || keep == TidyRequests);
+    }
 
     /// <summary>The same with what Seerr says when a request was made or changed.</summary>
     public static void TidyChange(SeerrAnswer answer) => Tidy(answer, TidyRequest);
@@ -158,7 +171,7 @@ internal static class Questions
                 request.Remove(Asker);
             }
 
-            KeepName(request[Asker], reader);
+            (reader.IsMatched ? KeepNumber : KeepName)(request[Asker], reader);
             KeepSeason(request["seasons"], reader);
             TidyMedia(request["media"], reader);
         }

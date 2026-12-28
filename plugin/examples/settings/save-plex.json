@@ -1,0 +1,13 @@
+{
+ "address": "http://seerr.example.org",
+ "key": "",
+ "without": [],
+ "matching": {
+  "address": "http://seerr.example.org",
+  "kind": 1,
+  "choices": {
+   "7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d": {"id": 8, "createdAt": "2026-01-10T12:00:00+00:00"},
+   "9d751fae-4776-4dc9-8722-23a17efa97ff": null
+  }
+ }
+}

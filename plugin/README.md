@@ -76,12 +76,14 @@ It is off until you say how much room it may take:
 
 With [Seerr](https://seerr.dev), people ask for films and series that your server does not have. You connect it here once, and then it works for everybody on every device, without a password and also away from home, where only your Jellyfin can be reached. Whoever had connected Seerr in the app by themselves has nothing to do. An app older than this plugin goes on with its own connection.
 
-1. Seerr has to be 3.3 or newer, and set up with this Jellyfin.
+1. Use Seerr 3.3 or newer, set up with this Jellyfin, Plex or Emby.
 2. Open the page of Everyfin in the Dashboard. Enter the address at which your server finds Seerr. In containers that may be another one than in your browser, such as `http://seerr:5055`.
 3. In Seerr, open Settings, General, copy the API Key, and enter it as well.
-4. Tick whoever should not get it, and press Save. The page says so when something is wrong with the address or the key.
+4. Press **Test the connection**. If Seerr uses Plex or Emby, choose an account for each person. Check the suggestions, and choose **Nobody** for anyone without an account there. People sharing an account share its limits and see each other's requests.
+5. Tick whoever should not get it, and press Save. The page says so when something is wrong with the address or the key.
 
-- Everybody asks as themselves, with the rights and limits that they have in Seerr. Whoever is new there is added, if "Enable New Jellyfin Sign-In" is on in Seerr.
+- Everybody asks as themselves, with the rights and limits that they have in Seerr. When Seerr uses this Jellyfin, whoever is new there is added if "Enable New Jellyfin Sign-In" is on in Seerr.
+- With Plex or Emby, nobody is added. Only the matches you save count. If an account goes, choose another on this page. A change of address or server kind needs new matches.
 - Whoever has an age limit in Jellyfin does not get it, because Seerr knows no such limits.
 - Who asked for what is only for people who may see requests of others in Seerr. Its own page shows that to everybody.
 - The key can do everything in Seerr. It stays on your server, and no app gets it.
