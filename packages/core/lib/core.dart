@@ -8,6 +8,7 @@ export 'src/accounts/own_account.dart';
 export 'src/accounts/profile.dart';
 export 'src/accounts/server_address.dart';
 export 'src/accounts/server_connector.dart';
+export 'src/accounts/sibling_sign_in.dart';
 export 'src/accounts/sign_in.dart';
 export 'src/app_clock.dart';
 export 'src/books/audiobooks.dart';

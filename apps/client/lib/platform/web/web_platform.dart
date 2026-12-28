@@ -157,6 +157,9 @@ class WebPlatform implements ClientPlatform {
   AppLinks get links => const NoLinks();
 
   @override
+  Sibling? get sibling => null;
+
+  @override
   StartPage? get startPage => null;
 
   @override

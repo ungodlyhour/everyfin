@@ -51,6 +51,9 @@ class Program private constructor(
     private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
     private val links = Links(messenger)
+
+    /** Null on a TV. */
+    private val sibling = if (isInHand) Sibling(app, front, messenger) else null
     private val voiceInput = VoiceInput(app, front, messenger)
 
     /** Null on a TV. A car says itself whether it is parked, and a phone that brings the app to one has to find that out. */
@@ -91,6 +94,7 @@ class Program private constructor(
     /** What the page was opened with. */
     fun open(intent: Intent) {
         links.open(intent)
+        sibling?.open(intent)
         titles?.open(intent)
     }
 

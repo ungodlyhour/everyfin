@@ -31,13 +31,16 @@ class GuestContext extends TestContext {
     bool hasCamera = true,
     bool isAskedWho = false,
     String Function(QuickConnectServer door)? linkOf,
+    FakeSibling? sibling,
   }) async {
     final door = QuickConnectServer();
     final ctx = GuestContext(tester, door, door.answers);
     if (hasCamera) {
       ctx.platform.codeReader = FakeCodeReader();
     }
-    ctx.platform.links = FakeLinks()..first = linkOf?.call(door);
+    ctx.platform
+      ..links = (FakeLinks()..first = linkOf?.call(door))
+      ..sibling = sibling;
     final store = AccountStore(ctx.platform.store, use: DeviceUse.carried);
     for (final id in [...here.skip(1), here.first]) {
       final account = Account(serverId: 's1', serverName: 'Home', userId: id, userName: door.people[id]!, token: id);

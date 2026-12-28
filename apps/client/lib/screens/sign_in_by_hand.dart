@@ -31,6 +31,7 @@ import 'find_server.dart';
 import 'form_screen.dart';
 import 'open_page.dart';
 import 'server_door.dart';
+import 'sibling_sign_in.dart';
 
 /// Signing in on a phone or a tablet. Who the server knows comes first, as faces. A form is only there for somebody else,
 /// or where there is nobody to show.
@@ -541,14 +542,17 @@ class _SignInFormState extends State<_SignInForm> {
           _buildOthers(),
         FormFields(texts: _texts, problem: _problem, onChange: _forgetProblem, onDone: () => unawaited(_submit())),
         const SizedBox(height: 20),
-        ButtonRow(
-          kind: RowKind.steps,
-          actions: [
-            mainStep(t('sign_in'), isBusy: _isBusy, onSelect: () => unawaited(_submit())),
-            RowAction(label: t('password_forgotten'), isQuiet: true, onSelect: () => unawaited(_startOver())),
-            if (widget.onCode case final VoidCallback onCode)
-              RowAction(label: t('sign_in_by_device'), icon: AppIcons.devices, isQuiet: true, onSelect: onCode),
-          ],
+        SiblingFinder(
+          builder: (context, sibling) => ButtonRow(
+            kind: RowKind.steps,
+            actions: [
+              mainStep(t('sign_in'), isBusy: _isBusy, onSelect: () => unawaited(_submit())),
+              ?sibling,
+              RowAction(label: t('password_forgotten'), isQuiet: true, onSelect: () => unawaited(_startOver())),
+              if (widget.onCode case final VoidCallback onCode)
+                RowAction(label: t('sign_in_by_device'), icon: AppIcons.devices, isQuiet: true, onSelect: onCode),
+            ],
+          ),
         ),
         if (widget.notice case final Widget notice) Padding(padding: const EdgeInsets.only(top: 20), child: notice),
       ],

@@ -134,6 +134,18 @@ void main() {
       expect(await sut.find(Uri.parse('https://jelly.example.com')), isNull);
     });
 
+    test('finds a server at whichever of its addresses answers, and no other that is there by now', () async {
+      final server = FakeServer({
+        'GET http://10.0.0.2/System/Info/Public': {..._info, 'Id': 's2'},
+        'GET https://jelly.example.com/System/Info/Public': _info,
+      });
+      final sut = ServerConnector(server, MemoryLogger());
+      final addresses = [Uri.parse('http://10.0.0.2'), Uri.parse('https://jelly.example.com'), Uri.parse('http://nas')];
+
+      expect((await sut.findAt(addresses, id: 's1'))?.baseUrl, addresses[1]);
+      expect(await sut.findAt(addresses, id: 's3'), isNull);
+    });
+
     test('says why it failed', () {
       expect(connect(const {}, 'not an address'), failsWith(ConnectFailure.invalidAddress));
       expect(connect({'GET /System/Info/Public': const ServerUnreachable('')}), failsWith(ConnectFailure.unreachable));

@@ -197,6 +197,9 @@ class TvosPlatform implements ClientPlatform {
   final AppLinks links = HostLinks();
 
   @override
+  Sibling? get sibling => null;
+
+  @override
   BrowserPage? get page => null;
 
   /// tvOS has its titles above the first row of apps only from a second program within the app.

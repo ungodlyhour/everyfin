@@ -244,6 +244,9 @@ class TizenPlatform implements ClientPlatform {
   final AppLinks links = TizenLinks();
 
   @override
+  Sibling? get sibling => null;
+
+  @override
   BrowserPage? get page => null;
 
   @override

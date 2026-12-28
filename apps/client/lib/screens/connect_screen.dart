@@ -13,10 +13,12 @@ import '../components/step_page.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'find_server.dart';
 import 'form_screen.dart';
+import 'sibling_sign_in.dart';
 
 sealed class _Choice {
   const _Choice();
@@ -186,13 +188,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
     return StepPage.suits(context) ? _buildByHand(known.values, others) : _buildList(known.values, others);
   }
 
-  Widget _buildByHand(Iterable<Account> known, Iterable<DiscoveredServer> others) => StepPage(
+  Widget _buildByHand(Iterable<Account> known, Iterable<DiscoveredServer> others) =>
+      SiblingFinder(isMain: true, builder: (context, sibling) => _buildSteps(known, others, sibling));
+
+  Widget _buildSteps(Iterable<Account> known, Iterable<DiscoveredServer> others, RowAction? sibling) => StepPage(
     title: t('connect_title'),
-    belowTitle: _status(whenFound: t('connect_found')),
+    belowTitle: isCarApp && _services.platform.isInCar
+        ? Text(t('connect_in_car', {'app': appTitle}), style: TextStyles.body)
+        : _status(whenFound: t('connect_found')),
     child: ButtonRow(
       kind: RowKind.steps,
       isAutofocused: true,
       actions: [
+        ?sibling,
         for (final account in known)
           RowAction(
             id: account.serverId,
@@ -221,7 +229,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           label: t('connect_enter_address'),
           icon: AppIcons.edit,
           // Nobody can choose anything else then.
-          isMain: !_isSearching && known.isEmpty && others.isEmpty,
+          isMain: !_isSearching && known.isEmpty && others.isEmpty && sibling == null,
           onSelect: () => unawaited(_enterByHand()),
         ),
       ],

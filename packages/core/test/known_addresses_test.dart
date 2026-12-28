@@ -400,6 +400,17 @@ void main() {
       expect(sut.onHostOf(_other), isNull);
     });
 
+    test('takes no unsafe one in the place of a safe one that nobody has typed', () {
+      final sut = newSut([_outside], {});
+
+      sut
+        ..addUnlessWorse(_outside.replace(scheme: 'http'))
+        ..addUnlessWorse(_home)
+        ..addUnlessWorse(_home.replace(scheme: 'https'));
+
+      expect(sut.all.value, [_outside, _home.replace(scheme: 'https')]);
+    });
+
     test('keeps the last one', () {
       final sut = newSut([_home, _outside], {});
 

@@ -73,6 +73,34 @@ class SignIn {
   QuickConnect quickConnect({int places = 1, void Function(Account account)? onLate}) =>
       QuickConnect._(this, places: places, onLate: onLate);
 
+  /// Lets in those whom somebody has said yes to in another app on this device, which has these [secrets] for them, see
+  /// [SiblingAnswer]. Whoever has the first one watches. Returns null when cancelled, or when there is nobody. What goes wrong with
+  /// one of them only counts when nobody gets in: the server has ended the earlier sign-ins of the others by then.
+  Future<Account?> withSecrets(List<String> secrets) async {
+    ApiException? failure;
+    Future<T?> attempt<T>(Future<T> question) =>
+        question.then<T?>((answer) => answer).onError<ApiException>((error, _) {
+          failure = error;
+          return null;
+        });
+    final api = _client.authentication;
+    final states = await Future.wait([for (final secret in secrets) attempt(api.getQuickConnectState(secret: secret))]);
+    final people = <Account>[];
+    for (final (index, state) in states.indexed) {
+      if (state?.authenticated ?? false) {
+        final result = await attempt(
+          api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: secrets[index])),
+        );
+        people.addAll([if (result != null) _read(result)]);
+      }
+    }
+    if (people.isNotEmpty) {
+      return _welcome(people, proof: Proof.code);
+    }
+
+    return failure == null ? null : throw failure!;
+  }
+
   Future<Account?> _finish(AuthenticationResult result, {required Proof proof}) =>
       _welcome([_read(result)], proof: proof);
 

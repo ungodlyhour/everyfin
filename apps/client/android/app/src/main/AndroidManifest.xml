@@ -29,6 +29,10 @@
     <!-- For who looks for a title by voice. They are asked when they press the microphone, and nobody before. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- Between this app and the one for the screen of a car, which lets people in by it, see Sibling.kt. Android gives it to
+         nobody but an app with the same key, and asks nobody. -->
+    <permission android:name="${applicationId}.permission.SIBLING" android:protectionLevel="signature"/>
+    <uses-permission android:name="${sibling}.permission.SIBLING"/>
     <!-- Made for TVs, and nothing here keeps it off anything else. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
@@ -42,6 +46,7 @@
         <package android:name="com.google.android.youtube.tv"/>
         <package android:name="com.amazon.firetv.youtube"/>
         <package android:name="com.google.android.youtube"/>
+        <package android:name="${sibling}"/>
         <!-- Whether Android Auto shows something in a car. Only asked when the app is on another screen than that of the phone. -->
         <provider android:authorities="androidx.car.app.connection"/>
         <!-- Where the start page of a TV has its titles. -->
@@ -174,6 +179,12 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+        <!-- For the app for the screen of a car, and for nobody else. What comes by it is taken only from here, see Sibling.kt. -->
+        <activity-alias
+            android:name=".SiblingDoor"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:permission="${applicationId}.permission.SIBLING"/>
         <!-- And has her "pause" stop a film at once, instead of letting it go on for a second first. -->
         <meta-data android:name="com.amazon.voice.supports_background_media_session" android:value="true"/>
         <!-- Music out of sight, for the lock screen, headphones and a car. A TV has none of it, and only the program can tell that

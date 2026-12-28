@@ -227,9 +227,7 @@ class AccountStore {
     final hasForgotten = proof == Proof.password && !(known?.isSignedOut ?? false);
     final kept = hasForgotten ? account : _keepPin(account);
     final addresses = _addresses[account.serverId] ?? _open(account.serverId, [address]);
-    if (address.isScheme('https') || !(addresses.onHostOf(address)?.isScheme('https') ?? false)) {
-      addresses.add(address);
-    }
+    addresses.addUnlessWorse(address);
     all.value = List.unmodifiable(_with([kept, ...others.map(_keepPin)]));
     final isIn = proof != Proof.none || kept.pin == null;
     _lastId = kept.id;

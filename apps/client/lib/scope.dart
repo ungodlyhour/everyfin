@@ -72,6 +72,7 @@ class Services {
       unawaited(_forgetFiles());
     });
     platform.links.begin(_onLink);
+    platform.sibling?.begin((word) => siblingWord.value = SiblingWord.tryParse(word));
     pages?.begin();
     platform.page?.changesInStore.listen(
       (key) => key == null || key == AccountStore.accountsKey ? accounts.reread() : null,
@@ -95,6 +96,9 @@ class Services {
   /// What another app has opened in this one, until somebody is asked about it. See [LinkHost].
   final guestRequest = Observable<DeviceRequest?>(null);
 
+  /// The same for what the other one of our two apps on this phone says.
+  final siblingWord = Observable<SiblingWord?>(null);
+
   /// The same for a title, until it opens.
   final titleWish = Observable<TitleWish?>(null);
 
@@ -112,6 +116,9 @@ class Services {
     ),
     null => null,
   };
+
+  /// Who this copy is for a server.
+  ClientIdentity get identity => createClient(OneAddress(Uri())).identity;
 
   /// For the service that gets what is missing, whose clock may be another one than the server's.
   final ApiTransport requestsTransport;

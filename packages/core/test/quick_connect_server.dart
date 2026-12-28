@@ -40,10 +40,12 @@ class QuickConnectServer {
       person: request.uri.queryParameters['userId']!,
       by: _whoAsks(request),
     ),
-    'POST /Users/AuthenticateWithQuickConnect': (ApiRequest request) => _enter(_codeOf(_secretIn(request))),
+    'POST /Users/AuthenticateWithQuickConnect': enter,
     'GET /Users/Me': (ApiRequest request) => _describe(_whoAsks(request)!),
     'GET /Users': (ApiRequest _) => [for (final id in people.keys) _describe(id)],
   };
+
+  Object enter(ApiRequest request) => _enter(_codeOf(_secretIn(request)));
 
   /// Nobody can use the numbers of before any more.
   void forgetCodes() => _open.clear();

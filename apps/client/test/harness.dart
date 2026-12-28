@@ -813,6 +813,35 @@ class FakeLinks implements AppLinks {
   }
 }
 
+/// The other one of our two apps on a phone, which hears everything.
+class FakeSibling implements Sibling {
+  SiblingState state = SiblingState.ready;
+
+  /// What it has opened the app with.
+  String? first;
+  void Function(String word)? tell;
+
+  /// What it was told.
+  final heard = <SiblingWord>[];
+
+  @override
+  Future<void> begin(void Function(String word) onWord) async {
+    tell = onWord;
+    if (first case final String first) {
+      onWord(first);
+    }
+  }
+
+  @override
+  Future<SiblingState> find() async => state;
+
+  @override
+  Future<bool> say(String word) async {
+    heard.add(SiblingWord.tryParse(word)!);
+    return state == SiblingState.ready;
+  }
+}
+
 /// The start page of a TV that has everything from everybody.
 class FakeStartPage implements StartPage {
   List<StartTitle> titles = const [];
@@ -1129,6 +1158,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeLinks links = FakeLinks();
 
   /// Set before the start.
+  @override
+  FakeSibling? sibling;
+
   @override
   FakeBrowserPage? page;
 

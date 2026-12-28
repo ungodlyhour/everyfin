@@ -215,6 +215,9 @@ class WebosPlatform implements ClientPlatform {
   final AppLinks links = WebosLinks();
 
   @override
+  Sibling? get sibling => null;
+
+  @override
   BrowserPage? get page => null;
 
   @override

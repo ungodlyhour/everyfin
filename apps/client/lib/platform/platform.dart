@@ -313,6 +313,28 @@ abstract interface class AppLinks {
   Future<void> begin(void Function(String address) onOpen);
 }
 
+/// Whether the other one of our two apps is on this phone, and can let people in from there. By the names of `Sibling.kt`.
+enum SiblingState {
+  /// It is not there, or somebody else has signed it.
+  none,
+
+  /// It is of a version that cannot.
+  old,
+  ready,
+}
+
+/// The other one of our two apps on the same phone: that for the screen of a car beside the usual one, and the other way round.
+/// Nobody else is ever taken for it. What they say to each other is a [SiblingWord].
+abstract interface class Sibling {
+  /// From now on [onWord] gets what it says, and first what it has opened this app with.
+  Future<void> begin(void Function(String word) onWord);
+
+  Future<SiblingState> find();
+
+  /// Opens it with a [word]. Returns whether it is there to hear that.
+  Future<bool> say(String word);
+}
+
 /// What the app does itself of what its menus offer.
 enum MenuChoice { settings, undo, redo, cut, copy, paste, selectAll, search, zoomReset, zoomIn, zoomOut }
 
@@ -646,6 +668,9 @@ abstract interface class ClientPlatform {
   VoiceInput? get voiceInput;
 
   AppLinks get links;
+
+  /// Null where there is only ever one of our apps, as everywhere but on phones and tablets with Android.
+  Sibling? get sibling;
 
   /// Null where the app is no page of a browser.
   BrowserPage? get page;

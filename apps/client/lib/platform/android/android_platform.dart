@@ -31,6 +31,7 @@ import 'android_device.dart';
 import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
+import 'android_sibling.dart';
 import 'android_start_page.dart';
 import 'android_titles.dart';
 import 'host_google_cast.dart';
@@ -185,6 +186,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   final AppLinks links = HostLinks();
+
+  @override
+  late final Sibling? sibling = _hand == null ? null : const AndroidSibling();
 
   @override
   BrowserPage? get page => null;

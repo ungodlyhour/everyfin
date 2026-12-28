@@ -63,6 +63,13 @@ class KnownAddresses implements ServerRoute {
     ]);
   }
 
+  /// One that nobody has typed to take the place of another. It leaves a safe way to the same host alone.
+  void addUnlessWorse(Uri address) {
+    if (address.isScheme('https') || !(onHostOf(address)?.isScheme('https') ?? false)) {
+      add(address);
+    }
+  }
+
   /// The server has just answered at [address], and no longer does at the others. One at home is of no use then, but
   /// one for outside may only be out of reach from here.
   void moveTo(Uri address) =>

@@ -62,6 +62,10 @@ class ServerConnector {
   /// The server that answers at [address] itself. Null when there is none that this app works with.
   Future<ServerInfo?> find(Uri address) async => (await _attempt(address)).$1;
 
+  /// The server with this [id] at whichever of its [addresses] answers first. Null when it does at none.
+  Future<ServerInfo?> findAt(Iterable<Uri> addresses, {required String id}) =>
+      Stream.fromFutures(addresses.map(find)).firstWhere((server) => server?.id == id, orElse: () => null);
+
   /// Asks whether the server with this [id] answers at [address] itself. Returns why not, or null when it does.
   Future<ServerUnreachable?> check(Uri address, {required String id}) async => switch (await _attempt(address)) {
     (final ServerInfo info, _) when info.id == id && info.baseUrl == address => null,

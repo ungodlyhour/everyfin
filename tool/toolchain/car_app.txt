@@ -6,10 +6,14 @@
 +A: label="Everyfin video"
 +A: name="android.car"
 +A: name="android.intent.category.CAR_LAUNCHER"
++A: name="org.everyfin"
 +A: name="org.everyfin.CarDoor"
 +A: name="org.everyfin.car.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 +A: name="org.everyfin.car.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
++A: name="org.everyfin.car.permission.SIBLING"
++A: name="org.everyfin.permission.SIBLING"
 +A: package="org.everyfin.car"
++A: permission="org.everyfin.car.permission.SIBLING"
 +A: required=false
 +E: uses-library
 -A: appCategory=2
@@ -82,14 +86,18 @@
 -A: name="org.everyfin.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 -A: name="org.everyfin.StartPageJob"
 -A: name="org.everyfin.StartPictures"
+-A: name="org.everyfin.car"
+-A: name="org.everyfin.car.permission.SIBLING"
 -A: name="org.everyfin.icon.bright"
 -A: name="org.everyfin.icon.coralReef"
 -A: name="org.everyfin.icon.jellyfinBlue"
 -A: name="org.everyfin.icon.moonlight"
 -A: name="org.everyfin.icon.seaGreen"
+-A: name="org.everyfin.permission.SIBLING"
 -A: package="org.everyfin"
 -A: path="/in"
 -A: permission="android.permission.BIND_JOB_SERVICE"
+-A: permission="org.everyfin.permission.SIBLING"
 -A: required=false
 -A: required=false
 -A: required=false

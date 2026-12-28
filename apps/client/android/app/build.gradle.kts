@@ -37,7 +37,10 @@ android {
     useLibrary("android.car")
 
     defaultConfig {
-        applicationId = listOfNotNull("org.everyfin", suffix, "car".takeIf { isCarApp }).joinToString(".")
+        // The usual app, and that for the screen of a car.
+        val names = listOfNotNull("org.everyfin", suffix).joinToString(".").let { listOf(it, "$it.car") }
+        applicationId = if (isCarApp) names.last() else names.first()
+        manifestPlaceholders["sibling"] = if (isCarApp) names.first() else names.last()
         manifestPlaceholders["label"] = listOfNotNull("Everyfin", "video".takeIf { isCarApp }, suffix?.let { "($it)" }).joinToString(" ")
         // Android 7.1. Newer than 16 would have to ask before it may look for servers at home.
         minSdk = 25

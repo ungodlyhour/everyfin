@@ -14,7 +14,7 @@ void main() {
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
   test(
-    'asks for the network, what Alexa needs, its own new versions, music and titles out of sight, the start page, codes and a voice, and for nothing else',
+    'asks for the network, what Alexa needs, its own new versions, music and titles out of sight, the start page, codes, a voice and our other app, and for nothing else',
     () {
       expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
         'android.permission.INTERNET',
@@ -33,8 +33,9 @@ void main() {
         'com.android.providers.tv.permission.WRITE_EPG_DATA',
         'android.permission.CAMERA',
         'android.permission.RECORD_AUDIO',
+        r'${sibling}.permission.SIBLING',
       ]);
-      expect(findAll('(<uses-permission)', manifest), hasLength(16));
+      expect(findAll('(<uses-permission)', manifest), hasLength(17));
     },
   );
 
@@ -141,7 +142,7 @@ void main() {
       expect(gradle, contains('wish("CAR_SCREEN") == "yes"'));
       expect(gradle, matches(r'if \(isCarApp\) \{\s+sourceSets[^\n]+src/carApp/AndroidManifest[.]xml'));
       expect(read('kotlin/org/everyfin/MainActivity.kt'), contains('const val CAR_APP = ".car"'));
-      expect(gradle, contains('"car".takeIf { isCarApp }).joinToString(".")'));
+      expect(gradle, contains('listOf(it, "\$it.car")'));
     });
 
     test('says nothing of lists for a car and takes no addresses, which are both for the usual one', () {
@@ -253,12 +254,29 @@ void main() {
       r'YOUTUBE = listOf\((.*)\)',
     ).firstMatch(File('android/app/src/main/kotlin/org/everyfin/Device.kt').readAsStringSync())![1]!;
 
-    expect(named, findAll('"([^"]+)"', opened));
+    expect(named, [...findAll('"([^"]+)"', opened), r'${sibling}']);
+  });
+
+  test('has a door for the other one of our two apps, through which only an app with the same key gets', () {
+    final door = RegExp(r'<activity-alias\s+android:name="[.]SiblingDoor"[^>]*/>').firstMatch(manifest)![0]!;
+    const permission = r'${applicationId}.permission.SIBLING';
+    expect(door, contains('android:permission="$permission"'));
+    expect(manifest, contains('<permission android:name="$permission" android:protectionLevel="signature"/>'));
+
+    // The page itself is open to everybody. So what comes along is only taken from whoever came by that door.
+    final sibling = read('kotlin/org/everyfin/Sibling.kt');
+    expect(sibling, contains('const val DOOR = "org.everyfin.SiblingDoor"'));
+    expect(
+      sibling.split('fun open(').last,
+      matches(r'^intent: Intent\) \{\s+if \(intent.component\?.className != DOOR '),
+    );
+    expect(sibling, contains('checkSignatures(app.packageName, name) != PackageManager.SIGNATURE_MATCH -> "none"'));
+    expect(findAll('-> "([a-z]+)"', sibling), SiblingState.values.map((state) => state.name));
   });
 
   test('is in the start menu of a TV and of anything else, with one door for each icon and the first one open', () {
     final doors = {
-      for (final door in RegExp('<activity-alias(.*?)</activity-alias>', dotAll: true).allMatches(manifest))
+      for (final door in RegExp('<activity-alias([^>]*[^/]>.*?)</activity-alias>', dotAll: true).allMatches(manifest))
         findAll('android:name="[.]icon[.]([^"]+)"', door[1]!).single: door[1]!,
     };
 

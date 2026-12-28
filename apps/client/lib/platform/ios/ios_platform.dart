@@ -205,6 +205,9 @@ class IosPlatform implements ClientPlatform {
   final AppLinks links = HostLinks();
 
   @override
+  Sibling? get sibling => null;
+
+  @override
   BrowserPage? get page => null;
 
   @override
