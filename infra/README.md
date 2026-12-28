@@ -18,6 +18,10 @@ tofu -chdir=infra/domain plan
 ```
 
 - `domain` wants the app to try out, which git does not have: `tool/setup.sh web`, `tool/build_web.sh` and `tool/build_try.py` make it, see `site/README.md`. Without it, or with one that was made of other code, there is no plan.
+- That folder, `site/public/try`, may be built in any checkout of the same code, also on another computer. It is copied as a whole then: `rsync -a --delete <checkout>/site/public/try/ site/public/try/`. A link to it does not do.
+- Everything in `site/public` goes online, also what git does not know. `git status --short --ignored site` may show `site/public/try/` and nothing else. A checkout from before the app to try out knows nothing of that folder, so remove it before going back to one.
+- The page, the app to try out and the headers are one version at Cloudflare and appear together. A new one replaces `cloudflare_worker_version.site` and `cloudflare_workers_deployment.site`, and nothing else in the plan.
+- The version before stays online until the new one is whole. If `apply` ends early, or refuses because a file has changed since the plan, plan again: that shows two to add and none to destroy.
 - From nothing it takes `access`, `domain`, and `access` again: Cloudflare ties a domain to a Worker only once that has files.
 - Whoever can read the states has the key for `domain`: `tofu -chdir=infra/access output -raw domain_token`.
 - The states are encrypted with a passphrase of this project, and lie in the folder `everyfin/` of a bucket that other projects use as well.
