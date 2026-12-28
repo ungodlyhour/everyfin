@@ -30,12 +30,35 @@ enum FilmCall {
   unload,
 }
 
-/// Hears what [NativeFilms] have to say about the film in a [place]. It answers the question of that [number], with a [value] and
+/// Hears what [Films] have to say about the film in a [place]. It answers the question of that [number], with a [value] and
 /// what it [took] the TV, or else says something by itself, as the JSON in [text]. A [text] in an answer says why it is a no.
 typedef FilmTold = void Function(int place, int number, int value, Duration took, String? text);
 
-/// The other end, in `films.cc`. A test puts something else in its place.
-class NativeFilms {
+/// What films say in place of a value.
+abstract final class FilmAnswer {
+  /// To a film that is to go and never was there.
+  static const nothingThere = 1;
+
+  static const refused = -1;
+
+  /// There is nobody who could play one.
+  static const missing = -2;
+
+  /// Somebody is there, but lacks something, as before webOS 26.
+  static const tooOld = -3;
+}
+
+/// Whoever plays films for an LG TV. It has five places for them, and what it says is what the TV's own library says.
+abstract interface class Films {
+  /// Comes first, and once.
+  void listen(FilmTold onTold);
+
+  /// Comes back at once. [FilmTold] hears the answer.
+  void ask(int number, FilmCall call, {required int place, String text = '', String options = '', int value = 0});
+}
+
+/// The TV's own library, by way of `films.cc`. A test puts something else in its place.
+class NativeFilms implements Films {
   NativeFilms([DynamicLibrary? library]) : _library = library ?? DynamicLibrary.process();
 
   final DynamicLibrary _library;
@@ -45,6 +68,7 @@ class NativeFilms {
         void Function(int, int, int, Pointer<Uint8>, Pointer<Uint8>, int)
       >('everyfin_films_ask');
 
+  @override
   void listen(FilmTold onTold) {
     final hear = NativeCallable<Void Function(Int32, Int32, Int64, Int64, Pointer<Uint8>)>.listener((
       int place,
@@ -62,7 +86,7 @@ class NativeFilms {
     );
   }
 
-  /// Comes back at once.
+  @override
   void ask(int number, FilmCall call, {required int place, String text = '', String options = '', int value = 0}) =>
       withText(text, (text) => withText(options, (options) => _ask(number, call.index, place, text, options, value)));
 }
@@ -77,35 +101,26 @@ typedef _Question = ({FilmCall call, Completer<int> answer, Stopwatch watch});
 /// How often a film was asked where it is, and the longest that took. That happens too often for a line each.
 typedef _Asked = ({int count, Duration longest});
 
-/// The TV's own library for films. It keeps each in one of five places. Nothing waits for it but whoever asked, and nobody
-/// longer than for a while: it is somebody else's, and may think about something for a minute or forever.
+/// The films on the TV, each in one of five places. Nothing waits for the TV but whoever asked, and nobody longer than for a while:
+/// what plays them is somebody else's, and may think about something for a minute or forever.
 class FilmLibrary {
-  FilmLibrary(this._native, {required Logger logger}) : _logger = logger;
+  FilmLibrary(this._films, {required Logger logger}) : _logger = logger;
 
   static const _places = 5;
-
-  /// What comes for a film that is to go and never was there.
-  static const nothingThere = 1;
-
-  /// What comes instead of a value where there is no such library.
-  static const _missing = -2;
-
-  /// And where it lacks something, as before webOS 26.
-  static const _tooOld = -3;
 
   /// These come many times a second. The first of them show what they look like on this TV.
   static final _frequent = RegExp(r'^\s*\{\s*"(?:currentTime|bufferRange|videoFrame)"');
   static const _shownFrequent = 4;
 
-  final NativeFilms _native;
+  final Films _films;
   final Logger _logger;
-  late final void _hearing = _native.listen(_onTold);
+  late final void _hearing = _films.listen(_onTold);
 
   final _questions = <int, _Question>{};
   int _count = 0;
 
   /// Who hears of the film in a place.
-  final _films = <int, void Function(String event)>{};
+  final _hearers = <int, void Function(String event)>{};
 
   /// The places whose film was told to go and has not gone yet, or not as far as anybody knows.
   final _leaving = <int, Completer<void>>{};
@@ -113,7 +128,7 @@ class FilmLibrary {
   final _heard = <int, int>{};
 
   /// Whether every film that there was is gone.
-  bool get isEmpty => _films.isEmpty && _leaving.isEmpty;
+  bool get isEmpty => _hearers.isEmpty && _leaving.isEmpty;
 
   /// A place for a film in the window of that name, and who hears of it. Throws [PlayerException].
   Future<int> take(String window, void Function(String event) onEvent) async {
@@ -126,21 +141,21 @@ class FilmLibrary {
     }
 
     final place = free;
-    _films[place] = onEvent;
+    _hearers[place] = onEvent;
     _heard[place] = 0;
     _asked[place] = (count: 0, longest: Duration.zero);
     try {
       await ask(FilmCall.take, place: place, text: window);
       return place;
     } on PlayerException {
-      _films.remove(place);
+      _hearers.remove(place);
       rethrow;
     }
   }
 
   int? _findPlace() => Iterable<int>.generate(
     _places,
-  ).where((place) => !_films.containsKey(place) && !_leaving.containsKey(place)).firstOrNull;
+  ).where((place) => !_hearers.containsKey(place) && !_leaving.containsKey(place)).firstOrNull;
 
   /// Until one of the films is gone. What the TV says is about a place and not about a film, so nobody else gets that while
   /// the last one may still say something.
@@ -165,7 +180,7 @@ class FilmLibrary {
   }) {
     final answer = Completer<int>();
     _questions[++_count] = (call: call, answer: answer, watch: Stopwatch()..start());
-    _native.ask(_count, call, place: place, text: text, options: options, value: value);
+    _films.ask(_count, call, place: place, text: text, options: options, value: value);
     return answer.future.timeout(
       limit,
       onTimeout: () {
@@ -178,7 +193,7 @@ class FilmLibrary {
   /// Has the film in that place go, and waits until it is gone, but not longer than [filmCloseLimit]. Nobody hears of it any
   /// more. Its window has to stay until then, because a TV can freeze without it.
   Future<void> release(int place) async {
-    if (_films.remove(place) == null) {
+    if (_hearers.remove(place) == null) {
       return;
     }
 
@@ -206,7 +221,7 @@ class FilmLibrary {
 
     final (:call, :answer, :watch) = _questions.remove(number)!;
     _note(place, call, took: took, waited: watch.elapsed, refusal: text);
-    if (call == FilmCall.unload && value == nothingThere) {
+    if (call == FilmCall.unload && value == FilmAnswer.nothingThere) {
       _onGone(place);
     }
     if (text == null) {
@@ -217,8 +232,8 @@ class FilmLibrary {
     answer.future.ignore();
     final reason = withoutSecrets(text);
     answer.completeError(switch (value) {
-      _missing => PlayerMissing(reason),
-      _tooOld => SystemTooOld(reason),
+      FilmAnswer.missing => PlayerMissing(reason),
+      FilmAnswer.tooOld => SystemTooOld(reason),
       _ => FilmRefusal(reason),
     });
   }
@@ -244,7 +259,7 @@ class FilmLibrary {
     if (event.contains('"unloadCompleted"')) {
       _onGone(place);
     }
-    _films[place]?.call(event);
+    _hearers[place]?.call(event);
   }
 
   /// What the TV says can have the address of the film in it, and with that what signs somebody in.
