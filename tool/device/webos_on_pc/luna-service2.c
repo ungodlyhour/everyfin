@@ -1,6 +1,6 @@
-// The bus of the TV, on which programs ask its services. This writes down every question and answers with what answers.txt has for
-// the address, and with what comes on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses
-// in those words, and so it does with an address that is not in answers.txt: a TV has no such service. For films there is
+// The bus of the TV, on which programs ask its services. This writes down every question, and answers with what answers.txt has for
+// the service, and with what comes on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses
+// in those words, and so it does with a service that is not in answers.txt: a TV has none like that. For films there is
 // apps/client/test/stand_ins/media_service.cc.
 #include <dlfcn.h>
 #include <pthread.h>
@@ -66,6 +66,19 @@ typedef struct {
   char* payload;
 } Answer;
 
+// Of an address in it only the beginning: that of a film has in it what lets somebody in at the server.
+static void note(const char* way, const char* what, const char* payload) {
+  static const char scheme[] = "://";
+  char* clean = strdup(payload);
+  for (char* rest = clean; (rest = strstr(rest, scheme));) {
+    rest += strlen(scheme);
+    const char* end = rest + strcspn(rest, "\"\\");
+    memmove(rest, end, strlen(end) + 1);
+  }
+  fprintf(stderr, "[bus] %s %s %s\n", way, what, clean);
+  free(clean);
+}
+
 static int deliver(void* data) {
   Answer* answer = data;
   pthread_mutex_lock(&lock);
@@ -80,7 +93,7 @@ static int deliver(void* data) {
     message->uses = 1;
     message->token = answer->call;
     message->payload = answer->payload;
-    fprintf(stderr, "[bus] -> %s %s\n", call.method, answer->payload);
+    note("->", call.method, answer->payload);
     call.listener(call.handle, message, call.data);
     LSMessageUnref(message);
   } else {
@@ -284,7 +297,7 @@ void* LSGmainGetContext(LSHandle* handle, LSError* error) { return handle->conte
 
 // With the lock.
 static bool ask(Call asked, const char* address, const char* payload, unsigned long* token) {
-  fprintf(stderr, "[bus] <- %s %s\n", address, payload);
+  note("<-", address, payload);
   if (count + 1 >= MOST_CALLS) {
     return false;
   }

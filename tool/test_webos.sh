@@ -120,6 +120,7 @@ for old in "${kinds[@]}"; do
   expect "and with all that belongs to an end" "The program ends by itself"
   expect "its window goes" "$gone"
   expect_none "and no film outlives that" "the TV freezes"
+  expect_none "what signs somebody in is in no log" "not-for-a-log"
 done
 
 OLD_TV=yes PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended while the next film comes, after one that did not go" \

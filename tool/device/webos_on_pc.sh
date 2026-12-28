@@ -3,7 +3,8 @@
 # It shows what the app and the program around it do, not what a TV does: the TV around them is pretended. Films play by the clock,
 # without a picture or sound: in pictures there is green where the TV would show them. Where it is known what a TV does not take, this one
 # does not either: an arrow without a picture ends the app, and a service that no TV has refuses.
-# What was written down and the pictures land in .toolchain/webos_on_pc. Steps:
+# What was written down and the pictures land in .toolchain/webos_on_pc. The address of a film is not in there, as
+# it can let somebody in. Steps:
 #   back ok up down left right red green yellow blue channelup channeldown guide play pause stop rewind forward 0 to 9
 #                     a button of the remote. Any other number is the code of one
 #   hold:<button>     the same button for two seconds. down:<button> and up:<button> are the beginning and the end of that

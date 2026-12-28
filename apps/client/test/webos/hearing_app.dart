@@ -41,9 +41,10 @@ final _names = {
 };
 
 /// Told to open the first, it plays a film, and with the second that has to go. Nobody has to fetch one: the pretended library takes any
-/// name.
+/// name. In a real one is what signs somebody in, which nobody should find in a log.
 const _film = 'everyfin://film';
 const _noFilm = 'everyfin://nofilm';
+const _signIn = '?ApiKey=not-for-a-log';
 
 final _id = Platform.environment['FLUTTER_APP_ID']!;
 
@@ -105,7 +106,7 @@ Future<void> _hear() async {
 Future<int> _play(FilmLibrary films, FilmWindow window) async {
   final name = await window.open(isFree: true);
   final place = await films.take(name, (_) {});
-  await films.ask(FilmCall.load, place: place, text: _film, options: '{"option":{"windowId":"$name"}}');
+  await films.ask(FilmCall.load, place: place, text: '$_film$_signIn', options: '{"option":{"windowId":"$name"}}');
   await films.ask(FilmCall.play, place: place);
   _say('film plays');
   return place;
