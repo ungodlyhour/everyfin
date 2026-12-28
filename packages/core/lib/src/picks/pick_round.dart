@@ -125,6 +125,9 @@ class PickRound {
   /// Whether nobody looks at it any more.
   bool get isClosed => _isClosed;
 
+  /// Who looks for what right now, to compare it with later. Once somebody has come or gone it is another one for good.
+  Object get choice => (people.value, wish.value);
+
   bool has(Account account) => people.value.any((other) => other.id == account.id);
 
   /// Whoever is in has to have said that it is them.

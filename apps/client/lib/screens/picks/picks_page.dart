@@ -197,7 +197,7 @@ class _PicksPageState extends State<PicksPage> {
       }
 
       switch (start) {
-        case PickStart.begun:
+        case PickStart.begun || PickStart.givenUp:
           break;
         case PickStart.notForAll:
           _say(t('picks_not_for_all'));
@@ -249,9 +249,13 @@ class _PicksPageState extends State<PicksPage> {
       longest == null ? t('picks_any_length') : t('picks_up_to', {'time': formatLength(longest)});
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: ObserveAll([_round.people, _round.wish, _round.time, _services.accounts.all], builder: _build),
+  Widget build(BuildContext context) => PopScope(
+    // The page is still there while it goes, and nothing begins any more that was asked for on it.
+    onPopInvokedWithResult: (didPop, _) => didPop ? _round.close() : null,
+    child: ColoredBox(
+      color: Palette.background,
+      child: ObserveAll([_round.people, _round.wish, _round.time, _services.accounts.all], builder: _build),
+    ),
   );
 
   Widget _build(BuildContext context) => StepPage.suits(context) ? _buildByHand(context) : _buildRow(context);

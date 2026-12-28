@@ -25,6 +25,9 @@ enum PickStart {
 
   /// The server knows nothing of that round any more.
   over,
+
+  /// Meanwhile they have chosen something else, or somebody else has come, or nobody looks at it any more.
+  givenUp,
 }
 
 /// For whom what plays counts as watched, where they did not begin it by [Picks.play].
@@ -173,13 +176,14 @@ class Picks {
   /// Plays [pick] for everybody in the [round], once the server has said that it still suits all of them. Throws when it
   /// says nothing.
   Future<PickStart> play(PickRound round, Pick pick) async {
-    final asked = _player.ask();
+    final (asked, choice, id) = (_player.ask(), round.choice, round.id);
     var chosen = pick;
     if (!isElsewhere) {
-      final id = round.id;
-      final (:start, :versions) = id == null
-          ? (start: PickStart.over, versions: const <String>{})
-          : await _tell(id, pick);
+      final (:start, :versions) = await _tell(id, pick);
+      if (asked != _player.asked.value || round.isClosed || choice != round.choice || id != round.id) {
+        return PickStart.givenUp;
+      }
+
       if (start != PickStart.begun) {
         return start;
       }
@@ -187,12 +191,7 @@ class Picks {
       chosen = Pick(item: pick.item, start: pick.start, versions: versions, genre: pick.genre);
     }
 
-    // Somebody has gone elsewhere meanwhile, or has chosen something else.
-    if (asked != _player.asked.value) {
-      return PickStart.begun;
-    }
-
-    _begin(isElsewhere ? null : (round: round.id!, pick: chosen));
+    _begin(isElsewhere ? null : (round: id!, pick: chosen));
     unawaited(_player.play(chosen.start, tracks: TrackChoice(sourceId: chosen.start.id)));
     return PickStart.begun;
   }

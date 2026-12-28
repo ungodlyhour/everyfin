@@ -533,6 +533,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('does not begin once somebody has left the page', (tester) async {
+      final home = await _Home.open(tester);
+      final _Home(:ctx, :fake) = home;
+      await home.openPage();
+      fake.heldPlay = Completer();
+      await ctx.press([select]);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(page, findsOneWidget, reason: 'it is still on its way out');
+      fake.heldPlay!.complete();
+      await ctx.settle();
+      expect((home.playing, page.evaluate().length), (null, 0));
+      await ctx.finish();
+    });
+
     testWidgets('still counts for all of them after a long time on its own page', (tester) async {
       final home = await _Home.open(tester);
       final _Home(:ctx) = home;

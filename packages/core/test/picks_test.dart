@@ -696,6 +696,43 @@ void main() {
       expect(ctx.player.isIdle, isTrue);
     });
 
+    for (final (what, change) in <(String, void Function(_Context ctx, PickRound round))>[
+      ('somebody else has come', (ctx, round) => round.add(ctx.accounts.find('home/kim')!)),
+      ('they look for something else', (_, round) => round.choose(kind: PickKind.series)),
+      ('nobody looks at it any more', (_, round) => round.close()),
+      (
+        'the server has started again',
+        (ctx, round) {
+          ctx.fake.rounds.clear();
+          round.prepare(10);
+        },
+      ),
+      (
+        'the server is away after it has started again',
+        (ctx, round) {
+          ctx.fake.rounds.clear();
+          ctx.server.answers['POST /everyfin/api/picks/1'] = const ServerUnreachable('away');
+          round.prepare(10);
+        },
+      ),
+    ]) {
+      test('does not begin once $what', () async {
+        final ctx = _Context(others: [_person('ben'), _person('kim')]);
+        ctx.store.values['home/anna/picks'] = '["ben"]';
+        final round = await ctx.open();
+        ctx.fake.heldPlay = Completer();
+        final started = ctx.sut.play(round, round.state.value.handful.first);
+        await pumpEventQueue();
+        change(ctx, round);
+        await pumpEventQueue();
+        ctx.fake.heldPlay!.complete();
+
+        expect(await started, PickStart.givenUp);
+        await pumpEventQueue();
+        expect(ctx.player.isIdle, isTrue);
+      });
+    }
+
     test('is told of once more after what is shown before it', () async {
       final ctx = _Context();
       ctx.playing.addIntro();

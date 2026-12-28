@@ -819,6 +819,7 @@ People who sit together in front of one device, each signed in on it, get films 
 - It says for whom it will count before anybody presses play: for all of them, for one alone while it plays on another device, and for nobody while nothing is noted (PPL-8).
 - **If somebody has a limit**, it says that one of them has that much time left today and that nothing here takes longer. It never says who.
 - Seen to its end it counts as watched for all of them, also when it was started from the page of the film and also after a trailer. The next film and the next episode do not. If another version plays than one that suits all of them, it says that it counts for one alone. It says so too when the server does not count a film for all of them that was started from its own page, such as after a night in which the device slept.
+- It counts for those who are ticked when the film begins. Whoever ticks somebody else or leaves the page before the server has answered has changed their mind, and nothing plays.
 - Back from a film it is where it was. What was begun or marked as watched, here or on its own page, is gone from it, and what is left of the time is asked anew.
 - When the server does not answer, it says so and can try again. After it has started again, there are others without anybody doing anything. While the page of a film is open, or a film from here plays, it does not forget who is there.
 - Nothing is asked of the server for it until somebody presses the button.
