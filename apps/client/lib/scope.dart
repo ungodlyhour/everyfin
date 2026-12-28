@@ -72,7 +72,12 @@ class Services {
       unawaited(_forgetFiles());
     });
     platform.links.begin(_onLink);
-    platform.sibling?.begin((word) => siblingWord.value = SiblingWord.tryParse(word));
+    if (platform.sibling case final Sibling sibling) {
+      sibling.begin((word) => siblingWord.value = SiblingWord.tryParse(word));
+      if (!isCarApp && !preferences.isCarAppExplained.value && !preferences.needsCarAppNote.value) {
+        unawaited(sibling.isMissed().then((missed) => preferences.needsCarAppNote.value = missed));
+      }
+    }
     pages?.begin();
     platform.page?.changesInStore.listen(
       (key) => key == null || key == AccountStore.accountsKey ? accounts.reread() : null,

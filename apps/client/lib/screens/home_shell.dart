@@ -1,4 +1,3 @@
-import 'car_app_notes.dart';
 import 'dart:async';
 
 import 'package:core/core.dart';
@@ -31,6 +30,7 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import '../time_words.dart';
+import 'car_app_notes.dart';
 import 'downloads/here_view.dart';
 import 'exit_dialog.dart';
 import 'find_server.dart';
@@ -736,6 +736,7 @@ class _TabsState extends State<_Tabs> {
       child: NewVersionHost(
         isFree: !widget.areKept && _index == _homeIndex,
         child: CarAppNotes(
+          isHome: _index == _homeIndex,
           child: WithMusicStrip(
             places: _hasBar ? _buildBar(context) : null,
             child: Stack(

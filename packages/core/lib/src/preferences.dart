@@ -137,6 +137,7 @@ class DevicePreferences {
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
       isCarAppExplained = Setting.flag(store, 'car_app_explained', initial: false),
+      needsCarAppNote = Setting.flag(store, 'car_app_pending', initial: false),
       timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
@@ -164,6 +165,9 @@ class DevicePreferences {
 
   /// Whether somebody has read on this phone what there is to know about the app for the screen of a car.
   final Setting<bool> isCarAppExplained;
+
+  /// The next ordinary update no longer says that this copy used to have the screen of a car in it.
+  final Setting<bool> needsCarAppNote;
 
   /// Whether what someone takes along may come where every byte costs something, unless they say otherwise for one.
   final Setting<bool> downloadsMayCost;

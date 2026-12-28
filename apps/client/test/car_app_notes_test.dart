@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'guests.dart';
 import 'harness.dart';
+import 'music_server.dart';
 
 const _restart = 'Restart this phone once, so that Android Auto finds Everyfin video';
 const _apart = 'The car has an app of its own now';
@@ -14,6 +15,7 @@ void main() {
     WidgetTester tester, {
     required bool isForCar,
     bool isMissed = false,
+    bool wait = true,
     CarState car = CarState.away,
     MemoryStore? before,
   }) async {
@@ -26,7 +28,9 @@ void main() {
       ..car = FakeCar(car)
       ..otherApps = FakeApps();
     await ctx.start(phone: phoneSize);
-    await ctx.settle(calmDelay * 2);
+    if (wait) {
+      await ctx.settle(calmDelay * 2);
+    }
     return ctx;
   }
 
@@ -70,6 +74,66 @@ void main() {
     final again = await start(tester, isForCar: false, isMissed: true, before: ctx.platform.store);
     expect(find.text(_apart), findsNothing);
     await again.finish();
+  });
+
+  testWidgets('waits for someone who left the home page to come back', (tester) async {
+    final ctx = await start(tester, isForCar: false, isMissed: true, wait: false);
+    await ctx.fingers.tap(tester.getCenter(find.text('Zed').last));
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsNothing);
+
+    await ctx.back();
+    await ctx.settle(calmDelay);
+    expect(find.text(_apart), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('waits on another tab and while music plays at home', (tester) async {
+    final ctx = await start(tester, isForCar: false, isMissed: true, wait: false);
+    await ctx.fingers.tap(tester.getCenter(find.text('Search').last));
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsNothing);
+
+    ctx.server.answers.addAll(songAnswers);
+    await ctx.playSongs(1);
+    await ctx.back();
+    expect(ctx.session.player.isIdle, isFalse);
+    await ctx.fingers.tap(tester.getCenter(find.text('Home').last));
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsNothing);
+
+    await ctx.session.player.stop();
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('waits while the app is out of sight', (tester) async {
+    final ctx = await start(tester, isForCar: false, isMissed: true, wait: false);
+    hideApp(tester);
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsNothing);
+    showApp(tester);
+    await ctx.settle(calmDelay * 2);
+    expect(find.text(_apart), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('remembers what it still has to say after an ordinary update', (tester) async {
+    final ctx = await start(tester, isForCar: false, isMissed: true, wait: false);
+    expect(find.text(_apart), findsNothing);
+    await ctx.finish();
+
+    final again = await start(tester, isForCar: false, before: ctx.platform.store);
+    expect(find.text(_apart), findsOneWidget);
+    await again.finish();
+
+    final last = await start(tester, isForCar: false, before: again.platform.store);
+    expect(find.text(_apart), findsNothing);
+    await last.finish();
   });
 
   testWidgets('any other usual app says nothing of it', (tester) async {
