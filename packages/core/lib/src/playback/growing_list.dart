@@ -194,6 +194,19 @@ class GrowingList {
   /// Whether a text read from there goes on where this list ends.
   bool isRest(String text) => _lastName != null && text.startsWith(_lastName!);
 
+  /// Takes in what is new. The server never shortens its list. After an evening it is longer than a second of the video, so
+  /// only the [rest] is read, wherever the server allows that. Throws [PlayerException].
+  Future<void> readNew(PlaylistRelay relay, {Duration limit = playlistLimit}) async {
+    if (rest case (:final file, :final from)) {
+      final text = await relay.readFrom(file, from);
+      if (text != null && isRest(text)) {
+        return read(text, from: from);
+      }
+    }
+
+    read(await relay.read(uri, limit: limit));
+  }
+
   /// Takes in the list, or its [rest], which starts at byte [from].
   void read(String text, {int from = 0}) {
     _weight = from + text.length;
