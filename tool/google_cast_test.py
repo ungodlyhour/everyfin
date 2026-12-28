@@ -76,11 +76,11 @@ class Licences(unittest.TestCase):
 
 
 class Asleep(unittest.TestCase):
-    def find(self, *parts, mapping="org.everyfin.Hand -> a0:\n"):
+    def find(self, *parts, asked="org.everyfin.Beginnings", mapping="org.everyfin.Hand -> a0:\n"):
         with tempfile.TemporaryDirectory() as folder:
             files = [pathlib.Path(folder) / name for name in ("AndroidManifest.xml", "mapping.txt")]
-            files[0].write_text(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>
-                {"".join(parts)}</application></manifest>""")
+            files[0].write_text(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <application android:appComponentFactory="{asked}">{"".join(parts)}</application></manifest>""")
             files[1].write_text(mapping)
             return sut.find_awake(*files)
 
@@ -97,6 +97,9 @@ class Asleep(unittest.TestCase):
             '<receiver android:name="com.google.Hears" android:enabled="true"/>',
             '<receiver android:name="androidx.mediarouter.Moves"/>',
         ), ["com.google.Begins", "com.google.Hears", "androidx.mediarouter.Moves"])
+
+    def test_finds_that_android_asks_somebody_else(self):
+        self.assertEqual(len(self.find(asked="androidx.core.app.CoreComponentFactory")), 1)
 
     def test_finds_classes_that_are_one(self):
         self.assertEqual(len(self.find(mapping="com.google.A -> a:\n    int $r8$classId -> a\n")), 1)

@@ -4,12 +4,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 
+private const val RUNTIME = "com.google.android.datatransport.runtime"
+
+/** Android begins this one by itself, as much as a day after a cast. */
+const val SENDING = "$RUNTIME.scheduling.jobscheduling.JobInfoSchedulerService"
+
 /** The manifest has them switched off. */
 private val PARTS = listOf(
-    "backends.TransportBackendDiscovery",
-    "scheduling.jobscheduling.JobInfoSchedulerService",
-    "scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
-).map { "com.google.android.datatransport.runtime.$it" }
+    "$RUNTIME.backends.TransportBackendDiscovery",
+    SENDING,
+    "$RUNTIME.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
+)
 
 /**
  * What tells Google how casting went. Android remembers what is said of it here, also once the app has ended. So this loads

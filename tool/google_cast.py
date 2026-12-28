@@ -27,6 +27,7 @@ https://developers.google.com/cast/docs/terms
 {}
 
 What is open source in it, as Google names it, with the licence of each:"""
+BEGINNINGS = "org.everyfin.Beginnings"
 PARTS = {"activity", "activity-alias", "provider", "receiver", "service"}
 
 xml.register_namespace("", SPACE)
@@ -88,11 +89,13 @@ def licences(gradle: pathlib.Path, file: pathlib.Path) -> None:
 
 
 def find_awake(manifest: pathlib.Path, mapping: pathlib.Path) -> list[str]:
-    """What Android could start in the <manifest>, and what stands in the <mapping> of the compiler where it has made one class of
-    several. Android loads all of such a class for any of them."""
-    parts = xml.parse(manifest).getroot().find("application")
-    awake = [part.get(f"{ANDROID}name") for part in parts if part.tag in PARTS and part.get(f"{ANDROID}enabled") != "false"]
+    """What Android could start in the <manifest>, also because it does not ask us, and what stands in the <mapping> of the
+    compiler where it has made one class of several. Android loads all of such a class for any of them."""
+    app = xml.parse(manifest).getroot().find("application")
+    awake = [part.get(f"{ANDROID}name") for part in app if part.tag in PARTS and part.get(f"{ANDROID}enabled") != "false"]
     awake = [name for name in awake if name.startswith(("com.google.", "androidx.mediarouter."))]
+    if (asked := app.get(f"{ANDROID}appComponentFactory")) != BEGINNINGS:
+        awake.append(f"what {asked} lets begin in place of {BEGINNINGS}")
     return awake + (["classes that are one with those of others"] if "$r8$classId" in mapping.read_text() else [])
 
 
