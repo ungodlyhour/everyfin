@@ -895,6 +895,24 @@ void main() {
       });
     }
 
+    for (final (name, hasWatched) in [('nothing else', false), ('what was watched here, too', true)]) {
+      test('an app that was begun anew leaves a server alone that does not answer, and is to hear $name', () async {
+        nights.readyAt = start.subtract(const Duration(hours: 1));
+        await take('film');
+        if (hasWatched) {
+          await ctx.run(() => ctx.of().note('film', (note) => note.mark(isPlayed: true, now: start), isTold: false));
+        }
+        home.isAway = true;
+        await ctx.restart();
+        ctx.downloads.isSeen = () => false;
+        await refresh();
+        expect(next(), inInclusiveRange(120, 130));
+        home.isAway = false;
+        await refresh();
+        expect(next(), inInclusiveRange(30, 40));
+      });
+    }
+
     test('nobody asks for what comes to nothing, or for what somebody has wait', () async {
       await take('film');
       await ctx.run(() => ctx.of().pause(wish(), isPaused: true));

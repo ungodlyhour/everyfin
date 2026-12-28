@@ -222,7 +222,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   bool _isNightDue = false;
   bool _isAskedAgain = false;
 
-  /// When the server was last asked for that in this run of the app, and whether it answered.
+  /// When the server was last asked for that in this run of the app, or for what comes before it, and whether it answered.
   ({DateTime at, bool isHeard})? _lastNight;
   final _changes = StreamController<LibraryChange>.broadcast(sync: true);
   Future<bool>? _telling;
@@ -1015,16 +1015,25 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Tells the server what it has missed, also about titles that were taken away since. Returns false when it did not
   /// listen.
-  Future<bool> tell() => _telling ??= _ask(_tell).whenComplete(() => _telling = null);
+  Future<bool> tell() => _telling ??= _askFirst(_tell).whenComplete(() => _telling = null);
 
   /// Asks what has changed there, and finds the next episodes.
-  Future<void> compare() => _comparing ??= _ask(() async {
+  Future<void> compare() => _comparing ??= _askFirst(() async {
     if (wishes.isNotEmpty) {
       await _renew();
       await _findNext();
     }
     await askNights(again: true);
   }).whenComplete(() => _comparing = null);
+
+  /// The same as [_ask] for what comes before [askNights]. Nothing is asked there any more when the server is away already.
+  Future<bool> _askFirst(Future<void> Function() work) async {
+    final isHeard = await _ask(work);
+    if (!isHeard) {
+      _lastNight = (at: _now(), isHeard: false);
+    }
+    return isHeard;
+  }
 
   /// Whether something may come of what the server is to make while nobody watches, so that it is worth asking.
   bool get hasNights => wishes.any((wish) => !(nightOf(wish)?.state.isStuck ?? true));
