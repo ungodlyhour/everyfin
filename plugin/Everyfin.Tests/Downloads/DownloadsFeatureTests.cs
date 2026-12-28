@@ -232,6 +232,33 @@ public sealed class DownloadsFeatureTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.OK, """{"orders":[]}"""), await Ask(HttpMethod.Get, "orders"));
     }
 
+    // The server may end, or a disk be full, before all orders are forgotten.
+    [Fact]
+    public async Task Turned_off_it_hands_out_nothing_and_forgets_later_what_it_could_not_at_once()
+    {
+        await Save();
+        var id = await Order();
+        await UntilMade(id);
+        var notes = _jellyfin.Jellyfin.At($"data/everyfin/people/{_kim.Id:N}");
+        File.SetUnixFileMode(notes, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.Null(await Save(isOn: false));
+            Assert.Equal((HttpStatusCode.NotFound, """{"state":"off"}"""), await Ask(HttpMethod.Get, $"orders/{id}/file"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(notes, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.Equal(["film"], _jellyfin.Files);
+        await using var again = new WebServer([typeof(DownloadsFeature)], jellyfin: _jellyfin);
+        await again.InitializeAsync();
+
+        await Until(() => Task.FromResult(_jellyfin.Files.Length == 0));
+        Assert.Empty(_jellyfin.NewOrders().GetOf(_kim, "phone"));
+    }
+
     [Fact]
     public async Task The_page_says_how_it_stands()
     {

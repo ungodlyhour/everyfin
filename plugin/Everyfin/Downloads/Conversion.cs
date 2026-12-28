@@ -117,14 +117,22 @@ public sealed class Conversion : Work
     public DateTimeOffset? Foretell(Recipe recipe) => Foretell(_orders.GetTurns(), recipe.GetWork(recipe.Seconds));
 
     /// <summary>
-    /// Deletes what nobody wants any more, what is half done, and what is made of a file that is gone or another one by now. What cannot be
-    /// deleted is tried again within the hour.
+    /// Deletes what nobody wants any more, what is half done, and what is made of a file that is gone or another one by now. All of it goes once
+    /// it is turned off. What cannot be deleted is tried again within the hour.
     /// </summary>
     public void Tidy()
     {
         try
         {
-            _orders.Tidy();
+            if (_setup is null)
+            {
+                _orders.Clear();
+            }
+            else
+            {
+                _orders.Tidy();
+            }
+
             foreach (var film in _orders.Films.Where(film => !IsMaking(film) && IsLost(film)))
             {
                 _orders.Change(film.Id, film => film.Empty());

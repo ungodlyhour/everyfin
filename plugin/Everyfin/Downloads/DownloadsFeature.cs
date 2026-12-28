@@ -88,7 +88,6 @@ public sealed class DownloadsFeature : Feature
         _conversion.Setup = GetSetup(changed);
         if (!changed.IsOn)
         {
-            _orders.Clear();
             _conversion.Tidy();
         }
 
@@ -162,9 +161,14 @@ public sealed class DownloadsFeature : Feature
     /// <summary>A file like any other, so whoever was broken off goes on where that was.</summary>
     private IResult GetFile(string order, Person person, ClaimsPrincipal who)
     {
+        if (!_settings.IsOn)
+        {
+            return Say(State.Off, StatusCodes.Status404NotFound);
+        }
+
         if (_orders.GetOf(person, GetDevice(who)).FirstOrDefault(ordered => ordered.Order.Id == order) is not { Film: var film })
         {
-            return Say(_settings.IsOn ? State.Unknown : State.Off, StatusCodes.Status404NotFound);
+            return Say(State.Unknown, StatusCodes.Status404NotFound);
         }
 
         return GetStateOf(person, film) switch

@@ -92,7 +92,7 @@ public sealed class Orders
         lock (_turn)
         {
             LoadAll();
-            foreach (var person in _persons.Keys.ToArray())
+            foreach (var person in _persons.Where(person => !person.Value.Orders.IsEmpty).Select(person => person.Key).ToArray())
             {
                 Note(person, new([], null));
             }
