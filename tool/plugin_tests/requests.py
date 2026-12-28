@@ -81,12 +81,14 @@ def share_film(jellyfin, seerr, number, tag):
     seerr.call("POST", "settings/jellyfin/library/sync")
     for library in seerr.call("GET", "settings/jellyfin/library"):
         seerr.call("PUT", f"settings/jellyfin/library/{library['id']}", {"enabled": True})
-    seerr.call("POST", "settings/jellyfin/sync", {"start": True})
+    # It may say that it is through before it has begun, or have looked too early, so what counts is whether it knows the film.
     for _ in range(60):
-        time.sleep(1)
         if not seerr.call("GET", "settings/jellyfin/sync")["running"]:
+            seerr.call("POST", "settings/jellyfin/sync", {"start": True})
+        time.sleep(1)
+        if (seerr.call("GET", f"movie/{number}").get("mediaInfo") or {}).get("jellyfinMediaId") == film["Id"]:
             return film["Id"]
-    raise AssertionError("Seerr does not get through the library")
+    raise AssertionError("Seerr does not find the film in the library")
 
 
 def check(jellyfin):
