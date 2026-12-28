@@ -177,6 +177,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leaves the picture as bare as it was', (tester) async {
+      final (ctx, mouse) = await play(tester);
+      await ctx.settle(controlsTimeout);
+      expect((hasControls(), mouse.isShown), (false, false));
+
+      final hand = await hold(ctx, mouse);
+      expect((speedOf(ctx), hasControls(), hasArrow()), (2, false, false));
+      await hand.moveTo(_picture + const Offset(3, 2));
+      await hand.release();
+
+      expect((speedOf(ctx), hasControls(), hasArrow(), mouse.isShown), (1, false, false, false));
+      await mouse.moveTo(_picture + const Offset(20, 0));
+      expect((hasControls(), hasArrow(), mouse.isShown), (true, true, true));
+      await ctx.finish();
+    });
+
     testWidgets('is a slow click while the video is paused', (tester) async {
       final (ctx, mouse) = await play(tester);
       await mouse.press();

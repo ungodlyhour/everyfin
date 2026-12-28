@@ -577,7 +577,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// finger asks for that on the picture, see [_onClick].
   void _onHand() {
     _player.noteActivity();
-    if (!_areControlsWanted && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!_areControlsWanted && !_isHeldFast && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
       _areControlsWanted = true;
       _refresh();
     }
@@ -802,17 +802,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _showControls(_besideControls);
   }
 
-  void _onHeldFast(bool isHeldFast) {
-    if (mounted) {
-      _isHeldFast = isHeldFast;
-      _offerEnd?.cancel();
-      if (!isHeldFast && !_isOfferOld) {
-        // Nobody saw it meanwhile.
-        _renewOffer(isPassing: _isOfferPassing);
-      }
-      _refresh();
-      _hideSoon();
+  void _onFast({required bool hadControls}) {
+    _areControlsWanted = _areControlsWanted && hadControls;
+    _isHeldFast = true;
+    _offerEnd?.cancel();
+    _refresh();
+  }
+
+  void _onFastEnd() {
+    if (!mounted) {
+      return;
     }
+
+    _isHeldFast = false;
+    if (!_isOfferOld) {
+      // Nobody saw it meanwhile.
+      _renewOffer(isPassing: _isOfferPassing);
+    }
+    _areControlsWanted ? _refresh() : _hideControls();
+    _hideSoon();
   }
 
   void _scrub(int direction, RemotePress press) {
@@ -1185,7 +1193,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       isReady: _isReady && !_isCovered,
       hasControls: _hasControls,
       onTap: _onTap,
-      onHeldFast: _onHeldFast,
+      onFast: _onFast,
+      onFastEnd: _onFastEnd,
       brightness: hasLevels ? _hold.brightness : null,
       loudness: hasLevels && volume != null ? (get: volume.get, set: (level) => unawaited(volume.set(level))) : null,
       edges: EdgeInsets.fromLTRB(

@@ -34,7 +34,8 @@ class VideoHand extends StatefulWidget {
     required this.isReady,
     required this.hasControls,
     required this.onTap,
-    required this.onHeldFast,
+    required this.onFast,
+    required this.onFastEnd,
     this.brightness,
     this.loudness,
     this.edges = EdgeInsets.zero,
@@ -52,8 +53,10 @@ class VideoHand extends StatefulWidget {
   /// Shows the controls, or hides them.
   final VoidCallback onTap;
 
-  /// Says when holding begins to play at double speed, and when that ends.
-  final ValueChanged<bool> onHeldFast;
+  /// Holding begins to play at double speed. `hadControls` says whether there were any before the press: a mouse brings
+  /// them with it.
+  final void Function({required bool hadControls}) onFast;
+  final VoidCallback onFastEnd;
 
   /// What a pull up or down is for at the left and at the right. Null where it does nothing.
   final HandLevel? brightness;
@@ -135,6 +138,7 @@ class _VideoHandState extends State<VideoHand> {
 
   /// Before it was made faster.
   double? _usualSpeed;
+  bool _hadControls = false;
   late final List<void Function()> _stops;
 
   Playback get _playback => widget.player.playback;
@@ -181,6 +185,7 @@ class _VideoHandState extends State<VideoHand> {
   void _clearSign() => _sign.value = null;
 
   void _onDown(PointerDownEvent event) {
+    _hadControls = widget.hasControls;
     if (!fingers.contains(event.kind)) {
       return;
     }
@@ -282,7 +287,7 @@ class _VideoHandState extends State<VideoHand> {
     _isSpent = true;
     unawaited(Feedback.forLongPress(context));
     _usualSpeed = _playback.state.value.speed;
-    widget.onHeldFast(true);
+    widget.onFast(hadControls: _hadControls);
     _show(const _SpeedSign(speed: _fast), at: Alignment.topCenter, isLasting: true);
     unawaited(widget.player.setSpeed(_fast));
     return true;
@@ -307,7 +312,7 @@ class _VideoHandState extends State<VideoHand> {
     if (_playback.state.value.speed == _fast) {
       unawaited(widget.player.setSpeed(speed));
     }
-    widget.onHeldFast(false);
+    widget.onFastEnd();
     return true;
   }
 
