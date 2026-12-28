@@ -143,6 +143,12 @@ void main() {
       expect(readCapabilities(newPhilips()).segmentVideoCodecs, isNot(contains('av1')), reason: 'nobody else gets it');
     });
 
+    test('has channels in pieces that are ready once the server has listened to them', () {
+      final profile = mapDeviceProfile(readCapabilities(newPhilips()), maxBitrate: 8000000, isLive: true);
+
+      expect(profile.transcodingProfiles.first.segmentLength, 2);
+    });
+
     test('has the server convert Dolby Vision alone where nothing decodes it', () {
       final facts = newPhilips();
       (facts['video']! as List<Object?>).removeWhere((decoder) => decoder.toString().contains('[32, 256]'));

@@ -207,6 +207,8 @@ PlaybackCapabilities readCapabilities(Map<Object?, Object?> facts) {
     audioCodecs: [...decoded],
     passedOn: passedOn,
     segmentFormat: SegmentFormat.ts,
+    // One is ready as soon as the server has listened to the channel.
+    channelPieceSeconds: 2,
     segmentVideoCodecs: [
       ...const ['h264', 'hevc'].where((codec) => video.any((support) => support.codec == codec)),
     ],

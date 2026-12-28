@@ -125,6 +125,8 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeTyp
     ],
     audioCodecs: known(_sound),
     segmentFormat: SegmentFormat.ts,
+    // One is ready as soon as the server has listened to the channel.
+    channelPieceSeconds: 2,
     segmentVideoCodecs: known(_segmentVideo),
     fmp4VideoCodecs: known(const ['av1']),
     segmentAudioCodecs: known(_segmentSound),
