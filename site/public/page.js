@@ -108,16 +108,37 @@
   hint.textContent = matchMedia('(hover: hover)').matches ? 'Arrow keys and numbers change the picture.' : 'Swipe the picture, or press a number.';
   hint.hidden = false;
 
-  // The app itself, in the TV. Nothing of it is fetched before somebody asks for it.
+  // The app itself, in the TV. It starts with a press. Nothing of it is fetched before somebody comes near.
   const invite = document.querySelector('.invite');
   const [start, words] = invite.children;
   const about = [...words.childNodes];
   const ask = () => import('./live.js');
   invite.hidden = false;
   start.addEventListener('pointerdown', () => ask().catch(() => {}), { once: true });
+  // Then it starts as good as at once: what it needs is there already. Not where the browser says that this costs money or time.
+  const { connection } = navigator;
+  const isDear = () => connection && (connection.saveData || connection.type === 'cellular' || /[23]g/.test(connection.effectiveType));
+  const comeNear = () => isDear() || ask().then(({ fetchAhead }) => fetchAhead()).catch(() => {});
+  const glass = invite.parentElement;
+  let stay;
+  // A mouse on its way to somewhere else comes past as well, and a finger that scrolls the page. For that one no pointer goes up.
+  glass.addEventListener('pointerenter', ({ pointerType }) => { stay = pointerType !== 'touch' && setTimeout(comeNear, 200) });
+  glass.addEventListener('pointerleave', () => clearTimeout(stay));
+  glass.addEventListener('pointerup', ({ pointerType, target }) => pointerType === 'touch' && !start.contains(target) && comeNear());
+  glass.addEventListener('focusin', comeNear);
+  // Who has pressed it knows where it is.
   start.addEventListener('click', () => {
+    invite.classList.add('is-known');
     words.replaceChildren(...about);
     ask().then(({ begin }) => begin(tv.now()), () => { words.textContent = 'It did not come. The pictures stay.' });
+  });
+  // It lies where a finger swipes the picture.
+  let from;
+  start.addEventListener('pointerdown', ({ clientX }) => { from = clientX });
+  start.addEventListener('pointerup', ({ clientX, pointerType }) => {
+    if (pointerType === 'touch' && Math.abs(clientX - from) > 30) {
+      tv.move(clientX < from ? 1 : -1);
+    }
   });
   // Whoever clicks what they see on the TV means the same. For a finger it is a picture to swipe.
   tv.list.addEventListener('click', ({ pointerType }) => {
@@ -128,18 +149,9 @@
   });
 
   // The light switch. It starts as the visitor's device has it.
-    invite.classList.add('is-known');
   const root = document.documentElement;
   const button = document.querySelector('.switch');
   const bright = matchMedia('(prefers-color-scheme: light)');
-  // It lies where a finger swipes the picture.
-  let from;
-  start.addEventListener('pointerdown', ({ clientX }) => { from = clientX });
-  start.addEventListener('pointerup', ({ clientX, pointerType }) => {
-    if (pointerType === 'touch' && Math.abs(clientX - from) > 30) {
-      tv.move(clientX < from ? 1 : -1);
-    }
-  });
   const isLight = () => (root.dataset.light ? root.dataset.light === 'on' : bright.matches);
   const bars = all('meta[name=theme-color]');
   const colours = bars.map((bar) => bar.content);

@@ -14,7 +14,9 @@ const KEYS = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowR
 const SHIFT = 8;
 const PATIENCE = 60_000;
 /** Whatever belongs to trying the app out, and to nobody who only reads the page. */
-const ofApp = (url) => /\/(try\/|live\.|remote\.)/.test(url);
+const ofApp = (url) => /\/(try\/|live\.|light\.)/.test(url);
+/** In bytes. Of what the app fetches after a press, nothing is larger when somebody came near before that. */
+const SMALL = 30_000;
 
 suite('The start page', () => {
   let site;
@@ -30,11 +32,12 @@ suite('The start page', () => {
   });
 
   /** [blocked] are addresses that never come, and [early] runs before anything of a page does. */
-  const open = async ({ way = '', width = 1440, height = 900, hasFinger = false, blocked = [], early } = {}) => {
+  const open = async ({ width = 1440, height = 900, hasFinger = false, hasLessMotion = false, blocked = [], early } = {}) => {
     page = await openBrowser(browser, 'about:blank', { width, height, early, more: [...swift, hasFinger ? finger : mouse] });
     if (hasFinger) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    if (hasLessMotion) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     if (blocked.length) await page.send('Network.setBlockedURLs', { urls: blocked });
-    await page.send('Page.navigate', { url: `${site.origin}/${way}` });
+    await page.send('Page.navigate', { url: `${site.origin}/` });
 
     const wait = async (what, find) => {
       for (const end = Date.now() + PATIENCE; Date.now() < end; await sleep(100)) {
@@ -99,20 +102,106 @@ suite('The start page', () => {
       await key('Enter');
       return until('The film', ({ film }) => film && !film.isPaused && film.at > 20);
     };
-    await wait('The invitation', () => page.run(`document.readyState === 'complete' && !!document.querySelector('.invite:not([hidden]), .table')`));
+    await wait('The invitation', () => page.run(`document.readyState === 'complete' && !!document.querySelector('.invite:not([hidden])')`));
     return { look, point, press, tap, key, wheel, until, wait, start, play };
   };
 
+  /** What the browser says of the line. */
+  const line = (facts) => `Object.defineProperty(navigator, 'connection', { value: ${JSON.stringify(facts)} });`;
+  const good = line({ effectiveType: '4g', saveData: false });
+
   test('loads nothing of the app for whoever only reads', async () => {
-    const { point, wheel, key, look, until } = await open();
-    await point('.invite button');
-    await point('.glass', { y: 0.2 });
-    await key('ArrowRight');
-    await until('The next picture', () => page.run(`document.querySelector('a[href="#tv-2"]').matches('[aria-current]')`));
-    await wheel('.glass');
+    const { point, wheel, look } = await open({ early: good });
+    await point('.words h1');
+    await wheel('.words .lede');
     assert.ok((await look()).scroll > 0);
+    await page.run(`scrollTo({ top: 0, behavior: 'instant' })`);
+    // On its way to somewhere else.
+    await point('.glass');
+    await point('.words h1');
     await sleep(1000);
     assert.deepEqual(page.asked.filter(ofApp), []);
+  });
+
+  test('loads nothing in advance where that costs money or time', async () => {
+    for (const facts of [{ effectiveType: '4g', saveData: true }, { effectiveType: '3g' }, { effectiveType: '4g', type: 'cellular' }]) {
+      const { point, key, until } = await open({ early: line(facts) });
+      await point('.invite button');
+      await key('ArrowRight');
+      await until('The next picture', () => page.run(`document.querySelector('a[href="#tv-2"]').matches('[aria-current]')`));
+      await sleep(1000);
+      assert.deepEqual(page.asked.filter(ofApp), [], JSON.stringify(facts));
+      if (facts.type !== 'cellular') await page.close();
+    }
+  });
+
+  const ways = {
+    'with a mouse': [{}, ({ point }) => point('.glass', { y: 0.1 })],
+    'with the keys': [{}, ({ key }) => key('ArrowRight')],
+    'with a finger': [{ hasFinger: true, width: 1180, height: 820 }, ({ tap }) => tap('.screens', { y: 0.1 })],
+  };
+  for (const [name, [options, comeNear]] of Object.entries(ways)) {
+    test(`loads in advance what the app begins with for whoever comes near ${name}, and starts with a press`, async () => {
+      const tools = await open({ ...options, early: good });
+      await comeNear(tools);
+      const { all, wasm } = JSON.parse(await page.run(`fetch('try/ahead.json').then((answer) => answer.text())`));
+      await tools.wait('All of it', () => page.run(`(${JSON.stringify([...all, ...wasm])}).every((name) => performance.getEntriesByName(new URL('try/' + name, location.href).href).some(({ responseEnd }) => responseEnd))`));
+      assert.equal((await tools.look()).address, undefined);
+      await sleep(300);
+      const count = site.asked.length;
+      await tools.start();
+      // The keys have changed the picture to a channel, which plays.
+      assert.deepEqual(site.asked.slice(count).filter(({ path, size }) => size > SMALL && !path.startsWith('/try/play.')), []);
+    });
+  }
+
+  test('has an invitation that breathes until somebody comes to it or has been in the app', async () => {
+    const { point, press, start, until } = await open();
+    const breath = () => page.run(`(() => { const it = document.querySelector('.invite button'); const [one] = it.getAnimations({ subtree: true }).filter(({ animationName }) => animationName === 'breathe'); return one?.playState ?? 'none'; })()`);
+    assert.equal(await breath(), 'running');
+    await point('.invite button');
+    assert.equal(await breath(), 'paused');
+    await point('.words h1');
+    assert.equal(await breath(), 'running');
+    await page.run(`document.querySelector('.invite button').focus({ focusVisible: true })`);
+    assert.equal(await breath(), 'paused');
+    await start();
+    await press('.under .off');
+    await until('The picture', ({ isLive }) => !isLive);
+    await point('.words h1');
+    await page.run('document.activeElement.blur()');
+    assert.equal(await breath(), 'none');
+  });
+
+  test('has the invitation shine as much for whoever wants less motion, and stand still', async () => {
+    await open({ hasLessMotion: true });
+    const now = await page.run(`(() => { const { animationName, opacity, transform, boxShadow } = getComputedStyle(document.querySelector('.invite button'), '::before'); return { animationName, opacity, transform, isLit: boxShadow !== 'none' }; })()`);
+    assert.deepEqual(now, { animationName: 'none', opacity: '1', transform: 'none', isLit: true });
+  });
+
+  test('goes on to the next picture when a finger swipes over the button', async () => {
+    const { wait, look } = await open({ hasFinger: true, width: 390, height: 844 });
+    const from = await page.run(`(({ x, y, width, height }) => ({ x: x + width * .7, y: y + height / 2 }))(document.querySelector('.invite button').getBoundingClientRect())`);
+    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (const step of [20, 40, 60, 80]) await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...from, x: from.x - step }] });
+    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait('The next picture', () => page.run(`document.querySelector('a[href="#tv-2"]').matches('[aria-current]')`));
+    await sleep(500);
+    assert.equal((await look()).address, undefined);
+  });
+
+  test('lights the room by what is on the screen once it is dark, and draws nothing while that stands still', async () => {
+    const { start, press, wait } = await open({ early: `(() => { const real = requestAnimationFrame; self.steps = 0; self.requestAnimationFrame = (step) => { steps++; return real(step); }; })();` });
+    await start();
+    const isLit = () => page.run(`document.querySelector('.glow canvas').getContext('2d').getImageData(0, 0, 4, 1).data.every((part, at) => at % 4 < 3 || part === 255)`);
+    assert.equal(await isLit(), false, 'by day there is the sun');
+    await press('.switch');
+    await wait('The light', isLit);
+    await wait('Rest', async () => {
+      const before = await page.run('steps');
+      await sleep(1000);
+      return before === await page.run('steps');
+    });
   });
 
   test('has the app begin where the picture was, and gives it the keys', async () => {
@@ -289,40 +378,5 @@ suite('The start page', () => {
     await page.run('history.back()');
     await until('The page', ({ isLive, isFilled, address }) => !isLive && !isFilled && address === undefined);
     assert.equal((await look()).steps, steps + 1, 'the step of the app is ahead, where it harms nobody');
-  });
-
-  suite('with the remote', () => {
-    test('loads nothing of the app for whoever only points, however wide the window is', async () => {
-      const { point, wheel, look } = await open({ way: '?way=b' });
-      for (const width of [1440, 600]) {
-        await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-        await point('.words h1');
-        await point('.glass');
-        await point('.glass', { y: 0.6 });
-        await sleep(1000);
-      }
-      const { isLive, address } = await look();
-      assert.deepEqual([isLive, address], [false, undefined]);
-      await wheel('.glass');
-      assert.ok((await look()).scroll > 0, 'the page is still there to read');
-      assert.deepEqual([...new Set(page.asked.filter(ofApp).map((url) => new URL(url).pathname))].sort(), ['/remote.css', '/remote.js']);
-    });
-
-    test('wakes the TV for whoever clicks it', async () => {
-      const { start } = await open({ way: '?way=b' });
-      await start('.glass');
-    });
-
-    test('does what a keyboard does, and is off when it is switched off', async () => {
-      const { start, press, until } = await open({ way: '?way=b' });
-      await start('.key.power');
-      await press('.key.ArrowRight');
-      await press('.key.Enter');
-      await until('Another film', ({ address, has }) => address.startsWith('#title/') && has === 'app');
-      await press('.key.BrowserBack');
-      await until('Home', ({ address }) => address === '');
-      await press('.key.power');
-      await until('The picture', ({ isLive, address }) => !isLive && address === undefined);
-    });
   });
 });

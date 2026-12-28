@@ -1,4 +1,4 @@
-// The app itself, in the TV of the start page. page.js fetches this and live.css once somebody wants to try it out. What the
+// The app itself, in the TV of the start page. page.js fetches this and live.css once somebody comes near the TV. What the
 // frame shows is /try/: the web app as it is, with a server that is only pretended inside of it (site/try). It is never taken out
 // of the page and put in again, which would load it anew: filling the screen and going back only gives it another size.
 import { Light } from './light.js';
@@ -493,7 +493,26 @@ function makePanel(live) {
 const isAble = () => typeof WebAssembly === 'object';
 
 /** One sentence for whoever waited. */
-export const nameProblem = ({ message }) => (Object.values(WORDS).includes(message) ? message : WORDS.broken);
+const nameProblem = ({ message }) => (Object.values(WORDS).includes(message) ? message : WORDS.broken);
+
+let ahead;
+
+/** Has the browser fetch what the app begins with, after all that is more urgent. It finds that again when the app asks for it. */
+export const fetchAhead = () =>
+  (ahead ??= (async () => {
+    if (!isAble()) {
+      return;
+    }
+
+    const files = await (await fetch('try/ahead.json')).json();
+    // As start.js chooses.
+    const isChromium = navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/');
+    await Promise.all([...files.all, ...files[isChromium ? 'wasm' : 'script']].map(async (name) => {
+      const { body } = await fetch(`try/${name}`, { priority: 'low' });
+      // Nobody needs it here. The browser keeps only what has come to its end.
+      await body.pipeTo(new WritableStream());
+    }));
+  })().catch(() => {}));
 
 let live;
 

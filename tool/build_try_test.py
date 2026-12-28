@@ -28,10 +28,13 @@ class BuildTryTest(unittest.TestCase):
         self.main = self.save("main.wasm", b"the app")
         self.words = self.save_folder("content", {"assets/en.json": b"words"})
         letters = self.save_folder("letters", {"noto.woff2": b"letters"})
-        known = {"wasm": self.main, "content": self.words, "letters": letters, "revision": "1", "madeOf": made_of or build_try.count_sources("app")}
+        self.engine = self.save_folder("engine", {f"{name}.{kind}": b"draws" for name in ("skwasm", "canvaskit") for kind in ("js", "wasm")})
+        parts = {name: self.save(file, name.encode()) for name, file in {"support": "main.mjs", "script": "main.js", "hls": "hls.js"}.items()}
+        self.parts = {"wasm": self.main, "engine": self.engine, "content": self.words, "letters": letters, **parts}
+        known = {**self.parts, "revision": "1", "madeOf": made_of or build_try.count_sources("app")}
         self.start = self.save("start.js", f"self.everyfinFiles = {json.dumps(known)};\nthe app begins".encode())
         self.icon = self.save("icon.svg", b"an icon")
-        self.write("index.html", f'<title>Everyfin</title><link rel="icon" href="{self.icon}"><script src="{self.start}"></script>'.encode())
+        self.write("index.html", f'<title>Everyfin</title><link rel="icon" href="{self.icon}"><link rel="preload" href="{self.words}assets/en.json" as="fetch"><script src="{self.start}"></script>'.encode())
         for name in (self.start, self.main):
             self.write(f"{name}.br", b"packed")
             self.write(f"{name}.gz", b"packed")
@@ -64,6 +67,16 @@ class BuildTryTest(unittest.TestCase):
         self.assertTrue(script.endswith("the app begins"))
         self.assertNotRegex(script, r"(?m)^\s*(import|export)\b|^\s*//")
 
+    def test_a_browser_can_fetch_in_advance_what_the_app_begins_with(self):
+        files = build_try.make(self.app)
+        ahead = json.loads(files["ahead.json"])
+        [start] = [name for name in files if name.startswith("start.")]
+        self.assertEqual(ahead["all"], [f"{self.words}assets/en.json", start, self.parts["hls"]])
+        self.assertEqual(ahead["wasm"], [f"{self.engine}skwasm.js", f"{self.engine}skwasm.wasm", self.parts["support"], self.main])
+        self.assertEqual(ahead["script"], [f"{self.engine}canvaskit.js", f"{self.engine}canvaskit.wasm", self.parts["script"]])
+        for name in sum(ahead.values(), []):
+            self.assertIn(name, files)
+
     def test_cloudflare_packs_files_by_itself(self):
         files = build_try.make(self.app)
         self.assertEqual([name for name in files if re.search(r"\.(br|gz)$", name)], [])
@@ -71,7 +84,7 @@ class BuildTryTest(unittest.TestCase):
     def test_everything_but_the_page_has_a_checksum_in_its_name_and_is_kept(self):
         kept = set(KEPT.findall((build_try.ROOT / "site/_headers").read_text()))
         for name in build_try.make(self.app):
-            if name != "index.html":
+            if name not in ("index.html", "ahead.json"):
                 self.assertRegex(name, r"^\w+\.[0-9a-f]{16}(\.|/)")
                 self.assertIn(name.partition(".")[0], kept)
 

@@ -61,6 +61,17 @@ def count_sources(part):
     return count({name: (ROOT / name).read_bytes() for path in SOURCES[part] for name in list_files(path)})
 
 
+def list_ahead(page, start, known):
+    """What the start page has a browser fetch before somebody presses anything, see site/public/live.js: what every browser begins with,
+    and what start.js takes in Chromium ("wasm") and in all others ("script")."""
+    engine = known["engine"]
+    return {
+        "all": [*re.findall(r'rel="preload" href="([^"]+)"', page), start, known["hls"]],
+        "wasm": [f"{engine}skwasm.js", f"{engine}skwasm.wasm", known["support"], known["wasm"]],
+        "script": [f"{engine}canvaskit.js", f"{engine}canvaskit.wasm", known["script"]],
+    }
+
+
 def read_app(app):
     """All files of the web app. Whatever is wrong with them ends this here: a part is not what its name says, one that the app asks
     for is not there, or all of it was built of other code. Their dates say nothing about any of that."""
@@ -79,20 +90,23 @@ def read_app(app):
         if folder != f"{folder.partition('.')[0]}.{sign(content)}":
             sys.exit(f"The folder {folder} in {app} is not what its name says. {remedy} anew")
 
-    known = json.loads(re.match(rb"self\.everyfinFiles = (.*);\n", files.get(start, b"self.everyfinFiles = {};\n"))[1])
+    if start not in files:
+        sys.exit(f"The web app in {app} has no {start}. {remedy} anew")
+    known = json.loads(re.match(rb"self\.everyfinFiles = (.*);\n", files[start])[1])
     made_of = known.pop("madeOf", None)
     known.pop("revision", None)
-    asked = {start, *known.values(), *re.findall(r'(?:src|href)="([^"]+)"', page)}
+    ahead = list_ahead(page, start, known)
+    asked = {*known.values(), *sum(ahead.values(), []), *re.findall(r'(?:src|href)="([^"]+)"', page)}
     if missing := sorted(name for name in asked if name.rstrip("/") not in files.keys() | folders.keys()):
         sys.exit(f"The web app in {app} has no {missing[0]}. {remedy} anew")
     if made_of != count_sources("app"):
         sys.exit(f"The web app in {app} is made of other code than this checkout has. {remedy} anew")
-    return files, start
+    return files, start, ahead
 
 
 def make(app):
     """All files of the folder, by their names."""
-    files, old = read_app(app)
+    files, old, ahead = read_app(app)
     folders = {}
     for part in DATA:
         found = read_folder(SOURCE / part)
@@ -103,7 +117,8 @@ def make(app):
     new = name_file("start.js", start)
     page = files["index.html"].decode()
     page = page.replace(f'"{old}"', f'"{new}"').replace("<title>Everyfin</title>", "<title>Everyfin, to try out</title>")
-    files |= {new: start, "index.html": page.encode()}
+    ahead["all"] = [new if name == old else name for name in ahead["all"]]
+    files |= {new: start, "index.html": page.encode(), "ahead.json": json.dumps(ahead).encode()}
     if too_large := [name for name, content in files.items() if len(content) > LARGEST_FILE]:
         sys.exit(f"too large for Cloudflare: {', '.join(too_large)}")
     return files

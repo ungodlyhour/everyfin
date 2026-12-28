@@ -62,8 +62,8 @@ test('loads what is there, and nothing from anybody else', () => {
 });
 
 /** What the scripts of the start page fetch once somebody wants it. */
-const scripts = Object.fromEntries(['page', 'live', 'remote'].map((name) => [name, read(`site/public/${name}.js`)]));
-const later = findAll(Object.values(scripts).join('\n'), /(?:import\('\.\/|href: ')([\w.]+)'/g);
+const scripts = Object.fromEntries(['page', 'live', 'light'].map((name) => [name, read(`site/public/${name}.js`)]));
+const later = findAll(Object.values(scripts).join('\n'), /(?:import\('\.\/|from '\.\/|href: ')([\w.]+)'/g);
 
 test('has no file that nobody asks for', () => {
   const asked = [...later.map((name) => `/${name}`), ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
@@ -76,19 +76,23 @@ test('has no file that nobody asks for', () => {
 
 // tool/test_try.sh sees to the same in a browser, and tries all of the rest there.
 test('loads nothing of the app before somebody wants it', () => {
-  const now = [...page.replace(/<p[ >][^]*?<\/p>/g, '').matchAll(/(?:src|href|srcset)="(?:try\/|live\.|remote\.)/g)];
+  const now = [...page.replace(/<p[ >][^]*?<\/p>/g, '').matchAll(/(?:src|href|srcset)="(?:try\/|live\.|light\.)/g)];
   assert.deepEqual(now, []);
-  assert.deepEqual([...new Set(later)].sort(), ['live.css', 'live.js', 'remote.css', 'remote.js']);
+  assert.deepEqual([...new Set(later)].sort(), ['light.js', 'live.css', 'live.js']);
   assert.doesNotMatch(scripts.page, /^import /m);
   assert.match(page, /<div class="invite" hidden>/, 'without JavaScript nobody is invited');
+});
+
+test('has an invitation that breathes with what costs nothing, and not for whoever wants less motion', () => {
+  const [breath] = findAll(style, /@keyframes breathe \{ (.+) \}\n/g);
+  assert.deepEqual([...breath.matchAll(/([\w-]+):/g)].map(([, name]) => name), ['opacity', 'transform']);
+  assert.match(style, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, ::before, ::after \{ animation: none !important/);
 });
 
 test('says of the app in the TV that its films are free and its server is invented', () => {
   const [words] = findAll(page, /<div class="invite" hidden>[^]*?<p role="status">(.+?)<\/p>/g);
   assert.match(words.replace(/<[^>]+>/g, ''), /real app.*free films.*invented server/);
-  for (const name of ['live', 'remote']) {
-    assert.match(scripts[name], /real app, with parts of free films and an invented server/);
-  }
+  assert.match(scripts.live, /real app, with parts of free films and an invented server/);
 });
 
 test('begins the app with what is on the picture', () => {

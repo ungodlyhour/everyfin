@@ -128,6 +128,7 @@ function look(page) {
   const halves = [0, width / 2].map((left) => mix(paper.getImageData(left, 0, width / 2, height).data));
   return halves.flat().some(Boolean) ? halves : null;
 }
+
 /** Calls [tell] each time that something new may be on the screen: a picture of a film, or what the app draws. It draws nothing while nothing changes. */
 function watch(page, tell) {
   const known = new WeakSet();
@@ -151,7 +152,6 @@ function watch(page, tell) {
   });
   drawn();
 }
-
 
 /** Red, yellow, green and so on, as directions on the wheel of colours. */
 const HUES = Array.from({ length: 12 }, (_, at) => [Math.cos((at * Math.PI) / 6), Math.sin((at * Math.PI) / 6)]);

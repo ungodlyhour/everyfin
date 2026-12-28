@@ -416,7 +416,7 @@ suite('what comes along with the page', () => {
 
   test('changes nothing for the other pages', () => {
     assert.match(policy('/'), /^default-src 'none'/);
-    assert.equal(/gstatic|googleapis|connect-src/.test(policy('/') + policy('/privacy') + policy('/in')), false);
+    assert.equal(/gstatic|googleapis|connect-src (?!'self';)/.test(policy('/') + policy('/privacy') + policy('/in')), false);
   });
 
   test('keeps nothing and writes nothing down', () => {
