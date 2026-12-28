@@ -83,8 +83,13 @@ test('loads nothing of the app before somebody wants it', () => {
   assert.match(page, /<div class="invite" hidden>/, 'without JavaScript nobody is invited');
 });
 
+test('has no two animations of the same name, of which only the last one would count', () => {
+  const names = findAll(style + read('site/public/live.css'), /@keyframes ([\w-]+)/g);
+  assert.deepEqual(names.toSorted(), [...new Set(names)].toSorted());
+});
+
 test('has an invitation that breathes with what costs nothing, and not for whoever wants less motion', () => {
-  const [breath] = findAll(style, /@keyframes breathe \{ (.+) \}\n/g);
+  const [breath] = findAll(style, /@keyframes beckon \{ (.+) \}\n/g);
   assert.deepEqual([...breath.matchAll(/([\w-]+):/g)].map(([, name]) => name), ['opacity', 'transform']);
   assert.match(style, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, ::before, ::after \{ animation: none !important/);
 });

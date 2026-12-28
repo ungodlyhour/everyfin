@@ -157,7 +157,7 @@ suite('The start page', () => {
 
   test('has an invitation that breathes until somebody comes to it or has been in the app', async () => {
     const { point, press, start, until } = await open();
-    const breath = () => page.run(`(() => { const it = document.querySelector('.invite button'); const [one] = it.getAnimations({ subtree: true }).filter(({ animationName }) => animationName === 'breathe'); return one?.playState ?? 'none'; })()`);
+    const breath = () => page.run(`(() => { const it = document.querySelector('.invite button'); const [one] = it.getAnimations({ subtree: true }).filter(({ animationName }) => animationName === 'beckon'); return one?.playState ?? 'none'; })()`);
     assert.equal(await breath(), 'running');
     await point('.invite button');
     assert.equal(await breath(), 'paused');
