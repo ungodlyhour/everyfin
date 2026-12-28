@@ -16,6 +16,9 @@ public sealed class ExtractionTests : IDisposable
     /// <summary>What a script does until it is ended: it waits for a word that nobody says.</summary>
     private const string Wait = "read never";
 
+    /// <summary>How long it waits until it looks for the ffmpeg again.</summary>
+    private static readonly TimeSpan Glance = TimeSpan.FromMilliseconds(100);
+
     private readonly Cinema _jellyfin = new();
     private readonly CancellationTokenSource _stop = new();
 
@@ -364,6 +367,75 @@ public sealed class ExtractionTests : IDisposable
         Array.ForEach([copies, converts, other, starts], process => process.Kill());
     }
 
+    // An app has asked for the same before, and somebody sits there and waits for it.
+    [Fact]
+    public async Task Whoever_had_the_turn_before_is_not_slowed_down()
+    {
+        var film = _jellyfin.AddFilm("Film", Words());
+        using var theirs = Open($"echo ready; {Wait}", NewFolder(film, "1.srt"));
+        Assert.Equal("ready", await theirs.StandardOutput.ReadLineAsync(Now));
+        _jellyfin.OnTurn = theirs.WaitForExitAsync;
+
+        var taking = TakeSlowly(film);
+        for (var glance = 0; glance < 3; glance++)
+        {
+            await TrickleTests.Until(() => _jellyfin.Jellyfin.Clock.IsWaitingFor(Glance));
+            Assert.False(TrickleTests.IsStanding(theirs.Id));
+            _jellyfin.Jellyfin.Clock.Pass(Glance);
+        }
+
+        theirs.Kill(entireProcessTree: true);
+
+        // What is read after that has no report, so this comes another time.
+        await Assert.ThrowsAsync<InvalidDataException>(() => Soon(taking));
+    }
+
+    // It has just read the whole film for them, so that the plugin finds it in memory when it has to read it once more.
+    [Fact]
+    public async Task Whoever_asks_in_between_is_not_slowed_down()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        _jellyfin.Inside[2] = string.Empty;
+        var asked = new TaskCompletionSource<Process>();
+        _jellyfin.OnTurn = async token =>
+        {
+            if (!asked.Task.IsCompleted && File.Exists(NewFolder(film, "2.srt")))
+            {
+                var reads = Open(Wait, NewFolder(film, "2.srt"));
+                asked.SetResult(reads);
+                await reads.WaitForExitAsync(token);
+            }
+        };
+
+        var taking = TakeSlowly(film);
+
+        using var theirs = await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Now);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Now);
+        Assert.False(TrickleTests.IsStanding(theirs.Id));
+        theirs.Kill(entireProcessTree: true);
+        await Soon(taking);
+    }
+
+    // It would stand still for ever, and whoever waits for it as well.
+    [Fact]
+    public async Task What_was_held_back_and_is_not_ours_goes_on_when_this_ends()
+    {
+        var film = _jellyfin.AddFilm("Film", Words());
+        var turn = new TaskCompletionSource();
+        _jellyfin.OnTurn = turn.Task.WaitAsync;
+        var taking = TakeSlowly(film);
+        await TrickleTests.Until(() => _jellyfin.Jellyfin.Clock.IsWaitingFor(Glance));
+        using var theirs = Open(Wait, NewFolder(film, "1.srt"));
+        _jellyfin.Jellyfin.Clock.Pass(Glance);
+        await TrickleTests.Until(() => TrickleTests.IsStanding(theirs.Id));
+
+        await _stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Soon(taking));
+        Assert.False(TrickleTests.IsStanding(theirs.Id));
+        theirs.Kill(entireProcessTree: true);
+    }
+
     // The film would be read to its end while somebody watches.
     [Fact]
     public async Task Its_ffmpeg_ends_also_when_nothing_can_be_deleted()
@@ -506,6 +578,10 @@ public sealed class ExtractionTests : IDisposable
     }
 
     private Task Take(BaseItem film, params string[] wasThere) => _jellyfin.NewExtraction().Take(_jellyfin.GetFile(film), wasThere, _stop.Token);
+
+    /// <summary>As beside somebody who watches.</summary>
+    private Task TakeSlowly(BaseItem film) =>
+        _jellyfin.NewExtraction().Take(_jellyfin.GetFile(film), [], _stop.Token, _jellyfin.NewTrickle(_jellyfin.Jellyfin.NewWatching()));
 
     private string NewFolder(BaseItem film, string name) =>
         Path.Combine(Directory.CreateDirectory(_jellyfin.Jellyfin.At($"data/subtitles/{film.Id:N}")).FullName, name);

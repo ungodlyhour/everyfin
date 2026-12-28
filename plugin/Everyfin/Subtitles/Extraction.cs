@@ -144,8 +144,9 @@ public sealed class Extraction
             }
 
             // Whoever has asked for them meanwhile may have seen that they are missing. Jellyfin tries those again then, and deletes what is
-            // there when nothing comes. This asks as well, and so waits until they are through. It reads nothing when all is there.
-            await Ask(film, standIns, [], stop);
+            // there when nothing comes. This asks as well, and so waits until they are through. It reads nothing when all is there, and else
+            // what was read for them just now. So nothing is held back, as that would be theirs.
+            await Ask(film with { Trickle = null }, standIns, [], stop);
         }
     }
 
@@ -178,14 +179,16 @@ public sealed class Extraction
     {
         var times = film.WasThere.Select(File.GetLastWriteTimeUtc).ToArray();
         var places = these.Select(film.FindPlace).ToArray();
+        var theirs = film.Trickle is null ? null : FindWriter(places)?.Id;
         Offer(film.Tracks, these);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, end.Token));
+        var letGo = () => { };
         try
         {
             if (film.Trickle is { } trickle)
             {
-                await trickle.Follow(taking, () => FindWriter(places)?.Id, stop);
+                letGo = await trickle.Follow(taking, () => FindWriter(places)?.Id is { } id && id != theirs ? id : null, stop);
             }
 
             await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
@@ -195,6 +198,9 @@ public sealed class Extraction
             // Also when nothing holds it back any more, because then somebody watches.
             await end.CancelAsync();
             await (_stopsWhenTold ? Task.WhenAny(taking) : End(taking, [.. places.Except(film.WasThere)]));
+
+            // Ours has ended by now. What still runs is for somebody else.
+            letGo();
         }
 
         await taking;

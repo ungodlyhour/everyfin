@@ -151,8 +151,10 @@ public sealed class TrickleTests : IDisposable
 
         await _stop.CancelAsync();
 
-        await Soon(following);
+        var letGo = await following.WaitAsync(TimeSpan.FromSeconds(10), Now);
         Assert.True(IsStanding(_reader.Id));
+        letGo();
+        Assert.False(IsStanding(_reader.Id));
     }
 
     // Whoever waits for its end would wait for ever.
@@ -179,6 +181,24 @@ public sealed class TrickleTests : IDisposable
         _jellyfin.Clock.Pass(Resting);
 
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => Soon(following));
+        Assert.False(IsStanding(_reader.Id));
+    }
+
+    [Fact]
+    public async Task It_lets_go_also_when_nothing_can_be_read_about_them_any_more()
+    {
+        var list = _jellyfin.At("processes");
+        Directory.CreateSymbolicLink(list, "/proc");
+        var following = new Trickle(_watching, _jellyfin.Clock) { Processes = list }.Follow(_read.Task, () => _reader.Id, _stop.Token);
+        await Until(() => IsStanding(_reader.Id) && _jellyfin.Clock.IsWaitingFor(Resting));
+        await _stop.CancelAsync();
+        var letGo = await following.WaitAsync(TimeSpan.FromSeconds(10), Now);
+
+        // Linux says no more of it, as when the server has too many files open.
+        File.Delete(list);
+        Directory.CreateDirectory(list);
+        letGo();
+
         Assert.False(IsStanding(_reader.Id));
     }
 
@@ -233,11 +253,11 @@ public sealed class TrickleTests : IDisposable
 
     private static char GetState(int id) => File.ReadAllText($"/proc/{id}/stat").Split(") ")[^1][0];
 
-    private static bool IsStanding(int id) => GetState(id) == 'T';
+    internal static bool IsStanding(int id) => GetState(id) == 'T';
 
     private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10), Now);
 
-    private static async Task Until(Func<bool> isSo)
+    internal static async Task Until(Func<bool> isSo)
     {
         for (var left = 1000; !isSo(); left--)
         {
@@ -246,7 +266,7 @@ public sealed class TrickleTests : IDisposable
         }
     }
 
-    private Task Follow(Func<int?>? find = null) => _sut.Follow(_read.Task, find ?? (() => _reader.Id), _stop.Token);
+    private Task<Action> Follow(Func<int?>? find = null) => _sut.Follow(_read.Task, find ?? (() => _reader.Id), _stop.Token);
 
     /// <summary>Somebody waits for a film.</summary>
     private ResourceExecutingContext Ask()

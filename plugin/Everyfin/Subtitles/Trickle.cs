@@ -29,10 +29,11 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
     /// <summary>Where Linux lists what runs.</summary>
     internal string Processes { get; init; } = "/proc";
 
-    /// <summary>Returns once it has ended, or as soon as it is told to stop. Then the ffmpeg may stand still, and has to be ended.</summary>
+    /// <summary>Returns once it has ended, or as soon as it is told to stop. Then the ffmpeg may stand still.</summary>
     /// <param name="reading">Is over when the ffmpeg has ended.</param>
     /// <param name="findReader">The process that Jellyfin has started for it. Null when there is none yet.</param>
-    internal async Task Follow(Task reading, Func<int?> findReader, CancellationToken stop)
+    /// <returns>Has whatever stands still go on. It is for when the ffmpeg should have been ended, and is there because it is somebody else's.</returns>
+    internal async Task<Action> Follow(Task reading, Func<int?> findReader, CancellationToken stop)
     {
         Runner? reader = null;
         var known = new Dictionary<int, Runner>();
@@ -60,16 +61,22 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
                     await Wait(Reading);
                 }
             }
+
+            return LetGo;
         }
         catch (Exception)
         {
-            // It may be that nothing can be read about them any more. If one has ended since, whoever has its number now does not notice this.
+            LetGo();
+            throw;
+        }
+
+        // It may be that nothing can be read about them any more. If one has ended since, whoever has its number now does not notice this.
+        void LetGo()
+        {
             foreach (var runner in standing)
             {
                 _ = Kill(runner.Id, Continue);
             }
-
-            throw;
         }
 
         bool IsOver() => reading.IsCompleted || stop.IsCancellationRequested;
