@@ -6,7 +6,7 @@ import '../platform.dart';
 import '../shared/said_map.dart';
 
 /// The address among the parameters that the app was started with. The TV hands a program all about its start in JSON, as one of its
-/// [arguments]; when the app runs already, the program around it passes on what somebody starts it with (`everyfin.cc`).
+/// [arguments]; when the app runs already, the program around it passes on what the TV says of the new start (`everyfin.cc`).
 class WebosLinks implements AppLinks {
   WebosLinks({File? arguments}) : _arguments = arguments ?? File('/proc/self/cmdline');
 
@@ -27,11 +27,13 @@ class WebosLinks implements AppLinks {
       }
     }
 
-    for (final argument in (await _arguments.readAsString()).split('\x00')) {
-      final said = readMap(argument);
+    void hear(String start) {
+      final said = readMap(start);
       // The open webOS puts them beside what it says itself, and others under a name of their own.
       open(said['parameters'] ?? said);
     }
-    _starts.receiveBroadcastStream().listen(open);
+
+    (await _arguments.readAsString()).split('\x00').forEach(hear);
+    _starts.receiveBroadcastStream().cast<String>().listen(hear);
   }
 }

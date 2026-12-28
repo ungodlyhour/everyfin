@@ -69,6 +69,15 @@ void main() {
 
         expect(opened, [_address]);
       });
+
+      test('opens what the app is started with while it runs, $name', () async {
+        await begin(['/media/app/everyfin']);
+        await pumpEventQueue();
+        starts.success(jsonEncode({'returnValue': true, 'event': 'relaunch', 'parameters': wish}));
+        await pumpEventQueue();
+
+        expect(opened, [_address]);
+      });
     }
 
     test('opens what stands beside the words of the tv', () async {
@@ -76,15 +85,6 @@ void main() {
         '/media/app/everyfin',
         jsonEncode({'event': 'launch', '@system_native_app': true, 'contentTarget': _address}),
       ]);
-
-      expect(opened, [_address]);
-    });
-
-    test('opens what the app is started with while it runs', () async {
-      await begin(['/media/app/everyfin']);
-      await pumpEventQueue();
-      starts.success(jsonEncode({'contentTarget': _address}));
-      await pumpEventQueue();
 
       expect(opened, [_address]);
     });

@@ -74,9 +74,11 @@ if ((${looked:-1000} < 60)); then echo "  ok   it sleeps while nothing happens";
 
 address='everyfin://title/s1/m1'
 PARAMETERS="{\"windowLog\":true,\"parameters\":{\"contentTarget\":\"$address\"},\"switches\":{\"enable-impeller\":true,\"dart-flags\":\"x\"}}" \
-  try "Started with parameters" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://title/s1/m2"}}' wait:14
+  try "Started with parameters" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://title/s1/m2"}}' \
+  bus:'registerNativeApp {"event":"relaunch","parameters":"{\"contentTarget\":\"everyfin://title/s1/m3\"}"}' wait:14
 both
-expect "an address, and another one from before the app was ready" "heard: address $address" "heard: address everyfin://title/s1/m2"
+expect "an address, and others from before the app was ready" "heard: address $address" "heard: address everyfin://title/s1/m2" \
+  "heard: address everyfin://title/s1/m3"
 expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller"
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"

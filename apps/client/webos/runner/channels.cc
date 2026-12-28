@@ -91,19 +91,19 @@ Channels::Channels(flutter::BinaryMessenger* messenger, Bus& bus)
   film_windows_.SetMethodCallHandler([this](const auto& call, auto result) { OnFilmWindow(call, std::move(result)); });
   Follow(answers_, on_answer_, [] {});
   Follow(starts_, on_start_, [this] {
-    for (const auto& parameters : std::exchange(early_starts_, {})) {
-      OnStart(parameters);
+    for (const auto& said : std::exchange(early_starts_, {})) {
+      OnStart(said);
     }
   });
 }
 
-void Channels::OnStart(const std::string& parameters) {
+void Channels::OnStart(const std::string& said) {
   if (!on_start_) {
-    early_starts_.push_back(parameters);
+    early_starts_.push_back(said);
     return;
   }
 
-  on_start_->Success(EncodableValue(parameters));
+  on_start_->Success(EncodableValue(said));
 }
 
 void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr<flutter::MethodResult<Json>> result) {

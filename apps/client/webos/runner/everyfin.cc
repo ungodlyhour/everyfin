@@ -17,8 +17,6 @@
 #include "flutter/shell/platform/linux_embedded/window/webos_window.h"
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
-#include "rapidjson/stringbuffer.h"
-#include "rapidjson/writer.h"
 #include "start.h"
 #include "waiting.h"
 
@@ -62,11 +60,7 @@ void Register(Bus& bus, Channels& channels) {
     said.Parse(answer);
     const std::string event = GetText(said, "/event");
     if (event == "relaunch") {
-      rapidjson::StringBuffer text;
-      rapidjson::Writer<rapidjson::StringBuffer> writer(text);
-      const auto* parameters = rapidjson::Pointer("/parameters").Get(said);
-      (parameters ? *parameters : said).Accept(writer);
-      channels.OnStart(text.GetString());
+      channels.OnStart(answer);
     } else if (event == "close") {
       flutter::WebosWindow::Get().on_close();
     }

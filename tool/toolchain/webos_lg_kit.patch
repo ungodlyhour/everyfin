@@ -138,7 +138,7 @@ diff --git a/apps/client/lib/platform/webos/webos_links.dart b/apps/client/lib/p
  import '../shared/said_map.dart';
  
  /// The address among the parameters that the app was started with. The TV hands a program all about its start in JSON, as one of its
--/// [arguments]; when the app runs already, the program around it passes on what somebody starts it with (`everyfin.cc`).
+-/// [arguments]; when the app runs already, the program around it passes on what the TV says of the new start (`everyfin.cc`).
 +/// [arguments]; when the app runs already, LG's engine passes on what somebody starts it with.
  class WebosLinks implements AppLinks {
    WebosLinks({File? arguments}) : _arguments = arguments ?? File('/proc/self/cmdline');
@@ -150,11 +150,11 @@ diff --git a/apps/client/lib/platform/webos/webos_links.dart b/apps/client/lib/p
  
    final File _arguments;
  
-@@ -32,6 +34,7 @@ class WebosLinks implements AppLinks {
-       // The open webOS puts them beside what it says itself, and others under a name of their own.
-       open(said['parameters'] ?? said);
+@@ -34,6 +36,7 @@ class WebosLinks implements AppLinks {
      }
--    _starts.receiveBroadcastStream().listen(open);
+ 
+     (await _arguments.readAsString()).split('\x00').forEach(hear);
+-    _starts.receiveBroadcastStream().cast<String>().listen(hear);
 +    await _engine.invokeMethod<void>('connect', {'method': _event, 'instanceId': _listener});
 +    const EventChannel('webos/system/events/$_event$_listener').receiveBroadcastStream().listen(open);
    }

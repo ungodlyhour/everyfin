@@ -18,8 +18,8 @@ class Channels {
  public:
   Channels(flutter::BinaryMessenger* messenger, Bus& bus);
 
-  /// Somebody has started the app again, while it runs, with these parameters in JSON.
-  void OnStart(const std::string& parameters);
+  /// Somebody has started the app again, while it runs. The TV says with what, in JSON.
+  void OnStart(const std::string& said);
 
  private:
   void OnQuestion(const flutter::MethodCall<rapidjson::Document>& call,
