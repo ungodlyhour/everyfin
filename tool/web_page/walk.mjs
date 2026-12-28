@@ -324,12 +324,15 @@ for (const file of WEB_SERVERS.split(':')) {
      * has jumped.
      */
     const goToLive = async ({ look, page, point, press, wait }) => {
-      await point();
       const words = `[...document.querySelectorAll('flt-semantics-host *')].map((it) => it.getAttribute('aria-label') ?? '').join().match(/-([0-9]+):([0-9]+)/)`;
-      const [, minutes, seconds] = await wait('How far behind live that is', () => page.run(words));
+      // Of a recording the server first hands over what there is, and until then live seems nearer.
+      const behind = await wait('A place far behind live', async () => {
+        await point();
+        const [, minutes, seconds] = (await page.run(words)) ?? [];
+        const behind = minutes * 60 + +seconds;
+        return behind > LIVE_LAG + 5 && behind;
+      });
       const [{ at }, since] = [await look(), Date.now()];
-      const behind = minutes * 60 + +seconds;
-      assert.ok(behind > LIVE_LAG + 5, `Only ${behind} s behind live`);
       await press('Go to live');
       const isLive = (film) => !film.isJumping && at + behind + (Date.now() - since) / 1000 - film.at < LIVE_LAG;
       return wait('A jump to live', () => look().then((film) => isLive(film) && film), 10000);
