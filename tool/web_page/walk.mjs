@@ -400,17 +400,19 @@ for (const file of WEB_SERVERS.split(':')) {
     });
 
     /**
-     * Records what is on at a channel until [end], and leaves nothing of it. Somebody else may record a film of the same name
-     * elsewhere, so what comes of this is known by its timer.
+     * Records from a channel until [end], and leaves nothing of it. That goes by the clock and not by a programme, for there is not
+     * always one: the guide has gaps, and a programme can end meanwhile. Somebody else may record at the same time, so what comes
+     * of this is known by its timer.
      */
-    const record = async (t, { ask, wait }, { CurrentProgram, Id: channelId }) => {
-      const wish = await ask(`/LiveTv/Timers/Defaults?programId=${CurrentProgram.Id}`);
-      // The server refuses a second one for the same programme.
-      await ask('/LiveTv/Timers', { method: 'POST', body: { ...wish, PrePaddingSeconds: 0, PostPaddingSeconds: 0 } });
-      const findTimer = async () =>
-        (await ask('/LiveTv/Timers')).Items.find((it) => it.ChannelId === channelId && it.ProgramId === CurrentProgram.Id);
-      const timer = await findTimer();
-      const end = async () => (await findTimer()) && ask(`/LiveTv/Timers/${timer.Id}`, { method: 'DELETE' });
+    const record = async (t, { ask, wait }, { Id: ChannelId }) => {
+      const listTimers = async () => (await ask('/LiveTv/Timers')).Items;
+      const others = (await listTimers()).map((it) => it.Id);
+      // The server would take the times of a programme that began within three minutes of this, and the guide knows none from yesterday.
+      const [StartDate, EndDate] = [-24, 1].map((hours) => new Date(Date.now() + hours * 3600000).toISOString());
+      const wish = { Name: 'What is on now', ChannelId, StartDate, EndDate, PrePaddingSeconds: 0, PostPaddingSeconds: 0 };
+      await ask('/LiveTv/Timers', { method: 'POST', body: { ...(await ask('/LiveTv/Timers/Defaults')), ...wish } });
+      const timer = (await listTimers()).find((it) => !others.includes(it.Id));
+      const end = async () => (await listTimers()).some((it) => it.Id === timer.Id) && ask(`/LiveTv/Timers/${timer.Id}`, { method: 'DELETE' });
       const findRecording = async () => (await ask('/LiveTv/Recordings?isInProgress=true')).Items.find((it) => it.TimerId === timer.Id);
       let recording;
       t.after(async () => {
@@ -426,7 +428,6 @@ for (const file of WEB_SERVERS.split(':')) {
       const { ask, jumpTo, look, page, press, see, signIn, wait, watch } = await open();
       const find = await findChannels(t, ctx);
       if (!find) return;
-      // It has films at any hour, and those are long.
       const { Id, end } = await record(t, ctx, find('25'));
       await signIn();
       await sleep(40000);
