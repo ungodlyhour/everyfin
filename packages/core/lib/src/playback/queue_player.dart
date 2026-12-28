@@ -53,6 +53,11 @@ class PlaybackNotAllowed implements Exception {
   const PlaybackNotAllowed();
 }
 
+/// The time for which somebody may watch is over for today.
+class TimeIsOver implements Exception {
+  const TimeIsOver();
+}
+
 /// All that the server's answer about a title depends on. The tracks to start with follow the settings of the person.
 typedef _TitleQuestion = ({String id, int revision, UserDto? person});
 
@@ -248,6 +253,9 @@ class QueuePlayer {
   /// Where the programme begins that the picture of a channel is from, as far as anyone knows.
   Duration? Function()? findProgrammeStart;
 
+  /// Whether nothing else may begin today, because the time of whoever watches is over.
+  bool Function() isTimeOver = () => false;
+
   /// Whether there is a [director], for whoever has to know when that changes.
   final isDirected = Observable(false);
 
@@ -399,8 +407,7 @@ class QueuePlayer {
   /// What someone could go on with another day. Null for what cannot wait, is not theirs alone or is not to be noted
   /// anywhere, and for what only leads up to a film.
   Halfway? get halfway {
-    final PlaybackState(:phase, :source, :audioIndex, :subtitleIndex, :secondSubtitleIndex, :isLive) =
-        playback.state.value;
+    final PlaybackState(:phase, :isLive) = playback.state.value;
     final QueueState(:entries, :current) = queue.state.value;
     final isOn = state.value.phase == QueuePhase.open && phase != PlaybackPhase.ended && phase != PlaybackPhase.failed;
     if (current == null || !isOn || isLive || director != null || isUnnoted.value || _isIntro(current)) {
@@ -416,12 +423,18 @@ class QueuePlayer {
       index: films.indexOf(film),
       partId: current == film ? null : current.item.id,
       position: playback.position.value,
-      tracks: TrackChoice(
-        sourceId: source?.id,
-        audioIndex: audioIndex,
-        subtitleIndex: subtitleIndex ?? noSubtitles,
-        secondSubtitleIndex: secondSubtitleIndex,
-      ),
+      tracks: _tracksOn,
+    );
+  }
+
+  /// What plays now, for going on with just that.
+  TrackChoice get _tracksOn {
+    final PlaybackState(:source, :audioIndex, :subtitleIndex, :secondSubtitleIndex) = playback.state.value;
+    return TrackChoice(
+      sourceId: source?.id,
+      audioIndex: audioIndex,
+      subtitleIndex: subtitleIndex ?? noSubtitles,
+      secondSubtitleIndex: secondSubtitleIndex,
     );
   }
 
@@ -951,9 +964,34 @@ class QueuePlayer {
     }
   }
 
+  /// Takes away what plays because the time is over, rather than ending it. It keeps its place, and [unpause] goes on from
+  /// there once there is more time.
+  Future<void> holdBack() async {
+    if (state.value.phase != QueuePhase.open || hasFailed || director != null) {
+      return stop();
+    }
+
+    final from = playback.state.value.isLive ? Duration.zero : playback.position.value;
+    final tracks = _tracksOn;
+    lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
+    _attempt++;
+    _openAgain = ({required isPaused}) => _open(from: from, tracks: tracks, isPaused: isPaused);
+    offer.value = null;
+    state.value = QueuePlayerState(phase: QueuePhase.failed, item: state.value.item, failure: const TimeIsOver());
+    await playback.stop();
+  }
+
+  /// What the server has just refused waits for more time as well.
+  void noteTimeIsOver() {
+    if (state.value.phase == QueuePhase.open && playback.state.value.problem == PlaybackProblem.notAllowed) {
+      state.value = QueuePlayerState(phase: QueuePhase.failed, item: state.value.item, failure: const TimeIsOver());
+    }
+  }
+
   LastPlayed? _findLastPlayed() {
     final QueueState(:current, :after, :index, :entries) = queue.state.value;
-    if (current == null || isIdle || isUnnoted.value) {
+    // What was held back is known since then.
+    if (current == null || isIdle || isUnnoted.value || state.value.failure is TimeIsOver) {
       return null;
     }
 
@@ -1544,7 +1582,7 @@ class QueuePlayer {
   NextOffer? _findNextOffer(PlaybackState playing) {
     final next = queue.state.value.next;
     final isOther = next != null && next != queue.state.value.current && !_films.containsKey(next.id);
-    if (!isOther || !_person.isNextOffered.value) {
+    if (!isOther || !_person.isNextOffered.value || isTimeOver()) {
       return null;
     }
 
@@ -1554,7 +1592,9 @@ class QueuePlayer {
 
   /// Whether the next episode starts without being asked for.
   bool get _isMovingOnAlone =>
-      !_isStoppingAfterThis && (director != null || (_profile.isAutoplayOn.value && !_stillWatching.isDue));
+      !_isStoppingAfterThis &&
+      !isTimeOver() &&
+      (director != null || (_profile.isAutoplayOn.value && !_stillWatching.isDue));
 
   /// A film goes on after its trailers, and with its second half after the first.
   bool get _isStoppingAfterThis {

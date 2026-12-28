@@ -1300,3 +1300,9 @@ const newsLimit = 280;
 
 /// Whether our plugin for Jellyfin can be had, so that whoever would gain by it hears of it. Its first release turns this on.
 const isPluginPublished = false;
+
+/// How often what was watched is taken off what is left of somebody's time. It is shown in minutes.
+const watchTimeTick = Duration(seconds: 10);
+
+/// An episode that has no more left than that when the time is over may finish, as the plugin has it.
+const finishLimit = Duration(minutes: 10);
