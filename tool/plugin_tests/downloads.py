@@ -199,9 +199,13 @@ def check(jellyfin):
     report("Playing/Stopped")
     until(is_made, "it goes on", 10)
 
-    # The server is killed in the middle. It goes on after the last whole piece.
+    # The server is killed in the middle. It goes on after the last whole piece. Its system has ended ffmpeg first, which so ends its list as if
+    # that were the whole film.
     until(lambda: len(pieces()) > len(had), "another piece is there")
     whole = pieces()
+    subprocess.run(["docker", "kill", "--signal", "STOP", jellyfin.name], check=True, stdout=subprocess.DEVNULL)
+    inside("sh", "-c", "kill -TERM $(pidof ffmpeg); while pidof ffmpeg; do sleep 0.1; done")
+    expect("how many lists are ended", inside("sh", "-c", f"cat {place}/*/list-*.m3u8").count("#EXT-X-ENDLIST"), 1)
     jellyfin.start_again(lambda: subprocess.run(["sh", "-c", f"docker kill {jellyfin.name} && docker start {jellyfin.name}"], check=True, stdout=subprocess.DEVNULL))
     until(is_made, "it goes on after the start", 30)
     assert first_piece() >= len(whole) > 1, f"It began at {first_piece()}, and {whole} were there"

@@ -10,10 +10,6 @@ namespace Jellyfin.Plugin.Everyfin.Downloads;
 /// <summary>Makes the films that people have ordered, in the hours that an administrator allows.</summary>
 public sealed class Conversion : Work
 {
-    /// <summary>What a film may lack at its end, as many a file says that it is a bit longer than its picture.</summary>
-    private const double Tolerance = 0.01;
-    private const double TolerableSeconds = 10;
-
     /// <summary>That of a server that makes 1080p no faster than it plays. It counts only until the first film is made.</summary>
     private const double UsualPace = 1920 * 1080;
 
@@ -206,10 +202,11 @@ public sealed class Conversion : Work
         var pieces = Open(folder, mark, recipe);
         if (!pieces.IsAll)
         {
-            var (began, before) = (_clock.GetTimestamp(), pieces.Made);
-            await _ffmpeg.Run(_lines.WritePicture(file, recipe, pieces.Count, before == 0 ? 0 : await FindBegin(pieces, folder, stop) + before), folder, stop);
+            var (began, first, before) = (_clock.GetTimestamp(), pieces.Count, pieces.Made);
+            await _ffmpeg.Run(_lines.WritePicture(file, recipe, first, before == 0 ? 0 : await FindBegin(pieces, folder, stop) + before), folder, stop);
+            Pieces.Confirm(folder, first);
             pieces = new(folder, recipe.Seconds);
-            if (!pieces.IsAll || pieces.Made < recipe.Seconds - Math.Max(recipe.Seconds * Tolerance, TolerableSeconds))
+            if (!pieces.IsAll)
             {
                 throw new InvalidDataException($"Only {pieces.Made:F0} of {recipe.Seconds:F0} seconds came of {file.Path}");
             }

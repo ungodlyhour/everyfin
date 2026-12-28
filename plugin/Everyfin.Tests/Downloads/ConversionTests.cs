@@ -99,6 +99,27 @@ public sealed class ConversionTests : IDisposable
         Assert.Equal([true, false, false], _jellyfin.Told.Select(line => line.Contains(" -f hls ", StringComparison.Ordinal)));
     }
 
+    // Where the system ends the server, it often ends ffmpeg with it, which then writes the end of its list wherever it is.
+    [Theory]
+    [InlineData(Studio.Seconds)]
+    // So little is missing that it might be the end of the film.
+    [InlineData(145)]
+    public async Task What_somebody_else_has_ended_is_not_the_whole_picture(int seconds)
+    {
+        var film = _jellyfin.AddFilm();
+        film.File.RunTimeTicks = TimeSpan.FromSeconds(seconds).Ticks;
+        var ordered = _jellyfin.Order(_kim, film);
+        await BreakOff(_jellyfin.NewConversion(), "2", ("ended", "ended.tmp"));
+        Assert.Equal(120, _jellyfin.NewStock().GetMade(_jellyfin.Find(ordered)));
+        _jellyfin.NewOrders();
+
+        await DoNext(_jellyfin.NewConversion());
+
+        Assert.Equal(["film"], _jellyfin.Files);
+        Assert.Contains(" -ss 120.480 ", _jellyfin.Told[1], StringComparison.Ordinal);
+        Assert.Equal(3, _jellyfin.Told.Length);
+    }
+
     // Without a container, an ffmpeg can go on by itself when the server has crashed.
     [Fact]
     public async Task What_still_writes_from_before_a_crash_does_no_harm()

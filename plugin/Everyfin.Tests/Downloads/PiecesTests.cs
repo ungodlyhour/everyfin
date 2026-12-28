@@ -47,12 +47,43 @@ public sealed class PiecesTests : IDisposable
     }
 
     [Fact]
-    public void It_is_all_there_with_the_end_of_the_list()
+    public void It_is_all_there_with_the_end_of_the_list_once_that_is_confirmed()
     {
         Write(0, 1, 2);
         List(0, isEnd: true, 60, 60, 12.5);
+        Assert.Equal((2, 120.0, false, 32L), Look(132.5));
+
+        Pieces.Confirm(_folder.FullName, 0);
 
         Assert.Equal((3, 132.5, true, 48L), Look(132.5));
+    }
+
+    [Theory]
+    [InlineData(130, true)]
+    [InlineData(131, false)]
+    [InlineData(12_000, false)]
+    public void Of_a_longer_film_it_is_not_all(double film, bool expected)
+    {
+        Write(0, 1);
+        List(0, isEnd: true, 60, 60);
+        Pieces.Confirm(_folder.FullName, 0);
+
+        Assert.Equal((2, 120.0, expected, 32L), Look(film));
+    }
+
+    [Fact]
+    public void Whoever_goes_on_confirms_the_whole_of_it()
+    {
+        Write(0, 1);
+        List(0, isEnd: true, 60, 60);
+        List(1, isEnd: false, 60);
+        Pieces.Confirm(_folder.FullName, 0);
+        Assert.False(Look(120).IsAll);
+
+        List(1, isEnd: true, 60);
+        Pieces.Confirm(_folder.FullName, 1);
+
+        Assert.True(Look(120).IsAll);
     }
 
     [Fact]
@@ -61,6 +92,7 @@ public sealed class PiecesTests : IDisposable
         Write(0, 1, 2, 3);
         List(0, isEnd: false, 60, 60, 60);
         List(2, isEnd: true, 61, 9);
+        Pieces.Confirm(_folder.FullName, 2);
 
         Assert.Equal((4, 190.0, true, 64L), Look(190));
     }

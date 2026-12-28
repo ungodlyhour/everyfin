@@ -39,7 +39,10 @@ internal sealed class Studio : IPlace, IDisposable
     /// <summary>Three pieces.</summary>
     public const int Seconds = 180;
 
-    /// <summary>"hang" has the number of the piece that it never finishes, "say" what it says at its end, and "exit" its exit code.</summary>
+    /// <summary>
+    /// "hang" has the number of the piece that it never finishes, and "ended" that of the one in which somebody else ends it, so that it ends
+    /// its list there. "say" has what it says at its end, and "exit" its exit code.
+    /// </summary>
     private const string Script = """
         #!/bin/sh
         here=$(dirname "$0")
@@ -55,6 +58,7 @@ internal sealed class Studio : IPlace, IDisposable
           box head-$at.mp4; echo '#EXTM3U' > $list
           while [ $at -lt 3 ]; do
             [ "$(cat "$here/hang" 2>/dev/null)" = $at ] && { printf half > $at.mp4.tmp; exec sleep 60; }
+            [ "$(cat "$here/ended" 2>/dev/null)" = $at ] && { box $at.mp4; printf '#EXTINF:20.000000,\n%s.mp4\n#EXT-X-ENDLIST\n' $at >> $list; printf half > ended.tmp; exec sleep 60; }
             if [ -e "$here/empty" ]; then : > $at.mp4; else box $at.mp4; fi
             printf '#EXTINF:60.000000,\n%s.mp4\n' $at >> $list; at=$((at + 1))
           done
