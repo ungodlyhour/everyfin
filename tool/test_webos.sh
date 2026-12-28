@@ -101,6 +101,11 @@ expect "and with all that belongs to an end" "The program ends by itself"
 expect "its window goes" "_Window_Id_1 is gone"
 expect_none "and no film outlives that" "the TV freezes"
 
+NO_WINDOW=yes try "A TV without a window for it"
+both
+expect "it says so and ends" "The app ended with 1\$" "The app got no window"
+expect_none "and does not crash" "ended by signal"
+
 # A TV that does not know the app.
 answers=$root/.toolchain/webos_answers.txt
 sed '/registerNativeApp/d' "$root/tool/device/webos_on_pc/answers.txt" >"$answers"

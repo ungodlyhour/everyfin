@@ -123,7 +123,18 @@ diff --git a/src/flutter/shell/platform/common/engine_switches.cc b/src/flutter/
 diff --git a/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc b/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
 --- a/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
 +++ b/src/flutter/shell/platform/linux_embedded/flutter_elinux.cc
-@@ -160,6 +160,11 @@ void FlutterDesktopEngineReloadSystemFonts(FlutterDesktopEngineRef engine) {
+@@ -95,7 +95,9 @@ FlutterDesktopViewControllerRef FlutterDesktopViewControllerCreate(
+   // Take ownership of the engine, starting it if necessary.
+   state->view->SetEngine(
+       std::unique_ptr<flutter::FlutterELinuxEngine>(EngineFromHandle(engine)));
+-  state->view->CreateRenderSurface();
++  if (!state->view->CreateRenderSurface()) {
++    return nullptr;
++  }
+   if (!state->view->GetEngine()->running()) {
+     if (!state->view->GetEngine()->RunWithEntrypoint(nullptr)) {
+       return nullptr;
+@@ -160,6 +162,11 @@ void FlutterDesktopEngineReloadSystemFonts(FlutterDesktopEngineRef engine) {
    EngineFromHandle(engine)->ReloadSystemFonts();
  }
  
@@ -766,3 +777,23 @@ diff --git a/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayl
          wl_keyboard_release(inputs.keyboard);
          inputs.keyboard = nullptr;
        }
+diff --git a/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.h b/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.h
+--- a/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.h
++++ b/src/flutter/shell/platform/linux_embedded/window/elinux_window_wayland.h
+@@ -166,13 +166,13 @@ class ELinuxWindowWayland : public ELinuxWindow, public WindowBindingHandler {
+   bool is_requested_show_virtual_keyboard_;
+ 
+   wl_display* wl_display_;
+-  wl_registry* wl_registry_;
++  wl_registry* wl_registry_ = nullptr;
+   wl_compositor* wl_compositor_;
+-  wl_output* wl_output_;
++  wl_output* wl_output_ = nullptr;
+   wl_shm* wl_shm_;
+   std::unordered_map<wl_seat*, seat_inputs> seat_inputs_map_;
+   std::unordered_map<uint32_t, wl_seat*> registry_names_to_seat_ptr_;
+-  wl_surface* wl_cursor_surface_;
++  wl_surface* wl_cursor_surface_ = nullptr;
+   xdg_wm_base* xdg_wm_base_;
+   xdg_surface* xdg_surface_;
+   xdg_toplevel* xdg_toplevel_;

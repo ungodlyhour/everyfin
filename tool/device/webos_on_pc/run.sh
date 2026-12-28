@@ -33,7 +33,7 @@ start() {
   local program
   rm -f "$STAND_IN.there"
   program=$(sed -nE 's/.*"main": *"([^"]+)".*/\1/p' appinfo.json)
-  LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${PARAMETERS:+"$PARAMETERS"} 2>&1
+  LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 ${NO_WINDOW:+env WAYLAND_DISPLAY=nobody} qemu-arm-static "./$program" ${PARAMETERS:+"$PARAMETERS"} 2>&1
   echo "The app ended with $?"
   if [ -e /run/anew ]; then
     rm /run/anew

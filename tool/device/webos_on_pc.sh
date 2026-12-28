@@ -23,6 +23,7 @@
 # NETWORK=<network of docker> lets the app reach a test server. Otherwise it has none. KEEP=yes goes on with the data of the
 # last time. PARAMETERS='{"switches":{"enable-impeller":true}}' starts the app with these. WAYLAND_DEBUG=1 writes down all that the app and
 # the window system say. PATIENCE=<seconds> is how long the app has for each button, otherwise 2.5: more while the PC is busy.
+# NO_WINDOW=yes has no window for the app.
 # TV_KEEPS_LOG=yes shows nothing of what goes to the log of the TV, as on one from a shop.
 # For example: tool/build_webos.sh, then tool/device/webos_on_pc.sh apps/client/build/webos/*.ipk wait:10 shot:first back shot:asks
 set -euo pipefail
@@ -41,7 +42,7 @@ docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-6g}" --cpus
   --tmpfs /run:mode=1777 -v "$folder/app:/app" -v "$data:/app/${app#"$folder/app/"}/appdata" -v "$folder/out:/out" \
   -v "$root/apps/client/test/stand_ins:/stand_ins:ro" -v "$root/apps/client/webos/ndl:/ndl:ro" \
   -v "$(realpath "${ANSWERS:-$root/tool/device/webos_on_pc/answers.txt}"):/code/answers.txt:ro" \
-  -e WAYLAND_DEBUG -e PATIENCE -e PARAMETERS -e REAL_FILMS -e TV_KEEPS_LOG -e OLD_TV "$image" bash /code/run.sh "$@"
+  -e WAYLAND_DEBUG -e PATIENCE -e PARAMETERS -e REAL_FILMS -e TV_KEEPS_LOG -e OLD_TV -e NO_WINDOW "$image" bash /code/run.sh "$@"
 # A development build writes into a file of its own, as it does on a TV, and keeps the one from before.
 for log in "$data"/log/*.before "$data"/log/*; do
   [ ! -f "$log" ] || { cat "$log" >>"$folder/out/app.log"; rm "$log"; }
