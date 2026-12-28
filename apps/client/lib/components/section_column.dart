@@ -380,7 +380,11 @@ class _SectionColumnState extends State<SectionColumn> {
     final index = _isPlacing ? _findMarked() ?? -1 : _indexOf(id);
     _use(widget.sections, index < 0 ? _nearest(_index) : index);
     if (_scroll.hasClients && (hadRemote || _scroll.offset > 0)) {
-      final offset = _scroll.offset + _fixedAbove(widget.sections, _index) - before;
+      var offset = _scroll.offset + _fixedAbove(widget.sections, _index) - before;
+      if (hadRemote && index < 0 && (widget.sections.elementAtOrNull(_index)?.isAttached ?? false)) {
+        // What it belongs to does not go out of sight for the one that takes over.
+        offset = min(offset, _placeFor(_index));
+      }
       _scroll.position.correctPixels(offset < 0 ? 0 : offset);
     }
     if (hadRemote && (index < 0 || _id(index) != id)) {

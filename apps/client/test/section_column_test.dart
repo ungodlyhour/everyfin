@@ -226,8 +226,8 @@ void main() {
   });
 
   group('a page', () {
-    /// Shows sections by name. Those starting with + belong to the one above, and in those starting with - there
-    /// is nothing for the remote.
+    /// Shows sections by name. Those starting with + belong to the one above, and in those with a - there is nothing for
+    /// the remote.
     Future<void> showPage(WidgetTester tester, List<String> names, {String? startId, double height = 500}) async {
       tester.view
         ..physicalSize = Size(1280, height)
@@ -244,8 +244,8 @@ void main() {
                   id: name,
                   height: 160,
                   isAttached: name.startsWith('+'),
-                  canFocus: !name.startsWith('-'),
-                  builder: (node, {required isAutofocused}) => name.startsWith('-')
+                  canFocus: !name.contains('-'),
+                  builder: (node, {required isAutofocused}) => name.contains('-')
                       ? Text(name)
                       : Focus(
                           focusNode: node,
@@ -306,6 +306,13 @@ void main() {
       await showPage(tester, ['-title', 'a', '-empty']);
 
       expect(highlighted(tester), 'A');
+    });
+
+    testWidgets('stays where it is when the remote goes to what belongs to the same', (tester) async {
+      await showPage(tester, ['-title', '+a', '+b'], startId: '+a', height: 700);
+      await showPage(tester, ['-title', '+-empty', '+-more', '+b'], startId: '+a', height: 700);
+
+      expect((highlighted(tester), tester.getTopLeft(find.text('-title')).dy), ('+B', 0));
     });
   });
 
