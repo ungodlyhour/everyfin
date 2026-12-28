@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Everyfin.Frame;
@@ -68,6 +69,11 @@ public sealed class EchoFeature(Kept kept, IUserManager users) : Feature
     }
 
     public override string GetState() => $"{_answers} answers looked at.";
+
+    /// <summary>What only another system has does not turn a feature off.</summary>
+    [DllImport("only-elsewhere")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    internal static extern int CountElsewhere();
 
     private object GetWord(Person person) =>
         new { state = "ready", word = string.Join(' ', Enumerable.Repeat(_settings.Word, _settings.Times)), said = GetSaid(person) };

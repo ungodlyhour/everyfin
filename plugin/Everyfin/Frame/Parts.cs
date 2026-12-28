@@ -50,12 +50,12 @@ internal sealed class Parts(IServiceProvider jellyfin, TimeProvider clock) : ISe
         return (Feature)ActivatorUtilities.CreateInstance(this, feature);
     }
 
-    // Otherwise a part of Jellyfin that is missing shows only when somebody needs it.
+    // Otherwise a part of Jellyfin that is missing shows only when somebody needs it. What belongs to one system, such as Linux, may do so.
     private static void Compile(IEnumerable<Type> types)
     {
         var methods = types.Where(type => !type.ContainsGenericParameters)
             .SelectMany(type => type.GetMethods(Declared).Concat<MethodBase>(type.GetConstructors(Declared)))
-            .Where(method => !method.IsAbstract && !method.ContainsGenericParameters);
+            .Where(method => !method.IsAbstract && !method.ContainsGenericParameters && !method.Attributes.HasFlag(MethodAttributes.PinvokeImpl));
         foreach (var method in methods)
         {
             RuntimeHelpers.PrepareMethod(method.MethodHandle);
