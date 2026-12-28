@@ -1625,7 +1625,7 @@
      "Type": "Director"
     }
    ],
-   "RunTimeTicks": 180000000,
+   "RunTimeTicks": 480000000,
    "ParentId": "db4c1708cbb5dd1676284a40f2950aba",
    "Type": "Movie",
    "MediaType": "Video",
@@ -1663,13 +1663,13 @@
     "Id": "dec63ce81436c0959ca49dca81946c8f",
     "Type": "Default",
     "Container": "mp4",
-    "Size": 1024513,
+    "Size": 2395463,
     "Name": "Sintel (2010)",
-    "RunTimeTicks": 180000000,
+    "RunTimeTicks": 480000000,
     "SupportsTranscoding": true,
     "SupportsProbing": true,
     "VideoType": "VideoFile",
-    "Bitrate": 455339,
+    "Bitrate": 399243,
     "DefaultAudioStreamIndex": 1,
     "MediaStreams": [
      {
@@ -1681,7 +1681,7 @@
       "AudioSpatialFormat": "None",
       "DisplayTitle": "480p H264 SDR",
       "IsAVC": true,
-      "BitRate": 368833,
+      "BitRate": 312642,
       "BitDepth": 8,
       "RefFrames": 1,
       "IsDefault": true,
@@ -1710,7 +1710,7 @@
       "LocalizedOriginal": "Original",
       "DisplayTitle": "English - AAC - Stereo - Default",
       "ChannelLayout": "stereo",
-      "BitRate": 80175,
+      "BitRate": 80490,
       "Channels": 2,
       "SampleRate": 44100,
       "IsDefault": true,
@@ -1728,7 +1728,7 @@
       "Height": 102,
       "TileWidth": 8,
       "TileHeight": 8,
-      "ThumbnailCount": 18,
+      "ThumbnailCount": 48,
       "Interval": 1000,
       "Bandwidth": 9605
      }
@@ -1936,7 +1936,7 @@
      "Type": "Director"
     }
    ],
-   "RunTimeTicks": 180000000,
+   "RunTimeTicks": 480000000,
    "ParentId": "db4c1708cbb5dd1676284a40f2950aba",
    "Type": "Movie",
    "MediaType": "Video",
@@ -1974,13 +1974,13 @@
     "Id": "b324de6e087eb3539e3bc6dc10e096ef",
     "Type": "Default",
     "Container": "mp4",
-    "Size": 827531,
+    "Size": 2198316,
     "Name": "Sprite Fright (2021)",
-    "RunTimeTicks": 180000000,
+    "RunTimeTicks": 480000000,
     "SupportsTranscoding": true,
     "SupportsProbing": true,
     "VideoType": "VideoFile",
-    "Bitrate": 367791,
+    "Bitrate": 366386,
     "DefaultAudioStreamIndex": 1,
     "MediaStreams": [
      {
@@ -1992,7 +1992,7 @@
       "AudioSpatialFormat": "None",
       "DisplayTitle": "480p H264 SDR",
       "IsAVC": true,
-      "BitRate": 280349,
+      "BitRate": 278977,
       "BitDepth": 8,
       "RefFrames": 1,
       "IsDefault": true,
@@ -2021,7 +2021,7 @@
       "LocalizedOriginal": "Original",
       "DisplayTitle": "English - AAC - Stereo - Default",
       "ChannelLayout": "stereo",
-      "BitRate": 80874,
+      "BitRate": 81133,
       "Channels": 2,
       "SampleRate": 44100,
       "IsDefault": true,
@@ -2039,7 +2039,7 @@
       "Height": 100,
       "TileWidth": 8,
       "TileHeight": 8,
-      "ThumbnailCount": 18,
+      "ThumbnailCount": 48,
       "Interval": 1000,
       "Bandwidth": 14693
      }
@@ -2087,7 +2087,7 @@
      "Type": "Director"
     }
    ],
-   "RunTimeTicks": 180000000,
+   "RunTimeTicks": 480000000,
    "ParentId": "db4c1708cbb5dd1676284a40f2950aba",
    "Type": "Movie",
    "MediaType": "Video",
@@ -2125,13 +2125,13 @@
     "Id": "418aa9795468980115b963d6a72c20c6",
     "Type": "Default",
     "Container": "mp4",
-    "Size": 883348,
+    "Size": 1992389,
     "Name": "Tears of Steel (2012)",
-    "RunTimeTicks": 180000000,
+    "RunTimeTicks": 480000000,
     "SupportsTranscoding": true,
     "SupportsProbing": true,
     "VideoType": "VideoFile",
-    "Bitrate": 392599,
+    "Bitrate": 332064,
     "DefaultAudioStreamIndex": 1,
     "MediaStreams": [
      {
@@ -2143,7 +2143,7 @@
       "AudioSpatialFormat": "None",
       "DisplayTitle": "480p H264 SDR",
       "IsAVC": true,
-      "BitRate": 305684,
+      "BitRate": 245362,
       "BitDepth": 8,
       "RefFrames": 1,
       "IsDefault": true,
@@ -2172,7 +2172,7 @@
       "LocalizedOriginal": "Original",
       "DisplayTitle": "English - AAC - Stereo - Default",
       "ChannelLayout": "stereo",
-      "BitRate": 80588,
+      "BitRate": 80651,
       "Channels": 2,
       "SampleRate": 44100,
       "IsDefault": true,
@@ -2190,7 +2190,7 @@
       "Height": 98,
       "TileWidth": 8,
       "TileHeight": 8,
-      "ThumbnailCount": 18,
+      "ThumbnailCount": 48,
       "Interval": 1000,
       "Bandwidth": 15057
      }

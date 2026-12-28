@@ -12,7 +12,8 @@ const BEGUN = 10 * 1000 * TICKS;
 
 /** What people have watched before the visitor comes: which part, how many hours ago, and whether they love it. */
 const HABITS = {
-  Alex: { Spring: [0.42, 1, true], 'Tears of Steel': [0.61, 26], Sintel: [0.72, 50], 'Llama Drama': [1, 5], 'Big Buck Bunny': [1, 99, true], Charge: [1, 120], Aria: [1, 30], 'Goldberg Variations': [0, 0, true] },
+  // As in the picture of the start page, img/screens/tv-home-*.
+  Alex: { Spring: [0.42, 1, true], Sintel: [0.5, 26], 'Sprite Fright': [0.3, 38], 'Tears of Steel': [0.4, 50], 'Llama Drama': [1, 5], 'Big Buck Bunny': [1, 99, true], Charge: [1, 120], Aria: [1, 30], 'Goldberg Variations': [0, 0, true] },
   Sam: { 'Big Buck Bunny': [0.55, 2, true], 'Wing It!': [0.7, 20, true], 'Llama Drama': [1, 9], 'Gran Dillama': [1, 8], 'The Daily Dweebs': [1, 60, true] },
   Robin: { 'Cosmos Laundromat': [0.6, 3], Hero: [0.75, 28], Sintel: [1, 70, true], 'Elephants Dream': [1, 75], 'Peer Gynt': [0, 0, true] },
   Kim: { 'Coffee Run': [0.65, 4, true], Singularity: [0.6, 27], Spring: [1, 48, true] },
