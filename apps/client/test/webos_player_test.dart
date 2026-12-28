@@ -456,7 +456,7 @@ void main() {
       await expectLater(session.prepare(), fails(reason: 'No'));
 
       films.events.remove(FilmCall.unload);
-      films.answers[FilmCall.unload] = () => FilmLibrary.nothingThere;
+      films.answers[FilmCall.unload] = () => FilmAnswer.nothingThere;
       await session.close();
       films.answers.remove(FilmCall.load);
       films.events[FilmCall.load] = _FakeFilms.film;
