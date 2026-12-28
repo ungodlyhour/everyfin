@@ -437,6 +437,17 @@ void main() {
   });
 
   group('holding', () {
+    double speed(TestContext ctx) => ctx.session.player.playback.state.value.speed;
+
+    /// Until it plays at double speed. Also says whether there are controls then.
+    Future<(TestGesture, bool)> holdFast(TestContext ctx) async {
+      final finger = await ctx.fingers.touch(at(ctx, 0.3));
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      expect(speed(ctx), 2);
+      expect(find.text('2×'), findsOneWidget);
+      return (finger, hasControls(ctx));
+    }
+
     testWidgets('plays at double speed until the finger lets go', (tester) async {
       final ctx = await watch(tester);
       final finger = await tester.startGesture(at(ctx, 0.3));
@@ -473,6 +484,26 @@ void main() {
 
       await hold(time: Duration.zero);
       expect(hasControls(ctx), isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('ends with a second finger, and nothing else begins until both are gone', (tester) async {
+      final ctx = await watch(tester);
+      final (finger, _) = await holdFast(ctx);
+
+      final from = at(ctx, 0.8);
+      final other = await ctx.fingers.touch(from);
+      await ctx.settle();
+      expect((speed(ctx), hasControls(ctx)), (1, true));
+      expect(find.text('2×'), findsNothing);
+      await finger.up();
+      await goOn(ctx, other, from, const [-40, -200]);
+      expect(find.byType(SeekBubble), findsNothing);
+      await other.up();
+      await ctx.settle();
+
+      expect((speed(ctx), phase(ctx), hasControls(ctx)), (1, PlaybackPhase.playing, true));
+      expect(did(ctx, 'seek'), isEmpty);
       await ctx.finish();
     });
 

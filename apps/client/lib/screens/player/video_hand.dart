@@ -187,9 +187,12 @@ class _VideoHandState extends State<VideoHand> {
       _down = event.localPosition;
       // It can also be the second half of the double tap that started the video.
       _isSpent = FrontScreen.notePress(context, at: event.position, isTyping: false);
-    } else if (_pull == _Pull.place) {
-      _isSpent = true;
-      _endPull(isMeant: false);
+    } else {
+      _slowDown();
+      if (_pull == _Pull.place) {
+        _isSpent = true;
+        _endPull(isMeant: false);
+      }
     }
     _fingers.add(event.pointer);
   }
@@ -273,6 +276,7 @@ class _VideoHandState extends State<VideoHand> {
       return;
     }
 
+    _isSpent = true;
     unawaited(Feedback.forLongPress(context));
     _usualSpeed = _playback.state.value.speed;
     unawaited(widget.player.setSpeed(_fast));
