@@ -116,11 +116,21 @@ class Discover {
   /// After something was asked for or decided. A row that has nothing left goes.
   Future<void> reloadRequests() => Future.wait([
     shelves.reload(const {ShelfKind.waitingRequests}),
-    _askForOwn().then((_) {
-      _arrange();
-      return shelves.reload(const {ShelfKind.ownRequests});
-    }),
+    _reloadOwn(),
   ]);
+
+  Future<void> _reloadOwn() async {
+    await _askForOwn();
+    _arrange();
+    await shelves.reload(const {ShelfKind.ownRequests});
+  }
+
+  /// Asks again for what this person requested, as long as some of it can stand otherwise by now.
+  void keepUp() {
+    if (_own != null && _ownEntries.any((entry) => entry.standing.isUnderWay)) {
+      unawaited(_reloadOwn());
+    }
+  }
 
   /// Without an answer the row stays, or stays away.
   Future<void> _askForOwn() async {

@@ -17,6 +17,8 @@ import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/tabbed_view.dart';
+import '../../components/while_seen.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -221,6 +223,15 @@ class _RequestLinesState extends State<_RequestLines> {
       ..want(this, _titlesInSight);
   }
 
+  /// Asks again for the lines in sight, as long as one of them can stand otherwise by now. Not for those that wait for
+  /// somebody here to decide: for that list the service asks everything that downloads for it each time.
+  void _keepUp() {
+    bool canChange(RequestEntry entry) => _session.requests.standingOf(entry)?.isUnderWay ?? true;
+    if (widget.filter != RequestFilter.waiting && widget.list.find(canChange, near: _index) != null) {
+      _session.requests.renewList(widget.list, widget.filter);
+    }
+  }
+
   BaseItemDto? _cardAt(int index) => switch (widget.list[index]) {
     final entry? => _cards[entry.request.title] ?? newNameless(entry.request.title),
     null => null,
@@ -249,7 +260,8 @@ class _RequestLinesState extends State<_RequestLines> {
   };
 
   @override
-  Widget build(BuildContext context) => _count == 0 ? _buildEmpty() : _buildLines(context);
+  Widget build(BuildContext context) =>
+      WhileSeen(every: titleRefresh, onTurn: _keepUp, child: _count == 0 ? _buildEmpty() : _buildLines(context));
 
   Widget _buildEmpty() => QuietPanel(
     focusNode: widget.focusNode,

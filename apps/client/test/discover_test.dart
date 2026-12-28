@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:client/components/button_row.dart';
+import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/spinner.dart';
+import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
@@ -20,7 +22,7 @@ import 'discover_server.dart';
 import 'fingers.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
-import 'outside_server.dart' show withTags;
+import 'outside_server.dart' show halfThere, withTags;
 import 'seerr_server.dart';
 
 const _rows = 'GET /api/v1/settings/discover';
@@ -214,6 +216,24 @@ void main() {
       expect(find.text('Arrived · 2010'), findsOneWidget);
       expect(find.text('Not shared with you'), findsOneWidget);
       expect(find.byIcon(AppIcons.lock), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('follows what is on its way for them, and about when it ends', (tester) async {
+      final wish = Wish(1, askerId: 1, status: 2, downloads: [halfThere]);
+      final ctx = await openDiscover(tester, DiscoverServer([wish], permissions: 32, rows: const [4]));
+      expect(find.text('about 00:15'), findsOneWidget);
+      expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).progress, 0.4);
+      expect(find.bySemanticsLabel(RegExp('On its way · 40%')), findsWidgets);
+      await ctx.shoot('discover-loading');
+
+      wish.downloads = [
+        {...halfThere, 'sizeLeft': 30, 'status': 'paused'},
+      ];
+      await ctx.settle(titleRefresh);
+
+      expect(find.text('Paused · 70%'), findsOneWidget);
+      expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).progress, 0.7);
       await ctx.finish();
     });
 

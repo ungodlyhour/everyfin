@@ -468,6 +468,28 @@ void main() {
       expect(server.asked.where((call) => call == 'GET /user/2/requests'), hasLength(1));
     });
 
+    test('is asked for again as long as something in it can change', () async {
+      final (:server, :sut, requests: _, connection: _) = newDiscover({
+        _own: newEntries([newRequest(4, status: 2)]),
+      });
+      int asked() => server.asked.where((call) => call == 'GET /user/2/requests').length;
+      sut.keepUp();
+      await pumpEventQueue();
+      expect(asked(), 0);
+      await sut.load();
+      await rowOf(sut, ShelfKind.ownRequests).ensure();
+
+      server.answers[_own] = newEntries([changed(newRequest(4, status: 5), now)]);
+      sut.keepUp();
+      await pumpEventQueue();
+      expect(asked(), 2);
+      expect(sut.ownFor(rowOf(sut, ShelfKind.ownRequests).items.value!.single)!.standing, Standing.there);
+
+      sut.keepUp();
+      await pumpEventQueue();
+      expect(asked(), 2);
+    });
+
     test('tells when only the standing of a request changed, which is not in its card', () async {
       final (:server, :sut, requests: _, connection: _) = newDiscover({
         _own: newEntries([newRequest(4)]),

@@ -12,6 +12,7 @@ import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
+import '../../components/while_seen.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -84,6 +85,12 @@ class _OutsideScreenState extends State<OutsideScreen> {
     _reload.value++;
   }
 
+  void _keepUp() {
+    if (_facts case final facts? when _isUnderWay(facts.title)) {
+      _askAgain();
+    }
+  }
+
   /// Something else may know better by now, such as the menu of a card, or a request that was still on its way when
   /// the page asked.
   void _compare() {
@@ -106,10 +113,9 @@ class _OutsideScreenState extends State<OutsideScreen> {
 
   static bool _isUnderWay(OutsideTitle title) => title.normal.standing.isUnderWay || title.in4k.standing.isUnderWay;
 
-  /// From time to time this only looks whether there is anything to ask about.
   Future<OutsideFacts> _loadTitle() async {
     final shown = _facts;
-    if (shown != null && !_isOld && !(_isUnderWay(shown.title) && _isInFront)) {
+    if (shown != null && !_isOld && !_isUnderWay(shown.title)) {
       return shown;
     }
 
@@ -165,12 +171,15 @@ class _OutsideScreenState extends State<OutsideScreen> {
               onFailure: explainOutside,
               builder: (_, person) => _isMakingWay ? const LoadingPanel() : _buildPerson(person),
             )
-          : LoadView(
-              load: _loadTitle,
-              reloadOn: _reload,
-              interval: titleRefresh,
-              onFailure: explainOutside,
-              builder: (_, facts) => _isMakingWay ? const LoadingPanel() : _buildTitle(facts),
+          : WhileSeen(
+              every: titleRefresh,
+              onTurn: _keepUp,
+              child: LoadView(
+                load: _loadTitle,
+                reloadOn: _reload,
+                onFailure: explainOutside,
+                builder: (_, facts) => _isMakingWay ? const LoadingPanel() : _buildTitle(facts),
+              ),
             ),
     ),
   );

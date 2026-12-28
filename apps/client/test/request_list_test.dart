@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/row_list.dart';
+import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
@@ -126,6 +127,40 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('follows a download, but not what waits for a yes, nor what is over', (tester) async {
+    final wish = Wish(2, status: 2, downloads: [halfThere]);
+    final server = DiscoverServer([Wish(1), wish]);
+    final ctx = await startWith(tester, server);
+    openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.waiting);
+    await ctx.settle();
+    int asked() => ctx.askedSeerr.where((path) => path == 'GET /request').length;
+    final before = asked();
+    await ctx.settle(titleRefresh * 2);
+    expect(asked(), before);
+
+    await ctx.press([up, right, down]);
+    await ctx.press([down]);
+    expect(ctx.line, 'Wish 2');
+    wish.downloads = [
+      {...halfThere, 'sizeLeft': 10, 'timeLeft': '00:01:00'},
+    ];
+    await ctx.settle(titleRefresh);
+    expect(find.text('On its way · 90% · in a few minutes'), findsOneWidget);
+    expect(ctx.line, 'Wish 2');
+
+    server.wishes.removeAt(0);
+    wish
+      ..downloads = const []
+      ..status = 5
+      ..mediaStatus = 5;
+    await ctx.settle(titleRefresh);
+    expect(find.text('Arrived'), findsOneWidget);
+    final after = asked();
+    await ctx.settle(titleRefresh * 2);
+    expect(asked(), after);
+    await ctx.finish();
+  });
 
   for (final (where, phone, asker) in [
     ('a phone', const Size(390, 844), 'Ann Christophersen, on 30 December'),

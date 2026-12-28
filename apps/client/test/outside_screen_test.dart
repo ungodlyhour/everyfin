@@ -748,6 +748,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('the page asks nothing while nobody sees the app, and once they are back', (tester) async {
+      final ctx = await openOutside(tester, OutsideServer(film: newMedia(3, requests: [newRequestAnswer(2)])));
+      final first = asked(ctx);
+
+      hideApp(tester);
+      await ctx.settle(titleRefresh * 3);
+      expect(asked(ctx), first);
+      showApp(tester);
+      await ctx.settle();
+
+      expect(asked(ctx), first + 1);
+      await ctx.finish();
+    });
+
     testWidgets('a download that goes in the middle of it has not ended', (tester) async {
       final server = OutsideServer(
         film: newMedia(
