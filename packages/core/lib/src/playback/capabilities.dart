@@ -42,6 +42,7 @@ class VideoSupport {
     this.maxLevel,
     this.ranges = const [VideoRangeType.sdr],
     this.rangesInFiles = const [],
+    this.rangesIn = const {},
     this.refusedTags = const [],
     this.refusedTagsIn = const {},
     this.profiles = const [],
@@ -63,6 +64,9 @@ class VideoSupport {
   /// What plays as well as long as it is left as it is. Repackaged, the server has to take out what the device
   /// does not understand, which it only does for ranges it was not told of.
   final List<VideoRangeType> rangesInFiles;
+
+  /// What plays besides in some kinds of file only, as they are.
+  final Map<String, List<VideoRangeType>> rangesIn;
 
   /// Names for this codec in an MP4 that the player does not know. Repackaged, the same video plays.
   final List<String> refusedTags;
@@ -87,7 +91,8 @@ class VideoSupport {
     isUprightShown: isUprightShown,
     maxBitDepth: maxBitDepth,
     maxLevel: maxLevel,
-    ranges: [...ranges, ...rangesInFiles],
+    // Every copy is an MP4.
+    ranges: [...ranges, ...rangesInFiles, ...?rangesIn[SegmentFormat.fmp4.container]],
     refusedTags: refusedTags,
     refusedTagsIn: refusedTagsIn,
     profiles: [
