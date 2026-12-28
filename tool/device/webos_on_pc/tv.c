@@ -414,8 +414,15 @@ WL_EXPORT int wet_shell_init(struct weston_compositor* running, int* count, char
   weston_seat_init(&seat, compositor, "remote");
   weston_seat_init_pointer(&seat);
   weston_seat_init_keyboard(&seat, NULL);
+  // A TV of 2018 or 2019 knows no windows for films.
+  const char* version = getenv("WEBOS");
+  const bool is_old = version && strcmp(version, "4") == 0;
   for (size_t n = 0; n < sizeof offers / sizeof *offers; n++) {
     const struct wl_interface* interface = offers[n].interface;
+    if (is_old && interface == &wl_webos_foreign_interface) {
+      continue;
+    }
+
     wl_global_create(compositor->wl_display, interface, interface->version, (void*)&offers[n], take);
   }
   int pipe = open("/run/tv", O_RDWR | O_NONBLOCK);

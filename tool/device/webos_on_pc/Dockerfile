@@ -1,6 +1,6 @@
 # An LG TV on a PC, as far as the app needs one: an ARM processor by qemu, the libraries of Debian for it, and stand-ins for
 # LG's own. Those are made from what LG publishes as webOS OSE, under the Apache licence. Nothing of LG's NDK is in here.
-FROM debian:trixie-slim
+FROM debian:trixie-slim AS tv
 RUN dpkg --add-architecture armel && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates curl g++-arm-linux-gnueabi gcc libc6-dev libweston-14-dev libwayland-bin libwayland-dev libxkbcommon-dev pkg-config \
     python3 qemu-user-static weston weston-dev xkb-data \
@@ -22,3 +22,17 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 COPY . /code
 RUN bash /code/build.sh
+
+# As far as webOS 4 is another one, the system of the TVs of 2018 and 2019: their C library is 2.24, and everything that comes with it is as
+# old. That is Debian 9. Neither its fontconfig nor that of these TVs knows FcPatternGetWithBinding.
+FROM debian:trixie-slim AS old
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends debian-archive-keyring debootstrap \
+    && debootstrap --foreign --arch=armel --variant=minbase --keyring=/usr/share/keyrings/debian-archive-removed-keys.gpg \
+      --include=fontconfig-config,fonts-dejavu-core,libc6-dev,libegl1-mesa,libfontconfig1,libgl1-mesa-dri,libgles2-mesa,libglib2.0-0,libstdc++6,libwayland-client0,libwayland-cursor0,libwayland-dev,libwayland-egl1-mesa,libxkbcommon0 \
+      stretch /old http://archive.debian.org/debian \
+    && for package in /old/var/cache/apt/archives/*.deb; do dpkg -x "$package" /old; done \
+    && rm -rf /old/var/cache /old/debootstrap /old/dev
+
+FROM tv AS webos4
+COPY --from=old /old /old
+RUN bash /code/build_webos_4.sh
