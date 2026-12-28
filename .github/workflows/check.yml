@@ -135,6 +135,8 @@ jobs:
       - run: tool/test_web_player.sh
       - run: tool/test_web_player.sh js
       - run: tool/build_web.sh
+      # The same app on the site, where its server is only pretended.
+      - run: tool/test_try.sh
       - run: tool/test_server/start.py .test-server
       # Channels for the servers. It goes on until the job is over.
       - run: |

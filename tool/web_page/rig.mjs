@@ -20,7 +20,7 @@ export const find = (name) => `(() => {
  * Which keys the page has taken from the browser. Its own listener comes first, and looks once all others are through. And what
  * it does when somebody presses a button that the browser has for what plays, such as "pause" on headphones.
  */
-const early = `{
+export const early = `{
   self.keys = {};
   addEventListener('keydown', (event) => setTimeout(() => (self.keys[event.code] = event.defaultPrevented)), true);
   self.offered = {};
@@ -32,7 +32,7 @@ const early = `{
 }`;
 /** What the browser's own line calls a key that is held along with one. */
 const CONTROL = 2;
-const KEYS = { Enter: 13, ArrowUp: 38, Digit2: 50, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
+const KEYS = { Enter: 13, Escape: 27, ArrowUp: 38, Digit2: 50, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
 
 /**
  * [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address.
@@ -58,8 +58,8 @@ export async function openRig({ browser, account, files, folders, missing, start
   };
 }
 
-/** Reads and presses what is in one tab. */
-function driveTab({ page, site, account, width }) {
+/** Reads and presses what is in one tab. Without a server of its own, as in the try-out of the site, nobody has an [account]. */
+export function driveTab({ page, site, account, width }) {
   const wait = async (what, find, patience = PATIENCE) => {
     for (const end = Date.now() + patience; Date.now() < end; await sleep(100)) {
       const found = await find();
