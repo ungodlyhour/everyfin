@@ -1,10 +1,11 @@
 """Limits of time in a real server: plugin/Everyfin/Limits. Several people watch at once, as a file, in converted pieces and live TV, with
 apps that stop when they are told to and with some that do not. Nobody waits for minutes: the feature "hurry" of the tests says how much
 each has left. All of them have the same address, so that the server has to know whose a film is."""
-import base64, http.client, http.server, itertools, json, os, socket, struct, subprocess, threading, time, urllib.error, uuid
+import base64, datetime, http.client, http.server, itertools, json, os, socket, struct, subprocess, threading, time, urllib.error, uuid, zoneinfo
 
 API = "/everyfin/api/limits/1"
 PASSWORD = "only-for-this-test"
+ZONE = "Europe/Berlin"  # Where they live. A day begins there at four in the morning.
 FILM_SECONDS, EPISODE_SECONDS = 400, 480
 RATE = 250_000  # Bytes a second, of the film as it is and of the channel.
 TICKS = 10_000_000
@@ -296,7 +297,7 @@ def check(jellyfin):
 
     def set_limits(**minutes):
         """As the page does it, which has everybody. Whoever is not named here has no limit."""
-        said = jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "Europe/Berlin", "people": {person: {"minutes": minutes.get(name)} for name, person in ids.items()}})
+        said = jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": ZONE, "people": {person: {"minutes": minutes.get(name)} for name, person in ids.items()}})
         expect("setting limits", said, {"problem": None})
 
     def leave(name, seconds):
@@ -447,7 +448,7 @@ def check(jellyfin):
 
     # Each day can have a time of its own, and whoever has not seen the last change does not overwrite it.
     seen = next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["name"] == "file-obeys")
-    today = time.strftime("%a", time.gmtime(time.time() - 4 * 3600)).lower()
+    today = (datetime.datetime.now(zoneinfo.ZoneInfo(ZONE)) - datetime.timedelta(hours=4)).strftime("%a").lower()
     others = {day: 0 for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun") if day != today}
     changed = jellyfin.call("PUT", person, {"minutes": 100, "days": others, "rev": seen["rev"]})
     expect("the days that they have", (changed["days"], changed["today"]["left"]), (others, 900))
