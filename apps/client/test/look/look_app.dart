@@ -51,7 +51,7 @@ class LookApp {
       client: 'look',
       version: '1',
       device: Platform.environment['CALLED'] ?? 'look',
-      deviceId: 'look-$pid',
+      deviceId: 'look-${environment['DEVICE'] ?? pid}',
     );
     final kept = switch (environment['KEPT']) {
       final String file => KeptAnswers.open(File(file)),
@@ -103,6 +103,9 @@ class LookApp {
       userName: person,
       token: signedIn.accessToken!,
     );
+    if (_besideTitles case final File file when file.existsSync()) {
+      platform.store.values.addAll((jsonDecode(file.readAsStringSync()) as Map).cast());
+    }
     for (final choice in (environment['CHOICES'] ?? '').split(' ').where((choice) => choice.isNotEmpty)) {
       final [name, value] = choice.split('=');
       await services.platform.store.write('${account.id}/$name', value);
@@ -136,9 +139,21 @@ class LookApp {
     );
   }
 
+  /// Holds what the device keeps for its people, such as how it stands with what was taken along.
+  static final File? _besideTitles = switch (Platform.environment['TITLES']) {
+    final String folder => File('$folder.json'),
+    null => null,
+  };
+
   /// The server ends the recording of a channel when the line goes away before it has dealt with the last report.
   Future<void> signOut() async {
     _kept?.save();
+    _besideTitles?.writeAsStringSync(
+      jsonEncode({
+        for (final MapEntry(:key, :value) in platform.store.values.entries)
+          if (services.accounts.all.value.any((person) => key.startsWith('${person.id}/'))) key: value,
+      }),
+    );
     await Future<void>.delayed(lastReportLimit);
     LookLine.isCut = false;
     // Refused when it was signing out that was looked at.
