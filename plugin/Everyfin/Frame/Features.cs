@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -125,6 +126,16 @@ public sealed class Features(IServiceProvider jellyfin, ILogger<Features> logger
         }
 
         return after;
+    }
+
+    internal object BeforeSending(ActionContext request, object answer)
+    {
+        foreach (var feature in _all)
+        {
+            answer = feature.BeforeSending(request, answer);
+        }
+
+        return answer;
     }
 
     private void Watch(ResourceExecutingContext request)

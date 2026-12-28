@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Jellyfin.Plugin.Everyfin.Frame;
@@ -26,6 +27,9 @@ public abstract class Feature
     /// once the answer is out, with null when it was refused.
     /// </summary>
     public virtual Func<ResourceExecutedContext?, Task>? Look(ResourceExecutingContext request) => null;
+
+    /// <summary>Returns a replacement for a successful answer before Jellyfin writes it, or null to leave it alone. Never change the original.</summary>
+    public virtual object? BeforeSending(ActionContext request, object answer) => null;
 
     /// <summary>What its part of the page shows, by the names of the fields. Nothing secret, only that there is something.</summary>
     public virtual object? GetSettings() => null;

@@ -108,6 +108,8 @@ class Jellyfin:
         self.restart()
 
     def restart(self):
+        # Jellyfin 10.11 tells everybody half a second later what somebody has watched, and falls over when it ends meanwhile.
+        time.sleep(1)
         self.start_again(lambda: self.call("POST", "/System/Restart"))
 
     def restart_from_outside(self):

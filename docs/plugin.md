@@ -15,7 +15,7 @@ What it does for the people who use it, and how to install it, is in [plugin/REA
 - `on` says whether it is there for the person who asks. It is `false` for whom it is not meant, when an administrator has turned it off, and when it does not work with this Jellyfin.
 - Whatever else a feature says is described with that feature.
 
-An app asks after its first page, and again when its line to the server was cut, because a plugin comes and goes only with a restart. It keeps the answer for the next start. **404 means that there is no plugin**, or the one from before it had any features. So does whatever else no plugin of ours would say. An app works without it as it always has.
+An app normally asks after its first page, and again when its line to the server was cut, because a plugin comes and goes only with a restart. It keeps the answer for the next start. **404 means that there is no plugin**, or the one from before it had any features. So does whatever else no plugin of ours would say. An app works without it as it always has. Before forgetting a playback position, Everyfin waits for the answer, asking early if necessary. It needs a 404 or an answer that leaves out or switches off `watching`. A failed request or an answer it cannot read leaves the position alone.
 
 ## Addresses
 
@@ -58,6 +58,8 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. An app needs the sign-in of each of them.
 
+- [watching](../plugin/Everyfin/ContinueWatching/README.md) lets people take titles out of Continue watching and Next up in every app and keep their place. The answer says whether anything changed so the app knows when to offer Undo.
+
 ## Adding a feature
 
 It is a folder of its own in `plugin/Everyfin/`, and nothing anywhere names it: the plugin finds it by its attribute, and the build finds its part of the page. [The one of the tests](../plugin/Everyfin.Tests/Features/Echo) shows everything that one can do. It lies outside of the plugin altogether, and `tool/test_plugin_in_jellyfin.py` puts it into one version of it.
@@ -89,6 +91,7 @@ The constructor gets what Jellyfin has, and the classes of the plugin. Each of t
 | `Map` | Its addresses. The methods behind them are written as for `MapGet` of ASP.NET. With `Person` as a parameter they know who asks, and `Who.Administrators` keeps everybody else out |
 | `Run` | Work in the background, until it is told to stop |
 | `Look` | Every request to Jellyfin, before Jellyfin answers it. It can refuse one, and hear how one ended |
+| `BeforeSending` | A successful answer before Jellyfin writes it. Return a new one or null. Leave the original alone so that it can go out if the feature fails |
 | `GetSettings`, `SaveSettings`, `GetState` | Its part of the page |
 
 ### What a feature keeps
@@ -199,6 +202,7 @@ Jellyfin gets one service from us (`Features`), one filter (`RequestFilter`) and
 | Compiling it, its constructor, `Map` | It is off, and the page says that it does not work with this Jellyfin |
 | `Run` | It is off until the next start, and the page says that it stopped |
 | `Look` | The request goes on as if nothing had looked |
+| `BeforeSending` | Jellyfin's answer goes out unchanged |
 | An answer to an address | 424, and the next one is tried as usual |
 | `Describe` | `"on": false` |
 | `GetSettings` | The page says that they cannot be shown, and does not send them |

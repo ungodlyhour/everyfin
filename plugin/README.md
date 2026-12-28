@@ -117,6 +117,12 @@ There is nothing to set. Sign in with everybody's account on the device you watc
 
 It counts for everybody only on the device where you have chosen it, and not when you send it to a Chromecast or another TV. The next episode of a series counts for whoever is signed in, as always.
 
+## Continue watching
+
+In Everyfin, open the menu of a film or episode and choose "Remove from Continue watching". For a series you can take out one episode or the whole series. It stays out of Continue watching and Next up in every app you use with this account, including the rows in a library. You keep your place. Playing any version of a film brings it back. Playing any episode brings back its series. Episodes you took out separately stay out until you play them or undo the change.
+
+This is on unless you turn it off on the page of Everyfin in the Dashboard. With it off, taking out a film in the app forgets your place again.
+
 ## New versions
 
 Jellyfin looks for one when it starts and once a day, and installs it by itself. It counts from the next restart on. Whoever has Everyfin open in a browser at that moment gets the new version by themselves: the page loads itself anew once the server is back, or once their film or song is over.

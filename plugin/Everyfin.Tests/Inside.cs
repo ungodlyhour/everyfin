@@ -25,6 +25,7 @@ public sealed class Inside : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("everyfin-");
     private EventHandler<PlaybackProgressEventArgs>? _started;
+    private EventHandler<ItemChangeEventArgs>? _removed;
     private EventHandler<PlaybackStopEventArgs>? _stopped;
 
     public Inside()
@@ -41,10 +42,15 @@ public sealed class Inside : IDisposable
             ("SendGeneralCommand", given => Send((string)given[1]!, ((GeneralCommand)given[2]!).Arguments["Text"])),
             ("SendPlaystateCommand", given => Send((string)given[1]!, $"{((PlaystateRequest)given[2]!).Command}")),
             ("add_PlaybackStart", given => _started += (EventHandler<PlaybackProgressEventArgs>)given[0]!),
+            ("remove_PlaybackStart", given => _started -= (EventHandler<PlaybackProgressEventArgs>)given[0]!),
             ("add_PlaybackStopped", given => _stopped += (EventHandler<PlaybackStopEventArgs>)given[0]!),
             ("remove_PlaybackStopped", given => _stopped -= (EventHandler<PlaybackStopEventArgs>)given[0]!));
         TaskManager = JellyfinStub.Create<ITaskManager>(("get_ScheduledTasks", _ => Tasks.Select(NewTask).ToArray()));
-        Library = JellyfinStub.Create<ILibraryManager>(("GetItemById", asked => FindTitle((Guid)asked[0]!)));
+        Library = JellyfinStub.Create<ILibraryManager>(
+            ("GetItemById", asked => FindTitle((Guid)asked[0]!)),
+            ("RetrieveItem", asked => FindTitle((Guid)asked[0]!)),
+            ("add_ItemRemoved", given => _removed += (EventHandler<ItemChangeEventArgs>)given[0]!),
+            ("remove_ItemRemoved", given => _removed -= (EventHandler<ItemChangeEventArgs>)given[0]!));
         DeviceManager = JellyfinStub.Create<IDeviceManager>(
             ("GetDevices", asked => new QueryResult<Device>([.. Devices.Where(device => Fits(device, (DeviceQuery)asked[0]!))])),
             ("GetDeviceOptions", asked => DeviceNames.TryGetValue((string)asked[0]!, out var name) ? new DeviceOptionsDto { CustomName = name } : null));
@@ -159,6 +165,12 @@ public sealed class Inside : IDisposable
             PlaybackPositionTicks = place,
             PlayedToCompletion = isSeen,
         });
+
+    public void Delete(BaseItem title)
+    {
+        Titles.Remove(title.Id);
+        _removed?.Invoke(this, new() { Item = title });
+    }
 
     public void Dispose() => _folder.Delete(recursive: true);
 

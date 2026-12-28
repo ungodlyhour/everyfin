@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
 
@@ -124,6 +125,19 @@ internal sealed class GuardedFeature(Type type, ILogger logger, CancellationToke
         }
 
         return null;
+    }
+
+    public object BeforeSending(ActionContext request, object answer)
+    {
+        try
+        {
+            return _feature?.BeforeSending(request, answer) ?? answer;
+        }
+        catch (Exception e)
+        {
+            Say(e);
+            return answer;
+        }
     }
 
     /// <summary>What cannot be shown is a problem, too. The page would send empty fields back.</summary>

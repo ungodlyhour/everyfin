@@ -85,6 +85,21 @@ public sealed class Kept(IApplicationPaths paths)
         }
     }
 
+    /// <summary>Who has a note already, even while Jellyfin is still reading the accounts.</summary>
+    internal IEnumerable<Person> WithNotes(string feature)
+    {
+        if (Directory.Exists(People))
+        {
+            foreach (var folder in Directory.EnumerateDirectories(People))
+            {
+                if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var id) && File.Exists(Path.Combine(folder, $"{feature}.json")))
+                {
+                    yield return new(id);
+                }
+            }
+        }
+    }
+
     /// <summary>Forgets what was noted for people who are gone. Returns what could not be deleted.</summary>
     internal IReadOnlyList<string> ForgetAllBut(IReadOnlySet<Guid> people)
     {
