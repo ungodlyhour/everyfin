@@ -1,6 +1,7 @@
 // Puts the pretended server in the place of the network, for this page alone and before the app is there. What lies beside the
 // page still comes from there, and nobody else is ever asked.
 import { Server } from './answers.js';
+import { shareFrame } from './frame.js';
 
 /** The app keeps what it knows by these names, see `BrowserStore`, `AccountStore` and `ServerPage` in apps/client. */
 const KEPT = { accounts: 'accounts', last: 'active_account', server: 'page_server', left: 'left_at' };
@@ -40,7 +41,7 @@ export function pretend(page, recorded, files) {
   const base = new URL('.', location.href);
   const around = new URL('..', base);
   /** Whoever wants to know whether all went well. The tests do. */
-  const seen = { strangers: [], get unanswered() { return server.unanswered; } };
+  const seen = { strangers: [], waiting: 0, get unanswered() { return server.unanswered; } };
   const name = (path) => path.replace(/^\w+/, (folder) => files[folder] ?? folder);
   const readFile = async (path, options) => {
     const answer = await ask.call(page, new URL(name(path), base).href, options);
@@ -81,7 +82,12 @@ export function pretend(page, recorded, files) {
   page.fetch = async (address, options = {}) => {
     const place = judge(address instanceof page.Request ? address.url : address);
     if (place.isFile) return ask.call(page, address, options);
-    return answer(place, { ...options, method: options.method ?? 'GET', headers: new Headers(options.headers) });
+    seen.waiting++;
+    try {
+      return await answer(place, { ...options, method: options.method ?? 'GET', headers: new Headers(options.headers) });
+    } finally {
+      seen.waiting--;
+    }
   };
 
   /** What hls.js asks with. An answer of ours becomes a file in memory, which is then asked for in the usual way. */
@@ -156,14 +162,16 @@ export function pretend(page, recorded, files) {
     }
   };
 
-  keepNothing(page, base, recorded, server);
+  const host = page.frameElement?.everyfinHost;
+  keepNothing(page, base, recorded, server, { asksWho: host?.asksWho });
   watchDoors(page, base, server);
-  if (page.parent !== page) keepHistory(page);
+  if (page.parent !== page) seen.goBack = keepHistory(page);
+  if (host) seen.frame = shareFrame(page, host);
   return Object.assign(seen, { server });
 }
 
-/** Whoever comes has never been here, and is signed in all the same. */
-function keepNothing(page, base, { server: about, people }, { people: signedIn }) {
+/** Whoever comes has never been here, and is signed in all the same. With [asksWho] the app asks first which of the people it is. */
+function keepNothing(page, base, { server: about, people }, { people: signedIn }, { asksWho = false } = {}) {
   const [lasting, ofTab] = [new Memory(), new Memory()];
   const prefix = `everyfin:${base.pathname}:`;
   const address = new URL('..', base).href.replace(/\/$/, '');
@@ -173,7 +181,7 @@ function keepNothing(page, base, { server: about, people }, { people: signedIn }
   lasting.setItem(prefix + KEPT.server, JSON.stringify({ id: serverId, name: serverName, version }));
   lasting.setItem(prefix + KEPT.last, `${serverId}/${people[0].Id}`);
   // As if they had only loaded the page anew. Otherwise the app would ask first who they are.
-  ofTab.setItem(prefix + KEPT.left, `${Date.now()}`);
+  if (!asksWho) ofTab.setItem(prefix + KEPT.left, `${Date.now()}`);
   const instead = { localStorage: lasting, sessionStorage: ofTab, indexedDB: undefined };
   for (const [name, value] of Object.entries(instead)) Object.defineProperty(page, name, { value, configurable: true });
 }
@@ -188,7 +196,7 @@ function watchDoors(page, base, server) {
   };
 }
 
-/** Inside of another page the way back is that of the other one. So what the app writes down stays in here. */
+/** Inside of another page the way back is that of the other one. So what the app writes down stays in here. Hands out what goes back, and says whether there was anything to go back to. */
 function keepHistory(page) {
   const { history } = page;
   const replace = history.replaceState.bind(history);
@@ -215,4 +223,5 @@ function keepHistory(page) {
   };
   history.back = () => history.go(-1);
   history.forward = () => history.go(1);
+  return () => at > 0 && (history.back(), true);
 }

@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { afterEach, suite, test } from 'node:test';
 import { Server } from '../site/try/server/answers.js';
 import { Guide } from '../site/try/server/guide.js';
+import { shareFrame } from '../site/try/server/frame.js';
 import { rank } from '../site/try/server/library.js';
 import { pretend } from '../site/try/server/page.js';
 import { moveTimes, PIECE, readClocks } from '../site/try/server/stream.js';
@@ -485,6 +486,106 @@ suite('The page', () => {
     assert.deepEqual([(await went).state, page.location.hash], [{ at: 1 }, '#one']);
     page.history.go(-5);
     assert.equal(page.location.hash, '#one', 'nothing is that far back');
+  });
+});
+
+suite('The page around the app', () => {
+  /** As a window hears of things. Events of Node.js cannot say that they are from a person. */
+  function openEar() {
+    const listeners = [];
+    return {
+      addEventListener: (type, listener) => listeners.push([type, listener]),
+      dispatchEvent(event) {
+        let isStopped = false;
+        Object.assign(event, { preventDefault: () => (event.isPrevented = true), stopImmediatePropagation: () => (isStopped = true) });
+        for (const [type, listener] of listeners) if (type === event.type && !isStopped) listener(event);
+      },
+    };
+  }
+
+  /** A window in a frame, in which the app hears of [heard]. [ran] is what the page around is asked for. */
+  function openFrame({ host = {}, scale = 1, films = [] } = {}) {
+    const [heard, ran] = [[], []];
+    const page = {
+      ...openEar(),
+      visualViewport: openEar(),
+      frameElement: { getBoundingClientRect: () => ({ width: 1280 * scale }), offsetWidth: 1280 },
+      KeyboardEvent: class { constructor(type, { key, code }) { Object.assign(this, { type, key, code, isTrusted: false }); } },
+      HTMLElement: class { focus() { ran.push('focus'); } },
+      document: { documentElement: {}, body: { dispatchEvent: (event) => page.dispatchEvent(event) }, activeElement: null, querySelectorAll: () => films },
+      get devicePixelRatio() { return 2; },
+    };
+    const around = { canFill: true, isFull: false, isMeant: true, fill: (isFull) => ran.push(['fill', isFull]), leave: (step) => ran.push(['leave', step]), ...host };
+    const shared = shareFrame(page, around);
+    page.addEventListener('keydown', ({ key }) => heard.push(key));
+    page.addEventListener('wheel', () => heard.push('wheel'));
+    /** A key as from a keyboard, and whether the browser may still do something with it. */
+    const type = (key, facts = {}) => {
+      const event = { type: 'keydown', key, code: key, isTrusted: true, ...facts };
+      page.dispatchEvent(event);
+      return !event.isPrevented;
+    };
+    return { page, around, shared, heard, ran, type };
+  }
+
+  test('gets its keys back, and goes back in the app as a remote does', () => {
+    const { type, heard, ran, around, page } = openFrame();
+    for (const key of ['ArrowLeft', 'Enter', 'Escape', 'Tab', 'Backspace']) type(key);
+    type('Tab', { shiftKey: true });
+    assert.deepEqual(heard, ['ArrowLeft', 'Enter', 'BrowserBack']);
+    assert.deepEqual(ran, [['leave', 0], ['leave', 1], ['leave', -1]]);
+    around.isFull = true;
+    type('Escape');
+    assert.deepEqual(ran.at(-1), ['fill', false]);
+    page.document.activeElement = { localName: 'input' };
+    assert.equal(type('Backspace'), true, 'somebody is writing');
+    assert.equal(heard.at(-1), 'Backspace');
+  });
+
+  test('never scrolls because of a key in the app', () => {
+    const { type, page } = openFrame();
+    assert.deepEqual(['ArrowDown', ' ', 'PageDown', 'a'].map((key) => type(key)), [false, false, false, true]);
+    page.document.activeElement = { localName: 'input' };
+    assert.equal(type(' '), true);
+  });
+
+  test('keeps the wheel and the focus until somebody means the app', () => {
+    const { page, around, heard, ran } = openFrame({ host: { isMeant: false } });
+    page.dispatchEvent({ type: 'wheel' });
+    new page.HTMLElement().focus();
+    assert.deepEqual([heard, ran], [[], []]);
+    around.isMeant = true;
+    page.dispatchEvent({ type: 'wheel' });
+    new page.HTMLElement().focus();
+    assert.deepEqual([heard, ran], [['wheel'], ['focus']]);
+  });
+
+  test('has the app draw as many points as the TV has', () => {
+    const { page } = openFrame({ scale: 0.75 });
+    assert.equal(page.devicePixelRatio, 1.5);
+    page.frameElement.getBoundingClientRect = () => ({ width: 1280 });
+    page.visualViewport.dispatchEvent({ type: 'resize' });
+    assert.equal(page.devicePixelRatio, 2);
+  });
+
+  test('has one whole screen with the app', async () => {
+    const { page: { document }, around, ran } = openFrame();
+    assert.deepEqual([document.fullscreenEnabled, document.fullscreenElement], [true, null]);
+    await document.documentElement.requestFullscreen();
+    around.isFull = true;
+    assert.equal(document.fullscreenElement, document.documentElement);
+    await document.exitFullscreen();
+    assert.deepEqual(ran, [['fill', true], ['fill', false]]);
+  });
+
+  test('has only those films go on that were playing', () => {
+    const film = (paused) => ({ paused, ended: false, pause() { this.paused = true; }, async play() { this.paused = false; } });
+    const films = [film(false), film(true)];
+    const { shared } = openFrame({ films });
+    shared.hold();
+    assert.deepEqual(films.map(({ paused }) => paused), [true, true]);
+    shared.goOn();
+    assert.deepEqual(films.map(({ paused }) => paused), [false, true]);
   });
 });
 

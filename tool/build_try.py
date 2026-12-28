@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "site/try"
 FOLDER = ROOT / "site/public/try"
 # Each may name only what stands before it.
-MODULES = ["shapes", "guide", "stream", "library", "recordings", "answers", "page"]
+MODULES = ["shapes", "guide", "stream", "library", "recordings", "answers", "frame", "page"]
 DATA = ["pictures", "play", "previews"]
 # Of what the folder is made: the web app, and the server that is put before it.
 SOURCES = json.loads((SOURCE / "sources.json").read_text())

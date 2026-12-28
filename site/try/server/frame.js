@@ -1,0 +1,142 @@
+// What the app has to know of a page that shows it inside of itself, and that page of the app. Such a page leaves a host on its
+// frame before the app begins, see site/public/live.js:
+//
+//   canFill      Whether it can give the app more room, by filling the screen or the window
+//   isFull       Whether it does so now
+//   fill(isFull) Does so, or ends that
+//   isMeant      Whether somebody uses the app, and not the page around it. Then the wheel is for the app, and it may take the keys
+//   leave(step)  Takes the keys back: 0 for the page itself, 1 for what comes after the frame, -1 for what comes before it
+//   asksWho      Whether the app begins with asking who is there
+
+/** What is drawn on to find out what light the app gives: so few points that one look costs nothing. */
+const PAPER = { width: 16, height: 9 };
+/** The app tries out of sight how a browser shows HDR, with a film this wide. */
+const TRIAL = 64;
+
+/** Hands out what the page around can ask of the app. */
+export function shareFrame(page, host) {
+  drawSharp(page);
+  shareScreen(page, host);
+  shareKeys(page, host);
+
+  let held = [];
+  return {
+    press: (key, type) => press(page, key, type),
+    /** Whoever comes in with the keys of a keyboard is where the highlight is. The first stop of Flutter is one for screen readers, which find it anyway. */
+    enter() {
+      if (!isTyping(page)) page.document.querySelector('flutter-view')?.focus({ preventScroll: true });
+    },
+    /** What plays stands still until [goOn], as if the browser had done so. */
+    hold() {
+      held = [...page.document.querySelectorAll('video')].filter((film) => !film.paused && !film.ended);
+      held.forEach((film) => film.pause());
+    },
+    goOn() {
+      held.forEach((film) => film.play().catch(() => {}));
+      held = [];
+    },
+    /** Whether a film is on. */
+    get isPlaying() {
+      return listFilms(page).some(({ paused }) => !paused);
+    },
+    look: () => look(page),
+  };
+}
+
+/** The frame of a TV has a fixed size and is drawn smaller or larger. The app then draws as many points as there really are. */
+function drawSharp(page) {
+  const { frameElement } = page;
+  const real = Object.getOwnPropertyDescriptor(page, 'devicePixelRatio')?.get;
+  if (!real) return;
+  let scale = 1;
+  const measure = () => (scale = frameElement.getBoundingClientRect().width / frameElement.offsetWidth || 1);
+  measure();
+  for (const it of [page, page.visualViewport]) it.addEventListener('resize', measure, true);
+  Object.defineProperty(page, 'devicePixelRatio', { get: () => real.call(page) * scale, configurable: true });
+}
+
+/** The whole screen belongs to the page around, so the button of the app and the one out there are about the same thing. */
+function shareScreen(page, host) {
+  const { document } = page;
+  Object.defineProperties(document, {
+    fullscreenEnabled: { get: () => host.canFill, configurable: true },
+    fullscreenElement: { get: () => (host.isFull ? document.documentElement : null), configurable: true },
+  });
+  document.documentElement.requestFullscreen = async () => host.fill(true);
+  document.exitFullscreen = async () => host.fill(false);
+}
+
+const isTyping = ({ document }) => /^(input|textarea)$/i.test(document.activeElement?.localName ?? '');
+
+/** What a browser scrolls with. In there that would be the page around. */
+const SCROLLS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/** Arrows and Enter are for the app. These lead out of it, or back in it as the key of a remote does. */
+function shareKeys(page, host) {
+  const { document } = page;
+  const ways = {
+    Tab: ({ shiftKey }) => host.leave(shiftKey ? -1 : 1),
+    Escape: () => (host.isFull ? host.fill(false) : host.leave(0)),
+    Backspace: () => press(page, 'BrowserBack'),
+  };
+  const taken = new Set();
+  page.addEventListener('keydown', (event) => {
+    const { key, code, ctrlKey, altKey, metaKey, repeat, isTrusted } = event;
+    if (SCROLLS.has(key) && !isTyping(page)) event.preventDefault();
+    const way = ways[key];
+    if (!way || !isTrusted || ctrlKey || altKey || metaKey || (key === 'Backspace' && isTyping(page))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    taken.add(code);
+    if (!repeat) way(event);
+  }, true);
+  page.addEventListener('keyup', (event) => taken.delete(event.code) && event.stopImmediatePropagation(), true);
+
+  // Nobody in there hears of it, so the browser scrolls what is around.
+  page.addEventListener('wheel', (event) => host.isMeant || event.stopImmediatePropagation(), { capture: true, passive: true });
+
+  // The app wants the keys as soon as it is there. Somebody may be about something else on the page by then.
+  const { focus } = page.HTMLElement.prototype;
+  page.HTMLElement.prototype.focus = function (options) {
+    if (host.isMeant) focus.call(this, options);
+  };
+}
+
+/** One press, or only its beginning or end with a [type]. */
+function press(page, key, type) {
+  for (const it of type ? [type] : ['keydown', 'keyup']) {
+    page.document.body.dispatchEvent(new page.KeyboardEvent(it, { key, code: key, bubbles: true, cancelable: true }));
+  }
+}
+
+/** Those that show something. */
+const listFilms = ({ document }) => [...document.querySelectorAll('video')].filter(({ videoWidth }) => videoWidth > TRIAL);
+
+/** The colours of the left and the right half of the screen, each as three numbers up to 255. Null when the browser does not hand them out. */
+function look(page) {
+  const { document } = page;
+  const { width, height } = PAPER;
+  const paper = (look.paper ??= Object.assign(document.createElement('canvas'), PAPER).getContext('2d', { willReadFrequently: true }));
+  paper.fillStyle = '#000';
+  paper.fillRect(0, 0, width, height);
+  // Only a canvas that is handed whole pictures may be looked at. One that WebGL draws on is empty after that in Safari, until
+  // something moves.
+  const drawn = [...(document.querySelector('flt-glass-pane')?.shadowRoot?.querySelectorAll('canvas') ?? [])].filter((it) => it.getContext('bitmaprenderer'));
+  for (const it of [...listFilms(page), ...drawn]) paper.drawImage(it, 0, 0, width, height);
+  const halves = [0, width / 2].map((left) => mix(paper.getImageData(left, 0, width / 2, height).data));
+  return halves.flat().some(Boolean) ? halves : null;
+}
+
+/** As bright as all [points] are together. For the colour, those that have one count for more than white and grey, because that is what one sees on a wall. */
+function mix(points) {
+  let [weight, sums, plain] = [0, [0, 0, 0], [0, 0, 0]];
+  for (let at = 0; at < points.length; at += 4) {
+    const point = [...points.subarray(at, at + 3)];
+    const share = 1 + (Math.max(...point) - Math.min(...point)) / 8;
+    weight += share;
+    sums = sums.map((sum, part) => sum + point[part] * share);
+    plain = plain.map((sum, part) => sum + point[part]);
+  }
+  const strength = Math.max(...plain) / (points.length / 4) / (Math.max(...sums) / weight || 1);
+  return sums.map((sum) => Math.round((sum / weight) * strength));
+}
