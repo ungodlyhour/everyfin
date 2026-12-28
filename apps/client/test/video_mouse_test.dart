@@ -193,6 +193,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('shows on the line where the arrows go meanwhile', (tester) async {
+      final (ctx, mouse) = await play(tester);
+      final hand = await hold(ctx, mouse);
+
+      await sendKey(tester, LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect((speedOf(ctx), hasControls()), (2, true));
+      await hand.release();
+
+      expect((speedOf(ctx), hasControls()), (1, true));
+      await ctx.finish();
+    });
+
     testWidgets('is a slow click while the video is paused', (tester) async {
       final (ctx, mouse) = await play(tester);
       await mouse.press();

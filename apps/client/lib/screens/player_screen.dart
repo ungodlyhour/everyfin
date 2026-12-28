@@ -172,7 +172,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isChoiceNew = false;
   bool _areControlsWanted = true;
 
-  /// The video plays at double speed for as long as someone holds the picture.
+  /// Someone holds the picture for double speed, and no key has asked for the controls since.
   bool _isHeldFast = false;
   bool _isDim = false;
   bool _hasPanel = false;
@@ -226,7 +226,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Whoever is behind a broadcast gets the way back to it where it has no place beside the line.
   bool get _isLiveOffered => !_stage.isBar && _playback.isBehind;
 
-  /// Holding the picture is for seeing it. Whatever controls there were come back after that.
+  /// Holding the picture is for seeing it.
   bool get _hasControls => _areControlsWanted && !_isHeldFast;
 
   /// Whether there are controls to go to. Below the picture they stay.
@@ -616,6 +616,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _showControls(FocusNode focus) {
     _areControlsWanted = true;
+    _isHeldFast = false;
     setState(() {});
     focus.requestFocus();
     _hideSoon();

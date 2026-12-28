@@ -5,6 +5,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/seek_bubble.dart';
+import 'package:client/screens/player/timeline.dart';
 import 'package:client/screens/player/video_hand.dart';
 import 'package:client/screens/player/video_lock.dart';
 import 'package:client/screens/player_screen.dart';
@@ -616,6 +617,21 @@ void main() {
       await ctx.settle();
 
       expect(skip, findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('brings the controls back for a key', (tester) async {
+      final ctx = await watch(tester);
+      await hideControls(ctx);
+      final (finger, _) = await holdFast(ctx);
+
+      await ctx.press([LogicalKeyboardKey.arrowRight]);
+      expect(speed(ctx), 2);
+      expect(find.byType(Timeline).hitTestable(), findsOneWidget);
+      await finger.up();
+      await ctx.settle();
+
+      expect(find.byType(Timeline).hitTestable(), findsOneWidget);
       await ctx.finish();
     });
 
