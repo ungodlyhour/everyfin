@@ -41,7 +41,7 @@
     <div class="words">
       <h1 id="one">One app for Jellyfin, from the TV to the phone</h1>
       <p class="lede">Everyfin plays what is on your <a href="https://jellyfin.org">Jellyfin</a> server: films, series, live TV, music, photos and books.</p>
-      <p class="runs">It runs on <a href="#samsung">Samsung TVs from 2021 on</a>, <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#android">Android</a>, <a href="#ios">iPhone and iPad</a>, <a href="#appletv">Apple TV</a>, <a href="#mac">Mac</a>, <a href="#windows">Windows</a> and <a href="#linux">Linux</a>.</p>
+      <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a>, <a href="#linux">Linux</a> and <a href="#samsung">Samsung TVs from 2021 on</a>.</p>
       <p class="act"><a class="button" id="own" href="#get">Get Everyfin</a> <a class="also" id="others" href="#does">What it does</a></p>
       <p class="small">Free and open source. Still a test version<span class="wide">, for people who like to try things</span>.</p>
     </div>
@@ -168,7 +168,7 @@
       </div>
       <div class="say">
         <h3>At the desk</h3>
-        <p>On a Mac, on Windows and on Linux it is an app of its own, for mouse and keyboard. No browser has to be open.</p>
+        <p>On Windows, on a Mac and on Linux it is an app of its own, for mouse and keyboard. No browser has to be open.</p>
       </div>
     </div>
   </section>
@@ -193,14 +193,6 @@
     <h2 id="runs">Does it run on what you have?</h2>
     <p class="lede">You need a Jellyfin server and one of these. This is a test version that has been tried on few devices, so <a href="https://github.com/zackpollard/everyfin/issues">say when something is wrong</a>. It is in no app shop, and that is why most systems warn you about it. What they say stands with each.</p>
     <ul class="kinds">
-      <li id="samsung" data-short="Samsung TV">
-        <h3>Samsung TV</h3>
-        <p class="need">From 2021 on</p>
-        <div class="how">
-          <p class="note">It is not in Samsung’s shop. Switch the TV to Developer Mode, then a computer or phone in the same network puts the app on it. For TVs from 2023 on you also need a Samsung account. TVs up to 2020 cannot run it. A stick or box with Android TV or Fire TV is a way around that.</p>
-          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.tpk">Download<span class="unseen"> Everyfin for Samsung TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-samsung-tv">How to install it<span class="unseen"> on Samsung TV</span></a></p>
-        </div>
-      </li>
       <li id="androidtv" data-short="Android TV and Google TV">
         <h3>Android TV and Google TV</h3>
         <p class="need">TVs, sticks and boxes from Android 7.1 on</p>
@@ -217,12 +209,12 @@
           <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Fire TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-fire-tv-or-android-tv">How to install it<span class="unseen"> on Fire TV</span></a></p>
         </div>
       </li>
-      <li id="android" data-short="Android phone or tablet">
-        <h3>Android phone or tablet</h3>
-        <p class="need">Android 7.1 or later</p>
+      <li id="appletv" data-short="Apple TV">
+        <h3>Apple TV</h3>
+        <p class="need">tvOS 15 or later</p>
         <div class="how">
-          <p class="note">Open the file. Android warns about apps from outside its shop and asks whether your browser may install this one. It also plays <a href="https://github.com/zackpollard/everyfin/blob/main/docs/car.md">in the car</a>.</p>
-          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Android phone or tablet</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-android-phone-or-tablet">How to install it<span class="unseen"> on Android phone or tablet</span></a></p>
+          <p class="note">TestFlight is Apple’s own app for test versions. Open this link on an iPhone or iPad with the same Apple account, then install Everyfin from TestFlight on the Apple TV.</p>
+          <p class="act"><a class="button" href="https://testflight.apple.com/join/ptcnEthJ">Get it with TestFlight<span class="unseen"> on Apple TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-apple-tv">How to install it<span class="unseen"> on Apple TV</span></a></p>
         </div>
       </li>
       <li id="ios" data-short="iPhone and iPad">
@@ -233,20 +225,12 @@
           <p class="act"><a class="button" href="https://testflight.apple.com/join/ptcnEthJ">Get it with TestFlight<span class="unseen"> on iPhone and iPad</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-iphone-or-ipad">How to install it<span class="unseen"> on iPhone and iPad</span></a></p>
         </div>
       </li>
-      <li id="appletv" data-short="Apple TV">
-        <h3>Apple TV</h3>
-        <p class="need">tvOS 15 or later</p>
+      <li id="android" data-short="Android phone or tablet">
+        <h3>Android phone or tablet</h3>
+        <p class="need">Android 7.1 or later</p>
         <div class="how">
-          <p class="note">TestFlight is Apple’s own app for test versions. Open this link on an iPhone or iPad with the same Apple account, then install Everyfin from TestFlight on the Apple TV.</p>
-          <p class="act"><a class="button" href="https://testflight.apple.com/join/ptcnEthJ">Get it with TestFlight<span class="unseen"> on Apple TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-apple-tv">How to install it<span class="unseen"> on Apple TV</span></a></p>
-        </div>
-      </li>
-      <li id="mac" data-short="Mac">
-        <h3>Mac</h3>
-        <p class="need">Apple silicon, macOS 12 or later</p>
-        <div class="how">
-          <p class="note">macOS says that it could not check the app. You allow it in System Settings, once for every version.</p>
-          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.dmg">Download<span class="unseen"> Everyfin for Mac</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-mac">How to install it<span class="unseen"> on Mac</span></a></p>
+          <p class="note">Open the file. Android warns about apps from outside its shop and asks whether your browser may install this one. It also plays <a href="https://github.com/zackpollard/everyfin/blob/main/docs/car.md">in the car</a>.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Android phone or tablet</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-android-phone-or-tablet">How to install it<span class="unseen"> on Android phone or tablet</span></a></p>
         </div>
       </li>
       <li id="windows" data-short="Windows">
@@ -257,12 +241,28 @@
           <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64-setup.exe">Download<span class="unseen"> Everyfin for Windows</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-windows">How to install it<span class="unseen"> on Windows</span></a></p>
         </div>
       </li>
+      <li id="mac" data-short="Mac">
+        <h3>Mac</h3>
+        <p class="need">Apple silicon, macOS 12 or later</p>
+        <div class="how">
+          <p class="note">macOS says that it could not check the app. You allow it in System Settings, once for every version.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.dmg">Download<span class="unseen"> Everyfin for Mac</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-mac">How to install it<span class="unseen"> on Mac</span></a></p>
+        </div>
+      </li>
       <li id="linux" data-short="Linux">
         <h3>Linux</h3>
         <p class="need"><span class="whole">64-bit</span> Intel or AMD, Ubuntu 22.04, Debian 12, Fedora 36, Arch or newer</p>
         <div class="how">
           <p class="note">One file. Allow it to run, then open it. Nothing is installed.</p>
           <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage">Download<span class="unseen"> Everyfin for Linux</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-linux">How to install it<span class="unseen"> on Linux</span></a></p>
+        </div>
+      </li>
+      <li id="samsung" data-short="Samsung TV">
+        <h3>Samsung TV</h3>
+        <p class="need">From 2021 on</p>
+        <div class="how">
+          <p class="note">It is not in Samsung’s shop. Switch the TV to Developer Mode, then a computer or phone in the same network puts the app on it. For TVs from 2023 on you also need a Samsung account. TVs up to 2020 cannot run it. A stick or box with Android TV or Fire TV is a way around that.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.tpk">Download<span class="unseen"> Everyfin for Samsung TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-samsung-tv">How to install it<span class="unseen"> on Samsung TV</span></a></p>
         </div>
       </li>
       <li id="lg" data-short="LG TV">

@@ -213,6 +213,15 @@ test('offers the packages by the names that a release gives them', () => {
   }
 });
 
+test('names the devices in one order, at the top and in the list', () => {
+  const [line] = findAll(page, /<p class="runs">(.+)<\/p>/g);
+  const [list] = findAll(page, /<ul class="kinds">([^]+?)<\/ul>/g);
+  const named = findAll(line, /href="#(\w+)"/g);
+
+  assert.deepEqual(named, findIds(list).filter((kind) => named.includes(kind)));
+  assert.ok(named.length > 5);
+});
+
 test('names no version, which would be wrong after the next one', () => {
   assert.doesNotMatch(page, /\d+\.\d+\.\d+/);
 });
