@@ -952,6 +952,68 @@ void main() {
       expect(next(), isNull);
     });
 
+    group('and others of a series are to come once these were watched', () {
+      /// Local hours, as people sleep by those.
+      DateTime at(int hour, [int minute = 0]) => DateTime(start.year, start.month, start.day, hour, minute);
+
+      /// Has the server last asked at that time.
+      Future<void> askAt(DateTime time) async {
+        await ctx.time.pass(time.difference(ctx.now()));
+        await ctx.run(ctx.of().refresh);
+      }
+
+      setUp(() async {
+        nights.isOn = false;
+        await ctx.time.pass(at(0).add(const Duration(days: 1)).difference(ctx.now()));
+        start = ctx.now();
+        addEpisodes(5);
+        await take('series', kind: DownloadKind.next, quality: Quality.best, time: DownloadTime.now);
+      });
+
+      test('the server is asked in the evening, and every two hours until the morning', () async {
+        for (final (asked, expected) in [
+          (at(9), at(22)),
+          (at(19, 40), at(22)),
+          (at(22), at(24)),
+          (at(23, 30), at(25, 30)),
+          (at(27), at(29)),
+          (at(29), at(46)),
+        ]) {
+          await askAt(asked);
+          expect(ctx.downloads.findNextNight(), expected, reason: 'after $asked');
+        }
+      });
+
+      test('a server that does not answer is asked again after two hours', () async {
+        await askAt(at(22));
+        home.isAway = true;
+        await askAt(at(24));
+        expect(ctx.downloads.findNextNight(), at(26));
+      });
+
+      test('what is about ready goes first', () async {
+        nights
+          ..isOn = true
+          ..readyAt = at(22, 50).toUtc();
+        await askAt(at(22));
+        await take('film');
+        expect(ctx.downloads.findNextNight(), at(23));
+      });
+
+      test('nobody asks for whoever wants no more, has them wait, or may only watch for so long each day', () async {
+        await askAt(at(12));
+        await ctx.run(() => ctx.of().pause(wish(), isPaused: true));
+        expect(ctx.downloads.findNextNight(), isNull);
+        await ctx.run(() => ctx.of().pause(wish(), isPaused: false));
+        expect(ctx.downloads.findNextNight(), isNotNull);
+        ctx.isTimeLimited = true;
+        expect(ctx.downloads.findNextNight(), isNull);
+        ctx.isTimeLimited = false;
+        await ctx.run(() => ctx.of().keepReady(wish(), 0));
+        expect(ctx.downloads.findNextNight(), isNull);
+      });
+    });
+
     test('what is made counts as unseen until somebody looks, also when the app was ended meanwhile', () async {
       await take('film');
       expect(ctx.downloads.unseen, isEmpty);

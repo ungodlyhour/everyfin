@@ -414,8 +414,7 @@ class Downloads {
     await _announced.write(_announced.names.intersection(unseen));
   }
 
-  /// When it is worth asking next what servers have made beforehand, while nobody looks at the app. Null while nothing of the
-  /// kind is to come.
+  /// When it is worth asking servers next while nobody looks at the app, see [PersonDownloads.findNextNight].
   DateTime? findNextNight() {
     final next = _listPeople().map((person) => person.findNextNight()?.millisecondsSinceEpoch).nonNulls;
     if (next.isEmpty) {

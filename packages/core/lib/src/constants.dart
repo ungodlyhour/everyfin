@@ -1233,6 +1233,11 @@ const nightAskDelay = Duration(minutes: 5);
 const nightAskPause = Duration(minutes: 30);
 const nightAskLongPause = Duration(hours: 2);
 
+/// Between which hours a device sees by itself whether episodes were watched elsewhere, so that others are to come. By day
+/// somebody opens the app, or nobody misses them yet.
+const episodesAskFrom = 22;
+const episodesAskUntil = 6;
+
 /// To which times that is rounded up. Its guess moves all the time, and the device need not hear of each minute.
 const nightAskStep = Duration(minutes: 10);
 
@@ -1310,7 +1315,8 @@ const watchedTo = 0.9;
 const shortestWithPlace = Duration(minutes: 5);
 const heardBookMargin = Duration(minutes: 5);
 
-/// How many episodes someone has who always wants the next ones.
+/// How many of the next episodes of a series there are to choose from, and how many it is for whoever has not chosen yet.
+const nextEpisodeCounts = [1, 2, 3, 5, 10];
 const nextEpisodeCount = 3;
 
 /// How long to wait for the server before a title that is on this device does without it, and how often to look whether

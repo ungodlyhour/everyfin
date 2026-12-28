@@ -211,6 +211,82 @@ void main() {
     return held.complete;
   }
 
+  /// A program that the device has begun without a page and without anybody. Closed again by whoever is done with it.
+  Future<DownloadKeeper> beginAlone(NightHome home) async {
+    final services = home.ctx.services;
+    final keeper = DownloadKeeper(
+      services,
+      downloads: services.downloads!,
+      keeping: home.titles,
+      session: Observable(null),
+      isSeen: () => false,
+    );
+    await home.ctx.settle(const Duration(seconds: 2));
+    return keeper;
+  }
+
+  group('of a series that somebody follows', () {
+    /// They have watched the first episode on another device, a while after they had put the phone away.
+    Future<NightHome> watchElsewhere(WidgetTester tester, {bool? removesWatched, bool? mayCost}) async {
+      final home = await NightHome.start(tester);
+      final offer = await home.here.look(BaseItemDto(home.items['series']!), DownloadKind.next, readyCount: 1);
+      await home.here.add(offer, removesWatched: removesWatched, mayCost: mayCost);
+      await home.ctx.settle();
+      hideApp(tester);
+      await home.ctx.settle(const Duration(minutes: 1));
+      expect(home.here.titles.single.id, 'e1');
+      home.items['e1']!['UserData'] = {
+        'Played': true,
+        'LastPlayedDate': testNow(tester).toUtc().toIso8601String(),
+        'Key': 'e1',
+      };
+      return home;
+    }
+
+    testWidgets('the device begins the app at night, over the network that somebody allowed', (tester) async {
+      final home = await watchElsewhere(tester, mayCost: true);
+      final NightNews(:next, :isLoading, :mayCost, isRunning: _) = home.titles.toldNight.last!;
+      expect((isLoading, mayCost), (false, true));
+      expect(next!.difference(testNow(tester)), greaterThan(nightAskLongPause - const Duration(minutes: 2)));
+      await finish(home);
+    });
+
+    testWidgets('the next one comes without anybody opening the app', (tester) async {
+      final home = await watchElsewhere(tester);
+      final keeper = await beginAlone(home);
+      expect(home.here.titles.map((title) => title.id), ['e1', 'e2']);
+      keeper.close();
+      await finish(home);
+    });
+
+    for (final isOn in [true, false]) {
+      testWidgets('what was watched makes room by then${isOn ? '' : ' only'} where somebody wants that', (
+        tester,
+      ) async {
+        final home = await watchElsewhere(tester, removesWatched: isOn);
+        final keeper = await beginAlone(home);
+        expect(home.here.titles.map((title) => title.id), isOn ? ['e2'] : ['e1', 'e2']);
+        keeper.close();
+        await finish(home);
+      });
+    }
+
+    testWidgets('the device hears what is on its way before it hears that nothing else is to be asked', (tester) async {
+      final home = await watchElsewhere(tester);
+      final letGo = hold(home);
+      home.titles.toldOf.clear();
+      final keeper = await beginAlone(home);
+      expect(home.titles.toldUnasked.last, isNotNull);
+      expect(home.titles.toldOf.take(2), ['files', 'nights']);
+
+      letGo();
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect((home.titles.toldUnasked.last, home.titles.toldOf.last), (null, 'files'));
+      keeper.close();
+      await finish(home);
+    });
+  });
+
   testWidgets('the device hears nothing new until the server has answered', (tester) async {
     final home = await sleep(tester, ['film']);
     home.nights.make('order1', 5000);
@@ -230,21 +306,13 @@ void main() {
     final home = await sleep(tester, ['film']);
     home.titles.toldNight.clear();
     final letGo = holdAnswer(home);
-    final services = home.ctx.services;
-    final sut = DownloadKeeper(
-      services,
-      downloads: services.downloads!,
-      keeping: home.titles,
-      session: Observable(null),
-      isSeen: () => false,
-    );
-    await home.ctx.settle(const Duration(seconds: 2));
+    final keeper = await beginAlone(home);
     expect(home.titles.toldNight, isEmpty);
 
     letGo();
     await home.ctx.settle(const Duration(seconds: 2));
     expect(home.titles.toldNight.single!.next, isNotNull);
-    sut.close();
+    keeper.close();
     await finish(home);
   });
 }

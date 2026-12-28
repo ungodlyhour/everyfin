@@ -481,8 +481,12 @@ class FakeTitles implements TitleKeeping {
     isLineCostly: () => isLineCostly,
   );
 
+  /// Whether it was about files on their way, or about what servers make, each time that the system was told something.
+  final toldOf = <String>[];
+
   @override
   Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) async {
+    toldOf.add('files');
     told.add(asked);
     toldUnasked.add(unasked);
   }
@@ -514,7 +518,10 @@ class FakeTitles implements TitleKeeping {
   final toldArrived = <ArrivalNews?>[];
 
   @override
-  Future<void> tellNight(NightNews? news) async => toldNight.add(news);
+  Future<void> tellNight(NightNews? news) async {
+    toldOf.add('nights');
+    toldNight.add(news);
+  }
 
   @override
   Future<void> tellArrived(ArrivalNews? news) async => toldArrived.add(news);

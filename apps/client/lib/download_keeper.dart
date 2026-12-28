@@ -197,11 +197,15 @@ class DownloadKeeper {
     await _refresh();
   }
 
-  /// Also tells servers what they have missed.
-  Future<void> _refresh() => _refreshing ??= _try(_downloads.refresh).whenComplete(() {
-    _refreshing = null;
-    _tellWaiting();
-  });
+  /// Also tells servers what they have missed. Those that were watched elsewhere are known by then.
+  Future<void> _refresh() => _refreshing ??=
+      _try(() async {
+        await _downloads.refresh();
+        await _removeWatched();
+      }).whenComplete(() {
+        _refreshing = null;
+        _tellWaiting();
+      });
 
   /// The device may end the program as soon as it hears that all is told, so what is on its way comes first.
   void _tellWaiting() => unawaited(
@@ -265,16 +269,19 @@ class DownloadKeeper {
     _nights ??= Timer.periodic(nightInterval, (_) => _isSeen() ? unawaited(_try(_downloads.askNights)) : null);
   }
 
-  /// Only once nothing plays: a player opens its file anew for each jump.
+  /// Only once nothing plays: a player opens its file anew for each jump. While nobody is chosen, it is done for all.
   Future<void> _removeWatched() async {
     final session = _session.value;
-    if (session == null || !_isOpen || !_services.preferences.removesWatched.value || !session.player.isIdle) {
+    if (!_isOpen || !(session?.player.isIdle ?? true)) {
       return;
     }
 
-    final watched = {for (final title in session.here!.watchedSince) title.id!};
-    if (watched.isNotEmpty) {
-      await _try(() => session.here!.removeTitles(watched));
+    final isUsual = _services.preferences.removesWatched.value;
+    for (final person in session == null ? _services.accounts.all.value.map(_downloads.of).toList() : [session.here!]) {
+      final watched = {for (final title in person.listOutworn(isUsual: isUsual)) title.id!};
+      if (watched.isNotEmpty) {
+        await _try(() => person.removeTitles(watched));
+      }
     }
   }
 
@@ -328,10 +335,19 @@ class DownloadKeeper {
   Future<void> _tellNow() async {
     _telling?.cancel();
     _telling = null;
-    // The system may end the program as soon as it hears that nothing else is to come.
+    // The system may end the program as soon as it hears that something is over, so that goes last.
     await _tellArrived();
-    await _tellNight();
     final news = _findAllNews();
+    if ((news.asked ?? news.unasked) == null) {
+      await _tellNight();
+      await _tellNews(news);
+    } else {
+      await _tellNews(news);
+      await _tellNight();
+    }
+  }
+
+  Future<void> _tellNews(_AllNews news) async {
     if (news != _told || !_hasTold) {
       _told = news;
       _hasTold = true;
@@ -396,11 +412,12 @@ class DownloadKeeper {
   bool _mayNightCost(PersonDownloads person) => person.wishes.any(
     (wish) =>
         !wish.isPaused &&
-        wish.titles.any(
-          (title) => person.isMadeLater(title)
-              ? _downloads.mayCost(wish)
-              : person.isUnseen(title) && _mayCostNow(person, title),
-        ),
+        (wish.isMovingOn && _downloads.mayCost(wish) ||
+            wish.titles.any(
+              (title) => person.isMadeLater(title)
+                  ? _downloads.mayCost(wish)
+                  : person.isUnseen(title) && _mayCostNow(person, title),
+            )),
   );
 
   /// Nothing is said of what comes by itself while it waits for what somebody pressed for. The device has the app there for

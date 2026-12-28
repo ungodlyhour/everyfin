@@ -20,7 +20,10 @@ private const val ARRIVED_NOTICE = 2003
 private const val MORNING_HOUR = 7
 private const val NIGHT_HOUR = 22
 
-/** What servers make for this phone while nobody watches, as `NightNews` in Dart says it. The time is in milliseconds. */
+/**
+ * What servers make for this phone while nobody watches, or when to see whether the next episodes of a series are to come, as
+ * `NightNews` in Dart says it. The time is in milliseconds.
+ */
 data class NightNews(val next: Long?, val isLoading: Boolean, val isRunning: Boolean, val mayCost: Boolean) {
     companion object {
         fun read(said: Map<String, Any?>) = NightNews(

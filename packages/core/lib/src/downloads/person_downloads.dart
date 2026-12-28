@@ -1149,23 +1149,23 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }).then((isHeard) => _lastNight = (at: _now(), isHeard: isHeard)).whenComplete(() => _askingNights = null);
   }
 
-  /// When it is worth asking next while nobody looks at the app. Null while there is nothing to wait for.
-  DateTime? findNextNight() {
+  /// When it is worth asking next while nobody looks at the app: whether something is made, or episodes were watched elsewhere
+  /// and others are to come. Null while there is nothing to wait for.
+  DateTime? findNextNight() => _newClient()?.token == null ? null : _findFirst([?_findNextMade(), ?_findNextWatched()]);
+
+  DateTime? _findNextMade() {
     final orders = [
       for (final wish in wishes)
         if (!wish.isPaused)
           for (final title in wish.titles)
             if (_findLater(title) case final NightOrder order when !order.state.isStuck) order,
     ];
-    if (orders.isEmpty || _newClient()?.token == null) {
+    if (orders.isEmpty) {
       return null;
     }
 
-    final (:at, :isHeard) = _lastNight ?? (at: _now(), isHeard: true);
-    final ready = orders
-        .map((order) => order.readyAt)
-        .nonNulls
-        .fold<DateTime?>(null, (first, time) => first == null || time.isBefore(first) ? time : first);
+    final (:at, :isHeard) = _lastAsk;
+    final ready = _findFirst(orders.map((order) => order.readyAt).nonNulls);
     if (!isHeard || ready == null) {
       return at.add(nightAskLongPause);
     }
@@ -1173,6 +1173,22 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final (guess, soonest) = (ready.add(nightAskDelay), at.add(nightAskPause));
     return guess.isAfter(soonest) ? guess : soonest;
   }
+
+  DateTime? _findNextWatched() {
+    if (!wishes.any((wish) => wish.isMovingOn && !wish.isPaused) || _isTimeLimited()) {
+      return null;
+    }
+
+    final next = _lastAsk.at.add(nightAskLongPause).toLocal();
+    return next.hour >= episodesAskFrom || next.hour < episodesAskUntil
+        ? next
+        : DateTime(next.year, next.month, next.day, episodesAskFrom);
+  }
+
+  ({DateTime at, bool isHeard}) get _lastAsk => _lastNight ?? (at: _now(), isHeard: true);
+
+  static DateTime? _findFirst(Iterable<DateTime> times) =>
+      times.fold(null, (first, time) => first == null || time.isBefore(first) ? time : first);
 
   /// By the names of their files.
   Map<String, NightWish> get _nightWishes => {
