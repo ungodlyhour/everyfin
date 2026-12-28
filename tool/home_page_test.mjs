@@ -30,7 +30,7 @@ const findFile = (path) => [path, `${path}index.html`, `${path}.html`].find((fil
 /** Everything a page loads by itself or shows to others, as addresses. */
 function getLoaded(text, address) {
   const named = [
-    ...findAll(text, /<(?:img|script|link)\s[^>]*?(?:src|href)="([^"]+)"/g),
+    ...findAll(text, /<(?:img|script|link|iframe)\s[^>]*?(?:src|href)="([^"]+)"/g),
     ...findAll(text, /srcset="([^"]+)"/g).flatMap((set) => set.split(', ').map((one) => one.split(' ')[0])),
     ...findAll(text, /<meta property="og:(?:image|url)" content="([^"]+)"/g),
   ];
@@ -88,6 +88,17 @@ test('loads nothing of the app before somebody wants it', () => {
 test('loads nothing of the film before somebody wants it', () => {
   assert.doesNotMatch(page, /<(?:video|source|img|link)[^>]*film\//);
   assert.match(pages['/film/'], /<video controls playsinline preload="none"/);
+  // Without JavaScript the link leads to the page of the film.
+  assert.match(page, /<p class="watch"><a href="film\/">/);
+  // The band waits until somebody comes near, and the frame over the page for its script.
+  assert.deepEqual(findAll(page, /<iframe ([^>]+)>/g).map((it) => [it.includes('src='), it.includes('loading="lazy"')]), [[true, true], [false, false]]);
+  assert.doesNotMatch(read('site/public/film.js'), /fetch\(|\.m3u8|\/play\//);
+});
+
+test('says of LG TVs in the film what it says at their download', () => {
+  const [, version] = /<h3>LG TV<\/h3>\s*<p class="need">webOS 26, (version [\d.]+ or later)/.exec(page);
+
+  assert.ok(pages['/film/'].includes(`LG TVs with webOS 26 (${version})`));
 });
 
 test('has no two animations of the same name, of which only the last one would count', () => {

@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="page.js" defer></script>
 <script src="copy.js" defer></script>
+<script src="film.js" defer fetchpriority="low"></script>
 </head>
 <body>
 <a class="skip" href="#get">Go to the downloads</a>
@@ -45,6 +46,7 @@
       <p class="lede">Everyfin plays what is on your <a href="https://jellyfin.org">Jellyfin</a> server: films, series, live TV, music, photos and books.</p>
       <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#androidauto">Android Auto</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a>, <a href="#linux">Linux</a>, <a href="#browser">browsers</a>, <a href="#samsung">Samsung TVs from 2021 on</a> and <a href="#lg">LG TVs with webOS 26</a>.</p>
       <p class="act"><a class="button" id="own" href="#get">Get Everyfin</a> <a class="also" id="others" href="#does">What it does</a></p>
+      <p class="watch"><a href="film/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16a8 8 0 0 1 0-16zM9.7 7.7L16.4 12L9.7 16.3z"/></svg><span><b>See Everyfin in&nbsp;45&nbsp;seconds</b> <span>with sound</span></span></a></p>
       <p class="small">Free and open source. Still a test version<span class="wide">, for people who like to try things</span>.</p>
     </div>
 
@@ -173,6 +175,11 @@
         <p>On Windows, on a Mac and on Linux it is an app of its own, for mouse and keyboard. Where you cannot install one, <a href="#browser">a browser</a> will do, if your server has our plugin.</p>
       </div>
     </div>
+  </section>
+
+  <section class="showing" aria-labelledby="film">
+    <h2 id="film">See Everyfin in 45 seconds</h2>
+    <iframe class="film" src="film/" title="The film about Everyfin" loading="lazy" allow="autoplay; fullscreen; picture-in-picture"></iframe>
   </section>
 
   <section class="does" id="does" aria-labelledby="what">
@@ -394,5 +401,9 @@
     </details>
   </div>
 </footer>
+<dialog class="cinema" aria-label="The film about Everyfin">
+  <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>Close</button>
+  <iframe class="film" title="The film about Everyfin" allow="autoplay; fullscreen; picture-in-picture"></iframe>
+</dialog>
 </body>
 </html>

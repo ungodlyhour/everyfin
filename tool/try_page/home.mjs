@@ -15,6 +15,12 @@ const SHIFT = 8;
 const PATIENCE = 60_000;
 /** Whatever belongs to trying the app out, and to nobody who only reads the page. */
 const ofApp = (url) => /\/(try\/|live\.|light\.)/.test(url);
+/** The two places of the film about Everyfin: over the page and below its rooms. */
+const [CINEMA, BAND] = ['.cinema', '.showing'];
+/** In points. A window this high has all of the page in it, so the TV, the link to the film and the film below the rooms stay in sight. */
+const ALL = 12_000;
+/** In seconds. The film is over a moment later. */
+const NEAR_END = 43.5;
 /** In bytes. Of what the app fetches after a press, nothing is larger when somebody came near before that. */
 const SMALL = 30_000;
 
@@ -60,10 +66,26 @@ suite('The start page', () => {
           words: document.querySelector('.invite p').textContent, label: document.querySelector('.label')?.textContent,
         };
       })()`);
-    const find = (selector, { x = 0.5, y = 0.5 } = {}) =>
-      page.run(`(() => { const it = document.querySelector('${selector}')?.getBoundingClientRect(); return it?.width ? { x: it.x + it.width * ${x}, y: it.y + it.height * ${y} } : null; })()`);
+    /** Where something is on the page, or in the film that is [inside] of a part of it. */
+    const find = (selector, { x = 0.5, y = 0.5, inside } = {}) =>
+      page.run(`(() => {
+        const frame = ${inside ? `document.querySelector('${inside} iframe.film')` : null};
+        const around = frame?.getBoundingClientRect();
+        const it = (frame?.contentDocument ?? document).querySelector('${selector}')?.getBoundingClientRect();
+        return it?.width ? { x: (around?.x ?? 0) + it.x + it.width * ${x}, y: (around?.y ?? 0) + it.y + it.height * ${y} } : null;
+      })()`);
+    /** Where it is once it stands still: a press on what still moves lands beside it. */
+    const settle = async (selector, where) => {
+      let last;
+      return wait(selector, async () => {
+        const place = await find(selector, where);
+        const isStill = place && JSON.stringify(place) === last;
+        last = JSON.stringify(place);
+        return isStill && place;
+      });
+    };
     const point = async (selector, where) => {
-      const place = await wait(selector, () => find(selector, where));
+      const place = await settle(selector, where);
       await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...place });
       return place;
     };
@@ -72,7 +94,7 @@ suite('The start page', () => {
       for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...place, button: 'left', clickCount: 1 });
     };
     const tap = async (selector, where) => {
-      const place = await wait(selector, () => find(selector, where));
+      const place = await settle(selector, where);
       await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [place] });
       await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
@@ -102,8 +124,43 @@ suite('The start page', () => {
       await key('Enter');
       return until('The film', ({ film }) => film && !film.isPaused && film.at > 20);
     };
+    /** What the film about Everyfin does in one of its two places, once its page is there. */
+    const lookAtFilm = (place) =>
+      page.run(`(() => {
+        const frame = document.querySelector('${place} iframe.film');
+        const inside = frame.contentDocument;
+        const video = inside?.querySelector('video');
+        return {
+          isOpen: document.querySelector('.cinema').open, isThere: !!video, isPlaying: !!video && !video.paused, isOver: !!video?.ended,
+          at: video?.currentTime, waits: !!inside?.querySelector('.start:enabled')?.checkVisibility(), says: inside?.querySelector('.start .button')?.innerText,
+          isComing: !!inside?.querySelector('.start:disabled')?.checkVisibility(), leadsOn: !!inside?.querySelector('.onward')?.checkVisibility(), hasControls: !!video?.controls,
+          has: inside?.activeElement?.classList[0], isCut: frame.clientHeight < Math.floor(inside?.querySelector('main')?.getBoundingClientRect().height), given: frame.style.height,
+        };
+      })()`);
+    const untilFilm = (place, what, fits) => wait(what, async () => ((it) => fits(it) && it)(await lookAtFilm(place)));
+    /** Until the browser has gone back too, which takes a moment longer. */
+    const closeFilm = async () => {
+      await key('Escape');
+      await untilFilm(CINEMA, 'The page', ({ isOpen, isPlaying }) => !isOpen && !isPlaying);
+      await wait('The step back', () => page.run('history.state === null'));
+    };
+    const seeFilm = (place) => untilFilm(place, 'The film', ({ isPlaying, isComing, waits, at }) => isPlaying && !isComing && !waits && at > 0);
+    /** To its last picture. */
+    const endFilm = async (place, second = NEAR_END) => {
+      await seeFilm(place);
+      await page.run(`document.querySelector('${place} iframe.film').contentDocument.querySelector('video').currentTime = ${second}`);
+      return untilFilm(place, 'Its end', ({ isOver, leadsOn }) => isOver && leadsOn);
+    };
+    const resize = (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    /** So slow that somebody sees what comes before the film. */
+    const slowDown = (downloadThroughput = -1, latency = 0) => page.send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput, uploadThroughput: -1 });
+    /** To the film below the rooms. */
+    const goToBand = async () => {
+      await page.run(`document.querySelector('.showing').scrollIntoView({ block: 'end', behavior: 'instant' })`);
+      await untilFilm(BAND, 'The film to press', ({ waits }) => waits);
+    };
     await wait('The invitation', () => page.run(`document.readyState === 'complete' && !!document.querySelector('.invite:not([hidden])')`));
-    return { look, point, press, tap, key, wheel, until, wait, start, play };
+    return { look, find, point, press, tap, key, wheel, until, wait, start, play, untilFilm, closeFilm, seeFilm, endFilm, goToBand, resize, slowDown };
   };
 
   /** What the browser says of the line. */
@@ -300,7 +357,7 @@ suite('The start page', () => {
     await key('Tab', { withShift: true });
     await until('The app has them', ({ has }) => has === 'app');
     await key('Tab', { withShift: true });
-    await until('What comes before the TV', ({ has }) => has === 'a.also');
+    await until('What comes before the TV, the link to the film', ({ has }) => has === 'a');
     await press('.live iframe', { y: 0.1 });
     await until('The app has them', ({ has }) => has === 'app');
   });
@@ -447,5 +504,339 @@ suite('The start page', () => {
     await page.run('history.back()');
     await until('The page', ({ isLive, isFilled, address }) => !isLive && !isFilled && address === undefined);
     assert.equal((await look()).steps, steps + 1, 'the step of the app is ahead, where it harms nobody');
+  });
+
+  test('opens the film over the page, and gives the keys back to whoever had them', async () => {
+    const { press, key, until, untilFilm, closeFilm, start } = await open();
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film', ({ isPlaying, has }) => isPlaying && has === 'screen');
+    await closeFilm();
+    await until('The link', ({ has }) => has === 'a');
+
+    await start();
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film', ({ isPlaying }) => isPlaying);
+    await until('The page', ({ has }) => has !== 'app');
+    await key('Escape');
+    await until('The app has them', ({ has }) => has === 'app');
+  });
+
+  test('leaves the page where it is when the film closes, also with a part of it in the address', async () => {
+    const { press, key, until, untilFilm } = await open();
+    await press('.top nav a[href="#get"]');
+    await until('The downloads', ({ scroll }) => scroll > 2000);
+    await sleep(1000);
+    await page.run(`scrollTo({ top: 60, behavior: 'instant' })`);
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film', ({ isPlaying }) => isPlaying);
+    await key('Escape');
+    await until('The link', ({ has }) => has === 'a');
+    await sleep(500);
+    assert.equal((await until('The page', () => true)).scroll, 60);
+  });
+
+  test('begins at the film again for whoever has read its words', async () => {
+    const { press, closeFilm, untilFilm } = await open({ width: 1000, height: 400 });
+    await page.run(`document.querySelector('.watch').scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film', ({ isPlaying }) => isPlaying);
+    await page.run(`(() => {
+      const details = document.querySelector('.cinema iframe').contentDocument.querySelector('details');
+      details.open = true;
+      details.scrollIntoView({ block: 'end', behavior: 'instant' });
+    })()`);
+    await untilFilm(CINEMA, 'Silence, as nobody sees it', ({ isPlaying }) => !isPlaying);
+    await closeFilm();
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film again', ({ isPlaying }) => isPlaying);
+    assert.equal(await page.run(`document.querySelector('.cinema iframe').contentWindow.scrollY`), 0);
+  });
+
+  test('has the app fall silent for the film also in a window of its own, and the film for that', async () => {
+    const { press, until, untilFilm, start, play } = await open();
+    await start();
+    await play();
+    await page.run(`(() => {
+      const { document: inside } = document.querySelector('.live iframe').contentWindow;
+      const film = [...inside.querySelectorAll('video')].find(({ videoWidth }) => videoWidth > 100);
+      Object.defineProperty(inside, 'pictureInPictureElement', { value: film });
+    })()`);
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film', ({ isPlaying }) => isPlaying);
+    await until('The app is still', ({ film }) => film.isPaused);
+    await page.run(`document.querySelector('.live iframe').contentDocument.pictureInPictureElement.play()`);
+    await untilFilm(CINEMA, 'Silence', ({ isPlaying }) => !isPlaying);
+    await until('The app goes on', ({ film }) => !film.isPaused);
+  });
+
+  test('has the app wait for as long as the film lies over it, also while that stands still', async () => {
+    const { press, until, untilFilm, endFilm, start, play } = await open();
+    await start();
+    await play();
+    await press('.watch a');
+    await endFilm(CINEMA);
+    await sleep(500);
+    assert.equal((await until('The app', () => true)).film.isPaused, true, 'after its end');
+    await page.run('history.back()');
+    await until('The app goes on', ({ film }) => !film.isPaused);
+    await page.run('history.forward()');
+    await untilFilm(CINEMA, 'The film', ({ isOpen }) => isOpen);
+    await until('The app is still', ({ film }) => film.isPaused);
+  });
+
+  test('has the way out of the film before the film', async () => {
+    const { press, untilFilm, slowDown } = await open();
+    await slowDown(-1, 3000);
+    await press('.watch a');
+    await untilFilm(CINEMA, 'Nothing but the way out', ({ isOpen, isThere }) => isOpen && !isThere);
+    await press('.cinema button');
+    await untilFilm(CINEMA, 'The page', ({ isOpen }) => !isOpen);
+  });
+
+  test('fetches nothing of the film for whoever only reads', async () => {
+    const { goToBand, wheel, look } = await open();
+    await goToBand();
+    const { scroll } = await look();
+    await wheel('.showing iframe');
+    assert.notEqual((await look()).scroll, scroll, 'the wheel is for the page');
+    assert.deepEqual(site.asked.filter(({ path }) => path.startsWith('/film/play/')), []);
+  });
+
+  const places = { 'over the page': [CINEMA, ({ press }) => press('.watch a')], 'below the rooms': [BAND, ({ goToBand, press }) => goToBand().then(() => press('.start', { inside: BAND }))] };
+  for (const [name, [inside, begin]] of Object.entries(places)) {
+    test(`leaves the last picture of the film ${name} to itself, and leads from there into the app`, async () => {
+      const tools = await open();
+      const { press, until, untilFilm, endFilm } = tools;
+      await begin(tools);
+      assert.equal((await endFilm(inside)).hasControls, false);
+      await press('.again', { inside });
+      await untilFilm(inside, 'The film once more', ({ isPlaying, leadsOn, at }) => isPlaying && !leadsOn && at < 40);
+      await endFilm(inside);
+      await press('.try', { inside });
+      await until('The app', ({ isLive, has }) => isLive && has === 'app');
+      assert.ok((await tools.look()).scroll < 300, 'the way back to the TV is long');
+    });
+
+    test(`leads from the end of the film ${name} to the downloads`, async () => {
+      const tools = await open();
+      const { press, until, endFilm } = tools;
+      await page.run(`document.mark = 'the same'`);
+      await begin(tools);
+      await endFilm(inside);
+      const { scroll } = await tools.look();
+      await press('.get', { inside });
+      await until('The downloads', ({ scroll: now }) => now > Math.max(scroll, 2000));
+      assert.equal(await page.run('location.hash'), '#get');
+      assert.equal(await page.run('document.mark'), 'the same', 'nothing is loaded anew');
+    });
+  }
+
+  test('gives the film below the rooms the room for its words, and for what leads on', async () => {
+    const { goToBand, press, untilFilm, endFilm } = await open();
+    await goToBand();
+    const getHeight = () => page.run(`document.querySelector('.showing iframe').clientHeight`);
+    const height = await getHeight();
+    await press('.start', { inside: BAND });
+    await endFilm(BAND);
+    const { isCut, given } = await untilFilm(BAND, 'The buttons', ({ leadsOn }) => leadsOn);
+    // Safari breaks off its way to the downloads when the height of anything changes meanwhile.
+    assert.deepEqual([isCut, given, await getHeight()], [false, '', height], 'the page stands still');
+    await press('summary', { inside: BAND });
+    await untilFilm(BAND, 'Room for the words', ({ isCut, given }) => given && !isCut);
+    assert.ok(await getHeight() > height + 50);
+    await press('summary', { inside: BAND });
+    await untilFilm(BAND, 'As before', ({ given }) => !given);
+    assert.equal(await getHeight(), height);
+  });
+
+  test('has room in one window for the film below the rooms, its heading and what leads on', async () => {
+    const { goToBand, find, press, endFilm, resize } = await open();
+    await goToBand();
+    for (const [width, height] of [[1280, 720], [1366, 650], [1920, 970], [2560, 1300]]) {
+      await resize(width, height);
+      const top = await page.run(`document.querySelector('.showing').getBoundingClientRect().top`);
+      const { y } = await find('summary', { inside: BAND, y: 1 });
+      assert.ok(y - top < height, `${width} by ${height}: ${y - top}`);
+    }
+    await resize(1280, 720);
+    await page.run(`document.querySelector('.showing').scrollIntoView({ block: 'start', behavior: 'instant' })`);
+    await press('.start', { inside: BAND });
+    await endFilm(BAND);
+    const [above, below] = await Promise.all([find('.screen', { inside: BAND, y: 0 }), find('.onward', { inside: BAND, y: 1 })]);
+    assert.ok(above.y > 0 && below.y < 720, `${above.y} to ${below.y}`);
+  });
+
+  test('leaves what is below the film where it is when that ends on a phone, and its buttons in one row', async () => {
+    const { goToBand, find, tap, endFilm, resize } = await open({ hasFinger: true, width: 390, height: 844 });
+    await goToBand();
+    const getPlace = () => page.run(`document.querySelector('.does').offsetTop`);
+    const before = await getPlace();
+    await tap('.start', { inside: BAND });
+    const { isCut } = await endFilm(BAND);
+    assert.deepEqual([isCut, await getPlace()], [false, before]);
+    for (const width of [390, 360, 320]) {
+      await resize(width, 844);
+      const rows = await Promise.all(['.try', '.get', '.again'].map((name) => find(name, { inside: BAND })));
+      assert.ok(rows.every(({ y }) => Math.abs(y - rows[0].y) < 3), JSON.stringify(rows));
+      const { x } = await find('.again', { inside: BAND, x: 1 });
+      assert.ok(x < width, `${x} of ${width}`);
+    }
+  });
+
+  test('has the line to the film beside the download where there is no room below that', async () => {
+    const { find, resize } = await open();
+    for (const width of [1100, 1180, 1280, 1366, 1440]) {
+      await resize(width, 800);
+      const [button, line] = await Promise.all([find('#own'), find('.watch')]);
+      assert.ok(Math.abs(button.y - line.y) < 3, `${width}: ${button.y} and ${line.y}`);
+    }
+  });
+
+  test('says that the film comes while it does', async () => {
+    const { goToBand, press, closeFilm, untilFilm, seeFilm, slowDown } = await open();
+    await goToBand();
+    await scroll(0);
+    await slowDown(200_000);
+    await press('.watch a');
+    await untilFilm(CINEMA, 'That it comes', ({ isComing, says }) => isComing && says === 'Starting');
+    await closeFilm();
+    await goToBand();
+    await press('.start', { inside: BAND });
+    await untilFilm(BAND, 'That it comes', ({ isComing, says }) => isComing && says === 'Starting');
+    await slowDown();
+    await seeFilm(BAND);
+  });
+
+  test('shows the controls of the browser once somebody wants them, and not over the first words', async () => {
+    const { press, point, closeFilm, untilFilm, seeFilm } = await open();
+    await press('.watch a');
+    await seeFilm(CINEMA);
+    await sleep(1000);
+    const calm = await untilFilm(CINEMA, 'The film', () => true);
+    assert.equal(calm.hasControls, false);
+    await press('.screen', { inside: CINEMA, x: 0.6 });
+    const pressed = await untilFilm(CINEMA, 'The controls', ({ hasControls }) => hasControls);
+    assert.equal(pressed.isPlaying, true, 'a press brings them, and does not stop the film');
+
+    await closeFilm();
+    await press('.watch a');
+    await untilFilm(CINEMA, 'The film without them', ({ isPlaying, hasControls }) => isPlaying && !hasControls);
+    await seeFilm(CINEMA);
+    await point('.screen', { inside: CINEMA, x: 0.3 });
+    await point('.screen', { inside: CINEMA, x: 0.4 });
+    await untilFilm(CINEMA, 'The controls', ({ hasControls, isPlaying }) => hasControls && isPlaying);
+  });
+
+  test('closes and opens the film with the buttons of the browser, and waits for a press then', async () => {
+    const { press, until, untilFilm, seeFilm, look } = await open();
+    await press('.watch a');
+    await seeFilm(CINEMA);
+    await page.run('history.back()');
+    await untilFilm(CINEMA, 'The page', ({ isOpen, isPlaying }) => !isOpen && !isPlaying);
+    const { steps } = await look();
+    await page.run('history.forward()');
+    await untilFilm(CINEMA, 'The film to press', ({ isOpen, waits, isPlaying }) => isOpen && waits && !isPlaying);
+    await press('.start', { inside: CINEMA });
+    await seeFilm(CINEMA);
+    await page.run('history.back()');
+    await untilFilm(CINEMA, 'The page', ({ isOpen }) => !isOpen);
+    await until('The link', ({ has }) => has === 'a');
+    assert.deepEqual([(await look()).steps, await page.run('history.state')], [steps, null], 'no step more than before');
+  });
+
+  test('comes to its end for whoever goes there at once', async () => {
+    const { press, endFilm } = await open();
+    await press('.watch a');
+    await endFilm(CINEMA, `document.querySelector('.cinema iframe').contentDocument.querySelector('video').duration`);
+  });
+
+  test('does not offer the film as new to whoever has just seen it', async () => {
+    const { goToBand, press, key, untilFilm, endFilm } = await open();
+    await goToBand();
+    await scroll(0);
+    await press('.watch a');
+    await endFilm(CINEMA);
+    await key('Escape');
+    const { waits, isPlaying } = await untilFilm(BAND, 'What leads on', ({ leadsOn }) => leadsOn);
+    assert.deepEqual([waits, isPlaying], [false, false]);
+    assert.ok(await page.run(`document.querySelector('.showing iframe').contentDocument.querySelector('.last').checkVisibility()`));
+    await page.run(`document.querySelector('.showing').scrollIntoView({ block: 'end', behavior: 'instant' })`);
+    await press('.again', { inside: BAND });
+    await untilFilm(BAND, 'The film', ({ isPlaying, leadsOn, at }) => isPlaying && !leadsOn && at > 0);
+  });
+
+  test('has the film below the rooms fall silent once its small window is gone and nobody sees it', async () => {
+    const { goToBand, press, untilFilm, seeFilm } = await open();
+    await goToBand();
+    await press('.start', { inside: BAND });
+    await seeFilm(BAND);
+    const setSmall = (isSmall) => page.run(`(() => {
+      const { document: inside } = document.querySelector('.showing iframe').contentWindow;
+      const film = inside.querySelector('video');
+      Object.defineProperty(inside, 'pictureInPictureElement', { value: ${isSmall} ? film : null, configurable: true });
+      if (!${isSmall}) film.dispatchEvent(new Event('leavepictureinpicture', { bubbles: true }));
+    })()`);
+    await setSmall(true);
+    await scroll(0);
+    await sleep(700);
+    await untilFilm(BAND, 'The film', ({ isPlaying }) => isPlaying);
+    await setSmall(false);
+    await untilFilm(BAND, 'Silence', ({ isPlaying }) => !isPlaying);
+  });
+
+  test('does not begin in a tab that nobody looks at any more', async () => {
+    const { press, untilFilm, slowDown } = await open({ blocked: ['*/film/film.css'] });
+    await slowDown(-1, 1500);
+    await press('.watch a');
+    const other = await page.openTab(`${site.origin}/privacy`);
+    await untilFilm(CINEMA, 'The film to press', ({ isOpen, waits }) => isOpen && waits);
+    await sleep(700);
+    assert.equal((await untilFilm(CINEMA, 'Silence', () => true)).isPlaying, false);
+    await other.close();
+    // What a browser says of files that did not come is expected here.
+    page.logged.length = 0;
+  });
+
+  test('starts the app for whoever comes from the page of the film by itself', async () => {
+    const { until, wait } = await open();
+    await page.send('Page.navigate', { url: `${site.origin}/film/` });
+    await wait('That page', () => page.run(`document.readyState === 'complete' && !!document.querySelector('.start:not([hidden])')`));
+    await page.run(`document.querySelector('.try').click()`);
+    await wait('The start page', () => page.run(`location.pathname === '/' && document.readyState === 'complete'`));
+    await until('The app', ({ isLive }) => isLive);
+    assert.equal(await page.run('location.hash'), '', 'whoever loads the page anew gets the page');
+  });
+
+  test('has one film at a time, also with both in sight', async () => {
+    const { press, closeFilm, untilFilm, seeFilm } = await open({ height: ALL });
+    await press('.start', { inside: BAND });
+    await untilFilm(BAND, 'The film below the rooms', ({ isPlaying, at }) => isPlaying && at > .5);
+
+    await press('.watch a');
+    await untilFilm(BAND, 'As before its first press', ({ isPlaying, waits, hasControls }) => !isPlaying && waits && !hasControls);
+    assert.ok((await seeFilm(CINEMA)).isOpen);
+    await closeFilm();
+    assert.equal((await untilFilm(BAND, 'Still to press', ({ waits }) => waits)).isPlaying, false);
+
+    await press('.start', { inside: BAND });
+    const { at } = await seeFilm(BAND);
+    assert.ok(at < 3);
+    assert.equal((await untilFilm(CINEMA, 'The other', () => true)).isPlaying, false);
+  });
+
+  test('has the app fall silent for the film below the rooms, and that for the app', async () => {
+    const { press, until, untilFilm, seeFilm, start, play } = await open({ height: ALL });
+    await press('.start', { inside: BAND });
+    await seeFilm(BAND);
+    await start();
+    await untilFilm(BAND, 'Silence', ({ isPlaying }) => !isPlaying);
+    await play();
+
+    await page.run(`document.querySelector('.showing iframe').contentWindow.everyfinFilm.begin(false)`);
+    await untilFilm(BAND, 'The film', ({ isPlaying }) => isPlaying);
+    await until('The app is still', ({ film }) => film.isPaused);
+    await press('.live');
+    await untilFilm(BAND, 'Silence', ({ isPlaying }) => !isPlaying);
+    await until('The app goes on', ({ film }) => !film.isPaused);
   });
 });

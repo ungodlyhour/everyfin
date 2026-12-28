@@ -63,6 +63,12 @@ const button = (name, words, onPress) => {
 const KEYS = new Set(['Arrows', 'Enter', 'Backspace', 'Esc']);
 const write = (words) => words.map((word) => (KEYS.has(word) ? make('kbd', { textContent: word }) : word));
 const pause = (time) => new Promise((done) => setTimeout(done, time));
+/** The film about Everyfin, see film/film.js, in each place whose page has come. Only the app or one of them is heard: whatever somebody pressed last. */
+const getFilms = () => [...document.querySelectorAll('iframe.film')].flatMap((frame) => frame.contentDocument?.defaultView.everyfinFilm ?? []);
+const isFilmOn = () => getFilms().some(({ isPlaying }) => isPlaying);
+/** Over the page the film is all that somebody sees, also while it stands still. */
+const isBehindFilm = () => !!document.querySelector('.cinema[open]');
+const stopFilms = () => getFilms().forEach((film) => film.stop());
 
 let styled;
 /** What the page has to look like for the app, before anything of it is shown. */
@@ -221,6 +227,7 @@ class Live extends EventTarget {
   }
 
   #use() {
+    stopFilms();
     this.isMeant = this.isUsed = true;
   }
 
@@ -354,11 +361,11 @@ class Live extends EventTarget {
     this.#ends.signal.addEventListener('abort', () => watch.disconnect());
   }
 
-  /** A film that nobody sees waits for them. Sound from nowhere is not what somebody expects who reads on, or is in another tab. */
+  /** A film that nobody sees waits for them. Sound from nowhere is not what somebody expects who reads on, is in another tab or watches the film. */
   #watchSight() {
     const { signal } = this.#ends;
     const look = () => {
-      const isSeen = this.isInSight && !document.hidden;
+      const isSeen = this.isInSight && !document.hidden && !isFilmOn() && !isBehindFilm();
       if (isSeen === this.isSeen) {
         return;
       }
@@ -374,6 +381,13 @@ class Live extends EventTarget {
     watch.observe(this.stage);
     signal.addEventListener('abort', () => watch.disconnect());
     document.addEventListener('visibilitychange', look, { signal });
+    document.addEventListener('film', () => {
+      // What is in a window of its own goes on wherever somebody looks, but not beside that.
+      if (isFilmOn()) {
+        this.frame.contentDocument?.pictureInPictureElement?.pause();
+      }
+      look();
+    }, { signal });
   }
 
   #listen() {
@@ -394,6 +408,7 @@ class Live extends EventTarget {
       }
     }, { signal });
     page.addEventListener('pointerdown', () => this.#use(), { signal, capture: true });
+    page.addEventListener('play', ({ target }) => target === page.document.pictureInPictureElement && stopFilms(), { signal, capture: true });
     page.addEventListener('keydown', ({ key }) => {
       this.#use();
       this.dispatchEvent(new CustomEvent('press', { detail: key }));
@@ -554,6 +569,7 @@ export async function begin(screen = 0) {
     return;
   }
 
+  stopFilms();
   const mine = live = new Live(STARTS[screen]);
   const rest = () => {
     invite.classList.remove('is-starting');

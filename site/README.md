@@ -11,7 +11,7 @@
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
-- `film`, at `/film/`: the film about Everyfin, 45 seconds, with what it says and shows as text. Nothing of the film itself is fetched before a press. See below.
+- `film`, at `/film/`: the film about Everyfin, 45 seconds, with what it says and shows as text. The start page shows this same page in two places. The link at its top leads there, and `film.js` opens it over the page instead. It fetches the page after all else, about 9 KB, so that a press plays at once in Safari too. The button that closes it is in the start page, so it is there before the film is. Between the rooms and what the app does the film is a part of the start page, in a frame that the browser fetches when somebody comes near. Nothing of the film itself is fetched before a press. See below.
 - `try`, at `/try/`: the web app to try out, with a server that is only pretended inside of the page. The folder is made and not in git, see below.
 
 `tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so versions that are out need the last two files for good. Android looks for `assetlinks.json` when the app is installed.
@@ -44,8 +44,12 @@ tool/cut_film.sh <film.mp4> <poster.jpg>   # Makes the pieces, their lists, and 
 ```
 
 - Safari reads the list `film.m3u8` by itself. For all others `pieces.js` does, so nothing like hls.js is needed. It fetches 12 seconds ahead. The first piece is always a small one, so that the film begins in half the time, and on a slow line so are the others.
+- Over the page all is black first, and then the film comes. Whoever waits longer than half a second sees the picture before the film, and that it is starting. The controls of the browser would lie over the first words of the film, so they come only once somebody moves the mouse, presses or taps. Whoever began it with a key has them at once.
 - The rules of the start page let in no film at all, and stay that way. `/film/` has rules of its own.
-- Its last picture has nothing on it: the controls go, and below it are the ways into the app, to the downloads and back to its beginning. The first of them leads to `/#try`, which starts the app.
+- There is one film at a time. `film.js` in there tells the start page when it plays, and `film.js` of that page puts the other one back to how it was before its first press. Whoever has seen it to its end in one place finds its last picture and what leads on in the other.
+- The frame below the rooms has its height from `style.css`, and `film.js` changes it only while the words of the film are open. Safari breaks off its way to the downloads when anything changes its height meanwhile.
+- The app in the TV of the start page falls silent while the film plays, and the film when somebody goes back to the app. `live.js` listens for that.
+- Its last picture has nothing on it: the controls go, and below it are the ways into the app, to the downloads and back to its beginning. The first of them says `try` to the start page, and `page.js` listens. From the page of the film by itself it leads to `/#try`, which starts the app too.
 - Browsers keep the pieces for a week. A film that changes needs another folder than `play`.
 - What it says stands on its page. The credit of the films in it is at the end of the start page.
 
