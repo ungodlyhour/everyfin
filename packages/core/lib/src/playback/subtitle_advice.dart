@@ -7,7 +7,7 @@ import '../constants.dart';
 import '../ports.dart';
 import 'playback.dart';
 
-/// Whether to tell somebody of the plugin with which a server gets subtitles out of its videos before anyone waits for
+/// Whether to tell somebody of a plugin with which a server gets subtitles out of its videos before anyone waits for
 /// them. That is for those who can install it, when they do wait and the server is known not to have it.
 class SubtitleAdvice {
   SubtitleAdvice({
@@ -20,17 +20,20 @@ class SubtitleAdvice {
        _profile = profile,
        _logger = logger;
 
-  /// Subtitle Extract, by Jellyfin.
-  static const _plugin = 'cd893c24b59e406087b2184070e1bf68';
+  /// Subtitle Extract, by Jellyfin, and ours. Either of them does it.
+  static const _plugins = {'cd893c24b59e406087b2184070e1bf68', '8bb281054e1b44b2b182183a628b20bf'};
 
   final JellyfinClient _client;
   final Playback _playback;
   final Profile _profile;
   final Logger _logger;
 
-  /// Since when somebody waited as the server was last asked, and as it last did not have the plugin.
+  /// Since when somebody waited as the server was last asked, and as it last had no such plugin.
   DateTime? _asked;
   DateTime? _missed;
+
+  /// Whether it is ours that they are told of, and not Jellyfin's. Only tests change it.
+  bool namesOurs = isPluginPublished;
 
   bool get isDue => _missed != null && _missed == _playback.subtitleWait.value;
 
@@ -60,7 +63,7 @@ class SubtitleAdvice {
       plugins is List &&
       plugins.every(
         (plugin) => switch (plugin) {
-          {'Id': final String id} => id != _plugin,
+          {'Id': final String id} => !_plugins.contains(id),
           _ => false,
         },
       );

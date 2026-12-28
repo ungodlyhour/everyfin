@@ -11,6 +11,7 @@ const _others = [
   {'Name': 'TMDb', 'Id': 'b8715ed16c4745289ad3f72deb539cd4', 'Status': 'Active'},
 ];
 const _plugin = {'Name': 'Subtitle Extract', 'Id': 'cd893c24b59e406087b2184070e1bf68'};
+const _ours = {'Name': 'Everyfin', 'Id': '8bb281054e1b44b2b182183a628b20bf'};
 
 void main() {
   late TestContext ctx;
@@ -64,6 +65,7 @@ void main() {
 
   for (final (whom, isAdministrator, plugins, count) in [
     ('whose server has it', true, [..._others, _plugin], 1),
+    ('whose server has ours, which does the same', true, [..._others, _ours], 1),
     (
       'who has turned it off',
       true,
@@ -93,6 +95,20 @@ void main() {
 
       expect((sut.isDue, countAsked()), (false, count));
       expect(ctx.logger.errors, isEmpty);
+    });
+  }
+
+  // The one constant decides for everybody, see [isPluginPublished].
+  for (final isOut in [true, false]) {
+    test('ours is named once it can be had, which it can: $isOut', () async {
+      await begin();
+      expect(sut.namesOurs, isPluginPublished);
+      sut.namesOurs = isOut;
+      await turnOn();
+
+      await wait(subtitlePatience);
+
+      expect((sut.isDue, sut.namesOurs), (true, isOut));
     });
   }
 

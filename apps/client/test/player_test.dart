@@ -271,18 +271,22 @@ void main() {
       await ctx.finish();
     });
 
-    for (final isAdministrator in [true, false]) {
-      testWidgets('tell whoever waits for subtitles of the plugin for the server, when they run it: $isAdministrator', (
+    for (final (isAdministrator, isOurs, plugin) in [
+      (true, false, 'the plugin Subtitle Extract'),
+      (true, true, 'the Everyfin plugin'),
+      (false, false, 'the plugin Subtitle Extract'),
+    ]) {
+      testWidgets('tell whoever waits for subtitles of $plugin, when they run the server: $isAdministrator', (
         tester,
       ) async {
-        const words =
-            'With the plugin Subtitle Extract, your server can have subtitles ready before anyone turns them on';
+        final words = 'With $plugin, your server can have subtitles ready before anyone turns them on';
         final held = Completer<Object?>();
         final ctx = await play(
           tester,
           answers: {'GET /Videos/e1/e1/Subtitles/3/0/Stream.js': held, 'GET /Plugins': const <Object>[]},
           policy: UserPolicy.of(isAdministrator: isAdministrator, enableVideoPlaybackTranscoding: true),
         );
+        ctx.session.subtitleAdvice.namesOurs = isOurs;
         await open(ctx, 1);
         expect(find.text(words), findsNothing);
         await ctx.press([down, select]);
@@ -290,7 +294,7 @@ void main() {
 
         await open(ctx, 1);
         expect(find.text('Danish'), findsOneWidget);
-        await ctx.shoot('subtitle_advice_$isAdministrator');
+        await ctx.shoot('subtitle_advice_${isAdministrator}_$isOurs');
         expect(find.text(words).hitTestable(), isAdministrator ? findsOneWidget : findsNothing);
 
         held.complete(newSubtitleLines('Goddag'));

@@ -1297,3 +1297,6 @@ const installRoomShare = 3;
 
 /// More than that about a new version nobody reads on a TV.
 const newsLimit = 280;
+
+/// Whether our plugin for Jellyfin can be had, so that whoever would gain by it hears of it. Its first release turns this on.
+const isPluginPublished = false;

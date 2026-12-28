@@ -249,7 +249,10 @@ class PlayerMenu {
       child: Padding(
         // A sheet keeps its foot clear of its sides by itself.
         padding: EdgeInsets.symmetric(horizontal: Panel.isAside(context) ? OptionRow.inset : 8),
-        child: Text(t('subtitles_plugin'), style: TextStyles.small),
+        child: Text(
+          t(_session.subtitleAdvice.namesOurs ? 'subtitles_everyfin_plugin' : 'subtitles_plugin'),
+          style: TextStyles.small,
+        ),
       ),
     ),
   );
