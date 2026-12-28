@@ -1,4 +1,4 @@
-// What bus.cc makes of what the bus of an LG TV says, and of what it does not say.
+// What bus.cc and service_films.cc make of what the bus of an LG TV says, and of what it does not say.
 // tool/test_webos_program.sh compiles it for this computer and runs it, with this in place of the bus and its clock.
 #include "bus.h"
 
@@ -10,6 +10,10 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#ifdef HAS_JSON
+#include "service_films.h"
+#endif
 
 struct LSHandle {};
 struct LSMessage {
@@ -43,6 +47,9 @@ std::map<guint, Clock> clocks;
 guint now = 0, clock_count = 0;
 /// The bus knows no such question, and may still have an answer to it on its way.
 bool refuses_to_cancel = false;
+/// What a service answers at once, by its address.
+std::map<std::string, std::string> answers;
+size_t answered = 0;
 
 /// The bus has one more answer to a question, counted from 0.
 void Answer(size_t call, const std::string& text) {
@@ -70,6 +77,8 @@ void Pass(guint seconds) {
 Bus Begin() {
   calls.clear();
   clocks.clear();
+  answers.clear();
+  answered = 0;
   refuses_to_cancel = false;
   Bus bus;
   bus.Join({"org.everyfin"});
@@ -146,6 +155,61 @@ void TestWhoHearsMayWantNoMore() {
   EXPECT(last == "on");
 }
 
+#ifdef HAS_JSON
+constexpr char kLoad[] = "luna://com.webos.media/load";
+constexpr char kSubscribe[] = "luna://com.webos.media/subscribe";
+constexpr char kUnload[] = "luna://com.webos.media/unload";
+
+rapidjson::Document Read(const std::string& text) {
+  rapidjson::Document json;
+  json.Parse(text.c_str());
+  return json;
+}
+
+/// The question goes by and is answered, as in channels.cc.
+void GoBy(ServiceFilms& films, Bus& bus, const std::string& address, const std::string& question,
+          const std::string& answer) {
+  const std::string film = films.OnQuestion(bus, address, Read(question));
+  films.OnAnswer(bus, address, film, Read(answer));
+}
+
+std::vector<std::string> FindUnloads() {
+  std::vector<std::string> found;
+  for (const auto& call : calls) {
+    if (call.address == kUnload) {
+      found.push_back(call.question);
+    }
+  }
+  return found;
+}
+
+void TestFilmsGoWithTheApp() {
+  Bus bus = Begin();
+  ServiceFilms films;
+  GoBy(films, bus, kLoad, "{}", R"({"returnValue":true,"mediaId":"_1"})");
+  // The service only says no to that where it has no such film.
+  answers[kUnload] = R"({"returnValue":false,"mediaId":"_1"})";
+  films.End();
+  EXPECT(FindUnloads() == std::vector<std::string>{R"({"mediaId":"_1"})"});
+}
+
+void TestALateWordLeavesTheNextFilmAlone() {
+  Bus bus = Begin();
+  ServiceFilms films;
+  GoBy(films, bus, kLoad, "{}", R"({"returnValue":true,"mediaId":"_1"})");
+  const std::string first = films.OnQuestion(bus, kUnload, Read(R"({"mediaId":"_1"})"));
+  films.OnAnswer(bus, kSubscribe, first, Read(R"({"unloadCompleted":{"mediaId":"_1"}})"));
+  GoBy(films, bus, kLoad, "{}", R"({"returnValue":true,"mediaId":"_2"})");
+  films.OnAnswer(bus, kUnload, first, Read(R"({"returnValue":false,"mediaId":"_1"})"));
+  films.OnAnswer(bus, kSubscribe, first, Read(R"({"unloadCompleted":{}})"));
+
+  answers[kUnload] = R"({"returnValue":false,"mediaId":"_2"})";
+  films.End();
+  EXPECT(FindUnloads() == std::vector<std::string>{R"({"mediaId":"_2"})"});
+}
+
+#endif
+
 }  // namespace
 
 guint g_timeout_add_seconds(guint seconds, GSourceFunc act, void* data) {
@@ -154,7 +218,16 @@ guint g_timeout_add_seconds(guint seconds, GSourceFunc act, void* data) {
 }
 gboolean g_source_remove(guint number) { return static_cast<gboolean>(clocks.erase(number)); }
 GMainContext* g_main_context_default() { return nullptr; }
-gboolean g_main_context_iteration(GMainContext*, gboolean) { return FALSE; }
+gboolean g_main_context_iteration(GMainContext*, gboolean) {
+  while (answered < calls.size()) {
+    const size_t call = answered++;
+    if (const auto answer = answers.find(calls[call].address); answer != answers.end() && !answer->second.empty()) {
+      Answer(call, answer->second);
+      return 1;
+    }
+  }
+  return FALSE;
+}
 
 bool LSErrorInit(LSError* error) {
   error->message = nullptr;
@@ -194,6 +267,12 @@ int main() {
   TestAnAnswerAfterAMinuteIsNobodys();
   TestAnAnswerForWhichSomebodyWaits();
   TestWhoHearsMayWantNoMore();
+#ifdef HAS_JSON
+  TestFilmsGoWithTheApp();
+  TestALateWordLeavesTheNextFilmAlone();
+#else
+  puts("Left out: the films of the media service, because tool/setup.sh webos was not run");
+#endif
   if (failures == 0) {
     puts("All tests of the bus passed!");
   }

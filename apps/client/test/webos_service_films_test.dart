@@ -336,6 +336,43 @@ void main() {
     expect(sut.isEmpty, isTrue);
   });
 
+  group('leaves the next film in a place alone when a late answer comes', () {
+    /// A film has gone while the TV thought about a question, and `_2` is where it was.
+    Future<FilmLibrary> follow(String method, Future<void> Function(FilmLibrary sut) ask) async {
+      final answer = Completer<void>();
+      final sut = await load();
+      bus.late['$_service/$method'] = answer.future;
+      final asked = ask(sut);
+      final going = sut.release(0);
+      await pumpEventQueue();
+      await bus.say(_events, {
+        'unloadCompleted': {'mediaId': '_1'},
+      });
+      await begin(sut, id: '_2');
+      await bus.say(_events, {'currentTime': 5000});
+      answer.complete();
+      await (asked, going).wait;
+      return sut;
+    }
+
+    for (final (method, call, value) in [('pause', FilmCall.pause, 0), ('setPlayRate', FilmCall.speed, 2000)]) {
+      test('to "$method"', () async {
+        final sut = await follow(method, (sut) => sut.ask(call, place: 0, value: value));
+        await Future<void>.delayed(const Duration(milliseconds: 1100));
+
+        expect(await sut.ask(FilmCall.position, place: 0), 6000);
+      });
+    }
+
+    test('to "unload"', () async {
+      bus.answers['$_service/unload'] = {'returnValue': false, 'errorCode': 1, 'errorText': 'none', 'mediaId': '_1'};
+      await follow('unload', (_) async {});
+
+      expect(service.changeVolume('_2', 0.5), isTrue);
+      expect(bus.isFollowed(_events), isTrue);
+    });
+  });
+
   for (final (name, answer, options) in [
     ('an answer that is none', ['yes'], '{}'),
     ('options that nobody can read', null, '{'),

@@ -123,6 +123,8 @@ jobs:
           persist-credentials: false
       - run: tool/setup.sh webos
       - run: tool/build_webos.sh
+      # Again, because the job for the checks lacks what reads JSON in it.
+      - run: tool/test_webos_program.sh
       # On a pretended TV, which draws by software and goes by the clock.
       - run: tool/test_webos.sh
         if: github.event_name == 'push'

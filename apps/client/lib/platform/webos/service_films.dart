@@ -76,9 +76,9 @@ class ServiceFilms implements Films {
         FilmCall.take => 0,
         FilmCall.load => _load(place, address: text, options: options),
         FilmCall.position => _find(place).position.inMilliseconds,
-        FilmCall.play => _ask(place, 'play'),
+        FilmCall.play => _ask(place, _find(place), 'play'),
         FilmCall.pause => _pause(place),
-        FilmCall.seek => _ask(place, 'seek', {'position': value}),
+        FilmCall.seek => _ask(place, _find(place), 'seek', {'position': value}),
         FilmCall.speed => _setSpeed(place, value / 1000),
         FilmCall.sound => _chooseSound(place, value),
         FilmCall.unload => _unload(place),
@@ -115,14 +115,17 @@ class ServiceFilms implements Films {
   }
 
   Future<int> _pause(int place) async {
-    await _ask(place, 'pause');
-    _find(place).stand();
+    // Once the TV answers, there may be another one in this place.
+    final film = _find(place);
+    await _ask(place, film, 'pause');
+    film.stand();
     return 0;
   }
 
   Future<int> _setSpeed(int place, double speed) async {
-    await _ask(place, 'setPlayRate', {'playRate': speed, 'audioOutput': true});
-    _find(place).speed = speed;
+    final film = _find(place);
+    await _ask(place, film, 'setPlayRate', {'playRate': speed, 'audioOutput': true});
+    film.speed = speed;
     return 0;
   }
 
@@ -137,7 +140,7 @@ class ServiceFilms implements Films {
       throw const _No('With several kinds of sound, the TV has an order of its own');
     }
 
-    await _ask(place, 'selectTrack', {'type': 'audio', 'index': number});
+    await _ask(place, film, 'selectTrack', {'type': 'audio', 'index': number});
     film.sound = number;
     return 0;
   }
@@ -149,6 +152,11 @@ class ServiceFilms implements Films {
     }
 
     final answer = await _put(place, 'unload', {'mediaId': film.id});
+    // It may have said so already, and then there may be another one in this place.
+    if (_films[place] != film) {
+      return 0;
+    }
+
     if (answer?['returnValue'] == false && answer!.containsKey('mediaId')) {
       // It comes from the service itself, whose one reason in the open version is that it knows no such film.
       _forget(place, film);
@@ -159,20 +167,17 @@ class ServiceFilms implements Films {
       throw _No(_readReason(answer));
     }
 
-    // It may have said so already.
-    if (_films[place] == film) {
-      film.farewell = Timer(
-        _lastWord,
-        () => _onEvent(place, film, {
-          'unloadCompleted': {'mediaId': film.id},
-        }),
-      );
-    }
+    film.farewell = Timer(
+      _lastWord,
+      () => _onEvent(place, film, {
+        'unloadCompleted': {'mediaId': film.id},
+      }),
+    );
     return 0;
   }
 
-  Future<int> _ask(int place, String what, [TvAnswer how = const {}]) async {
-    final answer = await _put(place, what, {'mediaId': _find(place).id, ...how});
+  Future<int> _ask(int place, _Film film, String what, [TvAnswer how = const {}]) async {
+    final answer = await _put(place, what, {'mediaId': film.id, ...how});
     if (answer == null || answer['returnValue'] == false) {
       throw _No(_readReason(answer));
     }

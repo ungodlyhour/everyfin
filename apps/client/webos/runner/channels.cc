@@ -143,7 +143,7 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
   Bus& bus = FindBus(*asked);
   const std::string address = (*asked)["address"].GetString();
   const std::string question = Write((*asked)["question"]);
-  service_films_.OnQuestion(bus, address);
+  const std::string film = service_films_.OnQuestion(bus, address, (*asked)["question"]);
   // The bus wants to keep a copy of who listens, and there is one result.
   std::shared_ptr<flutter::MethodResult<Json>> waiting = std::move(result);
   const std::string refusal = bus.Ask(
@@ -151,14 +151,14 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
       is_followed  ? Answers::kAll
       : is_patient ? Answers::kOneAtLast
                    : Answers::kOne,
-      [this, &bus, address, is_followed, number, waiting](const char* answer) {
+      [this, &bus, address, film, is_followed, number, waiting](const char* answer) {
         const Json read = Read(answer);
-        service_films_.OnAnswer(bus, address, read);
+        service_films_.OnAnswer(bus, address, film, read);
         is_followed ? Tell(number, read) : waiting->Success(read);
       },
       number);
   if (!refusal.empty()) {
-    service_films_.OnAnswer(bus, address, Json());
+    service_films_.OnAnswer(bus, address, film, Json());
     waiting->Error("refused", refusal);
   } else if (is_followed) {
     waiting->Success();
