@@ -18,13 +18,20 @@ class ServiceFilms {
   void OnAnswer(Bus& bus, const std::string& address, const std::string& id, const rapidjson::Value& answer);
 
   /// Before the window goes away: a TV may freeze when a film outlives the window that shows it. Tells every film to go
-  /// that nobody has told before, and waits until they are gone, but not for long.
+  /// that nobody has told before, and waits until they are gone, but not for long. Hangs up on those that nobody lets
+  /// go, because the service ends such a film as well.
   void End();
 
  private:
+  enum class State {
+    kThere,
+    /// Told to go, and nobody has said anything to that.
+    kTold,
+    kLeaving,
+  };
   struct Film {
     std::string id;
-    bool is_leaving;
+    State state = State::kThere;
   };
 
   /// The film with that ID, or none. Its name on the bus may have another one by now.

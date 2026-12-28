@@ -12,14 +12,17 @@ import 'tv_services.dart';
 /// bus, and events come out. What it takes and says is in its open version (https://github.com/webosose/umediaserver), and in what LG's
 /// open browser does with it (`media/neva/webos` in https://github.com/webosose/chromium120).
 class ServiceFilms implements Films {
-  ServiceFilms(this._services, {required String appId}) : _client = 'com.webos.media.client.$appId';
+  ServiceFilms(this._services, {required String appId, required Logger logger})
+    : _client = 'com.webos.media.client.$appId',
+      _logger = logger;
 
   static const _service = 'com.webos.media';
 
-  /// A film that is told to go, and gets a yes for that, counts as gone after this, also where the TV never says so.
+  /// A film that is on its way out counts as gone after this, also where the TV never says so.
   static const _lastWord = Duration(seconds: 3);
 
   final TvServices _services;
+  final Logger _logger;
 
   /// Only who is called like this may ask for a film. The service has one for each name, and ends it when that begins another or no
   /// longer listens. So each place has a name of its own.
@@ -151,30 +154,45 @@ class ServiceFilms implements Films {
       return FilmAnswer.nothingThere;
     }
 
-    final answer = await _put(place, 'unload', {'mediaId': film.id});
-    // It may have said so already, and then there may be another one in this place.
+    final question = {'mediaId': film.id};
+    final answer = await _put(place, 'unload', question);
     if (_films[place] != film) {
+      // It has said so already, and there may be another one in this place.
       return 0;
     }
 
-    if (answer?['returnValue'] == false && answer!.containsKey('mediaId')) {
-      // It comes from the service itself, whose one reason in the open version is that it knows no such film.
-      _forget(place, film);
-      return FilmAnswer.nothingThere;
+    if (answer?['returnValue'] == true || _isUnknown(film, answer)) {
+      _onLeaving(place, film, answer);
+      return 0;
     }
 
-    if (answer == null || answer['returnValue'] == false) {
-      throw _No(_readReason(answer));
+    // The service also ends a film that nobody listens to any more, and one whose place gets another. It hears of the first before this
+    // second question, so with an answer to that, whichever it is and however late, the film is on its way out.
+    final reason = withoutSecrets(_readReason(answer));
+    _logger.debug('The TV did not let film $place go, so nobody listens to it any more: $reason');
+    film.stopHearing();
+    unawaited(_put(place, 'unload', question, limit: null).then((answer) => _onLeaving(place, film, answer)));
+    return 0;
+  }
+
+  /// The [answer] to who told it to go. It may have said already that it is gone.
+  void _onLeaving(int place, _Film film, TvAnswer? answer) {
+    if (_films[place] != film) {
+      return;
     }
 
     film.farewell = Timer(
-      _lastWord,
+      _isUnknown(film, answer) ? Duration.zero : _lastWord,
       () => _onEvent(place, film, {
         'unloadCompleted': {'mediaId': film.id},
       }),
     );
-    return 0;
   }
+
+  /// The service names the film also in a no, and its one reason for that, in the open version, is that it knows no such film. The bus
+  /// names none when it says no in its place.
+  static bool _isUnknown(_Film film, TvAnswer? answer) =>
+      answer?['returnValue'] == false && answer?['mediaId'] == film.id;
 
   Future<int> _ask(int place, _Film film, String what, [TvAnswer how = const {}]) async {
     final answer = await _put(place, what, {'mediaId': film.id, ...how});
@@ -225,7 +243,7 @@ class ServiceFilms implements Films {
   void _forget(int place, _Film film) {
     _films.remove(place);
     film.farewell?.cancel();
-    film.hangUp();
+    film.stopHearing();
   }
 }
 
@@ -239,7 +257,7 @@ class _Film {
   final String id;
 
   /// Ends what the service says of it.
-  late final VoidCallback hangUp;
+  VoidCallback? hangUp;
   Timer? farewell;
 
   /// Which kind each sound is, in the order of the TV, and the number of the one that plays.
@@ -258,6 +276,11 @@ class _Film {
   Duration get position {
     final span = _since.elapsed < _longestSilence ? _since.elapsed : _longestSilence;
     return _isPlaying && !_isWaiting ? _place + span * _speed : _place;
+  }
+
+  void stopHearing() {
+    hangUp?.call();
+    hangUp = null;
   }
 
   set speed(double speed) {

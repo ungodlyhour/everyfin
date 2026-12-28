@@ -38,7 +38,7 @@ class WebosPlayer implements VideoPlayer {
   /// With all that a TV has for it. The [appId] is the name that the TV knows the app by.
   factory WebosPlayer.onTv(TvServices services, {required Logger logger, required String appId}) {
     final others = PlayerServices(services, logger: logger, appId: appId);
-    final service = ServiceFilms(services, appId: appId);
+    final service = ServiceFilms(services, appId: appId, logger: logger);
     return WebosPlayer(
       films: FilmLibrary(
         FilmsOfTv(library: NativeFilms(), service: service, logger: logger, isServiceWanted: filmsByService),

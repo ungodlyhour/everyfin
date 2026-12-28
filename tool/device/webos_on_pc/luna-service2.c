@@ -133,6 +133,11 @@ static bool ends_with(const char* address, const char* end) {
 }
 
 static bool refuse(unsigned long call, const char* address, const char* payload) {
+  const char* refused = getenv("REFUSES");
+  if (refused && ends_with(address, refused)) {
+    answer(call, "{\"returnValue\":false,\"errorCode\":-1,\"errorText\":\"Denied method call\"}");
+    return true;
+  }
   for (size_t at = 0; at < sizeof refusals / sizeof *refusals; at++) {
     if (ends_with(address, refusals[at].end) && strstr(payload, refusals[at].word)) {
       char text[512];
@@ -306,6 +311,9 @@ static bool ask(Call asked, const char* address, const char* payload, unsigned l
     *token = call;
   }
 
+  if (refuse(call, address, payload)) {
+    return true;
+  }
   if (!strncmp(address, media_service, strlen(media_service))) {
     calls[call].is_of_media = true;
     void (*ask_media)(const char*, const char*, const char*, unsigned long, void (*)(unsigned long, char*)) =
@@ -321,9 +329,7 @@ static bool ask(Call asked, const char* address, const char* payload, unsigned l
              (int)strcspn(name, "\""), name);
     answer(call, text);
   }
-  if (!refuse(call, address, payload)) {
-    answer_from_file(call, address);
-  }
+  answer_from_file(call, address);
   return true;
 }
 static bool call(LSHandle* handle, const char* address, const char* payload, Listener listener, void* data, bool is_once,
@@ -364,7 +370,8 @@ bool LSCallCancel(LSHandle* handle, unsigned long call, LSError* error) {
   pthread_mutex_lock(&lock);
   if (call < MOST_CALLS) {
     calls[call].listener = NULL;
-    if (calls[call].is_of_media) {
+    // A service only hears of it when somebody follows it no longer.
+    if (calls[call].is_of_media && !calls[call].is_once) {
       void (*leave)(const char*) = find_media("media_service_leave");
       leave(handle->name);
     }

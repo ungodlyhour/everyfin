@@ -114,6 +114,14 @@ for old in "" yes; do
   expect_none "what lets somebody in stays out of the logs" "nobody-may-read-this"
 done
 
+REFUSES=com.webos.media/unload OLD_TV=yes PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' \
+  try "Ended in the middle of a film that the TV does not let it end" film:"unload.after=800" wait:8 end wait:4
+both
+expect "a film plays" "heard: film plays" "\[bus\] <- luna://com.webos.media/unload" "\[bus\] -> unload .*Denied"
+expect "the app ends by itself" "The app ended with 0\$"
+expect "and its window goes" "_Window_Id_1 is gone"
+expect_none "and no film outlives that" "the TV freezes"
+
 NO_WINDOW=yes try "A TV without a window for it"
 both
 expect "it says so and ends" "The app ended with 1\$" "The app got no window"

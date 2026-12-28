@@ -92,7 +92,7 @@ Future<void> _hear() async {
 
 /// It never ends: whoever ends the app does so in the middle of it.
 Future<void> _play(FilmWindow window, TvServices services, Logger logger) async {
-  final service = ServiceFilms(services, appId: Platform.environment['FLUTTER_APP_ID']!);
+  final service = ServiceFilms(services, appId: Platform.environment['FLUTTER_APP_ID']!, logger: logger);
   final films = FilmLibrary(
     FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
     logger: logger,

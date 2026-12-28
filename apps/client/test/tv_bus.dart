@@ -78,11 +78,13 @@ class TvBus {
       return Completer<Object?>().future;
     }
 
+    if (call.method == 'ask') {
+      await late[address];
+    }
     final answer =
         (address == _configService ? _describe(question) : answers[address]) ??
         {'returnValue': false, 'errorCode': -1, 'errorText': 'Denied method call'};
     if (call.method == 'ask') {
-      await late[address];
       return answer;
     }
 

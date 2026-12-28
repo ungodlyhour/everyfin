@@ -36,6 +36,9 @@ class Bus {
   /// Nobody wants to hear more of what was followed with that number. The service hears of it.
   void Forget(int number);
 
+  /// The same for all that was followed with a number.
+  void ForgetAll();
+
   /// What has been said since the last time, on this and all others, goes to who asked.
   static void HandOn();
 

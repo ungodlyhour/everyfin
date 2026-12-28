@@ -57,7 +57,7 @@ Future<({DynamicLibrary tv, DynamicLibrary app, Films Function() findFilms})> op
     app: app,
     findFilms: () => FilmsOfTv(
       library: NativeFilms(app),
-      service: ServiceFilms(TvServices(logger), appId: 'org.everyfin'),
+      service: ServiceFilms(TvServices(logger), appId: 'org.everyfin', logger: logger),
       logger: logger,
     ),
   );

@@ -26,7 +26,7 @@ std::string ServiceFilms::OnQuestion(Bus& bus, const std::string& address, const
     coming_++;
   } else if (address == kUnload) {
     if (const auto film = Find(bus, id); film != there_.end()) {
-      film->second.is_leaving = true;
+      film->second.state = State::kTold;
     }
   }
   return id;
@@ -34,12 +34,12 @@ std::string ServiceFilms::OnQuestion(Bus& bus, const std::string& address, const
 
 void ServiceFilms::OnAnswer(Bus& bus, const std::string& address, const std::string& id,
                             const rapidjson::Value& answer) {
-  const bool is_yes = answer.IsObject() && answer.HasMember("returnValue") && answer["returnValue"].IsTrue();
+  const bool is_said = answer.IsObject() && answer.HasMember("returnValue");
   const std::string named = ReadId(answer);
   if (address == kLoad) {
     coming_--;
-    if (is_yes && !named.empty()) {
-      there_[&bus] = {named, false};
+    if (!named.empty() && !(is_said && answer["returnValue"].IsFalse())) {
+      there_[&bus] = {named};
     }
     return;
   }
@@ -49,12 +49,13 @@ void ServiceFilms::OnAnswer(Bus& bus, const std::string& address, const std::str
     return;
   }
 
+  const bool is_yes = is_said && answer["returnValue"].IsTrue();
   // It only says no to that where it has no such film.
-  const bool is_unknown = address == kUnload && !is_yes && !named.empty();
+  const bool is_unknown = address == kUnload && !is_yes && named == id;
   if (is_unknown || (answer.IsObject() && answer.HasMember("unloadCompleted"))) {
     there_.erase(film);
   } else if (address == kUnload) {
-    film->second.is_leaving = is_yes;
+    film->second.state = is_yes ? State::kLeaving : State::kThere;
   }
 }
 
@@ -64,17 +65,25 @@ std::map<Bus*, ServiceFilms::Film>::iterator ServiceFilms::Find(Bus& bus, const 
 }
 
 void ServiceFilms::End() {
-  const auto limit = std::chrono::steady_clock::now() + kEndLimit;
-  std::set<Bus*> told;
-  while ((coming_ > 0 || !there_.empty()) && std::chrono::steady_clock::now() < limit) {
+  const auto begin = std::chrono::steady_clock::now();
+  std::set<std::string> told;
+  while (coming_ > 0 || !there_.empty()) {
+    const auto waited = std::chrono::steady_clock::now() - begin;
+    if (waited > kEndLimit) {
+      return;
+    }
+
     for (auto& [bus, film] : there_) {
-      if (!film.is_leaving && told.insert(bus).second) {
-        film.is_leaving = true;
+      if (film.state == State::kThere && told.insert(film.id).second) {
+        film.state = State::kTold;
         bus->Ask(kUnload, "{\"mediaId\":\"" + film.id + "\"}", Answers::kOne,
                  [this, bus = bus, id = film.id](const char* said) {
                    rapidjson::Document answer;
                    OnAnswer(*bus, kUnload, id, answer.Parse(said));
                  });
+      }
+      if (film.state != State::kLeaving && waited > kEndLimit / 2) {
+        bus->ForgetAll();
       }
     }
     Bus::HandOn();

@@ -125,6 +125,12 @@ void Bus::Forget(int number) {
   followed_.erase(found);
 }
 
+void Bus::ForgetAll() {
+  while (!followed_.empty()) {
+    Forget(followed_.begin()->first);
+  }
+}
+
 void Bus::HandOn() {
   while (g_main_context_iteration(nullptr, FALSE)) {
   }

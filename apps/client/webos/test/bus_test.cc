@@ -208,6 +208,25 @@ void TestALateWordLeavesTheNextFilmAlone() {
   EXPECT(FindUnloads() == std::vector<std::string>{R"({"mediaId":"_2"})"});
 }
 
+void TestTheAppHangsUpOnAFilmThatStays(const std::string& answer) {
+  Bus bus = Begin();
+  ServiceFilms films;
+  GoBy(films, bus, kLoad, "{}", R"({"returnValue":true,"mediaId":"_1"})");
+  bus.Ask(kSubscribe, "{}", Answers::kAll, [](const char*) {}, 1);
+  answers[kUnload] = answer;
+  films.End();
+  EXPECT(calls[0].is_cancelled);
+}
+
+void TestTheAppHearsAFilmOutThatGoes() {
+  Bus bus = Begin();
+  ServiceFilms films;
+  GoBy(films, bus, kLoad, "{}", R"({"returnValue":true,"mediaId":"_1"})");
+  bus.Ask(kSubscribe, "{}", Answers::kAll, [](const char*) {}, 1);
+  answers[kUnload] = R"({"returnValue":true,"mediaId":"_1"})";
+  films.End();
+  EXPECT(!calls[0].is_cancelled);
+}
 #endif
 
 }  // namespace
@@ -270,6 +289,11 @@ int main() {
 #ifdef HAS_JSON
   TestFilmsGoWithTheApp();
   TestALateWordLeavesTheNextFilmAlone();
+  // The bus says no in place of the service, and then nobody says anything.
+  TestTheAppHangsUpOnAFilmThatStays(R"({"returnValue":false,"errorText":"Denied method call"})");
+  TestTheAppHangsUpOnAFilmThatStays("");
+  TestTheAppHangsUpOnAFilmThatStays(R"({"returnValue":false,"mediaId":"_2"})");
+  TestTheAppHearsAFilmOutThatGoes();
 #else
   puts("Left out: the films of the media service, because tool/setup.sh webos was not run");
 #endif

@@ -49,7 +49,7 @@ void main() {
     ]) {
       bus.answers['$_service/$method'] = yes;
     }
-    service = ServiceFilms(TvServices(logger), appId: 'org.everyfin');
+    service = ServiceFilms(TvServices(logger), appId: 'org.everyfin', logger: logger);
     events = [];
   });
 
@@ -306,15 +306,50 @@ void main() {
     expect(sut.isEmpty, isTrue);
   });
 
-  test('keeps the place of a film that the bus did not let it end, until the TV says that it is gone', () async {
+  test('no longer listens to a film that the bus did not let it end, because that ends one as well', () async {
     final sut = await load();
     bus.answers.remove('$_service/unload');
-
-    await sut.release(0);
+    final going = sut.release(0);
+    await pumpEventQueue();
+    expect(bus.isFollowed(_events), isFalse);
     expect(sut.isEmpty, isFalse);
 
-    await bus.say(_events, {'unloadCompleted': <String, Object?>{}});
+    await going;
+
     expect(sut.isEmpty, isTrue);
+    expect(logger.lines, contains(contains('Denied method call')));
+  });
+
+  testWidgets('keeps the place of a film until a TV that was silent about its end says anything again', (tester) async {
+    final answer = Completer<void>();
+    final sut = make();
+    final loading = begin(sut);
+    await tester.pump(const Duration(seconds: 1));
+    await loading;
+    bus.late['$_service/unload'] = answer.future;
+    final going = sut.release(0);
+    await tester.pump(const Duration(minutes: 5));
+    await going;
+    expect(bus.isFollowed(_events), isFalse);
+    expect(sut.isEmpty, isFalse);
+
+    // It has done as it was told, and by now it knows no such film.
+    bus.answers['$_service/unload'] = {'returnValue': false, 'errorCode': 1, 'errorText': 'none', 'mediaId': '_1'};
+    answer.complete();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(bus.patient, contains('$_service/unload'));
+    expect(sut.isEmpty, isTrue);
+  });
+
+  test('says no more of a refusal than anybody may read', () async {
+    final sut = await load();
+    bus.answers['$_service/unload'] = {'returnValue': false, 'errorText': 'http://a/film.mkv?api_key=secret'};
+
+    await sut.release(0);
+
+    expect(logger.lines, contains(contains('did not let film 0 go')));
+    expect(logger.lines, isNot(contains(contains('secret'))));
   });
 
   test('counts a film as gone although the TV never says so', () async {
@@ -364,13 +399,19 @@ void main() {
       });
     }
 
-    test('to "unload"', () async {
-      bus.answers['$_service/unload'] = {'returnValue': false, 'errorCode': 1, 'errorText': 'none', 'mediaId': '_1'};
-      await follow('unload', (_) async {});
+    for (final (name, answer) in [
+      ('that the service knows no such film', {'returnValue': false, 'mediaId': '_1'}),
+      ('that nobody may ask', {'returnValue': false, 'errorText': 'Denied method call'}),
+    ]) {
+      test('to "unload", $name', () async {
+        bus.answers['$_service/unload'] = answer;
+        await follow('unload', (_) async {});
 
-      expect(service.changeVolume('_2', 0.5), isTrue);
-      expect(bus.isFollowed(_events), isTrue);
-    });
+        expect(service.changeVolume('_2', 0.5), isTrue);
+        expect(bus.isFollowed(_events), isTrue);
+        expect(about('unload'), {'mediaId': '_1'});
+      });
+    }
   });
 
   for (final (name, answer, options) in [
