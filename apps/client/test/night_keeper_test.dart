@@ -271,6 +271,35 @@ void main() {
       });
     }
 
+    testWidgets('it makes room as well when the app is still there with somebody else, once nothing plays', (
+      tester,
+    ) async {
+      final home = await watchElsewhere(tester, removesWatched: true);
+      final person = home.here;
+      final accounts = home.ctx.services.accounts;
+      final (first, second) = (
+        accounts.active.value,
+        const Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Ana', token: 't2'),
+      );
+      await accounts.add(second);
+      await accounts.activate(second);
+      await home.ctx.settle();
+      expect((home.ctx.session.account.userName, person.titles.single.id), ('Ana', 'e1'));
+
+      // Both may have the file that plays.
+      unawaited(home.ctx.session.player.play(BaseItemDto(home.items['e1']!)));
+      await home.ctx.settle();
+      expect(home.ctx.session.player.isIdle, isFalse);
+      await wake(home);
+      expect(person.titles.map((title) => title.id), ['e1', 'e2']);
+      unawaited(home.ctx.session.player.stop());
+      await home.ctx.settle();
+      expect(person.titles.map((title) => title.id), ['e2']);
+      await accounts.activate(first);
+      await home.ctx.settle();
+      await finish(home);
+    });
+
     testWidgets('the device hears what is on its way before it hears that nothing else is to be asked', (tester) async {
       final home = await watchElsewhere(tester);
       final letGo = hold(home);

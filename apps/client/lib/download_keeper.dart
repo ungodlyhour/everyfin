@@ -269,15 +269,15 @@ class DownloadKeeper {
     _nights ??= Timer.periodic(nightInterval, (_) => _isSeen() ? unawaited(_try(_downloads.askNights)) : null);
   }
 
-  /// Only once nothing plays: a player opens its file anew for each jump. While nobody is chosen, it is done for all.
+  /// Only once nothing plays: a player opens its file anew for each jump. It is done for everybody, as whoever watches on a
+  /// TV may not be the one that this device was last used by.
   Future<void> _removeWatched() async {
-    final session = _session.value;
-    if (!_isOpen || !(session?.player.isIdle ?? true)) {
+    if (!_isOpen || !(_session.value?.player.isIdle ?? true)) {
       return;
     }
 
     final isUsual = _services.preferences.removesWatched.value;
-    for (final person in session == null ? _services.accounts.all.value.map(_downloads.of).toList() : [session.here!]) {
+    for (final person in [..._services.accounts.all.value.map(_downloads.of)]) {
       final watched = {for (final title in person.listOutworn(isUsual: isUsual)) title.id!};
       if (watched.isNotEmpty) {
         await _try(() => person.removeTitles(watched));
