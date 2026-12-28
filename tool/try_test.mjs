@@ -647,15 +647,16 @@ suite('The page around the app', () => {
   }
 
   /** A window in a frame, in which the app hears of [heard]. [ran] is what the page around is asked for. */
-  function openFrame({ host = {}, scale = 1, films = [] } = {}) {
+  function openFrame({ host = {}, scale = 1, films = [], paper = null } = {}) {
     const [heard, ran, draws] = [[], [], []];
+    const document = { documentElement: {}, body: { dispatchEvent: (event) => page.dispatchEvent(event) }, activeElement: null, querySelectorAll: () => films, querySelector: () => null, createElement: () => ({ getContext: () => paper }) };
     const page = {
       ...openEar(),
       visualViewport: openEar(),
       frameElement: { getBoundingClientRect: () => ({ width: 1280 * scale }), offsetWidth: 1280 },
       KeyboardEvent: class { constructor(type, { key, code }) { Object.assign(this, { type, key, code, isTrusted: false }); } },
       HTMLElement: class { focus() { ran.push('focus'); } },
-      document: { documentElement: {}, body: { dispatchEvent: (event) => page.dispatchEvent(event) }, activeElement: null, querySelectorAll: () => films },
+      document: Object.assign(openEar(), document),
       get devicePixelRatio() { return 2; },
       requestAnimationFrame: (draw) => draws.push(draw),
     };
@@ -735,6 +736,12 @@ suite('The page around the app', () => {
     assert.equal(red, (200 + 180 + 120 + 60) / 4);
     assert.deepEqual(mix(points([80, 80, 80], [40, 40, 40])), [60, 60, 60]);
     assert.deepEqual(mix(points([0, 0, 0])), [0, 0, 0]);
+  });
+
+  test('says so when the browser does not hand out what is on the screen', () => {
+    assert.equal(openFrame().shared.look(), null, 'nothing to draw on');
+    const paper = { fillRect() {}, getImageData() { throw new Error('The operation is insecure.'); } };
+    assert.equal(openFrame({ paper }).shared.look(), null);
   });
 
   test('says when there may be something new on the screen, and only then', () => {

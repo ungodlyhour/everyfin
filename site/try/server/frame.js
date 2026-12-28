@@ -115,17 +115,24 @@ const listFilms = ({ document }) => [...document.querySelectorAll('video')].filt
 
 /** The colours of the left and the right half of the screen, each as three numbers up to 255. Null when the browser does not hand them out. */
 function look(page) {
-  const { document } = page;
+  try {
+    return read(page);
+  } catch {
+    return null;
+  }
+}
+
+function read({ document }) {
   const { width, height } = PAPER;
   // On the graphics card, where the films are: a whole picture that comes from there takes longer than these few points.
-  const paper = (look.paper ??= Object.assign(document.createElement('canvas'), PAPER).getContext('2d', { willReadFrequently: false }));
+  const paper = (read.paper ??= Object.assign(document.createElement('canvas'), PAPER).getContext('2d', { willReadFrequently: false }));
   paper.imageSmoothingQuality = 'medium';
   paper.fillStyle = '#000';
   paper.fillRect(0, 0, width, height);
   // Only a canvas that is handed whole pictures may be looked at. One that WebGL draws on is empty after that in Safari, until
   // something moves.
   const drawn = [...(document.querySelector('flt-glass-pane')?.shadowRoot?.querySelectorAll('canvas') ?? [])].filter((it) => it.getContext('bitmaprenderer'));
-  for (const it of [...listFilms(page), ...drawn]) paper.drawImage(it, 0, 0, width, height);
+  for (const it of [...listFilms({ document }), ...drawn]) paper.drawImage(it, 0, 0, width, height);
   const halves = [0, width / 2].map((left) => mix(paper.getImageData(left, 0, width / 2, height).data));
   return halves.flat().some(Boolean) ? halves : null;
 }

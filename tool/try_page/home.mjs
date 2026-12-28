@@ -204,6 +204,19 @@ suite('The start page', () => {
     });
   });
 
+  test('has some light in the room when the browser lets nobody look at the screen, and that of the screen once it does', async () => {
+    const { start, point, press, wait } = await open({ early: `if (parent !== self) { const { getImageData } = CanvasRenderingContext2D.prototype; parent.isRefused = true; CanvasRenderingContext2D.prototype.getImageData = function (...where) { if (parent.isRefused) throw new Error('The operation is insecure.'); return getImageData.apply(this, where); }; }` });
+    await start();
+    const light = () => page.run(`[...document.querySelector('.glow canvas').getContext('2d').getImageData(0, 0, 1, 1).data]`);
+    await press('.switch');
+    const calm = await wait('A calm light', async () => ((colour) => colour[3] === 255 && colour)(await light()));
+    assert.ok(Math.min(...calm) > 60, `${calm}`);
+    await page.run('isRefused = false');
+    await point('.live iframe', { y: 0.7 });
+    await press('.live iframe', { y: 0.05 });
+    await wait('That of the screen', async () => `${await light()}` !== `${calm}`);
+  });
+
   test('has the app begin where the picture was, and gives it the keys', async () => {
     const { start, press, key, until, look } = await open();
     await press('a[href="#tv-4"]');
