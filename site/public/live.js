@@ -543,9 +543,14 @@ export async function begin(screen = 0) {
   const [start, words] = [invite.querySelector('button'), invite.querySelector('p')];
   const label = start.querySelector('span');
   const usual = { label: label.textContent, words: [...words.childNodes] };
+  // News has to be seen, also where the usual words are not.
+  const say = (text) => {
+    words.textContent = text;
+    words.classList.add('is-news');
+  };
   if (!isAble()) {
     start.hidden = true;
-    words.textContent = WORDS.old;
+    say(WORDS.old);
     return;
   }
 
@@ -555,6 +560,7 @@ export async function begin(screen = 0) {
     start.removeAttribute('aria-busy');
     label.textContent = usual.label;
     words.replaceChildren(...usual.words);
+    words.classList.remove('is-news');
     live = null;
   };
   const panel = makePanel(mine);
@@ -570,13 +576,13 @@ export async function begin(screen = 0) {
   invite.classList.add('is-starting');
   start.setAttribute('aria-busy', 'true');
   label.textContent = 'Starting';
-  const late = setTimeout(() => (words.textContent = WORDS.long), LONG);
+  const late = setTimeout(() => say(WORDS.long), LONG);
   try {
     await mine.load();
   } catch (error) {
     if (live === mine) {
       mine.end();
-      words.textContent = nameProblem(error);
+      say(nameProblem(error));
     }
     return;
   } finally {

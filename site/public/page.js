@@ -5,7 +5,7 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Screens: one list that scrolls sideways, links that name what is in it, and lamps that light the room.
-  function setUp(list) {
+  function setUp(list, onLook = () => {}) {
     const slides = [...list.children];
     const links = slides.map((slide) => document.querySelector(`a[href="#${slide.id}"]`));
     const lamps = all('.lamp', list.closest('.set, .scene').querySelector('.lamps'));
@@ -22,6 +22,7 @@
         return;
       }
 
+      onLook();
       links[now].removeAttribute('aria-current');
       links[index].setAttribute('aria-current', 'true');
       now = index;
@@ -59,13 +60,32 @@
     list.addEventListener('scroll', () => show(Math.round(list.scrollLeft / list.clientWidth)), { passive: true });
     links.forEach((link, index) => link.addEventListener('click', (event) => {
       event.preventDefault();
+      onLook();
       go(index);
     }));
     addEventListener('resize', () => list.scrollTo({ left: now * list.clientWidth, behavior: 'instant' }));
     return { list, count: slides.length, move: (by) => go(now + by), go, now: () => now, warmUp: () => fetch(1) };
   }
 
-  const [tv, phone] = all('.screens').map(setUp);
+  // Whoever looks at the pictures has seen the invitation. It gets small and goes where the clock is, out of their way.
+  const invite = document.querySelector('.invite');
+  const putAside = () => {
+    if (invite.classList.contains('is-aside')) {
+      return;
+    }
+
+    const button = invite.querySelector('button');
+    const measure = () => (({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2, width }))(button.getBoundingClientRect());
+    const from = measure();
+    invite.classList.add('is-aside');
+    const to = measure();
+    if (!still.matches && to.width) {
+      button.animate([{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width})` }, { transform: 'none' }],
+        { duration: 450, easing: 'cubic-bezier(.3, 0, .1, 1)' });
+    }
+  };
+  const [onTv, onPhone] = all('.screens');
+  const [tv, phone] = [setUp(onTv, putAside), setUp(onPhone)];
   addEventListener('load', () => setTimeout(tv.warmUp, 300));
 
   // The remote. Left and right work wherever one is while the TV can be seen; numbers once the TV has the frame.
@@ -109,7 +129,6 @@
   hint.hidden = false;
 
   // The app itself, in the TV. It starts with a press. Nothing of it is fetched before somebody comes near.
-  const invite = document.querySelector('.invite');
   const [start, words] = invite.children;
   const about = [...words.childNodes];
   const ask = () => import('./live.js');
@@ -130,7 +149,11 @@
   start.addEventListener('click', () => {
     invite.classList.add('is-known');
     words.replaceChildren(...about);
-    ask().then(({ begin }) => begin(tv.now()), () => { words.textContent = 'It did not come. The pictures stay.' });
+    words.classList.remove('is-news');
+    ask().then(({ begin }) => begin(tv.now()), () => {
+      words.textContent = 'It did not come. The pictures stay.';
+      words.classList.add('is-news');
+    });
   });
   // It lies where a finger swipes the picture.
   let from;

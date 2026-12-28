@@ -126,7 +126,8 @@ h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
 
 /* The way into the app itself: the brightest thing in the room, in the middle of the screen. Its light breathes, painted once and then
    only moved and faded, until somebody comes to it or has been in the app. live.css has all that comes after a press. */
-.invite:not([hidden]) { position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--tv) * .5625); display: grid; justify-items: center; align-content: center; gap: calc(var(--tv) * .028); background: radial-gradient(50% 58% at 50% 50%, #050609c7, #05060900); color: #f6efe8; pointer-events: none }
+.invite:not([hidden]) { position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--tv) * .5625); display: grid; justify-items: center; align-content: center; gap: calc(var(--tv) * .028); color: #f6efe8; pointer-events: none }
+.invite::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(50% 58% at 50% 50%, #050609c7, #05060900); transition: opacity .45s }
 .invite p { position: relative; padding: .25em .9em; border-radius: 1em; background: #0a0a0ec7; font-size: max(.8rem, calc(var(--tv) * .0175)); line-height: 1.4; max-width: min(36em, calc(var(--tv) - 2rem)); text-align: center }
 .invite .button { position: relative; isolation: isolate; display: flex; align-items: center; gap: .55em; padding: .62em 1.3em .62em 1.05em; border: 0; border-radius: .7em; background: none; color: #14100e; font: 600 max(1.2rem, calc(var(--tv) * .034))/1.5 Figtree, system-ui, sans-serif; cursor: pointer; pointer-events: auto; touch-action: pan-y pinch-zoom }
 .invite .button::before, .invite .button::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #fff }
@@ -136,6 +137,12 @@ h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
 .invite :focus-visible { outline-color: #fff }
 @keyframes beckon { 50% { opacity: .3; transform: scale(.95) } }
 .invite .fins { height: 1.55em }
+/* Whoever looks at the pictures first gets them whole, and finds it small where the clock is. */
+.invite.is-aside:not([hidden]) { justify-items: end; align-content: start; gap: .5rem; padding: calc(var(--tv) * .02) calc(var(--tv) * .028) }
+.is-aside::before { opacity: 0 }
+.is-aside .button { font-size: max(.88rem, calc(var(--tv) * .0195)); padding: .42em 1em .42em .8em }
+.is-aside .button:not(:hover, :focus-visible) + p:not(.is-news) { position: absolute; opacity: 0 }
+.glass:has(.is-aside) .typed { top: 17% }
 .fins { height: 1.35em; fill: #421858 }
 .fins :nth-child(2) { fill: #d8486b }
 .fins :nth-child(3) { fill: #ffc65e }

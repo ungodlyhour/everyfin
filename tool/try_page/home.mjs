@@ -173,6 +173,27 @@ suite('The start page', () => {
     assert.equal(await breath(), 'none');
   });
 
+  test('puts the invitation where the clock is once somebody looks at the pictures', async () => {
+    const { press, until, start } = await open();
+    const place = () => page.run(`(() => {
+      const [tv, it] = ['.glass .screens', '.invite button'].map((part) => document.querySelector(part).getBoundingClientRect());
+      return { isAside: it.left > tv.left + tv.width * .75 && it.right < tv.right && it.bottom < tv.top + tv.height * .16, width: it.width, words: getComputedStyle(document.querySelector('.invite p')).opacity };
+    })()`);
+    const before = await place();
+    assert.equal(before.isAside, false);
+    // Also whoever presses the one that is there already.
+    await press('a[href="#tv-1"]');
+    await sleep(700);
+    const after = await place();
+    assert.deepEqual([after.isAside, after.width < before.width * .75, after.words], [true, true, '0']);
+    await press('a[href="#tv-3"]');
+    await sleep(700);
+    assert.deepEqual(await place(), after);
+    await start();
+    // It begins with the picture that was chosen.
+    await until('Live TV', ({ address }) => address === '#place/54c4e8dbdc43511d9b3a452c48adf58a');
+  });
+
   test('has the invitation shine as much for whoever wants less motion, and stand still', async () => {
     await open({ hasLessMotion: true });
     const now = await page.run(`(() => { const { animationName, opacity, transform, boxShadow } = getComputedStyle(document.querySelector('.invite button'), '::before'); return { animationName, opacity, transform, isLit: boxShadow !== 'none' }; })()`);
