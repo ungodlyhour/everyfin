@@ -74,8 +74,14 @@ static struct wl_resource* add(struct wl_client* client, const struct wl_interfa
   return resource;
 }
 
+static bool is_behind;
+static void change_state(uint32_t state);
 static void set_state(struct wl_client* client, struct wl_resource* resource, uint32_t state) {
   SAY("the app wants state %u", state);
+  // Nothing else brings an app to the front that is opened again: the TV tells it, and leaves the rest to it (seen on webOS 11.2).
+  if (is_behind && state == WL_WEBOS_SHELL_SURFACE_STATE_FULLSCREEN) {
+    change_state(state);
+  }
 }
 // A TV keeps Back for itself, unless the app asks for it.
 static bool has_back;
@@ -238,6 +244,13 @@ static void give_buttons(uint32_t state) {
   }
 }
 
+static void change_state(uint32_t state) {
+  is_behind = state == WL_WEBOS_SHELL_SURFACE_STATE_MINIMIZED;
+  give_buttons(state);
+  wl_webos_shell_surface_send_state_about_to_change(window, state);
+  wl_webos_shell_surface_send_state_changed(window, state);
+}
+
 // Weston passes a button on once, and leaves the rest to the app. On a TV it comes again and again, always as a new press.
 static void press_again(uint32_t code, const struct timespec* now) {
   struct weston_keyboard* keys = weston_seat_get_keyboard(&seat);
@@ -293,9 +306,7 @@ static void obey(const char* line) {
     weston_seat_set_keyboard_focus(&seat, first ? app : NULL);
   }
   if (IS("state") && window) {
-    give_buttons(first);
-    wl_webos_shell_surface_send_state_about_to_change(window, first);
-    wl_webos_shell_surface_send_state_changed(window, first);
+    change_state(first);
   }
   if (IS("close") && window) {
     wl_webos_shell_surface_send_close(window);

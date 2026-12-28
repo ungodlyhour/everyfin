@@ -85,7 +85,8 @@ for step in "$@"; do
   down:* | up:*) tell /run/tv "${step%%:*} ${codes[$value]:-$value}" ;;
   idle:*) idle "$value" ;;
   film:*) echo "$value" >"$STAND_IN" ;;
-  again) tell /run/luna 'registerNativeApp {"returnValue":true,"event":"relaunch","message":"relaunch","parameters":{}}' ;;
+  # As webOS 11.2 says it. The open webOS names it "event", for which there is bus:.
+  again) tell /run/luna 'registerNativeApp {"returnValue":true,"message":"relaunch","parameters":{}}' ;;
   bus:*) tell /run/luna "$value" ;;
   start) start >>/out/app.log & ;;
   move:* | type:* | wheel:* | click | close | focus:* | state:*) tell /run/tv "${step/:/ }" && sleep "$PATIENCE" ;;

@@ -73,6 +73,12 @@ expect "it ends by itself when the TV closes it" "The app ended with 0"
 looked=$(sed -nE 's/.* the app looked ([0-9]+) times .*/\1/p' "$out/both.log")
 if ((${looked:-1000} < 60)); then echo "  ok   it sleeps while nothing happens"; else echo "  FAIL it woke up ${looked:-?} times in 5 s without a reason"; failed=1; fi
 
+try "Opened again behind another app" hide again wait:2 right hide bus:'registerNativeApp {"returnValue":true,"event":"relaunch"}' wait:2 left
+both
+expect "it comes to the front by itself, whichever word the TV has for that" "heard: state paused" "The TV says of the app: relaunch" \
+  "heard: state resumed" "heard: button down right" "heard: state paused" "The TV says of the app: relaunch" "heard: state resumed" "heard: button down left"
+expect_none "and is not started anew" "starts it anew"
+
 address='everyfin://title/s1/m1'
 PARAMETERS="{\"windowLog\":true,\"parameters\":{\"contentTarget\":\"$address\"},\"switches\":{\"enable-impeller\":true,\"dart-flags\":\"x\"}}" \
   try "Started with parameters" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://title/s1/m2"}}' \

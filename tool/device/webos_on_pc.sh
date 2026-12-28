@@ -11,7 +11,7 @@
 #   move:"<x> <y>", click, wheel:<steps>    the pointer of the remote
 #   type:<text>       from the keyboard on the screen, once a text field has asked for it
 #   hide, show        another app in front, which has the buttons then, and back
-#   again             the app is started while it runs
+#   again             the app is started while it runs. The TV only tells it so: behind another app it has to show itself
 #   close, start      the TV closes the app, somebody starts it again
 #   film:"<rules>"    what is in the next film and how the TV behaves, as described in apps/client/test/stand_ins/ndl_media.cc
 #   bus:"<method> <json>"   an answer of the TV to what the app asked on its bus

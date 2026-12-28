@@ -2,7 +2,7 @@ com.palm.systemservice/time/getSystemTime {"returnValue":true,"utc":1798250000,"
 com.webos.applicationManager/launch {"returnValue":true,"appId":"com.webos.app.browser","instanceId":"1"}
 com.webos.media/setVolume {"returnValue":true}
 com.webos.service.applicationmanager/getAppLifeEvents
-com.webos.service.applicationmanager/registerNativeApp {"returnValue":true,"subscribed":true,"event":"registered"}
+com.webos.service.applicationmanager/registerNativeApp {"returnValue":true,"subscribed":true,"message":"registered"}
 com.webos.service.arccontroller/getARCState
 com.webos.service.bus/signal/registerServerStatus
 com.webos.service.config/getConfigs {"returnValue":true,"configs":{"tv.config.supportDolbyTVATMOS":true,"tv.model.soundModeType":"Dolby Atmos","tv.config.supportDolbyHDRContents":true,"tv.hw.ddrSize":"3.5G","tv.hw.displayType":"OLED","tv.hw.panelResolution":"UD","tv.model.modelname":"OLED55C5ELB","tv.model.supportHDR":true,"tv.model.TVBrandName":"LG","tv.model.TVManufacturer":"LG Electronics","tv.nyx.firmwareVersion":"33.21.71","tv.nyx.platformVersion":"11.2.0"},"missingConfigs":[]}
