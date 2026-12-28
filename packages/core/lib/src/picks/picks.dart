@@ -34,6 +34,10 @@ enum PickNews {
 
   /// For whoever is signed in, because it is a version that somebody may not see, or that is too long.
   alone,
+
+  /// For whoever is signed in, because the server does not count it for the others: it knows nothing of the round any more,
+  /// it suits one of them no more, or it did not answer.
+  notCounted,
 }
 
 /// Something to watch for people who sit together in front of this device, with the help of our plugin on the server. What
@@ -85,6 +89,9 @@ class Picks {
 
   /// What plays for several people, and in which round they chose it.
   ({String round, Pick pick})? _show;
+
+  /// What in the queue the server was asked about last, as it did not begin by [play].
+  String? _entryId;
 
   /// Whether something is shown before it, such as a trailer.
   bool _isLedUp = false;
@@ -190,7 +197,11 @@ class Picks {
     return PickStart.begun;
   }
 
-  Future<({PickStart start, Set<String> versions})> _tell(String round, Pick pick) async {
+  Future<({PickStart start, Set<String> versions})> _tell(String? round, Pick pick) async {
+    if (round == null) {
+      return (start: PickStart.over, versions: const <String>{});
+    }
+
     final said = await _clientOf(host).send('POST', '$_address/$round/play', body: {'title': pick.item.id});
     return switch (said) {
       {'state': 'ready', 'start': final String start, 'versions': final List<Object?> versions}
@@ -212,12 +223,13 @@ class Picks {
     if (state.phase == QueuePhase.idle) {
       // Whoever begins it again may have others around them.
       _begin(null);
+      _entryId = null;
     }
     if (state.phase != QueuePhase.open) {
       return;
     }
 
-    final id = state.item?.id;
+    final (id, entryId) = (state.item?.id, _player.queue.state.value.current?.id);
     if (_player.isLeadingUp) {
       _isLedUp = _show != null;
     } else if (_show case (:final round, :final pick) when pick.versions.contains(id)) {
@@ -225,16 +237,19 @@ class Picks {
         _isLedUp = false;
         unawaited(_tellAgain(round, pick));
       }
-    } else {
+    } else if (entryId != _entryId) {
+      _entryId = entryId;
       _begin(null);
-      unawaited(_onOther(id));
+      unawaited(_onOther(id, entryId));
     }
   }
 
-  /// Whoever looks closer at something in an open round, and plays it from there, means it for all of them as well.
-  Future<void> _onOther(String? itemId) async {
+  /// Whoever looks closer at something in an open round, and plays it from there, means it for all of them as well. When the
+  /// server does not count it for all of them, that is said.
+  Future<void> _onOther(String? itemId, String? entryId) async {
     final round = _round;
-    if (round == null || round.isClosed || round.people.value.length < 2 || isElsewhere) {
+    final isForOne = isElsewhere || _player.isUnnoted.value;
+    if (round == null || round.isClosed || round.people.value.length < 2 || isForOne) {
       return;
     }
 
@@ -245,20 +260,29 @@ class Picks {
       return;
     }
 
+    final id = round.id;
+    ({PickStart start, Set<String> versions})? said;
     try {
-      final (:start, :versions) = await _tell(round.id!, pick);
-      if (start == PickStart.begun && _show == null && _player.state.value.item?.id == itemId) {
-        _begin((
-          round: round.id!,
-          pick: Pick(item: pick.item, start: pick.start, versions: versions, genre: pick.genre),
-        ));
-        _isAlone = !versions.contains(itemId);
-        _onNews(_isAlone ? PickNews.alone : PickNews.together);
-        _onPlayback(_player.playback.state.value);
-      }
+      said = await _tell(id, pick);
     } on Exception catch (error) {
       _logger.debug('The server does not know that it plays for all of them: $error');
     }
+
+    // Something else is on by now.
+    if (_player.queue.state.value.current?.id != entryId) {
+      return;
+    }
+
+    if (said case (start: PickStart.begun, :final versions)) {
+      _begin((round: id!, pick: Pick(item: pick.item, start: pick.start, versions: versions, genre: pick.genre)));
+      _isAlone = !versions.contains(itemId);
+      _onNews(_isAlone ? PickNews.alone : PickNews.together);
+      return _onPlayback(_player.playback.state.value);
+    }
+
+    // Without an answer it is asked once more when it opens again, such as once the server is back.
+    _entryId = said == null ? null : entryId;
+    _onNews(PickNews.notCounted);
   }
 
   /// The server takes whatever plays for longer than a trailer for another film. It hears that this one only begins now.

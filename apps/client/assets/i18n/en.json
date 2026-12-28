@@ -1018,6 +1018,7 @@
   "picks_none": "There is nothing that all of you may see and nobody has seen yet",
   "picks_none_short": "Nothing that short suits all of you",
   "picks_none_today": "There is nothing to choose from today",
+  "picks_not_counted": "This counts as watched for {name} alone",
   "picks_not_for_all": "That one doesn't suit all of you any more",
   "picks_others": "Others",
   "picks_series": "Series instead",

@@ -41,6 +41,9 @@ class PicksServer {
   /// Holds back the titles.
   Completer<void>? held;
 
+  /// Holds back the answer to "play", though it was heard.
+  Completer<void>? heldPlay;
+
   /// Whose coming or going is heard once without an answer, by their token.
   final unanswered = <String>{};
 
@@ -135,7 +138,13 @@ class PicksServer {
     };
   }
 
-  Object _play(String id, String who, String title) {
+  Future<Object> _play(String id, String who, String title) async {
+    final said = _begin(id, who, title);
+    await heldPlay?.future;
+    return said;
+  }
+
+  Object _begin(String id, String who, String title) {
     final people = {...?rounds[id]};
     if (!people.contains(who)) {
       return _gone;

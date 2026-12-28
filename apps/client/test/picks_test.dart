@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:client/components/face.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/spinner.dart';
+import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/picks/pick_deck.dart';
 import 'package:client/screens/picks/pick_people.dart';
@@ -154,6 +156,12 @@ class _Home {
     await ctx.session.player.stop();
     await ctx.settle();
   }
+
+  /// How often the server has heard from Zed that people still look for something.
+  int get kept => [
+    for (final request in ctx.server.to('/everyfin/api/picks/1/r1/people'))
+      if (request.headers['Authorization']!.contains('Token="Zed"')) request,
+  ].length;
 
   /// Pulls the deck on by so many cards.
   Future<void> pull(int cards) async {
@@ -522,6 +530,31 @@ void main() {
       await ctx.press([down, select]);
       final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
       expect((sent['itemIds']?.first, fake.played.length), ('f1-short', 0));
+      await ctx.finish();
+    });
+
+    testWidgets('still counts for all of them after a long time on its own page', (tester) async {
+      final home = await _Home.open(tester);
+      final _Home(:ctx) = home;
+      await home.openPage();
+      openItem(tester.element(page), BaseItemDto(_Home.newTitle('f2')));
+      await ctx.settle();
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      final before = home.kept;
+      await tester.pump(picksKeepInterval * 2);
+      expect(home.kept - before, 2);
+      await ctx.finish();
+    });
+
+    testWidgets('says that it counts for one alone when it was too long after all', (tester) async {
+      final home = await _Home.open(tester);
+      final _Home(:ctx, :fake) = home;
+      await home.openPage();
+      fake.rounds.clear();
+      unawaited(ctx.session.player.play(BaseItemDto(_Home.newTitle('f2'))));
+      await ctx.settle();
+      expect(home.playing, 'f2');
+      expect(find.text('This counts as watched for Zed alone'), findsOneWidget);
       await ctx.finish();
     });
   });

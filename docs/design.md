@@ -1884,7 +1884,8 @@ In the app:
 - **The five next to them are loaded, with their posters**, before anybody asks for others.
 - **With keys a press plays, and with a finger it opens.** On this page playing is what one came for, and a remote has one button to do it. A finger has room for two, and looks at one film at a time.
 - **The server is told a second time when a trailer or an intro has ended** (`Picks`). It takes anything longer than five minutes for another film, and the round with it for over.
-- **Whoever opens the page of a film from here and plays it there means it for all of them.** The app tells the server then, and says so.
+- **Whoever opens the page of a film from here and plays it there means it for all of them.** The app tells the server then, and says so. It is told once the film is on, as every other film begins without waiting for that. So the server may say no when it plays already, and then the app says that it counts for one alone.
+- **The server hears every ten minutes that the round goes on, also behind the page of a film and while a film plays.** It would forget it after half an hour, and most films are longer. A device that sleeps cannot say it.
 - **An answer that got lost leaves it open who is in the round.** So whoever has asked to come in may be there until the server has said that they are out, and comes or goes once more the next time. Doing either twice changes nothing there.
 - **What plays for all of them is forgotten in the app as soon as it stops.** The server goes on counting it for twelve hours, for whoever stops in the middle. But if it begins again while other people are ticked, it is told anew.
 - **It says that somebody has a limit, but not who.** The app knows, as it asks with the sign-in of each. Read out in front of everybody that is another matter.

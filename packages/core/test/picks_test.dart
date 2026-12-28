@@ -752,6 +752,65 @@ void main() {
       expect(ctx.news, [PickNews.together]);
     });
 
+    for (final (what, spoil) in <(String, void Function(PicksServer fake))>[
+      ('the round is over', (fake) => fake.rounds.clear()),
+      ('it suits somebody no more', (fake) => fake.unsuited['ben'] = {'f1'}),
+      ('the server does not answer', (fake) => fake.fault = const ServerUnreachable('away')),
+    ]) {
+      test('counts for one alone from its own page once $what, which is said', () async {
+        final ctx = _Context();
+        await ctx.open();
+        spoil(ctx.fake);
+        await ctx.playFilm();
+        expect((ctx.playing.playing, ctx.news.single), ('f1', PickNews.notCounted));
+      });
+    }
+
+    test('is nobody\'s business while nothing is noted', () async {
+      final ctx = _Context();
+      await ctx.open();
+      ctx.player.isUnnoted.value = true;
+      await ctx.playFilm();
+      expect((ctx.playing.playing, ctx.fake.played.length, ctx.news.length), ('f1', 0, 0));
+    });
+
+    test('is not said of it once something else is on', () async {
+      final ctx = _Context();
+      await ctx.open();
+      ctx.fake.heldPlay = Completer();
+      await ctx.playFilm();
+      await ctx.player.play(BaseItemDto(queue.newItem('e1', type: 'Movie')));
+      await pumpEventQueue();
+      ctx.fake.heldPlay!.complete();
+      await pumpEventQueue();
+      expect((ctx.playing.playing, ctx.news.length), ('e1', 0));
+    });
+
+    test('is not said again of what goes on', () async {
+      final ctx = _Context()..addLongVersion();
+      await ctx.open();
+      ctx.fake.rounds.clear();
+      await ctx.playFilm();
+      await ctx.player.selectVersion('f1-long');
+      await pumpEventQueue();
+      expect(ctx.news, hasLength(1));
+    });
+
+    test('is told once it opens again, when the server did not hear of it', () async {
+      final ctx = _Context()..addLongVersion();
+      ctx.fake.titles['film'] = [
+        PicksServer.newTitle('f1', versions: ['f1', 'f1-long']),
+      ];
+      await ctx.open();
+      ctx.fake.fault = const ServerUnreachable('away');
+      await ctx.playFilm();
+      ctx.fake.fault = null;
+      await ctx.player.selectVersion('f1-long');
+      await pumpEventQueue();
+      expect(ctx.fake.played.single.title, 'f1');
+      expect(ctx.news, [PickNews.notCounted, PickNews.together]);
+    });
+
     test('counts for one alone where that begins a version that is too long', () async {
       final ctx = _Context();
       ctx.fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];

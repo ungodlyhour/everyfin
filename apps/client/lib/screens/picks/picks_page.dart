@@ -22,7 +22,6 @@ import '../../components/section_column.dart';
 import '../../components/spinner.dart';
 import '../../components/step_page.dart';
 import '../../components/toasts.dart';
-import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -60,6 +59,10 @@ class _PicksPageState extends State<PicksPage> {
   late final PickRound _round = _picks.open();
   late final List<void Function()> _stops;
 
+  /// Also while the page of a film is in front, or the film itself: it begins from there for all of them as well, and here
+  /// is what they come back to. On the server the round ends when nobody asks anything for a while.
+  late final Timer _turns;
+
   /// Where the highlight is from the start: on what there is to choose, or on who else is here.
   late final Object _startId = _round.people.value.length > 1 ? _picksId : _peopleId;
 
@@ -89,10 +92,12 @@ class _PicksPageState extends State<PicksPage> {
       _session.devices.current.listen((_) => setState(() {})),
       _round.state.listen(_onState),
     ];
+    _turns = Timer.periodic(picksKeepInterval, (_) => unawaited(_round.keep()));
   }
 
   @override
   void dispose() {
+    _turns.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -244,14 +249,9 @@ class _PicksPageState extends State<PicksPage> {
       longest == null ? t('picks_any_length') : t('picks_up_to', {'time': formatLength(longest)});
 
   @override
-  Widget build(BuildContext context) => WhileInFront(
-    // It ends on the server when nobody asks anything for a while.
-    every: picksKeepInterval,
-    onTurn: () => unawaited(_round.keep()),
-    child: ColoredBox(
-      color: Palette.background,
-      child: ObserveAll([_round.people, _round.wish, _round.time, _services.accounts.all], builder: _build),
-    ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: ObserveAll([_round.people, _round.wish, _round.time, _services.accounts.all], builder: _build),
   );
 
   Widget _build(BuildContext context) => StepPage.suits(context) ? _buildByHand(context) : _buildRow(context);

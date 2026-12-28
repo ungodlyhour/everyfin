@@ -518,7 +518,11 @@ class Session {
     onRefused: (account) => unawaited(_services.checkSignIn(account.token!)),
     onNews: (news) => _services.toasts.show(
       Toast(
-        news == PickNews.together ? t('picks_counts') : t('picks_alone', {'name': account.userName}),
+        switch (news) {
+          PickNews.together => t('picks_counts'),
+          PickNews.alone => t('picks_alone', {'name': account.userName}),
+          PickNews.notCounted => t('picks_not_counted', {'name': account.userName}),
+        },
         icon: AppIcons.sofa,
         subject: 'picks',
       ),
