@@ -736,6 +736,22 @@ void main() {
       expect(ctx.fake.played, hasLength(1));
     });
 
+    test('counts for whoever is there when it begins again', () async {
+      final ctx = _Context(others: [_person('ben'), _person('kim')]);
+      ctx.store.values['home/anna/picks'] = '["ben"]';
+      final round = await ctx.open();
+      await ctx.sut.play(round, round.state.value.handful.first);
+      await pumpEventQueue();
+      await ctx.player.stop();
+      round.close();
+
+      ctx.store.values['home/anna/picks'] = '["kim"]';
+      await ctx.open();
+      await ctx.playFilm();
+      expect(ctx.fake.played.last, (round: 'r2', title: 'f1', people: 'anna kim'));
+      expect(ctx.news, [PickNews.together]);
+    });
+
     test('counts for one alone where that begins a version that is too long', () async {
       final ctx = _Context();
       ctx.fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];

@@ -209,6 +209,10 @@ class Picks {
   }
 
   void _onPlayer(QueuePlayerState state) {
+    if (state.phase == QueuePhase.idle) {
+      // Whoever begins it again may have others around them.
+      _begin(null);
+    }
     if (state.phase != QueuePhase.open) {
       return;
     }

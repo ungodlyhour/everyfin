@@ -1886,6 +1886,7 @@ In the app:
 - **The server is told a second time when a trailer or an intro has ended** (`Picks`). It takes anything longer than five minutes for another film, and the round with it for over.
 - **Whoever opens the page of a film from here and plays it there means it for all of them.** The app tells the server then, and says so.
 - **An answer that got lost leaves it open who is in the round.** So whoever has asked to come in may be there until the server has said that they are out, and comes or goes once more the next time. Doing either twice changes nothing there.
+- **What plays for all of them is forgotten in the app as soon as it stops.** The server goes on counting it for twelve hours, for whoever stops in the middle. But if it begins again while other people are ticked, it is told anew.
 - **It says that somebody has a limit, but not who.** The app knows, as it asks with the sign-in of each. Read out in front of everybody that is another matter.
 - **On "Who's watching?" the button has to know more than it can ask**, as nobody is signed in yet. It goes by what the server of that person has said the last time (`ServerPlugin.recall`).
 
