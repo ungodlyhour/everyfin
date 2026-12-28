@@ -6,6 +6,8 @@ A native Jellyfin client: one app for every platform, starting with Samsung TVs 
 
 It plays films, series, live TV, recordings, music, photos and books, for everyone in the house. What it does and does not do yet, next to the official app, is in [docs/parity.md](docs/parity.md).
 
+**Everyfin is mostly written by AI.** One person decides what it does, uses it at home, and answers for it. Changes by others are welcome, however they are written.
+
 ## Trying it on a Samsung TV
 
 This is a test version. It has run on one TV so far, The Frame of 2021, and is made for every Samsung TV from 2021 on (Tizen 6.0). It is in English, and not in Samsung's app store.
