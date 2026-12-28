@@ -2,6 +2,7 @@ package org.everyfin
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -15,8 +16,16 @@ import org.everyfin.cast.Reports
 
 private const val PLAY_SERVICES = "com.google.android.gms"
 
-/** Whether this phone has what Google's code needs. A tablet from Amazon does not, and all of that would be loaded for nothing. */
-fun hasGoogleCast(app: Context) = try {
+/** Makes every tablet with Fire OS, and none with Google Play services. */
+private const val AMAZON = "Amazon"
+
+/** Whether Google's code may run here. */
+fun hasGoogleCast(app: Context) = hasGoogleCast(Build.MANUFACTURER, hasPlayServices(app))
+
+/** Some people add Play services to a tablet from Amazon. It casts by itself all the same. */
+fun hasGoogleCast(maker: String, hasPlayServices: Boolean) = maker != AMAZON && hasPlayServices
+
+private fun hasPlayServices(app: Context) = try {
     app.packageManager.getApplicationInfo(PLAY_SERVICES, 0).enabled
 } catch (_: PackageManager.NameNotFoundException) {
     false

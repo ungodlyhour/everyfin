@@ -57,6 +57,14 @@ class GoogleLineTest {
         assertEquals(listOf(null, null, false), answers)
     }
 
+    @Test
+    fun `Google's code runs with Play services, and never on a tablet from Amazon`() {
+        assertEquals(true, hasGoogleCast("Google", hasPlayServices = true))
+        assertEquals(false, hasGoogleCast("Google", hasPlayServices = false))
+        assertEquals(false, hasGoogleCast("Amazon", hasPlayServices = false))
+        assertEquals(false, hasGoogleCast("Amazon", hasPlayServices = true))
+    }
+
     private inner class Answer : MethodChannel.Result {
         override fun success(result: Any?) {
             answers += result

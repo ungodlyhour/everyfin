@@ -1498,7 +1498,7 @@ The app for Android can have it, for now only to try it. `google_cast` in `tool/
 | Google gets to our page, and the first word to it does not | At once |
 
 - **How far an emulator gets:** with the pretended device of `packages/cast/test` behind an answer to the search, Google finds it, asks it for our page, opens its line and asks for its proof, before any greeting. There it ends, 0.12 seconds after the choice: "Path does not chain with any of the trust anchors" (status 2280), as only Google can sign for a device. All that comes after that has only been seen with a pretended Google (`google_cast_test.dart`).
-- **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything.
+- **Tablets with Fire OS and phones without Google Play services** (`hasGoogleCast`) use our own line for everything. Some people add Google Play services to a tablet with Fire OS. So Amazon as its maker is enough for that.
 - **What it costs**, in an emulator with Android 15, all three in turns, on a PC that was busy with other things as well. So only the difference tells anything:
 
 | | Without | 22.3.1 | 23.0.0 |
