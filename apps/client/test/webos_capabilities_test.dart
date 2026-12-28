@@ -185,6 +185,12 @@ void main() {
         expect(old.soundsIn['mkv'], allOf(contains('eac3'), isNot(contains('flac'))));
       });
 
+      test("with AV1, which is not in LG's list for webOS 4", () {
+        bool hasAv1(String system) => webosCapabilities(facts(system)).video.any((video) => video.codec == 'av1');
+
+        expect((hasAv1('4.10.2'), hasAv1('5.4.2')), (false, true));
+      });
+
       test('and not on one with webOS 26, or one that does not say what it has', () {
         for (final facts in [facts('11.2.0'), const WebosFacts(panelWidth: 3840, hasDolbyVision: true)]) {
           final sut = webosCapabilities(facts);

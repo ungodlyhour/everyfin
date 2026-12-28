@@ -38,13 +38,15 @@ const _fullHd = (width: 1920, height: 1080);
 const _uhd = (width: 3840, height: 2160);
 const _uhd8 = (width: 7680, height: 4320);
 
+const _webos5 = 5;
+
 /// What the versions are called that LG sells as webOS 24 and 26.
 const _webos24 = 9;
 const _webos26 = 11;
 
 /// A TV says what its screen can do, but not what it decodes, so that is what LG publishes for each size of screen:
 /// https://webostv.developer.lge.com/develop/specifications/video-audio-260. For webOS 5 to 25 there is such a page as well, and all of
-/// them have the same picture formats. A TV that lacks one of these all the same says so when a film begins, and the server converts it.
+/// them have the same picture formats. The one for webOS 4.5 lacks AV1. A TV that lacks one of these all the same says so when a film begins, and the server converts it.
 PlaybackCapabilities webosCapabilities(WebosFacts facts) {
   final system = facts.systemNumber ?? _webos26;
   final isOld = system < _webos26;
@@ -104,7 +106,7 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
             ? 183
             : 153,
       ),
-      describe('av1', size: largest),
+      if (system >= _webos5) describe('av1', size: largest),
       describe('vp9', size: size),
       for (final codec in const ['vp8', 'mpeg2video', 'mpeg1video', 'mpeg4']) describe(codec, size: _fullHd, bits: 8),
     ],
