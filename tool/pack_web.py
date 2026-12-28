@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the folder that a server hands out from what Flutter has built for browsers.
 
-  tool/pack_web.py <what flutter build web made> <letters> <hls.js> <folder>
+  tool/pack_web.py <what flutter build web made> <letters> <hls.js> <folder> <checksum of the code>
 
 Everything but index.html gets a name with a checksum of what is in it, so that a browser can keep it for ever: with anything
 new it has another name. Beside each file lie the same bytes packed, as .br and .gz."""
@@ -63,8 +63,8 @@ def write_page(html, *, files, early, icon):
     return html
 
 
-def make(built, letters, hls, revision):
-    """All files of the folder, by their names."""
+def make(built, letters, hls, revision, made_of):
+    """All files of the folder, by their names. [made_of] stays in the start, for whoever has to know of what code all this is."""
     more = [path.name for path in built.glob("main.dart*") if path.suffix != ".map"]
     if sorted(more) != ["main.dart.js", "main.dart.mjs", "main.dart.wasm"]:
         sys.exit(f"Flutter has built other parts than this knows: {', '.join(sorted(more))}")
@@ -85,7 +85,7 @@ def make(built, letters, hls, revision):
 
     main = {part: add(f"main.{kind}", (built / f"main.dart.{kind}").read_bytes()) for part, kind in [("wasm", "wasm"), ("support", "mjs"), ("script", "js")]}
     player = add("hls.js", strip_map((hls / "dist/hls.min.js").read_bytes()))
-    known = {**places, **main, "hls": player, "revision": revision}
+    known = {**places, **main, "hls": player, "revision": revision, "madeOf": made_of}
     start = f"self.everyfinFiles = {json.dumps(known)};\n".encode() + (built / "flutter.js").read_bytes() + b"\n" + (PAGE / "start.js").read_bytes()
     fonts = {font["asset"]: None for family in json.loads(content["FontManifest.json"]) for font in family["fonts"]}
     page = write_page(
@@ -117,8 +117,8 @@ def write(made, folder):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 6:
         sys.exit(__doc__)
-    built, letters, hls, folder = map(pathlib.Path, sys.argv[1:])
+    built, letters, hls, folder = map(pathlib.Path, sys.argv[1:5])
     revision = json.loads(re.search(r"buildConfig = (\{.*\});", (built / "flutter_bootstrap.js").read_text())[1])["engineRevision"]
-    write(make(built, letters, hls, revision), folder)
+    write(make(built, letters, hls, revision, sys.argv[5]), folder)

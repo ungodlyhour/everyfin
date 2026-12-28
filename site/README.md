@@ -27,7 +27,7 @@ tool/test_try.sh                         # Goes through it in a browser, by itse
 node tool/try_page/site.mjs site/public 8080 0.0.0.0   # Hands out the site as Cloudflare does, for looking at it
 ```
 
-- `made-of.json` in there has a checksum of all the files that it was made of. `infra/domain/site.tf` counts them again, and refuses to put the site online when the folder is missing or was made of anything else. So whoever changes the app builds this anew before the next time that the site goes online.
+- `made-of.json` in there has a checksum of all the files that it was made of, and one of all the files that it has. `infra/domain/site.tf` counts them again, and refuses to put the site online when the folder is missing, not whole, or made of anything else. `tool/build_try.py --check` says the same without it. So whoever changes the app builds this anew before the next time that the site goes online.
 - `tool/record_try.py` makes `library.json`, `pictures`, `previews` and `play` from a private Jellyfin of one's own. Nothing about that server or its PC goes along, which `tool/test_site.sh` looks for. A change of a name or a text can also be made by hand.
 - In the TV the app begins with what is on the picture there. `STARTS` in `live.js` has the addresses for that, which name titles of `library.json`. The pictures `tv-*` are of a window of 1280 by 720, and so is the app, so that it stands exactly where the picture was. A new picture needs the same size.
 - What plays are the first seconds of recordings and parts of films that may be shared. `index.html` says at its end who made them, so another one needs a line there.

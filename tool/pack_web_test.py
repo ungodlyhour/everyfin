@@ -46,7 +46,7 @@ class PackWebTest(unittest.TestCase):
         path.write_text(text)
 
     def make(self):
-        return pack_web.make(self.built, self.letters, self.hls, "1")
+        return pack_web.make(self.built, self.letters, self.hls, "1", "the code")
 
     def find(self, made, start):
         return next(name for name in made if name.startswith(start))
@@ -103,6 +103,7 @@ class PackWebTest(unittest.TestCase):
             self.assertIn(known[part], made)
         for part in ("engine", "content", "letters"):
             self.assertTrue(any(name.startswith(known[part]) for name in made), part)
+        self.assertEqual(known["madeOf"], "the code")
         self.assertNotIn("sourceMappingURL", start)
 
     def test_the_player_for_pieces_comes_with_its_licence(self):

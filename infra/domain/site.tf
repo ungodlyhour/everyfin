@@ -1,12 +1,14 @@
 locals {
   root = "${path.module}/../.."
-  # What the app to try out is made of by now, counted as tool/build_try.py does. Git does not have the folder itself.
+  try  = "${local.root}/site/public/try"
+  # Of what the app to try out has to be made, and which files it has, counted as tool/build_try.py does. Git does not have it.
   try_sources = {
     for part, paths in jsondecode(file("${local.root}/site/try/sources.json")) : part => sha256(join("\n", sort(flatten([
       for path in paths : [for name in fileset(local.root, "{${path},${path}/**}") : "${filesha256("${local.root}/${name}")} ${name}"]
     ]))))
   }
-  try_made_of = try(jsondecode(file("${local.root}/site/public/try/made-of.json")), null)
+  try_files   = sha256(join("\n", sort([for name in fileset(local.try, "**") : "${filesha256("${local.try}/${name}")} ${name}" if name != "made-of.json"])))
+  try_made_of = try(jsondecode(file("${local.try}/made-of.json")), null)
 }
 
 # infra/access has the Worker itself. A change of a file makes a new version.
@@ -29,8 +31,8 @@ resource "cloudflare_worker_version" "site" {
 
   lifecycle {
     precondition {
-      condition     = local.try_made_of == null ? false : local.try_made_of == local.try_sources
-      error_message = "site/public/try is missing, or made of something else than this checkout. tool/build_web.sh and tool/build_try.py make it."
+      condition     = local.try_made_of == null ? false : local.try_made_of == merge(local.try_sources, { files = local.try_files })
+      error_message = "site/public/try is missing, not whole, or made of something else than this checkout. tool/build_web.sh and tool/build_try.py make it."
     }
   }
 }

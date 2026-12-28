@@ -6,6 +6,8 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 [ -d "$web_letters" ] || { echo "There are no letters in $web_letters. tool/setup.sh web fetches them"; exit 1; }
 [ -d "$hls" ] || { echo "There is no hls.js in $hls. tool/setup.sh web fetches it"; exit 1; }
+# Counted before anything is taken, so that what changes from here on counts as not built.
+made_of=$("$root/tool/build_try.py" --count app)
 copy=$root/.toolchain/web
 copy_code "$copy"
 cd "$copy/apps/client"
@@ -15,5 +17,5 @@ cd "$copy/apps/client"
 check_without_google build/web
 folder=$root/apps/client/build/web
 mkdir -p "$(dirname "$folder")"
-"$root/tool/pack_web.py" build/web "$web_letters" "$hls" "$folder"
+"$root/tool/pack_web.py" build/web "$web_letters" "$hls" "$folder" "$made_of"
 du -sh --apparent-size "$folder"

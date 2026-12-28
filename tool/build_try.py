@@ -3,11 +3,12 @@
 only pretended inside of its page.
 
   tool/build_try.py [<web app> [<folder>]]   By itself from apps/client/build/web into site/public/try, which git leaves out.
-  tool/build_try.py --check [<folder>]       Says whether the folder is there and made of this very checkout.
+  tool/build_try.py --check [<folder>]       Says whether the folder is there, whole, and made of this very checkout.
+  tool/build_try.py --count app              One checksum of all the code of the web app, which tool/build_web.sh writes into it.
 
 The app is taken as it is. Only its start gets something before it: site/try/server and site/try/library.json, as one script. What
 else lies in site/try is copied, in folders whose names have a checksum of what is in them, so that a browser can keep it for ever."""
-import hashlib, json, pathlib, re, shutil, sys
+import collections, hashlib, json, pathlib, re, shutil, sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -50,36 +51,61 @@ def list_files(path):
     return sorted(file.relative_to(ROOT).as_posix() for file in found if file.is_file())
 
 
-def describe_sources():
-    """infra/domain/site.tf counts in the same way, and puts nothing online that was made of anything else."""
-    lines = {part: [f"{hashlib.sha256((ROOT / name).read_bytes()).hexdigest()} {name}" for path in paths for name in list_files(path)] for part, paths in SOURCES.items()}
-    return {part: hashlib.sha256("\n".join(sorted(all_of_it)).encode()).hexdigest() for part, all_of_it in lines.items()}
+def count(files):
+    """One checksum of many files, by their names. infra/domain/site.tf counts in the same way."""
+    lines = sorted(f"{hashlib.sha256(content).hexdigest()} {name}" for name, content in files.items())
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
-def find_newer(app, sources):
-    """What has been changed since the web app was built, or None."""
-    built = (app / "index.html").stat().st_mtime
-    return next((path for path in sources if path.stat().st_mtime > built), None)
+def count_sources(part):
+    return count({name: (ROOT / name).read_bytes() for path in SOURCES[part] for name in list_files(path)})
+
+
+def read_app(app):
+    """All files of the web app. Whatever is wrong with them ends this here: a part is not what its name says, one that the app asks
+    for is not there, or all of it was built of other code. Their dates say nothing about any of that."""
+    files = {name: content for name, content in read_folder(app).items() if not name.endswith((".br", ".gz"))}
+    remedy = "tool/build_web.sh makes it"
+    page = files.get("index.html", b"").decode()
+    [start] = re.findall(r'"(start\.[0-9a-f]{16}\.js)"', page) or sys.exit(f"There is no web app in {app}. {remedy}")
+    folders = collections.defaultdict(dict)
+    for name, content in files.items():
+        folder, _, path = name.partition("/")
+        if path:
+            folders[folder][path] = content
+        elif name != "index.html" and name_file(re.sub(r"\.[0-9a-f]{16}(?=\.)", "", name), content) != name:
+            sys.exit(f"{name} in {app} is not what its name says. {remedy} anew")
+    for folder, content in folders.items():
+        if folder != f"{folder.partition('.')[0]}.{sign(content)}":
+            sys.exit(f"The folder {folder} in {app} is not what its name says. {remedy} anew")
+
+    known = json.loads(re.match(rb"self\.everyfinFiles = (.*);\n", files.get(start, b"self.everyfinFiles = {};\n"))[1])
+    made_of = known.pop("madeOf", None)
+    known.pop("revision", None)
+    asked = {start, *known.values(), *re.findall(r'(?:src|href)="([^"]+)"', page)}
+    if missing := sorted(name for name in asked if name.rstrip("/") not in files.keys() | folders.keys()):
+        sys.exit(f"The web app in {app} has no {missing[0]}. {remedy} anew")
+    if made_of != count_sources("app"):
+        sys.exit(f"The web app in {app} is made of other code than this checkout has. {remedy} anew")
+    return files, start
 
 
 def make(app):
     """All files of the folder, by their names."""
-    files = {name: content for name, content in read_folder(app).items() if not name.endswith((".br", ".gz"))}
+    files, old = read_app(app)
     folders = {}
     for part in DATA:
         found = read_folder(SOURCE / part)
         folders[part] = f"{part}.{sign(found)}"
         files |= {f"{folders[part]}/{name}": content for name, content in found.items()}
 
-    [old] = [name for name in files if re.fullmatch(r"start\.[0-9a-f]{16}\.js", name)]
     start = begin(folders) + files.pop(old)
     new = name_file("start.js", start)
     page = files["index.html"].decode()
-    assert page.count(f'"{old}"') == 1, "index.html does not ask for the start of the app"
     page = page.replace(f'"{old}"', f'"{new}"').replace("<title>Everyfin</title>", "<title>Everyfin, to try out</title>")
     files |= {new: start, "index.html": page.encode()}
-    too_large = [name for name, content in files.items() if len(content) > LARGEST_FILE]
-    assert not too_large, f"too large for Cloudflare: {too_large}"
+    if too_large := [name for name, content in files.items() if len(content) > LARGEST_FILE]:
+        sys.exit(f"too large for Cloudflare: {', '.join(too_large)}")
     return files
 
 
@@ -91,26 +117,35 @@ def write(files, folder):
         path.write_bytes(content)
 
 
+def build(app, folder):
+    """Makes the folder, with a stamp that says of what it is made and which files it has."""
+    files = make(app)
+    made_of = {part: count_sources(part) for part in SOURCES} | {"files": count(files)}
+    write(files | {STAMP: (json.dumps(made_of) + "\n").encode()}, folder)
+    return files
+
+
 def check(folder):
-    made_of = folder / STAMP
-    if not made_of.exists():
-        return f"There is no try-out in {folder}: tool/build_web.sh and tool/build_try.py make it"
-    old = [name for name, now in describe_sources().items() if json.loads(made_of.read_text()).get(name) != now]
-    return f"The try-out in {folder} is made of another {' and another '.join(old)} than this checkout has: tool/build_web.sh and tool/build_try.py make it anew" if old else None
+    """What infra/domain/site.tf asks as well before it puts anything online."""
+    remedy = "tool/build_web.sh and tool/build_try.py make it"
+    if not (folder / STAMP).exists():
+        return f"There is no try-out in {folder}: {remedy}"
+    files = read_folder(folder)
+    made_of = json.loads(files.pop(STAMP))
+    old = [part for part in SOURCES if made_of.get(part) != count_sources(part)]
+    if old:
+        return f"The try-out in {folder} is made of another {' and another '.join(old)} than this checkout has: {remedy} anew"
+    return None if made_of.get("files") == count(files) else f"In {folder} are not the files that were made: {remedy} anew"
 
 
 if __name__ == "__main__":
     arguments = sys.argv[1:]
     if arguments[:1] == ["--check"]:
         sys.exit(check(pathlib.Path(arguments[1]) if len(arguments) > 1 else FOLDER))
+    if arguments[:1] == ["--count"] and arguments[1:] in [[part] for part in SOURCES]:
+        sys.exit(print(count_sources(arguments[1])))
     if len(arguments) > 2 or any(argument.startswith("-") for argument in arguments):
         sys.exit(__doc__)
-    app = pathlib.Path(arguments[0]) if arguments else ROOT / "apps/client/build/web"
     folder = pathlib.Path(arguments[1]) if len(arguments) > 1 else FOLDER
-    if not (app / "index.html").exists():
-        sys.exit(f"There is no web app in {app}. tool/build_web.sh makes it")
-    if newer := find_newer(app, [ROOT / name for path in SOURCES["app"] for name in list_files(path)]):
-        sys.exit(f"The web app in {app} is older than {newer.relative_to(ROOT)}. tool/build_web.sh makes it anew")
-    files = make(app)
-    write(files | {STAMP: (json.dumps(describe_sources()) + "\n").encode()}, folder)
+    files = build(pathlib.Path(arguments[0]) if arguments else ROOT / "apps/client/build/web", folder)
     print(f"{len(files)} files, {sum(map(len, files.values())) / 1e6:.1f} MB in {folder}")
