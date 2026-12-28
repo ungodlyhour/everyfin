@@ -53,8 +53,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
   /// Whether something has changed since then.
   bool _isOld = true;
 
-  /// Whether the download has ended while the page was open.
-  bool _wasLoading = false;
+  /// When the download has ended while the page was open.
+  DateTime? _endedAt;
   bool _isMakingWay = false;
 
   /// Goes up whenever the page asks.
@@ -138,9 +138,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
     if (shown == null) {
       _makeWay(facts.title.inLibrary);
     }
-    _wasLoading =
-        facts.title.normal.standing == Standing.approved &&
-        (_wasLoading || (_loadingIn(shown)?.canBeOver(_now()) ?? false));
+    final hasEnded = _loadingIn(shown)?.canBeOver(_now()) ?? false;
+    _endedAt = facts.title.normal.standing == Standing.approved ? (hasEnded ? _now() : _endedAt) : null;
     _isOld = false;
     _facts = facts;
     _compare();
@@ -237,7 +236,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
     allowance: facts.allowance,
     canAsk: _session.requests.canAsk(facts.title.item),
     today: _now(),
-    wasLoading: _wasLoading,
+    // It was rather taken back when it is not there after that.
+    wasLoading: _endedAt != null && _now().difference(_endedAt!) <= importLimit,
   );
 
   /// There always is one, so that the highlight has a place.

@@ -178,6 +178,9 @@ void main() {
     ('of which nobody knew when', newFile(), true),
     ('that had not begun', newFile(stage: DownloadStage.waiting, done: 0), false),
     ('of which nobody knew anything', newFile(size: 0), true),
+    ('that was held up', newFile(stage: DownloadStage.importing, done: 1), true),
+    for (final stage in [DownloadStage.paused, DownloadStage.stalled, DownloadStage.failed, DownloadStage.waiting])
+      ('that was ${stage.name} in the middle of it', newFile(stage: stage), false),
   ]) {
     test('a download $name ${canBeOver ? 'can' : 'cannot'} be over when it is gone', () {
       expect(Download([file]).canBeOver(start), canBeOver);

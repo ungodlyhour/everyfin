@@ -25,6 +25,9 @@ enum DownloadStage {
 /// Those that lead into the library by themselves.
 const _moving = {DownloadStage.loading, DownloadStage.importing, DownloadStage.waiting};
 
+/// Those that can come to their end between two answers.
+const _ending = {DownloadStage.loading, DownloadStage.importing};
+
 typedef EpisodeRef = ({int season, int number, String? name});
 
 /// One file, or a whole season in one.
@@ -149,11 +152,11 @@ class Download {
   /// All that there is of one episode is known.
   Download get _complete => Download(files);
 
-  /// Whether it can have come to its end when nothing is heard of it any more. One in the middle of it was rather taken
-  /// back, or pushed out of a full list.
+  /// Whether it can have come to its end when nothing is heard of it any more. One in the middle of it, or that was not
+  /// moving, was rather taken back, or pushed out of a full list.
   bool canBeOver(DateTime now) => switch (firstArrival) {
     final DateTime arrival => arrival.difference(now) <= importLimit,
-    null => (progress ?? 1) > 0,
+    null => files.any((file) => _ending.contains(file.stage) && (file.size == 0 || file.left < file.size)),
   };
 
   /// Whether nobody would see a difference to [other].

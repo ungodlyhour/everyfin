@@ -762,25 +762,46 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a download that goes in the middle of it has not ended', (tester) async {
+    testWidgets('a download that has ended is believed for half an hour', (tester) async {
       final server = OutsideServer(
-        film: newMedia(
-          3,
-          requests: [newRequestAnswer(2)],
-          downloads: [
-            {...halfThere, 'timeLeft': '09:00:00'},
-          ],
-        ),
+        film: newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]),
       );
-      final ctx = await openOutside(tester, server);
-
+      final ctx = await openOutside(tester, server, phone: const Size(390, 844));
       server.film = newMedia(3, requests: [newRequestAnswer(2)]);
-      await ctx.settle(titleRefresh);
 
+      await ctx.settle(importLimit - titleRefresh);
+      expect(find.textContaining('The download has ended.'), findsOneWidget);
+      await ctx.settle(titleRefresh * 3);
+
+      expect(find.byType(OutsideScreen), findsOneWidget);
       expect(find.textContaining('The download has ended.'), findsNothing);
-      expect(find.byType(ProgressLine), findsNothing);
       await ctx.finish();
     });
+
+    for (final (name, change) in [
+      ('in the middle of it', {'timeLeft': '09:00:00'}),
+      ('while it is paused', {'status': 'paused'}),
+    ]) {
+      testWidgets('a download that goes $name has not ended', (tester) async {
+        final server = OutsideServer(
+          film: newMedia(
+            3,
+            requests: [newRequestAnswer(2)],
+            downloads: [
+              {...halfThere, ...change},
+            ],
+          ),
+        );
+        final ctx = await openOutside(tester, server);
+
+        server.film = newMedia(3, requests: [newRequestAnswer(2)]);
+        await ctx.settle(titleRefresh);
+
+        expect(find.textContaining('The download has ended.'), findsNothing);
+        expect(find.byType(ProgressLine), findsNothing);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('an answer that comes after someone has left changes nothing', (tester) async {
       const path = 'GET /api/v1/movie/11';
