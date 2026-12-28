@@ -19,6 +19,9 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
     private Guid _for;
     private MediaSourceInfo? _file;
 
+    /// <summary>What nobody may delete to make room for it: that itself, and what they watch.</summary>
+    private IReadOnlySet<string> _wanted = new HashSet<string>();
+
     /// <summary>What somebody watches and nothing is left to do for.</summary>
     private Guid? _done;
 
@@ -41,9 +44,11 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
 
         // Also when something cannot be read.
         _done = viewer.Title;
-        foreach (var title in titles.FindNext(viewer))
+        var next = titles.FindNext(viewer);
+        _wanted = preparation.Wanted.Concat(next.Select(title => title.Id)).Append($"{viewer.Title:N}").ToHashSet();
+        foreach (var title in next)
         {
-            if (shelf.FindJob(title) is { } job && !isLeftAlone(job) && titles.FindFile(title) is { Size: <= MostBytes } file && shelf.MakeRoom(preparation.Wanted))
+            if (shelf.FindJob(title) is { } job && !isLeftAlone(job) && titles.FindFile(title) is { Size: <= MostBytes } file && shelf.MakeRoom(_wanted))
             {
                 (_for, _file, _done) = (viewer.Title, file, null);
                 return job;
@@ -62,7 +67,7 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
         {
             await extraction.Take(_file!, job.WasThere, end.Token, trickle);
             shelf.Add(job);
-            shelf.MakeRoom(preparation.Wanted);
+            shelf.MakeRoom(_wanted);
         }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {

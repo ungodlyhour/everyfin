@@ -181,6 +181,52 @@ public sealed class NextEpisodeTests : IDisposable
         Assert.NotEmpty(_jellyfin.ListFiles(_episodes[1]));
     }
 
+    // Whoever watches a series again is on no list of what is likely to be watched soon.
+    [Fact]
+    public async Task What_is_made_for_them_stays_also_when_it_is_too_much()
+    {
+        var wanted = _jellyfin.AddFilm("Wanted", Words());
+        _jellyfin.New.Add(wanted);
+        await Prepare();
+        _jellyfin.Shelf.Most = _jellyfin.Shelf.Bytes + 1;
+        Watch(_episodes[0]);
+
+        await DoAll();
+
+        Assert.Equal(["Wanted: 1", "Episode 2: 1"], _jellyfin.Read);
+        Assert.NotEmpty(_jellyfin.ListFiles(wanted));
+        Assert.NotEmpty(_jellyfin.ListFiles(_episodes[1]));
+    }
+
+    // They would have to wait for them again as soon as they jump.
+    [Fact]
+    public async Task What_they_watch_stays_too()
+    {
+        var session = Watch(_episodes[0]);
+        await DoAll();
+        _jellyfin.Shelf.Most = _jellyfin.Shelf.Bytes + 1;
+
+        GoOn(session, _episodes[1]);
+        await DoAll();
+
+        Assert.NotEmpty(_jellyfin.ListFiles(_episodes[1]));
+        Assert.NotEmpty(_jellyfin.ListFiles(_episodes[2]));
+    }
+
+    [Fact]
+    public async Task Of_two_files_without_room_for_both_the_first_stays()
+    {
+        var other = _jellyfin.AddVersion(_episodes[1], Words());
+        _jellyfin.Shelf.Most = 1;
+        Watch(_episodes[0]);
+
+        await DoAll();
+
+        Assert.Equal(["Episode 2: 1"], _jellyfin.Read);
+        Assert.Empty(_jellyfin.ListFiles(other));
+        Assert.NotEmpty(_jellyfin.ListFiles(_episodes[1]));
+    }
+
     // They want these now, and the server has to read for them alone.
     [Fact]
     public async Task It_is_over_when_they_go_on_with_the_next_one()
@@ -350,8 +396,9 @@ public sealed class NextEpisodeTests : IDisposable
     /// <summary>As the queue does it, but without its guards.</summary>
     private async Task DoAll(Work work)
     {
-        while (work.IsWaiting && work.FindNext(IsLeftAlone, CancellationToken.None) is { } job)
+        for (var left = 20; work.IsWaiting && work.FindNext(IsLeftAlone, CancellationToken.None) is { } job; left--)
         {
+            Assert.True(left > 0, "It never comes to an end");
             await work.Do(job, CancellationToken.None);
         }
     }
