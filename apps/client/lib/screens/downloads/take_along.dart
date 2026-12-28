@@ -62,7 +62,8 @@ Future<void> removeFromHere(BuildContext context, BaseItemDto item, {List<BaseIt
     return;
   }
 
-  final own = [...here.wishes.where((wish) => wish.item.id == item.id)];
+  // One title goes wherever it came with, such as the next episodes of its series.
+  final own = [...here.wishes.where((wish) => wish.kind != DownloadKind.title && wish.item.id == item.id)];
   if (own.isEmpty) {
     return here.removeTitles({
       for (final title in titles ?? [item]) title.id!,

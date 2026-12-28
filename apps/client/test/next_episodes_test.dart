@@ -94,6 +94,18 @@ void main() {
     });
   });
 
+  testWidgets('one that came by itself as well goes at once, and stays away', (tester) async {
+    final home = DownloadsHome(tester)..have(['e1', 'series']);
+    await home.start();
+    await openMenu(home, 'e1');
+    await tap(home.ctx, find.text('On this phone'));
+    await tap(home.ctx, find.text('Remove'));
+    expect(home.here.titles.map((title) => title.id), ['e2']);
+    final DownloadWish(:kind, :refused) = home.here.wishes.single;
+    expect((kind, refused.single), (DownloadKind.next, 'e1'));
+    await home.finish();
+  });
+
   testWidgets('of a series are as many as somebody last wanted', (tester) async {
     final home = DownloadsHome(tester);
     await home.start();
