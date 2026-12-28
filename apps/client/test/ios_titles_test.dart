@@ -144,6 +144,41 @@ void main() {
     expect(calls.map((call) => call.arguments), [true, true, false]);
   });
 
+  test('iOS hears when to begin the app for the night, and gives it time for what comes of that', () async {
+    final titles = newTitles();
+    final next = DateTime.utc(2026, 1, 1, 4);
+
+    await titles.tellNight(NightNews(next: next, isLoading: false, isRunning: false, mayCost: false));
+    await titles.tellNight(const NightNews(next: null, isLoading: true, isRunning: true, mayCost: false));
+    await titles.tell(asked: null, unasked: null);
+    await titles.tellNight(null);
+    // It never asks people whether it may say anything.
+    await titles.tellArrived((title: 'A film', detail: 'Ready', kind: 'Downloads', at: next));
+
+    expect(calls.map((call) => (call.method, call.arguments)), [
+      ('night', next.millisecondsSinceEpoch),
+      ('busy', false),
+      ('night', 0),
+      ('busy', true),
+      ('busy', true),
+      ('night', null),
+      ('busy', false),
+    ]);
+  });
+
+  test('every job of iOS is known by the name that the app says it has', () {
+    final names = RegExp(
+      '<string>(org[.]everyfin[.][a-z-]+)</string>',
+    ).allMatches(File('ios/Runner/Info.plist').readAsStringSync()).map((match) => match[1]);
+    final swift = File('ios/Runner/Refresh.swift').readAsStringSync();
+
+    expect(names, ['org.everyfin.tell-servers', 'org.everyfin.overnight']);
+    for (var i = 0; i < names.length; i++) {
+      expect(swift, contains('names[$i]'));
+    }
+    expect('forTaskWithIdentifier: '.allMatches(swift), hasLength(names.length));
+  });
+
   test('iOS is asked for some time while a server waits, and says when the app has it', () async {
     final titles = newTitles();
     final wakes = expectLater(titles.wakes, emits(null));

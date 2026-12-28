@@ -61,4 +61,4 @@ NSCameraUsageDescription
 NSLocalNetworkUsageDescription
 NSMicrophoneUsageDescription
 NSSpeechRecognitionUsageDescription
-UIBackgroundModes ["audio","fetch"]
+UIBackgroundModes ["audio","fetch","processing"]

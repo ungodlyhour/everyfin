@@ -74,6 +74,9 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
       case ("waiting", let isWaiting as Bool):
         Refresh.shared.note(isWaiting: isWaiting)
         result(nil)
+      case ("night", let next):
+        Refresh.shared.note(night: next as? Double)
+        result(nil)
       case ("recall", _):
         try recall(result)
       case ("begin", let wish as [String: Any]):

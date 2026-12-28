@@ -30,6 +30,10 @@ class IosTitles implements TitleKeeping {
   final _wakes = StreamController<void>.broadcast();
   late final _loader = IosLoader(_logger);
 
+  /// Whether something is on its way, and whether some of what was ordered for the night is.
+  bool _isBusy = false;
+  bool _isNightBusy = false;
+
   @override
   Stream<void> get placeChanges => const Stream.empty();
 
@@ -72,8 +76,13 @@ class IosTitles implements TitleKeeping {
   );
 
   @override
-  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) =>
-      _channel.invokeMethod('busy', [asked, unasked].any((news) => news?.isRunning ?? false));
+  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) {
+    _isBusy = [asked, unasked].any((news) => news?.isRunning ?? false);
+    return _tellBusy();
+  }
+
+  /// iOS gives the app some time for as long as that is so.
+  Future<void> _tellBusy() => _channel.invokeMethod('busy', _isBusy || _isNightBusy);
 
   @override
   Future<void> askToShow() async {}
@@ -82,8 +91,16 @@ class IosTitles implements TitleKeeping {
   @override
   Future<void> tellWaiting({required bool isWaiting}) => _channel.invokeMethod('waiting', isWaiting);
 
+  /// What is on its way iOS loads by itself, and wakes the app once that is here. So there it only looks after it now and then.
   @override
-  Future<void> tellNight(NightNews? news) async {}
+  Future<void> tellNight(NightNews? news) async {
+    await _channel.invokeMethod('night', switch (news) {
+      null => null,
+      NightNews(:final next) => next?.millisecondsSinceEpoch ?? 0,
+    });
+    _isNightBusy = news?.isRunning ?? false;
+    await _tellBusy();
+  }
 
   /// iOS would first ask people whether the app may say anything at all, and nothing else here does.
   @override
