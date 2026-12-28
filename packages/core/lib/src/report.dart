@@ -112,6 +112,8 @@ String _describeVideo(VideoSupport video) => [
   if (video.maxLevel case final int level) 'level $level',
   ...video.ranges.map((range) => range.value),
   if (video.rangesInFiles.isNotEmpty) 'only as files: ${video.rangesInFiles.map((range) => range.value).join(' ')}',
+  for (final MapEntry(:key, :value) in video.rangesIn.entries)
+    'only in $key: ${value.map((range) => range.value).join(' ')}',
 ].join(', ');
 
 /// Everything someone needs who was not there. In English, because that may be anyone.

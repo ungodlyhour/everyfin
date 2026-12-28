@@ -145,13 +145,13 @@ bool canPlayPicture(
   final video = version.videoStream;
   final maxWidth = choices.isWidthForAll ? choices.maxWidth : null;
   return video == null ||
-      (_canPlayPicture(video, capabilities) &&
+      (_canPlayPicture(video, capabilities, containers: _listContainers(version)) &&
           (maxWidth == null || max(video.width ?? 0, video.height ?? 0) <= maxWidth));
 }
 
 /// Whether the device plays a video as it is, by the same rules as in the profile below. What the video does not
 /// say about itself is taken to be fine, as the server does.
-bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
+bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities, {List<String> containers = const []}) {
   final support = capabilities.video.where((support) => support.codec == video.codec?.toLowerCase()).firstOrNull;
   if (support == null) {
     return false;
@@ -167,7 +167,11 @@ bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
       (profile == null || support.profiles.isEmpty || support.profiles.contains(profile)) &&
       (support.isInterlacedShown || video.isInterlaced != true) &&
       (video.videoRangeType == null ||
-          support.ranges.followedBy(support.rangesInFiles).contains(video.videoRangeType)) &&
+          [
+            ...support.ranges,
+            ...support.rangesInFiles,
+            for (final container in containers) ...?support.rangesIn[container],
+          ].contains(video.videoRangeType)) &&
       support.rates
           .where((rate) => (across ?? 0) > rate.above)
           .every((rate) => isWithin(video.referenceFrameRate, rate.perSecond + _rateMargin));
@@ -179,13 +183,16 @@ bool _isTurned(MediaStream? video, VideoSupport support) => switch (video) {
   _ => false,
 };
 
+/// A file can be of several kinds at once for a server, such as "mov,mp4,m4a".
+List<String> _listContainers(MediaSourceInfo file) => [...?file.container?.toLowerCase().split(',')];
+
 /// Whether the device plays a whole file by itself, where the server is not there to be asked.
 bool canPlayFile(
   MediaSourceInfo file,
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
 }) {
-  final containers = [...?file.container?.toLowerCase().split(',')];
+  final containers = _listContainers(file);
   final video = file.videoStream;
   final support = capabilities.video.where((support) => support.codec == video?.codec?.toLowerCase()).firstOrNull;
   bool isRefused(String container) =>
@@ -396,17 +403,25 @@ List<({List<String>? containers, List<VideoRangeType> ranges})> _splitByContaine
   VideoSupport video,
   PlaybackCapabilities capabilities,
 ) {
-  if (video.rangesInFiles.isEmpty) {
+  final VideoSupport(:rangesInFiles, :rangesIn) = video;
+  if (rangesInFiles.isEmpty && rangesIn.isEmpty) {
     return [(containers: null, ranges: video.ranges)];
   }
 
   final streamed = capabilities.segmentFormat.files;
+  final inFiles = [...video.ranges, ...rangesInFiles];
   return [
     (
-      containers: [...capabilities.containers.where((container) => !streamed.contains(container))],
-      ranges: [...video.ranges, ...video.rangesInFiles],
+      containers: [
+        ...capabilities.containers.where(
+          (container) => !streamed.contains(container) && !rangesIn.containsKey(container),
+        ),
+      ],
+      ranges: inFiles,
     ),
-    (containers: streamed, ranges: video.ranges),
+    for (final MapEntry(key: container, value: ranges) in rangesIn.entries)
+      (containers: [container], ranges: [...inFiles, ...ranges]),
+    (containers: [...streamed.where((container) => !rangesIn.containsKey(container))], ranges: video.ranges),
   ];
 }
 

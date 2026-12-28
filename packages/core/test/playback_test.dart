@@ -3465,6 +3465,37 @@ void main() {
       expect(rules.last.conditions.map(describe), contains('VideoRangeType SDR|HDR10'));
     });
 
+    test('takes what plays in one kind of file only there, and has any other converted', () {
+      const video = VideoSupport(
+        codec: 'hevc',
+        ranges: [VideoRangeType.sdr],
+        rangesInFiles: [VideoRangeType.doviWithEL],
+        rangesIn: {
+          'mp4': [VideoRangeType.dovi],
+        },
+      );
+      MediaSourceInfo file(String container) => MediaSourceInfo.of(
+        container: container,
+        mediaStreams: [MediaStream.of(type: MediaStreamType.video, codec: 'hevc', videoRangeType: VideoRangeType.dovi)],
+      );
+
+      final rules = videoRules(video);
+
+      expect(rules.map((rule) => rule.container), ['mkv', 'mp4', 'ts,mpegts,m2ts']);
+      expect(rules.map((rule) => rule.conditions.map(describe).where((line) => line.startsWith('VideoRangeType'))), [
+        ['VideoRangeType SDR|DOVIWithEL'],
+        ['VideoRangeType SDR|DOVIWithEL|DOVI'],
+        ['VideoRangeType SDR'],
+      ]);
+      expect(canPlayPicture(file('mov,mp4'), capable(video)), isTrue);
+      expect(canPlayPicture(file('mkv'), capable(video)), isFalse);
+      expect(canPlayFile(file('mov,mp4'), capable(video)), isTrue);
+      expect(canPlayFile(file('mkv'), capable(video)), isFalse);
+      // A copy that a server makes is an MP4 as well.
+      expect(video.forCopies.ranges, [VideoRangeType.sdr, VideoRangeType.doviWithEL, VideoRangeType.dovi]);
+      expect(video.forCopies.rangesIn, isEmpty);
+    });
+
     test('has files repackaged whose name for the codec the player does not know', () {
       final rule = videoRules(const VideoSupport(codec: 'hevc', refusedTags: ['dvh1', 'dvhe'])).single;
 
