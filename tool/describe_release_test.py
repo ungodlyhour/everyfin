@@ -80,8 +80,13 @@ class Notes(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(describe_release.write_notes("News.", files), notes)
 
+    def test_say_who_the_package_for_lg_tvs_is_for(self):
+        files = ["everyfin-0.2.0-car.apk", "everyfin-0.2.0.ipk"]
+
+        self.assertEqual(describe_release.write_notes("News.", files), f"News.\n\n{describe_release.LG}\n\n{describe_release.CAR}\n")
+
     def test_have_one_line_for_each_that_leads_to_what_is_written_about_it(self):
-        for line in (describe_release.CAR, describe_release.SERVERS):
+        for line in (describe_release.LG, describe_release.CAR, describe_release.SERVERS):
             [file, part] = re.search(r"/blob/main/([^#)]+)#([^)]+)", line).groups()
             headings = re.findall(r"^#+ (.+)$", (describe_release.NEWS.parent.parent / file).read_text(), re.MULTILINE)
             with self.subTest(file=file):
@@ -92,6 +97,24 @@ class Notes(unittest.TestCase):
         address = re.search(r"`(https://[^`]+/manifest\.json)`", describe_release.SERVERS)[1]
 
         self.assertIn(f"   {address}\n", (describe_release.NEWS.parent.parent / "plugin/README.md").read_text())
+
+
+class Workflow(unittest.TestCase):
+    TEXT = (describe_release.NEWS.parent.parent / ".github/workflows/release.yml").read_text()
+
+    def test_has_every_package_in_the_draft_that_a_job_makes(self):
+        jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w#]|\Z)", self.TEXT.split("\njobs:\n")[1], re.MULTILINE | re.DOTALL))
+        kept = re.compile(r"upload-artifact@.*\n +with:\n +name: ([\w-]+)\n +path: (?:\|\n)?((?:.*\n)*?) +if-no-files-found")
+        packages = {name: job for job, steps in jobs.items() for name, path in kept.findall(steps) if "/everyfin-" in path}
+        self.assertIn("lg-tv", packages)
+
+        self.assertEqual(set(re.search(r"needs: \[(.+)\]", jobs["draft"])[1].split(", ")), set(packages.values()))
+        self.assertEqual(set(re.search(r"pattern: '\{(.+)\}'", jobs["draft"])[1].split(",")), set(packages))
+
+    def test_makes_no_draft_without_a_package_but_for_the_apple_tv(self):
+        jobs = re.findall(r"^  ([\w-]+):\n(?:    .*\n|\n)*?    continue-on-error: true$", self.TEXT, re.MULTILINE)
+
+        self.assertEqual(jobs, ["apple-tv"])
 
 
 if __name__ == "__main__":

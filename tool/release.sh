@@ -5,7 +5,9 @@
 # everyfin-<version>.apk for Android and everyfin-<version>-car.apk for the screen of a car, see docs/car.md. newest.json beside
 # them is what the app reads to find out about a new version, see tool/describe_release.py. everyfin-<version>-jellyfin.zip and
 # manifest.json are for servers, see tool/build_plugin.sh. They land in the folder "unpublished" as long as isPluginPublished in
-# constants.dart is false. The part "plugin" is these two alone, and "packages" all the rest. Publishing is a step of its own: .github/workflows/release.yml.
+# constants.dart is false. everyfin-<version>.ipk is for LG TVs, and webos.json tells their Homebrew Channel about it, see
+# tool/describe_webos.py. The part "plugin" is the two for servers alone, "webos" the two for LG TVs, and "packages" all the rest.
+# Publishing is a step of its own: .github/workflows/release.yml.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
@@ -14,8 +16,9 @@ needs() { [ "$part" = all ] || [ "$part" = "$1" ]; }
 folder=$root/.toolchain/release
 export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
 export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image DOLBY_VISION_IMAGE=$dolby_vision_image
-export PLUGIN_IMAGE=$plugin_image WEB_LETTERS=$web_letters HLS=$hls
+export PLUGIN_IMAGE=$plugin_image WEB_LETTERS=$web_letters HLS=$hls WEBOS_IMAGE=$webos_image WEBOS_ENGINE_ROOT=$webos_engine_root
 unset DEV_BRIDGE FOR_SHOPS ANDROID_UPLOAD_KEYS GOOGLE_CAST CAR_SCREEN WEB PLUGIN_VERSION PLUGIN_BUILD PLUGIN_FEATURES
+unset APP_SUFFIX WINDOW_SIZE WITHOUT_PERMISSIONS WITH_FILES PACKAGE_FOLDER WITH_LG_KIT
 
 rm -rf "$folder"
 git clone --quiet --shared --no-checkout "$root" "$folder/code"
@@ -29,6 +32,8 @@ open_package() {
   rm -rf "$opened"
   if [[ $package == *.AppImage ]]; then
     (cd "$folder" && "$package" --appimage-extract >/dev/null && mv squashfs-root "$opened")
+  elif [[ $package == *.ipk ]]; then
+    mkdir "$opened" && ar p "$package" data.tar.gz | tar -xz -C "$opened"
   else
     mkdir "$opened" && unzip -q "$package" -d "$opened"
   fi
@@ -67,6 +72,15 @@ if needs plugin; then
     mv "$package" "$folder/manifest.json" "$folder/unpublished"
     echo "The plugin is not part of this release, because constants.dart says so. It is in $folder/unpublished, to be tried"
   fi
+fi
+if needs webos; then
+  # It looks at what is in there by itself.
+  "$folder/code/tool/build_webos.sh"
+  package=$folder/everyfin-$version.ipk
+  cp "$folder"/code/apps/client/build/webos/*.ipk "$package"
+  open_package "$package" >/dev/null
+  "$folder/code/tool/describe_webos.py" "$package" >"$folder/webos.json"
+  sha256sum "$package"
 fi
 needs packages || exit 0
 

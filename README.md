@@ -28,6 +28,30 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 **TVs up to 2020** cannot run it, because Samsung blocks what it is made with there. A stick or box with Android TV or Fire TV, plugged into such a TV, is a way around that.
 
+## Trying it on an LG TV
+
+This is a test version, which comes with every release after 0.4.0. It has run on one LG TV so far, an OLED of 2025. It plays on TVs with webOS 26, version 11.2 or later. That is what TVs of 2026 come with, and LG is bringing it to many of 2022 to 2025 as a free update, one model after the other. What yours has, and whether there is more for it, is in "All Settings", "Support", "Software Update". On older ones, from webOS 5 on, the app should open, but nothing plays, and it says that the TV needs webOS 26.
+
+You need a computer or an Android phone in the same network as the TV, and an account for developers at LG, which costs nothing. The menus can have slightly different names on yours.
+
+1. Make that account on [LG's page for developers](https://webostv.developer.lge.com): press "Sign In" there, then "Create Account". LG sends a mail with a link in it, which you open.
+2. On the TV, search for the app "Developer Mode", install it and open it. Sign in with the account, and press "Dev Mode Status". The TV restarts.
+3. Open "Developer Mode" on the TV again and switch on "Key Server". Leave it open: it shows the address of the TV and a passphrase with six characters.
+4. On the computer or phone, install [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases/latest). On that page, the file that ends in `x64_en-US.msi` is for Windows, `.dmg` for a Mac, `.apk` for Android, and `amd64.deb` or `amd64.AppImage` for Linux.
+5. Open it, choose "Use Developer Mode", and press "Next", then "Skip". Type the address and the passphrase that the TV shows, with capitals as they are there, and press "Finish".
+6. On the same computer or phone, download [`everyfin.ipk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipk). In webOS Dev Manager, open "Apps", press "Install" and choose that file. Everyfin is among the apps of the TV then.
+
+Install the next version the same way, from step 6 on, over the old one, and everybody stays signed in. If webOS Dev Manager does not reach the TV, do step 3 again first: "Key Server" is off after every restart. Beside the version, the settings of Everyfin say when a new one is out.
+
+**Developer Mode ends after 1000 hours, which is not quite six weeks. Then the TV removes Everyfin**, and everybody has to sign in again after you have installed it anew. The same happens when the TV restarts ten times without a network. So start the time anew before it is over, in one of these ways:
+
+- On the TV, open "Developer Mode" and press "Extend". The time that is left stands there as well.
+- In webOS Dev Manager, open "Info" and press "Renew session". The TV shows the new time only after its next restart. "Renew automatically" beside it explains how a computer that is always on does that by itself.
+
+An account counts for one TV at a time. If you sign in with it on a second one, Developer Mode ends on the first.
+
+**With the [Homebrew Channel](https://www.webosbrew.org)** on the TV, new versions come without a computer. Open its settings with the gear, press "Add repository", and type `https://github.com/zackpollard/everyfin/releases/latest/download/webos.json`. Everyfin is in its list then. Open it there to install it, and later to see whether there is a new version, which "Update" installs. Nobody has tried this on a TV with Everyfin yet. The Homebrew Channel does not make Developer Mode last longer.
+
 ## Trying it on a Fire TV or Android TV
 
 It is one file, [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk), for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on, with an ARM processor, which nearly all of them have. So far it has run on one TV, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
@@ -190,7 +214,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Check everything | `tool/check.sh` |
 | Run the tests of the shared rules in a browser, as WebAssembly or as JavaScript | `tool/test_in_browser.sh dart2wasm core`, which explains itself |
 | Build the app for Samsung TVs | `tool/build_tizen.sh` |
-| Build the packages for Samsung TVs, Linux, Android and Jellyfin servers as for a release | `tool/setup.sh plugin`, then `tool/release.sh`, which explains itself |
+| Build the packages for Samsung TVs, LG TVs, Linux, Android and Jellyfin servers as for a release | `tool/setup.sh plugin`, `tool/setup.sh webos`, then `tool/release.sh`, which explains itself |
 | Say what is new in a version, for the page of the release and for the app | A line or two in [docs/news.md](docs/news.md) |
 | Have GitHub build the packages for every device, and keep them as a draft | `git tag v<version>`, then `git push origin v<version>` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |

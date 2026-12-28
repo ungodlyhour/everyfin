@@ -1712,6 +1712,15 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 **Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
 
+### LGT-6: getting it, and newer versions
+
+- One file is for all LG TVs, and every release has it. Somebody who has never done that before gets it onto their TV by what the README says, with a computer or an Android phone.
+- An address that never changes is for the Homebrew Channel. Whoever adds it there once finds the app in the list, and every later version of it.
+- Either way a newer version goes over the older one, and the settings say when one is out (VER-1). The README says how long the app stays on a TV in Developer Mode, and how to make that longer.
+- There is nothing of LG's kit in the file, and the app may ask the TV for nothing that is not on our list.
+
+**Check:** `tool/webos_package.py` looks into the file and `tool/describe_webos_test.py` at what the Homebrew Channel reads, for every change. On a TV: do what the README says, with a computer and with a phone. Add the address in the Homebrew Channel, install the app from there, and do so again after the next release: "Update" is there, and everybody is still signed in.
+
 ## On an Apple TV
 
 ### APT-1: starting and leaving
