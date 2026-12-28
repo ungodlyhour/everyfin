@@ -651,6 +651,45 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('ends when the system takes the finger away, and with the small window', (tester) async {
+      final ctx = await watch(tester);
+      final small = ctx.platform.smallWindow!;
+      for (final (end, comeBack) in <(Future<void> Function(TestGesture finger), Future<void> Function())>[
+        ((finger) => finger.cancel(), () async {}),
+        (
+          (finger) async {
+            small.goAway();
+            await ctx.settle();
+            await finger.cancel();
+          },
+          small.leave,
+        ),
+      ]) {
+        final (finger, _) = await holdFast(ctx);
+        await end(finger);
+        await ctx.settle();
+        expect(speed(ctx), 1);
+        await comeBack();
+        await ctx.settle();
+        expect(find.text('2×'), findsNothing);
+        expect(hasControls(ctx), isTrue);
+      }
+      await ctx.finish();
+    });
+
+    testWidgets('leaves what is below the picture', (tester) async {
+      final ctx = await watch(tester, phone: _upright);
+      final (finger, hadControls) = await holdFast(ctx);
+
+      expect(hadControls, isFalse);
+      expect(find.byType(Timeline).hitTestable(), findsOneWidget);
+      await finger.up();
+      await ctx.settle();
+
+      expect(hasControls(ctx), isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('does nothing to a video that stands still', (tester) async {
       final ctx = await watch(tester);
       await ctx.session.player.pause();

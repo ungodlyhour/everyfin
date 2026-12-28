@@ -6,6 +6,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/player/subtitle_timing.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/cast_button.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -31,8 +32,9 @@ void main() {
 
   int levelOf(TestContext ctx) => ctx.session.player.playback.volume.value.level;
 
-  Future<(TestContext, TestMouse)> play(WidgetTester tester) async {
+  Future<(TestContext, TestMouse)> play(WidgetTester tester, {FakeCastSearch? castSearch}) async {
     final ctx = TestContext(tester, const {});
+    ctx.platform.castSearch = castSearch;
     await ctx.start(window: _window);
     await ctx.play(newFilm(1));
     final mouse = TestMouse(ctx);
@@ -203,6 +205,19 @@ void main() {
       await hand.release();
 
       expect((speedOf(ctx), hasControls()), (1, true));
+      await ctx.finish();
+    });
+
+    testWidgets('takes the button for other devices away as well', (tester) async {
+      final button = find.byType(CastButton);
+      final (ctx, mouse) = await play(tester, castSearch: FakeCastSearch());
+      expect(button, findsOneWidget);
+
+      final hand = await hold(ctx, mouse);
+      expect(button, findsNothing);
+      await hand.release();
+
+      expect(button, findsOneWidget);
       await ctx.finish();
     });
 
