@@ -108,6 +108,15 @@ void main() {
   });
 
   group('the device on which they take films along', () {
+    test('the last end of an earlier plan stays in sight until that device checks in', () async {
+      final ctx = _Context()..kim['previousUntil'] = '2027-01-26T03:00:00Z';
+      await ctx.sut.load();
+      expect(ctx.shown.previousUntil, DateTime.utc(2027, 1, 26, 3));
+      ctx.kim['previousUntil'] = null;
+      await ctx.sut.load();
+      expect(ctx.shown.previousUntil, isNull);
+    });
+
     test('is chosen and taken back', () async {
       final ctx = _Context();
       await ctx.sut.load();

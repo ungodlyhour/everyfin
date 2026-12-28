@@ -193,6 +193,15 @@ void main() {
       expect(ctx.left, const Duration(minutes: 5));
     });
 
+    test('an incomplete answer from an older plugin cannot lift a limit', () async {
+      final ctx = _Context();
+      await ctx.start();
+      ctx.server.answers[_me] = {'state': 'on'};
+
+      expect(await ctx.sut.ask(), isNull);
+      expect((ctx.sut.isLimited, ctx.left), (true, const Duration(minutes: 48)));
+    });
+
     test('and keeps what it knew when nobody answers', () async {
       final ctx = _Context();
       await ctx.start();

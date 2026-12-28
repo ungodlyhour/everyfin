@@ -47,6 +47,7 @@ class _Away {
   late final server = CountingServer(now: ctx.time.now);
   late HereApp app;
   late WatchTime time;
+  late ServerPlugin plugin;
   late FakeLine line;
   final news = <TimeNews>[];
 
@@ -58,7 +59,7 @@ class _Away {
     final store = MemoryStore({'p/plugin': readFile(_chosen)});
     time = WatchTime(
       client: app.client,
-      plugin: ServerPlugin(
+      plugin: plugin = ServerPlugin(
         client: app.client,
         events: events,
         store: store,
@@ -114,6 +115,130 @@ void main() {
     ctx = sut.ctx;
   });
 
+  test('a failed question eight seconds later leaves only one of nine seconds', () async {
+    sut.server.elsewhere[sut.today] = 7191;
+    await ctx.run(sut.time.ask);
+    await sut.app.play('film');
+    final waiting = Completer<void>();
+    ctx.home.hold = (request) => request.uri.path == CountingServer.address ? waiting.future : null;
+    final answer = ctx.time.run(sut.time.ask);
+    await ctx.time.settle();
+    await ctx.time.pass(const Duration(seconds: 8));
+    ctx.home.isAway = true;
+    waiting.complete();
+    await answer;
+    await ctx.time.pass(const Duration(seconds: 3));
+    expect((sut.isTimeOver, sut.app.device.current.isClosed), (true, true));
+  });
+
+  test('a failed question leaves the next save at ten seconds', () async {
+    await sut.app.play('film');
+    await ctx.time.pass(const Duration(seconds: 8));
+    await sut.leave();
+    await ctx.run(sut.time.ask);
+    await ctx.time.pass(const Duration(seconds: 2));
+    await ctx.restart();
+    await sut.open();
+    expect(sut.time.today.value?.left.inSeconds, 7190);
+  });
+
+  test('a new day begins during the last two seconds of waiting', () async {
+    sut.server.elsewhere[sut.today] = 7199;
+    await ctx.run(sut.time.ask);
+    await ctx.time.pass(const Duration(hours: 2, minutes: 59, seconds: 58));
+    await sut.app.play('film');
+    final waiting = Completer<void>();
+    ctx.home.hold = (request) => request.uri.path == CountingServer.address ? waiting.future : null;
+    await ctx.time.pass(const Duration(seconds: 3));
+    expect((sut.isOn, sut.time.today.value?.left.inSeconds), (true, 7199));
+    waiting.complete();
+  });
+
+  test('yesterday being over does not end a film in the new day', () async {
+    await ctx.time.pass(const Duration(hours: 2, minutes: 59, seconds: 59));
+    await sut.app.play('film');
+    sut.server.elsewhere[sut.today] = 7200;
+    final at = ctx.time.now();
+    sut.server.now = () => at;
+    final waiting = Completer<void>();
+    ctx.home.hold = (request) => request.uri.path == CountingServer.address ? waiting.future : null;
+    final answer = ctx.time.run(sut.time.ask);
+    await ctx.time.settle();
+    await ctx.time.pass(const Duration(seconds: 2));
+    waiting.complete();
+    await answer;
+    expect((sut.isOn, sut.time.today.value?.left.inSeconds), (true, 7199));
+  });
+
+  for (final when in ['the line returns', 'the server answers again', 'a film opens']) {
+    test('a restored limit is heard when $when even if the offer looks the same', () async {
+      sut.server.isChosen = false;
+      await ctx.run(sut.plugin.ask);
+      final usual = ctx.home.plugin;
+      ctx.home.plugin = (request, token) => request.uri.path == CountingServer.address
+          ? const ApiResponse(200, {'state': 'off', 'away': null})
+          : const ApiResponse(503);
+      await ctx.run(sut.time.ask);
+      expect(sut.time.isLimited, isFalse);
+
+      ctx.home.plugin = usual;
+      await ctx.run(sut.plugin.ask);
+      if (when == 'the line returns') {
+        await ctx.run(() async => sut.line.open());
+      } else if (when == 'the server answers again') {
+        await sut.leave();
+        ctx.home.isAway = false;
+        await ctx.run(sut.app.client.look);
+      } else {
+        await sut.app.play('film');
+      }
+      expect((sut.time.isLimited, sut.left), (true, 120));
+      expect(sut.app.here.away.isAllowed, isFalse);
+    });
+  }
+
+  test('a stream refused because the time is over stays on the page for more time', () async {
+    ctx.home
+      ..add({'Id': 'other', 'Type': 'Movie'}, bytes: 100)
+      ..statuses['/Items/other/PlaybackInfo'] = 403;
+    sut.server.elsewhere[sut.today] = 7200;
+    await sut.app.play('other');
+    expect((sut.isTimeOver, sut.app.player.state.value.item?.id), (true, 'other'));
+  });
+
+  for (final offerFirst in [true, false]) {
+    test('a film goes on when the limit is lifted, offer first $offerFirst', () async {
+      await sut.app.play('film');
+      final session = sut.app.device.current;
+      ctx.home.plugin = (request, token) => switch (request.uri.path) {
+        '/everyfin/api/about' => const ApiResponse(200, {'plugin': '0.5.0', 'features': <String, Object?>{}}),
+        CountingServer.address => const ApiResponse(200, {'state': 'off', 'away': null}),
+        _ => const ApiResponse(404),
+      };
+      if (offerFirst) {
+        await ctx.run(sut.plugin.ask);
+      } else {
+        await ctx.run(sut.time.ask);
+      }
+      await ctx.time.pass(_minute);
+      expect((sut.isOn, session.isClosed, sut.time.isLimited, sut.time.today.value), (true, false, false, null));
+    });
+  }
+
+  test('an episode cannot start with finishing time on a day without minutes', () async {
+    sut.server.elsewhere[sut.server.dayAt(1)] = 7200;
+    await ctx.run(sut.time.ask);
+    await sut.leave();
+    await ctx.time.pass(const Duration(hours: 4));
+    await sut.app.play('s1e1');
+    if (sut.isOn) {
+      await sut.app.goTo(_minute * 45);
+      await ctx.time.pass(const Duration(seconds: 12));
+    }
+    expect(sut.isTimeOver, isTrue);
+    expect(sut.app.device.sessions, isEmpty);
+  });
+
   test('films play from the one device, with the server and without', () async {
     expect((sut.left, sut.time.isLimited), (120, true));
     await sut.app.play('film');
@@ -151,18 +276,28 @@ void main() {
     expect(sut.left, 90);
   });
 
-  test('what is watched here with the server there is counted by that alone', () async {
+  test('even while the server hears the player it gets the stretches', () async {
     await sut.app.play('film');
     await sut.watch(_minute * 30);
     await ctx.run(sut.app.player.stop);
 
-    expect((sut.server.hasHeard(sut.today), ctx.downloads.hasUntold.value), (0, false));
+    expect((sut.server.hasHeard(sut.today), ctx.downloads.hasUntold.value), (30, false));
   });
 
-  test('the line goes in the middle, and only what comes after that is told', () async {
+  test('a film streamed on the chosen device counts here too', () async {
+    ctx.home.add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+    await sut.app.play('other');
+    expect(sut.app.uri.host, 'home');
+    await sut.watch(_minute);
+    expect((sut.left, ctx.downloads.hasUntold.value), (119, true));
+    await ctx.run(sut.app.player.stop);
+    expect(sut.server.hasHeard(sut.today), 1);
+  });
+
+  test('the line goes in the middle and the device tells all of it', () async {
     await sut.app.play('film');
     await sut.watch(_minute * 10);
-    sut.server.elsewhere[sut.today] = 600;
+
     await sut.leave();
     await sut.watch(_minute * 20);
     expect(sut.left, 90);
@@ -170,7 +305,7 @@ void main() {
     await sut.comeBack();
     await sut.watch(_minute * 5);
     await ctx.run(sut.app.player.stop);
-    expect(sut.server.hasHeard(sut.today), closeTo(20, 0.4));
+    expect(sut.server.hasHeard(sut.today), closeTo(35, 0.01));
   });
 
   test('without the server the end comes by itself, with a word before', () async {
@@ -297,13 +432,126 @@ void main() {
     expect(sut.app.here.findFile('film'), isNotNull);
   });
 
+  test('a short cut is told even when the next answer takes the film away', () async {
+    await sut.app.play('film');
+    await sut.leave();
+    await sut.watch(_minute * 3);
+    sut.server.isChosen = false;
+    await sut.comeBack();
+    await ctx.time.pass(const Duration(seconds: 2));
+
+    expect((sut.server.hasHeard(sut.today), sut.isTimeOver), (3, true));
+    expect(sut.app.here.findFile('film'), isNull);
+    expect(sut.app.here.find('film')?.resumePosition, isNotNull);
+  });
+
+  test('even between ticks the last plan ends the film and keeps its place', () async {
+    await sut.leave();
+    await ctx.time.pass(const Duration(days: 29, hours: 2, minutes: 59, seconds: 47));
+    await sut.app.play('film');
+    await sut.watch(const Duration(seconds: 10));
+    await ctx.time.pass(const Duration(seconds: 5));
+    expect((sut.isTimeOver, sut.app.device.current.isClosed), (true, true));
+    expect(sut.app.here.away.hasUntold, isTrue);
+    await sut.comeBack();
+    expect(sut.server.hasHeard('2026-01-29') * 60, closeTo(13, 0.01));
+  });
+
+  test('one last question can wait for two seconds at most', () async {
+    sut.server.elsewhere[sut.today] = 7197;
+    await ctx.run(sut.time.ask);
+    await sut.app.play('film');
+    final waiting = Completer<void>();
+    ctx.home
+      ..requests.clear()
+      ..hold = (request) => request.uri.path == CountingServer.address ? waiting.future : null;
+    await ctx.time.pass(const Duration(seconds: 5));
+    expect((sut.isTimeOver, sut.app.device.current.isClosed), (true, true));
+    await ctx.time.pass(_minute);
+    expect(ctx.home.to('POST ${CountingServer.address}'), hasLength(1));
+    waiting.complete();
+  });
+
+  test('a short cut before any word of the player leaves work to do even after a restart', () async {
+    await sut.leave();
+    await sut.app.play('film');
+    await ctx.time.pass(const Duration(seconds: 18));
+    await ctx.restart();
+    await sut.open();
+    expect(ctx.downloads.hasUntold.value, isTrue);
+    expect(sut.app.here.away.hasUntold, isTrue);
+    await sut.comeBack();
+    expect(sut.server.hasHeard(sut.today) * 60, 10);
+  });
+
+  test('the downloads and the player ask in turn and only the latest answer applies', () async {
+    await sut.app.play('film');
+    await sut.watch(_minute);
+    final waiting = Completer<void>();
+    ctx.home
+      ..requests.clear()
+      ..hold = (request) => request.uri.path == CountingServer.address ? waiting.future : null;
+    final first = ctx.time.run(ctx.downloads.refresh);
+    await ctx.time.settle();
+    final second = ctx.time.run(sut.time.hearOfDevice);
+    await ctx.time.settle();
+    expect(ctx.home.to('POST ${CountingServer.address}'), hasLength(1));
+    sut.server.isChosen = false;
+    waiting.complete();
+    await first;
+    expect(await second, isFalse);
+    expect((sut.isTimeOver, sut.server.hasHeard(sut.today)), (true, 1));
+  });
+
+  test('a slow progress answer cannot take away what played afterwards', () async {
+    await sut.app.play('film');
+    final waiting = Completer<void>();
+    ctx.home.hold = (request) => request.uri.path.endsWith('/Progress') ? waiting.future : null;
+    await sut.watch(_minute);
+    waiting.complete();
+    await ctx.time.settle();
+    await ctx.run(sut.app.player.stop);
+    expect(sut.server.hasHeard(sut.today), 1);
+  });
+
   test('whoever was signed out has nothing here until they are back', () async {
+    await sut.app.play('film');
+    await sut.watch(_minute);
     await ctx.run(() => ctx.accounts.expire('ann'));
+    await ctx.time.pass(const Duration(seconds: 2));
+    await ctx.run(sut.time.ask);
+    expect(sut.app.here.away.isAllowed, isFalse);
+    expect((sut.isTimeOver, sut.app.here.away.hasUntold), (true, true));
     expect(sut.app.here.isHeld(sut.app.here.find('film')!), isTrue);
     expect(sut.app.here.isHeld(sut.app.here.find('song')!), isFalse);
   });
 
+  test('what was watched before signing out is told when the same person returns', () async {
+    await sut.leave();
+    await sut.app.play('film');
+    await sut.watch(_minute);
+    final account = ctx.accounts.all.value.single;
+    await ctx.run(() => ctx.accounts.remove(account));
+    expect(sut.isTimeOver, isTrue);
+    await ctx.run(() => ctx.accounts.signIn(account, address: homeAddress));
+    expect(ctx.of().away.isAllowed, isFalse);
+    await sut.comeBack();
+    expect(sut.server.hasHeard(sut.today), 1);
+  });
+
+  test('after the device changes the same film resumes from the server', () async {
+    await sut.app.play('film');
+    await sut.watch(_minute);
+    sut.server.isChosen = false;
+    await ctx.run(sut.time.hearOfDevice);
+    expect(sut.isTimeOver, isTrue);
+    await ctx.run(() async => sut.app.player.unpause());
+    expect((sut.app.uri.host, sut.app.device.current.position), ('home', _minute));
+  });
+
   test('a plugin from before there was such a device is asked as always', () async {
+    await sut.app.play('film');
+    await sut.watch(_minute);
     final about = jsonDecode(readFile(_notChosen)) as Map<String, Object?>;
     ((about['features']! as Map<String, Object?>)['limits']! as Map<String, Object?>).remove('away');
     ctx.home
@@ -318,6 +566,7 @@ void main() {
     await ctx.run(sut.time.ask);
 
     expect((sut.left, sut.time.isLimited), (48, true));
+    expect((sut.app.here.findFile('film'), sut.isTimeOver, sut.app.here.away.hasUntold), (null, true, true));
     expect(ctx.home.requests, ['GET /everyfin/api/limits/1/me']);
   });
 

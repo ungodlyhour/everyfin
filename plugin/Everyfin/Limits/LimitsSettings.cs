@@ -41,5 +41,8 @@ public sealed record AwayDevice(string Id, string Name);
 /// <param name="Gifts">What an administrator has given them for that day alone, as <see cref="Limits.Gifts"/> writes it.</param>
 /// <param name="Orders">The names of all that was given and taken back on that day, so that nothing counts twice.</param>
 /// <param name="OldOrders">The same of the day before.</param>
-/// <param name="Away">What they have watched without the server on that day and later ones, as <see cref="Limits.Away"/> writes it.</param>
-public sealed record LimitsNote(DateOnly Day, double Seconds, DateOnly? Today = null, string? Gifts = null, string? Orders = null, string? OldOrders = null, string? Away = null);
+/// <param name="Watched">Which moments those seconds include, and those of other days still in reach.</param>
+/// <param name="Through">End of the server's own viewing stretches, in case its clock is set back.</param>
+/// <param name="Until">End of the last plan on the clock that runs on the device.</param>
+/// <param name="Ahead">How far that clock is ahead after the server clock went back.</param>
+public sealed record LimitsNote(DateOnly Day, double Seconds, DateOnly? Today = null, string? Gifts = null, string? Orders = null, string? OldOrders = null, string? Watched = null, DateTimeOffset? Through = null, DateTimeOffset? Until = null, TimeSpan Ahead = default);

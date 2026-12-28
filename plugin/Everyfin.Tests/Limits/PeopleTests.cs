@@ -47,7 +47,7 @@ public sealed class PeopleTests : IAsyncLifetime
         await Ask(HttpMethod.Post, $"/{_kim}/today", new { more = 15, order = "a" });
         await LeaveWith(_kim, 7380);
         var token = _jellyfin.Jellyfin.SignIn(Guid.Parse(_kim), "tablet-1", "Kim's tablet");
-        await _sut.AskAs(_kim, "/everyfin/api/limits/1/me/away", HttpMethod.Post, new { name = "a" }, ["X-Device: tablet-1", $"X-Token: {token}"]);
+        await _sut.AskAs(_kim, "/everyfin/api/limits/1/me/away", HttpMethod.Post, new { until = (string?)null }, ["X-Device: tablet-1", $"X-Token: {token}"]);
         await Ask(HttpMethod.Put, $"/{_kim}/device", new { device = "tablet-1", rev = "120.sun180.sat180" });
 
         var said = (await Ask(HttpMethod.Get, "")).Says!;

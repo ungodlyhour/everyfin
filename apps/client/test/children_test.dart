@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/components/toasts.dart';
+import 'package:client/format.dart';
 import 'package:client/screens/limits/children_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -63,6 +64,9 @@ class _Family {
 
   Object _setDevice(ApiRequest request) {
     final id = (request.body! as Map)['device'];
+    if (kim['device'] != null) {
+      kim['previousUntil'] = '2027-01-26T03:00:00Z';
+    }
     kim['device'] = devices.where((device) => device['id'] == id).firstOrNull;
     return {...kim};
   }
@@ -232,13 +236,19 @@ void main() {
 
       await family.ctx.choose('Downloads');
       expect(family.ctx.isHighlighted("Kim's tablet"), isTrue);
-      expect(find.textContaining('uses the time of a day twice'), findsOneWidget);
+      expect(find.textContaining('both on this device and at home'), findsOneWidget);
       expect(find.text('Last used 24 December 2014'), findsOneWidget);
       await family.ctx.shoot('device-tv');
 
       await family.ctx.choose("Kim's phone");
       expect(family.lastSent, {'device': 'phone-1', 'rev': '120.sun180.sat180@tablet-1'});
       expect(family.ctx.detailOf('Downloads'), "Only on Kim's phone");
+      final until = formatDateTime(DateTime.utc(2027, 1, 26, 3).toLocal());
+      final warning = find.text('A previous device may still play films without your server until $until.');
+      expect(warning, findsOneWidget);
+      family.kim['previousUntil'] = null;
+      await family.ctx.settle(const Duration(seconds: 61));
+      expect(warning, findsNothing);
 
       await family.ctx.choose('Downloads');
       await family.ctx.choose('On no device');

@@ -64,7 +64,7 @@ internal sealed class HurryFeature : Feature
     {
         var allowance = _keeper.Find(left.Person)!;
         var loaded = new Loaded(allowance.Left - TimeSpan.FromSeconds(left.Seconds), new());
-        allowance.Count(allowance.Note.Day, _clock.GetElapsedTime(0), TimeSpan.Zero, [], [], [loaded]);
+        allowance.Count(_keeper.Calendar, _clock.GetUtcNow(), _clock.GetElapsedTime(0), TimeSpan.Zero, [], [], [loaded]);
         return new { state = "set" };
     }
 }

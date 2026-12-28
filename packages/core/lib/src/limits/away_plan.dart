@@ -1,88 +1,105 @@
 import 'time_today.dart';
 
-/// A day as the server has planned it for a device that counts by itself.
-class AwayDay {
-  const AwayDay({
-    required this.day,
-    required this.from,
-    required this.whole,
-    required this.left,
-    required this.counted,
-  });
+typedef Stretch = ({DateTime from, DateTime to});
 
-  static AwayDay? _read(Object? json) => switch (json) {
-    {
-      'day': final String day,
-      'from': final String from,
-      'minutes': final int minutes,
-      'left': final int left,
-      'counted': final num counted,
-    } =>
-      switch (DateTime.tryParse(from)) {
-        final DateTime from => AwayDay(
-          day: day,
-          from: from.toUtc(),
-          whole: Duration(minutes: minutes),
-          left: Duration(seconds: left),
-          counted: Duration(milliseconds: (counted * Duration.millisecondsPerSecond).round()),
-        ),
-        null => null,
-      },
-    _ => null,
-  };
+/// A day starts when the server says, including either side of a change of summer time.
+typedef AwayDay = ({DateTime from, DateTime to, Duration whole, Duration left});
 
-  /// Its date, where these people live. The server knows it by that.
-  final String day;
-
-  /// It ends when the next one begins.
-  final DateTime from;
-  final Duration whole;
-
-  /// As far as the server knew.
-  final Duration left;
-
-  /// How much of what is gone the server knew from this device.
-  final Duration counted;
-}
-
-/// By what a device counts that films may be taken along on although somebody's time is limited: what the server has said last
-/// of each day until this is over.
 class AwayPlan {
-  const AwayPlan._({required this.json, required this.now, required this.until, required this.days});
+  const AwayPlan._(this.json, this.now, this.days, this._covered);
 
-  /// Null for anything that the plugin would not say.
-  static AwayPlan? read(Object? json) {
-    if (json case {'now': final String now, 'until': final String until, 'days': final List<Object?> all}) {
-      final days = [...all.map(AwayDay._read).nonNulls];
-      if ((DateTime.tryParse(now), DateTime.tryParse(until)) case (
-        final DateTime now,
-        final DateTime until,
-      ) when days.isNotEmpty) {
-        return AwayPlan._(json: json, now: now.toUtc(), until: until.toUtc(), days: days);
+  final Object json;
+  final DateTime now;
+  final List<AwayDay> days;
+  final List<Stretch> _covered;
+
+  DateTime get until => days.last.to;
+
+  static final _instant = RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,7})?Z$');
+
+  static DateTime readTime(Object? value) {
+    if (value is String && _instant.hasMatch(value)) {
+      final time = DateTime.parse(value);
+      if (time.year >= 1970 && time.year <= 9999 && time.toIso8601String().startsWith(value.substring(0, 19))) {
+        return time;
       }
     }
-    return null;
+    throw const FormatException('Invalid server time');
   }
 
-  final Object? json;
+  static Stretch readStretch(Object? json) {
+    if (json case {'from': final from, 'to': final to}) {
+      final part = (from: readTime(from), to: readTime(to));
+      if (part.from.isBefore(part.to) && part.to.difference(part.from) <= const Duration(hours: 27)) {
+        return part;
+      }
+    }
+    throw const FormatException('Invalid viewing time');
+  }
 
-  /// When the server said this, by its own clock.
-  final DateTime now;
+  static AwayPlan read(Object? json) {
+    if (json case {
+      'now': final now,
+      'until': final until,
+      'covered': final List<Object?> covered,
+      'days': final List<Object?> all,
+    } when all.length == 30) {
+      final days = <AwayDay>[];
+      var end = readTime(until);
+      for (final one in all.reversed) {
+        if (one case {
+          'from': final start,
+          'minutes': final int minutes,
+          'left': final int left,
+        } when minutes >= 0 && minutes < 1000000 && left >= 0 && left <= (minutes + 1) * 60) {
+          final from = readTime(start);
+          final length = end.difference(from);
+          if (length >= const Duration(hours: 21) && length <= const Duration(hours: 27)) {
+            days.add((from: from, to: end, whole: Duration(minutes: minutes), left: Duration(seconds: left)));
+            end = from;
+            continue;
+          }
+        }
+        throw const FormatException('Invalid day');
+      }
+      final at = readTime(now);
+      if (!at.isBefore(end) && at.isBefore(days.last.to)) {
+        return AwayPlan._(json, at, days.reversed.toList(), covered.map(readStretch).toList());
+      }
+    }
+    throw const FormatException('Invalid plan');
+  }
 
-  /// From then on the server has to be asked again.
-  final DateTime until;
+  DateTime endOfDay(DateTime time) => days.firstWhere((day) => day.to.isAfter(time), orElse: () => days.last).to;
 
-  /// One after another, from the one on which this was said.
-  final List<AwayDay> days;
+  /// The server has already subtracted these moments, even when it saw them on another player.
+  Duration _uncovered(DateTime from, DateTime to) {
+    var cost = Duration.zero;
+    for (final part in _covered) {
+      if (!part.from.isBefore(to)) {
+        break;
+      }
+      if (part.to.isAfter(from)) {
+        if (part.from.isAfter(from)) {
+          cost += part.from.difference(from);
+        }
+        from = part.to;
+      }
+    }
+    return from.isBefore(to) ? cost + to.difference(from) : cost;
+  }
 
-  /// The day that it is at [time].
-  AwayDay dayAt(DateTime time) => days.lastWhere((day) => !day.from.isAfter(time), orElse: () => days.first);
-
-  /// How it stands on the day at [time], when [used] has been watched of each since this was said.
-  TimeToday readAt(DateTime time, {required Duration Function(AwayDay day) used}) {
-    final today = dayAt(time);
+  TimeToday readAt(DateTime time, List<Stretch> watched) {
+    final today = days.firstWhere((day) => day.to.isAfter(time));
     Duration leftOf(AwayDay day) {
-      final left = day.left - used(day);
+      var left = day.left;
+      for (final part in watched) {
+        if (part.to.isAfter(day.from) && part.from.isBefore(day.to)) {
+          final from = part.from.isBefore(day.from) ? day.from : part.from;
+          final to = part.to.isAfter(day.to) ? day.to : part.to;
+          left -= _uncovered(from, to);
+        }
+      }
       return left.isNegative ? Duration.zero : left;
     }
 

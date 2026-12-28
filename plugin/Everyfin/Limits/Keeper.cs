@@ -20,8 +20,6 @@ internal sealed class Keeper
     /// <summary>Under which the settings and what was watched are kept, too.</summary>
     public const string Name = "limits";
 
-    private const string DayForm = "yyyy-MM-dd";
-
     /// <summary>So many different ones are in the log until the next start.</summary>
     private const int MostFaults = 50;
 
@@ -35,12 +33,6 @@ internal sealed class Keeper
 
     /// <summary>Apps ask how to play a title also when somebody only looks at it, so its refusal says why only now and then.</summary>
     private static readonly TimeSpan BetweenReasons = TimeSpan.FromMinutes(10);
-
-    /// <summary>
-    /// For so many days a device counts by itself that has not heard of the server: a long holiday, and not a year with a limit that nobody
-    /// remembers.
-    /// </summary>
-    private const int DaysAway = 30;
 
     /// <summary>After a pause of the whole computer nobody has watched for all of it.</summary>
     private static readonly TimeSpan LongestTick = TimeSpan.FromSeconds(30);
@@ -60,7 +52,8 @@ internal sealed class Keeper
     private readonly ConcurrentDictionary<Guid, LimitsNote> _noted = new();
     private readonly ConcurrentDictionary<string, bool> _faults = new();
     private volatile ImmutableDictionary<Guid, Allowance> _allowances = ImmutableDictionary<Guid, Allowance>.Empty;
-    private Days _days = new(TimeZoneInfo.Local);
+    private DateTimeOffset _origin;
+    private DateOnly _cleaned;
     private TimeSpan _lastLook;
     private TimeSpan _lastNote;
 
@@ -77,6 +70,7 @@ internal sealed class Keeper
     {
         (_kept, _watching, _children, _sessions, _library, _taking, _clock, _logger) = (kept, watching, children, sessions, library, taking, clock, logger);
         _lastLook = _lastNote = clock.GetElapsedTime(0);
+        _origin = clock.GetUtcNow() - _lastLook;
         Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
         watching.MayHave = MayHave;
         time.Of = person => Find(person)?.Left;
@@ -85,6 +79,8 @@ internal sealed class Keeper
     }
 
     public LimitsSettings Settings { get; private set; }
+
+    internal Days Calendar { get; private set; } = new(TimeZoneInfo.Local);
 
     /// <summary>Whether anybody has a limit. Without one nothing here does anything.</summary>
     public bool IsNeeded => !_allowances.IsEmpty;
@@ -97,7 +93,7 @@ internal sealed class Keeper
     public Allowance? Find(Guid person) => _allowances.GetValueOrDefault(person);
 
     /// <summary>When there is more: at the beginning of the next day with any time. Null when there is no such day.</summary>
-    public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? _days.GetStart(day) : null;
+    public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? Calendar.GetStart(day) : null;
 
     /// <summary>
     /// Changes what is set, which nobody else does meanwhile. Whoever has a limit or time now and did not have it before hears of that, and so
@@ -158,39 +154,42 @@ internal sealed class Keeper
         }
     }
 
-    /// <summary>Takes what a device has counted without the server, by the days in it. What makes no sense is left out, so that the rest still counts.</summary>
-    /// <param name="name">Of what it counts. Another one begins at nothing.</param>
-    public void Report(Guid person, string name, IReadOnlyDictionary<string, double> days)
+    /// <summary>A device forgets a report as soon as it has the answer. Save it first, even if somebody chose another device meanwhile.</summary>
+    public AwayPlan? Report(Guid person, string device, AwayReport report, AwayDevices devices)
     {
-        if (Find(person) is not { } allowance)
+        lock (_turn)
         {
-            return;
-        }
-
-        foreach (var (text, seconds) in days)
-        {
-            if (DateOnly.TryParseExact(text, DayForm, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day <= allowance.LastDay.AddDays(DaysAway) && seconds > 0)
+            if (Find(person) is not { } allowance)
             {
-                allowance.Report(name, day, TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.SecondsPerDay)));
+                return null;
             }
-        }
 
-        // The device forgets it once it has the answer.
-        Note(person, allowance);
+            var chosen = _taking.IsAllowed(person, device);
+            var utc = _clock.GetUtcNow();
+            var now = allowance.PlanTime(utc, _clock.GetElapsedTime(0), chosen ? Calendar : null);
+            var watched = report.Watched ?? [];
+            if (allowance.Report(Calendar, now, watched) is { } word)
+            {
+                var all = _watching.FindPlayers(person);
+                Enforce(person, allowance, word, all, [.. all.Where(_watching.IsAlive)]);
+            }
+
+            Save(person, allowance.Note, mustSave: true);
+            var plan = chosen ? Plan(allowance, now, watched.Count > 0 ? watched[^1].To : null) : null;
+            // A reply can be lost. Only the device can say that it has given up its last plan.
+            devices.Note(person, device, plan?.Until ?? report.Until?.UtcDateTime, utc);
+            return plan;
+        }
     }
 
-    /// <summary>What somebody's device needs to count by itself: the days that it may do that for, with what is left of each.</summary>
-    /// <param name="name">Of what it counts.</param>
-    public AwayPlan Plan(Allowance allowance, string name)
+    private AwayPlan Plan(Allowance allowance, DateTimeOffset now, DateTimeOffset? since)
     {
-        var days = allowance.Plan(name, DaysAway);
+        var days = allowance.Plan(since ?? Calendar.GetStart(Calendar.Find(now)));
         return new(
-            _clock.GetUtcNow().UtcDateTime,
-            _days.GetEnd(days[^1].Day).UtcDateTime,
-            [
-                .. days.Select(one => new AwayPlan.PlannedDay(
-                    one.Day.ToString(DayForm, CultureInfo.InvariantCulture), _days.GetStart(one.Day).UtcDateTime, (int)one.Whole.TotalMinutes, (int)one.Left.TotalSeconds, one.Counted.TotalSeconds)),
-            ]);
+            now.UtcDateTime,
+            Calendar.GetEnd(days[^1].Day).UtcDateTime,
+            [.. days.SelectMany(one => one.Covered)],
+            [.. days.Select(one => new AwayPlan.PlannedDay(Calendar.GetStart(one.Day).UtcDateTime, (int)one.Whole.TotalMinutes, (int)one.Left.TotalSeconds))]);
     }
 
     public async Task Run(CancellationToken stop)
@@ -217,11 +216,18 @@ internal sealed class Keeper
         var now = _clock.GetElapsedTime(0);
         var passed = now - _lastLook;
         _lastLook = now;
-        var today = _days.Find(_clock.GetUtcNow());
+        // Keep consecutive seconds touching even though the two clocks cannot be read at precisely the same instant.
+        var utc = _clock.GetUtcNow();
+        if ((utc - (_origin + now)).Duration() >= Pace)
+        {
+            _origin = utc - now;
+        }
+
+        var at = _origin + now;
         foreach (var (person, allowance) in _allowances)
         {
             // What goes wrong with one of them is the same for nobody else, and may go well in a second.
-            Guard(() => Look(person, allowance, today, now, passed < LongestTick ? passed : Pace));
+            Guard(() => Look(person, allowance, at, now, passed < LongestTick ? passed : Pace));
         }
 
         if (IsNeeded)
@@ -289,7 +295,7 @@ internal sealed class Keeper
     {
         lock (_turn)
         {
-            _days = new(TimeZoneInfo.TryFindSystemTimeZoneById(Settings.Zone ?? "", out var zone) ? zone : TimeZoneInfo.Local);
+            Calendar = new(TimeZoneInfo.TryFindSystemTimeZoneById(Settings.Zone ?? "", out var zone) ? zone : TimeZoneInfo.Local);
             var before = _allowances;
             var after = ImmutableDictionary.CreateBuilder<Guid, Allowance>();
             foreach (var (id, limit) in Settings.People ?? new Dictionary<Guid, Limit>())
@@ -304,19 +310,39 @@ internal sealed class Keeper
 
             foreach (var (id, allowance) in before.Where(one => !after.ContainsKey(one.Key)))
             {
-                Note(id, allowance);
+                Save(id, allowance.Note);
             }
 
             _allowances = after.ToImmutable();
             _watching.Counted = _allowances.Keys.ToHashSet();
+
+            // A limit may return. Its old stretches age out on the same day either way.
+            var today = Calendar.Find(_clock.GetUtcNow());
+            if (_cleaned != today)
+            {
+                _cleaned = today;
+                foreach (var person in _kept.WithNotes(Name).Where(person => !after.ContainsKey(person.Id)))
+                {
+                    var note = ReadNote(person.Id);
+                    if (note.Watched is not null && Allowance.Prune(note, today) is { } shorter)
+                    {
+                        Save(person.Id, shorter);
+                    }
+                }
+            }
         }
     }
 
-    private void Look(Guid person, Allowance allowance, DateOnly today, TimeSpan now, TimeSpan passed)
+    private void Look(Guid person, Allowance allowance, DateTimeOffset at, TimeSpan now, TimeSpan passed)
     {
         var all = _watching.FindPlayers(person);
         var alive = all.Where(_watching.IsAlive).ToArray();
-        var word = allowance.Count(today, now, passed, alive, all, _watching.TakeUnreported(person, all));
+        var word = allowance.Count(Calendar, at, now, passed, alive, all, _watching.TakeUnreported(person, all));
+        Enforce(person, allowance, word, all, alive);
+    }
+
+    private void Enforce(Guid person, Allowance allowance, Word? word, IReadOnlyList<Player> all, Player[] alive)
+    {
         // What somebody else plays for them as well goes on, and tells them nothing on that screen.
         var theirs = all.Where(player => player.IsTheirs).ToArray();
         if (word is { } said)
@@ -429,7 +455,7 @@ internal sealed class Keeper
             Say(e);
         }
 
-        return new(_days.Find(_clock.GetUtcNow()), 0);
+        return new(Calendar.Find(_clock.GetUtcNow()), 0);
     }
 
     private void NoteAll()
@@ -442,8 +468,18 @@ internal sealed class Keeper
 
     private void Note(Guid person, Allowance allowance)
     {
+        lock (_turn)
+        {
+            if (Find(person) == allowance)
+            {
+                Save(person, allowance.Note);
+            }
+        }
+    }
+
+    private void Save(Guid person, LimitsNote note, bool mustSave = false)
+    {
         // A disk may sleep while nobody watches.
-        var note = allowance.Note;
         if (_noted.GetValueOrDefault(person) == note)
         {
             return;
@@ -458,6 +494,10 @@ internal sealed class Keeper
         {
             Problem = "What was watched today cannot be written down, and is forgotten when Jellyfin starts again. The log says why.";
             Say(e);
+            if (mustSave)
+            {
+                throw;
+            }
         }
     }
 
@@ -486,11 +526,12 @@ internal sealed class Keeper
 /// <summary>By what a device goes that counts by itself. It needs no time zone and no days of the week for that.</summary>
 /// <param name="Now">What the server's clock says, as that of the device may be wrong.</param>
 /// <param name="Until">When this is over. The device has to hear of the server before.</param>
-internal sealed record AwayPlan(DateTime Now, DateTime Until, IReadOnlyList<AwayPlan.PlannedDay> Days)
+/// <param name="Covered">The moments already included in the balance that may still be waiting on the device.</param>
+internal sealed record AwayPlan(DateTime Now, DateTime Until, IReadOnlyList<Covered> Covered, IReadOnlyList<AwayPlan.PlannedDay> Days)
 {
-    /// <param name="Day">Its date, by which the device says what was watched on it.</param>
     /// <param name="From">When it begins. It ends when the next one does.</param>
     /// <param name="Left">In seconds, without what the server has not heard of.</param>
-    /// <param name="Counted">How many of the seconds that are gone it knows from this device.</param>
-    internal sealed record PlannedDay(string Day, DateTime From, int Minutes, int Left, double Counted);
+    internal sealed record PlannedDay(DateTime From, int Minutes, int Left);
 }
+
+internal sealed record Covered(DateTime From, DateTime To);

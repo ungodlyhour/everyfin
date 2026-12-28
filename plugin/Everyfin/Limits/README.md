@@ -32,39 +32,48 @@ In [`about`](../../examples/about/with-a-limit.json):
 
 ## Films on the way
 
-Whoever has a limit has no downloads, because nobody counts a film that plays without the server. An administrator can name one device for them that counts by itself, and there they have what everybody has: downloads, copies made overnight, and films that play without the server. **At worst that costs a day twice**: once there without the server, and once at home, before either has heard of the other.
+An administrator can name one device on which somebody with a limit may download films and episodes. It can play them without the server, counts the time itself and reports it later. Until then they can use the remaining time both there and at home. An administrator can replace a lost device at once. Each device still out of reach can use its own last plan until it ends.
 
-An app that can do that says so, for as long as somebody with a limit is signed in on it. Before it has done that once, no administrator can choose this device.
+An app that counts says so while somebody with a limit is signed in. Before it has done that once, no administrator can choose this device.
 
-`POST /everyfin/api/limits/1/me/away`, by which it tells [what it has counted](../../examples/limits/away-report.json):
+`POST /everyfin/api/limits/1/me/away` tells the server [when something played](../../examples/limits/away-report.json).
 
 ```json
-{"name": "4f1c2a9e", "days": {"2026-12-27": 2160, "2026-12-28": 600}}
+{"until": null, "watched": [
+  {"from": "2026-12-27T09:00:00Z", "to": "2026-12-27T09:36:00Z"},
+  {"from": "2026-12-28T11:00:00Z", "to": "2026-12-28T11:10:00Z"}
+]}
 ```
 
-- **`days` has all that was ever counted on a day**, in seconds, by the names that the server gave to the days. So it can be sent again whenever there was no answer: it counts once. Without news it is empty.
-- **`name` is one of the app's own for that count**, of letters, digits and `-`. An app that has lost its count, or begins a new one, takes another name.
-- It counts for the day on which it was watched. One that is over is over. One that is still to come, for a device whose clock was put forward, has so much less when it comes.
-- What comes from a device that was chosen once, and is no longer, counts as well.
-- An app tells only of films and episodes that it played while the server did not hear of it. Of all the others the server knows from the player's own word, as from every app.
+- `until` is required. It is the end of the plan still on the device, or `null` when it has none. A lost reply leaves it as it was.
+- `watched` is empty on the first visit. Each stretch includes `from` and ends just before `to`, in UTC by the server's clock. It includes viewing with a connection and without one, from a file here or a stream.
+- A 200 acknowledges the stretches in that request, also on a device that is no longer chosen. Keep anything watched while waiting for the answer. After a lost answer send everything again. A reversed or empty stretch is a 400.
+- The server joins these with what it knows from players and files. Overlapping or repeated moments count once. What was loaded for later has no time of day and costs its length beside them.
+- A day turns at 4 am in the chosen zone. Both sides cut a stretch there. The server accepts the previous 29 days, today and the following 29 days of the plan. It forgets each day after 30 days including that day.
 
-The answer is that of `1/me` with what the app goes by until it hears the next one, or `null` where that is [not this device](../../examples/limits/away-elsewhere.json):
+The [answer](../../examples/limits/away.json) is that of `1/me` with a plan, or [`away: null`](../../examples/limits/away-elsewhere.json) where this device has none. The first two days of the example are shown here.
 
 ```json
 {"state": "on", "minutes": 120, "left": 720, "next": "2026-12-28T03:00:00Z",
   "away": {"now": "2026-12-27T12:00:00Z", "until": "2027-01-26T03:00:00Z",
-    "days": [{"day": "2026-12-27", "from": "2026-12-27T03:00:00Z", "minutes": 120, "left": 720, "counted": 2160}]}}
+    "covered": [],
+    "days": [
+      {"from": "2026-12-27T03:00:00Z", "minutes": 120, "left": 720},
+      {"from": "2026-12-28T03:00:00Z", "minutes": 120, "left": 6600}
+    ]}}
 ```
 
 | | |
 | --- | --- |
-| `now` | What the server's clock says. That of the device may be wrong, or was changed by somebody |
-| `days` | 30 of them, from this one on. Each ends where the next one begins. What was given for today is in `minutes`, and with it the days of the week, so an app needs to know neither |
-| `left` | The seconds that are left of it, as far as the server knows |
-| `counted` | How much of what is gone it knows from this very count. What the app has counted beyond that goes off `left` |
-| `until` | Then it is over, and films there need the server again. Any answer before that begins 30 new days |
+| `now` | Time on the server when it answered. Advance it by the clock that only runs |
+| `days` | 30 of them, starting today. Each ends where the next one begins. `minutes` includes any extra for today |
+| `left` | Seconds left after everything the server has counted. Subtract only the parts of this day's pending stretches outside `covered` |
+| `covered` | Joined stretches already included in the balances, in order, starting at the end of the last reported stretch or at the start of today for an empty report. Each has `from` and `to` in UTC |
+| `until` | End of the last day. Any new plan gives another 30 days including today |
 
-What ends it: an administrator names another device or none, or `until` has come, or they sign out there. The files stay, and play again as soon as the app hears that they may. Without a limit nothing of this is asked.
+While a reply is on its way, the server may see part of the same film. If 20 seconds passed and the reply covers 8 of them, take off 12 seconds and still report all 20 next time. Only a reply to that report acknowledges them.
+
+A plan ends when the app hears that another device or none is chosen, when `until` arrives, when the person signs out or when the plugin says it no longer offers this. A failed request says nothing about the plan. A plugin that offers limits without `away` still answers `GET 1/me`. Without a limit the app asks for neither.
 
 **The device is the one of the sign-in.** Every app says itself which device it is, so for these people the server looks up whether the sign-in belongs to that device. Another app that uses the name of the one device gets no downloads.
 
@@ -94,6 +103,7 @@ For administrators alone, with a 403 for everybody else. An API key may, too.
 - `device` is one of the `devices` of this person, or `null` for none. Those are the ones that have said that they count, and on which they are still signed in. `seen` is when they were last used. Their names are those in Jellyfin's dashboard, where an administrator can change them.
 - `rev` is as above, and also another one with each device. So whoever changes the times keeps the device. With the limit the device goes as well.
 - The `device` that is chosen stays there when they have signed out of it, though it is not among `devices` any more.
+- `previousUntil` is the latest end of an outstanding plan on any other device, or `null`. A device stays here until it reports that it holds no plan or its plan ends. The page and the app show the administrator this date and time.
 
 ```json
 {"more": 15, "order": "1798333200000-7"}
@@ -141,12 +151,11 @@ Whose a film is that goes out without a sign-in is found out by `Viewers` in [Fr
 | | |
 | --- | --- |
 | `Allowance` | The rules for one person: what is left, what may finish, and what they are told. It knows nothing of Jellyfin and is given the time |
-| `LastMinutes` | When they have watched lately, so that no moment costs twice, and what is given back when a player was switched off |
+| `Watched` | The joined stretches of one day, with and without what players have yet to confirm |
 | `Gifts` | What was given for one day alone, and from when on it counts |
-| `Away` | What their devices have counted without the server, by the day and by the name of that count |
-| `AwayDevices` | Which devices can count by themselves, noted in `limits-devices.json` beside the other |
+| `AwayDevices` | Which devices can count by themselves and when their last plans end, noted in `limits-devices.json` beside the other |
 | `Days` | When a day begins, and which is the next with any time |
 | `LimitsSettings` | How long each of them may watch on which day, and the one device |
 | `Zones` | A time zone by what a device knows of its own |
-| `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched for certain |
+| `Keeper` | Looks every second, counts, tells players to stop, and notes in `data/everyfin/people/<id>/limits.json` once a minute what somebody has watched for certain and before acknowledging a report |
 | `Children` | Who can have a limit |

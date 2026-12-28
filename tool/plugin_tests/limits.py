@@ -476,7 +476,13 @@ def check(jellyfin):
 def check_on_the_way(jellyfin, film, person):
     """Somebody with a limit may take films along on one device, which counts by itself."""
     phone, tablet = (App(jellyfin, "both", device=f"{kind}-of-both") for kind in ("phone", "tablet"))
-    count = lambda app, **days: app.ask("POST", f"{API}/me/away", {"name": "count", "days": days})[1]
+    held = {}
+
+    def count(app, *watched):
+        answer = app.ask("POST", f"{API}/me/away", {"until": held.get(app), "watched": watched})[1]
+        held[app] = answer["away"]["until"] if answer["away"] else None
+        return answer
+
     plan = lambda app, sign: app.ask("POST", f"/Items/{film}/PlaybackInfo{sign}", {"DeviceProfile": AS_IT_IS})[1].get("ErrorCode")
     find = lambda: next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["id"].replace("-", "") == person.replace("-", ""))
 
@@ -507,18 +513,32 @@ def check_on_the_way(jellyfin, film, person):
 
     expect("by what whoever lies counts", count(liar)["away"], None)
 
-    # It says all of a day each time, and once more after the answer got lost.
-    days = count(tablet)["away"]["days"]
-    today, tomorrow, before = days[0]["day"], days[1]["day"], days[0]["left"]
-    yesterday = str(datetime.date.fromisoformat(today) - datetime.timedelta(days=1))
+    # Pick a part of today well clear of the films that played a few minutes ago.
+    grant = count(tablet)["away"]
+    days = grant["days"]
     expect("for how many days it may count", len(days), 30)
+    read = lambda value: datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    today, tomorrow = (read(day["from"]) for day in days[:2])
+    before = days[0]["left"]
+    start = today if read(grant["now"]) - today > datetime.timedelta(hours=1) else today + datetime.timedelta(hours=2)
+
+    def watched(at, seconds):
+        return {"from": at.isoformat(), "to": (at + datetime.timedelta(seconds=seconds)).isoformat()}
+
+    # Two stretches that overlap, a late one and one for tomorrow. It says the same again after the answer got lost.
     for _ in range(2):
-        days = count(tablet, **{yesterday: 4000, today: 600, tomorrow: 60})["away"]["days"]
+        days = count(tablet, watched(today - datetime.timedelta(hours=2), 4000), watched(start, 400),
+                     watched(start + datetime.timedelta(seconds=300), 300), watched(tomorrow, 60))["away"]["days"]
     assert before - 601 <= days[0]["left"] <= before - 600, f"600 seconds on the way cost {before - days[0]['left']}"
-    expect("tomorrow", (days[1]["minutes"] * 60 - days[1]["left"], days[1]["counted"]), (60, 60))
+    expect("tomorrow", days[1]["minutes"] * 60 - days[1]["left"], 60)
+
+    # The balance says which moments of the next report it already includes.
+    covered = count(tablet, watched(start, 300))["away"]["covered"]
+    assert any(read(part["from"]) == start + datetime.timedelta(seconds=300)
+               and read(part["to"]) >= start + datetime.timedelta(seconds=600) for part in covered), covered
 
     # When the time is over nothing plays. How a film would be converted to take it along is told on the one device alone.
-    expect("how they stand after all of it", count(tablet, **{today: 86400})["state"], "over")
+    expect("how they stand after all of it", count(tablet, {"from": days[0]["from"], "to": days[1]["from"]})["state"], "over")
     expect("a film to play", [plan(app, "") for app in (tablet, phone)], ["NotAllowed", "NotAllowed"])
     expect("a film to take along", [plan(app, "?everyfinCopy=true") for app in (tablet, phone, liar)], [None, "NotAllowed", "NotAllowed"])
     expect("the film itself", load(tablet), 200)
@@ -527,6 +547,7 @@ def check_on_the_way(jellyfin, film, person):
     tablet.ask("POST", "/Sessions/Logout")
     expect("the devices after that", (sorted(one["id"] for one in find()["devices"]), find()["device"]["id"]), (["phone-of-both"], "tablet-of-both"))
     expect("no device", choose(None), None)
+    expect("how long the tablet could still play", find()["previousUntil"], grant["until"])
     for app in phone, liar:
         app.is_stopped.set()
 

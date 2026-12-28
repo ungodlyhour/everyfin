@@ -18,9 +18,18 @@ void main() {
     final sut = AwayClock(FakeDevice(noon));
 
     expect((sut.now(), sut.isKnown, sut.json), (noon, false, null));
-    sut.keep();
-    expect(sut.isKnown, isFalse);
     expect(AwayClock(FakeDevice(noon), kept: 'something else').isKnown, isFalse);
+  });
+
+  test('an impossible timestamp or uptime cannot start a clock', () {
+    final device = FakeDevice(noon);
+    for (final bad in [
+      {'time': 9000000000000000000, 'uptime': 0, 'start': null},
+      {'time': noon.microsecondsSinceEpoch, 'uptime': -1, 'start': null},
+      {'time': noon.microsecondsSinceEpoch, 'uptime': 9000000000000000000, 'start': null},
+    ]) {
+      expect(AwayClock(device, kept: bad).isKnown, isFalse);
+    }
   });
 
   for (final (what, set) in [
@@ -30,84 +39,33 @@ void main() {
   ]) {
     for (final saysStart in [true, false]) {
       test('goes on evenly when the clock is set $what${saysStart ? '' : ' and nothing says when it was started'}', () {
-        // It has been on for longer than the clock moves.
-        final device = FakeDevice(noon, uptime: const Duration(days: 9))..saysStart = saysStart;
+        final device = FakeDevice(noon, uptime: const Duration(hours: 1))..saysStart = saysStart;
         final sut = AwayClock(device)..learn(noon);
         device
           ..time = device.time.add(set)
           ..pass(hour);
         expect(sut.now(), noon.add(hour));
 
-        sut.keep();
         device.pass(hour);
         expect(reopen(sut, device).now(), noon.add(hour * 2));
       });
     }
   }
 
-  test('goes by the clock after a start, and by how wrong that was before', () {
-    // The device is a year behind.
-    final device = FakeDevice(noon.subtract(const Duration(days: 365)), uptime: hour);
-    final sut = AwayClock(device)..learn(noon);
-    device.restart(off: day, since: minute);
-    expect(reopen(sut, device).now(), noon.add(day + minute));
-
-    // Somebody has set it right in the meantime.
-    device.time = noon.add(day + minute);
-    expect(reopen(sut, device).now(), noon.add(day + minute));
-  });
-
-  test('knows how wrong a clock is that was set before a start', () {
-    final device = FakeDevice(noon, uptime: hour);
-    final sut = AwayClock(device)..learn(noon);
-    device.time = device.time.add(day);
-    final seen = reopen(sut, device)..keep();
-    device.restart(off: hour, since: minute);
-
-    expect(reopen(seen, device).now(), noon.add(hour + minute));
-  });
-
-  test('never goes back, whatever the clock says after a start', () {
-    final device = FakeDevice(noon, uptime: hour);
-    final sut = AwayClock(device)..learn(noon);
-    device
-      ..restart()
-      ..time = DateTime.utc(2010);
-    final next = reopen(sut, device);
-    expect(next.now(), noon.add(minute));
-
-    next.keep();
-    device
-      ..restart(since: hour)
-      ..time = DateTime.utc(2010);
-    expect(reopen(next, device).now(), noon.add(minute + hour));
-  });
-
-  test('finds the time again with a clock that had lost it', () {
-    final device = FakeDevice(noon, uptime: hour);
-    final sut = AwayClock(device)..learn(noon);
-    device
-      ..restart(off: day)
-      ..time = DateTime.utc(2010);
-    final next = reopen(sut, device)..keep();
-    device
-      ..time = noon.add(day + hour)
-      ..uptime += minute;
-    expect(next.now(), noon.add(day + hour));
-
-    // From then on it is known, and nobody changes it any more.
-    next.keep();
-    device.time = device.time.add(day);
-    expect(next.now(), noon.add(day + hour));
-  });
-
-  test('takes a clock that has moved by more than the device was on for a start where nothing says so', () {
-    final device = FakeDevice(noon, uptime: hour)..saysStart = false;
-    final sut = AwayClock(device)..learn(noon);
-    device.restart(off: day, since: const Duration(hours: 2));
-
-    expect(reopen(sut, device).now(), noon.add(day + const Duration(hours: 2)));
-  });
+  for (final saysStart in [true, false]) {
+    for (final since in [minute, hour * 2]) {
+      test('after a restart with uptime $since and identifier $saysStart a new date gives nobody time', () {
+        final device = FakeDevice(noon, uptime: hour)..saysStart = saysStart;
+        final sut = AwayClock(device)..learn(noon);
+        final saved = sut.json;
+        device.restart(off: day * 3, since: since);
+        final next = AwayClock(device, kept: saved);
+        expect(next.now(), noon.add(saysStart || since < hour ? since : since - hour));
+        device.time = device.time.add(day);
+        expect(reopen(next, device).now(), next.now());
+      });
+    }
+  }
 
   test('takes what the server says at any time', () {
     final device = FakeDevice(noon);

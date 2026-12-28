@@ -14,6 +14,12 @@ class TimeToday {
   /// As long as nobody has said when there is more.
   static const over = TimeToday(state: TimeState.over, whole: Duration.zero, left: Duration.zero);
 
+  /// Only an explicit answer can lift a limit.
+  static TimeToday? answer(Object? json) => switch (json) {
+    {'state': 'off'} => null,
+    _ => read(json) ?? (throw const FormatException('No answer about time')),
+  };
+
   /// Null for whoever has no limit, and for anything that the plugin would not say.
   static TimeToday? read(Object? json) => switch (json) {
     {'state': final String name, 'minutes': final int minutes, 'left': final int left} => switch (TimeState.values

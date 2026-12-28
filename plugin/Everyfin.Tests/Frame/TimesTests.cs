@@ -25,21 +25,6 @@ public sealed class TimesTests
     [Fact]
     public void Others_are_added_as_far_as_they_are_new() => Assert.Equal(At(7), _sut.Add(New((15, 22), (35, 45))));
 
-    [Theory]
-    [InlineData(0, 20)]
-    [InlineData(15, 15)]
-    [InlineData(20, 10)]
-    [InlineData(40, 0)]
-    public void It_knows_what_came_after_a_moment(int time, int length) => Assert.Equal(At(length), _sut.GetLengthAfter(At(time)));
-
-    [Fact]
-    public void From_a_moment_on_it_can_have_others_instead()
-    {
-        _sut.ReplaceAfter(At(15), New((0, 17), (35, 36)));
-
-        Assert.Equal((At(8), At(3), At(1)), (_sut.Length, _sut.GetLengthAfter(At(15)), _sut.GetLengthAfter(At(17))));
-    }
-
     [Fact]
     public void What_is_over_is_forgotten()
     {

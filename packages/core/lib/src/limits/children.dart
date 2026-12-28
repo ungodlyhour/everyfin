@@ -79,6 +79,7 @@ class ChildTime {
     required this.extra,
     required this.device,
     required this.devices,
+    this.previousUntil,
     required String rev,
     int origin = 0,
   }) : _rev = rev,
@@ -99,6 +100,10 @@ class ChildTime {
         today: TimeToday.read(today),
         used: _readSeconds(today['used']),
         extra: _readSeconds(today['extra']),
+        previousUntil: switch (json['previousUntil']) {
+          final String until => DateTime.tryParse(until),
+          _ => null,
+        },
         device: AwayDevice._read(json['device']),
         devices: switch (json['devices']) {
           final List<Object?> devices => [...devices.map(AwayDevice._read).nonNulls],
@@ -131,6 +136,9 @@ class ChildTime {
   /// Those among which there is a choice. Null when the server has none to offer at all.
   final List<AwayDevice>? devices;
 
+  /// When the last plan on a previous device that has not heard of the change runs out.
+  final DateTime? previousUntil;
+
   /// Which limit this is. Whoever changes it says so, and is refused when somebody else was quicker.
   final String _rev;
 
@@ -147,6 +155,7 @@ class ChildTime {
     extra: extra,
     device: device,
     devices: devices,
+    previousUntil: previousUntil,
     rev: _rev,
     origin: origin ?? _origin,
   );

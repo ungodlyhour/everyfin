@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../downloads/here_client.dart';
+import '../library/item_abilities.dart';
 import '../observable.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
@@ -53,11 +55,24 @@ class WatchTime {
        _logger = logger,
        _awayTime = away {
     _player
-      ..isTimeOver = (() => today.value?.isOver ?? false)
+      ..isTimeOver = _isTimeOver
       ..renewTime = (() => ask().timeout(_patience, onTimeout: () => null));
-    _offer.listen((_) => _onOffer());
+    _awayTime?.onAnswer = _onAnswer;
+    _awayTime?.onRevoke = _update;
+    _offer.listen((offer) {
+      _limited = _isLimited(offer);
+      _onOffer();
+    });
     events.isConnected.listen((isConnected) => isConnected ? unawaited(_renew()) : null);
-    _player.state.listen((_) => _follow());
+    if (client is HereClient) {
+      client.isAway.listen((away) => !away && _disagree ? unawaited(_renew()) : null);
+    }
+    _player.state.listen((state) {
+      if (state.phase == QueuePhase.loading && _disagree) {
+        unawaited(_renew());
+      }
+      _follow();
+    });
     _player.playback.state.listen(_onPlayback);
   }
 
@@ -90,12 +105,13 @@ class WatchTime {
   /// Since when what plays is not taken off yet. Null while nothing does.
   DateTime? _since;
   Timer? _count;
-  Timer? _end;
+  DateTime? _due;
+  bool _ending = false;
 
   /// For how long the last episode may still go on where this device counts by itself, once the time is over. It gets that
   /// once.
   Duration? _rest;
-  bool _hadRest = false;
+  bool _canFinish = false;
 
   /// When something was ended here without an order.
   DateTime? _endedAt;
@@ -106,7 +122,8 @@ class WatchTime {
   bool _isHearing = false;
 
   /// Whether somebody has set how long this person may watch.
-  bool get isLimited => _isLimited(_offer.value);
+  bool get isLimited => _limited;
+  late bool _limited = _isLimited(_offer.value);
 
   /// The same of somebody who is not there now, by what the plugin has said to them last.
   static bool wasLimited(PluginAnswer? answer) => _isLimited(answer?.offer(PluginFeature.limits));
@@ -125,7 +142,7 @@ class WatchTime {
   /// Everything that is on the screen has been asked for and is there, so that this is in nobody's way.
   void start() {
     _hasStarted = true;
-    unawaited(_renew());
+    _onOffer();
   }
 
   /// Asks how it stands now. Returns null for whoever has no limit, and when nobody answers.
@@ -134,40 +151,26 @@ class WatchTime {
   Future<({bool isKnown, TimeToday? today})> _ask() async {
     final attempt = ++_attempt;
     try {
-      final said = await (_couldBeAway ? _awayTime!.tell(_client) : _client.send('GET', _address));
-      final next = TimeToday.read(said);
-      if (attempt == _attempt) {
-        _rest = next?.state == TimeState.finishing ? (_findRest() ?? Duration.zero) + _slack : null;
-        _set(next);
-        final isOther = _couldBeAway && _offer.value!.values['away'] != _awayTime!.isAllowed;
-        if ((next != null) != isLimited || isOther) {
-          // Somebody has changed it since. What else depends on that goes by what the plugin says of itself.
-          unawaited(_plugin.ask());
-        }
+      final away = _couldBeAway;
+      final said = await (away ? _awayTime!.tell(_client) : _client.send('GET', _address));
+      if (attempt != _attempt || away && said == null) {
+        return (isKnown: false, today: null);
       }
-      return (isKnown: true, today: next);
+      if (!away) {
+        _onAnswer(TimeToday.answer(said));
+      }
+      return (isKnown: true, today: today.value);
     } on Exception catch (error) {
       _logger.debug('Nobody knows how much time is left: $error');
       if (error is RequestRejected && error.statusCode == 404) {
         unawaited(_plugin.ask());
       }
-      if (_away case final AwayTime away when attempt == _attempt) {
-        _set(_readAway(away));
+      if (_away != null && attempt == _attempt) {
+        _update();
       }
       return (isKnown: false, today: null);
     }
   }
-
-  /// How it stands as far as this device knows. An episode that may finish still does.
-  TimeToday? _readAway(AwayTime away) => switch (away.today) {
-    final TimeToday today when today.isOver && _rest != null => TimeToday(
-      state: TimeState.finishing,
-      whole: today.whole,
-      left: today.left,
-      next: today.next,
-    ),
-    final today => today,
-  };
 
   /// An administrator has let somebody take films along on this device, or on another one now. Returns whether they may do
   /// that here, or null when nobody knows.
@@ -179,7 +182,7 @@ class WatchTime {
 
   /// The server says that there is news. Returns what it is, or null when nobody knows.
   Future<TimeNews?> hear() async {
-    _pass();
+    _update();
     final before = today.value;
     _isHearing = true;
     final (:isKnown, today: now) = await _ask();
@@ -209,7 +212,7 @@ class WatchTime {
     }
 
     await ask().timeout(_patience, onTimeout: () => null);
-    return today.value?.isOver ?? false;
+    return _isTimeOver();
   }
 
   /// Holds back what plays, as the server has ordered. What was held back here already stays as it is: that order was on its
@@ -218,7 +221,7 @@ class WatchTime {
     final endedAt = _endedAt;
     _endedAt = null;
     if (endedAt == null || _now().difference(endedAt) > _onItsWay) {
-      await _player.holdBack();
+      await _hold(ordered: true);
     }
   }
 
@@ -228,14 +231,28 @@ class WatchTime {
   /// Nobody waits longer for a stop, whyever it was asked for.
   static const _patience = Duration(seconds: 2);
 
-  Future<void> _renew() async => _hasStarted && isLimited && !_isOver() ? await ask() : null;
+  // A lifted limit may return while the app is away, with exactly the same offer as before.
+  bool get _disagree => _limited != _isLimited(_offer.value);
 
-  void _onOffer() => isLimited ? unawaited(_renew()) : _set(null);
+  Future<void> _renew() async => _hasStarted && (isLimited || _disagree) && !_isOver() ? await ask() : null;
 
-  void _set(TimeToday? next) {
-    _since = _since == null ? null : _now();
-    today.value = next;
-    _follow();
+  void _onOffer() {
+    _attempt++;
+    if (_awayTime case final AwayTime away) {
+      away.canTell = _couldBeAway;
+      if (_offer.value?.values['away'] != true) {
+        away.revoke();
+      }
+    }
+    isLimited || _disagree ? unawaited(_renew()) : _update();
+  }
+
+  void _onAnswer(TimeToday? answer) {
+    _limited = answer != null;
+    _update(answer: answer);
+    if (_disagree || _couldBeAway && _offer.value!.values['away'] != _awayTime!.isAllowed) {
+      unawaited(_plugin.ask());
+    }
   }
 
   void _onPlayback(PlaybackState playing) {
@@ -249,107 +266,138 @@ class WatchTime {
 
   /// The server refuses something. That is nearly always why, and nobody has to read of another reason first.
   Future<void> _explain() async {
-    _set(TimeToday.over);
+    _update(answer: TimeToday.over);
     await ask();
-    if (today.value?.isOver ?? false) {
+    if (_isTimeOver()) {
       _player.noteTimeIsOver();
     }
   }
 
-  /// Counts for as long as a video plays, and asks again once it is over.
+  bool _isTimeOver() => (_away?.today ?? today.value)?.isOver ?? false;
+
+  bool get _open {
+    final QueuePlayerState(:phase, :item) = _player.state.value;
+    final playback = _player.playback.state.value.phase;
+    return phase == QueuePhase.open &&
+        (playback == PlaybackPhase.playing || playback == PlaybackPhase.paused) &&
+        _player.hasVideo &&
+        item != null &&
+        (item.takesTime || item.isTvChannel || item.isProgramme);
+  }
+
+  bool get _playing => _open && _player.playback.state.value.phase == PlaybackPhase.playing;
+
   void _follow() {
-    if (!isLimited) {
-      return _stop();
-    }
-
-    final isOn = _player.hasVideo;
-    if (_wasOn && !isOn) {
-      // The server first has to hear how far it was watched.
-      unawaited(_player.playback.reported.then((_) => _renew()));
-      _rest = null;
-      _hadRest = false;
-    }
-    _wasOn = isOn;
-    if (!isOn || _player.playback.state.value.phase != PlaybackPhase.playing) {
-      return _stop();
-    }
-
-    _since ??= _now();
-    _count ??= Timer.periodic(watchTimeTick, (_) => _pass());
-    _awaitEnd();
-  }
-
-  /// Nobody else ends a film while the server is out of reach, so that is not left until the next time that this counts.
-  void _awaitEnd() {
-    final left = _rest ?? today.value?.left;
-    if (_away != null && left != null && left < watchTimeTick) {
-      _end ??= Timer(left, () {
-        _end = null;
-        _pass();
-      });
+    if (isLimited && (_wasOn != _open || (_since != null) != _playing)) {
+      _update();
     }
   }
 
-  void _stop() {
-    _pass();
-    _count?.cancel();
-    _end?.cancel();
-    _count = _end = _since = null;
-  }
-
-  void _pass() {
-    if ((_since, today.value) case (final DateTime since, final TimeToday known)) {
-      final now = _now();
-      final watched = now.difference(since);
-      _since = now;
-      switch (_away) {
-        case null:
-          today.value = known.after(watched);
-        case final AwayTime away:
-          away.pass(watched, isFromHere: _player.playback.isFromHere);
-          _passAway(away, watched, before: known);
+  /// One reading for the display, the end of playback and the next tick. A server answer can belong to
+  /// yesterday by the time it arrives. Where there is a plan only its balance for this instant applies.
+  void _update({TimeToday? answer, bool waited = false}) {
+    final open = isLimited && _open;
+    final local = open && _player.playback.isFromHere;
+    final playing = open && _playing;
+    final now = _now();
+    final elapsed = _since == null ? Duration.zero : now.difference(_since!);
+    _since = playing ? now : null;
+    _awayTime?.playing = playing;
+    if (_wasOn && !open) {
+      if (isLimited && !_player.hasFailed) {
+        unawaited(_player.playback.reported.then((_) => _renew()));
       }
+      _rest = null;
+      _canFinish = false;
     }
-  }
+    _wasOn = open;
 
-  /// Does what the server would, as long as that hears nothing.
-  void _passAway(AwayTime away, Duration watched, {required TimeToday before}) {
-    if (_rest case final Duration rest) {
-      _rest = rest > watched ? rest - watched : null;
-    }
-    final now = _readAway(away) ?? before;
-    today.value = now;
-    if (now.state == TimeState.over) {
-      unawaited(_endAway());
-    } else {
-      if (!away.isHeard && timeWarnings.any((left) => before.left > left && now.left <= left)) {
+    final before = today.value;
+    final away = _away;
+    var next = !isLimited ? null : away?.today ?? answer ?? before?.after(elapsed);
+    if (away != null && next != null) {
+      if (!next.isOver) {
+        _rest = null;
+        if (playing) {
+          _canFinish = true;
+        }
+      } else {
+        if (_rest case final Duration rest) {
+          _rest = rest > elapsed ? rest - elapsed : null;
+        }
+        if (_findRest() case final Duration rest when _canFinish && (waited || answer?.state == TimeState.finishing)) {
+          _canFinish = false;
+          _rest = rest + _slack;
+          if (waited) {
+            _news.add(TimeNews.finishing);
+          }
+        }
+        if (_rest != null) {
+          next = TimeToday(state: TimeState.finishing, whole: next.whole, left: next.left, next: next.next);
+        }
+      }
+      final left = next.left;
+      if (_client is HereClient &&
+          _client.isAway.value &&
+          before != null &&
+          timeWarnings.any((at) => before.left > at && left <= at)) {
         _news.add(TimeNews.little);
       }
-      _awaitEnd();
     }
-  }
+    today.value = next;
 
-  /// The time is over, unless the server knows better. It ends what plays by itself, and so does this, as an order of its may
-  /// not arrive.
-  Future<void> _endAway() async {
-    final playing = _player.queue.state.value.current;
-    final (:isKnown, today: _) = await _ask();
-    final isMeant = playing == _player.queue.state.value.current && _player.hasVideo;
-    // What was held back meanwhile waits already.
-    if (!isMeant || _player.state.value.phase != QueuePhase.open || today.value?.state != TimeState.over) {
+    final over = open && away != null && next?.state == TimeState.over;
+    if (local && away == null || over && (answer != null || waited)) {
+      unawaited(_hold());
       return;
     }
-
-    if ((_away, _findRest()) case (final AwayTime away, final Duration rest) when !isKnown && !_hadRest) {
-      _rest = rest + _slack;
-      _hadRest = true;
-      today.value = _readAway(away);
-      _news.add(TimeNews.finishing);
-      _awaitEnd();
-    } else {
-      _endedAt = _now();
-      await _player.holdBack();
+    if (over && !_ending) {
+      unawaited(_endAway());
     }
+    _schedule(now, local, away);
+  }
+
+  /// An earlier tick stays where it is, even when a question takes time or gets no answer.
+  void _schedule(DateTime now, bool local, AwayTime? away) {
+    Duration? wait = local ? away?.remaining : null;
+    if (_since != null && !_ending) {
+      var tick = watchTimeTick;
+      if (away != null) {
+        for (final end in [_rest ?? today.value?.left, away.untilTomorrow]) {
+          if (end != null && end < tick) {
+            tick = end;
+          }
+        }
+      }
+      wait = tick;
+    }
+    if (wait != null && _due != null && !_due!.isAfter(now.add(wait))) {
+      return;
+    }
+    _count?.cancel();
+    _due = wait == null ? null : now.add(wait);
+    _count = wait == null
+        ? null
+        : Timer(wait, () {
+            _due = null;
+            _awayTime?.keep();
+            _update();
+          });
+  }
+
+  Future<void> _endAway() async {
+    _ending = true;
+    final playing = _player.queue.state.value.current;
+    final reply = await _ask().timeout(_patience, onTimeout: () => (isKnown: false, today: null));
+    _ending = false;
+    _update(waited: !reply.isKnown && playing == _player.queue.state.value.current && _open);
+  }
+
+  Future<void> _hold({bool ordered = false}) {
+    if (!ordered) {
+      _endedAt = _now();
+    }
+    return _player.holdBack();
   }
 
   /// How long the episode that plays still takes when that is little enough for it to finish.

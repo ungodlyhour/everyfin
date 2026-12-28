@@ -12,8 +12,7 @@ class CountingServer {
   /// Whether this is the device that an administrator has chosen.
   bool isChosen = true;
 
-  /// What it has heard of that device, in seconds by the day and by the name of what it counts.
-  final counted = <String, Map<String, double>>{};
+  final watched = <({DateTime from, DateTime to})>[];
 
   /// What was watched everywhere else, by the day.
   final elsewhere = <String, int>{};
@@ -24,7 +23,19 @@ class CountingServer {
   /// How much it has heard of [day] in the end, in minutes.
   double hasHeard(String day) => _sum(day) / 60;
 
-  double _sum(String day) => (counted[day]?.values ?? const []).fold(0.0, (sum, seconds) => sum + seconds);
+  double _sum(String day) {
+    var end = DateTime.parse('${day}T03:00:00Z');
+    final until = end.add(const Duration(days: 1));
+    var sum = Duration.zero;
+    for (final part in watched) {
+      if (part.to.isAfter(end) && part.from.isBefore(until)) {
+        final from = end.isAfter(part.from) ? end : part.from;
+        end = part.to.isBefore(until) ? part.to : until;
+        sum += end.difference(from);
+      }
+    }
+    return sum.inMilliseconds / 1000;
+  }
 
   int leftOf(String day) {
     final left = _whole - (elsewhere[day] ?? 0) - _sum(day).round();
@@ -41,12 +52,11 @@ class CountingServer {
 
   Map<String, Object?> answer(ApiRequest request) {
     final body = request.body! as Map<String, Object?>;
-    final (name, days) = (body['name']! as String, body['days']! as Map<String, Object?>);
-    days.forEach((day, seconds) {
-      final known = counted.putIfAbsent(day, () => {});
-      final watched = (seconds! as num).toDouble();
-      known[name] = watched > (known[name] ?? 0) ? watched : known[name]!;
-    });
+    for (final one in body['watched']! as List<Object?>) {
+      final part = one! as Map<String, Object?>;
+      watched.add((from: DateTime.parse(part['from']! as String), to: DateTime.parse(part['to']! as String)));
+    }
+    watched.sort((a, b) => a.from.compareTo(b.from));
     final left = leftOf(dayAt());
     return {
       'state': isFinishing ? 'finishing' : (left > 0 ? 'on' : 'over'),
@@ -57,15 +67,12 @@ class CountingServer {
           ? {
               'now': now().toUtc().toIso8601String(),
               'until': _begin(30).toIso8601String(),
+              'covered': [
+                for (final part in watched) {'from': part.from.toIso8601String(), 'to': part.to.toIso8601String()},
+              ],
               'days': [
                 for (var at = 0; at < 30; at++)
-                  {
-                    'day': dayAt(at),
-                    'from': _begin(at).toIso8601String(),
-                    'minutes': _whole ~/ 60,
-                    'left': leftOf(dayAt(at)),
-                    'counted': counted[dayAt(at)]?[name] ?? 0,
-                  },
+                  {'from': _begin(at).toIso8601String(), 'minutes': _whole ~/ 60, 'left': leftOf(dayAt(at))},
               ],
             }
           : null,

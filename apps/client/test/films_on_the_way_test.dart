@@ -86,6 +86,21 @@ void main() {
     });
   }
 
+  testWidgets('when another device is named the open film waits for the server', (tester) async {
+    final kim = _Child(tester);
+    await kim.home.start();
+    await kim.openPage();
+    await kim.playFilm();
+    await kim.ctx.settle(const Duration(seconds: 15));
+    kim.server.isChosen = false;
+    await kim.hearOfDevice();
+    await kim.ctx.settle(const Duration(seconds: 2));
+    expect(find.text('Needs your server'), findsOneWidget);
+    expect(kim.ctx.session.player.hasFailed, isTrue);
+    await kim.ctx.back();
+    await kim.home.finish();
+  });
+
   testWidgets('everything can be downloaded on the one device, and nothing that takes time on another one', (
     tester,
   ) async {

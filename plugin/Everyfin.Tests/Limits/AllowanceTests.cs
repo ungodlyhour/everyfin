@@ -7,6 +7,7 @@ namespace Jellyfin.Plugin.Everyfin.Tests.Limits;
 /// <summary>The rules without Jellyfin. A second passes only when a test says so.</summary>
 public sealed class AllowanceTests
 {
+    private static readonly Days Days = new(TimeZoneInfo.Utc);
     private static readonly DateOnly Today = new(2026, 12, 27);
     private static readonly DateTimeOffset Noon = new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
@@ -18,6 +19,131 @@ public sealed class AllowanceTests
     private readonly List<Word> _said = [];
     private DateOnly _today = Today;
     private DateTimeOffset _now = Noon;
+
+    [Theory]
+    [InlineData(30, 0, 0, 30)]
+    [InlineData(0, 0, 30, 30)]
+    [InlineData(30, 0, 30, 30)]
+    [InlineData(30, 20, 50, 50)]
+    [InlineData(30, 35, 45, 40)]
+    public void Each_moment_costs_once_even_when_told_twice_after_a_restart(int online, int from, int to, int total)
+    {
+        Play("tv");
+        Pass(online * Minute);
+        var again = new Allowance(_sut.Note) { Rule = new(60) };
+        Viewing[] watched = from < to ? [new(Noon + from * Minute, Noon + to * Minute)] : [];
+        again.Report(Days, _now, watched);
+        again.Report(Days, _now, watched);
+
+        Assert.Equal(total * Minute, again.Used);
+        Assert.Equal(total * Minute, new Allowance(again.Note).Used);
+    }
+
+    [Theory]
+    [InlineData(true, 4)]
+    [InlineData(false, 3)]
+    public void A_report_stays_when_a_player_confirms_or_falls_silent(bool confirms, int minutes)
+    {
+        Play("tv");
+        Pass(4 * Minute, isSilent: true);
+        _sut.Report(Days, _now, [new(Noon, Noon + 3 * Minute)]);
+        Assert.Equal(4 * Minute, _sut.Used);
+        Assert.Equal(3 * Minute, new Allowance(_sut.Note).Used);
+
+        if (confirms)
+        {
+            Stop("tv");
+        }
+
+        Pass(6 * Minute, isSilent: true);
+        Assert.Equal(minutes * Minute, _sut.Used);
+    }
+
+    [Fact]
+    public void A_report_before_the_player_and_a_file_loaded_for_later()
+    {
+        _sut.Report(Days, Noon, [new(Noon, Noon + Minute)]);
+        Play("tv");
+        Pass(Minute, unreported: ForLater(Minute));
+        Assert.Equal(2 * Minute, _sut.Used);
+    }
+
+    [Fact]
+    public void A_day_is_kept_only_as_long_as_a_plan_can_name_it()
+    {
+        Play("tv");
+        Pass(Minute);
+        var last = Noon.AddDays(29);
+        _sut.Report(Days, last, [new(Noon, Noon + Minute)]);
+        Assert.Equal(TimeSpan.Zero, _sut.Used);
+        Assert.NotNull(_sut.Note.Watched);
+
+        _sut.Report(Days, last.AddDays(1), [new(Noon, Noon + Minute)]);
+        Assert.Null(_sut.Note.Watched);
+    }
+
+    [Theory]
+    [InlineData(3, 29, 2, 23)]
+    [InlineData(10, 25, 3, 25)]
+    public void The_day_is_cut_at_four_even_when_the_clocks_change(int month, int day, int hour, int hours)
+    {
+        var days = new Days(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        var four = new DateTimeOffset(2026, month, day, hour, 0, 0, TimeSpan.Zero);
+        var before = four.AddSeconds(-9);
+        var sut = new Allowance(new(days.Find(before), 0)) { Rule = new(60, new Dictionary<string, int> { ["sun"] = 30 }) };
+        Assert.Equal(TimeSpan.FromHours(hours), four - days.GetStart(days.Find(before)));
+        sut.Report(days, before, [new(before, four + Second)]);
+        Assert.Equal((3591 * Second, 1799 * Second), (sut.Left, sut.Plan()[1].Left));
+
+        Play("tv");
+        Player[] players = [.. _players.Values];
+        sut.Count(days, four + Second, 10 * Second, 10 * Second, players, players, []);
+        Assert.Equal(Second, sut.Used);
+    }
+
+    [Fact]
+    public void A_sum_from_before_there_were_devices_stays_beside_the_stretches()
+    {
+        var sut = new Allowance(new(Today, 120)) { Rule = new(60) };
+        sut.Report(Days, Noon, [new(Noon - Minute, Noon)]);
+        Assert.Equal(3 * Minute, new Allowance(sut.Note).Used);
+    }
+
+    [Fact]
+    public void An_episode_starting_without_any_time_cannot_finish()
+    {
+        _sut.Rule = new(0);
+        Play("tv", rest: 5 * Minute);
+        Pass(Second);
+        Assert.False(_sut.IsFinishing);
+        Assert.Equal([Word.Over], _said);
+    }
+
+    [Fact]
+    public void An_episode_can_finish_at_the_moment_a_report_spends_the_last_second()
+    {
+        Play("tv", rest: 5 * Minute);
+        Pass(Minute);
+        Assert.Equal(Word.MayFinish, _sut.Report(Days, _now, [new(Noon - 59 * Minute, Noon)]));
+        Assert.Null(_sut.Report(Days, _now, [new(Noon - 59 * Minute, Noon)]));
+        Assert.True(_sut.IsFinishing);
+        Assert.Equal(TimeSpan.Zero, _sut.Left);
+    }
+
+    [Fact]
+    public void Watching_the_same_half_hour_again_after_a_clock_correction_costs_another_half_hour()
+    {
+        Play("tv");
+        Pass(30 * Minute);
+        var again = new Allowance(_sut.Note) { Rule = new(120) };
+        Player[] players = [.. _players.Values];
+        again.Count(Days, Noon, TimeSpan.Zero, TimeSpan.Zero, players, players, []);
+        players[0] = players[0] with { LastSign = Noon + 31 * Minute };
+        again.Count(Days, Noon + 31 * Minute, 31 * Minute, 31 * Minute, players, players, [Loaded(0, 1, 2)]);
+        Assert.Equal(61 * Minute, again.Used);
+        again.Report(Days, Noon + 31 * Minute, [new(Noon, Noon + 31 * Minute)]);
+        Assert.Equal(61 * Minute, new Allowance(again.Note).Used);
+    }
 
     [Fact]
     public void Everything_is_left_at_first()
@@ -181,8 +307,8 @@ public sealed class AllowanceTests
         Assert.Equal([Word.FewMinutes], _said);
 
         var sut = NewSut(minutes: 5);
-        Assert.Null(sut.Count(Today, Second, Second, [], [], []));
-        Assert.Equal(Word.FewMinutes, sut.Count(Today, 2 * Second, Second, [], [], [ForLater(Second)]));
+        Assert.Null(sut.Count(Days, Noon + Second, Second, Second, [], [], []));
+        Assert.Equal(Word.FewMinutes, sut.Count(Days, Noon + 2 * Second, 2 * Second, Second, [], [], [ForLater(Second)]));
     }
 
     [Theory]
@@ -437,7 +563,7 @@ public sealed class AllowanceTests
         Pass(Second);
 
         Assert.Equal((true, 60 * Minute - Second), (_sut.MayHave(title, "tv"), _sut.Left));
-        Assert.Equal(new(_today, 1), _sut.Note);
+        Assert.Equal((_today, 1), (_sut.Note.Day, _sut.Note.Seconds));
     }
 
     // A server without a battery begins years ago or ahead, and somebody may set another zone.
@@ -490,7 +616,7 @@ public sealed class AllowanceTests
         TimeSpan GetLeftAfterRestart(int days)
         {
             var sut = new Allowance(_sut.Note) { Rule = new(60) };
-            sut.Count(_today.AddDays(days), Second, Second, [], [], []);
+            sut.Count(Days, Noon.AddDays(_today.DayNumber - Today.DayNumber + days), Second, Second, [], [], []);
             return sut.Left;
         }
     }
@@ -513,7 +639,7 @@ public sealed class AllowanceTests
         Play("tv");
         Pass(20 * Minute);
 
-        Assert.Equal(new(Today, 1200), _sut.Note);
+        Assert.Equal((Today, 1200), (_sut.Note.Day, _sut.Note.Seconds));
         Assert.Equal(40 * Minute, new Allowance(_sut.Note) { Rule = new(60) }.Left);
     }
 
@@ -563,7 +689,7 @@ public sealed class AllowanceTests
 
             Player[] all = [.. _players.Values];
             var alive = all.Where(player => player.Title is not null && _now - player.LastSign < Patience).ToArray();
-            if (_sut.Count(_today, _now - Noon, Second, alive, all, unreported) is { } word)
+            if (_sut.Count(Days, _now.AddDays(_today.DayNumber - Today.DayNumber), _now - Noon, Second, alive, all, unreported) is { } word)
             {
                 _said.Add(word);
             }

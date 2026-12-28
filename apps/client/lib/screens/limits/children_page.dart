@@ -100,6 +100,13 @@ class ChildPage extends StatelessWidget {
           final ChildTime child => SettingsPage(
             title: name,
             detail: describeChild(child),
+            notice: switch (child.previousUntil) {
+              final DateTime until => Text(
+                t('child_device_previous', {'until': formatDateTime(until.toLocal())}),
+                style: TextStyles.small,
+              ),
+              null => null,
+            },
             text: '${t('child_about')} ${t(child.devices == null ? 'child_downloads_none' : 'child_downloads_one')}',
             rows: [
               if (child.today case final TimeToday today when !today.isWholeDay) ..._rowsForToday(child),

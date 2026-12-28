@@ -44,12 +44,12 @@
         select.value = device?.id ?? '';
         const about = devices.length === 0 && !device
           ? 'Open Everyfin on their phone or tablet once. Then you can choose it here, so that they can download films on it.'
-          : 'On this one device they can download films and episodes, which play there without your server, too. The device counts the time by itself and tells your server later. So at worst they use the time of a day twice: once there, and once at home.';
+          : 'On this one device they can download films and episodes, which play there without your server, too. The device counts the time by itself and tells your server later. Until then they can use the time of a day here and at home.';
         addTo(field, 'div', { className: 'fieldDescription', textContent: about });
         return select;
       };
 
-      const addPerson = ({ id, name, minutes, days, rev, extra, device, devices }) => {
+      const addPerson = ({ id, name, minutes, days, rev, extra, device, devices, previousUntil }) => {
         const person = addTo(list, 'div', { className: 'everyfin-child' });
         person.dataset.person = id;
         person.style.marginBottom = '1em';
@@ -63,6 +63,7 @@
         addTo(others, 'div', { className: 'fieldDescription', textContent: 'A day that stays empty has as much as every day. With 0 there is nothing on it.' });
         // It is about whoever has a limit.
         const taken = rev ? addDevice(person, device, devices) : null;
+        if (previousUntil) addTo(person, 'div', { className: 'fieldDescription', textContent: 'A previous device may still play films without your server until ' + new Date(previousUntil).toLocaleString() + '.' });
         person.read = () => ({ rev, device: taken?.value ?? null, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
 
         if (!rev) return;

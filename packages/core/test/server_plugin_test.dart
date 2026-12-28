@@ -165,6 +165,17 @@ void main() {
     });
   });
 
+  test('a broken answer leaves the plan alone and a plugin without it ends it', () async {
+    final ctx = _Context(const FormatException(), kept: jsonEncode(_example('with-a-limit-away')));
+    final limits = ctx.sut.offer(PluginFeature.limits);
+    await ctx.sut.ask();
+    expect(limits.value?.values['away'], isTrue);
+
+    ctx.server.answers[_about] = _saying({});
+    await ctx.sut.ask();
+    expect(limits.value, isNull);
+  });
+
   group('There is no plugin when the server', () {
     for (final (what, answer) in [
       ('knows no such address', 404),

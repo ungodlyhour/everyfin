@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Model.Dlna;
@@ -152,7 +153,10 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Aw
 
     /// <summary>With how many minutes they were given for today.</summary>
     private object ShowForPage(Child child, Limit limit) =>
-        new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev, Extra = (int)(keeper.Find(child.Id)?.Extra.TotalMinutes ?? 0), limit.Device, Devices = devices.GetAll(child.Id) };
+        new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev, Extra = (int)(keeper.Find(child.Id)?.Extra.TotalMinutes ?? 0), limit.Device, Devices = devices.GetAll(child.Id), PreviousUntil = PreviousUntil(child.Id, limit) };
+
+    private DateTime? PreviousUntil(Guid person, Limit limit) =>
+        limit.Tidy() is null ? null : devices.PreviousUntil(person, limit.Device?.Id, clock.GetUtcNow());
 
     private Child? FindChild(Guid person) => children.GetAll().FirstOrDefault(child => child.Id == person);
 
@@ -171,6 +175,7 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Aw
             rev = limit.Rev,
             device = limit.Device,
             devices = devices.GetAll(child.Id),
+            previousUntil = PreviousUntil(child.Id, limit),
             today = new { state, minutes, left, next, used = (int?)allowance?.Used.TotalSeconds, extra = (int?)allowance?.Extra.TotalSeconds },
         };
     }
@@ -243,21 +248,14 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Aw
     /// </summary>
     private IResult Report(Person person, ClaimsPrincipal who, AwayReport report)
     {
-        if (!OrderName().IsMatch(report.Name ?? ""))
+        if (report.Watched?.Any(one => one is null || one.From >= one.To) == true)
         {
             return Results.BadRequest();
         }
 
-        var device = taking.FindDevice(who);
-        keeper.Report(person.Id, report.Name!, report.Days ?? new Dictionary<string, double>());
-        if (keeper.Find(person.Id) is { } allowance)
-        {
-            devices.Note(person.Id, device);
-            var (state, minutes, left, next) = GetStanding(person);
-            return Say(new { state, minutes, left, next, away = taking.IsAllowed(person.Id, device) ? keeper.Plan(allowance, report.Name!) : null });
-        }
-
-        return Say(new { state = Off, minutes = (int?)null, left = (int?)null, next = (DateTime?)null, away = (AwayPlan?)null });
+        var away = keeper.Report(person.Id, taking.FindDevice(who), report, devices);
+        var (state, minutes, left, next) = GetStanding(person);
+        return Say(new { state, minutes, left, next, away });
     }
 
     /// <summary>Without a zone the days turn as the server has it.</summary>
@@ -313,10 +311,12 @@ public sealed record Wish(int? Minutes, IReadOnlyDictionary<string, int>? Days, 
 /// <param name="Rev">Of the limit that whoever changes it has seen.</param>
 public sealed record DeviceWish(string? Device, string? Rev);
 
-/// <summary>What a device has counted without the server.</summary>
-/// <param name="Name">Any name for that, which the device keeps for as long as it counts on from there.</param>
-/// <param name="Days">How many seconds on each day, by their dates.</param>
-public sealed record AwayReport(string? Name, IReadOnlyDictionary<string, double>? Days);
+/// <summary>Everything this device watched that the server has yet to acknowledge.</summary>
+/// <param name="Until">End of the plan the device still holds, or null when it has none.</param>
+public sealed record AwayReport(IReadOnlyList<Viewing>? Watched, [property: JsonRequired] DateTimeOffset? Until);
+
+/// <summary>From the first moment until, but not including, the last, by the clock of the server.</summary>
+public sealed record Viewing(DateTimeOffset From, DateTimeOffset To);
 
 /// <summary>More time for today, or less when it is below 0.</summary>
 /// <param name="Order">Any name for it that is not used twice. The same one counts once.</param>

@@ -126,6 +126,10 @@ class ServerPlugin {
       _uncertain = next != null || failure is RequestRejected && failure.statusCode == 404
           ? null
           : failure ?? const FormatException('Unknown answer from the plugin');
+      // A broken answer cannot lift a limit or take away a plan that still applies without the server.
+      if (_uncertain != null && answer.value?.offer(PluginFeature.limits)?.values['minutes'] is int) {
+        return;
+      }
       _receive(next);
     }
   }

@@ -220,18 +220,11 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _isSignedIn = isSignedIn,
        _logger = logger,
        _now = now,
-       away = AwayTime(store: store, accountId: account.id, clock: clock, isKnown: isKnown, logger: logger),
+       _clock = clock,
        _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now),
-       _nights = NightOrders(store: store, accountId: account.id, isKnown: isKnown, newClient: newClient) {
-    away.onTold = ({required isOther}) {
-      _downloads.recountUntold();
-      if (isOther) {
-        // What is here plays from here now, or no more.
-        _downloads.revision.value++;
-      }
-    };
-  }
+       _nights = NightOrders(store: store, accountId: account.id, isKnown: isKnown, newClient: newClient);
 
+  final DeviceClock _clock;
   final Account _account;
   final Downloads _downloads;
   final JellyfinClient? Function() _newClient;
@@ -249,8 +242,15 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final DateTime Function() _now;
   final WatchNotes _notes;
 
-  /// What they watch without the server, if their time is limited and this is the device for that.
-  final AwayTime away;
+  /// What they watch on the device that can count by itself.
+  late final away =
+      AwayTime(store: _store, accountId: _account.id, clock: _clock, isKnown: _isSignedIn, logger: _logger)
+        ..onTold = ({required isOther}) {
+          _downloads.recountUntold();
+          if (isOther) {
+            _downloads.revision.value++;
+          }
+        };
 
   /// What the server is to make for them while nobody watches.
   final NightOrders _nights;
@@ -1079,7 +1079,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// Whether the server still has to hear of something that this person did.
-  bool get hasUntold => _notes.hasUntold || away.hasUntold;
+  bool get hasUntold => _notes.hasUntold || (_isTimeLimited() && away.hasUntold);
 
   /// Whether that is about the title with this [id].
   bool isUntold(String id) => !(_notes[id]?.isTold ?? true);
@@ -1387,7 +1387,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// How long they have watched goes the same way at the same moment.
   Future<void> _tellTime() async {
-    if (!away.isPlanned) {
+    if (!_isTimeLimited() || !away.canTell || !(away.isPlanned || away.hasUntold)) {
       return;
     }
 

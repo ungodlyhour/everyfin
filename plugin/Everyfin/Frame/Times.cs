@@ -1,12 +1,14 @@
 namespace Jellyfin.Plugin.Everyfin.Frame;
 
-/// <summary>Stretches of time, by a clock that only runs. No moment is in there twice.</summary>
+/// <summary>Stretches of time, by one clock. No moment is in there twice.</summary>
 internal sealed class Times
 {
     // Apart from each other, in any order.
     private readonly List<Stretch> _all = [];
 
-    public TimeSpan Length => GetLengthAfter(TimeSpan.MinValue);
+    public IReadOnlyList<Stretch> Stretches => _all;
+
+    public TimeSpan Length { get; private set; }
 
     /// <summary>Returns how much of it is new.</summary>
     public TimeSpan Add(TimeSpan from, TimeSpan to)
@@ -31,28 +33,21 @@ internal sealed class Times
         }
 
         _all.Add(whole);
-        return whole.To - whole.From - known;
+        var added = whole.To - whole.From - known;
+        Length += added;
+        return added;
     }
 
     /// <summary>Returns how much of the others is new.</summary>
     public TimeSpan Add(Times others) => others._all.Aggregate(TimeSpan.Zero, (sum, one) => sum + Add(one.From, one.To));
 
-    public TimeSpan GetLengthAfter(TimeSpan time) => GetAfter(time).Aggregate(TimeSpan.Zero, (sum, one) => sum + one.To - one.From);
-
-    /// <summary>Has these instead of its own from then on.</summary>
-    public void ReplaceAfter(TimeSpan time, Times others)
+    public void ForgetBefore(TimeSpan time)
     {
-        var (before, after) = (_all.Where(one => one.From < time).Select(one => one with { To = one.To < time ? one.To : time }).ToArray(), others.GetAfter(time).ToArray());
-        _all.Clear();
-        foreach (var (from, to) in before.Concat(after))
+        if (_all.RemoveAll(one => one.To < time) > 0)
         {
-            Add(from, to);
+            Length = _all.Aggregate(TimeSpan.Zero, (sum, one) => sum + (one.To - one.From));
         }
     }
 
-    public void ForgetBefore(TimeSpan time) => _all.RemoveAll(one => one.To < time);
-
-    private IEnumerable<Stretch> GetAfter(TimeSpan time) => _all.Where(one => one.To > time).Select(one => one with { From = one.From > time ? one.From : time });
-
-    private readonly record struct Stretch(TimeSpan From, TimeSpan To);
+    internal readonly record struct Stretch(TimeSpan From, TimeSpan To);
 }

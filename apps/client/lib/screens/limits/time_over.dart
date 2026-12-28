@@ -80,6 +80,8 @@ class _TimeOverState extends State<TimeOver> {
   Widget _build(BuildContext context, TimeToday? today, {required String name}) {
     final isOver = today?.isOver ?? false;
     final TimeOver(:item, :isLeftHalfway, :onGoOn) = widget;
+    final here = SessionScope.of(context).here;
+    final needsServer = here != null && here.hasTitle(item.id!) && here.isHeld(item);
     final canGiveMore = isOver && _parents.isNotEmpty;
     final (:title, :detail) = captionAnywhere(item);
     final next = isOver ? describeNextTime(today!, now: ServicesScope.of(context).now()) : null;
@@ -93,7 +95,11 @@ class _TimeOverState extends State<TimeOver> {
           Semantics(
             liveRegion: true,
             child: Text(
-              isOver ? t('time_over', {'name': name}) : t('time_more', {'name': name}),
+              isOver
+                  ? t('time_over', {'name': name})
+                  : needsServer
+                  ? t('download_held')
+                  : t('time_more', {'name': name}),
               style: TextStyles.display,
               textAlign: TextAlign.center,
             ),

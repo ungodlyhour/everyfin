@@ -165,7 +165,14 @@ class Downloads {
     _isOpen = true;
     _fetcher.reports.listen(_onReport);
     (await _fetcher.recall()).forEach(_note);
-    _accounts.all.listen((_) => settle().ignore());
+    _accounts.all.listen((_) {
+      for (final MapEntry(key: id, value: person) in _people.entries.toList()) {
+        if (_accounts.find(id)?.isSignedOut ?? true) {
+          person.away.revoke();
+        }
+      }
+      settle().ignore();
+    });
     _device.downloadsMayCost.listen((_) => settle().ignore());
     await _settle();
   }

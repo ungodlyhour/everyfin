@@ -19,7 +19,6 @@ public sealed class AwayTests : IAsyncLifetime
     private const string Phone = "phone-1";
     private const string Today = "2026-12-27";
     private const string Tomorrow = "2026-12-28";
-    private const string Counter = "4f1c2a9e";
 
     private static readonly int[] InBerlin = [60, 60, 60, 120, 120, 120, 120, 120, 120, 120, 60, 60];
 
@@ -57,7 +56,18 @@ public sealed class AwayTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(Read("away").ToJsonString(), says!.ToJsonString());
-        Assert.Equal(Read("away-elsewhere").ToJsonString(), (await Report(Phone, new { name = "other" })).Says!.ToJsonString());
+        Assert.Equal(Read("away-elsewhere").ToJsonString(), (await Report(Phone)).Says!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task An_app_of_0_5_0_asks_only_for_its_minutes_and_sees_the_same_time()
+    {
+        await GiveATablet();
+        await Tell((Today, 4320));
+        var about = (await _sut.AskAs(_kim, "/everyfin/api/about")).Says!["features"]!["limits"]!;
+        Assert.Equal((120, 1), ((int)about["minutes"]!, (int)about["v"]![0]!));
+        var answer = await _sut.AskAs(_kim, $"{Limits}/me");
+        Assert.Equal(Read("me").ToJsonString(), answer.Says!.ToJsonString());
     }
 
     [Fact]
@@ -66,6 +76,56 @@ public sealed class AwayTests : IAsyncLifetime
         var (status, says) = await Report(Tablet, Read("away-report"));
 
         Assert.Equal((HttpStatusCode.OK, """{"state":"off","minutes":null,"left":null,"next":null,"away":null}"""), (status, says!.ToJsonString()));
+    }
+
+    [Fact]
+    public async Task What_could_not_be_written_down_is_not_acknowledged()
+    {
+        await GiveATablet();
+        var path = _jellyfin.Jellyfin.At($"data/everyfin/people/{_kim}/limits.json");
+        Directory.CreateDirectory(path);
+        var report = Stretches(Watch(Today, 600));
+
+        Assert.Equal(HttpStatusCode.FailedDependency, (await Report(Tablet, report)).Status);
+        Directory.Delete(path);
+        Assert.Equal(6600, (int)(await Report(Tablet, report)).Says!["left"]!);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task A_lost_answer_can_be_retried_after_the_limit_returns()
+    {
+        await GiveATablet();
+        await Tell((Today, 600));
+        await SetLimit(new { rev = "120@tablet-1" });
+        await Report(Tablet, Stretches(Watch(Today, 1800)));
+        await SetLimit(new { minutes = 120, rev = "" });
+        Assert.Equal(6600, await Tell((Today, 600)));
+    }
+
+    [Fact]
+    public async Task The_stretches_expire_even_when_the_limit_does_not_return()
+    {
+        await GiveATablet();
+        await Tell((Today, 600));
+        await SetLimit(new { rev = "120@tablet-1" });
+        var path = _jellyfin.Jellyfin.At($"data/everyfin/people/{_kim}/limits.json");
+        async Task<string?> Kept() => JsonSerializer.Deserialize<LimitsNote>(await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken), JsonSerializerOptions.Web)!.Watched;
+
+        Assert.NotNull(await Kept());
+        _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromDays(29));
+        await PassADay();
+        Assert.Null(await Kept());
+    }
+
+    [Fact]
+    public async Task The_plan_says_which_moments_were_counted_while_the_tablet_asked()
+    {
+        await GiveATablet();
+        await Tell((Today, 30));
+        var answer = (await Report(Tablet, Stretches(Watch(Today, 10)))).Says!;
+        var covered = Assert.Single(answer["away"]!["covered"]!.AsArray())!;
+        Assert.Equal(("2026-12-27T03:00:10Z", "2026-12-27T03:00:30Z"), ((string)covered["from"]!, (string)covered["to"]!));
     }
 
     [Fact]
@@ -89,7 +149,7 @@ public sealed class AwayTests : IAsyncLifetime
         await GiveATablet();
         await Tell((Today, 600));
 
-        Assert.Equal(6300, (int)(await Report(Tablet, new { name = "another", days = new Dictionary<string, int> { [Today] = 300 } })).Says!["left"]!);
+        Assert.Equal(6300, (int)(await Report(Tablet, Stretches(Watch(Today, 300, at: 600)))).Says!["left"]!);
     }
 
     [Fact]
@@ -108,8 +168,8 @@ public sealed class AwayTests : IAsyncLifetime
     {
         await GiveATablet();
 
-        var says = (await Report(Tablet, new { name = Counter, days = new Dictionary<string, int> { [Tomorrow] = 3600 } })).Says!;
-        Assert.Equal((7200, 3600, 3600), ((int)says["left"]!, (int)says["away"]!["days"]![1]!["left"]!, (int)says["away"]!["days"]![1]!["counted"]!));
+        var says = (await Report(Tablet, Stretches(Watch(Tomorrow, 3600)))).Says!;
+        Assert.Equal((7200, 3600), ((int)says["left"]!, (int)says["away"]!["days"]![1]!["left"]!));
 
         await PassADay();
         Assert.Equal(3600, (int)(await FindKim())["today"]!["left"]!);
@@ -125,40 +185,61 @@ public sealed class AwayTests : IAsyncLifetime
 
         await using var again = NewServer();
         await again.InitializeAsync();
-        var says = (await Report(Tablet, new { name = Counter, days = new Dictionary<string, int> { [Today] = 600, [Tomorrow] = 900 } }, again)).Says!;
+        var says = (await Report(Tablet, Stretches(Watch(Today, 600), Watch(Tomorrow, 900)), again)).Says!;
 
         Assert.Equal((6600, 6300), ((int)says["left"]!, (int)says["away"]!["days"]![1]!["left"]!));
     }
 
-    [Theory]
-    [InlineData("2026-12-26", 600, 7200)]
-    [InlineData("2027-01-27", 600, 7200)]
-    [InlineData("someday", 600, 7200)]
-    [InlineData(Today, -600, 7200)]
-    [InlineData(Today, 1e9, 0)]
-    public async Task What_makes_no_sense_keeps_nothing_else_from_counting(string day, double seconds, int left)
+    [Fact]
+    public async Task Overlapping_parts_from_different_devices_cost_their_union()
     {
         await GiveATablet();
-
-        Assert.Equal(left, await Tell((day, seconds)));
-        Assert.Equal(Math.Max(0, left - 60), (int)(await Report(Tablet, new { name = "other", days = new Dictionary<string, double> { [day] = seconds, [Today] = 60 } })).Says!["left"]!);
+        await Tell((Today, 600));
+        var more = Stretches(Watch(Today, 600, at: 300));
+        Assert.Equal(6300, (int)(await Report(Phone, more)).Says!["left"]!);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("a b")]
-    [InlineData("a@b")]
-    public async Task What_has_no_name_could_count_twice(string? name)
+    [Fact]
+    public async Task A_stretch_ends_on_the_other_side_of_four()
     {
         await GiveATablet();
+        var says = (await Report(Tablet, Stretches(Watch(Tomorrow, 10, at: -9)))).Says!;
+        Assert.Equal((7191, 7199), ((int)says["left"]!, (int)says["away"]!["days"]![1]!["left"]!));
+    }
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await Report(Tablet, new { name, days = new Dictionary<string, int> { [Today] = 600 } })).Status);
+    [Fact]
+    public async Task A_reversed_stretch_is_not_acknowledged()
+    {
+        await GiveATablet();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Report(Tablet, Stretches(Watch(Today, -1)))).Status);
+    }
+
+    [Fact]
+    public async Task The_old_device_may_play_until_its_last_plan_ends_or_it_checks_in()
+    {
+        await GiveATablet();
+        var until = (string)(await Report(Tablet)).Says!["away"]!["until"]!;
+        await Report(Phone);
+        await Name(Phone);
+        Assert.NotNull((await Report(Phone)).Says!["away"]);
+        Assert.Equal(until, (string?)(await FindKim())["previousUntil"]);
+        await using var again = NewServer();
+        await again.InitializeAsync();
+        var settings = (await again.AskAs(Administrator, "/everyfin/api/settings")).Says!;
+        Assert.Contains(until, settings.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Report(Tablet, new { })).Status);
+        Assert.Equal(until, (string?)(await FindKim())["previousUntil"]);
+        // The first answer never reaches the tablet.
+        Assert.Null((await Report(Tablet, new { until })).Says!["away"]);
+        Assert.Equal(until, (string?)(await FindKim())["previousUntil"]);
+        Assert.Null((await Report(Tablet, new { until = (string?)null })).Says!["away"]);
+        Assert.Null((await FindKim())["previousUntil"]);
     }
 
     [Fact]
     public async Task Only_whoever_counts_by_itself_can_be_chosen()
     {
-        await SetLimit(new { minutes = 120, rev = "" });
+        await SetLimit(new { minutes = 120, rev = "", offsets = InBerlin });
         Assert.Equal((HttpStatusCode.BadRequest, 0), ((await Name(Tablet)).Status, (await FindKim())["devices"]!.AsArray().Count));
 
         await Report(Tablet);
@@ -179,7 +260,7 @@ public sealed class AwayTests : IAsyncLifetime
     public async Task Another_device_takes_the_place_of_the_one_before()
     {
         await GiveATablet();
-        await Report(Phone, new { name = "b" });
+        await Report(Phone);
         Assert.Equal((true, false), (await IsAway(Tablet), await IsAway(Phone)));
         Open(Tablet, Phone, "tv");
 
@@ -188,7 +269,7 @@ public sealed class AwayTests : IAsyncLifetime
         Assert.Equal([(Tablet, "Films can no longer be downloaded on this device."), (Phone, "Films can be downloaded on this device now.")], _jellyfin.Jellyfin.Sent);
 
         // What was watched there meanwhile counts all the same.
-        var said = (await Report(Tablet, new { name = Counter, days = new Dictionary<string, int> { [Today] = 600 } })).Says!;
+        var said = (await Report(Tablet, Stretches(Watch(Today, 600)))).Says!;
         Assert.Equal((6600, null), ((int)said["left"]!, said["away"]));
 
         await Name(null);
@@ -227,7 +308,7 @@ public sealed class AwayTests : IAsyncLifetime
     public async Task The_page_chooses_it_too()
     {
         await GiveATablet();
-        await Report(Phone, new { name = "b" });
+        await Report(Phone);
 
         Assert.Null(await SavePage(new { minutes = 60, rev = "120@tablet-1" }));
         Assert.Equal(Tablet, (string)(await FindKim())["device"]!["id"]!);
@@ -247,7 +328,7 @@ public sealed class AwayTests : IAsyncLifetime
         await GiveATablet();
         _tokens[Tablet] = _tokens[Phone];
 
-        var (status, says) = await Report(Tablet, new { name = Counter });
+        var (status, says) = await Report(Tablet);
 
         Assert.Equal((HttpStatusCode.OK, null), (status, says!["away"]));
     }
@@ -267,7 +348,7 @@ public sealed class AwayTests : IAsyncLifetime
     /// <summary>Two hours a day, and their tablet for the way.</summary>
     private async Task GiveATablet()
     {
-        await SetLimit(new { minutes = 120, rev = "" });
+        await SetLimit(new { minutes = 120, rev = "", offsets = InBerlin });
         await Report(Tablet);
         Assert.Equal(HttpStatusCode.OK, (await Name(Tablet)).Status);
     }
@@ -296,11 +377,19 @@ public sealed class AwayTests : IAsyncLifetime
     private Task<(HttpStatusCode Status, JsonNode? Says)> Ask(HttpMethod method, string path, object? content = null) => _sut.AskAs(Administrator, Limits + path, method, content);
 
     private async Task<(HttpStatusCode Status, JsonNode? Says)> Report(string device, object? counted = null, WebServer? server = null) =>
-        await (server ?? _sut).AskAs(_kim, $"{Limits}/me/away", HttpMethod.Post, counted ?? new { name = Counter }, [$"X-Device: {device}", $"X-Token: {_tokens[device]}"]);
+        await (server ?? _sut).AskAs(_kim, $"{Limits}/me/away", HttpMethod.Post, counted ?? Stretches(), [$"X-Device: {device}", $"X-Token: {_tokens[device]}"]);
 
     /// <summary>What the tablet has counted. Returns how much is left today.</summary>
     private async Task<int> Tell(params (string Day, double Seconds)[] days) =>
-        (int)(await Report(Tablet, new { name = Counter, days = days.ToDictionary(one => one.Day, one => one.Seconds) })).Says!["left"]!;
+        (int)(await Report(Tablet, Stretches([.. days.Select(one => Watch(one.Day, one.Seconds))]))).Says!["left"]!;
+
+    private static object Stretches(params object[] watched) => new { until = (string?)null, watched };
+
+    private static object Watch(string day, double seconds, int at = 0)
+    {
+        var from = DateTimeOffset.Parse(day + "T03:00:00Z", System.Globalization.CultureInfo.InvariantCulture).AddSeconds(at);
+        return new { from, to = from.AddSeconds(seconds) };
+    }
 
     private async Task<bool> IsAway(string device) =>
         (bool)(await _sut.AskAs(_kim, "/everyfin/api/about", headers: [$"X-Device: {device}"])).Says!["features"]!["limits"]!["away"]!;

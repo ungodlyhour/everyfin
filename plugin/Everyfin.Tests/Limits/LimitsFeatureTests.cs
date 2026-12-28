@@ -100,7 +100,7 @@ public sealed class LimitsFeatureTests : IDisposable
 
         Assert.Equal("""{"on":true,"minutes":120,"people":null,"away":false}""", Describe(_kim));
         Assert.Equal(
-            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120","extra":0,"device":null,"devices":[]},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":"","extra":0,"device":null,"devices":[]}]}""",
+            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120","extra":0,"device":null,"devices":[],"previousUntil":null},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":"","extra":0,"device":null,"devices":[],"previousUntil":null}]}""",
             JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
@@ -198,6 +198,42 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.Empty(_jellyfin.Sent);
         Watch(_kim, 11 * Second, app: "tv");
         Assert.Equal([("tv", Stop), ("tv", Stop)], _jellyfin.Sent);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Forty_minutes_still_cost_forty_when_the_server_clock_goes_back(bool player, bool tablet)
+    {
+        await Save((_kim, 120));
+        Choose(_kim, "tablet");
+        var devices = new AwayDevices(new Kept(_jellyfin.Paths), _jellyfin.DeviceManager);
+        var plan = _keeper.Report(_kim, "tablet", new([], null), devices)!;
+
+        void Pass(TimeSpan time)
+        {
+            if (player)
+            {
+                Watch(_kim, time, app: "tablet");
+            }
+            else
+            {
+                Look(time);
+            }
+        }
+
+        Pass(30 * Minute);
+        _jellyfin.Clock.PutBack = 30 * Minute;
+        Pass(10 * Minute);
+        if (tablet)
+        {
+            var report = new AwayReport([new(plan.Now, plan.Now + 40 * Minute)], plan.Until);
+            _keeper.Report(_kim, "tablet", report, devices);
+            _keeper.Report(_kim, "tablet", report, devices);
+        }
+
+        Assert.Equal(40 * Minute, _keeper.Find(_kim)!.Used);
     }
 
     [Fact]

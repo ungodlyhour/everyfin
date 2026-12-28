@@ -290,7 +290,9 @@ public sealed class StandingClock : TimeProvider
     private readonly List<Bell> _bells = [];
     private TimeSpan _passed;
 
-    public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) + _passed;
+    public TimeSpan PutBack { get; set; }
+
+    public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) + _passed - PutBack;
 
     public override long GetTimestamp() => (long)(_passed.TotalSeconds * TimestampFrequency);
 

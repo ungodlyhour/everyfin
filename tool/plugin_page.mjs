@@ -160,7 +160,7 @@ async function countOn(device) {
     body: JSON.stringify(content),
   })).json();
   const { AccessToken } = await send('Users/AuthenticateByName', { Username: 'Kim', Pw: 'only-for-this-test' });
-  await send('everyfin/api/limits/1/me/away', { name: 'count', days: {} }, `, Token="${AccessToken}"`);
+  await send('everyfin/api/limits/1/me/away', { until: null, watched: [] }, `, Token="${AccessToken}"`);
 }
 
 async function useDownloads() {
