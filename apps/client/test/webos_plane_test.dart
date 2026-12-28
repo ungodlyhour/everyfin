@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:client/platform/webos/film_plane.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_window.dart';
@@ -11,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 import 'tv_bus.dart';
+import 'tv_plane.dart';
 
 /// What the media service of a TV with webOS 4 says of a film in 720p.
 const _picture = {
@@ -36,60 +35,13 @@ Map<String, Object?> _pictureOf(int width) => {
   'videoInfo': {..._picture['videoInfo']!, 'width': width},
 };
 
-class _Plane implements NativePlane {
-  bool? answer = true;
-
-  /// Whether the TV says that it is done, as soon as it is asked.
-  bool isQuick = true;
-  bool isWilling = true;
-  int opened = 0;
-  final asked = <String>[];
-  late PlaneTold tell;
-  int _tasks = 0;
-
-  int _begin(String what) {
-    asked.add(what);
-    if (!isWilling) {
-      return -1;
-    }
-
-    final task = ++_tasks;
-    if (isQuick) {
-      Future.microtask(() => tell(task, 1, ''));
-    }
-    return task;
-  }
-
-  @override
-  bool? open(String appId, PlaneTold onTold) {
-    opened++;
-    tell = onTold;
-    return answer;
-  }
-
-  @override
-  int take(String film) {
-    asked.add('take $film');
-    return 0;
-  }
-
-  @override
-  int setState(PlaneState state, {required bool isSeen}) => _begin('${isSeen ? 'front' : 'behind'} ${state.name}');
-
-  @override
-  int describe(String picture) => _begin('describe ${((jsonDecode(picture) as Map)['video'] as Map)['width']}');
-
-  @override
-  int fill() => _begin('fill');
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late _Plane plane;
+  late TvPlane plane;
   late FilmPlane sut;
 
   setUp(() {
-    plane = _Plane();
+    plane = TvPlane();
     sut = FilmPlane(plane, appId: 'org.everyfin', logger: MemoryLogger());
   });
 
@@ -115,7 +67,7 @@ void main() {
 
   test('A TV without a plane, or one that keeps it, is asked once and told nothing', () {
     for (final answer in [null, false]) {
-      final plane = _Plane()..answer = answer;
+      final plane = TvPlane()..answer = answer;
       final sut = FilmPlane(plane, appId: 'org.everyfin', logger: MemoryLogger());
 
       expect((sut.open(), sut.open(), sut.isRefused), (false, false, answer == false));

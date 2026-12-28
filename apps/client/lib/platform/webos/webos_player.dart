@@ -176,6 +176,9 @@ class WebosPlayerSession implements PlayerSession {
   static const _sizeLimit = Duration(seconds: 2);
   static const _usualSize = Size(1920, 1080);
 
+  /// And until the film has failed, where nothing shows before that is known.
+  static const _pictureLimit = Duration(seconds: 5);
+
   /// The TV says that nothing more comes up to this long before the last of it was seen, as LG's own player goes by.
   static const _longestRest = Duration(seconds: 1);
 
@@ -273,7 +276,7 @@ class WebosPlayerSession implements PlayerSession {
     );
     await _run(() => _loaded.future, limit: _prepareLimit);
     if (_expected != null) {
-      _size == null ? _waitForSize = Timer(_sizeLimit, () => _showPicture(_size ?? _usualSize)) : _showPicture(_size!);
+      _size == null ? _waitForSize = _waitForPicture() : _showPicture(_size!);
     }
     mark(Moment.opened);
   }
@@ -292,6 +295,10 @@ class WebosPlayerSession implements PlayerSession {
       },
     },
   };
+
+  Timer _waitForPicture() => _player._window.showsUnknown
+      ? Timer(_sizeLimit, () => _showPicture(_usualSize))
+      : Timer(_pictureLimit, () => _fail('The TV does not say what the picture is made of', FilmTrouble.refusal));
 
   void _showPicture(Size size) => _player._show(this, size, aspectRatio: _expected?.aspectRatio);
 

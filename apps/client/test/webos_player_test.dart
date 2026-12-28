@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ffi' show DynamicLibrary;
 
 import 'package:client/constants.dart';
+import 'package:client/platform/webos/film_plane.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_services.dart';
 import 'package:client/platform/webos/player_window.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 
 import 'tv_bus.dart';
+import 'tv_plane.dart';
 
 class _Lines implements Logger {
   final lines = <String>[];
@@ -586,6 +588,57 @@ void main() {
 
       expect(sut.pictureSize.value!.aspectRatio, closeTo(4 / 3, 0.01));
       await session.close();
+    });
+
+    group('on the plane of a TV, which stays black until that has heard of the picture', () {
+      setUp(() {
+        makeWindow = () => null;
+        window = FilmWindow(
+          logger: logger,
+          plane: FilmPlane(TvPlane(), appId: 'org.everyfin.dev', logger: logger),
+        );
+        sut = WebosPlayer(
+          films: FilmLibrary(films, logger: logger),
+          window: window,
+          appId: 'org.everyfin.dev',
+          readTable: (_) async => '',
+        );
+        films.events[FilmCall.load] = [_FakeFilms.film.last];
+      });
+
+      testWidgets('or says after a while that it never did', (tester) async {
+        final session = await open();
+        final events = listen(session);
+        await tester.pump(const Duration(seconds: 4));
+        expect(events, isEmpty);
+
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(events.single, isA<PlayerFailed>().having((failed) => failed.isRefusal, 'isRefusal', isTrue));
+        await session.close();
+      });
+
+      testWidgets('also when it hears of that late', (tester) async {
+        final session = await open();
+        final events = listen(session);
+        await tester.pump(const Duration(seconds: 4));
+        films.say(_FakeFilms.film[2]);
+
+        await tester.pump(const Duration(minutes: 1));
+
+        expect(events, isEmpty);
+        await session.close();
+      });
+
+      testWidgets('and waits for no picture of a song', (tester) async {
+        final session = await open(isSong: true);
+        final events = listen(session);
+
+        await tester.pump(const Duration(minutes: 1));
+
+        expect(events, isEmpty);
+        await session.close();
+      });
     });
 
     test('of the film that is open, and not of one that closes late', () async {

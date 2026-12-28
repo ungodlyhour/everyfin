@@ -52,6 +52,9 @@ class FilmWindow {
     return _name ?? '';
   }
 
+  /// Whether it shows a film of which the TV has not said how large it is. The plane stays black until it has heard that.
+  bool get showsUnknown => _name != FilmPlane.window;
+
   /// Shows the [part] of the picture in that [place] of the app, both in pixels.
   Future<void> show(Rect part, {required Rect place}) async {
     // The plane shows all of it, on the whole screen.
