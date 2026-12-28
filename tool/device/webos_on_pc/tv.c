@@ -158,6 +158,9 @@ static void end_film_window(struct wl_client* client, struct wl_resource* resour
 static void forget_film_window(struct wl_resource* resource) {
   FilmWindow* film = wl_resource_get_user_data(resource);
   SAY("%s is gone", film->name);
+  if (access("/run/film.there", F_OK) == 0) {
+    SAY("the TV freezes: a film is there without its window");
+  }
   if (film->picture) {
     weston_shell_utils_curtain_destroy(film->picture);
   }

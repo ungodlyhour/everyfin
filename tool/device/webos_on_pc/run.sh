@@ -31,6 +31,7 @@ cd /app/usr/palm/applications/*
 id=$(sed -nE 's/.*"id": *"([^"]+)".*/\1/p' appinfo.json)
 start() {
   local program
+  rm -f "$STAND_IN.there"
   program=$(sed -nE 's/.*"main": *"([^"]+)".*/\1/p' appinfo.json)
   LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${PARAMETERS:+"$PARAMETERS"} 2>&1
   echo "The app ended with $?"
@@ -58,15 +59,16 @@ hold() {
   tell /run/tv "up $code"
   sleep "$PATIENCE"
 }
-# How often the main thread of the app has gone to sleep. Whoever is asleep has not looked whether there is something to do.
-naps() {
+find_app() {
   local program
   for program in /proc/[0-9]*; do
     [[ $(readlink "$program/exe") == */qemu-arm* ]] || continue
-    awk '/^voluntary/ {print $2}' "$program/status"
+    echo "${program#/proc/}"
     return
   done
 }
+# How often the main thread of the app has gone to sleep. Whoever is asleep has not looked whether there is something to do.
+naps() { awk '/^voluntary/ {print $2}' "/proc/$(find_app)/status"; }
 idle() {
   local before
   before=$(naps)
@@ -89,6 +91,7 @@ for step in "$@"; do
   again) tell /run/luna 'registerNativeApp {"returnValue":true,"message":"relaunch","parameters":{}}' ;;
   bus:*) tell /run/luna "$value" ;;
   start) start >>/out/app.log & ;;
+  end) kill -TERM "$(find_app)" && sleep "$PATIENCE" ;;
   move:* | type:* | wheel:* | click | close | focus:* | state:*) tell /run/tv "${step/:/ }" && sleep "$PATIENCE" ;;
   *) press "$step" ;;
   esac

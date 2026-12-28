@@ -18,6 +18,9 @@
 // has said a time from the new one, as a TV with webOS 11.2.0 did.
 //
 // With unload.waits=1, closing waits until whoever the film comes from has answered.
+//
+// While a film is there, so is a file named as the one with the rules and ".there" behind it. By that the pretended TV sees whether a
+// film outlives its window.
 #include <NDL/NDL_media.h>
 
 #include <netdb.h>
@@ -139,6 +142,19 @@ void SayError(int place, int code) {
 
 void SayTime(int place, double time) {
   Say(place, "{\"currentTime\":{\"currentTime\":" + std::to_string(static_cast<int64_t>(time)) + ",\"mediaId\":\"m\"}}");
+}
+
+void ShowThere(int change) {
+  static int count = 0;
+  const char* file = getenv("STAND_IN");
+  if (!file) {
+    return;
+  }
+
+  Lock lock(mutex);
+  count += change;
+  const std::string there = std::string(file) + ".there";
+  count > 0 ? void(std::ofstream(there)) : void(unlink(there.c_str()));
 }
 
 /// What a TV says about a call, once it is through with it.
@@ -411,6 +427,7 @@ int NDL_MediaLoadWithOption(const char* address, const char* options) {
       begin(Fetch(*film, film->address, nullptr) ? 0 : 202);
     });
     std::thread(Tick, film).detach();
+    ShowThere(1);
     Lock lock(mutex);
     films[chosen] = film;
   });
@@ -429,7 +446,10 @@ int NDL_MediaUnload() {
     }
     film->fetching.join();
     const int place = film->place;
-    Later("unload", place, 30, [place] { Say(place, "{\"unloadCompleted\":{\"mediaId\":\"m\"}}"); });
+    Later("unload", place, 30, [place] {
+      ShowThere(-1);
+      Say(place, "{\"unloadCompleted\":{\"mediaId\":\"m\"}}");
+    });
     Lock lock(mutex);
     films[place] = nullptr;
   });

@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:client/logger.dart';
 import 'package:client/platform/webos/development_log.dart';
+import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_window.dart';
 import 'package:client/platform/webos/tv_services.dart';
 import 'package:client/platform/webos/webos_links.dart';
+import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -34,6 +37,9 @@ final _names = {
   LogicalKeyboardKey.mediaRewind: 'rewind',
   LogicalKeyboardKey.mediaFastForward: 'forward',
 };
+
+/// Told to open this, it plays a film. Nobody has to fetch one: the pretended library takes any name.
+const _film = 'everyfin://film';
 
 void _say(String what) => debugPrint('heard: $what');
 
@@ -71,7 +77,21 @@ Future<void> _hear() async {
   await films.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));
   // The real app has much to do before it gets there, and somebody may open it again meanwhile.
   await Future<void>.delayed(const Duration(seconds: 12));
-  await WebosLinks().begin((address) => _say('address $address'));
+  await WebosLinks().begin((address) {
+    _say('address $address');
+    if (address == _film) {
+      unawaited(_play(films, logger));
+    }
+  });
+}
+
+/// It never ends: whoever ends the app does so in the middle of it.
+Future<void> _play(FilmWindow window, Logger logger) async {
+  final films = FilmLibrary(NativeFilms(), logger: logger);
+  final place = await films.take(await window.open(isFree: true), (_) {});
+  await films.ask(FilmCall.load, place: place, text: _film, options: '{}');
+  await films.ask(FilmCall.play, place: place);
+  _say('film plays');
 }
 
 /// The arrow goes with a button and comes with the pointer, as in `hands.dart`.

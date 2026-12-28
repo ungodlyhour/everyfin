@@ -1703,7 +1703,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - Films, channels, recordings and music play as on the other TVs: from where someone stopped, with jumps, other sound, subtitles and another speed. A recording that is still being made plays from its beginning, and can be jumped through up to now.
 - The picture is shown whole, in its own shape. The app never freezes, whatever the TV or the server does with a video: going back works at once.
-- When the app is closed or left in the middle of a film, neither picture nor sound stays behind.
+- When the app is closed or left in the middle of a film, neither picture nor sound stays behind, and the TV never freezes. That holds also when the TV ends the app by itself.
 - On a TV before webOS 26, version 11.2, nothing plays yet. The app opens there all the same, and whoever wants to play something is told so, with what the TV needs.
 
 **Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
