@@ -217,9 +217,10 @@ ItemAction? downloadAction(BuildContext context, BaseItemDto item) {
   }
 
   final isHere = progress.phase == FetchPhase.done;
+  final isMadeLater = session.here!.nightOfItem(item) != null;
   return ItemAction(
     label: t('download_remove'),
-    word: t(isHere ? 'on_this_device' : 'download_coming'),
+    word: isHere ? t('on_this_device') : t(isMadeLater ? 'download_overnight' : 'download_coming'),
     icon: isHere ? AppIcons.downloaded : AppIcons.downloading,
     isOn: true,
     onSelect: () => removeFromHere(context, item),

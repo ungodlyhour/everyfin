@@ -84,8 +84,14 @@ const refreshDelay = Duration(seconds: 2);
 const downloadsDelay = Duration(seconds: 1);
 const downloadNewsInterval = Duration(seconds: 1);
 
-/// How often the page of what is here looks how much room there is.
+/// How often the page of what is here looks how much room there is, and how far a server is that makes something for later.
 const downloadRoomInterval = Duration(seconds: 10);
+
+/// How often that is asked on other pages, so that what is made by then is loaded.
+const nightInterval = Duration(minutes: 1);
+
+/// To which times it is rounded up when something is ready, as nobody knows that to the minute.
+const readyStep = Duration(minutes: 15);
 
 /// How long what a download means may take to be known before a sheet opens that waits for it.
 const offerPatience = Duration(milliseconds: 400);

@@ -38,7 +38,10 @@ class DownloadKeeper {
       session.listen((_) => unawaited(_enter())),
       if (_services.platform.network case Network(:final way))
         way.listen((way) => way.kind == NetworkKind.none ? null : _try(_downloads.retry)),
-      _downloads.revision.listen((_) => _tellSoon()),
+      _downloads.revision.listen((_) {
+        _tellSoon();
+        _watchNights();
+      }),
       _downloads.progress.listen((_) => _tellSoon()),
       _keeping.placeChanges.listen((_) => _isOpen ? _try(_downloads.recount) : null).cancel,
       _services.preferences.downloadPlace.listen((_) => _isOpen ? _try(_downloads.retry) : null),
@@ -67,6 +70,7 @@ class DownloadKeeper {
   Future<void>? _refreshing;
   Timer? _opening;
   Timer? _looks;
+  Timer? _nights;
   Timer? _telling;
 
   /// What the system knows. It keeps that when the program ends, so at the start nobody can say.
@@ -79,6 +83,7 @@ class DownloadKeeper {
     }
     _opening?.cancel();
     _looks?.cancel();
+    _nights?.cancel();
     _telling?.cancel();
   }
 
@@ -125,6 +130,7 @@ class DownloadKeeper {
         _downloads.revision.listen((_) => _follow(session)),
         session.player.state.listen((_) => session.player.isIdle ? unawaited(_removeWatched()) : null),
         here.changes.listen(session.changes.add).cancel,
+        here.nightsEnd.listen((_) => unawaited(session.plugin.ask())).cancel,
         session.library.revision.listen((_) => _onMarked(session)),
       ];
       if (_isOpen) {
@@ -222,6 +228,18 @@ class DownloadKeeper {
     });
   }
 
+  /// Whoever has the app open gets what a server makes for them beforehand as soon as it is made. Nobody is asked anything
+  /// while nothing of the kind is to come.
+  void _watchNights() {
+    if (!_downloads.hasNights) {
+      _nights?.cancel();
+      _nights = null;
+      return;
+    }
+
+    _nights ??= Timer.periodic(nightInterval, (_) => _isSeen() ? unawaited(_try(_downloads.askNights)) : null);
+  }
+
   /// Only once nothing plays: a player opens its file anew for each jump.
   Future<void> _removeWatched() async {
     final session = _session.value;
@@ -236,14 +254,16 @@ class DownloadKeeper {
   }
 
   /// What is on its way, each wish with only those titles that somebody pressed for, or that the app has found by itself. One
-  /// that is both is where somebody pressed for it.
+  /// that is both is where somebody pressed for it. The system need not keep the app for what a server has still to make.
   Iterable<_Missing> _listMissing({required bool isAsked}) sync* {
     for (final account in _services.accounts.all.value) {
       final person = _downloads.of(account);
       for (final wish in person.wishes.where((wish) => !wish.isPaused)) {
         bool isOfThese(BaseItemDto title) =>
             wish.unasked.contains(title.id) ? !isAsked && !person.isAsked(title) : isAsked;
-        final part = wish.copyWith(titles: [...wish.titles.where(isOfThese)]);
+        final part = wish.copyWith(
+          titles: [...wish.titles.where((title) => isOfThese(title) && !person.isMadeLater(title))],
+        );
         final progress = person.sumUp(part);
         if (progress.phase == FetchPhase.running || progress.phase == FetchPhase.waiting) {
           yield (account: account, person: person, wish: part, progress: progress);

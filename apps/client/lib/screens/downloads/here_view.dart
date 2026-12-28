@@ -90,6 +90,14 @@ class _HereViewState extends State<HereView> {
     }
   }
 
+  /// Whoever looks at it sees how far the server is, and gets at once what is made.
+  Future<void> _look() async {
+    if (_here.hasNights) {
+      unawaited(_here.askNights());
+    }
+    await _measure();
+  }
+
   Future<void> _removeWatched(List<BaseItemDto> watched) async {
     if (await confirm(
       context,
@@ -105,7 +113,7 @@ class _HereViewState extends State<HereView> {
   @override
   Widget build(BuildContext context) => WhileInFront(
     every: downloadRoomInterval,
-    onTurn: _measure,
+    onTurn: _look,
     child: ObserveAll([
       _services.downloads!.revision,
       _services.downloads!.progress,
@@ -135,7 +143,11 @@ class _HereViewState extends State<HereView> {
           if (_here.wishes.isEmpty) _buildEmpty(),
           if (coming.isNotEmpty) ...[
             _title(t('download_coming_title')),
-            for (final wish in coming) ...[_buildComing(wish), ?_buildInstead('coming-${wish.key}', wish.titles)],
+            for (final wish in coming) ...[
+              _buildComing(wish),
+              ?_buildStuck(wish),
+              ?_buildInstead('coming-${wish.key}', wish.titles),
+            ],
           ],
           if (seen.isNotEmpty) ...[
             _title(t('download_films')),
@@ -261,33 +273,59 @@ class _HereViewState extends State<HereView> {
 
     final sizes = {for (final (:title, words: _) in others) title.id: title.mediaSources.first.size ?? 0};
     final size = sizes.values.fold(0, (sum, size) => sum + size);
-    return Section(
+    return _buildWord(
       id: 'instead-$id',
-      height: 66 * RoomText.growthOf(context),
-      isRow: true,
-      builder: (node, {required isAutofocused}) => SingleStop(
-        focusNode: node,
-        onSelect: () => unawaited(takeOriginal(context, [for (final (:title, words: _) in others) title])),
-        builder: (context, {required isFocused}) => Container(
-          padding: Room.marginsOf(context).add(const EdgeInsets.only(bottom: 12)),
-          alignment: AlignmentDirectional.centerStart,
-          color: isFocused ? Palette.focus : Palette.clear,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedLine(
-                others.first.words,
-                style: TextStyles.small.copyWith(color: isFocused ? Palette.onFocus : null),
-              ),
-              FittedLine(
-                t('download_take_original', {'size': formatSize(size)}),
-                style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.accent),
-              ),
-            ],
-          ),
-        ),
+      words: others.first.words,
+      action: t('download_take_original', {'size': formatSize(size)}),
+      onSelect: () => unawaited(takeOriginal(context, [for (final (:title, words: _) in others) title])),
+    );
+  }
+
+  /// Why the server does not make beforehand what somebody wanted so, and the way to have it all the same. Null where
+  /// nothing is wrong.
+  Section? _buildStuck(DownloadWish wish) {
+    final id = 'stuck-${wish.key}';
+    if (_here.isNightOver(wish)) {
+      return _buildWord(id: id, words: t('download_night_over'));
+    }
+
+    final night = _here.nightOf(wish);
+    final words = describeStuck(night?.trouble ?? night?.state ?? NightState.made);
+    return words == null
+        ? null
+        : _buildWord(
+            id: id,
+            words: words,
+            action: t('download_now'),
+            onSelect: () =>
+                unawaited(_here.bringNow(wish, ids: {for (final title in _here.listStuck(wish)) title.id!})),
+          );
+  }
+
+  /// What is to say about the line above it, with the one thing to do about that, if there is any.
+  Section _buildWord({required String id, required String words, String? action, VoidCallback? onSelect}) {
+    Widget build(BuildContext context, {required bool isFocused}) => Container(
+      padding: Room.marginsOf(context).add(const EdgeInsets.only(bottom: 12)),
+      alignment: AlignmentDirectional.centerStart,
+      color: isFocused ? Palette.focus : Palette.clear,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedLine(words, style: TextStyles.small.copyWith(color: isFocused ? Palette.onFocus : null)),
+          if (action != null)
+            FittedLine(action, style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.accent)),
+        ],
       ),
+    );
+    return Section(
+      id: id,
+      height: (action == null ? 40 : 66) * RoomText.growthOf(context),
+      isRow: action != null,
+      canFocus: action != null,
+      builder: (node, {required isAutofocused}) => onSelect == null
+          ? build(context, isFocused: false)
+          : SingleStop(focusNode: node, onSelect: onSelect, builder: build),
     );
   }
 
@@ -308,7 +346,9 @@ class _HereViewState extends State<HereView> {
 
   Section _buildComing(DownloadWish wish) {
     final progress = _here.sumUp(wish);
+    final night = _findNight(wish, progress);
     final item = _here.find(wish.item.id!) ?? wish.item;
+    final made = describeMade(wish.titles);
     return _row(
       id: 'coming-${wish.key}',
       item: item,
@@ -316,56 +356,91 @@ class _HereViewState extends State<HereView> {
       detail: [
         ?item.episodeCode,
         if (progress.count > 1) t('download_count', {'here': progress.here, 'count': progress.count}),
-        describeWaiting(wish, progress) ??
-            describeProgress(
-              received: progress.received,
-              total: progress.total,
-              left: _here.getTimeLeft(wish),
-              isGuess: wish.titles.any(isCopied),
-            ),
+        if (night != null)
+          describeNight(night, now: _services.now())
+        else
+          describeWaiting(wish, progress) ??
+              describeProgress(
+                received: progress.received,
+                total: progress.total,
+                left: _here.getTimeLeft(wish),
+                isGuess: wish.titles.any(isCopied),
+              ),
       ].join(' · '),
-      text: describeMade(wish.titles),
+      // By when it is ready matters more, and takes two lines there.
+      text: night != null && Room.of(context).isNarrow ? null : made,
       onSelect: () => unawaited(_openComing(wish)),
       onMore: () => unawaited(_openComing(wish)),
-      tool: _toolOf(wish, progress),
-      beside: ProgressLine(progress: progress.total == 0 ? 0 : min(1, progress.received / progress.total), height: 4),
+      tool: _toolOf(wish, progress, night),
+      beside: night == null
+          ? ProgressLine(progress: progress.total == 0 ? 0 : min(1, progress.received / progress.total), height: 4)
+          : null,
+      // On a narrow page the line stands below the words.
+      hasMore: night != null || made != null,
     );
   }
 
+  /// How it stands on the server with what that makes beforehand, where nothing else is to say of [wish]: nothing of it
+  /// comes right now, or is held up here.
+  NightProgress? _findNight(DownloadWish wish, DownloadProgress progress) => switch (progress) {
+    _ when wish.isPaused => null,
+    (phase: FetchPhase.waiting, problem: null, here: _, count: _, received: _, total: _) => _here.nightOf(wish),
+    _ => null,
+  };
+
   /// The one thing that most want of it: to have it wait or go on, or to be rid of what does not come.
-  HandTool _toolOf(DownloadWish wish, DownloadProgress progress) => switch (progress) {
+  HandTool _toolOf(DownloadWish wish, DownloadProgress progress, NightProgress? night) => switch (progress) {
     _ when wish.isPaused => HandTool(
       icon: AppIcons.download,
       label: t('download_go_on'),
       onPress: () => unawaited(_here.pause(wish, isPaused: false)),
     ),
+    _ when night != null && !night.state.isStuck => HandTool(
+      icon: AppIcons.download,
+      label: t('download_now'),
+      onPress: () => unawaited(_here.bringNow(wish)),
+    ),
+    _ when night != null => _removeTool(wish),
     (problem: null, here: _, count: _, received: _, total: _, phase: _) => HandTool(
       icon: AppIcons.pause,
       label: t('pause'),
       onPress: () => unawaited(_here.pause(wish, isPaused: true)),
     ),
-    _ => HandTool(
-      icon: AppIcons.close,
-      label: t('download_remove'),
-      onPress: () => unawaited(removeFromHere(context, wish.item)),
-    ),
+    _ => _removeTool(wish),
   };
+
+  HandTool _removeTool(DownloadWish wish) => HandTool(
+    icon: AppIcons.close,
+    label: t('download_remove'),
+    onPress: () => unawaited(removeFromHere(context, wish.item)),
+  );
 
   Future<void> _openComing(DownloadWish wish) async {
     final progress = _here.sumUp(wish);
+    final night = _findNight(wish, progress);
     final hasNetwork = _services.platform.network != null;
     final mayCost = _services.downloads!.mayCost(wish);
     await showActionMenu(
       context,
       title: nameDownload(wish.item),
       actions: [
-        ItemAction(
-          label: t(wish.isPaused ? 'download_go_on' : 'pause'),
-          icon: wish.isPaused ? AppIcons.download : AppIcons.pause,
-          onSelect: () => _here.pause(wish, isPaused: !wish.isPaused),
-        ),
+        if (night == null)
+          ItemAction(
+            label: t(wish.isPaused ? 'download_go_on' : 'pause'),
+            icon: wish.isPaused ? AppIcons.download : AppIcons.pause,
+            onSelect: () => _here.pause(wish, isPaused: !wish.isPaused),
+          )
+        else if (night.state.hasWayOut)
+          ItemAction(
+            label: t('download_now'),
+            detail: t('download_now_about'),
+            icon: AppIcons.download,
+            onSelect: () => _here.bringNow(wish),
+          ),
         if (progress.problem != null && !wish.isPaused)
           ItemAction(label: t('try_again'), icon: AppIcons.replay, onSelect: _services.downloads!.retry),
+        if (night != null && _here.listStuck(wish).isNotEmpty)
+          ItemAction(label: t('try_again'), icon: AppIcons.replay, onSelect: () => _here.orderAgain(wish)),
         if (hasNetwork)
           ItemAction(
             label: t(mayCost ? 'download_only_wifi' : 'download_over_mobile'),
@@ -395,11 +470,11 @@ class _HereViewState extends State<HereView> {
     VoidCallback? onPicture,
     HandTool? tool,
     Widget? beside,
+    bool hasMore = false,
   }) {
     final size = _pictureOf(item);
     final hasFingers = Hands.canTouch(context);
-    // On a narrow page what is beside the words stands below them.
-    final textHeight = text != null && beside != null && Room.of(context).isNarrow ? _textHeight : 0;
+    final textHeight = hasMore && Room.of(context).isNarrow ? _textHeight : 0;
     return Section(
       id: id,
       height: (PictureRow.extentOf(context, size) + textHeight) * RoomText.growthOf(context),

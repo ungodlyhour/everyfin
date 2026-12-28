@@ -140,8 +140,14 @@ Future<bool> _take(
   // A server that takes longer than a moment has time to be seen thinking.
   await draft.ask().timeout(offerPatience, onTimeout: () {});
   final isQuick = !hasToChoose && draft.offer != null && draft.error == null;
-  if (isQuick && !draft.isWorthAsking && !_isLineHeld(services)) {
-    return _add(services, draft);
+  final time = person.downloadTime.value;
+  // Whoever has never heard that they can wait for the night is asked once.
+  final isTimeKnown = time != null || !draft.canWait;
+  if (isQuick && isTimeKnown && !draft.isWorthAsking && !_isLineHeld(services)) {
+    if (time == DownloadTime.overnight) {
+      await draft.foretellNight().timeout(offerPatience, onTimeout: () {});
+    }
+    return _add(services, draft, time: time);
   }
 
   return context.mounted &&
@@ -150,7 +156,7 @@ Future<bool> _take(
               (_) => OfferSheet(
                 draft,
                 isAsked: hasToChoose,
-                onAdd: ({required mayCost}) => _add(services, draft, mayCost: mayCost),
+                onAdd: ({required mayCost, required time}) => _add(services, draft, mayCost: mayCost, time: time),
               ),
               from: context,
             ),
@@ -161,12 +167,24 @@ Future<bool> _take(
 /// Whether nothing comes in here before somebody has allowed that.
 bool _isLineHeld(Services services) => isLineCostly(services) && !services.preferences.downloadsMayCost.value;
 
-Future<bool> _add(Services services, OfferDraft draft, {bool? mayCost}) async {
+Future<bool> _add(Services services, OfferDraft draft, {bool? mayCost, required DownloadTime? time}) async {
   final items = draft.items;
   final name = items.length == 1 ? nameDownload(draft.offer!.holder ?? items.single) : plural('titles', items.length);
+  final isLater = draft.canWait && time == DownloadTime.overnight;
+  final ready = isLater && draft.nightCount == 1 ? describeReady(draft.night?.readyAt, now: services.now()) : null;
   try {
-    await draft.add(mayCost: mayCost);
-    services.toasts.show(Toast(name, title: t('download_begins'), icon: AppIcons.download, subject: 'download'));
+    await draft.add(mayCost: mayCost, time: draft.isNightRefused ? DownloadTime.now : time ?? DownloadTime.now);
+    services.toasts.show(
+      Toast(
+        [
+          name,
+          if (ready != null) t('download_night_ready_by', {'time': ready}),
+        ].join(' · '),
+        title: t(isLater ? 'download_night_begins' : 'download_begins'),
+        icon: isLater ? AppIcons.sleep : AppIcons.download,
+        subject: 'download',
+      ),
+    );
     unawaited(services.platform.titles?.askToShow());
     return true;
   } on NoRoomLeft {

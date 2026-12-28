@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_folder.dart';
+import '../../../packages/core/test/fake_nights.dart';
 import '../../../packages/core/test/fake_pieces.dart';
 import 'harness.dart';
 
@@ -64,6 +65,20 @@ class DownloadsHome {
       ..containers = const ['mkv', 'mp4']
       ..videoCodecs = const ['h264', 'hevc', 'av1'];
     return home;
+  }
+
+  /// Has the server make films while nobody watches as well, as somebody has known since they were here last.
+  FakeNights addNights() {
+    final nights = FakeNights(conversions.files);
+    Object answer(ApiRequest request) => nights.answer(request, 'u1');
+    ctx.server.answers.addAll({
+      'GET /everyfin/api/about': jsonDecode(FakeNights.about),
+      for (final question in ['GET /orders', 'POST /orders', 'POST /forecast'])
+        question.replaceFirst(' ', ' ${FakeNights.root}'): answer,
+      for (var i = 1; i < 10; i++) 'DELETE ${FakeNights.root}/orders/order$i': answer,
+    });
+    ctx.platform.store.values['s1/u1/plugin'] = FakeNights.about;
+    return nights;
   }
 
   /// What it says to a question for something that it has to make.

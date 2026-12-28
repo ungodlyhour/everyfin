@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'constants.dart';
 import 'format.dart';
 import 'i18n.dart';
 import 'quality_words.dart';
@@ -52,6 +53,50 @@ String? describeWaiting(DownloadWish wish, DownloadProgress progress) => switch 
       FetchProblem.changed => t('download_changed'),
     },
   (phase: FetchPhase.waiting, here: _, count: _, received: _, total: _, problem: _) => t('download_waits_turn'),
+  _ => null,
+};
+
+/// `4:15 tomorrow`, `23:30` or `4:15 on Thursday`: when something is ready that a server makes beforehand. Null when that
+/// should have been by [now].
+String? describeReady(DateTime? readyAt, {required DateTime now}) {
+  if (readyAt == null || readyAt.isBefore(now)) {
+    return null;
+  }
+
+  final step = readyStep.inMilliseconds;
+  final time = DateTime.fromMillisecondsSinceEpoch((readyAt.millisecondsSinceEpoch / step).ceil() * step);
+  final hour = formatTime(time);
+  return switch (daysBetween(now, time)) {
+    0 => hour,
+    1 => t('ready_tomorrow', {'time': hour}),
+    final days => t('ready_day', {
+      'time': hour,
+      'day': days < DateTime.daysPerWeek ? t('weekday_${time.weekday}') : formatNearDate(time),
+    }),
+  };
+}
+
+/// How it stands with what a server makes beforehand: `Overnight · ready by about 4:15 tomorrow`.
+String describeNight(NightProgress night, {required DateTime now}) {
+  final ready = describeReady(night.readyAt, now: now);
+  return [
+    switch (night.state) {
+      NightState.making => t('download_night_making', {'percent': night.percent}),
+      NightState.noRoom => t('download_night_waits_room'),
+      NightState.gone => t('download_gone'),
+      NightState.notForYou => t('download_not_allowed'),
+      final state when state.isStuck => t('download_night_not_made'),
+      _ => t(ready == null ? 'download_night_begins' : 'download_overnight'),
+    },
+    if (ready != null) t('download_night_ready_by', {'time': ready}),
+  ].join(' · ');
+}
+
+/// Why the server does not make something beforehand, where it could still make it while it is loaded. Else null.
+String? describeStuck(NightState state) => switch (state) {
+  NightState.failed => t('download_night_failed'),
+  NightState.impossible => t('download_night_impossible'),
+  NightState.tooMany => t('download_night_too_many'),
   _ => null,
 };
 

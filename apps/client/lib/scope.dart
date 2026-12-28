@@ -342,6 +342,8 @@ class Services {
     final theirs = casts ?? Session(account: account, client: client, services: this).casts;
     // A page that nobody ends plays on and on.
     await theirs?.signOut().timeout(lastReportLimit, onTimeout: () {});
+    // Nobody would ever fetch what the server makes for them.
+    await downloads?.of(account).takeBackNights().timeout(lastReportLimit, onTimeout: () {});
     if (!account.isSignedOut) {
       unawaited(
         openStreamsOf(account)

@@ -13,6 +13,7 @@ import '../../components/option_menu.dart';
 import '../../components/panel.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/single_stop.dart';
 import '../../components/spinner.dart';
@@ -41,8 +42,8 @@ class OfferSheet extends StatefulWidget {
   /// Whether somebody wants to choose a quality.
   final bool isAsked;
 
-  /// Has it brought here.
-  final Future<bool> Function({required bool? mayCost}) onAdd;
+  /// Has it brought here. The time is null where nobody could choose one.
+  final Future<bool> Function({required bool? mayCost, required DownloadTime? time}) onAdd;
 
   @override
   State<OfferSheet> createState() => _OfferSheetState();
@@ -51,6 +52,9 @@ class OfferSheet extends StatefulWidget {
 class _OfferSheetState extends State<OfferSheet> {
   final _list = FocusNode();
   final _button = FocusNode();
+
+  /// The second one, where there are two.
+  final _other = FocusNode();
   late final Session _session = SessionScope.of(context);
   late final Services _services = ServicesScope.of(context);
   late final void Function() _stopListening;
@@ -64,6 +68,12 @@ class _OfferSheetState extends State<OfferSheet> {
   /// Whether it is to begin as soon as the server has said what comes, unless that is not what was chosen.
   bool _isEager = false;
 
+  /// When whoever has pressed wants it made. Null where there was nothing to choose about that.
+  DownloadTime? _time;
+
+  /// Whether there is, by what the server has said last.
+  bool _canWait = false;
+
   /// Whether the server has been asked about the other qualities as well.
   bool _isAhead = false;
   bool _isAdding = false;
@@ -76,7 +86,9 @@ class _OfferSheetState extends State<OfferSheet> {
     super.initState();
     _stopListening = _draft.revision.listen((_) => _follow());
     _open = _findOpen();
+    _canWait = _draft.canWait;
     _askAhead();
+    _askNight();
   }
 
   @override
@@ -84,19 +96,35 @@ class _OfferSheetState extends State<OfferSheet> {
     _stopListening();
     _list.dispose();
     _button.dispose();
+    _other.dispose();
     super.dispose();
   }
 
   void _follow() {
-    setState(() => _open ??= _findOpen());
+    setState(() {
+      _open ??= _findOpen();
+      // While the server is asked about something else: buttons that come and go nobody can press.
+      _canWait = _draft.isAsking ? _canWait : _draft.canWait;
+    });
+    if (!_canWait && _other.hasFocus) {
+      _button.requestFocus();
+    }
     if (_isEager && !_draft.isAsking) {
       _isEager = false;
+      final time = _time ?? _lastTime.value;
       // Whoever has gone back wants none of it.
-      if (_draft.gaps.isEmpty && (ModalRoute.isCurrentOf(context) ?? true)) {
-        return unawaited(_start());
+      if (_draft.gaps.isEmpty && (time != null || !_canWait) && (ModalRoute.isCurrentOf(context) ?? true)) {
+        return unawaited(_start(time));
       }
     }
     _askAhead();
+    _askNight();
+  }
+
+  void _askNight() {
+    if (!_draft.isAsking) {
+      unawaited(_draft.foretellNight());
+    }
   }
 
   /// Whoever sees the qualities of a video wants to know what each of them is.
@@ -118,19 +146,27 @@ class _OfferSheetState extends State<OfferSheet> {
     return {if (hasReason) ..._draft.parts.take(1)};
   }
 
+  /// When this person last wanted something made that the server has to convert.
+  Setting<DownloadTime?> get _lastTime => _session.preferences.downloadTime;
+
   bool get _mayCost => _ownMayCost ?? _services.preferences.downloadsMayCost.value;
 
-  Future<void> _start() async {
+  Future<void> _start(DownloadTime? time) async {
     if (_isAdding || !_draft.canCome) {
       return;
     }
+
+    _time = time;
     if (_draft.isAsking) {
       return setState(() => _isEager = true);
+    }
+    if (_canWait) {
+      _lastTime.value = time;
     }
 
     setState(() => _isAdding = true);
     try {
-      final isComing = await holdWhile(context, widget.onAdd(mayCost: _ownMayCost));
+      final isComing = await holdWhile(context, widget.onAdd(mayCost: _ownMayCost, time: time ?? _lastTime.value));
       if (mounted) {
         Navigator.of(context).pop(isComing);
       }
@@ -215,8 +251,10 @@ class _OfferSheetState extends State<OfferSheet> {
 
   bool _onPress(RemotePress press) {
     final next = switch (press.key) {
-      RemoteKey.up when _button.hasFocus => _list,
+      RemoteKey.up when _button.hasFocus || _other.hasFocus => _list,
       RemoteKey.down when _list.hasFocus => _button,
+      RemoteKey.left || RemoteKey.right when _canWait && _button.hasFocus => _other,
+      RemoteKey.left || RemoteKey.right when _other.hasFocus => _button,
       _ => null,
     };
     next?.requestFocus();
@@ -260,6 +298,17 @@ class _OfferSheetState extends State<OfferSheet> {
     }
 
     final size = _draft.size;
+    if (_canWait) {
+      return _buildDecision([
+        ..._describeGaps(),
+        [_describeNight(), if (_hasRoomForWhy) t('download_night_why')].join(' '),
+        [
+          t('download_takes_about', {'size': formatSize(size)}),
+          _describeRoom(offer.room, size: size),
+        ].join(' '),
+      ], button: _buildTimes());
+    }
+
     final button = _buildButton(
       size == 0
           ? t('download')
@@ -267,7 +316,7 @@ class _OfferSheetState extends State<OfferSheet> {
       icon: _isEager || _isAdding
           ? const Spinner(size: 22, color: Palette.onFocus)
           : const Icon(AppIcons.download, size: 22),
-      onSelect: () => unawaited(_start()),
+      onSelect: () => unawaited(_start(null)),
     );
     return _buildDecision([..._describeGaps(), _describeRoom(offer.room, size: size)], button: button);
   }
@@ -287,13 +336,64 @@ class _OfferSheetState extends State<OfferSheet> {
     ],
   );
 
-  Widget _buildButton(String label, {required Widget icon, required VoidCallback onSelect}) => SingleStop(
-    focusNode: _button,
-    isAutofocused: true,
-    onSelect: onSelect,
-    builder: (context, {required isFocused}) =>
-        BroadButton(icon: icon, label: label, isFocused: isFocused || Hands.areFingers(context)),
-  );
+  Widget _buildButton(String label, {required Widget icon, required VoidCallback onSelect, bool isFirst = true}) =>
+      SingleStop(
+        focusNode: isFirst ? _button : _other,
+        isAutofocused: isFirst,
+        onSelect: onSelect,
+        builder: (context, {required isFocused}) =>
+            BroadButton(icon: icon, label: label, isFocused: isFocused || (isFirst && Hands.areFingers(context))),
+      );
+
+  /// By when the server has made it when it does so while nobody watches.
+  String _describeNight() {
+    final night = _draft.night;
+    final ready = describeReady(night?.readyAt, now: _services.now());
+    return switch (night?.state) {
+      NightState.noRoom => t('download_night_no_room'),
+      _ when ready == null => t('download_night_quiet'),
+      _ => t(_draft.nightCount == 1 ? 'download_night_ready' : 'download_night_first', {'time': ready}),
+    };
+  }
+
+  /// Whether that also says what it is good for. Otherwise that is among the notes, or it would leave the list no room.
+  bool get _hasRoomForWhy => !Room.of(context).isLow && !RoomText.isLarge(context);
+
+  /// Overnight, or now. What somebody took last comes under the finger as the likely one.
+  Widget _buildTimes() {
+    final first = _lastTime.value ?? DownloadTime.overnight;
+    Widget build(DownloadTime time) => _buildButton(
+      _nameTime(time),
+      icon: (_isEager || _isAdding) && time == _time
+          ? Spinner(size: 22, color: time == first ? Palette.onFocus : Palette.text)
+          : Icon(time == DownloadTime.overnight ? AppIcons.sleep : AppIcons.download, size: 22),
+      onSelect: () => unawaited(_start(time)),
+      isFirst: time == first,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final half = (box.maxWidth - BroadButton.gap) / 2;
+        final areBeside = DownloadTime.values.every(
+          (time) => BroadButton.measure(_nameTime(time), wide: half, around: context) <= BroadButton.height,
+        );
+        return areBeside
+            ? Row(
+                spacing: BroadButton.gap,
+                children: [for (final time in DownloadTime.values) Expanded(child: build(time))],
+              )
+            : Column(
+                spacing: BroadButton.gap,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final time in DownloadTime.values) build(time)],
+              );
+      },
+    );
+  }
+
+  static String _nameTime(DownloadTime time) => switch (time) {
+    DownloadTime.overnight => t('download_overnight'),
+    DownloadTime.now => t('now'),
+  };
 
   Widget _buildOffer(DownloadOffer offer, {required bool hasButton}) {
     final file = _draft.file;
@@ -460,6 +560,7 @@ class _OfferSheetState extends State<OfferSheet> {
       if (_session.profile.isAdministrator && _draft.gaps.any((it) => it.gap == QualityGap.codecSwitchedOff))
         t('gap_codec_where'),
       if (!_draft.isAsking) ?_describeWork(offer),
+      if (_canWait && !_hasRoomForWhy) '${t('download_night_quiet')} ${t('download_night_why')}',
       if (isLineCostly(_services) && !_mayCost) t('download_waits_here'),
       if (offer.titles.any((title) => shownKinds.contains(title.item.type))) t('download_subtitles_come'),
     ];

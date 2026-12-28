@@ -42,21 +42,28 @@ class HereSign extends StatelessWidget {
 /// A page with a button for taking along what it is about, which is another one once that is here or on its way.
 mixin FollowsDownloads<T extends StatefulWidget> on State<T> {
   late final void Function()? _stopFollowing;
-  (FetchPhase, String?)? _state;
+  ({FetchPhase phase, bool isMadeLater, String? facts})? _state;
 
   BaseItemDto get followed;
 
   /// How it stands with that, and what it is made of, which the first of it says.
-  (FetchPhase, String?)? _read() {
+  ({FetchPhase phase, bool isMadeLater, String? facts})? _read() {
     final here = SessionScope.of(context).here;
     final progress = here?.progressOf(followed);
-    return progress == null ? null : (progress.phase, describeTaken(here!, followed));
+    return progress == null
+        ? null
+        : (
+            phase: progress.phase,
+            isMadeLater: here!.nightOfItem(followed) != null,
+            facts: describeTaken(here, followed),
+          );
   }
 
   /// What is said of it on the page: `On this phone: AV1 · 1080p · 3 Mbps`. Null while it is not here and not on its way.
   String? get takenNote => switch (_state) {
-    (FetchPhase.done, final String facts) => t('download_here_as', {'facts': facts}),
-    (_, final String facts) => t('download_coming_as', {'facts': facts}),
+    (phase: FetchPhase.done, isMadeLater: _, facts: final String facts) => t('download_here_as', {'facts': facts}),
+    (phase: _, isMadeLater: true, facts: final String facts) => t('download_night_coming_as', {'facts': facts}),
+    (phase: _, isMadeLater: false, facts: final String facts) => t('download_coming_as', {'facts': facts}),
     _ => null,
   };
 
