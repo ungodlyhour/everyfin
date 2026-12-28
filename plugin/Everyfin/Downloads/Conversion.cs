@@ -125,9 +125,9 @@ public sealed class Conversion : Work
         try
         {
             _orders.Tidy();
-            foreach (var film in _orders.Films.Where(film => film.MadeAt is not null && (!_versions.IsThere(film.Recipe) || !_stock.GetFile(film).Exists)))
+            foreach (var film in _orders.Films.Where(film => !IsMaking(film) && IsLost(film)))
             {
-                _orders.Change(film.Id, film => film with { MadeAt = null, Size = 0 });
+                _orders.Change(film.Id, film => film.Empty());
             }
 
             _stock.Tidy(_making);
@@ -150,6 +150,10 @@ public sealed class Conversion : Work
         var ready = setup.Hours.Finish(_clock.GetUtcNow(), TimeSpan.FromSeconds(work / (_orders.Pace ?? UsualPace)));
         return new(((ready.UtcTicks + TimeSpan.TicksPerMinute - 1) / TimeSpan.TicksPerMinute) * TimeSpan.TicksPerMinute, TimeSpan.Zero);
     }
+
+    /// <summary>Whether what is made of it, or half made, is of no use any more.</summary>
+    private bool IsLost(Film film) =>
+        (film.MadeAt is not null && !_stock.GetFile(film).Exists) || ((film.MadeAt is not null || film.Folder is not null) && !_versions.IsThere(film.Recipe));
 
     private bool IsWanted(Film film) => _orders.GetPeople(film).Any(person => _versions.Refuse(person, film.Recipe) is null);
 

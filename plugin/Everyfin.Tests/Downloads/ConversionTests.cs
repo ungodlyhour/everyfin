@@ -611,6 +611,36 @@ public sealed class ConversionTests : IDisposable
         Assert.Equal(how == "lost", FindNext(sut) is not null);
     }
 
+    // Its order may wait for a month, and would keep the room from others.
+    [Theory]
+    [InlineData("replaced")]
+    [InlineData("deleted")]
+    public async Task What_is_half_made_of_a_film_goes_with_it(string how)
+    {
+        var film = _jellyfin.AddFilm();
+        var ordered = _jellyfin.Order(_kim, film);
+        var sut = _jellyfin.NewConversion();
+        await BreakOff(sut, "2", meanwhile: () =>
+        {
+            if (how == "replaced")
+            {
+                film.Replace();
+                film.Scan();
+            }
+            else
+            {
+                _jellyfin.Films.Clear();
+            }
+
+            // It is ended first.
+            sut.Tidy();
+            Assert.Contains("2.mp4.tmp", _jellyfin.Files);
+        });
+
+        Assert.Empty(_jellyfin.Files);
+        Assert.Equal(how == "replaced" ? State.Changed : State.Gone, _jellyfin.NewVersions().Refuse(_kim.Id, _jellyfin.Find(ordered).Recipe));
+    }
+
     [Fact]
     public async Task What_nobody_has_ordered_is_deleted()
     {
