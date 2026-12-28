@@ -433,6 +433,17 @@ def check(jellyfin):
     until(lambda: app.messages, "whoever waits hears of it", 10)
     expect("what they hear", [said["Text"] for _, said in app.messages], ["15 more minutes today."])
     expect("the film after that", len(app.find(film, AS_IT_IS)["MediaSources"]), 1)
+    # Taking it back leaves nothing of that moment either, and the first press does not count again when it comes once more.
+    for more, order, left in ((-15, "back", ("over", 0, 0)), (15, "one", ("over", 0, 0)), (15, "again", ("on", 900, 15))):
+        given = jellyfin.call("POST", f"{person}/today", {"more": more, "order": order})["today"]
+        expect(f"how they stand after {more} minutes named {order}", (given["state"], given["left"], given["extra"] // 60), left)
+
+    # Whoever gets their first limit hears of it at once, also when it leaves nothing, and of the end of it.
+    parent.messages.clear()
+    for minutes, rev, words in ((0, "", "That's it for today."), (None, "0", "There is no limit today.")):
+        jellyfin.call("PUT", f"{API}/people/{ids['parent']}", {"minutes": minutes, "rev": rev})
+        until(lambda: len(parent.messages) == (1 if rev == "" else 2), "the word about their limit", 10)
+        expect("what they hear of it", parent.messages[-1][1]["Text"], words)
 
     # Each day can have a time of its own, and whoever has not seen the last change does not overwrite it.
     seen = next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["name"] == "file-obeys")
