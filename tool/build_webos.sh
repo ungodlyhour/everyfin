@@ -55,7 +55,9 @@ cp "$made/engine/icudtl.dat" "$app/data/"
 
 # As Flutter wants to have them, in one line.
 coded=$(for define in "${defines[@]}"; do printf '%s' "$define" | base64 -w 0; echo; done | paste -sd,)
-docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus "${BUILD_CPUS:-6}" \
+# Docker refuses more than there are.
+cpus=$(($(nproc) < 6 ? $(nproc) : 6))
+docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus "${BUILD_CPUS:-$cpus}" \
   -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$made/engine:/engine:ro" \
   -e HOME=/tmp -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e TARGET="$target" -e DEFINES="$coded" \
   -w /everyfin/apps/client "$webos_image" bash -euc '
