@@ -160,6 +160,17 @@ void main() {
       }
     });
 
+    test('ignores title and Quick Connect links even when sent straight to the page, but hears the other app', () {
+      final program = read('kotlin/org/everyfin/Program.kt');
+      expect(manifest, contains('<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>'));
+      expect(
+        program,
+        matches(
+          r'fun open\(intent: Intent\) \{\s+if \(!app\.isCarApp\) \{\s+links\.open\(intent\)\s+\}\s+sibling\?\.open\(intent\)',
+        ),
+      );
+    });
+
     test('has nothing in it for a TV, and asks for neither the camera nor the microphone', () {
       expect(
         removed,

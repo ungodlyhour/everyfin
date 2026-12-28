@@ -93,7 +93,9 @@ class Program private constructor(
 
     /** What the page was opened with. */
     fun open(intent: Intent) {
-        links.open(intent)
+        if (!app.isCarApp) {
+            links.open(intent)
+        }
         sibling?.open(intent)
         titles?.open(intent)
     }
