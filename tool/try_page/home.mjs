@@ -284,6 +284,16 @@ suite('The start page', () => {
     await until('The app has them', ({ has }) => has === 'app');
   });
 
+  test('gives the wheel back to whoever does something else on the page', async () => {
+    // While the light changes softly there is only a picture of the page, which no wheel reaches.
+    const { start, press, wheel, until, look } = await open({ hasLessMotion: true });
+    await start();
+    await press('.switch');
+    await until('The page has the keys', ({ has }) => has === 'button.switch');
+    await wheel('.glass');
+    assert.ok((await look()).scroll > 0);
+  });
+
   test('fills the screen and goes back while a film goes on, without loading anything anew', async () => {
     const { start, play, press, key, until, wait, look } = await open();
     await start();

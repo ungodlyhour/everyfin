@@ -418,6 +418,8 @@ class Live extends EventTarget {
     if (this.hasKeys && !hadKeys) {
       this.#use();
       this.app.frame.enter();
+    } else if (!this.hasKeys && hadKeys) {
+      this.isMeant = false;
     }
     this.stage.classList.toggle('has-keys', this.hasKeys);
     this.dispatchEvent(new Event('change'));
