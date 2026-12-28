@@ -7,6 +7,7 @@
 - `privacy.html`, at `/privacy`: what the app does with what it knows about people. The app and the shops lead there, so it has to stay, and what it says has to be true for every version that people may still have. Whatever makes the app ask another place changes this page too, and its date.
 - `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `hello@everyfin.org`.
 - `404.html`: what stands at an address that does not exist.
+- `copy.js`: gives the address of the plugin on the start page a button that copies it. Without it, one press on the address still marks all of it.
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
@@ -35,7 +36,7 @@ node tool/try_page/site.mjs site/public 8080 0.0.0.0   # Hands out the site as C
 
 ## Pictures
 
-- `img/screens` has pictures of the app itself, signed in to a small server with open films. Its channels, programmes and people are invented. `index.html` says at its end who made what is in them, so another picture may need another line there.
+- `img/screens` has pictures of the app itself, signed in to a small server with open films. Its channels, programmes and people are invented. `index.html` says at its end who made what is in them, so another picture may need another line there. `tv-pick-for-us` was drawn by the code of the app in a test, with a pretended server. It hangs in the light of the page of the film Spring, so that film has to stay the one it suggests.
 - `img/rooms` was made in Blender out of plain shapes and calculated surfaces, with nothing from any collection. By night the picture of the app on the screen is the only light in the room, so another picture of the TV or the phone needs a new room too. The files for Blender are not here, because they are of no use without those pictures in full size.
 - `films` has three short films for the reviewers of the shops, linked in the forms and nowhere here: asking for a film, music and a download that go on when the app is left. They play in Chrome. Safari wants pieces of a file, which Cloudflare does not hand out for these.
 - Every picture is there as AVIF, with ten bits so that the dark does not fall into steps, and as WebP for browsers without that.

@@ -222,6 +222,12 @@ test('names the devices in one order, at the top and in the list', () => {
   assert.ok(named.length > 5);
 });
 
+test('has servers fetch the plugin from where its guide says', () => {
+  const [address] = findAll(page, /<code id="catalogue">(.+)<\/code>/g);
+
+  assert.ok(read('plugin/README.md').split(/\s+/).includes(address.replaceAll('<wbr>', '')));
+});
+
 test('names no version, which would be wrong after the next one', () => {
   assert.doesNotMatch(page, /\d+\.\d+\.\d+/);
 });

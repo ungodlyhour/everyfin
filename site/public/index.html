@@ -23,6 +23,7 @@
 <link rel="preload" href="fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="page.js" defer></script>
+<script src="copy.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#get">Go to the downloads</a>
@@ -30,6 +31,7 @@
   <a class="brand" href="#top"><img src="icon.svg" width="40" height="40" alt=""> Everyfin</a>
   <nav aria-label="Page">
     <a class="wide" href="#does">What it does</a>
+    <a class="wide" href="#server">For your server</a>
     <a href="#get">Get it</a>
     <a class="wide" href="https://github.com/zackpollard/everyfin">Source</a>
     <button class="switch" type="button" title="Lights" hidden><span class="rocker" aria-hidden="true"></span><span class="unseen">Lights</span></button>
@@ -41,7 +43,7 @@
     <div class="words">
       <h1 id="one">One app for Jellyfin, from the TV to the phone</h1>
       <p class="lede">Everyfin plays what is on your <a href="https://jellyfin.org">Jellyfin</a> server: films, series, live TV, music, photos and books.</p>
-      <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#androidauto">Android Auto</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a>, <a href="#linux">Linux</a> and <a href="#samsung">Samsung TVs from 2021 on</a>.</p>
+      <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#androidauto">Android Auto</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a> and <a href="#linux">Linux</a>, <a href="#browser">in a browser</a>, and on <a href="#samsung">Samsung TVs from 2021 on</a>.</p>
       <p class="act"><a class="button" id="own" href="#get">Get Everyfin</a> <a class="also" id="others" href="#does">What it does</a></p>
       <p class="small">Free and open source. Still a test version<span class="wide">, for people who like to try things</span>.</p>
     </div>
@@ -189,6 +191,48 @@
     <p class="more"><a href="https://github.com/zackpollard/everyfin/blob/main/docs/parity.md">The whole list, compared with the official app</a></p>
   </section>
 
+  <section class="server" id="server" aria-labelledby="yours">
+    <h2 id="yours">If you run the server</h2>
+    <p class="lede">Our plugin is free, and brings six more things to everybody who watches there. It is optional: everything else on this page works without it.</p>
+
+    <div class="spot evening">
+      <div class="scene">
+        <div class="wall" aria-hidden="true">
+          <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/living-room-night-film-1400.avif"><img src="img/rooms/living-room-night-film-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/living-room-day-1400.avif"><img src="img/rooms/living-room-day-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <picture class="device"><source type="image/avif" srcset="img/screens/tv-pick-for-us-720.avif 720w, img/screens/tv-pick-for-us-1000.avif 1000w, img/screens/tv-pick-for-us-1400.avif 1400w, img/screens/tv-pick-for-us-1920.avif 1920w" sizes="(max-width: 1099px) 90vw, 48vw"><img src="img/screens/tv-pick-for-us-1000.webp" width="1920" height="1080" alt="Pick for us on a TV: Alex and Sam are ticked, Robin and Kim are not. It suggests the film Spring, and four others beside it." loading="lazy" decoding="async"></picture>
+      </div>
+      <div class="say">
+        <h3>Pick for us</h3>
+        <p>Tick who is on the sofa. You get films and series that all of you may see and nobody has begun. What you watch to its end counts as watched for everybody.</p>
+      </div>
+    </div>
+
+    <dl>
+      <div><dt>In a browser</dt><dd>Everybody can open Everyfin <a href="#browser">in a browser</a>, at the address of your server. Nobody has to install anything.</dd></div>
+      <div><dt>Time for children</dt><dd>You say how many minutes they may watch in a day. That holds on every device, and in every app for Jellyfin.</dd></div>
+      <div><dt>Downloads overnight</dt><dd>Order a smaller film for your phone in the evening. The server makes it while nobody watches, and the phone loads it when you open the app.</dd></div>
+      <div><dt>Subtitles</dt><dd>They are there as soon as you turn them on. The server has taken them out beforehand, for what is new and what you are watching.</dd></div>
+      <div><dt>Requests</dt><dd>You connect Seerr once. Then everybody you allow can ask for films and series, without another password.</dd></div>
+    </dl>
+
+    <div class="steps">
+      <h3>How to get it</h3>
+      <p class="need">Jellyfin 10.11 or later. The subtitles need Jellyfin 12, or 10.11 on Linux or in a container.</p>
+      <div class="how">
+        <ol>
+          <li>In Jellyfin’s Dashboard, open Plugins, then Manage Repositories. Press New Repository, call it Everyfin, and paste this address:
+            <span class="copy"><code id="catalogue">https://github.com/<wbr>zackpollard/<wbr>everyfin/<wbr>releases/<wbr>latest/<wbr>download/<wbr>manifest.json</code></span></li>
+          <li>Press Add and go back to Plugins. Choose Available, then Everyfin, then Install. Jellyfin warns of every plugin that does not come from its own people.</li>
+          <li>Restart the server from the Dashboard. That interrupts whoever is watching, so wait for a quiet moment.</li>
+        </ol>
+        <p class="note">After that Everyfin has a page of its own in the Dashboard. Limits, requests and downloads overnight begin when you set them there.</p>
+        <p class="act"><a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide, also to taking it off</a></p>
+      </div>
+    </div>
+  </section>
+
   <section class="get" id="get" aria-labelledby="runs">
     <h2 id="runs">Does it run on what you have?</h2>
     <p class="lede">You need a Jellyfin server and one of these. This is a test version that has been tried on few devices, so <a href="https://github.com/zackpollard/everyfin/issues">say when something is wrong</a>. It is in no app shop, and that is why most systems warn you about it. What they say stands with each.</p>
@@ -263,6 +307,18 @@
         <div class="how">
           <p class="note">One file. Allow it to run, then open it. Nothing is installed.</p>
           <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage">Download<span class="unseen"> Everyfin for Linux</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-linux">How to install it<span class="unseen"> on Linux</span></a></p>
+        </div>
+      </li>
+      <li id="browser" data-short="In a browser">
+        <h3>In a browser</h3>
+        <p class="need">Chrome, Edge, Firefox or Safari on a computer, and Jellyfin 10.11 or later</p>
+        <div class="how">
+          <div class="sides">
+            <p><b>If you watch</b> There is nothing to download. Open the address of your server with <span class="whole">/everyfin</span> at its end, and sign in.</p>
+            <p><b>If you run the server</b> Put our plugin on it once. Then it is there for everybody who has an account.</p>
+          </div>
+          <p class="note">A browser cannot take films along, play on a Chromecast or search by voice. It keeps the screen on only when your server has https, and your server has to convert more for it, such as films in HDR. On a phone or tablet the app is the better choice.</p>
+          <p class="act"><a class="button" href="#server">Put it on your server</a> <a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide<span class="unseen"> to the plugin</span></a></p>
         </div>
       </li>
       <li id="samsung" data-short="Samsung TV">
