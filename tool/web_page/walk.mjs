@@ -84,8 +84,21 @@ for (const file of WEB_SERVERS.split(':')) {
       site.cut();
       await wait('A look at the page', () => isAskedFor() > before);
       assert.equal(await page.run('self.isSame'), true, 'nothing is new');
-      site.isUpdated = true;
-      await leave(() => site.cut());
+      // Once the plugin is gone there is no page to wait for.
+      site.missing = /^index\.html$/;
+      const last = isAskedFor();
+      site.cut();
+      await wait('A look for the page', () => isAskedFor() > last);
+      await sleep(3000);
+      assert.equal(isAskedFor(), last + 1);
+      site.missing = /^$/;
+      // It asks again by itself when nobody could say so at first. The line is cut only once.
+      Object.assign(site, { isUpdated: true, isBehind: true });
+      const then = isAskedFor();
+      site.cut();
+      await wait('Another look at the page', () => isAskedFor() > then + 1);
+      assert.equal(await page.run('self.isSame'), true, 'there is only a proxy');
+      await leave(() => (site.isBehind = false));
       await see('Favourite');
       assert.equal(await getAddress(), address);
     });

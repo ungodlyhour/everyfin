@@ -756,15 +756,19 @@ class FakeBrowserPage implements BrowserPage {
   @override
   void show(List<OpenPage> pages) => this.pages = pages;
 
-  /// Whether the server has another page by now, and how often the app has asked for that and loaded it.
-  bool hasNewer = false;
+  /// Whether the server has another page by now, or null when it does not say. And how often the app has asked for that and
+  /// loaded it.
+  bool? hasNewer = false;
+
+  /// What whoever asks now hears later instead.
+  Future<bool?>? slowAnswer;
   int questions = 0;
   int loads = 0;
 
   @override
-  Future<bool> isOld() async {
+  Future<bool?> isOld() async {
     questions++;
-    return hasNewer;
+    return slowAnswer ?? hasNewer;
   }
 
   @override

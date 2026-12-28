@@ -36,6 +36,8 @@ export async function openSite({ files, server, folders = [''] }) {
     missing: /^$/,
     /** Whether the server has another page by now than the one it was opened with. */
     isUpdated: false,
+    /** Whether only a proxy answers whoever asks for the page. */
+    isBehind: false,
     /** Ends the lines to the server, as it does when it starts again. */
     cut: () => lines.forEach((line) => line.destroy()),
     /** Whether there is no way to the server, nor to this. */
@@ -64,6 +66,7 @@ export async function openSite({ files, server, folders = [''] }) {
       return request.pipe(passed);
     }
     let name = decodeURIComponent(pathname.slice(start.length)) || 'index.html';
+    if (site.isBehind && name === 'index.html') return response.writeHead(502, { 'Content-Type': types['.html'] }).end('<h1>Bad Gateway</h1>');
     if (site.isUpdated && name === 'index.html') {
       return response.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache' }).end(readFileSync(join(files, name), 'utf8').replaceAll(oldStart, newStart));
     }

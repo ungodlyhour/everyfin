@@ -2570,7 +2570,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - Everything comes from the place that the page itself comes from: the drawing engine, the typefaces, and the letters for all languages. Those for Chinese, Thai or Hebrew and the like are fetched once a text needs them.
 - It runs as WebAssembly in Chrome, Edge and their relatives, and as JavaScript elsewhere, also when the first does not come. The measure is how evenly a library moves: at least 60 pictures a second on a laptop's own screen, in each of the browsers. With `?js` behind the address it is always JavaScript.
 - The next visit fetches the page itself anew, and of the rest only what has changed.
-- A tab that stays open while the server gets another version goes on with that by itself. It loads itself anew once the server is back, or once whatever is in the player has been closed, and is in the same place with the same person.
+- A tab that stays open while the server gets another version goes on with that by itself. It loads itself anew once the server is back, or once whatever is in the player has been closed, and is in the same place with the same person. When nobody says at that moment whether there is another page, it asks again by itself.
 
 **Check:** `tool/test_web.sh` with a server of each kind, which also changes the page behind an open tab. Then once with a line of 20 Mbit/s and 40 ms, which the browser's tools for developers can pretend: something is on the screen within half a second. Open a film's page and play a song in another tab, update the plugin and restart the server: the first tab loads itself anew, and the other one when the song is closed.
 

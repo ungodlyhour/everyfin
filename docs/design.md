@@ -991,7 +991,8 @@ The same app is a web page as well (`main_web.dart`, `platform/web/`). `tool/bui
 
 **An old page.** An update takes the files of the page away from under every tab that is open, and what a tab asks for later is not there: letters of other languages, or the script for videos in pieces. So the page looks whether its address has another one by now (`BrowserPage.isOld`), and then loads itself anew at the place where it is (`keepPageNew`).
 - *When it looks:* whenever its line to the server was cut, because a plugin changes only when the server starts again. A tab where nobody was signed in had no line, so it looks when somebody comes and it is older than a minute. Otherwise nothing is asked, so a start is as quick as before.
-- *What it looks at:* the name of `start.js` in the page, which has a checksum of everything else. An answer without such a name, from a proxy or a server without the plugin, says nothing.
+- *What it looks at:* the name of `start.js` in the page, which has a checksum of everything else. A 404 says that the plugin is gone, and that there is nothing to load. Any other answer without such a name, as from a proxy, says nothing, and neither does none at all.
+- *When nothing was said:* it asks again after 1, 5, 15 and then every 30 seconds. Until there is an answer nothing is loaded anew, also when another page was seen before: there could be nothing but an error in its place.
 - *What it waits for:* whatever is open in the player, also while that is paused.
 - *Why the plugin does not keep the old files:* Jellyfin deletes the folder of the old version when it starts. The plugin would have to copy 90 MB somewhere else at every start, for tabs that need a few of them once.
 
@@ -1688,8 +1689,8 @@ Whoever opens the bare address of a Jellyfin server is led to `web/` by Jellyfin
 - **Only the bare address counts**: `/`, and the folder of the server with and without a slash. Jellyfin leads everything outside of its folder to its page as well, and that stays.
 - **Another way would have been Jellyfin's own setting for it** (`DefaultRedirectPath`). It changes all of these together, and for apps as well.
 - **Jellyfin's own apps open the bare address.** The ones for Android and iPhones show whatever is there, in a window of their own, and hand it their player. Those for computers and the Xbox ask with `HEAD` where it leads, and find the server by the `/web` in there. All four would be broken. So only a `GET` of something that calls itself a browser is led to Everyfin: with `Safari/` or `Firefox/` in its name, and without what apps have in there when they show a page (`; wv)` on Android, `WebView2` on an Xbox, nothing of either on an iPhone). Whatever is not known gets Jellyfin's page, as without the plugin.
-- **Nothing is kept.** The answer is a 302 with `no-store`, so the browser asks each time, and the box counts from the next visit on.
 - **Only to a page that can start.** Jellyfin runs a plugin as well that it could unpack only in part: on 12.4 and 10.11 with a disk that was too small, the program and `index.html` were there and the rest was not. So `FrontDoor` looks each time whether the script is there that the page begins with (`WebFolder.IsWhole`). That is the last file of the package.
+- **Nothing is kept.** The answer is a 302 with `no-store`, so the browser asks each time, and the box counts from the next visit on.
 - **Turned off it costs one look at a field for each request**, and turned on a look at the name of the browser. Whoever opens the bare address waits 0.25 ms longer for the look at the page (1.2 ms in all, over 2,000 requests with 12.4).
 
 #### Its features

@@ -97,15 +97,19 @@ class ServerPage implements BrowserPage {
   /// Its start has a checksum of everything in its name, see tool/pack_web.py.
   static final _start = RegExp(r'src="(start\.[^"]+)"');
 
-  /// What is no page of ours says nothing: the plugin may be gone, or only a proxy answers.
+  /// What is no page of ours says nothing, because only a proxy may have answered. Once the plugin is gone there is no page.
   @override
-  Future<bool> isOld() async {
+  Future<bool?> isOld() async {
     try {
       final answer = await web.window.fetch('./'.toJS, web.RequestInit(cache: 'no-cache')).toDart;
+      if (answer.status == 404) {
+        return false;
+      }
+
       final now = _start.firstMatch((await answer.text().toDart).toDart)?[1];
-      return now != null && web.document.querySelector('script[src="$now"]') == null;
+      return now == null ? null : web.document.querySelector('script[src="$now"]') == null;
     } on Object {
-      return false;
+      return null;
     }
   }
 
