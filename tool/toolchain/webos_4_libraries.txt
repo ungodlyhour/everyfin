@@ -1,0 +1,18 @@
+# In place of the libraries in webos_sources.txt, for an engine that runs from webOS 4 on: those of 2016 and 2017, with the C library
+# (2.24) that these TVs have, and a fontconfig a little older than theirs.
+# name kind checksum address
+libc6 library 601950cfcf0e9f705d9a2bff65351dd6e86759cb6573d5ca6ba6cbe98ffaf5d8 http://archive.debian.org/debian/pool/main/g/glibc/libc6_2.24-11%2bdeb9u4_armel.deb
+libc6-dev library cd747f52bf0e39a7fd4f7e41508239c779079c40bc39a466372f5bba10c0933f http://archive.debian.org/debian/pool/main/g/glibc/libc6-dev_2.24-11%2bdeb9u4_armel.deb
+linux-libc-dev library c2200708e1f31ee6362293bdfafc58938340b0b415a3aaf6aa50c4aaa4d2293a http://archive.debian.org/debian/pool/main/l/linux/linux-libc-dev_4.9.228-1_armel.deb
+libgcc1 library 387f00835349688e6ca6f50610de202be10b498855a6f7e39a90204701448763 http://archive.debian.org/debian/pool/main/g/gcc-6/libgcc1_6.3.0-18%2bdeb9u1_armel.deb
+libgcc-6-dev library bc5f84f85f75652ab9b28adae6c2e8fc8ab437458463cde3624bb2b6ac09922f http://archive.debian.org/debian/pool/main/g/gcc-6/libgcc-6-dev_6.3.0-18%2bdeb9u1_armel.deb
+libstdc++6 library e1e05ec07f8164c8f3fc25339a10d432b422ee159f1431a0645a2fe13b3416dc http://archive.debian.org/debian/pool/main/g/gcc-6/libstdc%2b%2b6_6.3.0-18%2bdeb9u1_armel.deb
+libfontconfig1 library c257bfde059b8f7446e9782385f91f6578924ec3e75fecb138209ab2906b3a9b http://archive.debian.org/debian/pool/main/f/fontconfig/libfontconfig1_2.11.0-6.7%2bb1_armel.deb
+libfontconfig1-dev library 23e86b6194f6bed71130179d0a37650b2ef3279c547942bdaf73b78eb01b68b2 http://archive.debian.org/debian/pool/main/f/fontconfig/libfontconfig1-dev_2.11.0-6.7%2bb1_armel.deb
+libfreetype6 library b9751dbec7220c340c386037742ff5a8848c5ff2647c066ed7b36bd7f1897743 http://archive.debian.org/debian/pool/main/f/freetype/libfreetype6_2.6.3-3.2%2bdeb9u1_armel.deb
+libfreetype6-dev library 961967d7845bb0d408ae6d49f665409b23adf64b59da13f18b6bfa93bf51d18a http://archive.debian.org/debian/pool/main/f/freetype/libfreetype6-dev_2.6.3-3.2%2bdeb9u1_armel.deb
+libexpat1 library 8880cf2f8f3425595b0e40da1ed062ec7d8a8421929b61e499ccfaba18e4a8f7 http://archive.debian.org/debian/pool/main/e/expat/libexpat1_2.2.0-2%2bdeb9u3_armel.deb
+libexpat1-dev library 7119a21818ed52d8fb4fcca5422d5408149426e634b19eee2552629f13b0cc77 http://archive.debian.org/debian/pool/main/e/expat/libexpat1-dev_2.2.0-2%2bdeb9u3_armel.deb
+libpng16-16 library 87fd6366b2fd750e4faa5b3d00875f759482faa25a08c34ddc916aa6e2c68b09 http://archive.debian.org/debian/pool/main/libp/libpng1.6/libpng16-16_1.6.28-1%2bdeb9u1_armel.deb
+zlib1g library 54d31bfcc602c78fa936e84fecc9c2707a2544ff8ec0f74b356a99a01966e9b5 http://archive.debian.org/debian/pool/main/z/zlib/zlib1g_1.2.8.dfsg-5_armel.deb
+zlib1g-dev library 21c2668a2fa4404b1b850626b021cb043d7ed38030984289b91264de1d35d470 http://archive.debian.org/debian/pool/main/z/zlib/zlib1g-dev_1.2.8.dfsg-5_armel.deb

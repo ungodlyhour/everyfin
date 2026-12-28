@@ -6,6 +6,8 @@
 #                             processors, more than an hour with four
 #   webos_engine.sh program   the program alone, in seconds
 #   webos_engine.sh key       says by what name the engine is kept, which changes only with what it is made of
+# FOR_WEBOS_4=yes makes another engine, beside the first one, which also runs on TVs of 2018 and 2019: against the older libraries in
+# webos_4_libraries.txt, with the change in webos_4_engine.patch. Nobody has tried it on a TV yet, so nothing uses it by itself.
 # At the end it says the checksums of what is there. Those of the engine have to be the ones in webos_engine.sha256.
 # FROM_SOURCE=yes makes the engine here in any case. KEEP_SOURCE=yes leaves its source there. BUILD_CPUS and BUILD_MEMORY are how
 # much that may take.
@@ -143,6 +145,15 @@ source "$(dirname "$0")/../env.sh"
 recipe=$root/tool/toolchain
 made=$webos_engine_root
 what=${1:-all}
+sums=$recipe/webos_engine.sha256
+if [ "${FOR_WEBOS_4:-}" = yes ]; then
+  sums=$recipe/webos_4_engine.sha256
+  mkdir -p "$made/recipe"
+  cp "$recipe"/{webos_engine.sh,webos.Dockerfile,webos_window.patch} "$made/recipe/"
+  cat "$recipe"/{webos_engine,webos_4_engine}.patch >"$made/recipe/webos_engine.patch"
+  { grep -vE '^[^#]+ library ' "$recipe/webos_sources.txt"; cat "$recipe/webos_4_libraries.txt"; } >"$made/recipe/webos_sources.txt"
+  recipe=$made/recipe
+fi
 
 # What the engine depends on, and nothing else.
 key=$({
@@ -175,8 +186,8 @@ fetch_engine() {
   esac
 
   tar -xJf "$new/packed" -C "$new" engine/{libflutter_engine.so,icudtl.dat,gen_snapshot}
-  (cd "$new" && sha256sum --check --quiet "$recipe/webos_engine.sha256") || {
-    echo "What came from GitHub is not the engine that webos_engine.sha256 describes, so none of it is used. FROM_SOURCE=yes makes it here"
+  (cd "$new" && sha256sum --check --quiet "$sums") || {
+    echo "What came from GitHub is not the engine that ${sums##*/} describes, so none of it is used. FROM_SOURCE=yes makes it here"
     exit 1
   }
   rm -rf "$made/engine"
@@ -202,7 +213,7 @@ fi
 [ -d "$made/engine" ] && [ -d "$made/kit" ] || { echo "$made has no engine. tool/setup.sh webos makes it."; exit 1; }
 run none make_program
 (cd "$made" && sha256sum engine/{libflutter_engine.so,icudtl.dat,gen_snapshot} program/everyfin)
-(cd "$made" && sha256sum --check --quiet "$recipe/webos_engine.sha256") || {
+(cd "$made" && sha256sum --check --quiet "$sums") || {
   echo "This is another engine than the one that was looked at. If you changed something about it, write the new checksums down there."
   exit 1
 }

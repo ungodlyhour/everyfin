@@ -30,8 +30,8 @@ FLUTTER_WEBOS_ROOT=${FLUTTER_WEBOS_ROOT:-$root/.toolchain/flutter-webos}
 OLDER_FLUTTER_WEBOS_ROOT=${OLDER_FLUTTER_WEBOS_ROOT:-$root/.toolchain/flutter-webos-older}
 [ "$webos_ndk_version" != 11.2.0 ] || FLUTTER_WEBOS_ROOT=$OLDER_FLUTTER_WEBOS_ROOT
 WEBOS_NDK_ROOT=${WEBOS_NDK_ROOT:-$root/.toolchain/webos-ndk}
-# What tool/toolchain/webos_engine.sh makes.
-webos_engine_root=${WEBOS_ENGINE_ROOT:-$root/.toolchain/webos-engine}
+# What tool/toolchain/webos_engine.sh makes. FOR_WEBOS_4=yes is for TVs back to webOS 4, see there.
+webos_engine_root=${WEBOS_ENGINE_ROOT:-$root/.toolchain/webos-engine$([ "${FOR_WEBOS_4:-}" != yes ] || echo -4)}
 # Not FLUTTER_ROOT, which every Flutter takes for the folder it lies in itself.
 OFFICIAL_FLUTTER_ROOT=${OFFICIAL_FLUTTER_ROOT:-$root/.toolchain/flutter}
 export PUB_CACHE=${PUB_CACHE:-$root/.toolchain/pub-cache} FLUTTER_SUPPRESS_ANALYTICS=true

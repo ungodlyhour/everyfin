@@ -43,12 +43,13 @@ class Engine(unittest.TestCase):
         self.git(flutter, "commit", "--quiet", "--allow-empty", "--message", "Flutter")
 
         self.recipe.mkdir(parents=True)
-        for name in ("webos_engine.sh", "release_webos_engine.sh", "webos_engine.patch", "webos_sources.txt", "webos.Dockerfile"):
-            shutil.copy(ROOT / "tool/toolchain" / name, self.recipe)
+        for name in (ROOT / "tool/toolchain").glob("*webos*"):
+            shutil.copy(name, self.recipe)
         env = (ROOT / "tool/env.sh").read_text()
         self.write("code/tool/env.sh", re.sub("(?m)^flutter_commit=.*", f"flutter_commit={self.git(flutter, 'rev-parse', 'HEAD')}", env))
         sums = [f"{hashlib.sha256(text.encode()).hexdigest()}  engine/{name}\n" for name, text in FILES.items()]
-        self.write("code/tool/toolchain/webos_engine.sha256", "".join(sums))
+        for name in ("webos_engine", "webos_4_engine"):
+            self.write(f"code/tool/toolchain/{name}.sha256", "".join(sums))
         self.git(self.code, "init", "--quiet")
         self.land()
         self.key = self.run_it("webos_engine.sh", "key").stdout.strip()
@@ -162,6 +163,21 @@ class Engine(unittest.TestCase):
         self.assertIn("none of it is used", run.stdout)
         self.assertFalse((self.made / "engine").exists())
         self.assertFalse(self.has_made_it())
+
+    def test_for_webos_4_is_another_one_against_older_libraries(self):
+        key = self.run_it("webos_engine.sh", "key", FOR_WEBOS_4="yes").stdout.strip()
+
+        run = self.run_it("webos_engine.sh", FOR_WEBOS_4="yes")
+
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertNotEqual(key, self.key)
+        self.assertEqual((self.made / "engine/key").read_text().strip(), key)
+        sources = (self.made / "recipe/webos_sources.txt").read_text()
+        self.assertIn("libc6_2.24", sources)
+        self.assertNotIn("libc6_2.28", sources)
+        self.assertIn("kit archive", sources)
+        self.assertIn("FcPatternGetWithBinding", (self.made / "recipe/webos_engine.patch").read_text())
+        self.assertEqual(self.run_it("webos_engine.sh", "key").stdout.strip(), self.key)
 
     def test_goes_out_as_no_version_of_the_app_and_never_as_the_newest_release(self):
         self.release()

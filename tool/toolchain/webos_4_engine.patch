@@ -1,0 +1,78 @@
+--- a/engine/src/flutter/third_party/skia/src/ports/SkFontMgr_fontconfig.cpp
++++ b/engine/src/flutter/third_party/skia/src/ports/SkFontMgr_fontconfig.cpp
+@@ -165,6 +165,66 @@
+     return matrix;
+ }
+ 
++// Everyfin: TVs with webOS 4 have FontConfig 2.12.1, and this function came with 2.12.5. A weak symbol
++// is null where the library lacks it, and costs nothing where it is there.
++#if FC_VERSION < 21205
++typedef enum { FcValueBindingWeak, FcValueBindingStrong, FcValueBindingSame } FcValueBinding;
++#endif
++extern "C" FcResult FcPatternGetWithBinding(const FcPattern*, const char*, int, FcValue*,
++                                            FcValueBinding*) __attribute__((weak));
++
++/** Whether an element is weak shows in how it is matched, and nowhere else in an older FontConfig:
++ *  a weak one counts less than FC_LANG, any other counts more. So one pattern has the element, another
++ *  has the language, and the better match tells. This is how Skia itself did it before.
++ */
++static bool is_weak(FcPattern* pattern, const char object[], int id) {
++    SkAutoFcObjectSet requestedObjectOnly(FcObjectSetBuild(object, nullptr));
++    SkAutoFcPattern minimal(FcPatternFilter(pattern, requestedObjectOnly));
++    for (int i = 0; i < id; ++i) {
++        FcPatternRemove(minimal, object, 0);
++    }
++    while (FcPatternRemove(minimal, object, 1)) {
++    }
++
++    SkAutoFcLangSet strongLangSet;
++    FcLangSetAdd(strongLangSet, (const FcChar8*)"nomatchlang");
++    SkAutoFcPattern strong(FcPatternDuplicate(minimal));
++    FcPatternAddLangSet(strong, FC_LANG, strongLangSet);
++
++    SkAutoFcLangSet weakLangSet;
++    FcLangSetAdd(weakLangSet, (const FcChar8*)"matchlang");
++    SkAutoFcPattern weak;
++    FcPatternAddString(weak, object, (const FcChar8*)"nomatchstring");
++    FcPatternAddLangSet(weak, FC_LANG, weakLangSet);
++
++    SkAutoFcFontSet fontSet;
++    FcFontSetAdd(fontSet, strong.release());
++    FcFontSetAdd(fontSet, weak.release());
++    FcPatternAddLangSet(minimal, FC_LANG, weakLangSet);
++
++    // It is only there because no match goes without one.
++    SkAutoFcConfig config;
++    FcFontSet* fontSets[1] = { fontSet };
++    FcResult result;
++    SkAutoFcPattern match(FcFontSetMatch(config, fontSets, 1, minimal, &result));
++    FcLangSet* matchLangSet;
++    return match && FcPatternGetLangSet(match, FC_LANG, 0, &matchLangSet) == FcResultMatch &&
++           FcLangEqual == FcLangSetHasLang(matchLangSet, (const FcChar8*)"matchlang");
++}
++
++static FcResult get_with_binding(FcPattern* pattern, const char object[], int id, FcValue* value,
++                                 FcValueBinding* binding) {
++    if (&FcPatternGetWithBinding) {
++        return FcPatternGetWithBinding(pattern, object, id, value, binding);
++    }
++
++    const FcResult result = FcPatternGet(pattern, object, id, value);
++    if (result == FcResultMatch) {
++        *binding = is_weak(pattern, object, id) ? FcValueBindingWeak : FcValueBindingStrong;
++    }
++    return result;
++}
++
+ /** Removes weak elements from either FC_FAMILY or FC_POSTSCRIPT_NAME objects in the property.
+  *  This can be quite expensive, and should not be used more than once per font lookup.
+  *  This removes all of the weak elements after the last strong element.
+@@ -177,7 +237,7 @@
+     for (int id = 0;; ++id) {
+         FcValue value;
+         FcValueBinding binding;
+-        FcResult result = FcPatternGetWithBinding(
++        FcResult result = get_with_binding(
+                 pattern, object, id, &value, &binding);
+         if (result != FcResultMatch) {
+             numIds = id;

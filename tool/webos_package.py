@@ -5,7 +5,7 @@ Says all that is in it and all that it may ask the TV, a line each. tool/toolcha
 tool/build_webos.sh compares. It fails when the app is not the one of this code, when a TV could not start it, and when it has another
 engine than the one that was looked at, or anything of LG's kit, which nobody may hand on.
 """
-import hashlib, io, json, pathlib, re, sys, tarfile, typing
+import hashlib, io, json, os, pathlib, re, sys, tarfile, typing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENGINE = "lib/libflutter_engine.so"
@@ -81,7 +81,9 @@ if __name__ == "__main__":
     package = read(sys.argv[1])
     wanted = json.loads((ROOT / "apps/client/webos/meta/appinfo.json").read_text())
     version = re.search(r"^version: (.+)$", (ROOT / "apps/client/pubspec.yaml").read_text(), re.MULTILINE)[1]
-    sums = dict(reversed(line.split()) for line in (ROOT / "tool/toolchain/webos_engine.sha256").read_text().splitlines())
+    # As for tool/build_webos.sh, which makes the package.
+    engine = "webos_4_engine" if os.environ.get("FOR_WEBOS_4") == "yes" else "webos_engine"
+    sums = dict(reversed(line.split()) for line in (ROOT / f"tool/toolchain/{engine}.sha256").read_text().splitlines())
     faults = find_faults(package, wanted, version, sums["engine/libflutter_engine.so"])
     print("\n".join(faults or describe(package)))
     sys.exit(bool(faults))
