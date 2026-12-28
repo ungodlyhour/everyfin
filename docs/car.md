@@ -41,24 +41,33 @@ To try it, make a device of the kind "Automotive" in the Device Manager of Andro
 
 ## Films on the screen of a parked car, from a phone
 
-**Google does not support this.** Android Auto shows games of a phone on the screen of a parked car, and there is a file of Everyfin that says it is one. That works for others today, with Android Auto 17 on Android 17. An update of Android Auto may end it on any day. The way that Google plans for films is for a few makers of cars and of apps so far, and needs Android 17.
+**Google does not support this.** Android Auto shows games of a phone on the screen of a parked car, and there is an app of ours that says it is one: "Everyfin video". An update of Android Auto may end it on any day. The way that Google plans for films is for a few makers of cars and of apps so far, and needs Android 17.
 
-**It has not worked in a real car yet.** The one time that somebody tried, in December 2026, Android Auto had "Everyfin" with its lists and sound, but not "Everyfin video". Nobody knows yet whether that was the phone, the car or this file. What has been tried is an emulator with a second screen, which has no Android Auto. So nobody knows either how it looks in a car, and what the car itself does with it when you drive off. The picture does not depend on the last one: see below when there is one.
+**It has worked in one real car so far**, a Leapmotor B10 in December 2026, with live TV and after the phone had been restarted. A film, any other car, and what the car does with it when you drive off have not been tried in a real one. Films and channels play on the second screen of an emulator, which has no Android Auto. The picture does not depend on what the car does: see below when there is one.
 
-It takes a phone with Android 15 or newer, and no computer. The file is in every release after 0.2.0:
+"Everyfin video" stands beside Everyfin on the phone and has the same pages. Everyfin stays as it is, with its lists and its sound in the car. What you watch in one of them, the other knows from your server.
+
+It takes a phone with Android 15 or newer, and no computer. The app is in every release after 0.5.0:
 
 1. On the phone, open [`https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk). It leads to the newest version.
-2. Open the file and press "Install". The first time, Android wants you to allow your browser to install apps, [as with the usual file](../README.md#trying-it-on-an-android-phone-or-tablet). It goes over the Everyfin that is there, and everybody stays signed in.
-3. Allow "Unknown sources" in Android Auto, as described [above](#letting-android-auto-show-it), and plug the phone in anew.
-4. While the car is parked, look for "Everyfin video" among the apps on its screen. "Everyfin" beside it is what was there before: lists and sound. If it is not there, look under "Customize launcher" in the settings of Android Auto.
-5. If it is not there either, restart the phone and plug it in anew. Two things may keep it away for good: a car that tells Android Auto that its screen cannot be touched gets no such apps, and Android Auto may leave out the second entry of an app that is there for its music already. [AABrowser](https://github.com/kododake/AABrowser), a browser for cars, asks for its place in the same way. Where that one shows up, the reason is Everyfin's.
+2. Open the file and press "Install". The first time, Android wants you to allow your browser to install apps, [as with the usual file](../README.md#trying-it-on-an-android-phone-or-tablet).
+3. Open "Everyfin video" on the phone and press "Sign in with Everyfin on this phone". Everyfin opens and asks who. Nobody has to type anything, and each app has a sign-in of its own. That takes an Everyfin after 0.5.0. Without one, sign in as you do anywhere else.
+4. Restart the phone, once. In the car where it worked, the app was only there after that.
+5. Allow "Unknown sources" in Android Auto, as described [above](#letting-android-auto-show-it), and plug the phone in.
+6. While the car is parked, look for "Everyfin video" among the apps on its screen. If it is not there, look under "Customize launcher" in the settings of Android Auto.
+
+If it is not there either, it may be the car: one that tells Android Auto that its screen cannot be touched gets no such apps. [AABrowser](https://github.com/kododake/AABrowser), a browser for cars, asks for its place in the same way. Where that one shows up, the reason is Everyfin's.
 
 Put the phone where it lies still: in the tray, not in your hand or your pocket. The picture comes eight seconds after nothing has moved any more. Until then, and whenever the phone moves, there is only the sound. That is how Everyfin makes sure that nobody sees a film while the car drives, because Android Auto does not tell it whether it does. After the phone has moved, or after a look at something else on the car's screen, touch the sign for "Watch" to have the picture back, and do that only when the car is parked.
 
-When a new version is there, Everyfin says so on the phone, never on the car's screen, and fetches the file for the car again. To go back to the usual Everyfin, install [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk) over this one. Everybody stays signed in then as well.
+When a new version is there, "Everyfin video" says so on the phone, never on the car's screen, and fetches it by itself. Nobody has tried yet whether the phone needs a restart after that as well.
+
+### If you have the file for the car from 0.5.0 or before
+
+That one was Everyfin itself with the car's screen in it. With its next update it becomes the usual Everyfin, everybody stays signed in, and it says once that the car has an app of its own now. Do the steps above for that one.
 
 ### Making the file yourself
 
-`CAR_SCREEN=yes tool/build_android.sh` makes `apps/client/build/android/everyfin-car.apk`, and `adb install -r everyfin-car.apk` installs it. It takes `ANDROID_KEYS` as every other version does. Only a file with the same key goes over the Everyfin that is there. One with a key of your own does not go over the one from GitHub, nor the other way round, unless you remove Everyfin first, and then everybody signs in again.
+`CAR_SCREEN=yes tool/build_android.sh` makes `apps/client/build/android/everyfin-car.apk`, and `adb install -r everyfin-car.apk` installs it. It takes `ANDROID_KEYS` as every other version does. Everyfin only signs in an app with the same key as its own, so make both files yourself, or neither, or sign in by hand. A file with a key of your own does not go over the one from GitHub either.
 
-Without a car, any second display of an emulator with Android 15 or newer will do. `adb shell settings put global overlay_display_devices 800x480/160` adds one, `adb shell am start --display 2 -n org.everyfin/.CarDoor` puts the app there, and `adb emu sensor set acceleration 1:0:9.81` moves the phone. The number of the display is in `adb shell dumpsys display`. Android Auto is not there to say that this is a car, so without a stand-in for that (a provider called `androidx.car.app.connection` that answers 2) it counts as a monitor.
+Without a car, any second display of an emulator with Android 15 or newer will do. `adb shell settings put global overlay_display_devices 800x480/160` adds one, `adb shell am start --display 2 -n org.everyfin.car/org.everyfin.CarDoor` puts the app there, and `adb emu sensor set acceleration 1:0:9.81` moves the phone. The number of the display is in `adb shell dumpsys display`. Android Auto is not there to say that this is a car, so without a stand-in for that (a provider called `androidx.car.app.connection` that answers 2) it counts as a monitor.
