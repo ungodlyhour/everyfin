@@ -10,7 +10,7 @@
 #   idle:<seconds>    writes down how often the app wakes up while nothing happens
 #   move:"<x> <y>", click, wheel:<steps>    the pointer of the remote
 #   type:<text>       from the keyboard on the screen, once a text field has asked for it
-#   hide, show        another app in front, and back
+#   hide, show        another app in front, which has the buttons then, and back
 #   again             the app is started while it runs
 #   close, start      the TV closes the app, somebody starts it again
 #   film:"<rules>"    what is in the next film and how the TV behaves, as described in apps/client/test/stand_ins/ndl_media.cc

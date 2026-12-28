@@ -52,7 +52,7 @@ expect "the pointer" "heard: pointer at 500 300" "heard: pointer at 600 300" "he
 expect "the arrow goes with a button, and comes with the pointer" "arrow is that of the TV" "arrow is a picture of the app" "arrow is that of the TV"
 expect_none "the TV takes every wish for the arrow" "\[tv\] refused"
 
-try "The TV" idle:5 down:left focus:0 up:left focus:1 left down:right hide up:right show right bus:'getPowerState {"returnValue":true,"state":"Active Standby"}' again \
+try "The TV" idle:5 down:left focus:0 up:left focus:1 left down:right hide up:right hold:up show right bus:'getPowerState {"returnValue":true,"state":"Active Standby"}' again \
   bus:'getSystemSettings {"returnValue":true,"settings":{"localeInfo":{"locales":{"UI":"zh-Hant-TW"}}}}' wait:2 close wait:4
 both
 expect "it is told that the app is there" "The TV says of the app: .*registered"
@@ -64,7 +64,7 @@ expect "a window for films" "heard: film window _Window_Id_1"
 expect "a film has its place" "shows 0,0 720x576 of 0,0 720x576 at 320,180 1280x720"
 expect "out of sight and back" "heard: state paused" "heard: state resumed"
 expect "a button counts as let go once somebody else has the buttons" "heard: button down left" "heard: button up left" "heard: button down left"
-expect "and once another app is in front" "heard: button down right" "heard: button up right" "heard: button down right"
+expect "and once another app is in front, which hears the end of it" "heard: button down right" "heard: button up right" "heard: button down right"
 expect_none "and is not held for ever" "heard: button again"
 expect "it stays the same one when somebody opens it again" "\"event\":\"relaunch\""
 expect_none "and is not started anew" "starts it anew"

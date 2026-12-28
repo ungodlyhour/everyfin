@@ -226,9 +226,25 @@ static void press(double code, enum wl_keyboard_key_state state, const struct ti
   notify_key(&seat, now, code, state, STATE_UPDATE_AUTOMATIC);
 }
 
+// With another app in front the buttons go there, also the end of one that was still held. The app is not told that it has lost them.
+static const struct weston_keyboard_grab_interface other_app_functions = {.key = nothing, .modifiers = nothing, .cancel = nothing};
+static struct weston_keyboard_grab other_app = {.interface = &other_app_functions};
+static void give_buttons(uint32_t state) {
+  struct weston_keyboard* keys = weston_seat_get_keyboard(&seat);
+  if (state == WL_WEBOS_SHELL_SURFACE_STATE_MINIMIZED) {
+    weston_keyboard_start_grab(keys, &other_app);
+  } else {
+    weston_keyboard_end_grab(keys);
+  }
+}
+
 // Weston passes a button on once, and leaves the rest to the app. On a TV it comes again and again, always as a new press.
 static void press_again(uint32_t code, const struct timespec* now) {
   struct weston_keyboard* keys = weston_seat_get_keyboard(&seat);
+  if (keys->grab == &other_app) {
+    return;
+  }
+
   struct wl_resource* hears;
   wl_resource_for_each(hears, &keys->focus_resource_list) {
     wl_keyboard_send_key(hears, wl_display_next_serial(compositor->wl_display), now->tv_sec * 1000 + now->tv_nsec / 1000000, code,
@@ -277,6 +293,7 @@ static void obey(const char* line) {
     weston_seat_set_keyboard_focus(&seat, first ? app : NULL);
   }
   if (IS("state") && window) {
+    give_buttons(first);
     wl_webos_shell_surface_send_state_about_to_change(window, first);
     wl_webos_shell_surface_send_state_changed(window, first);
   }
