@@ -153,7 +153,7 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 ## Trying it on an LG TV
 
-This is a test version, which comes with every release after 0.4.0. It has run on one LG TV so far, an OLED of 2025. It plays on TVs with webOS 26, version 11.2 or later. That is what TVs of 2026 come with, and LG is bringing it to many of 2022 to 2025 as a free update, one model after the other. What yours has, and whether there is more for it, is in "All Settings", "Support", "Software Update". On older ones, from webOS 5 on, the app should open, but nothing plays, and it says that the TV needs webOS 26.
+This is a test version. It has run on one LG TV so far, an OLED of 2025. It plays on TVs with webOS 26, version 11.2 or later. That is what TVs of 2026 come with, and LG is bringing it to many of 2022 to 2025 as a free update, one model after the other. What yours has, and whether there is more for it, is in "All Settings", "Support", "Software Update". On older ones, from webOS 5 on, the app should open, but nothing plays, and it says that the TV needs webOS 26.
 
 You need a computer or an Android phone in the same network as the TV, and an account for developers at LG, which costs nothing. The menus can have slightly different names on yours.
 

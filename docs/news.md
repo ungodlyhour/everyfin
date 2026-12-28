@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.5.0
+
+Everyfin runs on LG TVs with webOS 26 now. With our plugin on your server, films that it makes overnight load by themselves onto an Android phone or tablet that charges on Wi-Fi, so they are there in the morning.
+
 ## 0.4.0
 
 With our new plugin on your server: Pick for us, time limits for children, films converted overnight, and Everyfin in a browser. Requests say about when they arrive. Live channels start sooner. A video held for double speed is no longer covered by the controls.
