@@ -97,7 +97,7 @@ You say how many minutes somebody may watch in a day, and that holds on every de
 
 In Everyfin itself you find the same as "Time for children" in the settings, under Server, and behind your own face once somebody has a limit. There it counts with each press.
 
-- **"15 more minutes"** is for today alone, and again and again if you like. It works while a film runs, and also when their time is over: in Everyfin the film then waits on their screen with "Keep watching". There you can give more at their TV as well, if you have signed in on it and have a PIN.
+- **"15 more minutes"** is for today alone, and again and again if you like. What was too much can be taken back. It works while a film runs, and also when their time is over: in Everyfin the film then waits on their screen with "Keep watching". There you can give more at their TV as well, if you have signed in on it and have a PIN.
 - Films, series, recordings and live TV count, also when an app is told not to note what is watched. A pause does not count, and two devices at once cost no more than one. Music and audiobooks do not count, and go on when the time is over.
 - They hear when ten minutes are left, and when one is. Then the film stops and keeps its place. An episode with ten minutes left at most may finish.
 - An app that does not obey gets nothing more of the film after ten seconds. It may show for a while what it has loaded already.

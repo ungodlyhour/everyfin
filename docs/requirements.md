@@ -2740,7 +2740,7 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-7: time for children
 
 - An administrator says on the page of the plugin or in the client (PPL-10) how many minutes somebody may watch in a day, and if they like, which days have others. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
-- They can give 15 minutes more for today, as often as they like, and take them back. The same press never counts twice. It works while a film runs and when the time is over, and is gone with the next day.
+- They can give 15 minutes more for today, as often as they like, and take them back, both in the client and on the page. The same press never counts twice. It works while a film runs and when the time is over, and is gone with the next day.
 - When two administrators change the time of the same person, the second one is told and nothing of the first is lost.
 - It holds in every app for Jellyfin, on every device together: films, series, recordings and live TV, as they are and converted, also in private and as a copy. Music, audiobooks and books do not count and go on.
 - What counts is the time in which something plays. A pause costs nothing, two devices at once cost no more than one, and a TV that was switched off costs nothing more, also when the server starts again meanwhile. What no player tells of costs as much as the film in it lasts, however quickly it was loaded. It shares its time with other devices as well, except for what was loaded for later.

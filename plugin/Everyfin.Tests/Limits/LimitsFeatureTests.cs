@@ -100,7 +100,7 @@ public sealed class LimitsFeatureTests : IDisposable
 
         Assert.Equal("""{"on":true,"minutes":120,"people":null}""", Describe(_kim));
         Assert.Equal(
-            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120"},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":""}]}""",
+            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120","extra":0},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":"","extra":0}]}""",
             JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
@@ -522,6 +522,8 @@ public sealed class LimitsFeatureTests : IDisposable
 
         _sut = NewSut();
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
+        // The page offers to take it back.
+        Assert.Contains("""rev":"1","extra":15}""", JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
     [Theory]

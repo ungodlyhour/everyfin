@@ -134,7 +134,9 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
     [GeneratedRegex("^[A-Za-z0-9-]{1,64}$")]
     private static partial Regex OrderName();
 
-    private static object ShowForPage(Child child, Limit limit) => new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev };
+    /// <summary>With how many minutes they were given for today.</summary>
+    private object ShowForPage(Child child, Limit limit) =>
+        new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev, Extra = (int)(keeper.Find(child.Id)?.Extra.TotalMinutes ?? 0) };
 
     private Child? FindChild(Guid person) => children.GetAll().FirstOrDefault(child => child.Id == person);
 

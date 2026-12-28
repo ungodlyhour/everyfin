@@ -32,7 +32,7 @@
       const readMinutes = (input) => input.value === '' ? null : Number(input.value);
       const newOrder = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 
-      const addPerson = ({ id, name, minutes, days, rev }) => {
+      const addPerson = ({ id, name, minutes, days, rev, extra }) => {
         const person = addTo(list, 'div', { className: 'everyfin-child' });
         person.dataset.person = id;
         person.style.marginBottom = '1em';
@@ -47,20 +47,31 @@
         person.read = () => ({ rev, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
 
         if (!rev) return;
-        const more = addTo(person, 'button', { type: 'button', className: 'raised everyfin-more', textContent: '15 more minutes today' });
+        const [more, less] = [[15, 'everyfin-more', '15 more minutes today'], [-15, 'everyfin-less', 'Take 15 minutes back']].map(([minutes, className, textContent]) => {
+          const button = addTo(person, 'button', { type: 'button', className: 'raised ' + className, textContent });
+          button.style.marginRight = '1em';
+          button.addEventListener('click', () => give(minutes));
+          return button;
+        });
         const said = addTo(person, 'span', { className: 'fieldDescription' });
         said.setAttribute('role', 'status');
-        said.style.marginLeft = '1em';
-        more.addEventListener('click', async () => {
-          more.disabled = true;
+        const show = (left, given) => {
+          less.style.display = given > 0 ? '' : 'none';
+          said.textContent = left + (given > 0 ? ' ' + given + ' minutes were given for today.' : '');
+        };
+        const give = async (minutes) => {
+          more.disabled = less.disabled = true;
           try {
-            const now = await everyfinPage.ask('POST', 'limits/1/people/' + id + '/today', { more: 15, order: newOrder() });
-            said.textContent = 'Now ' + Math.ceil(now.today.left / 60) + ' minutes are left today.';
+            const { today } = await everyfinPage.ask('POST', 'limits/1/people/' + id + '/today', { more: minutes, order: newOrder() });
+            show(today.left === null ? 'There is no limit today.' : 'Now ' + Math.ceil(today.left / 60) + ' minutes are left today.', Math.floor(today.extra / 60));
           } catch {
             said.textContent = 'That did not work. Try it again.';
           }
-          more.disabled = false;
-        });
+          more.disabled = less.disabled = false;
+          // The one that was pressed may be gone.
+          (minutes < 0 && less.style.display !== 'none' ? less : more).focus();
+        };
+        show('', extra);
       };
 
       part.show = (settings) => {
