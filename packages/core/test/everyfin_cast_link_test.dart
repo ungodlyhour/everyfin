@@ -1301,6 +1301,28 @@ void main() {
       expect((ctx.ended.length, ctx.ours.phase), (0, 'playing'));
     });
 
+    checkPage('is over then, and choosing the device for nothing leaves the film its sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx
+        ..sut.stop()
+        ..hasGoogle = false
+        ..restart();
+
+      expect(await ctx.cast(), isTrue);
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.tokens, contains('cast-token-1'));
+      expect((ctx.ended.length, ctx.ours.phase), (0, 'playing'));
+
+      ctx
+        ..hasGoogle = true
+        ..restart();
+      expect(await ctx.cast(), isTrue);
+      expect((ctx.remote.item!.id, ctx.ourPages.length), ('a', 1));
+    });
+
     checkPage('is possible after the device was let go of, and signs out with everything', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);

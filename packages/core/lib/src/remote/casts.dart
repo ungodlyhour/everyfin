@@ -638,8 +638,9 @@ class Casts {
       await link.meet();
     }
     final kept = _readKept();
-    // What was sent there is over, and so is its sign-in when this lets go of the device.
-    _letIn = kept?.device.id == cast.device.id ? cast : _letIn;
+    // On another page than this one it may still be on. Otherwise it is over, and so is its sign-in when this lets go of the device.
+    final isStillOn = kept?.page != cast.page!.id && shown?.id == kept?.page;
+    _letIn = kept?.device.id == cast.device.id && !isStillOn ? cast : _letIn;
     cast.isFree = isFree && (kept == null || kept.device.id == cast.device.id);
   }
 
