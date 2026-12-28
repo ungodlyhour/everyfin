@@ -58,12 +58,12 @@ class DeviceRequest {
   static DeviceRequest? tryParse(String text) {
     final read = Uri.tryParse(text);
     final isOverDoorstep = read?.host == _doorstep.host && read?.path == _doorstep.path;
-    final parts = isOverDoorstep
-        // The signs around an IPv6 address are written as numbers there.
-        ? read!.fragment.replaceFirst('%5B', '[').replaceFirst('%5D', ']').split('?')
-        : text.split('$_serverPage?');
+    final parts = isOverDoorstep ? _behindDoorstep(read!.fragment) : text.split('$_serverPage?');
+    if (parts.length != 2) {
+      return null;
+    }
     final server = Uri.tryParse(parts.first);
-    final facts = parts.length == 2 ? _readFacts(parts.last) : const <String, String>{};
+    final facts = _readFacts(parts.last);
     final code = facts['code'] ?? '';
     if (server == null || !const {'http', 'https'}.contains(server.scheme) || server.host.isEmpty) {
       return null;
@@ -77,6 +77,19 @@ class DeviceRequest {
             device: facts['on'],
           )
         : null;
+  }
+
+  static List<String> _behindDoorstep(String fragment) {
+    // Some cameras encode everything behind the # again. Otherwise leave the escapes in the name of the TV alone.
+    if (!fragment.contains('?')) {
+      try {
+        fragment = Uri.decodeComponent(fragment);
+      } on FormatException {
+        return const [];
+      }
+    }
+    // The signs around an IPv6 address are written as numbers there.
+    return fragment.replaceFirst('%5B', '[').replaceFirst('%5D', ']').split('?');
   }
 
   static Map<String, String> _readFacts(String facts) {

@@ -14,12 +14,25 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
       Refresh.shared.end()
     #endif
     let window = UIWindow(windowScene: scene as! UIWindowScene)
-    window.rootViewController = AppController(isComingBack: session.stateRestorationActivity != nil)
+    window.rootViewController = AppController(isComingBack: session.stateRestorationActivity?.activityType == Self.note)
     session.stateRestorationActivity = nil
     self.window = window
     window.makeKeyAndVisible()
     hear(options.urlContexts)
+    #if os(iOS)
+      for activity in options.userActivities { hear(activity) }
+    #endif
   }
+
+  #if os(iOS)
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) { hear(userActivity) }
+
+    private func hear(_ activity: NSUserActivity) {
+      if activity.activityType == NSUserActivityTypeBrowsingWeb, let address = activity.webpageURL {
+        Links.shared.hear(address)
+      }
+    }
+  #endif
 
   func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) { hear(contexts) }
 

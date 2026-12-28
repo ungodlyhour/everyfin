@@ -55,12 +55,15 @@ void main() {
         server: Uri.parse('https://films.example.org/jellyfin'),
       );
 
-      final read = DeviceRequest.tryParse('${shown.getAddress()}')!;
+      final address = shown.getAddress();
+      for (final fragment in [address.fragment, Uri.encodeComponent(address.fragment)]) {
+        final read = DeviceRequest.tryParse('$doorstepAddress#$fragment')!;
 
-      expect(read.server, Uri.parse('https://films.example.org/jellyfin'));
-      expect(read.codes, ['482913', '111222', '333444']);
-      expect(read.serverMark, '1a2b3c4d');
-      expect(read.device, 'Zoë & Söhne #1 100% ☕');
+        expect(read.server, Uri.parse('https://films.example.org/jellyfin'));
+        expect(read.codes, ['482913', '111222', '333444']);
+        expect(read.serverMark, '1a2b3c4d');
+        expect(read.device, 'Zoë & Söhne #1 100% ☕');
+      }
     });
 
     test('reads the code of a version that led to the page of the server', () {
@@ -85,6 +88,8 @@ void main() {
 
         expect('${shown.getAddress()}', code);
         expect(DeviceRequest.tryParse(code)?.server, Uri.parse(server));
+        final encoded = Uri.encodeComponent(shown.getAddress().fragment);
+        expect(DeviceRequest.tryParse('$doorstepAddress#$encoded')?.server, Uri.parse(server));
       });
     }
 
@@ -111,6 +116,7 @@ void main() {
       ('letters that are none', 'http://10.0.0.2:8096/web/#/quickconnect?code=482913&on=%ff%fe'),
       ('our page without anything', doorstepAddress),
       ('our page with something else', '$doorstepAddress#hello'),
+      ('our page with broken letters', '$doorstepAddress#https%3A%2F%2Fserver%3Fcode%3D482913%FF'),
       ('our page with a script', '$doorstepAddress#javascript:alert(1)?code=482913'),
       ('our page without a number', '$doorstepAddress#http://10.0.0.2:8096?more=482913'),
     ]) {

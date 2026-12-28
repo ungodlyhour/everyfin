@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["82V59FJ77X.org.everyfin"],
+        "components": [{ "/": "/in", "#": "?*" }]
+      }
+    ]
+  }
+}

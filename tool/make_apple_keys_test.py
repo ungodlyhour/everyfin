@@ -14,6 +14,7 @@ KEY_ID = "TRY4567890"
 ISSUER = "57246542-96fe-1a63-e053-0824d011072a"
 BETWEEN = "/between.cer"
 IDS, CERTIFICATES, PROFILES = "/v1/bundleIds", "/v1/certificates", "/v1/profiles"
+CAPABILITIES = "/v1/bundleIdCapabilities"
 # The days of Apple and of the tool are those of UTC, and it may be tomorrow here already.
 TODAY = datetime.datetime.now(datetime.timezone.utc).date()
 NEXT_YEAR = f"{TODAY + datetime.timedelta(days=365)}T10:00:00.000+00:00"
@@ -47,6 +48,10 @@ class Apple(http.server.BaseHTTPRequestHandler):
         if path == BETWEEN:
             return self.answer(self.server.between) if self.server.between else self.answer(b"", 404)
         filters = dict(urllib.parse.parse_qsl(query))
+        if path.endswith("/bundleIdCapabilities"):
+            if filters:
+                return self.answer({"errors": [{"title": "A parameter has an invalid value", "detail": "This relationship does not support this parameter.", "code": "PARAMETER_ERROR.ILLEGAL"}]}, 400)
+            return self.handle_question("GET", path, filters, lambda: self.server.capabilities.get(path.split("/")[3], []))
         self.handle_question("GET", path, filters, lambda: [each for each in self.server.has[path] if self.fits(each["attributes"], filters)])
 
     def do_POST(self):
@@ -83,6 +88,8 @@ class Server(http.server.HTTPServer):
         self.folder, self.asked, self.refuses = folder, [], {}
         self.reached, self.goes_on = threading.Event(), threading.Event()
         self.has = {IDS: [new_id(f"{keys.NAME}.dev")], CERTIFICATES: [], PROFILES: []}
+        self.capabilities = {}
+        self.domains = "*"
         # Signs certificates and profiles alike.
         keys.write_certificate(folder, kind="Between")
         self.between = keys.openssl("x509", "-in", folder / "certificate.pem", "-outform", "der")
@@ -93,13 +100,17 @@ class Server(http.server.HTTPServer):
             super().handle_error(*details)
 
     def make(self, path, wanted):
+        if path == CAPABILITIES:
+            app = wanted["relationships"]["bundleId"]["data"]["id"]
+            self.capabilities.setdefault(app, []).append(wanted)
+            return wanted
         thing = {"type": wanted["type"], "id": f"{wanted['type']}-{len(self.has[path])}", "attributes": dict(wanted["attributes"])}
         if path == CERTIFICATES:
             thing["attributes"] |= self.sign(wanted["attributes"]["csrContent"])
         if path == PROFILES:
             [signed] = [each for each in self.has[CERTIFICATES] if each["id"] == wanted["relationships"]["certificates"]["data"][0]["id"]]
             [system] = [system for system, kind in make_apple_keys.PROFILES.items() if kind == wanted["attributes"]["profileType"]]
-            keys.write_profile(self.folder, system, DeveloperCertificates=[base64.b64decode(signed["attributes"]["certificateContent"])])
+            keys.write_profile(self.folder, system, domains=self.domains, DeveloperCertificates=[base64.b64decode(signed["attributes"]["certificateContent"])])
             content = base64.b64encode((self.folder / f"{system}.mobileprovision").read_bytes()).decode()
             thing["attributes"] |= {"profileContent": content, "profileState": "ACTIVE", "expirationDate": NEXT_YEAR}
         self.has[path].append(thing)
@@ -184,7 +195,7 @@ class Making(unittest.TestCase):
     def test_makes_all_that_signing_wants(self):
         code, said = self.run_command()
 
-        self.assertEqual((code, self.read_made()), (0, [IDS, CERTIFICATES, PROFILES, PROFILES]), said)
+        self.assertEqual((code, self.read_made()), (0, [IDS, CERTIFICATES, CAPABILITIES, PROFILES, PROFILES]), said)
         for system in keys.PLATFORMS:
             done = self.sign_app(system)
             self.assertEqual(done.returncode, 0, done.stderr)
@@ -202,6 +213,11 @@ class Making(unittest.TestCase):
         [certificate] = self.read_wanted(CERTIFICATES)
         self.assertEqual(certificate["attributes"]["certificateType"], "DISTRIBUTION")
         self.assertNotIn("PRIVATE KEY", json.dumps(certificate))
+        self.assertEqual(self.read_wanted(CAPABILITIES), [{
+            "type": "bundleIdCapabilities",
+            "attributes": {"capabilityType": "ASSOCIATED_DOMAINS"},
+            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": self.apple.has[IDS][1]["id"]}}},
+        }])
         profiles = self.read_wanted(PROFILES)
         self.assertEqual([each["attributes"]["profileType"] for each in profiles], ["IOS_APP_STORE", "TVOS_APP_STORE"])
         for each in profiles:
@@ -231,11 +247,12 @@ class Making(unittest.TestCase):
         self.assertEqual({name: (self.folder / name).read_bytes() for name in before}, before)
 
     def test_goes_on_where_it_stopped(self):
-        for path in (IDS, CERTIFICATES, PROFILES):
+        for path in (IDS, CERTIFICATES, CAPABILITIES, PROFILES):
             for trouble in (HANGS_UP, MAKES_IT_AND_HANGS_UP, new_refusal(500, "UNEXPECTED_ERROR", "Try again.")):
                 with self.subTest(path, trouble=trouble):
                     shutil.rmtree(self.folder, ignore_errors=True)
                     self.apple.has = {IDS: [], CERTIFICATES: [], PROFILES: []}
+                    self.apple.capabilities.clear()
                     self.apple.refuses = {("POST", path): trouble}
                     stopped, said = self.run_command()
                     self.assertEqual(stopped, 1)
@@ -268,7 +285,7 @@ class Making(unittest.TestCase):
         self.assertIn("It can still come", said)
         self.apple.has[CERTIFICATES] = late
         code, said = self.run_command()
-        self.assertEqual((code, self.read_made()), (0, [PROFILES, PROFILES]), said)
+        self.assertEqual((code, self.read_made()), (0, [CAPABILITIES, PROFILES, PROFILES]), said)
 
     def test_need_not_wait_after_a_refusal(self):
         self.apple.refuses = {("POST", CERTIFICATES): new_refusal(403, "FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED", "It has not been signed.")}
@@ -288,6 +305,62 @@ class Making(unittest.TestCase):
 
         self.assertEqual((code, len(self.apple.has[PROFILES])), (0, 3), said)
         self.assertEqual(self.apple.has[PROFILES][2]["attributes"]["name"], f"{ios['attributes']['name']} 2")
+
+    def test_enabling_links_replaces_both_profiles_even_while_apple_still_calls_them_active(self):
+        self.run_command()
+        self.apple.capabilities.clear()
+        self.apple.asked.clear()
+        # Only these two files of the certificate were kept.
+        packed = (self.folder / "distribution.p12").read_bytes()
+        for name in ("key.pem", "ios.mobileprovision", "tvos.mobileprovision"):
+            (self.folder / name).unlink()
+        self.assertIn("ASSOCIATED_DOMAINS is off", self.run_command("--look", self.folder)[1])
+        self.assertEqual(self.read_made(), [])
+        self.apple.refuses = {("POST", CAPABILITIES): MAKES_IT_AND_HANGS_UP}
+        self.assertEqual(self.run_command()[0], 1)
+        self.apple.refuses.clear()
+
+        code, said = self.run_command()
+
+        self.assertEqual((code, self.read_made()), (0, [CAPABILITIES, PROFILES, PROFILES]), said)
+        self.assertEqual([each["attributes"]["profileType"] for each in self.read_wanted(PROFILES)], ["IOS_APP_STORE", "TVOS_APP_STORE"])
+        self.assertEqual((self.folder / "distribution.p12").read_bytes(), packed)
+        self.assertFalse((self.folder / "key.pem").exists())
+
+    def test_a_damaged_or_expired_certificate_stops_before_turning_on_links(self):
+        self.run_command()
+        self.apple.capabilities.clear()
+        self.apple.asked.clear()
+        (self.folder / "key.pem").unlink()
+        password = self.read("password")
+        (self.folder / "password").write_text("something else")
+
+        code, said = self.run_command()
+
+        self.assertEqual((code, self.read_made()), (1, []))
+        self.assertIn("distribution.p12", said)
+        (self.folder / "password").write_text(password)
+        self.apple.has[CERTIFICATES][0]["attributes"]["expirationDate"] = YESTERDAY
+        code, said = self.run_command()
+        self.assertEqual((code, self.read_made()), (1, []))
+        self.assertIn("no current certificate", said)
+
+    def test_an_active_profile_without_links_is_no_use_for_ios(self):
+        self.apple.domains = None
+        code, said = self.run_command()
+        self.assertEqual(code, 1)
+        self.assertIn("does not allow applinks:everyfin.org", said)
+        self.assertFalse((self.folder / "ios.mobileprovision").exists())
+        self.apple.domains = ["applinks:everyfin.org"]
+        self.apple.asked.clear()
+
+        code, said = self.run_command()
+
+        self.assertEqual((code, self.read_made()), (0, [PROFILES, PROFILES]), said)
+        self.assertEqual(self.sign_app("ios").returncode, 0)
+        self.apple.asked.clear()
+        self.assertEqual(self.run_command()[0], 0)
+        self.assertEqual(self.read_made(), [])
 
     def test_leaves_no_key_behind_when_it_is_ended_from_outside(self):
         self.addCleanup(self.apple.goes_on.set)
@@ -342,12 +415,13 @@ class Making(unittest.TestCase):
         }
         self.apple.has = {path: [json.loads(json.dumps(other))] for path, other in others.items()}
         self.apple.has[IDS].append(new_id(keys.NAME))
+        self.apple.capabilities[keys.NAME] = [{"attributes": {"capabilityType": "PUSH_NOTIFICATIONS"}}]
 
         before = self.run_command("--look", self.folder)
         code, said = self.run_command()
         after = self.run_command("--look", self.folder)
 
-        self.assertEqual((code, self.read_made()), (0, [CERTIFICATES, PROFILES, PROFILES]), said)
+        self.assertEqual((code, self.read_made()), (0, [CERTIFICATES, CAPABILITIES, PROFILES, PROFILES]), said)
         self.assertEqual({path: things[0] for path, things in self.apple.has.items()}, others)
         self.assertIn("Certificate: none", before[1])
         self.assertIn("Profile for ios: none", before[1])
@@ -478,6 +552,7 @@ class Making(unittest.TestCase):
         self.assertEqual((code, self.read_made()), (0, []))
         self.assertEqual({file: file.read_bytes() for file in self.folder.iterdir()}, before)
         self.assertIn("org.everyfin is registered, for UNIVERSAL", said)
+        self.assertIn("ASSOCIATED_DOMAINS is on", said)
         self.assertIn(f"Certificate: {serial}, good until {end}, made with the key in this folder", said)
         self.assertIn(f"Profile for tvos: Everyfin tvos {serial[-8:]}, ACTIVE, good until {end}", said)
         shutil.rmtree(self.folder)

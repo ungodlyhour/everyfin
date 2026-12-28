@@ -56,7 +56,7 @@ export async function openSite({ folder, port = 0, address = '127.0.0.1' }) {
     const found = [join(folder, name), join(folder, `${name}.html`), join(folder, name, 'index.html')].find((file) => existsSync(file) && statSync(file).isFile());
     if (found?.endsWith('index.html') && !pathname.endsWith('/')) return response.writeHead(307, { Location: `${pathname}/` }).end();
     const headers = headersFor(rules, pathname);
-    const type = types[extname(found ?? '')] ?? 'application/octet-stream';
+    const type = headers.get('content-type') ?? types[extname(found ?? '')] ?? 'application/octet-stream';
     response.setHeaders(headers);
     if (!found) {
       site.asked.push({ path: pathname, status: 404, size: 0 });

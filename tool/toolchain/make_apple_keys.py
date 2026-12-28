@@ -2,17 +2,18 @@
 """make_apple_keys.py [--look] <folder>   Makes what a build for TestFlight and for Apple's shop is signed with. It registers the ID of
 the app at Apple, makes a certificate and two profiles there, and leaves them in the folder under the names that sign_apple.sh wants.
 
-The folder is outside of this repository, and is empty or does not exist yet. APPLE_SETUP_KEY, APPLE_SETUP_KEY_ID and APPLE_ISSUER_ID
+To renew the profiles alone, put distribution.p12 and password in the folder. Otherwise start with an empty folder outside of
+this repository, or one that does not exist yet. APPLE_SETUP_KEY, APPLE_SETUP_KEY_ID and APPLE_ISSUER_ID
 come from files with these names in it, or from the environment, and never from the command line. docs/apple.md says what they are, and
 where the rest goes afterwards.
 
 When it has stopped halfway, run it again with the same folder: it goes on with what is there. It takes nothing away at Apple. With
 --look it makes nothing either, and only says what Apple has."""
-import base64, contextlib, datetime, fcntl, http.client, json, os, pathlib, plistlib, re, secrets, signal, subprocess, sys, tempfile
+import base64, contextlib, datetime, fcntl, http.client, json, os, pathlib, re, secrets, signal, subprocess, sys, tempfile
 import time, urllib.error, urllib.request
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
-import apple_answer
+import apple_answer, apple_profile
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPOSITORY = HERE.parent.parent
@@ -22,6 +23,8 @@ TITLE = "Everyfin"
 # https://developer.apple.com/documentation/appstoreconnectapi/bundleidplatform
 ALL_SYSTEMS = "UNIVERSAL"
 KIND = "DISTRIBUTION"
+LINKS = "ASSOCIATED_DOMAINS"
+REPLACED = "replaced"
 PROFILES = {"ios": "IOS_APP_STORE", "tvos": "TVOS_APP_STORE"}
 # Lies between a certificate and Apple's own.
 BETWEEN = "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer"
@@ -117,6 +120,28 @@ def find_id():
     return next((each for each in found if each["attributes"]["identifier"] == NAME), None)
 
 
+def has_links(app):
+    found = ask(f"the capabilities of {NAME}", f"/v1/bundleIds/{app['id']}/bundleIdCapabilities")
+    return any(each["attributes"]["capabilityType"] == LINKS for each in found)
+
+
+def enable_links(app, profiles, folder):
+    # Apple invalidates both profiles, but may still call them active. Remember them even if the answer gets lost.
+    replaced = folder / REPLACED
+    if has_links(app):
+        return set(replaced.read_text().splitlines()) if replaced.exists() else set()
+    old = {each["id"] for group in profiles.values() for each in group}
+    if old:
+        write_whole(replaced, "\n".join(old).encode())
+    ask(f"{LINKS} for {NAME}", "/v1/bundleIdCapabilities", wanted={
+        "type": "bundleIdCapabilities",
+        "attributes": {"capabilityType": LINKS},
+        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": app["id"]}}},
+    })
+    print(f"{LINKS} is on now.")
+    return old
+
+
 def get_content(certificate):
     return base64.b64decode(certificate["attributes"]["certificateContent"])
 
@@ -135,7 +160,16 @@ def find_ours(certificates, folder):
     """Ours is the one that was made with the key in the folder. No other is of use to anybody who has only the folder."""
     key = folder / KEY
     if not key.exists():
-        return None
+        packed = folder / "distribution.p12"
+        if not packed.exists():
+            return None
+        # When only the profiles need renewing, leave the key in the file that was kept for signing.
+        try:
+            saved = openssl("pkcs12", "-in", packed, "-passin", f"file:{folder / 'password'}", "-clcerts", "-nokeys")
+            content = openssl("x509", "-outform", "der", given=saved)
+        except subprocess.CalledProcessError:
+            fail(f"The certificate in {packed} cannot be read. Check the file and its password.")
+        return next((each for each in certificates if get_content(each) == content), None)
     public = openssl("pkey", "-in", key, "-pubout")
     return next((each for each in certificates if openssl("x509", "-inform", "der", "-noout", "-pubkey", given=get_content(each)) == public), None)
 
@@ -154,6 +188,7 @@ def look(folder):
     app = find_id()
     print("The key works, and Apple asks for no agreement.")
     print(f"ID: {NAME} is {'registered, for ' + app['attributes']['platform'] if app else 'not registered'}")
+    print(f"{LINKS} is {'on' if app and has_links(app) else 'off'}.")
     certificates = get_certificates()
     ours = find_ours(certificates, folder)
     for each in certificates:
@@ -173,7 +208,6 @@ def get_id():
     if app:
         print(f"{NAME} is registered already.")
         return app
-    # It needs no capability: apple_profile.py takes over only those rights that every app has.
     app = ask(f"the ID {NAME}", "/v1/bundleIds", wanted={"type": "bundleIds", "attributes": {"identifier": NAME, "name": TITLE, "platform": ALL_SYSTEMS}})
     print(f"{NAME} is registered now.")
     return app
@@ -187,6 +221,8 @@ def get_certificate(folder):
         asked.unlink(missing_ok=True)
         print(f"The certificate was made before: {describe(ours)}")
         return ours
+    if (folder / "distribution.p12").exists() and not (folder / KEY).exists():
+        fail("Apple has no current certificate matching distribution.p12. See docs/apple.md")
     if certificates:
         fail("\n".join((
             "Apple has a certificate for the shop already, and its key is not in this folder:",
@@ -236,14 +272,28 @@ def pack(folder, certificate, between):
     (folder / "distribution.p12").write_bytes(openssl("pkcs12", "-export", "-inkey", folder / KEY, "-passout", f"file:{password}", given=both))
 
 
-def get_profile(system, app, certificate):
+def profile_name(system, certificate):
     # Apple takes no name twice, and next year there is another certificate.
-    name = f"{TITLE} {system} {certificate['attributes']['serialNumber'][-8:]}"
-    before = get_profiles(system, name)
+    return f"{TITLE} {system} {certificate['attributes']['serialNumber'][-8:]}"
+
+
+def checked_content(system, profile, certificate):
+    content = base64.b64decode(profile["attributes"]["profileContent"])
+    apple_profile.signing_rights(content, get_content(certificate), NAME, system)
+    return content
+
+
+def get_profile(system, app, certificate, before, replaced):
     for each in before:
-        if each["attributes"]["profileState"] == "ACTIVE":
-            print(f"The profile for {system} was made before.")
-            return each
+        if each["id"] in replaced or each["attributes"]["profileState"] != "ACTIVE":
+            continue
+        try:
+            content = checked_content(system, each, certificate)
+        except apple_profile.MissingLinks:
+            continue
+        print(f"The profile for {system} was made before.")
+        return content
+    name = profile_name(system, certificate)
     if before:
         name = f"{name} {len(before) + 1}"
     profile = ask(f"the profile for {system}", "/v1/profiles", wanted={
@@ -255,18 +305,7 @@ def get_profile(system, app, certificate):
         },
     })
     print(f"The profile for {system} is made.")
-    return profile
-
-
-def check(system, profile, certificate):
-    """Finds out now what would otherwise stop a build."""
-    with tempfile.TemporaryDirectory() as name:
-        app = pathlib.Path(name)
-        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": NAME}))
-        (app / "certificate").write_bytes(certificate)
-        done = subprocess.run([sys.executable, HERE / "apple_profile.py", profile, app / "certificate", app, system], capture_output=True, text=True)
-    if done.returncode:
-        fail(done.stderr.strip())
+    return checked_content(system, profile, certificate)
 
 
 def make(folder):
@@ -278,11 +317,16 @@ def make(folder):
     if not is_signed_by(content, between):
         fail(f"Apple has signed the certificate with another one than {BETWEEN}. Look for it at https://www.apple.com/certificateauthority/, "
              "write its address into make_apple_keys.py, and run this again with the same folder.")
-    pack(folder, content, between)
-    for system in PROFILES:
+    if (folder / KEY).exists():
+        pack(folder, content, between)
+    profiles = {system: get_profiles(system, profile_name(system, certificate)) for system in PROFILES}
+    replaced = enable_links(app, profiles, folder)
+    for system, before in profiles.items():
         file = folder / f"{system}.mobileprovision"
-        file.write_bytes(base64.b64decode(get_profile(system, app, certificate)["attributes"]["profileContent"]))
-        check(system, file, content)
+        try:
+            write_whole(file, get_profile(system, app, certificate, before, replaced))
+        except ValueError as error:
+            fail(f"{file} {error}")
     print(f"{folder} has {', '.join(MADE)}.\ndocs/apple.md says where they go. Then delete the folder.")
 
 
@@ -324,7 +368,7 @@ def main(words):
         with sign_in(folder):
             look(folder)
         return
-    make_folder(folder, (*GIVEN, *MADE, KEY, ASKED).__contains__)
+    make_folder(folder, (*GIVEN, *MADE, KEY, ASKED, REPLACED).__contains__)
     with hold(folder), sign_in(folder):
         make(folder)
 

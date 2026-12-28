@@ -38,6 +38,29 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('an encoded link lets two people in after choosing who watches', (tester) async {
+    late final DeviceRequest request;
+    final ctx = await GuestContext.withGuests(
+      tester,
+      here: ['amy', 'ben'],
+      isAskedWho: true,
+      linkOf: (door) {
+        request = newRequest(door, places: 2);
+        return '$doorstepAddress#${Uri.encodeComponent(request.getAddress().fragment)}';
+      },
+    );
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    expect(find.text(_sheet), findsNothing);
+
+    await ctx.tap('Amy');
+    expect(find.text(_sheet), findsOneWidget);
+    await ctx.tap('Ben');
+    await ctx.tap('Sign in 2 people');
+
+    expect(ctx.door.approved, {request.codes.first: 'amy', request.codes.last: 'ben'});
+    await ctx.finish();
+  });
+
   for (final (what, open) in [
     ('that sheet', (GuestContext ctx) async => ctx.platform.links.open!(_link(newRequest(ctx.door)))),
     (

@@ -8,13 +8,14 @@
 - `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `hello@everyfin.org`.
 - `404.html`: what stands at an address that does not exist.
 - `copy.js`: gives the address of the plugin on the start page a button that copies it. Without it, one press on the address still marks all of it.
-- `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
+- `in.html`, at `/in`: where the QR code of a TV leads. Where the camera opens the app directly the browser never sees it. Otherwise the page goes straight on to the server.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
+- `.well-known/apple-app-site-association` names the team and app for iPhone and iPad. Only `/in` with something behind the `#` opens the app. The file has no extension. `_headers` gives it the type `application/json`.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
 - `film`, at `/film/`: the film about Everyfin, 45 seconds, with what it says and shows as text. The start page shows this same page in two places. The link at its top leads there, and `film.js` opens it over the page instead. It fetches the page after all else, about 9 KB, so that a press plays at once in Safari too. The button that closes it is in the start page, so it is there before the film is. Between the rooms and what the app does the film is a part of the start page, in a frame that the browser fetches when somebody comes near. Nothing of the film itself is fetched before a press. See below.
 - `try`, at `/try/`: the web app to try out, with a server that is only pretended inside of the page. The folder is made and not in git, see below.
 
-`tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so versions that are out need the last two files for good. Android looks for `assetlinks.json` when the app is installed.
+`tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so keep `/in` and both files in `.well-known` for versions that are out. Put them online before the app goes out. Android looks for `assetlinks.json` at installation. [Apple checks the association](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links) when someone installs or updates the app and can cache its answer. Check that `https://everyfin.org/.well-known/apple-app-site-association` returns 200 with JSON and no redirect.
 
 To see them as Cloudflare hands them out, copy `public` and `_headers` into one empty folder and run `npx wrangler dev --assets <folder>`. That needs no account, and leaves out only `404.html`.
 

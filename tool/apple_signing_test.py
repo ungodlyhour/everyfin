@@ -11,6 +11,8 @@ import try_apple_keys as keys
 SIGN, PACK = HERE / "toolchain/sign_apple.sh", HERE / "toolchain/pack_mac.sh"
 WORKFLOWS = HERE.parent / ".github/workflows"
 PATIENCE = 10 * 60
+DOMAINS = "com.apple.developer.associated-domains"
+LINKS = "applinks:everyfin.org"
 # All of Apple's tools but the clock are this one. It writes down what it was asked, and where the keychains of whoever asked are. What it signs says so
 # from then on, and an image is a tar. Apple's clock answers by the letters in "clock", yes, no or by hanging, over and over.
 PRETENDED = '''#!/usr/bin/env python3
@@ -140,6 +142,9 @@ class Signing(Tools):
                 self.assertTrue(all("--timestamp" in words for words in signed))
                 self.assertEqual((self.app / "embedded.mobileprovision").read_bytes(), (self.keys / f"{system}.mobileprovision").read_bytes())
                 self.assertTrue(any("-R=anchor apple generic" in words for _, words in self.read_asked("codesign")))
+                rights = plistlib.loads((self.tools / "rights.plist").read_bytes())
+                self.assertEqual(rights.get(DOMAINS), [LINKS] if system == "ios" else None)
+                self.assertNotIn("keychain-access-groups", rights)
 
     def test_tells_a_public_log_no_name(self):
         code, said = self.sign()
@@ -220,6 +225,10 @@ class Signing(Tools):
             ({"ProvisionsAllDevices": True}, "is not for the App Store"),
             ({"rights": {"get-task-allow": True}}, "is not for the App Store"),
             ({"rights": {"application-identifier": f"{keys.TEAM}.*"}}, f"is for {keys.TEAM}.* and not for {keys.TEAM}.{keys.NAME}"),
+            ({"domains": None}, "does not allow applinks:everyfin.org"),
+            ({"domains": []}, "does not allow applinks:everyfin.org"),
+            ({"domains": ["applinks:example.org"]}, "does not allow applinks:everyfin.org"),
+            ({"team": "TRY4567890"}, "apple-app-site-association"),
         ):
             with self.subTest(reason):
                 keys.write_profile(self.keys, "ios", **changes)
@@ -254,6 +263,26 @@ class Signing(Tools):
 
         self.assertEqual((code, self.read_asked("codesign")), (1, []))
         self.assertIn('of another kind than "Apple Distribution"', said)
+
+
+class Links(Tools):
+    def test_asks_only_for_our_own_links_whatever_the_profile_allows(self):
+        (self.app / "Frameworks/App.framework").mkdir(parents=True)
+        (self.app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": keys.NAME}))
+        keys.write_certificate(self.keys)
+        for domains in (["*"], [LINKS, "applinks:example.org"]):
+            keys.write_profile(self.keys, "ios", domains=domains)
+
+            code, said = self.run_script(SIGN, self.app, "ios")
+
+            self.assertEqual(code, 0, said)
+            self.assertEqual(plistlib.loads((self.tools / "rights.plist").read_bytes())[DOMAINS], [LINKS])
+
+    def test_the_simulator_opens_the_same_links_without_a_profile(self):
+        rights = plistlib.loads((HERE.parent / "apps/client/ios/Simulator.entitlements").read_bytes())
+        self.assertEqual(rights["application-identifier"], f"{keys.TEAM}.{keys.NAME}")
+        self.assertEqual(rights["keychain-access-groups"], ["SIMULATED.org.everyfin"])
+        self.assertEqual(rights[DOMAINS], [LINKS])
 
 
 class SigningForMac(Signing):

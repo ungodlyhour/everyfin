@@ -23,6 +23,7 @@ const links = Object.entries(pages).flatMap(([address, text]) =>
   findAll(text, /<a [^>]*href="([^"]+)"/g).map((link) => new URL(link, HOME + address)),
 );
 const inside = links.filter(({ origin }) => origin === HOME);
+const phones = ['/.well-known/assetlinks.json', '/.well-known/apple-app-site-association'];
 
 /** The file that Cloudflare answers with. */
 const findFile = (path) => [path, `${path}index.html`, `${path}.html`].find((file) => files.includes(file));
@@ -49,7 +50,7 @@ test('answers where people and phones look', () => {
   // Shops and the app lead to these two.
   assert.equal(findFile('/privacy'), '/privacy.html');
   assert.equal(findFile('/support'), '/support.html');
-  assert.ok(findFile('/.well-known/assetlinks.json'));
+  for (const path of phones) assert.equal(findFile(path), path);
 });
 
 test('loads what is there, and nothing from anybody else', () => {
@@ -68,7 +69,7 @@ const later = findAll(Object.values(scripts).join('\n'), /(?:import\('\.\/|from 
 const filmScripts = findAll(read('site/public/film/film.js'), /from '\.\/([\w.]+)'/g).map((name) => `/film/${name}`);
 
 test('has no file that nobody asks for', () => {
-  const asked = [...later.map((name) => `/${name}`), ...filmScripts, ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
+  const asked = [...later.map((name) => `/${name}`), ...filmScripts, ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', ...phones];
   const needed = new Set(asked.map(findFile));
   // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops. The app
   // to try out is only there when somebody has built it, see tool/try_test.mjs. For the pieces of the film there is tool/film_test.mjs.

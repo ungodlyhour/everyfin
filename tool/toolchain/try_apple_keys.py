@@ -4,7 +4,7 @@ or for a Mac with the kind of certificate that needs no profile. They are good f
 TRY_SIGNING=yes and for nothing else: Apple and its devices know none of them."""
 import datetime, pathlib, plistlib, subprocess, sys
 
-TEAM = "TRY4567890"
+TEAM = "82V59FJ77X"
 NAME = "org.everyfin"
 PASSWORD = "only for trying"
 SHOP, DOWNLOAD = "Apple Distribution", "Developer ID Application"
@@ -24,19 +24,20 @@ def write_certificate(folder, kind=SHOP, days=2):
     openssl("pkcs12", "-export", "-inkey", key, "-in", certificate, "-passout", f"pass:{PASSWORD}", "-out", folder / "distribution.p12")
 
 
-def write_profile(folder, system, rights={}, **changes):
+def write_profile(folder, system, rights={}, domains="*", team=TEAM, **changes):
     profile = {
         "Name": "For trying",
-        "TeamIdentifier": [TEAM],
+        "TeamIdentifier": [team],
         "Platform": PLATFORMS[system],
         "ExpirationDate": datetime.datetime.now() + datetime.timedelta(days=2),
         "DeveloperCertificates": [openssl("x509", "-in", folder / "certificate.pem", "-outform", "der")],
         "Entitlements": {
-            "application-identifier": f"{TEAM}.{NAME}",
+            "application-identifier": f"{team}.{NAME}",
             "beta-reports-active": True,
-            "com.apple.developer.team-identifier": TEAM,
+            "com.apple.developer.team-identifier": team,
             "get-task-allow": False,
-            "keychain-access-groups": [f"{TEAM}.*", "com.apple.token"],
+            "keychain-access-groups": [f"{team}.*", "com.apple.token"],
+            **({"com.apple.developer.associated-domains": domains} if domains is not None else {}),
         } | rights,
     } | changes
     openssl("smime", "-sign", "-nodetach", "-binary", "-outform", "der", "-signer", folder / "certificate.pem", "-inkey", folder / "key.pem",

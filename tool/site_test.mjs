@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { openSite } from './try_page/site.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = read('site/public/in.html');
@@ -87,4 +89,16 @@ test('is the page that the app writes into its codes, and that Android opens in 
   assert.match(page, new RegExp(`${address}#`));
   assert.equal(target.package_name, /namespace = "([^"]+)"/.exec(read('apps/client/android/app/build.gradle.kts'))[1]);
   assert.match(target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+});
+
+test('Apple gets JSON without a redirect and opens only a code behind /in in the app', async (t) => {
+  const site = await openSite({ folder: fileURLToPath(new URL('../site/public', import.meta.url)) });
+  t.after(site.close);
+  const response = await fetch(`${site.origin}/.well-known/apple-app-site-association`, { redirect: 'error' });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/json');
+  const [, name] = /PRODUCT_BUNDLE_IDENTIFIER = (\S+)/.exec(read('apps/client/ios/App.xcconfig'));
+  assert.deepEqual(await response.json(), {
+    applinks: { details: [{ appIDs: [`82V59FJ77X.${name}`], components: [{ '/': '/in', '#': '?*' }] }] },
+  });
 });

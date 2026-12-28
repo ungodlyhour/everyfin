@@ -56,7 +56,11 @@ Apple gives out the file of a key **only once**, and keeps no copy. It is a shor
 
 Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It was done for the first time on 27 December 2026, and that certificate is good until 27 December 2027. It takes an empty folder outside of this repository, and `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` and `APPLE_ISSUER_ID`, either in the environment, where `infisical run` puts them, or as files with these names in that folder.
 
-1. See what Apple has already. This changes nothing, and says when an agreement is missing:
+**For the QR code of a TV**, put the [site](../site/README.md) online first. Check that `https://everyfin.org/.well-known/apple-app-site-association` answers directly with 200 and `Content-Type: application/json`. [Apple looks for it](https://developer.apple.com/documentation/xcode/supporting-associated-domains) when someone installs or updates the app.
+
+To renew just the profiles, put the saved `APPLE_CERTIFICATE` decoded from base64 in `distribution.p12` and `APPLE_CERTIFICATE_PASSWORD` in `password` in that private folder. The commands below use the same certificate and leave both files alone. In step 3 replace only the two profiles in both places, then [send a build](#sending-a-build).
+
+1. See what Apple has already. This changes nothing, and says whether `ASSOCIATED_DOMAINS` is on and when an agreement is missing:
 
    ```sh
    tool/toolchain/make_apple_keys.py --look <folder>
@@ -67,7 +71,7 @@ Once, and again every year, because the certificate and what comes with it end a
    tool/toolchain/make_apple_keys.py <folder>
    ```
 
-   It registers `org.everyfin` for all systems of Apple and makes the certificate and a profile each for iOS and tvOS. When it stops halfway it says why, and goes on when it is run again with the same folder. It takes nothing away at Apple. So when there is a certificate already whose key is not in the folder, it stops. If that key is lost, the owner has to [revoke the certificate](https://developer.apple.com/account/resources/certificates/list) first. Apps in the shop [stay there](https://developer.apple.com/help/account/certificates/certificates-overview/).
+   It registers `org.everyfin` for all systems of Apple and makes the certificate if needed. It turns on Associated Domains for that ID once. That invalidates both profiles, so it makes new ones for iOS and tvOS. Only the iPhone and iPad app asks for the right. When it stops halfway it says why, and goes on when it is run again with the same folder. It takes nothing away at Apple. So when there is a certificate already whose key is not in the folder, it stops. If that key is lost, the owner has to [revoke the certificate](https://developer.apple.com/account/resources/certificates/list) first. Apps in the shop [stay there](https://developer.apple.com/help/account/certificates/certificates-overview/).
 3. Put four more secrets into Infisical, and seven into the environment `release` on GitHub. `gh secret set <name> --env release <file` reads a value without showing it.
 
    | Secret | What goes in | On GitHub |

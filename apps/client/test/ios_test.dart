@@ -170,6 +170,26 @@ void main() {
 
     Future<IosPlatform> load() => IosPlatform.load(MemoryLogger(), http: HttpClient());
 
+    test('keeps the whole address of the first TV and of the next one', () async {
+      const channel = MethodChannel('client/links');
+      const first = 'https://everyfin.org/in#https%3A%2F%2Fserver%3Fcode%3D482913';
+      const next = 'https://everyfin.org/in#https://server?code=123456&on=TV+%26+radio';
+      messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'begin' ? first : null);
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        channel.setMethodCallHandler(null);
+      });
+      final heard = <String>[];
+      await (await load()).links.begin(heard.add);
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('open', next)),
+        (_) {},
+      );
+
+      expect(heard, [first, next]);
+    });
+
     test('is known by the kind of device, which is all that iOS tells', () async {
       final sut = await load();
 
