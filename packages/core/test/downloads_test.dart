@@ -1188,6 +1188,18 @@ void main() {
       expect([for (final title in ctx.of().wishes.single.titles) title.id], ['s1e1', 's1e3', 's1e4']);
     });
 
+    test('that were watched make room, and come again for whoever begins anew', () async {
+      home.mark('s1e1', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      await ctx.run(() => ctx.of().removeTitles({'s1e1'}));
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-s1e2.mkv', 'srv-s1e3.mkv', 'srv-s1e4.mkv'});
+
+      home.mark('s1e1', {'Played': false});
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, contains('srv-s1e1.mkv'));
+    });
+
     for (final (name, remove, left) in [
       ('all of them', (PersonDownloads person) => person.removeAll(), <String>[]),
       ('one of them', (PersonDownloads person) => person.removeTitles({'s1e2'}), ['s1e1', 's1e3', 's1e4']),

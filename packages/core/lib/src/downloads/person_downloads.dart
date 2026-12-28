@@ -968,6 +968,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       DownloadKind.whole => leave(wish).isEmpty,
       DownloadKind.next => false,
     };
+    // Those they have seen the app does not find again by itself. If it does, somebody has begun anew.
+    final refused = ids.difference({for (final title in watched) title.id});
     await _writeNotesOf(ids);
     await _downloads.drop(_account.id, {
       for (final wish in wishes)
@@ -978,7 +980,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         final left = leave(wish);
         return left.length == wish.titles.length
             ? wish
-            : wish.copyWith(titles: left, refused: {...wish.refused, ...ids});
+            : wish.copyWith(titles: left, refused: {...wish.refused, ...refused});
       });
     }
     await _forgetOthers();
