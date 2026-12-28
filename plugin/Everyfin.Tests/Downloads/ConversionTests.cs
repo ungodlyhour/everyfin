@@ -120,6 +120,49 @@ public sealed class ConversionTests : IDisposable
         Assert.Equal(3, _jellyfin.Told.Length);
     }
 
+    [Theory]
+    [InlineData("the notes cannot be written")]
+    [InlineData("in the middle of it")]
+    [InlineData("right after it")]
+    public async Task Broken_off_while_the_pieces_move_it_loses_none(string how)
+    {
+        var film = _jellyfin.Order(_kim, _jellyfin.AddFilm());
+        var sut = _jellyfin.NewConversion();
+        await BreakOff(sut, "2");
+        var before = Folder(_jellyfin.Find(film).Folder!);
+        switch (how)
+        {
+            case "the notes cannot be written":
+                var notes = _jellyfin.Jellyfin.At("data/everyfin");
+                File.SetUnixFileMode(notes, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => DoNext(sut));
+                File.SetUnixFileMode(notes, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                break;
+            default:
+                var after = Directory.CreateDirectory(Folder("after")).FullName;
+                foreach (var file in Directory.GetFiles(before).Where(file => how != "in the middle of it" || !file.EndsWith("1.mp4", StringComparison.Ordinal)))
+                {
+                    File.Move(file, Path.Combine(after, Path.GetFileName(file)));
+                }
+
+                if (how != "in the middle of it")
+                {
+                    Directory.Delete(before);
+                }
+
+                _jellyfin.Orders.Change(film.Id, film => film with { Folder = "after", MovedFrom = Path.GetFileName(before) });
+                break;
+        }
+
+        _jellyfin.NewOrders();
+        sut = _jellyfin.NewConversion();
+        sut.Tidy();
+        await DoNext(sut);
+
+        Assert.Equal(["film"], _jellyfin.Files);
+        Assert.Contains(" -start_number 2 ", _jellyfin.Told[1], StringComparison.Ordinal);
+    }
+
     // Without a container, an ffmpeg can go on by itself when the server has crashed.
     [Fact]
     public async Task What_still_writes_from_before_a_crash_does_no_harm()
@@ -136,6 +179,7 @@ public sealed class ConversionTests : IDisposable
         left.StandardInput.Close();
         await left.WaitForExitAsync(TestContext.Current.CancellationToken);
 
+        Assert.Null(_jellyfin.Find(film).MovedFrom);
         Assert.Equal(120, _jellyfin.NewStock().GetMade(_jellyfin.Find(film)));
         Assert.Equal(["0.mp4", "1.mp4", "all.m3u8", "head-0.mp4", "head-1.mp4", "list-0.m3u8", "list-1.m3u8", "mark"], _jellyfin.Files);
     }

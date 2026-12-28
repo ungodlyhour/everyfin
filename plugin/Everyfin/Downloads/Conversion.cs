@@ -92,7 +92,7 @@ public sealed class Conversion : Work
         {
             // Nobody knows which of the pieces are any good. When there is no more room it was no fault of this film, which counts as a new one.
             var (now, hasRoom) = (_clock.GetUtcNow(), HasRoom(film));
-            _orders.Change(film.Id, film => film with { Folder = null, FailedAt = now, Since = hasRoom ? film.Since : now });
+            _orders.Change(film.Id, film => film.Empty() with { FailedAt = now, Since = hasRoom ? film.Since : now });
             throw;
         }
         finally

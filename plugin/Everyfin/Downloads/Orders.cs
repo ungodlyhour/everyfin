@@ -267,6 +267,9 @@ public sealed record Film(string Id, Recipe Recipe, DateTimeOffset Since)
     /// <summary>Where the pieces of it are. Null before it was begun, and once it is made.</summary>
     public string? Folder { get; init; }
 
+    /// <summary>Where they were before, for as long as any of them are left there.</summary>
+    public string? MovedFrom { get; init; }
+
     public DateTimeOffset? FailedAt { get; init; }
 
     /// <summary>Whether it is not tried any more.</summary>
@@ -275,6 +278,9 @@ public sealed record Film(string Id, Recipe Recipe, DateTimeOffset Since)
     public DateTimeOffset? MadeAt { get; init; }
 
     public long Size { get; init; }
+
+    /// <summary>The same with nothing made of it.</summary>
+    public Film Empty() => this with { Folder = null, MovedFrom = null, MadeAt = null, Size = 0 };
 }
 
 /// <summary>That one device of somebody wants a film.</summary>

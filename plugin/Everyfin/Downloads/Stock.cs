@@ -30,15 +30,18 @@ public sealed class Stock(Kept kept, Orders orders)
 
     /// <summary>
     /// The folder for the pieces of a film. It is a new one each time, and what is whole is moved there. An ffmpeg that has survived a crash of
-    /// the server goes on writing into its own, also when that gets another name.
+    /// the server goes on writing into its own, also when that gets another name. Where they move from is noted first, so that none is lost when
+    /// the server ends in between.
     /// </summary>
     internal string OpenFolder(Film film)
     {
         lock (_turn)
         {
-            var name = Guid.NewGuid().ToString("N");
+            // Nobody has written into the new one yet when they were still moving there.
+            var (from, name) = film.MovedFrom is null ? (film.Folder, Guid.NewGuid().ToString("N")) : (film.MovedFrom, film.Folder!);
+            orders.Change(film.Id, film => film with { Folder = name, MovedFrom = from });
             var place = Directory.CreateDirectory(GetPlace(name)).FullName;
-            if (film.Folder is { } folder && new DirectoryInfo(GetPlace(folder)) is { Exists: true } before)
+            if (from is not null && new DirectoryInfo(GetPlace(from)) is { Exists: true } before)
             {
                 foreach (var file in before.GetFiles().Where(file => !Pieces.IsHalf(file)))
                 {
@@ -48,7 +51,7 @@ public sealed class Stock(Kept kept, Orders orders)
                 Delete(before);
             }
 
-            orders.Change(film.Id, film => film with { Folder = name });
+            orders.Change(film.Id, film => film with { MovedFrom = null });
             return place;
         }
     }
@@ -74,7 +77,7 @@ public sealed class Stock(Kept kept, Orders orders)
             }
 
             var films = orders.Films;
-            var wanted = films.Where(film => film.MadeAt is not null).Select(GetName).Concat(films.Select(film => film.Folder)).ToHashSet();
+            var wanted = films.Where(film => film.MadeAt is not null).Select(GetName).Concat(films.SelectMany(film => new[] { film.Folder, film.MovedFrom })).ToHashSet();
             var halves = films.Where(film => film.Folder is not null && film.Id != making?.Id).Select(film => new DirectoryInfo(GetPlace(film.Folder!))).Where(folder => folder.Exists);
             var faults = new DirectoryInfo(_place).GetFileSystemInfos().Where(one => !wanted.Contains(one.Name)).Concat(halves.SelectMany(folder => folder.GetFiles()).Where(Pieces.IsHalf)).Select(Delete).OfType<Exception>().ToArray();
             if (faults.Length > 0)
