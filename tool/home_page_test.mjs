@@ -64,8 +64,9 @@ test('loads what is there, and nothing from anybody else', () => {
 test('has no file that nobody asks for', () => {
   const asked = [...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
-  // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops.
-  const elsewhere = ['/cast/', '/films/'];
+  // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops. The app
+  // to try out is only there when somebody has built it, see tool/try_test.mjs.
+  const elsewhere = ['/cast/', '/films/', '/try/'];
   assert.deepEqual(files.filter((file) => !needed.has(file) && !elsewhere.some((folder) => file.startsWith(folder))), []);
 });
 

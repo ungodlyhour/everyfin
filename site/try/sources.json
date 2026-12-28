@@ -1,0 +1,19 @@
+{
+  "app": [
+    "apps/client/lib",
+    "apps/client/web",
+    "apps/client/assets",
+    "apps/client/pubspec.yaml",
+    "apps/client/pubspec.lock",
+    "packages/core/lib",
+    "packages/core/pubspec.yaml",
+    "packages/jellyfin_api/lib",
+    "packages/jellyfin_api/pubspec.yaml",
+    "packages/cast/lib",
+    "packages/cast/pubspec.yaml",
+    "tool/build_web.sh",
+    "tool/pack_web.py",
+    "tool/env.sh"
+  ],
+  "server": ["site/try", "tool/build_try.py"]
+}

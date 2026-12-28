@@ -33,3 +33,34 @@
 
 /cast/fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The app to try out, with a server that is only pretended inside of the page. So it asks nobody but this folder for anything, and
+# the browser sees to that. Flutter compiles WebAssembly and writes styles into the page. What plays, and the app's own pictures of
+# it, are made in the page itself (blob:). Only our own pages may show it inside of them.
+/try/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), usb=(), serial=(), hid=(), midi=(), payment=()
+  X-Robots-Tag: noindex
+
+# Each of these has a checksum in its name.
+/try/start.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/main.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/hls.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/icon.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/engine.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/content.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/letters.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/pictures.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/play.*
+  Cache-Control: public, max-age=31536000, immutable
+/try/previews.*
+  Cache-Control: public, max-age=31536000, immutable
