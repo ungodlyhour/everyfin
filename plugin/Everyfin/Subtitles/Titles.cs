@@ -57,13 +57,22 @@ public sealed class Titles(
         return [.. wanted.DistinctBy(title => title.Id)];
     }
 
-    /// <summary>What comes after the episode that somebody watches: what their player goes on with, or else the next one of the series.</summary>
+    /// <summary>
+    /// What comes after the episode that somebody watches: what their player goes on with, or else the next one of the series. A player can name
+    /// anything, so only what they may see counts, and of several files only those.
+    /// </summary>
     internal IReadOnlyList<Title> FindNext(LoneViewer viewer)
     {
+        // Jellyfin throws when it is asked for nobody, as which a script with a key watches.
+        if (viewer.Person == Guid.Empty || users.GetUserById(viewer.Person) is not { } person)
+        {
+            return [];
+        }
+
         var next = viewer.Next is { } known
             ? library.GetItemById(known)
-            : users.GetUserById(viewer.Person) is { } person && library.GetItemById(viewer.Title) is { } now ? FindAfter(person, now, 1).FirstOrDefault() : null;
-        return next is null ? [] : [.. GetTitles(next)];
+            : library.GetItemById(viewer.Title) is { } now ? FindAfter(person, now, 1).FirstOrDefault() : null;
+        return next is null ? [] : [.. GetTitles(next).Where(title => library.GetItemById(Guid.Parse(title.Id))?.IsVisibleStandalone(person) == true)];
     }
 
     /// <summary>The file, or null when it is gone, another one by now, or on a disk that is away.</summary>

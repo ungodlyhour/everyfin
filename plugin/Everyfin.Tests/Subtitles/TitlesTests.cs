@@ -129,6 +129,46 @@ public sealed class TitlesTests : IDisposable
         Assert.Null(_sut.FindFile(title));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void What_somebody_may_not_see_is_not_next_for_them(bool isNamed, bool isVisible)
+    {
+        var kim = _jellyfin.AddPerson().Id;
+        var (now, next) = (_jellyfin.AddEpisode(1, Words()), _jellyfin.AddEpisode(2, Words()));
+        if (!isVisible)
+        {
+            _jellyfin.Hidden.Add(next);
+        }
+
+        Assert.Equal(isVisible ? [$"{next.Id:N}"] : [], FindNext(kim, now, isNamed ? next.Id : null));
+    }
+
+    // They lie in different libraries, and the server names all of them to everybody.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Of_several_files_only_those_count_that_they_may_see(bool isNamed)
+    {
+        var kim = _jellyfin.AddPerson().Id;
+        var (now, next) = (_jellyfin.AddEpisode(1, Words()), _jellyfin.AddEpisode(2, Words()));
+        var (other, secret) = (_jellyfin.AddVersion(next, Words()), _jellyfin.AddVersion(next, Words()));
+        _jellyfin.Hidden.Add(secret);
+
+        Assert.Equal([$"{next.Id:N}", $"{other.Id:N}"], FindNext(kim, now, isNamed ? next.Id : null));
+    }
+
+    // Such as a script with a key, which is nobody. Jellyfin throws when it is asked for no one.
+    [Fact]
+    public void For_nobody_nothing_is_next()
+    {
+        var (now, next) = (_jellyfin.AddEpisode(1, Words()), _jellyfin.AddEpisode(2, Words()));
+
+        Assert.Empty(FindNext(Guid.Empty, now, next.Id));
+    }
+
     [Fact]
     public void Looking_ends_when_the_moment_is_over() =>
         Assert.Throws<OperationCanceledException>(() =>
@@ -136,6 +176,8 @@ public sealed class TitlesTests : IDisposable
             _jellyfin.AddPerson();
             _sut.FindWanted(new(canceled: true));
         });
+
+    private string[] FindNext(Guid person, BaseItem now, Guid? named) => [.. _sut.FindNext(new(person, now.Id, named, true)).Select(title => title.Id)];
 
     private string[] Find() => [.. _sut.FindWanted(CancellationToken.None).Select(title => _jellyfin.Items.Single(item => item.Id == title.Item).Name)];
 }

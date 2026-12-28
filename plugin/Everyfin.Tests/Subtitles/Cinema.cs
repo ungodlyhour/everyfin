@@ -63,7 +63,7 @@ public sealed partial class Cinema : IPlace, IDisposable
 
     public Cinema()
     {
-        _users = JellyfinStub.Create<IUserManager>(("get_UsersIds", _ => People.Keys.ToArray()), ("GetUserById", given => People.GetValueOrDefault((Guid)given[0]!)));
+        _users = JellyfinStub.Create<IUserManager>(("get_UsersIds", _ => People.Keys.ToArray()), ("GetUserById", given => FindPerson((Guid)given[0]!)));
         _library = JellyfinStub.Create<ILibraryManager>(
             ("get_IsScanRunning", _ => false),
             ("GetItemList", given => Find((InternalItemsQuery)given[0]!)),
@@ -102,6 +102,9 @@ public sealed partial class Cinema : IPlace, IDisposable
     public DateTimeOffset? LastWatched { get; set; }
 
     public List<BaseItem> Items { get; } = [];
+
+    /// <summary>What is there, but in a library that is not for the people here.</summary>
+    public HashSet<BaseItem> Hidden { get; } = [];
 
     /// <summary>What somebody goes on with, what comes next in a series, and what is new. The rest of a series is found by its numbers.</summary>
     public List<BaseItem> Begun { get; } = [];
@@ -164,7 +167,15 @@ public sealed partial class Cinema : IPlace, IDisposable
     public Movie AddFilm(string name, params MediaStream[] tracks) => Add(new Movie { Id = Guid.NewGuid(), Name = name }, tracks);
 
     public Episode AddEpisode(int number, params MediaStream[] tracks) =>
-        Add(new Episode { Id = Guid.NewGuid(), Name = $"Episode {number}", SeriesId = Guid.Empty, ParentIndexNumber = 1, IndexNumber = number }, tracks);
+        Add(new Part(this) { Id = Guid.NewGuid(), Name = $"Episode {number}", SeriesId = Guid.Empty, ParentIndexNumber = 1, IndexNumber = number }, tracks);
+
+    /// <summary>Another file of the same episode.</summary>
+    public Episode AddVersion(Episode of, params MediaStream[] tracks)
+    {
+        var version = Add(new Part(this) { Id = Guid.NewGuid(), Name = $"{of.Name} again" }, tracks);
+        _files[of.Id] = [.. _files[of.Id], GetFile(version)];
+        return version;
+    }
 
     public MediaSourceInfo GetFile(BaseItem item) => _files[item.Id][0];
 
@@ -190,6 +201,8 @@ public sealed partial class Cinema : IPlace, IDisposable
     }
 
     public void Dispose() => Jellyfin.Dispose();
+
+    private User? FindPerson(Guid id) => id == Guid.Empty ? throw new ArgumentException("Guid can't be empty") : People.GetValueOrDefault(id);
 
     private ILogger<T> NewLogger<T>() => LoggerFactory.Create(builder => builder.AddProvider(Log)).CreateLogger<T>();
 
@@ -319,5 +332,10 @@ public sealed partial class Cinema : IPlace, IDisposable
         {
             await ReadingFonts(folder, stop);
         }
+    }
+
+    private sealed class Part(Cinema cinema) : Episode
+    {
+        public override bool IsVisibleStandalone(User user) => !cinema.Hidden.Contains(this);
     }
 }
