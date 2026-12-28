@@ -8,6 +8,7 @@
 # WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
 # without it that TV says what it would answer to anybody.
 # WITH_FILES=<folder> puts the files in it beside the program.
+# PACKAGE_FOLDER=<folder> takes the place of apps/client/build/webos, and like that one it is emptied first.
 # WITH_LG_KIT=yes builds it as before, with the kit and the engine of LG, see tool/toolchain/webos_lg_kit.sh. That stays until a package
 # without them was seen on a real TV.
 set -euo pipefail
@@ -30,7 +31,7 @@ done
 "$root/tool/toolchain/webos_engine.sh" program
 
 copy=$root/.toolchain/webos
-folder=$root/apps/client/build/webos
+folder=${PACKAGE_FOLDER:-$root/apps/client/build/webos}
 suffix=${APP_SUFFIX:-${DEV_BRIDGE:+dev}}
 copy_code "$copy"
 rm -rf "$folder" "$copy/package"

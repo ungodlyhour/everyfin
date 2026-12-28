@@ -7,9 +7,10 @@ source "$(dirname "$0")/env.sh"
 [ -d "$webos_engine_root/engine" ] || { echo "the program for LG TVs on a pretended TV, because tool/setup.sh webos was not run"; exit 77; }
 package=${PACKAGE:-}
 if [ -z "$package" ]; then
-  APP_SUFFIX=hearing "$root/tool/build_webos.sh" --target test/webos/hearing_app.dart || exit 1
-  package=$root/.toolchain/webos_hearing.ipk
-  cp "$root"/apps/client/build/webos/*.ipk "$package"
+  # In a place of its own: where packages usually land there may be one that somebody wants to hand on.
+  made=$root/.toolchain/webos_hearing
+  WITH_LG_KIT=no APP_SUFFIX=hearing PACKAGE_FOLDER=$made "$root/tool/build_webos.sh" --target test/webos/hearing_app.dart || exit 1
+  package=$(echo "$made"/*.ipk)
 fi
 out=$root/.toolchain/webos_on_pc/out
 failed=0
@@ -32,12 +33,12 @@ expect() {
 expect_none() {
   if grep -qE -- "$2" "$out/both.log"; then echo "  FAIL $1: $(grep -E -m 1 -- "$2" "$out/both.log")"; failed=1; else echo "  ok   $1"; fi
 }
-both() { cat "$out/app.log" "$out/tv.log" >"$out/both.log"; }
 expect_once() {
   local times
   times=$(grep -cE -- "$2" "$out/both.log")
   if [ "$times" = 1 ]; then echo "  ok   $1"; else echo "  FAIL $1: \"$2\" is there $times times"; failed=1; fi
 }
+both() { cat "$out/app.log" "$out/tv.log" >"$out/both.log"; }
 
 buttons=(red green yellow blue channelup channeldown guide play pause stop rewind forward up down left right ok back)
 PATIENCE=0.6 try "The remote" "${buttons[@]}" 1 9 0 293 294 289 290 291 292 303 614 614 hold:down move:"500 300" up move:"600 300" click wheel:1
@@ -79,8 +80,8 @@ PARAMETERS="{\"windowLog\":true,\"parameters\":{\"contentTarget\":\"$address\"},
 both
 expect "an address, and others from before the app was ready" "heard: address $address" "heard: address everyfin://title/s1/m2" \
   "heard: address everyfin://title/s1/m3"
-expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller"
 expect_none "the codes in an address stay out of the log" "The TV says of the app: .*title/s1"
+expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller"
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"
 
