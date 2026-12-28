@@ -2,7 +2,7 @@
 
 People who sit in front of one device get a film or a series that suits all of them. Each comes in with their own sign-in, which an app has for everybody on that device. Nobody can bring in somebody else, not even an administrator.
 
-No app uses it yet.
+Everyfin has it as "Pick for us" ([how](../../../docs/design.md#picking-for-several-people)).
 
 ## What can be asked
 

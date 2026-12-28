@@ -98,6 +98,9 @@ class Services {
   /// The same for a title, until it opens.
   final titleWish = Observable<TitleWish?>(null);
 
+  /// Who wants to choose something with others as soon as they are in, by their [Account.id]. See [LinkHost].
+  final picksWish = Observable<String?>(null);
+
   /// Null where the app is no page of a browser.
   late final PageKeeper? pages = switch (platform.page) {
     final BrowserPage page => PageKeeper(
@@ -498,6 +501,26 @@ class Session {
     player: player,
     isOver: () => isOver,
     now: _services.clock.steadyNow,
+    logger: _services.logger,
+  );
+
+  /// Something to watch for them and others here together.
+  late final picks = Picks(
+    host: account,
+    accounts: _services.accounts,
+    clientOf: _services.clientOf,
+    plugin: plugin,
+    library: library,
+    player: player,
+    store: _services.platform.store,
+    onRefused: (account) => unawaited(_services.checkSignIn(account.token!)),
+    onNews: (news) => _services.toasts.show(
+      Toast(
+        news == PickNews.together ? t('picks_counts') : t('picks_alone', {'name': account.userName}),
+        icon: AppIcons.sofa,
+        subject: 'picks',
+      ),
+    ),
     logger: _services.logger,
   );
 

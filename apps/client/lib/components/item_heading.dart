@@ -15,10 +15,7 @@ import 'whole_words.dart';
 /// Title, facts and summary of one item.
 class ItemHeading extends StatelessWidget {
   /// As much of it as there is room for. Below the name nothing moves from one item to the next because of how long that is.
-  const ItemHeading({super.key, required this.item, this.nameWidth})
-    : facts = null,
-      hasOverview = true,
-      _isWhole = false;
+  const ItemHeading({super.key, required this.item, this.nameWidth, this.facts}) : hasOverview = true, _isWhole = false;
 
   /// As high as it has to be, for a page that scrolls.
   const ItemHeading.whole({super.key, required this.item, required this.facts, required this.hasOverview})

@@ -59,6 +59,7 @@ abstract final class AppIcons {
   static const zoomIn = IconData(0xe6fd, fontFamily: _family);
   static const book = IconData(0xe3dd, fontFamily: _family);
   static const group = IconData(0xe2eb, fontFamily: _family);
+  static const sofa = IconData(0xe6e1, fontFamily: _family);
   static const cast = IconData(0xe144, fontFamily: _family);
   static const language = IconData(0xe366, fontFamily: _family);
   static const libraries = IconData(0xe6a5, fontFamily: _family);

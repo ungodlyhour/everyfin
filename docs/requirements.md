@@ -779,6 +779,27 @@ Whoever looks after a server sets here how long the others may watch (SRV-7), wi
 
 **Check:** as an administrator, give somebody one minute for today's day of the week, on a phone. Have them watch a film on a TV until it is over. Press "15 more minutes" on the phone: the TV offers to keep watching. Take it back, wait for the end once more, and give them more at the TV with a PIN. Set another day, no time at all and no limit. Do it all with a remote, a finger and a mouse. Sign in as somebody who is no administrator, and take the plugin away: nothing of it is there. Without a limit for anybody it is in the settings alone.
 
+### PPL-11: picking for several people
+
+People who sit together in front of one device, each signed in on it, get films and series that suit all of them, on a server with the plugin (SRV-9).
+
+- "Pick for us" is a sofa right after one's own face in the line at the top, and the first option in the menu of that face. Across the room it is also below the faces on "Who's watching?", for the one who has the highlight. It is there only when the server offers it and a second person of the same server is signed in on the device.
+- **From the button to the first films is one press.** Whoever was there the last time is ticked already, and it looks at once. Only somebody with a PIN is not: they press their face and enter it, once each time.
+- As long as nobody has chosen anything together, somebody is ticked only if there is just one other person, without a PIN.
+- Whoever is signed in is always there, because it plays in their name. Pressing their face says so.
+- With a remote or a mouse there are five films next to each other. OK plays the one with the highlight, and its name, facts and picture are above and behind it. "Others" brings the next five at once, and from the end it goes on with the first ones. Holding OK opens the menu of the film.
+- With a finger they are pulled past one by one, without an end. The picture opens the page of the film, and the button below it plays.
+- Films or series, and how long it may be, have one button each. A film stands there with the length of the version that will play, and a series with the length of its first episode.
+- It says why something is there only when it is a genre that all of them watch.
+- It says for whom it will count before anybody presses play: for all of them, for one alone while it plays on another device, and for nobody while nothing is noted (PPL-8).
+- **If somebody has a limit**, it says that one of them has that much time left today and that nothing here takes longer. It never says who.
+- Seen to its end it counts as watched for all of them, also when it was started from the page of the film and also after a trailer. The next film and the next episode do not. If another version plays than one that suits all of them, it says that it counts for one alone.
+- Back from a film it is where it was. What was begun or marked as watched, here or on its own page, is gone from it, and what is left of the time is asked anew.
+- When the server does not answer, it says so and can try again. After it has started again, there are others without anybody doing anything.
+- Nothing is asked of the server for it until somebody presses the button.
+
+**Check:** with a remote, a finger and a mouse, on a server with the plugin. Sign in as three people on one device, of whom one has a PIN and one a limit of 55 minutes. Press the sofa, tick the others and play a film: the next time they are ticked, but for the one with the PIN. Look at "Others" until the first ones are back, at series, and at each length. Tick the one with the limit: everything is shorter than 55 minutes, and the page says why. Play something and go to its end: each of them has seen it, in the official app too. Do that with another film and stop it in the middle: nobody else has. Start one from its own page. Start the server again while the page is open and press "Others". Then sign out all but one, and take the plugin away: the sofa is gone.
+
 ## Getting around
 
 ### NAV-1: every library can be reached
@@ -2782,7 +2803,7 @@ What someone has taken along to where the server cannot be reached.
 - Not every evening begins with the same title. The next ten and the ten before come at once, also from 30,000 films.
 - Once the title was seen to its end, it counts as watched for all of them, in every app. Whoever may not see it any more by then is left out, and so is whoever has left, at any time until then. Nothing else that is played there counts for the others: no other title, no version that is not for all of them, and nothing that was stopped before its end. Jellyfin shows only the one who plays it.
 - It is over with another title, and nothing of it is kept but what counts as watched.
-- The client does not use it yet, and the page of the plugin says so.
+- What the client does with it is PPL-11.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which has four people with other ages, tags and libraries choose together, with films in two versions, of which one is too long or lies where one of them may not look, a short film that is stopped halfway, and a series that one of them has begun. What an app asks is in [plugin/Everyfin/Picks/README.md](../plugin/Everyfin/Picks/README.md).
 

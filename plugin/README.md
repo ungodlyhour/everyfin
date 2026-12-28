@@ -113,7 +113,9 @@ If you turn the plugin off or take it off, the limits end.
 
 Two people have searched for a film for longer than it takes. With this, everybody who sits there comes in with their own account, and the server finds films and series that suit all of them: what each of them may see, by their age, tags and libraries, what nobody has begun, and what is not too long. What was watched to its end then counts as watched for all of them.
 
-**Nothing uses it yet.** It comes with one of the next versions of the app. There is nothing to set.
+There is nothing to set. Sign in with everybody's account on the device you watch on. From then on, Everyfin has a sofa next to your picture at the top. Tick who is there, and choose. Whoever has a PIN enters it. The next time, the same people are ticked already, but for those with a PIN.
+
+It counts for everybody only on the device where you have chosen it, and not when you send it to a Chromecast or another TV. The next episode of a series counts for whoever is signed in, as always.
 
 ## New versions
 

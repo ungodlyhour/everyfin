@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../icons.dart';
 import '../theme.dart';
+import 'choice_mark.dart';
 import 'focus_frame.dart';
 import 'room_text.dart';
 import 'spinner.dart';
@@ -19,6 +20,7 @@ class Face extends StatelessWidget {
     this.isLocked = false,
     this.isHere = false,
     this.isBusy = false,
+    this.isChosen,
   });
 
   /// In a row with other things around it.
@@ -32,6 +34,10 @@ class Face extends StatelessWidget {
   static const _most = 5;
 
   static const _signSize = 32.0;
+
+  /// Of the mark that says whether they are chosen, and how much shows of whoever is not.
+  static const _markSize = 22.0;
+  static const _asleep = 0.5;
 
   /// Of the [picture].
   final double size;
@@ -52,6 +58,9 @@ class Face extends StatelessWidget {
   /// Whether they are on their way in.
   final bool isBusy;
 
+  /// Null where nobody chooses among several of them.
+  final bool? isChosen;
+
   /// How wide small ones are in a row in so much [room].
   static double widthIn(double room, {required int count}) =>
       (room / (count > _most ? _most - 0.5 : _most)).clamp(small + 2, 96);
@@ -69,6 +78,7 @@ class Face extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: isHere,
+    checked: isChosen,
     child: SizedBox(
       width: double.infinity,
       child: Column(
@@ -80,7 +90,7 @@ class Face extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: isHere ? Border.all(color: Palette.accent, width: 2) : null,
+              border: isHere || (isChosen ?? false) ? Border.all(color: Palette.accent, width: 2) : null,
             ),
             child: FocusFrame(isFocused: isFocused, radius: size / 2, child: _buildPicture()),
           ),
@@ -97,7 +107,7 @@ class Face extends StatelessWidget {
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: (_isLarge ? TextStyles.label : TextStyles.small).copyWith(
-                    color: isHere || isFocused ? Palette.text : null,
+                    color: isHere || isFocused || (isChosen ?? false) ? Palette.text : null,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -118,8 +128,9 @@ class Face extends StatelessWidget {
   );
 
   Widget _buildPicture() => Stack(
+    clipBehavior: Clip.none,
     children: [
-      picture,
+      if (isChosen ?? true) picture else Opacity(opacity: _asleep, child: picture),
       if (isBusy)
         Container(
           width: size,
@@ -141,6 +152,15 @@ class Face extends StatelessWidget {
               border: Border.all(color: Palette.background, width: 2),
             ),
             child: Icon(sign, size: 18, color: Palette.text),
+          ),
+        ),
+      if (isChosen case final bool isChosen)
+        PositionedDirectional(
+          end: -4,
+          bottom: -2,
+          child: SizedBox.square(
+            dimension: _markSize,
+            child: FittedBox(child: ChoiceMark(isChosen: isChosen)),
           ),
         ),
     ],

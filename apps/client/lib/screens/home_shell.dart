@@ -41,6 +41,7 @@ import 'music/music_strip.dart';
 import 'new_version/new_version_host.dart';
 import 'open_item.dart';
 import 'person_sheet.dart';
+import 'picks/picks_page.dart';
 import 'remote/control_screen.dart';
 import 'remote/group_panel.dart';
 import 'requests/discover_view.dart';
@@ -234,6 +235,15 @@ class _TabsState extends State<_Tabs> {
   /// How much this person may still watch today, below their face.
   late String? _timeLeft = _findTimeLeft();
 
+  /// Whether there is anybody here to choose something with.
+  late bool _hasPicks = offersPicks(_session);
+
+  void _findPicks() {
+    if (_hasPicks != offersPicks(_session)) {
+      setState(() => _hasPicks = !_hasPicks);
+    }
+  }
+
   String? _findTimeLeft() => describeTodayShort(_session.time.today.value);
 
   int get _homeIndex => _indexOf(_homeId);
@@ -349,6 +359,7 @@ class _TabsState extends State<_Tabs> {
     // All there is to see is here.
     final isLost = widget.isAway && !old.isAway && !_hasChosen;
     _hasHere = _session.here?.hasAny ?? false;
+    _hasPicks = offersPicks(_session);
     _renewTabs();
     if (isLost && _hasHere) {
       _index = _highlighted = _indexOf(_hereId);
@@ -393,6 +404,8 @@ class _TabsState extends State<_Tabs> {
     super.initState();
     _stops = [
       _session.syncPlay.group.listen((_) => setState(() {})),
+      _session.picks.offer.listen((_) => _findPicks()),
+      ServicesScope.of(context).accounts.all.listen((_) => _findPicks()),
       _session.player.isUnnoted.listen((_) => setState(() {})),
       _session.time.today.listen(
         (_) => _timeLeft == _findTimeLeft() ? null : setState(() => _timeLeft = _findTimeLeft()),
@@ -513,6 +526,13 @@ class _TabsState extends State<_Tabs> {
       isIconOnly: true,
       onSelect: () => unawaited(openPersonMenu(context)),
     ),
+    if (_hasPicks)
+      RowAction(
+        label: t('picks'),
+        icon: AppIcons.sofa,
+        isIconOnly: true,
+        onSelect: () => unawaited(openPicks(context)),
+      ),
     if (_session.syncPlay.group.value != null)
       RowAction(
         label: t('watch_together'),

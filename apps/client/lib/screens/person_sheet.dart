@@ -25,6 +25,7 @@ import '../theme.dart';
 import 'limits/children_page.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
+import 'picks/picks_page.dart';
 import 'remote/device_panel.dart';
 import 'remote/group_panel.dart';
 import 'downloads/here_link.dart';
@@ -39,7 +40,7 @@ Future<void> openPersonMenu(BuildContext context) async {
   // for as long as this person does.
   final pages = Navigator.of(context).context;
   if (!ServicesScope.of(context).platform.isNear) {
-    return choosePerson(pages, more: [..._together(pages), ?_children(pages), ?_unnoted(pages)]);
+    return choosePerson(pages, more: [?_picks(pages), ..._together(pages), ?_children(pages), ?_unnoted(pages)]);
   }
 
   final next = await Navigator.of(
@@ -69,6 +70,16 @@ List<Option<VoidCallback>> _together(BuildContext context) {
       ),
   ];
 }
+
+/// For those who are here, as with the one who is watching.
+Option<VoidCallback>? _picks(BuildContext context) => offersPicks(SessionScope.of(context))
+    ? Option(
+        value: () => unawaited(openPicks(context)),
+        label: t('picks'),
+        detail: t('picks_detail'),
+        icon: AppIcons.sofa,
+      )
+    : null;
 
 /// The way to what somebody may ask for in the middle of a film.
 Option<VoidCallback>? _children(BuildContext context) {
@@ -221,6 +232,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   }
 
   List<Option<VoidCallback>> _optionsFor(List<Account> people) => [
+    ?_picks(widget.pages),
     ..._together(widget.pages).reversed,
     if (SessionScope.of(widget.pages).here case final PersonDownloads here)
       Option(

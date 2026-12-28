@@ -166,6 +166,20 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  /// Goes on with "Pick for us" as [account], once they are in.
+  Future<void> _pickAs(Account account) async {
+    final Services(:picksWish) = ServicesScope.of(context);
+    if (await checkPin(context, account)) {
+      picksWish.value = account.id;
+      await _accounts.activate(account);
+    }
+  }
+
+  /// The first page of the evening is where people sit down together.
+  bool _canPickAs(Account account) =>
+      !widget.isManaging &&
+      Picks.isLikelyFor(account, accounts: _accounts, store: ServicesScope.of(context).platform.store);
+
   List<RowAction> _actionsFor(Account account) => [
     RowAction(
       label: t(account.pin == null ? 'pin_set' : 'pin_change'),
@@ -337,7 +351,20 @@ class _PeopleScreenState extends State<PeopleScreen> {
               const SizedBox(height: 40),
               SizedBox(
                 height: 48,
-                child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
+                child: person == null
+                    ? null
+                    : ButtonRow(
+                        focusNode: _actions,
+                        actions: [
+                          if (_canPickAs(person))
+                            RowAction(
+                              label: t('picks'),
+                              icon: AppIcons.sofa,
+                              onSelect: () => unawaited(_pickAs(person)),
+                            ),
+                          ..._actionsFor(person),
+                        ],
+                      ),
               ),
             ],
           ],

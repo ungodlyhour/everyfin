@@ -246,3 +246,6 @@ const timeGift = 15;
 
 /// How long it stands over a film that little time is left. Whoever reads slowly has to get to its end.
 const timeNoticeDuration = Duration(seconds: 10);
+
+/// How often the server hears that people still look for something together. A round ends there after half an hour.
+const picksKeepInterval = Duration(minutes: 10);

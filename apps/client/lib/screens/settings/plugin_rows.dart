@@ -32,6 +32,7 @@ List<SettingRow> _listFeatures(PluginAnswer answer) {
         // Whoever is told of how many may set it from here.
         answer.countOf(PluginFeature.limits) == null ? _change : openChildren,
       ),
+      (PluginFeature.picks, t('picks'), AppIcons.sofa, _change),
     ])
       if (answer.isOn(feature) case final bool isOn)
         SettingRow(

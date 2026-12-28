@@ -13,6 +13,12 @@ String? describeToday(TimeToday? today) => _isWorthSaying(today)
 String? describeTodayShort(TimeToday? today) =>
     _isWorthSaying(today) ? (today!.isOver ? t('time_none') : formatLeft(_roundUp(today.left))) : null;
 
+/// Why nothing longer is proposed to people of whom somebody has [least] left today. Whose time that is stays between
+/// them. Null while nobody has a limit.
+String? describeLeast(TimeToday? least) => least == null
+    ? null
+    : (least.isOver ? t('picks_time_over') : t('picks_time', {'time': formatMinutes(_roundUp(least.left))}));
+
 /// The minute that has begun is still theirs. The server says it the same way: with ten minutes left it is a moment later
 /// when somebody reads that.
 Duration _roundUp(Duration left) => Duration(minutes: (left.inSeconds / Duration.secondsPerMinute).ceil());

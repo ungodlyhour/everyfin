@@ -8,9 +8,10 @@ import '../i18n.dart';
 import '../scope.dart';
 import 'guest_sheet.dart';
 import 'open_title.dart';
+import 'picks/picks_page.dart';
 
 /// Goes on with what another app has opened in this one: the code of a device that is to be signed in, or a title. That waits
-/// for whoever still has to say who is watching.
+/// for whoever still has to say who is watching. So does "Pick for us", which somebody can press while they say it.
 class LinkHost extends StatefulWidget {
   const LinkHost({super.key, required this.navigator, required this.child});
 
@@ -28,9 +29,9 @@ class _LinkHostState extends State<LinkHost> {
   @override
   void initState() {
     super.initState();
-    final Services(:guestRequest, :titleWish, :accounts) = _services;
+    final Services(:guestRequest, :titleWish, :picksWish, :accounts) = _services;
     _stops = [
-      for (final one in [guestRequest, titleWish, accounts.question]) one.listen((_) => _ask()),
+      for (final one in [guestRequest, titleWish, picksWish, accounts.question]) one.listen((_) => _ask()),
     ];
     _ask();
   }
@@ -49,7 +50,7 @@ class _LinkHostState extends State<LinkHost> {
     ..scheduleFrame();
 
   void _open() {
-    final Services(:guestRequest, :titleWish, :accounts) = _services;
+    final Services(:guestRequest, :titleWish, :picksWish, :accounts) = _services;
     if (accounts.question.value != null) {
       return;
     }
@@ -61,6 +62,12 @@ class _LinkHostState extends State<LinkHost> {
     }
     if (titleWish.value case final TitleWish wish) {
       openWishedTitle(pages, wish);
+    }
+    if ((picksWish.value, SessionScope.maybeOf(pages)) case (final String who, final Session session)) {
+      picksWish.value = null;
+      if (who == session.account.id && offersPicks(session)) {
+        unawaited(openPicks(pages));
+      }
     }
   }
 

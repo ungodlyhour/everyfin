@@ -6,7 +6,7 @@ import '../theme.dart';
 import 'pressable.dart';
 
 /// A picture that plays at once when it is pressed, with a sign on it that says so. What is around it opens a page
-/// instead. For a mouse and fingers only: keys press both as one.
+/// instead. For a mouse and fingers only: keys press both as one, and have the sign only where that one press plays.
 class PlayPicture extends StatelessWidget {
   const PlayPicture({super.key, required this.name, required this.onPlay, required this.child});
 

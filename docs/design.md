@@ -1846,6 +1846,18 @@ People who sit together get a film or a series that suits all of them ([Pick for
 - **Whoever leaves takes themselves out of what is playing**, by the number of the round, which ends long before a film does.
 - **Jellyfin tells of the start and the end of a film on different threads.** The next title may be heard of before the end of this one, so what is over counts for ten seconds more.
 
+In the app:
+
+- **All of it is one page.** Who is there, what suits them and how long it may be are on it together. As it begins to look at once, with those who were there the last time, nobody presses anything between the button and the first films.
+- **Who was there is remembered for each of them** (`<account>/picks`), as anybody of them may be signed in the next time. It goes with the account when it leaves the device. Somebody with a PIN is marked as likely, but has to enter it.
+- **While somebody is alone on the page, the round is there already.** Working out what one person may see is nearly all that takes long, so the server is done with that by the time that the second one is ticked.
+- **The five next to them are loaded, with their posters**, before anybody asks for others.
+- **With keys a press plays, and with a finger it opens.** On this page playing is what one came for, and a remote has one button to do it. A finger has room for two, and looks at one film at a time.
+- **The server is told a second time when a trailer or an intro has ended** (`Picks`). It takes anything longer than five minutes for another film, and the round with it for over.
+- **Whoever opens the page of a film from here and plays it there means it for all of them.** The app tells the server then, and says so.
+- **It says that somebody has a limit, but not who.** The app knows, as it asks with the sign-in of each. Read out in front of everybody that is another matter.
+- **On "Who's watching?" the button has to know more than it can ask**, as nobody is signed in yet. It goes by what the server of that person has said the last time (`ServerPlugin.recall`).
+
 Measured on a busy PC with a server that has four processors, for three people of whom one has an age limit and a blocked tag, six times each. The larger library is the smaller one a hundred times over, with other lengths and ratings, put into Jellyfin's database by a script. Of its films they have seen 3,000, 1,500 and 300.
 
 | | Jellyfin 12.4 | 10.11.11 | 10.11.0 |

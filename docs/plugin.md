@@ -56,7 +56,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets, also from an app. It holds in every app, and one that asks can say how much is left.
 
-- [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. No app uses it yet.
+- [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. An app needs the sign-in of each of them.
 
 ## Adding a feature
 
