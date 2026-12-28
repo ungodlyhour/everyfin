@@ -132,6 +132,7 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
   }
 
   const bool is_followed = call.method_name() == "follow";
+  const bool is_patient = asked && asked->IsObject() && asked->HasMember("isPatient");
   if (!is_followed && call.method_name() != "ask") {
     return result->NotImplemented();
   }
@@ -146,7 +147,10 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
   // The bus wants to keep a copy of who listens, and there is one result.
   std::shared_ptr<flutter::MethodResult<Json>> waiting = std::move(result);
   const std::string refusal = bus.Ask(
-      address, question, is_followed ? Answers::kAll : Answers::kOne,
+      address, question,
+      is_followed  ? Answers::kAll
+      : is_patient ? Answers::kOneAtLast
+                   : Answers::kOne,
       [this, &bus, address, is_followed, number, waiting](const char* answer) {
         const Json read = Read(answer);
         service_films_.OnAnswer(bus, address, read);

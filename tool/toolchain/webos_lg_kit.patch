@@ -80,18 +80,19 @@ diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/p
    final _refused = <String>{};
  
    /// Whether the TV has ever said no to what an app wants from there.
-@@ -40,9 +36,7 @@ class TvServices {
-   /// services only answer who has a certain [name] on the bus. Without one it is the app.
-   Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration limit = _limit}) async {
+@@ -40,10 +36,7 @@ class TvServices {
+   /// limit this waits for as long as the TV takes. Some services only answer who has a certain [name] on the bus. Without one it is the
+   /// app.
+   Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration? limit = _limit}) async {
+-    final asked = _questions.invokeMethod<Object?>('ask', {
+-      ..._describe(address, question, name: name),
+-      if (limit == null) 'isPatient': true,
+-    });
++    final asked = _send('callOneReply', address, question, number: ++_asked, name: name);
      try {
--      final answer = await _questions
--          .invokeMethod<Object?>('ask', _describe(address, question, name: name))
--          .timeout(limit);
-+      final answer = await _send('callOneReply', address, question, number: ++_asked, name: name).timeout(limit);
+       final answer = await (limit == null ? asked : asked.timeout(limit));
        if (answer is Map<Object?, Object?>) {
-         return answer.cast();
-       }
-@@ -73,34 +67,35 @@ class TvServices {
+@@ -76,34 +69,35 @@ class TvServices {
      String name = '',
      required void Function(TvAnswer answer) onAnswer,
    }) {

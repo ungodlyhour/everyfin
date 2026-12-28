@@ -36,13 +36,16 @@ class TvServices {
   Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async =>
       _understand(await put(address, question), address);
 
-  /// What the TV says, also when that is a no. Null when it says nothing within the [limit], or something that is no answer. Some
-  /// services only answer who has a certain [name] on the bus. Without one it is the app.
-  Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration limit = _limit}) async {
+  /// What the TV says, also when that is a no. Null when it says nothing within the [limit], or something that is no answer. Without a
+  /// limit this waits for as long as the TV takes. Some services only answer who has a certain [name] on the bus. Without one it is the
+  /// app.
+  Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration? limit = _limit}) async {
+    final asked = _questions.invokeMethod<Object?>('ask', {
+      ..._describe(address, question, name: name),
+      if (limit == null) 'isPatient': true,
+    });
     try {
-      final answer = await _questions
-          .invokeMethod<Object?>('ask', _describe(address, question, name: name))
-          .timeout(limit);
+      final answer = await (limit == null ? asked : asked.timeout(limit));
       if (answer is Map<Object?, Object?>) {
         return answer.cast();
       }

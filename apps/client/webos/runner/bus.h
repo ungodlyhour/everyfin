@@ -12,6 +12,8 @@ struct LSHandle;
 enum class Answers {
   /// One, or after a minute that there is none.
   kOne,
+  /// One, however late it comes.
+  kOneAtLast,
   /// All that there are, until `Forget`.
   kAll,
 };

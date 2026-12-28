@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Display, FlutterView, PlatformDispatcher;
 
@@ -112,6 +113,18 @@ void main() {
       await bus.say('com.example/one', {'state': 'off'});
 
       expect(heard, ['on', 'off']);
+    });
+
+    testWidgets('waits for as long as it takes when it is told to, and has the program do so', (tester) async {
+      final answer = Completer<void>();
+      bus.answers['com.example/read'] = {'value': 4};
+      bus.late['com.example/read'] = answer.future;
+      final asked = sut.put('com.example/read', const {}, limit: null);
+      await tester.pump(const Duration(hours: 1));
+      answer.complete();
+
+      expect(await asked, {'value': 4});
+      expect(bus.patient, {'com.example/read'});
     });
 
     test('follows two services and keeps their answers apart', () async {

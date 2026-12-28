@@ -109,7 +109,7 @@ std::string Bus::Ask(const std::string& address, const std::string& question, An
   questions[place] = asked;
   if (wanted == Answers::kOne) {
     asked->clock = g_timeout_add_seconds(kPatience, OnSilence, data);
-  } else if (number) {
+  } else if (wanted == Answers::kAll && number) {
     followed_[number] = place;
   }
   return "";

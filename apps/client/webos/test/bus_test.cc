@@ -122,6 +122,16 @@ void TestAnAnswerAfterAMinuteIsNobodys() {
   EXPECT(heard.size() == 1);
 }
 
+void TestAnAnswerForWhichSomebodyWaits() {
+  Bus bus = Begin();
+  std::vector<std::string> heard;
+  bus.Ask("luna://a/read", "{}", Answers::kOneAtLast, WriteTo(heard));
+  Pass(100000);
+  EXPECT(heard.empty() && !calls[0].is_cancelled);
+  Answer(0, "yes");
+  EXPECT(heard == std::vector<std::string>{"yes"});
+}
+
 void TestWhoHearsMayWantNoMore() {
   Bus bus = Begin();
   std::string last;
@@ -182,6 +192,7 @@ int main() {
   TestAllAnswersUntilNobodyWantsMore();
   TestAnAnswerAfterThatIsNobodys();
   TestAnAnswerAfterAMinuteIsNobodys();
+  TestAnAnswerForWhichSomebodyWaits();
   TestWhoHearsMayWantNoMore();
   if (failures == 0) {
     puts("All tests of the bus passed!");

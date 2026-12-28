@@ -40,6 +40,9 @@ class TvBus {
   /// Services that say nothing before that.
   final late = <String, Future<void>>{};
 
+  /// Services whose answer the program around the app has to wait for, however long that takes.
+  final patient = <String>{};
+
   /// Under which name each was asked, which is none for the app itself.
   final asked = <({String address, Map<String, Object?> question, String? name})>[];
   final _followers = <String, int>{};
@@ -68,6 +71,9 @@ class TvBus {
     final address = (asks['address']! as String).replaceFirst('luna://', '');
     final question = (asks['question']! as Map<Object?, Object?>).cast<String, Object?>();
     asked.add((address: address, question: question, name: asks['name'] as String?));
+    if (asks['isPatient'] == true) {
+      patient.add(address);
+    }
     if (silent.contains(address)) {
       return Completer<Object?>().future;
     }

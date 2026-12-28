@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/service_films.dart';
 import 'package:client/platform/webos/tv_services.dart';
@@ -282,26 +283,26 @@ void main() {
     expect(bus.isFollowed(_events), isFalse);
   });
 
-  test('has a film go as well that the service only has after the app gave up', () async {
+  testWidgets('has a film go as well that the service only has minutes after the app gave up', (tester) async {
     final answer = Completer<void>();
     bus.late['$_service/load'] = answer.future;
     final sut = make();
     final place = await sut.take('window', (_) {});
-    await expectLater(
-      sut.ask(FilmCall.load, place: place, options: '{}', limit: const Duration(milliseconds: 10)),
-      throwsA(isA<PlayerException>()),
-    );
+    final asked = expectLater(sut.ask(FilmCall.load, place: place, options: '{}'), throwsA(isA<PlayerException>()));
+    await tester.pump(filmCallLimit);
+    await asked;
     final going = sut.release(place);
-    await pumpEventQueue();
+    await tester.pump(const Duration(minutes: 5));
+    await going;
     expect(bus.questionsFor('$_service/unload'), isEmpty);
     expect(sut.isEmpty, isFalse);
 
     answer.complete();
-    await pumpEventQueue();
+    await tester.pump(const Duration(milliseconds: 1));
     expect(about('unload'), {'mediaId': '_1'});
-    await bus.say(_events, {'unloadCompleted': <String, Object?>{}});
-    await going;
+    expect(sut.isEmpty, isFalse);
 
+    await tester.pump(const Duration(seconds: 3));
     expect(sut.isEmpty, isTrue);
   });
 
