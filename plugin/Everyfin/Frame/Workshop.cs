@@ -124,7 +124,8 @@ public sealed class Workshop : IDisposable
     /// <summary>Returns whether to go on with the next one at once.</summary>
     private async Task<bool> DoNext(Work work, CancellationToken stop)
     {
-        if ((!work.IsWaiting && !HasLeft(work)) || !await _turn.WaitAsync(0, stop))
+        // Whatever may not begin now takes the turn from nobody who asks at the same moment.
+        if ((!work.IsWaiting && !HasLeft(work)) || !work.MayWork(_watching) || !await _turn.WaitAsync(0, stop))
         {
             return false;
         }

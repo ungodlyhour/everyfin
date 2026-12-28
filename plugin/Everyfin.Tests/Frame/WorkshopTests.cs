@@ -75,6 +75,39 @@ public sealed class WorkshopTests : IDisposable
         await End(running);
     }
 
+    // Such as what is made ready for later, which asks at the same moments as what is made ready for whoever watches.
+    [Fact]
+    public async Task What_only_asks_whether_it_may_begin_holds_up_nobody()
+    {
+        var sut = NewSut();
+        using var asks = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        var subtitles = new Fake("subtitles", "x")
+        {
+            IsWanted = false,
+            MayWorkNow = false,
+            OnAsked = () =>
+            {
+                if (!asks.IsSet)
+                {
+                    asks.Set();
+                    answer.Wait(Patience * 2);
+                }
+            },
+        };
+        var films = new Fake("films", "a") { Rank = 1, IsWanted = false };
+        var running = Task.WhenAll(Start(sut, subtitles), Start(sut, films));
+
+        subtitles.IsWanted = true;
+        await subtitles.Until(() => asks.IsSet);
+        films.IsWanted = true;
+        await films.Until(() => films.Done.Count == 1);
+
+        answer.Set();
+        Assert.Empty(subtitles.Done);
+        await End(running);
+    }
+
     [Fact]
     public async Task Nothing_begins_while_somebody_watches()
     {
@@ -432,6 +465,9 @@ public sealed class WorkshopTests : IDisposable
 
         public string? Fails { get; set; }
 
+        /// <summary>What happens while it is asked whether it may work.</summary>
+        public Action? OnAsked { get; init; }
+
         public Action<string>? OnDone { get; set; }
 
         public Action<string>? OnCleaned { get; set; }
@@ -442,7 +478,11 @@ public sealed class WorkshopTests : IDisposable
 
         public override bool IsWaiting => IsWanted && (HasNews || !_jobs.IsEmpty);
 
-        public override bool MayWork(Watching watching) => MayWorkNow && base.MayWork(watching);
+        public override bool MayWork(Watching watching)
+        {
+            OnAsked?.Invoke();
+            return MayWorkNow && base.MayWork(watching);
+        }
 
         public override Job? FindNext(Func<Job, bool> isLeftAlone, CancellationToken stop)
         {
