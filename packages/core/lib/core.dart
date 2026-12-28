@@ -86,6 +86,7 @@ export 'src/library/playlists.dart';
 export 'src/library/search.dart';
 export 'src/library/shelf.dart';
 export 'src/library/suggestions.dart';
+export 'src/library/watching.dart';
 export 'src/limits/away_clock.dart';
 export 'src/limits/away_time.dart';
 export 'src/limits/children.dart';

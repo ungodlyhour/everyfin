@@ -64,6 +64,49 @@ void main() {
   void answer(TestContext ctx, String question, Object? body) =>
       (ctx.server.answers[question]! as Completer<Object?>).complete(body);
 
+  for (final recalling in [true, false]) {
+    testWidgets(
+      'a removal stays out of the header and the saved row ${recalling ? "during recall" : "on a quick restart"}',
+      (tester) async {
+        final ctx = TestContext(tester, {
+          'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': <String, Object?>{}},
+          'GET /Items': _seen,
+          _resume: newPage([newFilm(1), newFilm(2)]),
+          _latest: [newFilm(1), newFilm(3)],
+          'PUT /everyfin/api/watching/1/removed/m1': {'state': 'removed', 'changed': true},
+        });
+        await ctx.start();
+        await ctx.settle(keptRowsDelay);
+        await ctx.settle();
+        expect(ctx.platform.spare.files[_file], isNotNull);
+        ctx.server.answers[_resume] = Completer<Object?>();
+        ctx.server.answers[_latest] = Completer<Object?>();
+        if (recalling) {
+          await ctx.finish();
+          final seen = ctx.server.answers['GET /Items'] = Completer<Object?>();
+          await ctx.start();
+          await ctx.settle(keptRowsPatience);
+          expect(ctx.session.home.shelves.lead.value, isNull);
+          final change = ctx.session.watching.remove('m1');
+          await ctx.settle();
+          await change;
+          seen.complete(newPage([newFilm(1), newFilm(2), newFilm(3)]));
+        } else {
+          final change = ctx.session.watching.remove('m1');
+          await ctx.settle();
+          await change;
+          await ctx.finish();
+          await ctx.start();
+        }
+        await ctx.settle(keptRowsPatience);
+        expect(ctx.session.home.shelves.lead.value?.item?.id, 'm2');
+        expect(cardsOf(tester, 'Continue watching'), ['Film 2']);
+        expect(cardsOf(tester, 'New in Films'), contains('Film 1'));
+        await ctx.finish();
+      },
+    );
+  }
+
   testWidgets('are there before the server has said what is in them, and can be used', (tester) async {
     final ctx = await open(tester);
 

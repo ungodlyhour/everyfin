@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/lower_edge.dart';
 import '../components/option_menu.dart';
 import '../components/room.dart';
 import '../components/toasts.dart';
@@ -306,12 +307,11 @@ List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
   return [
     if (PinnedRow.canBe(item)) _pinAction(context, item),
-    if (item.canPlay && !item.isHolder && item.isInProgress)
-      ItemAction(
-        label: t('remove_from_continue'),
-        icon: AppIcons.close,
-        onSelect: () => attempt(context, () => session.editor.forgetPosition(item.id!)),
-      ),
+    if (session.watching.canRemove(item)) ...[
+      _removeAction(context, item),
+      if (item.type == BaseItemKind.episode && item.seriesId != null) _removeAction(context, item.seriesCard),
+    ] else if (item.canPlay && !item.isHolder && item.isInProgress)
+      _removeAction(context, item, mayForget: true),
     if (item.canJoinPlaylist)
       ItemAction(label: t('add_to_playlist'), icon: AppIcons.playlistAdd, onSelect: () => addToPlaylist(context, item)),
     if (item.canJoinCollection && session.profile.canManageCollections)
@@ -322,6 +322,45 @@ List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
       ),
   ];
 }
+
+ItemAction _removeAction(BuildContext context, BaseItemDto item, {bool mayForget = false}) => ItemAction(
+  label: t(item.type == BaseItemKind.series ? 'remove_series_from_continue' : 'remove_from_continue'),
+  detail: item.type == BaseItemKind.series
+      ? t('remove_series_from_continue_detail')
+      : mayForget
+      ? t('remove_from_continue_detail')
+      : null,
+  icon: AppIcons.close,
+  onSelect: () async {
+    final session = SessionScope.of(context);
+    final toasts = ServicesScope.of(context).toasts;
+    Undo? undo;
+    var kept = false;
+    final done = await attempt(context, () async {
+      kept =
+          (item.isVideo || item.type == BaseItemKind.series) && await session.plugin.confirms(PluginFeature.watching);
+      if (session.isOver) {
+        return;
+      }
+      if (kept) {
+        undo = await session.watching.remove(item.id!);
+      } else if (mayForget) {
+        await session.editor.forgetPosition(item.id!);
+      } else {
+        throw const ChangedMeanwhile();
+      }
+    });
+    if (!done || !kept || session.isOver) {
+      return;
+    }
+
+    final text = t('removed_from_continue');
+    void putBack(BuildContext page) => unawaited(attempt(page, undo!, done: t('undone')));
+    if (undo == null || !context.mounted || !DoneLine.offer(context, text, putBack)) {
+      toasts.show(Toast(text, subject: 'attempt'));
+    }
+  },
+);
 
 ItemAction _pinAction(BuildContext context, BaseItemDto item) {
   final rows = SessionScope.of(context).home.rows;

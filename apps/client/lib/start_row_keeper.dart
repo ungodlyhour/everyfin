@@ -42,9 +42,10 @@ class StartRowKeeper {
   late final StartRow _row;
   late final List<void Function()> _stops;
   void Function()? _stopWish;
+  void Function()? _stopWatching;
 
   void close() {
-    for (final stop in [..._stops, ?_stopWish]) {
+    for (final stop in [..._stops, ?_stopWish, ?_stopWatching]) {
       stop();
     }
     _row.close();
@@ -54,6 +55,8 @@ class StartRowKeeper {
 
   void _followWish() {
     _stopWish?.call();
+    _stopWatching?.call();
+    _stopWatching = _session.value?.watching.revision.listen((_) => unawaited(renew()));
     _stopWish = _session.value?.preferences.isOnStartPage.listen((_) => _row.check());
   }
 

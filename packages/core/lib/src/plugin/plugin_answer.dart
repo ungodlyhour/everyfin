@@ -9,6 +9,7 @@ class PluginFeature {
   static const requests = PluginFeature('requests');
   static const limits = PluginFeature('limits');
   static const picks = PluginFeature('picks');
+  static const watching = PluginFeature('watching');
 
   final String name;
 
@@ -41,6 +42,9 @@ class PluginAnswer {
     {'on': final bool isOn} => isOn,
     _ => null,
   };
+
+  /// Whether the plugin has no such feature or explicitly switched it off for this person.
+  bool lacks(PluginFeature feature) => !_features.containsKey(feature.name) || isOn(feature) == false;
 
   /// How a feature stands for this person in its own word, also while it is not there for them. Null where it has none.
   String? stateOf(PluginFeature feature) => switch (_features[feature.name]) {

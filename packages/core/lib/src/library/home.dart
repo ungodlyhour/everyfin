@@ -125,7 +125,7 @@ class Home {
   /// The IDs of what this person is in the middle of, as far as the rows show it.
   Set<String> get begun => {
     for (final shelf in shelves.visible.value ?? const <Shelf>[])
-      if (const {ShelfKind.continueWatching, ShelfKind.keepWatching, ShelfKind.nextUp}.contains(shelf.kind))
+      if (shelf.isWatching)
         for (final item in shelf.items.value ?? const <BaseItemDto>[]) item.seriesId ?? item.id!,
   };
 
@@ -158,6 +158,10 @@ class Home {
 
   /// These can stand in one row, in the place of the first of them.
   static const _merged = {HomeSection.continueWatching, HomeSection.nextUp};
+  static const _mergedId = 'keep watching';
+
+  /// All the ways those rows can have been saved last time.
+  static final watchingIds = {_mergedId, for (final section in _merged) section.name};
 
   /// What a slot holds now. Old versions wrote `folders` for the first default.
   HomeSection sectionIn(int slot) =>
@@ -327,7 +331,7 @@ class Home {
   List<Shelf> _shelvesFor(HomeSection section, List<BaseItemDto> views) => switch (section) {
     HomeSection.none => const [],
     _ when _preferences.isNextUpMerged.value && _merged.contains(section) => [
-      Shelf(id: 'keep watching', kind: ShelfKind.keepWatching, load: _getMerged, logger: _logger),
+      Shelf(id: _mergedId, kind: ShelfKind.keepWatching, load: _getMerged, logger: _logger),
     ],
     _ when section.isLiveTv && !(_profile.policy?.enableLiveTvAccess ?? false) => const [],
     HomeSection.libraries || HomeSection.libraryButtons => [Shelf.of(views, id: section.name, kind: section.kind!)],

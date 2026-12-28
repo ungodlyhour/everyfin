@@ -8,6 +8,7 @@ import '../accounts/profile.dart';
 import '../background.dart';
 import '../constants.dart';
 import '../ports.dart';
+import 'home.dart';
 import 'shelf.dart';
 
 /// What rows hold, by [Shelf.id]. Null for one of which only the place is known.
@@ -50,6 +51,10 @@ class KeptRows {
 
   /// What the file has.
   RowItems? _written;
+  Future<void> _writing = Future.value();
+
+  /// A recall in progress may have read the old file already. Fresh rows always come straight from Jellyfin.
+  final _outOfRecall = <String>{};
 
   Shelves? _rows;
 
@@ -96,12 +101,12 @@ class KeptRows {
 
     final read = watch.elapsedMilliseconds;
     final answer = _findSeen(header);
-    _written = await _unpack(bytes!, header);
+    final unpackedRows = _written = await _unpack(bytes!, header);
     final unpacked = watch.elapsedMilliseconds;
     final seen = await answer;
     _logger.debug('Rows from last time in ms: read $read, unpacked $unpacked, allowed ${watch.elapsedMilliseconds}');
-    return switch ((_written, seen)) {
-      (final RowItems rows, final Set<String> seen) => RowsBefore._(header.limit, rows, seen),
+    return switch ((unpackedRows, seen)) {
+      (final RowItems rows, final Set<String> seen) => RowsBefore._(header.limit, rows, seen, _outOfRecall),
       _ => null,
     };
   }
@@ -166,7 +171,7 @@ class KeptRows {
     }
 
     _written = rows;
-    final bytes = await _pack(rows);
+    final bytes = await _pack(rows, _limit!, isFree: () => _isFree);
     if (!identical(rows, _written)) {
       return;
     }
@@ -176,9 +181,50 @@ class KeptRows {
       return _plan();
     }
 
-    if (_isKnown()) {
+    await (_writing = _writing.then((_) => _write(bytes)));
+  }
+
+  Future<void> _write(Uint8List? bytes) async {
+    if (bytes != null && _isKnown()) {
       await _files.write(_file, bytes);
     }
+  }
+
+  /// Change the saved rows before the app can close, even when some of today's rows have yet to answer.
+  Future<void> takeOut(String id) {
+    _outOfRecall.add(id);
+    _written = null;
+    return _writing = _writing.then((_) => _takeOut(id));
+  }
+
+  Future<void> _takeOut(String id) async {
+    final bytes = await _files.read(_file);
+    if (bytes != null) {
+      await _write(await _background.runHeavy(bytes.length, () => _without(bytes, id)));
+    }
+  }
+
+  static Future<Uint8List?> _without(Uint8List bytes, String id) async {
+    final header = _Header.read(bytes);
+    final rows = header?.readRows(bytes);
+    if (rows == null || !_exclude(rows, {id})) {
+      return null;
+    }
+    return _pack(rows, header!.limit);
+  }
+
+  static bool _exclude(RowItems rows, Set<String> removed) {
+    var changed = false;
+    for (final row in Home.watchingIds) {
+      if (rows[row] case final List<BaseItemDto> items) {
+        final left = items.where((item) => !removed.contains(item.id) && !removed.contains(item.seriesId)).toList();
+        if (left.length != items.length) {
+          rows[row] = left;
+          changed = true;
+        }
+      }
+    }
+    return changed;
   }
 
   /// The first rows, with no more titles than one question can be about. Null while some may still get their answer.
@@ -224,9 +270,9 @@ class KeptRows {
       rows.entries.every((row) => _written!.containsKey(row.key) && identical(row.value, _written![row.key]));
 
   /// One title after the other, because the TV may have something to draw meanwhile. Null once it has a video to play.
-  Future<Uint8List?> _pack(RowItems rows) async {
+  static Future<Uint8List?> _pack(RowItems rows, String limit, {bool Function()? isFree}) async {
     final header = _Header(
-      limit: _limit!,
+      limit: limit,
       rows: rows.map((id, items) => MapEntry(id, items == null ? null : [for (final item in items) item.id!])),
     );
     final packed = BytesBuilder()
@@ -238,9 +284,11 @@ class KeptRows {
         ..add(utf8.encode(separator))
         ..add(_encoder.convert(item.json));
       separator = ',';
-      await Future<void>.delayed(Duration.zero);
-      if (!_isFree) {
-        return null;
+      if (isFree != null) {
+        await Future<void>.delayed(Duration.zero);
+        if (!isFree()) {
+          return null;
+        }
       }
     }
     packed.add(utf8.encode(separator == '[' ? '[]' : ']'));
@@ -250,11 +298,12 @@ class KeptRows {
 
 /// The rows from last time, until it is known who sees them.
 class RowsBefore {
-  const RowsBefore._(this._limit, this._rows, this._seen);
+  const RowsBefore._(this._limit, this._rows, this._seen, this._outOfRecall);
 
   final String _limit;
   final RowItems _rows;
   final Set<String> _seen;
+  final Set<String> _outOfRecall;
 
   /// What there still is of them for somebody with this [policy]. Null when that is nothing, or [policy] is another one
   /// than last time.
@@ -263,6 +312,9 @@ class RowsBefore {
       return null;
     }
 
+    if (_outOfRecall.isNotEmpty) {
+      KeptRows._exclude(_rows, _outOfRecall);
+    }
     final shown = <String, List<BaseItemDto>?>{};
     for (final MapEntry(key: row, value: items) in _rows.entries) {
       final left = items == null || items.every((item) => _seen.contains(item.id))

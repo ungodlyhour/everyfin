@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../constants.dart';
+import '../i18n.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'button_row.dart';
 import 'edges.dart';
 import 'measured.dart';
 import 'room.dart';
@@ -57,6 +62,7 @@ class _LowerEdgeState extends State<LowerEdge> {
 
   /// By the page that has it, because pages can lie beside each other. The last one is there.
   final _feet = <Object, Widget>{};
+  Timer? _undo;
   double _footHeight = 0;
   late final Toasts _toasts = ServicesScope.of(context).toasts;
   late Room _room;
@@ -112,12 +118,30 @@ class _LowerEdgeState extends State<LowerEdge> {
 
   @override
   void dispose() {
+    _undo?.cancel();
     WidgetsBinding.instance.addPostFrameCallback((_) => _toasts.removeFoot(this));
     _pageNode.dispose();
     _footNode.dispose();
     _stripNode.dispose();
     _placesNode.dispose();
     super.dispose();
+  }
+
+  void _offerUndo(String text, ValueChanged<BuildContext> undo) {
+    _undo?.cancel();
+    void hide() => _setFoot(this, null);
+    _undo = MediaQuery.accessibleNavigationOf(context) ? null : Timer(undoDuration, hide);
+    _setFoot(
+      this,
+      DoneLine(
+        text: text,
+        onUndo: () {
+          _undo?.cancel();
+          hide();
+          undo(context);
+        },
+      ),
+    );
   }
 
   /// Messages stand above it, unless another page covers this one.
@@ -383,4 +407,39 @@ class _AtLowerEdgeState extends State<AtLowerEdge> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// What was done, with a word to undo it.
+class DoneLine extends StatelessWidget {
+  const DoneLine({super.key, required this.text, required this.onUndo});
+
+  final String text;
+  final VoidCallback onUndo;
+
+  /// The row that asked may have gone with its last title. The page around it stays.
+  static bool offer(BuildContext context, String text, ValueChanged<BuildContext> undo) {
+    final edge = context.getInheritedWidgetOfExactType<_EdgeScope>()?.edge;
+    edge?._offerUndo(text, undo);
+    return edge != null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
+    child: Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(text, style: TextStyles.label, maxLines: 3, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        ButtonRow(
+          inset: 14,
+          actions: [RowAction(label: t('undo'), onSelect: onUndo)],
+        ),
+      ],
+    ),
+  );
 }

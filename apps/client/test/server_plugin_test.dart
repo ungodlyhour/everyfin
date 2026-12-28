@@ -11,13 +11,17 @@ import 'settings_in_hand.dart';
 
 const _about = 'GET /everyfin/api/about';
 
-/// Two that this app has words for, and one that it has none for.
+/// Three that this app has words for, and one that it has none for.
 const _features = {
   'limits': {
     'v': [1],
     'on': false,
   },
   'subtitles': {
+    'v': [1],
+    'on': true,
+  },
+  'watching': {
     'v': [1],
     'on': true,
   },
@@ -118,6 +122,7 @@ void main() {
         'Everyfin on this server: 0.5.0  ·  Whoever runs the server changes this in the Dashboard, under Everyfin.',
         'Subtitles always ready: On',
         'Time for children: Off',
+        'Remove from Continue watching: On',
       ]);
       await ctx.shoot('server_plugin');
       await ctx.finish();

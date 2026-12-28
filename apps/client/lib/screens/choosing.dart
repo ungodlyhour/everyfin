@@ -255,7 +255,7 @@ class ChoosingState extends State<Choosing> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // The others went through before these failed.
-          if (done != null) _DoneLine(text: done.text, onUndo: _undo),
+          if (done != null) DoneLine(text: done.text, onUndo: _undo),
           _ChoiceBar(
             count: titles.length,
             actions: _actionsFor([...titles.values]),
@@ -266,7 +266,7 @@ class ChoosingState extends State<Choosing> {
           ),
         ],
       ),
-      (null, _, final done?) => _DoneLine(text: done.text, onUndo: _undo),
+      (null, _, final done?) => DoneLine(text: done.text, onUndo: _undo),
       _ => null,
     };
     return AtLowerEdge(
@@ -439,34 +439,6 @@ class _Progress extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-/// What was done, with a word to undo it.
-class _DoneLine extends StatelessWidget {
-  const _DoneLine({required this.text, required this.onUndo});
-
-  final String text;
-  final VoidCallback onUndo;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 6, 6),
-    child: Row(
-      spacing: 12,
-      children: [
-        Expanded(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(text, style: TextStyles.label, maxLines: 3, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-        ButtonRow(
-          inset: 14,
-          actions: [RowAction(label: t('undo'), onSelect: onUndo)],
-        ),
-      ],
     ),
   );
 }

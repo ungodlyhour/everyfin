@@ -70,6 +70,7 @@ void main() {
     for (final (example, feature) in [
       ('with-subtitles', PluginFeature.subtitles),
       ('with-requests', PluginFeature.requests),
+      ('with-watching', PluginFeature.watching),
     ]) {
       final ctx = _Context(_example(example));
       await ctx.sut.ask();
@@ -233,6 +234,62 @@ void main() {
         expect(_Context(null, kept: kept).sut.answer.value, isNull);
       });
     }
+  });
+
+  group('Before giving up a saved place', () {
+    test('a choice before startup asks once and waits with the first page', () async {
+      final later = Completer<Object?>();
+      final ctx = _Context(later, kept: jsonEncode(_example('without-features')));
+      final confirmed = ctx.sut.confirms(_echo);
+      expect(ctx.asked, 1);
+      ctx.sut.start();
+      later.complete(hello);
+      expect(await confirmed, isTrue);
+      expect(ctx.asked, 1);
+    });
+
+    for (final refusal in [
+      404,
+      _saying({}),
+      _saying({
+        'echo': {'on': false},
+      }),
+    ]) {
+      test('a definite answer is enough ($refusal)', () async {
+        final ctx = _Context(refusal, kept: jsonEncode(hello));
+        await ctx.sut.ask();
+        expect(await ctx.sut.confirms(_echo), isFalse);
+        expect(ctx.asked, 1);
+      });
+    }
+
+    for (final unknown in [
+      403,
+      500,
+      const FormatException(),
+      {'plugin': '0.1'},
+      _saying({
+        'echo': {
+          'on': true,
+          'v': [99],
+        },
+      }),
+    ]) {
+      test('an uncertain answer keeps the place ($unknown)', () async {
+        final ctx = _Context(unknown);
+        await expectLater(ctx.sut.confirms(_echo), throwsA(isA<Exception>()));
+      });
+    }
+
+    test('the newest answer is the one that counts while waiting', () async {
+      final old = Completer<Object?>();
+      final ctx = _Context(old);
+      final waiting = ctx.sut.confirms(_echo);
+      ctx.server.answers[_about] = hello;
+      await ctx.sut.ask();
+      old.complete(_saying({}));
+      expect(await waiting, isTrue);
+    });
   });
 
   group('It is asked', () {

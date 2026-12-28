@@ -85,6 +85,20 @@ void main() {
     await ctx.end();
   });
 
+  testWidgets('leaving with a removal on the way gives the TV the list after it', (tester) async {
+    final ctx = await _newTv(tester);
+    final removed = ctx.server.answers['PUT /everyfin/api/watching/1/removed/m1'] = Completer<Object?>();
+    await ctx.start(isSignedIn: false);
+    final change = ctx.session.watching.remove('m1');
+    await ctx.leaveApp();
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(3)]);
+    removed.complete({'state': 'removed', 'changed': true});
+    await ctx.settle();
+    await change;
+    expect(ctx.shown, ['m3']);
+    await ctx.end();
+  });
+
   testWidgets('out of a film that is once the server knows where it stopped', (tester) async {
     final ctx = await _newTv(tester);
     await ctx.start(isSignedIn: false);

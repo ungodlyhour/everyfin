@@ -54,8 +54,10 @@ extension ItemAbilities on BaseItemDto {
   bool get isHolder =>
       _holders.contains(type) || (_libraries.contains(type) && _playableLibraries.contains(collectionType));
 
+  bool get isVideo => _videos.contains(type);
+
   /// Channels are not here. Live TV has its own way of playing.
-  bool get canPlay => isHolder || (_videos.contains(type) && !isMissing) || _songs.contains(type);
+  bool get canPlay => isHolder || (isVideo && !isMissing) || _songs.contains(type);
 
   /// Whether there is a file of its own that the server can tell about. A book to read has one too, but nobody hears or
   /// sees how good that is.
@@ -64,7 +66,7 @@ extension ItemAbilities on BaseItemDto {
   bool get canMarkPlayed => switch (type) {
     BaseItemKind.series || BaseItemKind.season || BaseItemKind.boxSet || BaseItemKind.folder => true,
     BaseItemKind.audioBook || BaseItemKind.book => true,
-    _ => _videos.contains(type) && !isMissing,
+    _ => isVideo && !isMissing,
   };
 
   bool get canFavorite =>
@@ -87,14 +89,14 @@ extension ItemAbilities on BaseItemDto {
     BaseItemKind.series || BaseItemKind.season || BaseItemKind.musicAlbum || BaseItemKind.playlist => true,
     BaseItemKind.trailer => false,
     BaseItemKind.recording => !isRecordingNow,
-    _ => (_videos.contains(type) && !isMissing) || _songs.contains(type) || type == BaseItemKind.book,
+    _ => (isVideo && !isMissing) || _songs.contains(type) || type == BaseItemKind.book,
   };
 
   /// Whether it costs the time of whoever may only watch for so long each day. What is only heard or read does not.
   bool get takesTime => switch (type) {
     BaseItemKind.series || BaseItemKind.season || BaseItemKind.boxSet => true,
     BaseItemKind.playlist => !isHeard,
-    _ => _videos.contains(type),
+    _ => isVideo,
   };
 
   /// Whether the server can have it as one of several versions of the same title.

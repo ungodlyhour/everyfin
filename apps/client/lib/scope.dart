@@ -566,6 +566,7 @@ class Session {
   late final playlists = Playlists(client: client, library: library, userId: account.userId);
   late final collections = Collections(client: client, library: library);
   late final editor = ItemEditor(client: client, library: library);
+  late final watching = Watching(client: client, plugin: plugin, home: home.shelves, keptRows: keptRows);
   late final batches = BatchEditor(
     client: client,
     library: library,

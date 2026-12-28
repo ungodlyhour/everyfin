@@ -177,6 +177,52 @@ void main() {
     'latest series': ['pilot'],
   };
 
+  test('taking out a series updates the saved rows together without touching the same episode in a library', () async {
+    final ctx = _Context();
+    await ctx.open(isLong: true);
+    final episode = {'Id': 'first', 'Type': 'Episode', 'SeriesId': 'harbour', 'Overview': 'a' * 33000};
+    final other = _title('half');
+    final kept = {
+      'continueWatching': [episode, other],
+      'nextUp': [episode],
+      'keep watching': [episode, other],
+      'latest films': [episode],
+    };
+    final limit = (jsonDecode(utf8.decode(ctx.files.files[_file]!).split('\n').first) as _Json)['limit'];
+    final header = jsonEncode({
+      'limit': limit,
+      'rows': kept.map((id, items) => MapEntry(id, [for (final item in items) item['Id']])),
+    });
+    ctx.files.files[_file] = utf8.encode('$header\n${jsonEncode(kept.values.expand((items) => items).toList())}');
+    await ctx.sut.takeOut('harbour');
+    final lines = utf8.decode(ctx.files.files[_file]!).split('\n');
+    expect(jsonDecode(lines.first), {
+      'limit': limit,
+      'rows': {
+        'continueWatching': ['half'],
+        'nextUp': <String>[],
+        'keep watching': ['half'],
+        'latest films': ['first'],
+      },
+    });
+    expect(jsonDecode(lines.last), [other, other, episode]);
+    ctx.files.writes.clear();
+    await ctx.sut.takeOut('harbour');
+    expect(ctx.files.writes, isEmpty);
+  });
+
+  test('the file has the newest answer after two removals together and a later replay', () async {
+    final ctx = _Context();
+    await ctx.open(isLong: true);
+    await Future.wait([ctx.sut.takeOut('begun'), ctx.sut.takeOut('half')]);
+    ctx.holdRows();
+    await ctx.open();
+    expect(ctx.shown, isNot(contains('continueWatching')));
+    ctx.release('/UserItems/Resume');
+    await pumpEventQueue();
+    expect(ctx.shown?['continueWatching'], ['begun', 'half']);
+  });
+
   test('are there on the next start before a single row has answered, and then as the server says', () async {
     final ctx = _Context();
     await ctx.open(isLong: true);

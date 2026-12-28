@@ -153,6 +153,20 @@ class Shelf {
 
   bool get isLibraries => kind == ShelfKind.libraries || kind == ShelfKind.libraryButtons;
 
+  bool get isWatching => const {ShelfKind.continueWatching, ShelfKind.keepWatching, ShelfKind.nextUp}.contains(kind);
+
+  /// Another eligible episode can take the place of the one that went, even in a row that had finished loading.
+  void takeOut(String id) {
+    final shown = items.value;
+    if (shown != null) {
+      final left = shown.where((item) => item.id != id && item.seriesId != id).toList();
+      if (left.length != shown.length) {
+        items.value = left;
+      }
+    }
+    unawaited(renew());
+  }
+
   /// Why the last answer never came.
   final failure = Observable<Exception?>(null);
   Future<void>? _loading;

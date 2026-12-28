@@ -52,6 +52,8 @@ class ServerPlugin {
   late final answer = Observable(recall(_store, _accountId));
   final _offers = <PluginFeature, Observable<FeatureOffer?>>{};
   int _attempt = 0;
+  Future<void>? _asking;
+  Exception? _uncertain;
   bool _hasStarted = false;
 
   /// Whether the next line may lead to another plugin than the one that has answered. Every line does, apart from the first
@@ -66,25 +68,65 @@ class ServerPlugin {
   /// Everything that is on the screen has been asked for and is there, so that this is in nobody's way.
   void start() {
     _hasStarted = true;
-    unawaited(ask());
+    if (_asking == null) {
+      unawaited(ask());
+    }
   }
 
   /// Asks what there is now. By itself that happens after the start and after each cut. A feature that has gone in between
   /// answers with 404, and whoever hears that asks as well.
-  Future<void> ask() async {
+  Future<void> ask() {
     final attempt = ++_attempt;
+    return _asking = _ask(attempt).whenComplete(() {
+      if (attempt == _attempt) {
+        _asking = null;
+      }
+    });
+  }
+
+  /// For a choice that would lose something without the feature. A saved answer or a failed request cannot decide it.
+  Future<bool> confirms(PluginFeature feature) async {
+    if (_asking == null && (_attempt == 0 || _uncertain != null)) {
+      await ask();
+    }
+    while (_asking != null) {
+      await _asking;
+    }
+    if (_uncertain case final Exception error) {
+      throw error;
+    }
+    if (answer.value?.lacks(feature) ?? true) {
+      return false;
+    }
+    if (offer(feature).value == null) {
+      throw const FormatException('Unknown feature from the plugin');
+    }
+    return true;
+  }
+
+  Future<void> _ask(int attempt) async {
     Object? said;
+    Exception? failure;
     try {
       said = await _client.send('GET', _address);
     } on Exception catch (error) {
+      if (attempt != _attempt) {
+        return;
+      }
+      failure = error;
       if (!_isRefusal(error)) {
         _logger.debug('Nobody knows whether the server has the plugin: $error');
         _isDue = true;
+        _uncertain = error;
         return;
       }
     }
     if (attempt == _attempt) {
-      _receive(PluginAnswer.read(said));
+      final next = PluginAnswer.read(said);
+      _uncertain = next != null || failure is RequestRejected && failure.statusCode == 404
+          ? null
+          : failure ?? const FormatException('Unknown answer from the plugin');
+      _receive(next);
     }
   }
 

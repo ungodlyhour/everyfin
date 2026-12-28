@@ -45,6 +45,7 @@ The column for phones is that of Android, tried on emulated ones. An iPhone and 
 | Films, series, collections, playlists, music videos, mixed libraries, folders | Yes | Yes |
 | Sorting, filters, letters, picture shapes, first tab of each library | Yes | Yes, with letters to slide along |
 | Home screen with the rows someone chose | Yes, also one with a collection, playlist or genre | Yes |
+| Taking titles out of Continue watching and Next up without losing the place | Yes, with the plugin | Yes, with the plugin and Undo for a new removal |
 | Suggestions, upcoming, genres, studios, people, favourites, search | Yes | Yes |
 | Making and changing playlists and collections | Yes, except renaming a collection | The same. A collection is renamed in the browser |
 | Selecting several titles at once | No, awkward with a remote | Yes, with a word to undo it, which the official app has not |

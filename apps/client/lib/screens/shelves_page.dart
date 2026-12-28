@@ -26,11 +26,13 @@ class ShelvesPage extends StatefulWidget {
 class _ShelvesPageState extends State<ShelvesPage> {
   late final Library _library = SessionScope.of(context).library;
   late final void Function() _stop;
+  late final void Function() _stopWatching;
   final _shelves = Shelves();
 
   @override
   void initState() {
     super.initState();
+    _stopWatching = SessionScope.of(context).watching.follow(_shelves);
     _stop = _library.revision.listen((_) {
       _shelves.note(_library.change);
       KeptPage.whenShown(context, _shelves.catchUp);
@@ -39,6 +41,7 @@ class _ShelvesPageState extends State<ShelvesPage> {
 
   @override
   void dispose() {
+    _stopWatching();
     _stop();
     _shelves.dispose();
     super.dispose();

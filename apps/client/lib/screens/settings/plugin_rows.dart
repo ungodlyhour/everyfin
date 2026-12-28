@@ -34,6 +34,7 @@ List<SettingRow> _listFeatures(PluginAnswer answer) {
         answer.countOf(PluginFeature.limits) == null ? _change : openChildren,
       ),
       (PluginFeature.picks, t('picks'), AppIcons.sofa, _change),
+      (PluginFeature.watching, t('remove_from_continue'), AppIcons.close, _change),
     ])
       if (answer.isOn(feature) case final bool isOn)
         SettingRow(
