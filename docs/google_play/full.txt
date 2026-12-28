@@ -1,0 +1,54 @@
+Everyfin plays what is on your own Jellyfin server: films, series, live TV, music, photos and books. It is one app for your phone, your tablet and your Android TV, and it brings your music along in the car.
+
+You need a Jellyfin server, version 10.11 or later. It can be yours, or belong to somebody you know. Everyfin comes with no films, series or channels of its own.
+
+Everyfin is an independent app. It is not made by the Jellyfin project.
+
+Watching
+- Go on where you stopped, also on another device
+- Skip intros and credits, where your server knows them
+- Find a place by chapters and small preview pictures
+- Choose the version, the sound, the subtitles and how they look
+- Watch together with others who are on the same server
+
+Live TV
+- A guide, your favourite channels, and the number of a channel to type
+- Pause a channel, go back in it, and return to what is on now
+- Record a programme or a whole series, if you may do so on your server
+- Watch a recording from its beginning while it is still running
+
+Music and books
+- Albums, playlists, lyrics, and mixes that begin with a song you like
+- Audiobooks, books as EPUB and comics as CBZ
+
+On a phone or tablet
+- Take films, episodes, music and books with you, if your server allows downloads
+- Music and audiobooks go on with the screen off, with controls on the lock screen
+- Keep a video in a small window while you do something else
+- Send films, episodes and music to a TV that takes casting, or music and audiobooks to a speaker. Live channels and recordings that are still running cannot be cast
+- Search by voice, where your device can turn speech into text
+- Sign in a TV by reading its code with the camera
+
+On Android TV
+- Made for a remote, with texts in several sizes for a sofa that stands far away
+- Search with the number keys, or by voice where your TV can turn speech into text
+- If your TV has a row for it, what you are in the middle of can also stand on its start page. It does not for anyone with a PIN, or while the app asks who is watching, and you can switch it off
+- A screensaver with pictures from your own library
+
+In the car, with Android Auto
+- Music, audiobooks, and the sound of films, series and channels
+- Say what you want to hear, or choose it from short lists. A film is only heard there, never seen
+- Sign in on the phone once before you drive
+
+For everyone at home
+- Several people on one device, each with a PIN if they like
+- People with an age limit on the server do not see what is above it
+
+If your server has the service Seerr beside it, you can also ask for films and series that it does not have yet. Whoever runs the server decides about that.
+
+Privacy
+There is no account with us, there are no adverts, and nothing in the app reports to us. What you play and look for goes to your own server. The code of the app is open for everybody to read.
+
+The app is in English. Questions and ideas are welcome at hello@everyfin.org.
+
+The films in the pictures are by the Blender Foundation, under Creative Commons Attribution. everyfin.org names them all.

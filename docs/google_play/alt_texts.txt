@@ -1,0 +1,34 @@
+feature-graphic.png	Everyfin in white letters over dark waves. Behind them three stills from open films: a girl, a big grey rabbit and a llama.
+phone/01-home.png	Home page with the film Spring on top and a Resume button. Below it are rows of films to go on with and channels that are on now.
+phone/02-film.png	Page of the film Big Buck Bunny with Play, Download, Watched and Favourite, a short description and similar films.
+phone/03-player.png	An episode playing at the top. Below it are the time line, pause, skip and next, subtitles, speed and the next episode in the queue.
+phone/04-live-tv.png	Live TV: channel 3 plays at the top. Below it are buttons to change channel, record and open the guide, and what else is on.
+phone/05-downloads.png	Downloads on the phone: one film on its way at 1 minute left, four finished titles, and the storage that is still free.
+phone/06-music.png	A lullaby playing with its words. The line being sung is bright. Below are the time line, pause, queue and sleep timer.
+phone/07-who-is-watching.png	The question Who's watching? with four round pictures named Sam, Mia, Kim and Robin, and a button to add someone.
+phone/08-search.png	Search with the letters w and i typed. It finds the film Wing It! and two songs.
+tablet-7/01-home.png	Home page with the film Spring on top. Below it is a row of films and episodes to go on with, each with a bar of what was watched.
+tablet-7/02-player.png	An episode playing across the screen: two llamas at a fence. Over it are pause, skip, the time line, subtitles and next episode.
+tablet-7/03-guide.png	TV guide from 8 pm: channels down the side, programmes as blocks along the hours, a red dot on those that will be recorded.
+tablet-7/04-film.png	Page of the film Big Buck Bunny with Play, Download, Watched and Favourite, a short description and a row of similar films.
+tablet-7/05-live-tv.png	Live TV across the screen: a rabbit holding an apple. Over it are pause, the time line, channels, record and guide.
+tablet-7/06-series.png	Page of the series Caminandes with Resume, Shuffle and Download, and its three episodes, two of them marked as watched.
+tablet-7/07-downloads.png	Downloads on the tablet: one film on its way at 1 minute left, finished films below, and the storage that is still free.
+tablet-7/08-music.png	A lullaby playing: its cover on the left, its words on the right with the line being sung in bright letters.
+tablet-10/01-home.png	Home page with the film Spring on top. Below it is a row of films and episodes to go on with, each with a bar of what was watched.
+tablet-10/02-player.png	An episode playing across the screen: two llamas at a fence. Over it are pause, skip, the time line, subtitles and next episode.
+tablet-10/03-guide.png	TV guide from 8 pm: channels down the side, programmes as blocks along the hours, a red dot on those that will be recorded.
+tablet-10/04-film.png	Page of the film Big Buck Bunny with Play, Download, Watched and Favourite, a short description and a row of similar films.
+tablet-10/05-live-tv.png	Live TV across the screen: a rabbit holding an apple. Over it are pause, the time line, channels, record and guide.
+tablet-10/06-series.png	Page of the series Caminandes with Resume, Shuffle and Download, and its three episodes, two of them marked as watched.
+tablet-10/07-downloads.png	Downloads on the tablet: one film on its way at 1 minute left, finished films below, and the storage that is still free.
+tablet-10/08-music.png	A lullaby playing: its cover on the left, its words on the right with the line being sung in bright letters.
+android-tv/01-home.png	Home page on a TV with the film Spring on top. Below it are a row of films to go on with and a row of channels that are on now.
+android-tv/02-player.png	Big Buck Bunny playing on a TV, a butterfly over the rabbit's head. Below are the time line, subtitles and when the film ends.
+android-tv/03-guide.png	TV guide from 8 pm with Evening News chosen: channels down the side, programmes as blocks along the hours.
+android-tv/04-live-tv.png	Live TV with a list of channels at the right, each with what is on now, while channel 3 goes on playing.
+android-tv/05-series.png	Page of the series Caminandes on a TV with Resume, Shuffle and Watched, and its three episodes.
+android-tv/06-music.png	A lullaby playing on a TV: its cover on the left, its words on the right with the line being sung in bright letters.
+android-tv/07-who-is-watching.png	The question Who's watching? on a TV with four people to choose from, Add someone, and a button to set a PIN.
+android-tv/08-search.png	Search on a TV: a keyboard on the screen with the letters w and i typed, and two songs and a programme that were found.
+tv-banner.png	The word Everyfin beside three nested fins, dark purple, red and yellow, that rise from dark waves in front of a sunset sky.
