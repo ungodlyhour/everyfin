@@ -1,0 +1,73 @@
+# Sends the app for Android to a test at Google Play, where the people on a list get it. Only by hand, and only by the owner. It never
+# goes to everybody: tool/google_app.py refuses that, whatever the account that sends it may do. docs/design.md says which keys it takes.
+# The number of the build is the one that the file on GitHub has from the same commit, so either goes over the other.
+name: play
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Which test gets it. alpha is the closed one
+        type: choice
+        options: [internal, alpha]
+
+permissions:
+  contents: read
+
+concurrency: play
+
+jobs:
+  send:
+    # Everybody who may write in here could start this, or start a part of it again.
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Has the upload key and the key of the account that sends, and lets in nothing but main and version tags.
+    environment: release
+    env:
+      TEST: ${{ inputs.test }}
+    steps:
+      - name: See whether the keys are there
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          GOOGLE: ${{ secrets.GOOGLE_PLAY_KEY }}
+        run: |
+          if [[ -z $KEYSTORE || -z $PASSWORD || -z $GOOGLE ]]; then
+            echo "::error::Nothing can go to Google Play, because the environment \"release\" does not have all of ANDROID_UPLOAD_KEYSTORE, ANDROID_UPLOAD_KEYSTORE_PASSWORD and GOOGLE_PLAY_KEY. See docs/design.md."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # For the number of the build.
+          fetch-depth: 0
+          persist-credentials: false
+      # Before anybody waits for the build. It also says what is in each test so far.
+      - name: See whether Google lets us in
+        env:
+          GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
+        run: tool/google_app.py look
+      - run: tool/setup.sh android
+      - name: Take out the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/upload"
+          base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/upload/upload.jks"
+          printf '%s\n' storeFile=upload.jks keyAlias=upload "storePassword=$PASSWORD" "keyPassword=$PASSWORD" >"$RUNNER_TEMP/upload/key.properties"
+      - run: FOR_SHOPS=yes ANDROID_UPLOAD_KEYS="$RUNNER_TEMP/upload" tool/build_android.sh
+      - name: Take the key away
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/upload"
+      # Nothing in it is a secret. Only Google can do something with it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-for-google-play
+          path: apps/client/build/android/everyfin.aab
+          if-no-files-found: error
+      - name: Send it
+        env:
+          GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}
+        run: tool/google_app.py send apps/client/build/android/everyfin.aab "$TEST"

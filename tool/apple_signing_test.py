@@ -470,7 +470,7 @@ class Workflow(unittest.TestCase):
         for file in WORKFLOWS.iterdir():
             with self.subTest(file.name):
                 content = file.read_text()
-                self.assertEqual("secrets." in content, file.name in ("release.yml", "testflight.yml"))
+                self.assertEqual("secrets." in content, file.name in ("play.yml", "release.yml", "testflight.yml"))
                 if "secrets." in content:
                     self.assertNotIn("pull_request", content)
                 for job in read_jobs(file.stem):

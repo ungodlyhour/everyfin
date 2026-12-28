@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Checks that a bundle for Google's shop is signed with a key of its own, and that a build stops when that is the key of the app after
-all. What builds the app is pretended, and every key is made for each run."""
-import os, pathlib, shutil, subprocess, sys, tempfile, unittest, zipfile
+"""Checks that a bundle for Google's shop is signed with a key of its own, that a build stops when that is the key of the app after all,
+and that no stranger gets near either. What builds the app is pretended, and every key is made for each run."""
+import os, pathlib, re, shutil, subprocess, sys, tempfile, textwrap, unittest, zipfile
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 HERE = pathlib.Path(__file__).resolve().parent
 MAKE = HERE / "toolchain/make_upload_key.py"
+WORKFLOW = HERE.parent / ".github/workflows/play.yml"
 NAMES = ("upload.jks", "key.properties", "upload_certificate.pem")
 # Stands for the container that builds the app: it leaves what is wanted, and writes down which key it was given.
 DOCKER = """#!/usr/bin/env bash
@@ -215,6 +216,71 @@ class Building(Keys):
 
     def test_our_site_names_the_certificate_of_the_app(self):
         self.assertRegex((HERE.parent / "site/public/.well-known/assetlinks.json").read_text(), r'"([0-9A-F]{2}:){31}[0-9A-F]{2}"')
+
+
+class Workflow(Keys):
+    def setUp(self):
+        super().setUp()
+        self.text = WORKFLOW.read_text()
+        [self.job] = re.split(r"^  (?=[\w-]+:$)", self.text.partition("\njobs:\n")[2], flags=re.M)[1:]
+
+    def read_step(self, name):
+        [step] = re.findall(rf"- name: {name}\n(.*?)(?=^      - |\Z)", self.job, re.S | re.M)
+        return step
+
+    def run_step(self, name, **environment):
+        script = textwrap.dedent(self.read_step(name).partition("run: |\n")[2])
+        return subprocess.run([shutil.which("bash"), "-e", "-c", script], cwd=self.place, env={"PATH": os.environ["PATH"], "RUNNER_TEMP": str(self.place), **environment},
+                              capture_output=True, text=True, timeout=60)
+
+    def test_only_the_owner_sends_and_only_to_a_test(self):
+        """That no stranger gets near a key of any workflow is looked at in tool/apple_signing_test.py."""
+        self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", self.job)
+        self.assertIn("\n    environment: release\n", self.job)
+        self.assertRegex(self.text, r"\non:\n  workflow_dispatch:\n(    .*\n)+\n")
+        [options] = re.findall(r"options: \[(.*)\]", self.text)
+        self.assertEqual(options.split(", "), ["internal", "alpha"])
+        self.assertNotIn("production", self.text)
+
+    def test_our_papers_name_every_key(self):
+        design = (HERE.parent / "docs/design.md").read_text()
+        for name in {*re.findall(r"secrets\.(\w+)", self.text)}:
+            self.assertIn(f"`{name}`", design)
+
+    def test_builds_with_the_whole_history(self):
+        """Without it there is no number, see build_number in tool/env.sh."""
+        self.assertIn("fetch-depth: 0", self.job)
+
+    def test_takes_out_a_key_that_the_build_can_use(self):
+        self.make()
+        store = openssl("base64", "-A", "-in", self.folder / "upload.jks").decode()
+
+        done = self.run_step("Take out the upload key", KEYSTORE=store, PASSWORD=read_access(self.folder)["storePassword"])
+
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
+        taken = self.place / "upload"
+        self.assertEqual({file.stat().st_mode & 0o077 for file in (taken, *taken.iterdir())}, {0})
+        self.assertEqual(read_access(taken), read_access(self.folder))
+        self.assertEqual((taken / "upload.jks").read_bytes(), (self.folder / "upload.jks").read_bytes())
+        self.assertIn('ANDROID_UPLOAD_KEYS="$RUNNER_TEMP/upload" tool/build_android.sh', self.job)
+
+    def test_says_which_key_is_missing(self):
+        whole = {"KEYSTORE": "a", "PASSWORD": "b", "GOOGLE": "c"}
+        for missing, code in ((None, 0), ("GOOGLE", 1), ("KEYSTORE", 1), ("PASSWORD", 1)):
+            with self.subTest(missing):
+                done = self.run_step("See whether the keys are there", **{**whole, **({missing: ""} if missing else {})})
+
+                self.assertEqual(done.returncode, code)
+                self.assertEqual(done.stdout.startswith("::error::"), bool(code))
+
+    def test_the_key_is_gone_before_anything_else_happens_to_the_bundle(self):
+        steps = re.findall(r"^      - (?:name: |run: |uses: )(.+)$", self.job, re.M)
+        order = [next(i for i, step in enumerate(steps) if word in step) for word in
+                 ("See whether the keys", "actions/checkout", "See whether Google", "Take out", "tool/build_android.sh", "Take the key away", "actions/upload-artifact", "Send it")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("if: always()", self.read_step("Take the key away"))
+        for step in ("See whether Google lets us in", "Send it"):
+            self.assertIn("GOOGLE_PLAY_KEY: ${{ secrets.GOOGLE_PLAY_KEY }}", self.read_step(step))
 
 
 if __name__ == "__main__":
