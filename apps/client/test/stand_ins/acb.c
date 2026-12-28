@@ -1,18 +1,21 @@
 // Stands in for the library by which a TV with webOS 4 shares out the plane that films lie on (libAcbAPI). It takes what an app says of a
 // film, and says a moment later that it is done, on a thread of its own as the real one does. There is a picture once it has heard, in this
 // order, whose film it is, that this is there, what the picture is made of, where to show it, and that it plays. What comes before the last
-// word is done with is lost, as others saw it on their TVs: then there is sound without a picture.
+// word is done with is lost, as others saw it on their TVs: then there is sound without a picture. After it was given back it still says
+// something to whoever had it, as nobody has promised that a real one does not.
 //
-// An app with the ID "refused" gets no plane. What was asked can be read with `stand_in_said`. On the pretended TV it stands in the log, and
-// /run/tv hears when a picture comes and goes.
+// An app with the ID "refused" gets no plane, and "refused slowly" hears that only after a while. What was asked can be read with
+// `stand_in_said`. On the pretended TV it stands in the log, and /run/tv hears when a picture comes and goes.
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
-enum { PLANE = 7, BUSY_MICROSECONDS = 100000, IN_FRONT = 1, THERE = 1, PLAYING = 2, PAUSED = 3 };
+enum { PLANE = 7, DONE = 1, IN_FRONT = 1, THERE = 1, PLAYING = 2, PAUSED = 3 };
+enum { BUSY_MICROSECONDS = 100000, SLOW_NANOSECONDS = 500000000 };
 enum { KNOWS_FILM = 1, KNOWS_STATE = 2, KNOWS_PICTURE = 4, KNOWS_PLACE = 8, KNOWS_ALL = 15 };
 
 typedef void (*Hear)(long plane, long task, long event, long app, long film, const char* reply);
@@ -22,6 +25,8 @@ static Hear hear;
 static char said[1 << 16];
 static int known, app_state, film_state;
 static bool has_picture;
+static char owner[128];
+static const char yes[] = "{\"returnValue\":true}";
 static long tasks, done;
 
 static void note(const char* what, const char* detail) {
@@ -45,18 +50,34 @@ static void look(void) {
   }
 }
 
+// For whoever listened when it was asked for, and not for whoever has the plane by then.
+typedef struct {
+  Hear hear;
+  long task;
+  long event;
+  char reply[128];
+} Word;
+
 static void* finish(void* data) {
-  const long task = (long)data;
+  Word* word = data;
   usleep(BUSY_MICROSECONDS);
   pthread_mutex_lock(&lock);
-  done = task > done ? task : done;
+  done = word->task > done ? word->task : done;
   const int app = app_state, film = film_state;
   look();
   pthread_mutex_unlock(&lock);
-  if (hear) {
-    hear(PLANE, task, 1, app, film, "{\"returnValue\":true}");
-  }
+  word->hear(PLANE, word->task, word->event, app, film, word->reply);
+  free(word);
   return NULL;
+}
+
+static void say_later(long task, long event, const char* reply) {
+  Word* word = malloc(sizeof *word);
+  *word = (Word){.hear = hear, .task = task, .event = event};
+  snprintf(word->reply, sizeof word->reply, "%s", reply);
+  pthread_t thread;
+  pthread_create(&thread, NULL, finish, word);
+  pthread_detach(thread);
 }
 
 // What comes too early is only noted, and has a task all the same. Before the film has a name there is nothing to do at all.
@@ -72,9 +93,7 @@ static int begin(int fact, int needed, long* task) {
     note("too early", "");
   }
   *task = ++tasks;
-  pthread_t thread;
-  pthread_create(&thread, NULL, finish, (void*)*task);
-  pthread_detach(thread);
+  say_later(*task, DONE, yes);
   return 1;
 }
 
@@ -82,17 +101,22 @@ long AcbAPI_create(void) { return PLANE; }
 
 bool AcbAPI_initialize(long plane, int kind, const char* app, Hear listener) {
   char text[128];
+  snprintf(owner, sizeof owner, "%s", app);
   snprintf(text, sizeof text, "%s, kind %d", app, kind);
   note("opened by ", text);
   hear = listener;
-  if (strcmp(app, "refused")) {
+  if (strncmp(app, "refused", strlen("refused"))) {
     return true;
+  }
+  if (strstr(app, "slowly")) {
+    // The signals of Dart cut every other sleep short.
+    struct timespec rest = {.tv_nsec = SLOW_NANOSECONDS};
+    while (nanosleep(&rest, &rest)) {
+    }
   }
 
   // It may have something to say all the same.
-  pthread_t thread;
-  pthread_create(&thread, NULL, finish, (void*)0);
-  pthread_detach(thread);
+  say_later(0, DONE, yes);
   return false;
 }
 
@@ -143,6 +167,7 @@ int AcbAPI_setDisplayWindow(long plane, long left, long top, long width, long he
 
 int AcbAPI_finalize(long plane) {
   note("given back", "");
+  say_later(0, 0, owner);
   return 1;
 }
 

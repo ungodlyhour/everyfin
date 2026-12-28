@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:client/platform/shared/c_library.dart';
 import 'package:client/platform/webos/film_plane.dart';
@@ -92,4 +93,51 @@ void main() {
       );
     },
   );
+
+  test('An app that asks for the plane as it ends hears nothing once it has ended', () async {
+    await (tv ??= openPlaneOfTv(folder));
+    final app = await openPlane(folder);
+    final library = '${folder.path}/libplane.so';
+    final words = <String>[];
+    final hear = NativeCallable<Void Function(Int64, Int64, Pointer<Uint8>)>.listener((
+      int _,
+      int _,
+      Pointer<Uint8> word,
+    ) {
+      words.add(readText(word));
+      release(word.cast());
+    });
+    addTearDown(hear.close);
+    final listener = hear.nativeFunction.address;
+    final answers = <Future<int>>[];
+    Future<void> ask(String appId) async {
+      final begun = ReceivePort();
+      answers.add(_openElsewhere(library, appId, listener, begun.sendPort));
+      await begun.first;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    // The first keeps the plane busy, so that the second waits for it, and the end of the app behind that one.
+    await ask('refused slowly');
+    await ask('org.everyfin');
+    app.lookupFunction<Void Function(), void Function()>('_Z8EndPlanev')();
+    await answers.wait;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    expect(await readSaid(), containsAllInOrder(['opened by refused slowly, kind 0', 'given back']));
+    expect(words, isNot(contains('org.everyfin')));
+  });
+}
+
+/// On a thread of its own, as somebody may whose app is ending.
+Future<int> _openElsewhere(String library, String appId, int listener, SendPort begun) =>
+    Isolate.run(() => _open(library, appId, listener, begun));
+
+int _open(String library, String appId, int listener, SendPort begun) {
+  final open = DynamicLibrary.open(library)
+      .lookupFunction<Int64 Function(Pointer<Uint8>, Pointer<Void>), int Function(Pointer<Uint8>, Pointer<Void>)>(
+        'everyfin_plane_open',
+      );
+  begun.send(null);
+  return withText(appId, (appId) => open(appId, Pointer.fromAddress(listener)));
 }

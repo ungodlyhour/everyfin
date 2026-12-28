@@ -153,10 +153,11 @@ int64_t everyfin_plane_fill() {
 }
 
 void EndPlane() {
-  Silence();
-  // Until the plane is gone Dart still runs, and would give it another film between two of these.
+  // Until the plane is gone Dart still runs, and would give it another film between two of these, or ask for the plane anew
+  // and listen again.
   std::lock_guard<std::mutex> lock(plane.calls);
   plane.is_over = true;
+  Silence();
   if (!plane.number) {
     return;
   }
