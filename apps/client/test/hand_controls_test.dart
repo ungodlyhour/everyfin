@@ -245,7 +245,7 @@ void main() {
       await ctx.choose('Danish');
       await ctx.settle(_calm);
       await tap(ctx, find.widgetWithText(ButtonTile, 'Subtitles'));
-      final advice = find.textContaining('With the plugin').hitTestable();
+      final advice = find.textContaining('With the Everyfin plugin').hitTestable();
       final row = tester.getRect(find.text('Danish').last);
       expect(advice, findsOneWidget);
 
