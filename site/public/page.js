@@ -128,9 +128,18 @@
   });
 
   // The light switch. It starts as the visitor's device has it.
+    invite.classList.add('is-known');
   const root = document.documentElement;
   const button = document.querySelector('.switch');
   const bright = matchMedia('(prefers-color-scheme: light)');
+  // It lies where a finger swipes the picture.
+  let from;
+  start.addEventListener('pointerdown', ({ clientX }) => { from = clientX });
+  start.addEventListener('pointerup', ({ clientX, pointerType }) => {
+    if (pointerType === 'touch' && Math.abs(clientX - from) > 30) {
+      tv.move(clientX < from ? 1 : -1);
+    }
+  });
   const isLight = () => (root.dataset.light ? root.dataset.light === 'on' : bright.matches);
   const bars = all('meta[name=theme-color]');
   const colours = bars.map((bar) => bar.content);

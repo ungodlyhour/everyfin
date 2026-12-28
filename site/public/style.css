@@ -124,12 +124,18 @@ h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
 .typed { position: absolute; z-index: 1; top: 5%; right: 3.4%; padding: .1em .45em; border-radius: .25em; background: #0a0d13e6; color: #fff; font-weight: 600; font-size: calc(var(--tv) * .055); line-height: 1.4; opacity: 0; transition: opacity .3s }
 .typed.is-on { opacity: 1; transition: none }
 
-/* The way into the app itself. live.css has all that comes after a press. */
-.invite:not([hidden]) { position: absolute; z-index: 1; top: calc(var(--tv) * .5625); left: 0; right: 0; translate: 0 -100%; display: flex; align-items: center; gap: .6rem 1.2rem; padding: calc(var(--tv) * .1) calc(var(--tv) * .04) calc(var(--tv) * .034); background: linear-gradient(#05060900, #050609c7 42%, #050609f0); color: #f6efe8; pointer-events: none }
-.invite > * { pointer-events: auto }
-.invite p { font-size: .95rem; line-height: 1.4; max-width: 26em; text-shadow: 0 0 .5em #000 }
-.invite .button { display: flex; align-items: center; gap: .6em; flex: none; border-color: #fff; background: #fff; color: #14100e; font: 600 1.15rem/1.5 Figtree, system-ui, sans-serif; cursor: pointer }
+/* The way into the app itself: the brightest thing in the room, in the middle of the screen. Its light breathes, painted once and then
+   only moved and faded, until somebody comes to it or has been in the app. live.css has all that comes after a press. */
+.invite:not([hidden]) { position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--tv) * .5625); display: grid; justify-items: center; align-content: center; gap: calc(var(--tv) * .028); background: radial-gradient(50% 58% at 50% 50%, #050609c7, #05060900); color: #f6efe8; pointer-events: none }
+.invite p { position: relative; padding: .25em .9em; border-radius: 1em; background: #0a0a0ec7; font-size: max(.8rem, calc(var(--tv) * .0175)); line-height: 1.4; max-width: min(36em, calc(var(--tv) - 2rem)); text-align: center }
+.invite .button { position: relative; isolation: isolate; display: flex; align-items: center; gap: .55em; padding: .62em 1.3em .62em 1.05em; border: 0; border-radius: .7em; background: none; color: #14100e; font: 600 max(1.2rem, calc(var(--tv) * .034))/1.5 Figtree, system-ui, sans-serif; cursor: pointer; pointer-events: auto; touch-action: pan-y pinch-zoom }
+.invite .button::before, .invite .button::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #fff }
+.invite .button::before { background: none; box-shadow: 0 0 1.1em .1em #f0476f, -.9em 0 1.9em .3em #9b34bd, .9em 0 1.9em .3em #ff9d3d, 0 0 3.4em .8em #f0476f80; animation: breathe 2.8s ease-in-out infinite }
+.invite.is-known .button::before { animation: none }
+.invite .button:is(:hover, :focus-visible)::before { animation-play-state: paused }
 .invite :focus-visible { outline-color: #fff }
+@keyframes breathe { 50% { opacity: .3; transform: scale(.95) } }
+.invite .fins { height: 1.55em }
 .fins { height: 1.35em; fill: #421858 }
 .fins :nth-child(2) { fill: #d8486b }
 .fins :nth-child(3) { fill: #ffc65e }
