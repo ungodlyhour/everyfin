@@ -96,6 +96,24 @@ void main() {
       expect(await sut.ask('com.example/read'), isNull);
     });
 
+    test('takes an answer that is none for silence, and writes that down', () async {
+      bus.answers['com.example/read'] = ['on'];
+
+      expect(await sut.ask('com.example/read'), isNull);
+      expect(logger.lines.single, contains('com.example/read'));
+    });
+
+    test('goes on to follow a service after an answer that is none', () async {
+      final heard = <Object?>[];
+      bus.answers['com.example/one'] = {'state': 'on'};
+      sut.follow('com.example/one', const {}, onAnswer: (answer) => heard.add(answer['state']));
+      await pumpEventQueue();
+      await bus.say('com.example/one', null);
+      await bus.say('com.example/one', {'state': 'off'});
+
+      expect(heard, ['on', 'off']);
+    });
+
     test('follows two services and keeps their answers apart', () async {
       final heard = <String>[];
       bus.answers['com.example/one'] = {'state': 'on'};

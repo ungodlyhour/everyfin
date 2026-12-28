@@ -18,10 +18,14 @@ class TvServices {
   final Logger _logger;
 
   /// What services say to those who [follow] them, each with the number of the question.
-  late final Stream<({int number, TvAnswer answer})> _heard = _answers.receiveBroadcastStream().map((told) {
-    final {'number': number as int, 'answer': answer as Map<Object?, Object?>} = told as Map<Object?, Object?>;
-    return (number: number, answer: answer.cast());
-  });
+  late final Stream<({int number, TvAnswer answer})> _heard = _answers.receiveBroadcastStream().expand(
+    (told) => switch (told) {
+      {'number': final int number, 'answer': final Map<Object?, Object?> answer} => [
+        (number: number, answer: answer.cast()),
+      ],
+      _ => const [],
+    },
+  );
   int _followed = 0;
   final _refused = <String>{};
 
@@ -32,14 +36,19 @@ class TvServices {
   Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async =>
       _understand(await put(address, question), address);
 
-  /// What the TV says, also when that is a no. Null when it says nothing within the [limit]. Some services only answer who has a
-  /// certain [name] on the bus. Without one it is the app.
+  /// What the TV says, also when that is a no. Null when it says nothing within the [limit], or something that is no answer. Some
+  /// services only answer who has a certain [name] on the bus. Without one it is the app.
   Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration limit = _limit}) async {
     try {
       final answer = await _questions
-          .invokeMapMethod<Object?, Object?>('ask', _describe(address, question, name: name))
+          .invokeMethod<Object?>('ask', _describe(address, question, name: name))
           .timeout(limit);
-      return answer?.cast();
+      if (answer is Map<Object?, Object?>) {
+        return answer.cast();
+      }
+
+      _logger.debug('The TV did not answer $address, but said something else');
+      return null;
     } on Exception catch (error) {
       _logger.debug('The TV did not answer $address: $error');
       return null;

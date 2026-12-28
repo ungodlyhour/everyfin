@@ -41,7 +41,7 @@ diff --git a/apps/client/lib/platform/webos/player_window.dart b/apps/client/lib
 diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/platform/webos/tv_services.dart
 --- a/apps/client/lib/platform/webos/tv_services.dart
 +++ b/apps/client/lib/platform/webos/tv_services.dart
-@@ -5,24 +5,24 @@ import 'package:flutter/services.dart';
+@@ -5,28 +5,24 @@ import 'package:flutter/services.dart';
  
  typedef TvAnswer = Map<String, Object?>;
  
@@ -65,31 +65,33 @@ diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/p
    final Logger _logger;
  
 -  /// What services say to those who [follow] them, each with the number of the question.
--  late final Stream<({int number, TvAnswer answer})> _heard = _answers.receiveBroadcastStream().map((told) {
--    final {'number': number as int, 'answer': answer as Map<Object?, Object?>} = told as Map<Object?, Object?>;
--    return (number: number, answer: answer.cast());
--  });
+-  late final Stream<({int number, TvAnswer answer})> _heard = _answers.receiveBroadcastStream().expand(
+-    (told) => switch (told) {
+-      {'number': final int number, 'answer': final Map<Object?, Object?> answer} => [
+-        (number: number, answer: answer.cast()),
+-      ],
+-      _ => const [],
+-    },
++  late final Stream<TvAnswer> _heard = _answers.receiveBroadcastStream().expand(
++    (answer) => [if (answer is Map<Object?, Object?>) answer.cast()],
+   );
 -  int _followed = 0;
-+  late final Stream<TvAnswer> _heard = _answers.receiveBroadcastStream().map(
-+    (answer) => (answer as Map<Object?, Object?>).cast(),
-+  );
 +  int _asked = 0;
    final _refused = <String>{};
  
    /// Whether the TV has ever said no to what an app wants from there.
-@@ -36,10 +36,7 @@ class TvServices {
-   /// certain [name] on the bus. Without one it is the app.
+@@ -40,9 +36,7 @@ class TvServices {
+   /// services only answer who has a certain [name] on the bus. Without one it is the app.
    Future<TvAnswer?> put(String address, TvAnswer question, {String name = '', Duration limit = _limit}) async {
      try {
 -      final answer = await _questions
--          .invokeMapMethod<Object?, Object?>('ask', _describe(address, question, name: name))
+-          .invokeMethod<Object?>('ask', _describe(address, question, name: name))
 -          .timeout(limit);
--      return answer?.cast();
-+      return await _send('callOneReply', address, question, number: ++_asked, name: name).timeout(limit);
-     } on Exception catch (error) {
-       _logger.debug('The TV did not answer $address: $error');
-       return null;
-@@ -64,34 +61,35 @@ class TvServices {
++      final answer = await _send('callOneReply', address, question, number: ++_asked, name: name).timeout(limit);
+       if (answer is Map<Object?, Object?>) {
+         return answer.cast();
+       }
+@@ -73,34 +67,35 @@ class TvServices {
      String name = '',
      required void Function(TvAnswer answer) onAnswer,
    }) {
@@ -128,20 +130,20 @@ diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/p
      }
    }
  
-+  static Future<TvAnswer?> _send(
++  static Future<Object?> _send(
 +    String way,
 +    String address,
 +    TvAnswer question, {
 +    required int number,
 +    required String name,
-+  }) async => (await _requests.invokeMapMethod<Object?, Object?>(way, {
++  }) => _requests.invokeMethod<Object?>(way, {
 +    'uri': 'luna://$address',
 +    'payload': question,
 +    // The engine tells questions apart by the first, and wants both.
 +    'hashCode': number,
 +    'optHashCode': number,
 +    'serviceName': name,
-+  }))?.cast();
++  });
 +
    TvAnswer? _understand(TvAnswer? answer, String address) {
      if (answer == null || answer['returnValue'] != false) {

@@ -36,9 +36,11 @@ void main() {
   late TvBus bus;
   late ServiceFilms service;
   late List<String> events;
+  late MemoryLogger logger;
 
   setUp(() {
     bus = TvBus();
+    logger = MemoryLogger();
     const yes = {'returnValue': true, 'errorCode': 0, 'errorText': 'No Error', 'mediaId': '_1'};
     for (final method in const [
       ...['load', 'subscribe', 'notifyForeground', 'setSubtitleEnable', 'play', 'pause', 'seek', 'setPlayRate'],
@@ -46,7 +48,7 @@ void main() {
     ]) {
       bus.answers['$_service/$method'] = yes;
     }
-    service = ServiceFilms(TvServices(MemoryLogger()), appId: 'org.everyfin');
+    service = ServiceFilms(TvServices(logger), appId: 'org.everyfin');
     events = [];
   });
 
@@ -57,12 +59,17 @@ void main() {
       logger: MemoryLogger(),
       isServiceWanted: isServiceWanted,
     ),
-    logger: MemoryLogger(),
+    logger: logger,
   );
 
-  /// The film `_1` in the first place, which has begun to play where nothing else is said.
-  Future<FilmLibrary> load({Films? library, bool isPlaying = true, List<String> sounds = const ['aac', 'aac']}) async {
-    final sut = make(library: library);
+  /// The film with that [id] in the first place, which has begun to play where nothing else is said.
+  Future<void> begin(
+    FilmLibrary sut, {
+    String id = '_1',
+    bool isPlaying = true,
+    List<String> sounds = const ['aac', 'aac'],
+  }) async {
+    bus.answers['$_service/load'] = {'returnValue': true, 'mediaId': id};
     final place = await sut.take('window', events.add);
     await sut.ask(FilmCall.load, place: place, text: 'http://a/film.mkv', options: '{"option":{"windowId":"window"}}');
     await pumpEventQueue();
@@ -82,15 +89,20 @@ void main() {
         },
       },
       {
-        'loadCompleted': {'mediaId': '_1'},
+        'loadCompleted': {'mediaId': id},
       },
       if (isPlaying)
         {
-          'playing': {'mediaId': '_1'},
+          'playing': {'mediaId': id},
         },
     ]) {
       await bus.say(_events, event);
     }
+  }
+
+  Future<FilmLibrary> load({Films? library, bool isPlaying = true, List<String> sounds = const ['aac', 'aac']}) async {
+    final sut = make(library: library);
+    await begin(sut, isPlaying: isPlaying, sounds: sounds);
     return sut;
   }
 
@@ -223,6 +235,21 @@ void main() {
       ]);
     });
 
+    test('by its number where the TV does not say in its usual way which there are', () async {
+      final sut = await load();
+      await bus.say(_events, {
+        'sourceInfo': {
+          'programInfo': [
+            {
+              'audioTrackInfo': ['aac', 'aac'],
+            },
+          ],
+        },
+      });
+
+      expect(await sut.ask(FilmCall.sound, place: 0, value: 1), 0);
+    });
+
     test('and does not guess among several kinds, but for the one that plays already', () async {
       final sut = await load(sounds: ['aac', 'vorbis', 'aac', 'vorbis']);
       await sut.ask(FilmCall.sound, place: 0);
@@ -307,4 +334,22 @@ void main() {
     expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
     expect(sut.isEmpty, isTrue);
   });
+
+  for (final (name, answer, options) in [
+    ('an answer that is none', ['yes'], '{}'),
+    ('options that nobody can read', null, '{'),
+  ]) {
+    test('has the next film play after $name', () async {
+      bus.answers['$_service/load'] = answer;
+      final sut = make();
+      final place = await sut.take('window', (_) {});
+      await expectLater(sut.ask(FilmCall.load, place: place, options: options), throwsA(isA<FilmRefusal>()));
+      await sut.release(place);
+      expect(sut.isEmpty, isTrue);
+
+      await begin(sut);
+
+      expect(service.changeVolume('_1', 0.5), isTrue);
+    });
+  }
 }

@@ -28,7 +28,7 @@ class TvBus {
   static const _subscriptions = EventChannel('everyfin/bus/answers', JSONMethodCodec());
 
   /// What each service says. Without an answer here the TV refuses the question, as it does where an app lacks a permission.
-  final answers = <String, Map<String, Object?>>{};
+  final answers = <String, Object?>{};
 
   /// What the TV is made of, by name. A question with one of the [secrets] in it is refused as a whole.
   final configs = <String, Object?>{};
@@ -53,7 +53,7 @@ class TvBus {
   bool isFollowed(String address) => _followers.containsKey(address);
 
   /// Tells whoever follows [address].
-  Future<void> say(String address, Map<String, Object?> answer) async {
+  Future<void> say(String address, Object? answer) async {
     _sink!.success({'number': _followers[address], 'answer': answer});
     await pumpEventQueue();
   }

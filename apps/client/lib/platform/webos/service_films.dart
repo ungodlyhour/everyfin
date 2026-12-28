@@ -68,6 +68,9 @@ class ServiceFilms implements Films {
       _tell(place, number, value, watch.elapsed, null);
     } on _No catch (no) {
       _tell(place, number, no.kind, watch.elapsed, no.reason);
+    } on Object catch (error) {
+      // Whatever it was, what comes after a load has to get its turn, or the place is lost.
+      _tell(place, number, FilmAnswer.refused, watch.elapsed, '$error');
     }
   }
 
@@ -281,7 +284,7 @@ class _Film {
         _settle(position);
         _isWaiting = false;
       case {'sourceInfo': {'programInfo': [{'audioTrackInfo': final List<Object?> tracks}, ...]}}:
-        sounds = [for (final track in tracks) (track as Map<Object?, Object?>?)?['codec']];
+        sounds = [for (final track in tracks) track is Map<Object?, Object?> ? track['codec'] : null];
       case {'audioInfo': {'track': final num track}}:
         sound = track.toInt();
     }
