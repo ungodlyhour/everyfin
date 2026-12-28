@@ -6,6 +6,7 @@ import 'package:client/platform/shared/computer.dart';
 import 'package:client/platform/tvos/kept_store.dart';
 import 'package:client/platform/tvos/tvos_keyboard.dart';
 import 'package:client/platform/tvos/tvos_platform.dart';
+import 'package:client/platform/shared/system_cast_search.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,6 +148,23 @@ void main() {
 
     Future<TvosPlatform> load() => TvosPlatform.load(MemoryLogger(), http: HttpClient());
 
+    test('a refused FCast search can open the settings of the TV', () async {
+      const channel = EventChannel('client/cast_search');
+      messenger.setMockStreamHandler(
+        channel,
+        MockStreamHandler.inline(onListen: (_, sink) => sink.error(code: 'refused')),
+      );
+      addTearDown(() => messenger.setMockStreamHandler(channel, null));
+      final sut = await load();
+      try {
+        await sut.castSearch.search(onlyFCast: true).first;
+        fail('The refusal was lost');
+      } on SearchRefused catch (refused) {
+        await refused.openSettings();
+      }
+      expect(calls.last.method, 'openSettings');
+    });
+
     test('says what it is, and has its settings from tvOS', () async {
       final sut = await load();
 
@@ -173,13 +191,13 @@ void main() {
       expect([sut.isNear, sut.isPointedAt, sut.hasTextInput], [false, false, false]);
       expect(sut.use, DeviceUse.shared);
       expect(sut.atHand.value, nothingInHand);
+      expect(sut.castSearch, isA<SystemCastSearch>());
       expect([
         sut.screenCare,
         sut.smallWindow,
         sut.codeReader,
         sut.pictureChooser,
         sut.titles,
-        sut.castSearch,
         sut.network,
         sut.startPage,
       ], everyElement(isNull));

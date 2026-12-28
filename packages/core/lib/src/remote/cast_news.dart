@@ -63,7 +63,7 @@ enum CastTrouble {
 extension CastLimits on CastNeighbour {
   /// Why [item] cannot go there at all. Null when it can.
   CastTrouble? findObstacle(BaseItemDto item) => switch (item) {
-    _ when item.isTvChannel || item.isRecordingNow => CastTrouble.live,
+    _ when item.isTvChannel && fcast == null || item.isRecordingNow => CastTrouble.live,
     _ when !hasPicture && !item.isHeard && !item.isMusic => CastTrouble.noPicture,
     _ => null,
   };

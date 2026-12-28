@@ -9,7 +9,7 @@ CLIENT = TOOL.parent.parent / "apps/client"
 # The folders that each app is made of, as its project has them.
 APPS = {
     "ios": ("ios/Runner", "apple/shared", "apple/uikit", "apple/neighbours"),
-    "tvos": ("tvos/Runner", "apple/shared", "apple/uikit"),
+    "tvos": ("tvos/Runner", "apple/shared", "apple/uikit", "apple/neighbours"),
 }
 # How Swift calls what Apple wants a reason for.
 IN_SWIFT = {
@@ -111,7 +111,10 @@ class FinishedApp(unittest.TestCase):
 class OurCode(unittest.TestCase):
     def test_gives_a_reason_for_what_it_uses_and_for_nothing_else(self):
         for system, folders in APPS.items():
-            code = "\n".join(file.read_text() for folder in folders for file in (CLIENT / folder).glob("*.swift"))
+            code = "\n".join(
+                file.read_text() for folder in folders for file in (CLIENT / folder).glob("*.swift")
+                if system != "tvos" or file.name != "VoiceInput.swift"
+            )
             used = {name for name, pattern in IN_SWIFT.items() if re.search(pattern, code)}
 
             with self.subTest(system):

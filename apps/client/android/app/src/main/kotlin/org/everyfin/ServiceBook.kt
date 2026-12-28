@@ -10,7 +10,7 @@ private const val PATIENCE_MS = 2_000L
 private const val MOST_SERVICES = 200
 
 /** What is known about a service at home. */
-data class ServiceNotice(val addresses: List<String>, val port: Int, val texts: Map<String, String>)
+data class ServiceNotice(val addresses: List<String>, val port: Int, val texts: Map<String, String>, val fcastName: String? = null)
 
 /**
  * Asks about each service that was found, one after the other, and [tell]s what is known about all of them whenever that

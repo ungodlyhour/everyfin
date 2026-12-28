@@ -51,6 +51,7 @@ class Program private constructor(
     private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
     private val links = Links(messenger)
+    private val castSearch = CastSearch(app, messenger)
 
     /** Null on a TV. */
     private val sibling = if (isInHand) Sibling(app, front, messenger) else null
@@ -160,6 +161,7 @@ class Program private constructor(
     fun end() {
         now = null
         hand?.close()
+        castSearch.close()
         car?.close()
         videos.close()
         abilities.close()

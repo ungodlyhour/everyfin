@@ -88,12 +88,15 @@ The official app has none of this. It needs Seerr beside the server, which each 
 
 ## People and devices
 
+The Dart sender also played a film on FCast Receiver 3.0.4 for Linux, with protocol versions 3 and 4. The phone and TV apps still need a trial on real devices.
+
 | Feature | TV | Phone and tablet |
 | --- | --- | --- |
 | Several people and servers, switching between them, a PIN for whoever wants one | Yes | Yes, in two taps |
 | One server with an address at home and one outside, chosen by itself | Yes | Yes |
 | Quick Connect, password, forgotten password | Yes | Yes, and signing in a TV with the camera or its six digits |
 | Letting in several people at once, with one QR code | Yes, with this app on a phone | Yes, this is where it is done |
+| Sending films, episodes, channels and songs to an FCast receiver | With a pretended receiver | With a pretended receiver |
 | Being controlled from a phone, controlling another device | Yes | Yes, with the lock screen and the keys at its side |
 | Watching together | Yes | Yes |
 | Messages from the server | Yes | Yes |

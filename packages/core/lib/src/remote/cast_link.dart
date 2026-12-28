@@ -39,40 +39,18 @@ class CastPageAbsent implements Exception {
   String toString() => reason;
 }
 
-/// To a page on a Chromecast, with no server in between. The page is told what to play and does the rest with the server
-/// itself, so it plays on without us.
+/// One chosen receiver. Only Chromecasts have a page to launch and join.
 abstract interface class CastLink implements RemoteLink {
   CastNeighbour get device;
-  CastCarrier get carrier;
-
-  /// Set before anything is asked of the page.
-  set sender(CastSender sender);
-
-  /// Whether an idle page stays when this lets go of it, as long as nobody has asked for anything: the next title of the
-  /// queue may be about to begin.
-  set isPageKept(bool isKept);
-
-  /// When the device was chosen, for the first film, as whoever waits for that waits since then.
-  set askedAt(Duration? time);
 
   /// The device as an app that is signed in to the server, with what it has on.
   SessionInfoDto get session;
-
-  /// Goes on with what was [sent] before, when it is on. Returns whether it is, as far as anybody can tell. Between two
-  /// titles nothing may be on for a moment, so [patience] is how long to wait for the next one.
-  Future<bool> join(CastSent sent, {required Duration patience});
-
-  /// Looks what is on the page, whoever has put that there, and starts nothing.
-  Future<void> meet();
 
   /// Whether what is on there is not from this person.
   bool get isTheirs;
 
   /// What is on there, as far as the page tells everybody.
   String? get title;
-
-  /// From now on the page tells us how it is.
-  Future<void> greet();
 
   /// Puts the page there if it is not, and has the server let the device in. Throws a [CastPageAbsent] where another page
   /// may do better.
@@ -84,9 +62,31 @@ abstract interface class CastLink implements RemoteLink {
 
   void wake();
 
-  /// Lets go of the device. What plays there plays on, and with nothing on it is free again, unless [isPageKept].
+  /// Lets go of the device. What plays there plays on, and with nothing on it is free again, unless kept.
   /// Completes when nobody speaks with it any more.
   Future<void> leave();
 
   bool get isLeft;
+}
+
+abstract interface class PageLink implements CastLink {
+  set sender(CastSender sender);
+  CastCarrier get carrier;
+
+  /// Whether an idle page stays when this lets go of it, as long as nobody has asked for anything: the next title of the
+  /// queue may be about to begin.
+  set isPageKept(bool isKept);
+
+  /// When the device was chosen, for the first film, as whoever waits for that waits since then.
+  set askedAt(Duration? time);
+
+  /// Goes on with what was [sent] before, when it is on. Returns whether it is, as far as anybody can tell. Between two
+  /// titles nothing may be on for a moment, so [patience] is how long to wait for the next one.
+  Future<bool> join(CastSent sent, {required Duration patience});
+
+  /// Looks what is on the page, whoever has put that there, and starts nothing.
+  Future<void> meet();
+
+  /// From now on the page tells us how it is.
+  Future<void> greet();
 }

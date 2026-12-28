@@ -10,7 +10,10 @@ sealed class RemoteQuestion {
 
 /// It cannot show that it is real.
 class DoubtQuestion extends RemoteQuestion {
-  const DoubtQuestion(this.device);
+  const DoubtQuestion(this.device, {this.isPersonal = false, this.isServerSecure = false});
+
+  final bool isPersonal;
+  final bool isServerSecure;
 
   @override
   final CastNeighbour device;
@@ -33,7 +36,8 @@ class InsteadQuestion extends RemoteQuestion {
 
   /// Whether a yes to [last] is one to this as well. One title follows the other by itself, and the server does not
   /// always say who watches.
-  bool isLike(InsteadQuestion last) => app == last.app && (person == null || person == last.person);
+  bool isLike(InsteadQuestion last) =>
+      app == last.app && (device?.fcast == null || title == last.title) && (person == null || person == last.person);
 }
 
 /// Asks the person, and says whether they want it.

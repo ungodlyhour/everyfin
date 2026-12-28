@@ -61,7 +61,7 @@ class _Film {
 /// To Jellyfin's page on a Chromecast, with no server in between.
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
-class JellyfinCastLink implements CastLink {
+class JellyfinCastLink implements PageLink {
   /// [letIn] has the server let the device in, and sets the [sender] for that. [onLeft] hears that the device is let go
   /// of, and whether it is done with: nothing plays there that was sent from here.
   JellyfinCastLink({
@@ -207,7 +207,7 @@ class JellyfinCastLink implements CastLink {
 
   /// Whether what is on was sent from here. Then our token is in its address, unless that leads past the server.
   bool get _isOurs => switch (_playing.address) {
-    final String address when _keys.hasMatch(address) => address.contains(sender.token),
+    final String address when _keys.hasMatch(address) => sender.token.isNotEmpty && address.contains(sender.token),
     final String _ => _items.any((item) => item.id == _playing.itemId),
     null => _playing.isSilent && _playing.itemId != null,
   };
@@ -1091,6 +1091,7 @@ class JellyfinCastLink implements CastLink {
   }
 
   Future<void> _ask(CastCommand command, [Json options = const {}]) {
+    if (sender.token.isEmpty) throw const RemoteLinkFailed(RemotePlayerProblem.failed, 'The page has no sign-in');
     _isUnheard = false;
     return carrier.tell(jellyfinNamespace, sender.write(command, options, limit: _isLess ? castLessBitrate : null));
   }

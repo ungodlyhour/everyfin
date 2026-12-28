@@ -707,7 +707,7 @@ abstract interface class ClientPlatform {
 
   ServerDiscovery get discovery;
 
-  /// Null where nobody would send what plays to yet another device, as on every TV.
+  /// Null where the system cannot look for receivers, as in a browser.
   CastSearch? get castSearch;
 
   /// Null where the app has none of Google's own code for casting, as everywhere but in some copies for Android.

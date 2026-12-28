@@ -5,8 +5,9 @@ import 'package:flutter/foundation.dart';
 
 import 'mdns.dart';
 
-/// How devices for Google Cast call themselves.
+/// The two kinds of receiver to ask for at home.
 const castService = '_googlecast._tcp.local';
+const fcastService = '_fcast._tcp.local';
 
 /// No home has more. Somebody who makes them up must not fill the memory.
 const _mostDevices = 200;
@@ -19,7 +20,36 @@ final _unseen = RegExp('[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u20
 
 /// Makes sense of the [texts] of a device. Null when it lacks what nobody can do without. One that does not say what it can
 /// do counts as a Chromecast, as most are.
-CastNeighbour? readCastTexts(Map<String, String> texts, {required String address, required int port}) {
+CastNeighbour? readCastTexts(
+  Map<String, String> texts, {
+  required String address,
+  required int port,
+  String? fcastName,
+}) {
+  if (fcastName != null) {
+    final name = fcastName.replaceAll(_unseen, '').trim();
+    final key = texts['fp'];
+    final advertised = texts['v'] ?? texts['version'];
+    final version = int.tryParse(advertised ?? '');
+    if (name.isEmpty ||
+        port < 1 ||
+        port > 65535 ||
+        (advertised != null && (version == null || version < 1)) ||
+        ((version ?? 1) >= 4 && key == null) ||
+        (key != null && !RegExp(r'^[a-zA-Z0-9+/]{43}=$').hasMatch(key))) {
+      return null;
+    }
+    return (
+      id: 'fcast:${name.toLowerCase()}',
+      name: name,
+      model: '',
+      address: address,
+      port: port,
+      hasPicture: true,
+      playing: '',
+      fcast: (fingerprint: key, version: version),
+    );
+  }
   String read(String name) => (texts[name] ?? '').replaceAll(_unseen, '').trim();
   final id = read('id'), model = read('md'), name = read('fn');
   if (id.isEmpty || (name.isEmpty && model.isEmpty) || port < 1 || port > 0xffff) {
@@ -33,6 +63,7 @@ CastNeighbour? readCastTexts(Map<String, String> texts, {required String address
     address: address,
     port: port,
     hasPicture: (int.tryParse(read('ca')) ?? _showsPictures) & _showsPictures != 0,
+    fcast: null,
     playing: read('rs'),
   );
 }
@@ -65,6 +96,10 @@ class CastRoll {
 
 /// Everything that devices have said so far, put together. Not all of them say it in one go.
 class CastNotices {
+  CastNotices({this.onlyFCast = false});
+
+  final bool onlyFCast;
+
   /// So many questions in a row may stay without an answer, because one gets lost now and then.
   static const _patience = 3;
 
@@ -75,13 +110,19 @@ class CastNotices {
 
   /// Takes in what came [from] somebody in the [network] of this number.
   void hear(List<MdnsRecord> records, {required InternetAddress from, required int network}) {
-    for (final MdnsService(:service, :isOver) in records.whereType<MdnsService>().where(
-      (r) => r.owner == castService,
+    for (final MdnsService(:owner, :service, :isOver, :spelling) in records.whereType<MdnsService>().where(
+      (r) => r.owner == fcastService || !onlyFCast && r.owner == castService,
     )) {
       if (isOver) {
         _devices.remove(service);
       } else if (_devices.length < _mostDevices || _devices.containsKey(service)) {
-        (_devices[service] ??= _Device()).unanswered[from.type] = 0;
+        final isFCast = owner == fcastService;
+        if (isFCast && !service.endsWith('.$fcastService')) {
+          continue;
+        }
+        final original = spelling ?? service;
+        final name = isFCast ? original.substring(0, original.length - fcastService.length - 1) : null;
+        (_devices[service] ??= _Device(name)).unanswered[from.type] = 0;
       }
     }
     for (final record in records.where((record) => !record.isOver)) {
@@ -143,6 +184,9 @@ class CastNotices {
 }
 
 class _Device {
+  _Device(this.fcastName);
+
+  final String? fcastName;
   MdnsPlace? place;
   Map<String, String>? texts;
 
@@ -173,11 +217,12 @@ class _Device {
       for (final type in const [InternetAddressType.IPv4, InternetAddressType.IPv6])
         if (unanswered.containsKey(type)) ?addresses[type],
     ].firstOrNull;
-    return switch ((address, place, texts)) {
+    return switch ((address, place, texts ?? (fcastName == null ? null : const <String, String>{}))) {
       (final String address, final MdnsPlace place, final Map<String, String> texts) => readCastTexts(
         texts,
         address: address,
         port: place.port,
+        fcastName: fcastName,
       ),
       _ => null,
     };

@@ -73,6 +73,12 @@ Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
           : (
               ways: const SystemWays(),
               open: (device) => openCastLine(InternetAddress(device.address), port: device.port),
+              openFCast: (device) => openFCastLine(
+                InternetAddress(device.address),
+                port: device.port,
+                fingerprint: device.fcast!.fingerprint,
+                advertisedVersion: device.fcast!.version,
+              ),
               google: platform.googleCast,
             ),
     ),

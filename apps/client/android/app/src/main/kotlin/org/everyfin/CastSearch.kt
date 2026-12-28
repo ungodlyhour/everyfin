@@ -12,15 +12,16 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 
 private const val TAG = "CastSearch"
-private const val SERVICE = "_googlecast._tcp"
+private const val GOOGLE = "_googlecast._tcp"
+private const val FCAST = "_fcast._tcp"
 
 /** How long to wait when Android does not want to look. */
 private const val RETRY_MS = 5_000L
 
-/** Looks for devices for Google Cast exactly while Dart listens. The names are those of `system_cast_search.dart`. */
+/** Looks for FCast receivers and Chromecasts exactly while Dart listens. The names are those of `system_cast_search.dart`. */
 class CastSearch(app: Context, messenger: BinaryMessenger) : EventChannel.StreamHandler {
     private val services by lazy { Services(app) }
-    private var look: Look? = null
+    private var searches = emptyList<Look>()
 
     init {
         EventChannel(messenger, "client/cast_search").setStreamHandler(this)
@@ -28,16 +29,23 @@ class CastSearch(app: Context, messenger: BinaryMessenger) : EventChannel.Stream
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         close()
-        look = Look(services) { notices ->
-            events.success(notices.map { mapOf("addresses" to it.addresses, "port" to it.port, "texts" to it.texts) })
+        val onlyFCast = (arguments as Map<*, *>)["onlyFCast"] == true
+        val found = mutableMapOf<String, Collection<ServiceNotice>>()
+        searches = (if (onlyFCast) listOf(FCAST) else listOf(FCAST, GOOGLE)).map { kind ->
+            Look(services, kind) { notices ->
+                found[kind] = notices
+                events.success(found.values.flatten().map {
+                    mapOf("addresses" to it.addresses, "port" to it.port, "texts" to it.texts, "fcastName" to it.fcastName)
+                })
+            }
         }
     }
 
     override fun onCancel(arguments: Any?) = close()
 
     fun close() {
-        look?.end()
-        look = null
+        searches.forEach { it.end() }
+        searches = emptyList()
     }
 }
 
@@ -65,7 +73,7 @@ private class Services(private val app: Context) {
 }
 
 /** One search, from its first moment to [end]. Android answers on threads of its own, so all of that goes to the main one. */
-private class Look(private val services: Services, tell: (Collection<ServiceNotice>) -> Unit) :
+private class Look(private val services: Services, private val kind: String, tell: (Collection<ServiceNotice>) -> Unit) :
     NsdManager.DiscoveryListener {
     private val main = Handler(Looper.getMainLooper())
     private val lock = services.newLock()
@@ -86,7 +94,7 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
     }
 
     private fun begin() {
-        services.finder?.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, this) ?: book.report()
+        services.finder?.discoverServices(kind, NsdManager.PROTOCOL_DNS_SD, this) ?: book.report()
     }
 
     /** By then some may have been found. */
@@ -142,7 +150,7 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
             if (Build.VERSION.SDK_INT >= 34) asker.stopServiceResolution(this) else asker.stopServiceDiscovery(this)
         }
 
-        override fun onServiceResolved(service: NsdServiceInfo) = close(describe(service))
+        override fun onServiceResolved(service: NsdServiceInfo) = close(describe(service, kind))
 
         override fun onResolveFailed(service: NsdServiceInfo, code: Int) = close(null)
 
@@ -186,12 +194,13 @@ private fun quietly(work: () -> Unit) = try {
 private fun nameOf(service: NsdServiceInfo) =
     if (Build.VERSION.SDK_INT >= 33) "${service.serviceName} ${service.network}" else service.serviceName
 
-private fun describe(service: NsdServiceInfo): ServiceNotice {
+private fun describe(service: NsdServiceInfo, kind: String): ServiceNotice {
     @Suppress("DEPRECATION")
     val addresses = if (Build.VERSION.SDK_INT >= 34) service.hostAddresses else listOfNotNull(service.host)
     return ServiceNotice(
         addresses = addresses.mapNotNull { it.hostAddress },
         port = service.port,
+        fcastName = if (kind == FCAST) service.serviceName else null,
         texts = service.attributes.mapValues { (_, bytes) -> bytes?.toString(Charsets.UTF_8).orEmpty() },
     )
 }

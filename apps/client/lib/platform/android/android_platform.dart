@@ -22,6 +22,7 @@ import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/system_cast_search.dart';
 import '../shared/system_icon.dart';
 import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
@@ -227,9 +228,9 @@ class AndroidPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  late final CastSearch? castSearch = switch (googleCast) {
-    null => _hand?.castSearch,
-    final GoogleCast google => JointCastSearch(_hand!.castSearch, google),
+  late final CastSearch castSearch = switch (googleCast) {
+    null => SystemCastSearch(),
+    final GoogleCast google => JointCastSearch(SystemCastSearch(), google),
   };
 
   @override

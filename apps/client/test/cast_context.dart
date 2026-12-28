@@ -1,10 +1,12 @@
 import 'package:cast/cast.dart';
+import 'package:cast/fcast.dart' show FCastLine;
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/cast/test/hex.dart';
 import '../../../packages/cast/test/pretended_device.dart';
+import '../../../packages/cast/test/pretended_fcast.dart';
 import '../../../packages/cast/test/pretended_everyfin_page.dart';
 import '../../../packages/cast/test/pretended_jellyfin_page.dart';
 import '../../../packages/core/test/pretended_google_cast.dart';
@@ -17,6 +19,7 @@ const den = (
   address: '192.168.1.7',
   port: 8009,
   hasPicture: true,
+  fcast: null,
   playing: '',
 );
 const kitchen = (
@@ -26,6 +29,7 @@ const kitchen = (
   address: '192.168.1.8',
   port: 8009,
   hasPicture: false,
+  fcast: null,
   playing: '',
 );
 
@@ -88,12 +92,14 @@ class CastContext extends TestContext {
     castReach = (
       ways: _Ways(),
       open: _open,
+      openFCast: (device) => FCastLine.open(receiver),
       google: hasGoogle ? PretendedGoogleCast({den.id: device}, page: 'ours') : null,
     );
     platform.castSearch = search;
   }
 
   final search = FakeCastSearch();
+  final receiver = PretendedFCast();
 
   /// Whom the app wanted to speak with, one after the other.
   final lines = <String>[];

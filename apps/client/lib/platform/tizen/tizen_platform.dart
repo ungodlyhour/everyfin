@@ -13,6 +13,7 @@ import '../platform.dart';
 import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
+import '../shared/lan_cast_search.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
@@ -225,7 +226,8 @@ class TizenPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  CastSearch? get castSearch => null;
+  CastSearch get castSearch =>
+      LanCastSearch(findOwn: devBridgeUrl.isEmpty ? LanCastSearch.findOwnAddresses : LanCastSearch.findLoopback);
 
   @override
   GoogleCast? get googleCast => null;

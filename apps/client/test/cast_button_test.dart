@@ -116,11 +116,14 @@ void main() {
       });
     }
 
-    testWidgets('on no TV', (tester) async {
+    testWidgets('on a TV as well, with only FCast to look for', (tester) async {
       final ctx = await newContext(tester);
-      expect(find.byType(CastSign), findsNothing);
+      expect(find.byType(CastSign), findsOneWidget);
       await push(ctx, openFilm);
-      expect(find.byType(CastSign), findsNothing);
+      expect(find.byType(CastSign), findsOneWidget);
+      await ctx.press([up, up, up, right, select]);
+      expect(find.text('Cast to'), findsOneWidget);
+      expect(ctx.search.onlyFCast, isTrue);
       await ctx.finish();
     });
 

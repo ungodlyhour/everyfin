@@ -2,3 +2,4 @@
 library;
 
 export 'src/io_channel.dart';
+export 'src/io_fcast.dart' show openFCastLine;

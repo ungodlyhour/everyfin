@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/constants.dart';
+import 'package:client/platform/shared/lan_cast_search.dart';
 import 'package:client/platform/webos/development_log.dart';
 import 'package:client/platform/webos/webos_platform.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,7 @@ void main() {
     };
     final sut = await load();
 
+    expect(sut.castSearch, isA<LanCastSearch>());
     expect(sut.deviceName, 'LG TV OLED55C5ELB');
     expect(sut.software, startsWith('11.2.0 33.20.71 '));
   });

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cast/cast.dart';
+import 'package:cast/fcast.dart' show FCastLine;
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import '../../cast/test/hex.dart';
 import '../../cast/test/pretended_device.dart';
+import '../../cast/test/pretended_fcast.dart';
 import '../../cast/test/pretended_everyfin_page.dart';
 import '../../cast/test/pretended_jellyfin_page.dart';
 import 'accounts_test.dart' show newAccount;
@@ -30,6 +32,7 @@ const den = (
   address: '192.168.1.7',
   port: 8009,
   hasPicture: true,
+  fcast: null,
   playing: '',
 );
 const kitchen = (
@@ -39,6 +42,7 @@ const kitchen = (
   address: '192.168.1.8',
   port: 8009,
   hasPicture: true,
+  fcast: null,
   playing: '',
 );
 
@@ -50,6 +54,7 @@ const speaker = (
   address: '192.168.1.8',
   port: 8009,
   hasPicture: false,
+  fcast: null,
   playing: '',
 );
 
@@ -225,8 +230,11 @@ class CastContext {
       'POST /QuickConnect/Authorize': true,
       'POST /Users/AuthenticateWithQuickConnect': () {
         // The last one ends with the next.
-        tokens.removeWhere((token) => token.startsWith('cast-token'));
+        final auth = server.to('/Users/AuthenticateWithQuickConnect').last.headers['Authorization']!;
+        final id = RegExp('DeviceId="([^"]+)"').firstMatch(auth)![1]!;
+        tokens.remove(_byDevice[id]);
         final token = 'cast-token-${++_signIns}';
+        _byDevice[id] = token;
         tokens.add(token);
         return {
           'AccessToken': token,
@@ -276,6 +284,7 @@ class CastContext {
   }
 
   final FakeTime time;
+  PretendedFCast receiver = PretendedFCast();
   bool hasGoogle;
   final queue.TestContext playing;
   final line = FakeLine();
@@ -294,6 +303,7 @@ class CastContext {
   int lines = 0;
 
   /// Those that the server lets in.
+  final _byDevice = <String, String>{};
   final tokens = {'t1'};
   final ended = <String>[];
   int _signIns = 0;
@@ -492,6 +502,8 @@ class CastContext {
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
       address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
       store: store,
+      openFCast: (device) =>
+          FCastLine.open(receiver, fingerprint: device.fcast!.fingerprint, advertisedVersion: device.fcast!.version),
       carry: (device, {required mayTrust}) => CastStage(
         open: () async {
           lines++;

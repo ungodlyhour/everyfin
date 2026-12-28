@@ -38,6 +38,7 @@ class HostGoogleCast implements GoogleCast {
         address: address,
         port: device['port']! as int,
         hasPicture: device['hasPicture']! as bool,
+        fcast: null,
         playing: '',
       ),
     _ => null,

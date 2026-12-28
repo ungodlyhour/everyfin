@@ -246,6 +246,7 @@ void main() => withServer('cast-page', (find) {
         address: '127.0.0.1',
         port: 8009,
         hasPicture: true,
+        fcast: null,
         playing: '',
       );
       final film = films.first;

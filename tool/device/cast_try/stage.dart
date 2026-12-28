@@ -443,6 +443,7 @@ class Stage {
       address: _address.address,
       port: port,
       hasPicture: true,
+      fcast: null,
       playing: '',
     ));
     _checkHere();

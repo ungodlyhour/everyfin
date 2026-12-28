@@ -73,6 +73,60 @@ void main() {
     () => expect([...?last?.logger.notes, ...?last?.logger.errors], everyElement(isNot(matches('token|secret|code-')))),
   );
 
+  test('a released receiver cannot ask for a token or use the personal one', () async {
+    final ctx = newContext();
+    final receiver = ctx.sut.forReceiver();
+    await receiver.renew(name: 'TV');
+    await receiver.releaseReceiver();
+    expect(receiver.token, isNull);
+    await expectLater(receiver.renew(name: 'TV'), throwsA(isA<Exception>()));
+    expect(ctx.server.to('/QuickConnect/Initiate'), hasLength(1));
+  });
+
+  for (final (why, path, reply) in <(String, String, Object)>[
+    ('an unavailable server', '/QuickConnect/Initiate', const RequestRejected(503, '/QuickConnect/Initiate')),
+    ('a server error', '/QuickConnect/Authorize', const RequestRejected(500, '/QuickConnect/Authorize')),
+    ('an empty answer', '/Users/AuthenticateWithQuickConnect', <String, Object?>{}),
+    ('the personal token', '/Users/AuthenticateWithQuickConnect', {'AccessToken': 't1'}),
+  ]) {
+    test('$why at $path is not a refusal to make a device sign-in', () async {
+      final ctx = newContext();
+      ctx.server.answers['POST $path'] = reply;
+      await expectLater(ctx.sut.renew(name: 'Den'), throwsA(isA<Exception>()));
+      expect(ctx.sut.token, isNull);
+      await ctx.sut.end();
+      expect(ctx.ended, isEmpty);
+    });
+  }
+
+  test('an unconfirmed logout survives removal of the account until that person returns', () async {
+    final ctx = newContext();
+    final tv = ctx.sut.forReceiver();
+    await tv.renew(name: 'TV');
+    ctx.server.answers['POST /Sessions/Logout'] = 503;
+    await tv.releaseReceiver();
+    await ctx.store.removeAll('${ctx.account.id}/');
+    final other = _Context(userId: 'u2', stored: ctx.store.values);
+    await other.sut.recover();
+    expect(other.ended, isEmpty);
+    final again = _Context(stored: other.store.values);
+    expect(again.sut.isCurrent, true);
+    await Future<void>.value();
+    expect(again.ended, 'cast-token-1');
+  });
+
+  test('opening the person after a crash ends the sign-ins left on receivers', () async {
+    final ctx = newContext();
+    final one = ctx.sut.forReceiver();
+    final two = ctx.sut.forReceiver();
+    await one.renew(name: 'TV');
+    await two.renew(name: 'Kitchen');
+    final again = _Context(stored: ctx.store.values);
+    expect(again.sut.isCurrent, true);
+    await Future<void>.value();
+    expect(again.ended.split(' '), unorderedEquals(['cast-token-1', 'cast-token-2']));
+  });
+
   group('renew', () {
     test('has the person let in a device of another name and ID', () async {
       final ctx = newContext();
@@ -105,13 +159,12 @@ void main() {
     for (final (why, answers) in <(String, Map<String, Object?>)>[
       ('Quick Connect is off', {'POST /QuickConnect/Initiate': const RequestRejected(401, '/QuickConnect/Initiate')}),
       ('they may not have another device', {'POST /QuickConnect/Authorize': _refused}),
-      ('the server gives nothing', {'POST /Users/AuthenticateWithQuickConnect': const <String, Object?>{}}),
     ]) {
-      test('takes that of the person when $why, and ends the last one', () async {
+      test('returns no token when $why, and ends the last one', () async {
         final ctx = newContext(own: 'old-token');
         ctx.server.answers.addAll(answers);
 
-        expect(await ctx.sut.renew(name: 'Den'), 't1');
+        expect(await ctx.sut.renew(name: 'Den'), isNull);
         expect((ctx.ended, ctx.kept), ('old-token', null));
       });
     }
@@ -138,10 +191,10 @@ void main() {
       expect(ctx.sut.deviceId, 'test-cast-u1');
     });
 
-    test('is that of the person until there is one, and asks nobody', () {
+    test('is absent until there is one, and asks nobody', () {
       final ctx = newContext();
 
-      expect(ctx.sut.token, 't1');
+      expect(ctx.sut.token, isNull);
       expect(ctx.server.requests, isEmpty);
     });
 
@@ -157,12 +210,27 @@ void main() {
   });
 
   group('end', () {
+    test('after returning to a page only the current session can end its sign-in', () async {
+      final ctx = newContext(own: 'old-token');
+      final first = ctx.sut;
+      final next = CastSignIn(
+        client: ctx.server.client(token: ctx.account.token),
+        account: ctx.account,
+        store: ctx.store,
+        logger: ctx.logger,
+      );
+      await first.end();
+      expect((ctx.ended, ctx.kept), ('', 'old-token'));
+      await next.end();
+      expect((ctx.ended, ctx.kept), ('old-token', null));
+    });
+
     test('ends only the one of the device', () async {
       final ctx = newContext(own: 'old-token');
 
       await ctx.sut.end();
 
-      expect((ctx.ended, ctx.kept, ctx.sut.token), ('old-token', null, 't1'));
+      expect((ctx.ended, ctx.kept, ctx.sut.token), ('old-token', null, null));
     });
 
     test('never ends that of the person', () async {
@@ -179,7 +247,7 @@ void main() {
 
       await ctx.sut.end();
 
-      expect((ctx.kept, ctx.sut.token), (null, 't1'));
+      expect((ctx.kept, ctx.sut.token), (null, null));
     });
 
     test('keeps it for another time while the server cannot be reached', () async {
@@ -187,7 +255,8 @@ void main() {
       ctx.server.answers['POST /Sessions/Logout'] = Sequence([_gone, 204]);
 
       await ctx.sut.end();
-      expect(ctx.kept, 'old-token');
+      expect(ctx.sut.token, isNull);
+      expect(ctx.store.values.values.join(), contains('old-token'));
 
       await ctx.sut.end();
       expect((ctx.ended, ctx.kept), ('old-token old-token', null));
@@ -218,7 +287,7 @@ void main() {
 
           await ctx.sut.end();
 
-          expect((ctx.ended, ctx.kept, ctx.sut.token), ('cast-token-1', null, 't1'));
+          expect((ctx.ended, ctx.kept, ctx.sut.token), ('cast-token-1', null, null));
         });
       }
 

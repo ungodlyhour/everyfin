@@ -32,7 +32,7 @@ class OtherApp extends OtherDevice {
   String? get screen => session.remoteEndPoint?.replaceFirst(_asNewer, '');
 }
 
-/// A Chromecast or a speaker at home.
+/// A receiver at home.
 class OtherCast extends OtherDevice {
   const OtherCast(this.device);
 
@@ -53,8 +53,8 @@ class OtherCast extends OtherDevice {
 class DeviceList {
   List<OtherDevice> _shown = const [];
 
-  /// Those that are there by now, in the order to show them. A TV on which an app of [userId] is open is there once, as that
-  /// app: it can do more. With the app of somebody else it is there twice, because what goes to that counts as theirs.
+  /// An app of [userId] takes the place of a Chromecast on the same TV. An FCast receiver can be a separate
+  /// program on the same computer, so it keeps its own place.
   List<OtherDevice> update({
     required String userId,
     required List<SessionInfoDto> apps,
@@ -68,7 +68,7 @@ class DeviceList {
     final left = [
       ...open,
       for (final device in casts.map(OtherCast.new))
-        if (!own.contains(device.screen)) device,
+        if (device.device.fcast != null || !own.contains(device.screen)) device,
     ];
     final known = {for (final shown in _shown) shown.id};
     final kept = <OtherDevice>[];

@@ -27,10 +27,10 @@ class CastAddress {
 
   /// For an app that has the server at [server], and a device that is at [device], in numbers. Null when nobody but this
   /// computer reaches the server.
-  Future<Uri?> find(Uri server, {required String serverId, required String device}) async {
+  Future<Uri?> find(Uri server, {required String serverId, required String device, bool usesLocalNames = false}) async {
     final host = server.host;
     // A certificate is made out to a name.
-    if (server.isScheme('https') && !_loopback.hasMatch(host)) {
+    if ((usesLocalNames || server.isScheme('https')) && !_loopback.hasMatch(host)) {
       return server;
     }
 

@@ -33,8 +33,24 @@ void main() {
     expect(show(casts: [den, kitchen]), ['kitchen', 'den']);
   });
 
+  test('keeps FCast next to a Jellyfin app on the same computer', () {
+    final app = newApp('web', address: den.address);
+    final screen = (
+      id: 'fcast:den',
+      name: den.name,
+      address: den.address,
+      port: 46899,
+      model: '',
+      hasPicture: true,
+      playing: '',
+      fcast: (fingerprint: null, version: null),
+    );
+    expect(show(apps: [app], casts: [den, screen]), ['web', 'fcast:den']);
+    expect(show(casts: [den, screen]), ['den', 'fcast:den']);
+  });
+
   test('keeps two with one name apart', () {
-    final (:id, :name, :model, :address, :port, :hasPicture, playing: _) = den;
+    final (:id, :name, :model, :address, :port, :hasPicture, fcast: _, playing: _) = den;
     final twin = (
       id: 'twin',
       name: name,
@@ -42,6 +58,7 @@ void main() {
       address: '$address$id',
       port: port,
       hasPicture: hasPicture,
+      fcast: null,
       playing: '',
     );
 
@@ -78,7 +95,7 @@ void main() {
   });
 
   test('keeps a group of speakers that a TV belongs to, which has the address of that', () {
-    final (:id, :name, :model, address: _, :port, :hasPicture, playing: _) = speaker;
+    final (:id, :name, :model, address: _, :port, :hasPicture, fcast: _, playing: _) = speaker;
     final group = (
       id: id,
       name: name,
@@ -86,6 +103,7 @@ void main() {
       address: den.address,
       port: port,
       hasPicture: hasPicture,
+      fcast: null,
       playing: '',
     );
     final app = newApp('tv', address: den.address);

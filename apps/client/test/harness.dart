@@ -982,6 +982,7 @@ class FakeCastSearch implements CastSearch {
   SearchRefused? _refusal;
 
   bool get isRunning => _listeners.isNotEmpty;
+  bool onlyFCast = false;
 
   /// Until then it is as if the owner of the device were still being asked.
   void show(List<CastNeighbour> there) {
@@ -996,7 +997,8 @@ class FakeCastSearch implements CastSearch {
   }
 
   @override
-  Stream<List<CastNeighbour>> search() => Stream.multi((listener) {
+  Stream<List<CastNeighbour>> search({bool onlyFCast = false}) => Stream.multi((listener) {
+    this.onlyFCast = onlyFCast;
     _listeners.add(listener..onCancel = () => _listeners.remove(listener));
     _tell(listener);
   });

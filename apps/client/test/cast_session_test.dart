@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'cast_context.dart';
 import 'harness.dart';
@@ -26,6 +27,88 @@ List<String?> _findEnded(CastContext ctx) => [
 ];
 
 void main() {
+  for (final (what, live, closing) in [
+    ('closing the app gives back the FCast sign-in and the last place', false, true),
+    ('signing out waits for the FCast channel even after leaving', true, false),
+    ('signing out waits for the last FCast report even after leaving', false, false),
+  ]) {
+    testWidgets(what, (tester) async {
+      final held = Completer<Object?>();
+      final answer = {
+        'PlaySessionId': 'p',
+        'MediaSources': [
+          {
+            'Id': 'a',
+            'Container': 'mp4',
+            'SupportsDirectPlay': true,
+            if (live) ...{'IsInfiniteStream': true, 'LiveStreamId': 'opened'},
+          },
+        ],
+      };
+      final ctx = CastContext(
+        tester,
+        answers: {
+          if (!closing) 'POST /QuickConnect/Initiate': 401,
+          'POST /Items/a/PlaybackInfo': live ? held : answer,
+          'POST /LiveStreams/Close': 204,
+          'POST /Sessions/Playing': 204,
+          'POST /Sessions/Playing/Stopped': live || closing ? 204 : held,
+        },
+      );
+      await ctx.begin(phone: const Size(400, 800));
+      const receiver = (
+        id: 'fcast:test',
+        name: 'Screen',
+        model: '',
+        address: '192.0.2.4',
+        port: 46899,
+        hasPicture: true,
+        playing: '',
+        fcast: (fingerprint: null, version: null),
+      );
+      final devices = ctx.session.devices;
+      devices.asker = (_) async => true;
+      final choosing = devices.cast(receiver);
+      await ctx.settle();
+      expect((await choosing).isMade, true);
+      final playing = devices.current.value!.play([
+        BaseItemDto({
+          'Id': 'a',
+          'Type': live ? 'TvChannel' : 'Movie',
+          'MediaType': 'Video',
+          'MediaSources': answer['MediaSources'],
+        }),
+      ], start: 0);
+      await ctx.settle();
+      if (!live) {
+        ctx.receiver.say(6, {'state': 1, 'time': 12});
+        await ctx.settle();
+      }
+      expect(ctx.server.to('/Items/a/PlaybackInfo'), hasLength(1));
+      if (closing) {
+        final leaving = ctx.session.leave();
+        await ctx.leave();
+        await leaving;
+        expect(_findEnded(ctx), ['cast-token']);
+        expect(
+          (ctx.server.to('/Sessions/Playing/Stopped').single.body as Map<String, Object?>)['PositionTicks'],
+          120000000,
+        );
+      } else {
+        unawaited(ctx.session.signOut());
+        await ctx.leave();
+        final early = _findEnded(ctx);
+        held.complete(live ? answer : null);
+        await ctx.leave();
+        expect(early, isEmpty);
+        expect(_findEnded(ctx), ['t1']);
+      }
+      await playing;
+      expect(ctx.server.to(live ? '/LiveStreams/Close' : '/Sessions/Playing/Stopped'), hasLength(1));
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a film on a Chromecast ends with the sign-in, and before it', (tester) async {
     final ctx = await _start(tester);
 

@@ -17,7 +17,6 @@ class Hand(
     private val surroundings = Surroundings(app, front, messenger)
     private val screen = ScreenCare(app, front, messenger)
     private val network = Network(app, messenger)
-    private val castSearch = CastSearch(app, messenger)
     private val googleLine = GoogleLine(app, messenger)
     private val codeReader = if (hasCamera(app)) CodeReader(app, front, textures, messenger) else null
     private val pictureChooser = PictureChooser(app, front, messenger)
@@ -54,7 +53,6 @@ class Hand(
         surroundings.close()
         screen.close()
         network.close()
-        castSearch.close()
         googleLine.close()
         codeReader?.close()
     }

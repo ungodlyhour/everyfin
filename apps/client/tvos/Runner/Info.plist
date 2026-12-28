@@ -42,8 +42,12 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_fcast._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Everyfin looks for Jellyfin servers in your home and plays from them.</string>
+	<string>Everyfin looks for Jellyfin servers and FCast receivers in your home to play your films and music.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

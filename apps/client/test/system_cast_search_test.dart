@@ -72,6 +72,7 @@ void main() {
           address: '192.168.1.20',
           port: 8009,
           hasPicture: true,
+          fcast: null,
           playing: '',
         ),
       ],
@@ -101,6 +102,7 @@ void main() {
       address: '192.168.1.20',
       port: 8009,
       hasPicture: false,
+      fcast: null,
       playing: '',
     ));
   });
@@ -226,7 +228,7 @@ void main() {
 
       await SystemCastSearch(isHereOnly: isHereOnly).search().listen(null).cancel();
 
-      expect(about, isHereOnly);
+      expect(about, {'here': isHereOnly, 'onlyFCast': false});
     });
   }
 
@@ -243,12 +245,41 @@ void main() {
     });
   }
 
-  // Apple finds nothing for an app that does not name it, and says nothing of that.
-  for (final info in ['ios/Runner/Info.plist', 'macos/Info.plist']) {
-    test('$info names what is looked for', () {
-      final kind = RegExp(r'for: "(\S+)"').firstMatch(File('apple/neighbours/CastSearch.swift').readAsStringSync())![1];
+  test('the two services can share a name and the FCast receiver keeps its port and public key', () async {
+    final heard = await listen();
+    const key = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+    await say([
+      newService('Den'),
+      {
+        ...newService('unused', texts: {'V': '4', 'FP': key}),
+        'fcastName': 'Den',
+        'port': 46901,
+      },
+    ]);
+    expect(names(heard.single), ['Den', 'fcast:den']);
+    expect(heard.single.last.fcast?.fingerprint, key);
+    expect(heard.single.last.port, 46901);
+  });
 
-      expect(File(info).readAsStringSync(), contains('<string>$kind</string>'));
+  test('a TV asks the system for FCast alone', () async {
+    Object? about;
+    messenger.setMockStreamHandler(_channel, MockStreamHandler.inline(onListen: (said, _) => about = said));
+    await sut.search(onlyFCast: true).listen(null).cancel();
+    expect(about, {'here': false, 'onlyFCast': true});
+  });
+
+  // Apple finds nothing for an app that does not name it, and says nothing of that.
+  for (final info in ['ios/Runner/Info.plist', 'macos/Info.plist', 'tvos/Runner/Info.plist']) {
+    test('$info names what is looked for', () {
+      final host = File('apple/neighbours/CastSearch.swift').readAsStringSync();
+      final kinds = RegExp(r'"(_\w+\._tcp)"').allMatches(host).map((m) => m[1]!).toSet();
+      expect(kinds, {'_googlecast._tcp', '_fcast._tcp'});
+      if (info.startsWith('tvos')) {
+        kinds.remove('_googlecast._tcp');
+      }
+      for (final kind in kinds) {
+        expect(File(info).readAsStringSync(), contains('<string>$kind</string>'));
+      }
     });
   }
 }

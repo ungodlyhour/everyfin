@@ -104,13 +104,13 @@ void main() => withServer('cast', (find) {
   });
 
   test('a device plays for the person under a token of its own, and only with the last one', () async {
-    final first = await sut.renew(name: 'Den');
+    final first = (await sut.renew(name: 'Den'))!;
     final devices = await find().client.device.getDevices();
     final [device] = [...devices.items.where((device) => device.id!.startsWith('cast-test-phone-cast'))];
     expect((device.name, device.lastUserName), ('Den', account.userName));
     expect((first != person.token, await greet(first)), (true, account.userName));
 
-    final second = await sut.renew(name: 'Kitchen');
+    final second = (await sut.renew(name: 'Kitchen'))!;
     expect((await greet(first), await greet(second), sut.token), (null, account.userName, second));
     expect(await greet(person.token!), account.userName);
   });
@@ -118,8 +118,8 @@ void main() => withServer('cast', (find) {
   test('two people on one phone do not end what the other one plays', () async {
     final (guest, other) = await signIn('phone', name: 'guest');
     final theirs = newSignIn(guest, other);
-    final mine = await sut.renew(name: 'Den');
-    final token = await theirs.renew(name: 'Den');
+    final mine = (await sut.renew(name: 'Den'))!;
+    final token = (await theirs.renew(name: 'Den'))!;
     expect((await greet(mine), await greet(token)), (account.userName, 'guest'));
 
     await theirs.end();
@@ -130,8 +130,8 @@ void main() => withServer('cast', (find) {
   test('two phones of one person do not end what the other one plays', () async {
     final (tablet, same) = await signIn('tablet', name: 'junior');
     final other = newSignIn(tablet, same);
-    final mine = await sut.renew(name: 'Den');
-    final theirs = await other.renew(name: 'Den');
+    final mine = (await sut.renew(name: 'Den'))!;
+    final theirs = (await other.renew(name: 'Den'))!;
     expect((await greet(mine), await greet(theirs)), (account.userName, account.userName));
 
     await other.end();
@@ -140,11 +140,11 @@ void main() => withServer('cast', (find) {
   });
 
   test('ending it leaves the person signed in, and them signing out leaves it to be ended', () async {
-    final first = await sut.renew(name: 'Den');
+    final first = (await sut.renew(name: 'Den'))!;
     await sut.end();
-    expect((await greet(first), await greet(person.token!), sut.token), (null, account.userName, person.token));
+    expect((await greet(first), await greet(person.token!), sut.token), (null, account.userName, null));
 
-    final second = await sut.renew(name: 'Den');
+    final second = (await sut.renew(name: 'Den'))!;
     await person.session.reportSessionEnded();
     expect(await greet(second), account.userName);
 
@@ -160,7 +160,7 @@ void main() => withServer('cast', (find) {
       Future<int> count() async => (await find().client.device.getDevices()).items
           .where((device) => device.id!.startsWith('cast-test-phone-cast'))
           .length;
-      final first = await sut.renew(name: 'Den');
+      final first = (await sut.renew(name: 'Den'))!;
       final before = await count();
 
       transport.lost = path;
@@ -169,7 +169,7 @@ void main() => withServer('cast', (find) {
       expect((await greet(first), await count()), (null, before));
 
       await sut.end();
-      expect((await count(), sut.token), (before - 1, person.token));
+      expect((await count(), sut.token), (before - 1, null));
     });
   }
 
@@ -182,13 +182,13 @@ void main() => withServer('cast', (find) {
     );
   });
 
-  test('without Quick Connect it is that of the person', () async {
-    final own = await sut.renew(name: 'Den');
+  test('without Quick Connect there is no device sign-in', () async {
+    final own = (await sut.renew(name: 'Den'))!;
     final settings = find().client.system;
     final before = await settings.getConfiguration();
     await settings.updateConfiguration(body: ServerConfiguration({...before.json, 'QuickConnectAvailable': false}));
     try {
-      expect(await sut.renew(name: 'Den'), person.token);
+      expect(await sut.renew(name: 'Den'), isNull);
       expect((await greet(own), await greet(person.token!)), (null, account.userName));
     } finally {
       await settings.updateConfiguration(body: before);
@@ -205,10 +205,10 @@ void main() => withServer('cast', (find) {
       },
     ),
   ]) {
-    test('for someone who may have $what it is their own', () async {
+    test('there is no device sign-in for someone who may have $what', () async {
       expect(await greet(person.token!), account.userName);
       await withPolicy((policy) => UserPolicy({...policy, ...change}), () async {
-        expect(await sut.renew(name: 'Den'), person.token);
+        expect(await sut.renew(name: 'Den'), isNull);
       });
     });
   }

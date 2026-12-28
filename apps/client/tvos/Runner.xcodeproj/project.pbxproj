@@ -19,9 +19,25 @@
 			);
 			target = A10000000000000000000002 /* Runner */;
 		};
+		AC0000000000000000000002 /* Exceptions for "neighbours" folder in "Runner" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				VoiceInput.swift,
+			);
+			target = A10000000000000000000002 /* Runner */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A70000000000000000000006 /* neighbours */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AC0000000000000000000002 /* Exceptions for "neighbours" folder in "Runner" target */,
+			);
+			name = neighbours;
+			path = ../apple/neighbours;
+			sourceTree = "<group>";
+		};
 		A70000000000000000000004 /* uikit */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			name = uikit;
@@ -50,6 +66,7 @@
 			children = (
 				A70000000000000000000001 /* Runner */,
 				A70000000000000000000004 /* uikit */,
+				A70000000000000000000006 /* neighbours */,
 				A70000000000000000000005 /* shared */,
 				A50000000000000000000002 /* App.xcconfig */,
 				A80000000000000000000002 /* Products */,
@@ -82,6 +99,7 @@
 			fileSystemSynchronizedGroups = (
 				A70000000000000000000001 /* Runner */,
 				A70000000000000000000004 /* uikit */,
+				A70000000000000000000006 /* neighbours */,
 				A70000000000000000000005 /* shared */,
 			);
 			name = Runner;

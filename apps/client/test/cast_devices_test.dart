@@ -6,6 +6,7 @@ import 'package:client/components/question.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/running.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/cast_texts.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/remote/device_panel.dart';
 import 'package:client/screens/remote/device_strip.dart';
@@ -29,7 +30,18 @@ const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
 const _titleOfList = 'Cast to';
 const _titleWithoutCasts = 'Play on another device';
-const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
+const _sameNetwork = 'Devices have to be on the same network as this phone.';
+
+const _fcast = (
+  id: 'fcast:screen',
+  name: 'Screen',
+  model: '',
+  address: '192.0.2.4',
+  port: 46899,
+  hasPicture: true,
+  playing: '',
+  fcast: (fingerprint: null, version: null),
+);
 
 const _attic = (
   id: 'attic',
@@ -38,6 +50,7 @@ const _attic = (
   address: '192.168.1.9',
   port: 8009,
   hasPicture: true,
+  fcast: null,
   playing: '',
 );
 
@@ -118,6 +131,64 @@ void main() {
   }
 
   group('the list', () {
+    testWidgets('FCast asks once about a personal sign-in before sending a stream', (tester) async {
+      final ctx = await newContext(tester, answers: {'POST /QuickConnect/Initiate': 401});
+      await openListFor(ctx, 1, found: const [_fcast]);
+      await tap(ctx, row('Screen'));
+      expect(find.textContaining('until you sign out here'), findsOneWidget);
+      expect(find.textContaining('unencrypted'), findsOneWidget);
+      expect(ctx.receiver.codes, isNot(contains(1)));
+      await tap(ctx, find.text('Play there'));
+      expect(ctx.receiver.codes, contains(1));
+      await ctx.finish();
+    });
+
+    testWidgets('FCast is in the same list and a film has the same strip', (tester) async {
+      final ctx = await newContext(tester);
+      await openListFor(ctx, 1, found: const [den, _fcast]);
+      expect(detailOf(tester, 'Screen'), 'FCast');
+      await tap(ctx, row('Screen'));
+      expect(find.textContaining('unencrypted connection'), findsOneWidget);
+      expect(ctx.receiver.codes, [11, 14, 17]);
+      await tap(ctx, find.text('Play there'));
+      ctx.receiver.say(6, {'state': 1, 'time': 12});
+      await ctx.settle();
+      expect(ctx.receiver.codes, contains(1));
+      expect(ctx.lines, isEmpty);
+      expect(ctx.search.isRunning, isFalse);
+      expect(find.byType(ControlScreen), findsOneWidget);
+      await ctx.back();
+      expect(find.byType(DeviceStrip), findsOneWidget);
+      expect(ctx.session.devices.current.value!.item!.id, 'm1');
+      await ctx.finish();
+    });
+
+    testWidgets('a TV looks for FCast alone while the list is open', (tester) async {
+      final ctx = await newContext(tester, phone: null);
+      expect(ctx.search.isRunning, isFalse);
+      await openList(ctx, found: const [den, _fcast]);
+      expect(ctx.search.onlyFCast, isTrue);
+      expect(detailOf(tester, 'Screen'), 'FCast');
+      expect(row('Den'), findsNothing);
+      expect(describeCast(const CastNews(_fcast, trouble: CastTrouble.live)), contains('recording'));
+      final secure = (
+        id: _fcast.id,
+        name: _fcast.name,
+        address: _fcast.address,
+        port: _fcast.port,
+        model: '',
+        hasPicture: true,
+        playing: '',
+        fcast: (fingerprint: 'key', version: 4),
+      );
+      expect(describeQuestion(DoubtQuestion(secure)).detail, contains('unencrypted'));
+      expect(describeQuestion(const DoubtQuestion(den, isPersonal: true)).detail, contains('real Chromecast'));
+      expect(describeQuestion(DoubtQuestion(secure, isPersonal: true)).detail, contains('your sign-in'));
+      await ctx.back();
+      expect(ctx.search.isRunning, isFalse);
+      await ctx.finish();
+    });
+
     testWidgets('has what is found at its end, and looks only while it is open', (tester) async {
       final ctx = await newContext(
         tester,
@@ -129,7 +200,7 @@ void main() {
 
       await openList(ctx, found: const []);
       expect(ctx.search.isRunning, isTrue);
-      expect(find.text('Looking for Chromecasts and speakers'), findsOneWidget);
+      expect(find.text('Looking for devices'), findsOneWidget);
 
       ctx.search.show(const [den, kitchen]);
       await ctx.settle();
@@ -137,7 +208,7 @@ void main() {
       expect(rowsOf(tester), ['This phone', 'Bedroom', 'Den', 'Kitchen']);
       expect(detailOf(tester, 'Den'), 'Chromecast');
       expect(detailOf(tester, 'Kitchen'), 'Speaker');
-      expect(find.text('Looking for Chromecasts and speakers'), findsNothing);
+      expect(find.text('Looking for devices'), findsNothing);
 
       await ctx.back();
       expect(ctx.search.isRunning, isFalse);
@@ -166,7 +237,16 @@ void main() {
       final many = [
         den,
         for (var i = 2; i <= 9; i++)
-          (id: 'c$i', name: 'Cast $i', model: '', address: '192.168.1.2$i', port: 8009, hasPicture: true, playing: ''),
+          (
+            id: 'c$i',
+            name: 'Cast $i',
+            model: '',
+            address: '192.168.1.2$i',
+            port: 8009,
+            hasPicture: true,
+            fcast: null,
+            playing: '',
+          ),
       ];
 
       for (var count = 2; count <= many.length; count++) {
@@ -202,7 +282,7 @@ void main() {
       var opened = 0;
       ctx.search.refuse(SearchRefused(openSettings: () async => opened++));
       await ctx.settle();
-      expect(find.text("Everyfin isn't allowed to look for Chromecasts here."), findsOneWidget);
+      expect(find.text("Everyfin isn't allowed to look for devices here."), findsOneWidget);
 
       await tap(ctx, row('Open the settings'));
       expect(opened, 1);
@@ -245,11 +325,20 @@ void main() {
 
     testWidgets('says what else is on there', (tester) async {
       final ctx = await newContext(tester);
-      final (:id, :name, :model, :address, :port, :hasPicture, playing: _) = den;
+      final (:id, :name, :model, :address, :port, :hasPicture, fcast: _, playing: _) = den;
       await openList(
         ctx,
         found: [
-          (id: id, name: name, model: model, address: address, port: port, hasPicture: hasPicture, playing: 'YouTube'),
+          (
+            id: id,
+            name: name,
+            model: model,
+            address: address,
+            port: port,
+            hasPicture: hasPicture,
+            fcast: null,
+            playing: 'YouTube',
+          ),
         ],
       );
 
@@ -282,6 +371,7 @@ void main() {
         address: '192.168.1.9',
         port: 8009,
         hasPicture: true,
+        fcast: null,
         playing: '',
       );
       await openList(ctx, found: const [den, twin]);
@@ -1213,7 +1303,7 @@ void main() {
   });
 
   group('for whoever switches it off', () {
-    testWidgets('it looks for nothing and speaks with nobody', (tester) async {
+    testWidgets('it only looks for FCast receivers and leaves Google alone', (tester) async {
       final ctx = await newContext(tester);
       await ctx.cast();
       await ctx.play(newFilm(1));
@@ -1229,7 +1319,7 @@ void main() {
       ctx.lines.clear();
       await openList(ctx, title: _titleWithoutCasts);
       expect(rowsOf(tester), ['This phone']);
-      expect(ctx.search.isRunning, isFalse);
+      expect(ctx.search.onlyFCast, isTrue);
       await ctx.back();
       hideApp(tester);
       await ctx.settle();

@@ -878,6 +878,7 @@ void main() {
         address: '192.168.1.7',
         port: 8009,
         hasPicture: true,
+        fcast: null,
         playing: '',
       );
       await ctx.cast(greek);

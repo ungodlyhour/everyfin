@@ -122,8 +122,7 @@ Future<bool> _choose(BuildContext context, {Instead? instead}) async {
   return isMade;
 }
 
-/// Everything that what plays here can go to. While somebody looks at it, and only then, Chromecasts are looked for as
-/// well.
+/// Everything that what plays here can go to. The search at home lasts only while somebody looks at this list.
 class _DevicePanel extends StatefulWidget {
   const _DevicePanel({required this.devices, required this.instead, required this.onChoose});
 
@@ -152,8 +151,8 @@ class _DevicePanelState extends State<_DevicePanel> {
   late final SightListener _sight;
   final _list = DeviceList();
 
-  /// Null where no Chromecast can be used, or nobody wants that.
-  late final CastSearch? _search = _services.preferences.usesCasts.value ? _services.platform.castSearch : null;
+  late final CastSearch? _search = _services.platform.castSearch;
+  late final bool _onlyFCast = !_services.platform.isNear || !_services.preferences.usesCasts.value;
   StreamSubscription<List<CastNeighbour>>? _finds;
   List<CastNeighbour> _casts = const [];
   SearchRefused? _refusal;
@@ -185,15 +184,17 @@ class _DevicePanelState extends State<_DevicePanel> {
   }
 
   void _look() {
-    _finds ??= _search?.search().listen(
-      (casts) => setState(() {
-        _casts = casts;
-        _refusal = null;
-      }),
-      onError: (Object error, StackTrace stack) => error is SearchRefused
-          ? setState(() => _refusal = error)
-          : _services.logger.error('Could not look for Chromecasts', error, stack),
-    );
+    _finds ??= _search
+        ?.search(onlyFCast: _onlyFCast)
+        .listen(
+          (casts) => setState(() {
+            _casts = _onlyFCast ? casts.where((device) => device.fcast != null).toList() : casts;
+            _refusal = null;
+          }),
+          onError: (Object error, StackTrace stack) => error is SearchRefused
+              ? setState(() => _refusal = error)
+              : _services.logger.error('Could not look for Chromecasts', error, stack),
+        );
     _patience ??= _search == null ? null : Timer(castSearchPatience, () => setState(() => _isLate = true));
   }
 
@@ -300,7 +301,9 @@ class _DevicePanelState extends State<_DevicePanel> {
 
   Widget _buildPanel(BuildContext context, RemotePlayer? remote) => Panel(
     title: t(_services.hasCastButton ? 'cast_to' : 'play_on'),
-    foot: remote == null || !_services.platform.isNear ? null : _buildInUse(remote),
+    foot: remote == null || !_services.platform.isNear && widget.devices.casting.value?.device.fcast == null
+        ? null
+        : _buildInUse(remote),
     child: LoadView(
       load: widget.devices.getDevices,
       interval: panelRefresh,
@@ -373,7 +376,7 @@ class _DevicePanelState extends State<_DevicePanel> {
                 ?session.nowPlayingItem?.name,
               ],
               OtherCast(:final device) => [
-                t(device.hasPicture ? 'chromecast' : 'speaker'),
+                if (device.fcast != null) t('fcast') else t(device.hasPicture ? 'chromecast' : 'speaker'),
                 // Two may well have one name.
                 if (device.model.isNotEmpty && others.where((other) => other.name == device.name).length > 1)
                   device.model,

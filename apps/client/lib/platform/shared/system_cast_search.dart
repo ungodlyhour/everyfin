@@ -33,7 +33,7 @@ class SystemCastSearch implements CastSearch {
   SearchRefused? _refusal;
 
   @override
-  Stream<List<CastNeighbour>> search() => Stream.multi((listener) {
+  Stream<List<CastNeighbour>> search({bool onlyFCast = false}) => Stream.multi((listener) {
     listener.onCancel = () => _leave(listener);
     _listeners.add(listener);
     if (_there case final List<CastNeighbour> there) {
@@ -41,7 +41,9 @@ class SystemCastSearch implements CastSearch {
     } else if (_refusal case final SearchRefused refusal) {
       listener.addError(refusal);
     }
-    _reports ??= _channel.receiveBroadcastStream(isHereOnly).listen(_hear, onError: (Object _) => _hearNo());
+    _reports ??= _channel
+        .receiveBroadcastStream({'here': isHereOnly, 'onlyFCast': onlyFCast})
+        .listen(_hear, onError: (Object _) => _hearNo());
   });
 
   void _leave(MultiStreamController<List<CastNeighbour>> listener) {
@@ -93,6 +95,7 @@ class SystemCastSearch implements CastSearch {
       },
       address: address,
       port: service['port']! as int,
+      fcastName: service['fcastName'] as String?,
     );
   }
 

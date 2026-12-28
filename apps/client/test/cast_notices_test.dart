@@ -23,6 +23,40 @@ void main() {
     PretendedCast newCast(String id, {String? name, int port = 8009, List<String> at = const ['192.168.1.20']}) =>
         PretendedCast(id, name: name, port: port, at: at);
 
+    test('one question finds both kinds and preserves the spelling of the FCast name without texts', () {
+      final question = Mdns.ask(fcastService, also: castService);
+      expect(question[5], 2);
+      expect(question.skip(12), [...writeName(fcastService), 0, 12, 0, 1, ...writeName(castService), 0, 12, 0, 1]);
+      const service = 'Living Room.$fcastService';
+      final records = [
+        writeRecord(fcastService, 12, writeName(service)),
+        writeRecord(service, 33, [0, 0, 0, 0, 183, 51, ...writeName('tv.local')]),
+        writeRecord('tv.local', 1, [192, 0, 2, 4]),
+      ];
+      hear(writeAnswer(records));
+      expect(names(), ['Living Room']);
+      expect(sut.neighbours.single.fcast, (fingerprint: null, version: null));
+      expect(sut.neighbours.single.port, 46899);
+      hear(writeAnswer([writeRecord(fcastService, 12, writeName(service), life: 0)]));
+      expect(names(), isEmpty);
+      sut = CastNotices(onlyFCast: true);
+      hear(newCast('one').notice);
+      expect(names(), isEmpty);
+    });
+
+    test('a broken FCast name, port or advertised key never becomes a plaintext receiver', () {
+      CastNeighbour? read(Map<String, String> texts, {String name = 'Screen', int port = 46899}) =>
+          readCastTexts(texts, address: '192.0.2.4', port: port, fcastName: name);
+      expect(read({}, name: ' '), isNull);
+      expect(read({}, port: 0), isNull);
+      expect(read({'v': '4'}), isNull);
+      expect(read({'v': 'broken'}), isNull);
+      expect(read({'v': '0'}), isNull);
+      expect(read({'fp': '?'}), isNull);
+      expect(read({'version': '3'}, name: 'Den\u0001')!.name, 'Den');
+      expect(read({'version': '3'})!.fcast, (fingerprint: null, version: 3));
+    });
+
     test('knows everything that a device says', () {
       hear(newCast('one', name: 'Living room').notice);
 
@@ -34,6 +68,7 @@ void main() {
           address: '192.168.1.20',
           port: 8009,
           hasPicture: true,
+          fcast: null,
           playing: '',
         ),
       ]);
@@ -277,7 +312,7 @@ void main() {
 
   group('CastRoll', () {
     CastNeighbour newNeighbour(String id, {String name = 'Kitchen', String address = '192.168.1.20'}) =>
-        (id: id, name: name, model: '', address: address, port: 8009, hasPicture: true, playing: '');
+        (id: id, name: name, model: '', address: address, port: 8009, hasPicture: true, fcast: null, playing: '');
 
     late CastRoll sut;
     setUp(() => sut = CastRoll());

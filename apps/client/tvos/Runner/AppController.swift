@@ -24,7 +24,7 @@ final class AppController: UIViewController {
     let screened = Abilities(messenger, hasScreenRates: { [unowned self] in screen.isMatching })
     helpers = [
       Device(messenger, isComingBack: isComingBack) { [unowned self] in wayOut.isOpen = $0 },
-      Kept(messenger), screened, Sound(messenger), controls, videos,
+      Kept(messenger), screened, Sound(messenger), controls, videos, CastSearch(messenger),
       Keyboard(messenger) { [weak self] in self?.view },
     ]
     Links.shared.listen(to: messenger)

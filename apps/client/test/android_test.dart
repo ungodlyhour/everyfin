@@ -5,6 +5,7 @@ import 'package:client/app_icon.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/platform/shared/system_cast_search.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,14 +130,8 @@ void main() {
   test('asks a TV for nothing that only a device in a hand has', () async {
     final sut = await load();
 
-    expect([
-      sut.screenCare,
-      sut.smallWindow,
-      sut.network,
-      sut.castSearch,
-      sut.hasWindow,
-      sut.car,
-    ], everyElement(isNull));
+    expect(sut.castSearch, isA<SystemCastSearch>());
+    expect([sut.screenCare, sut.smallWindow, sut.network, sut.hasWindow, sut.car], everyElement(isNull));
     expect(sut.isNear, isFalse);
     expect(sut.use, DeviceUse.shared);
     expect(sut.atHand.value, (touch: false, pointer: false, keyboard: false));

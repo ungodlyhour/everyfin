@@ -9,7 +9,7 @@ import 'mdns.dart';
 /// An [address] of this computer, in one of the networks that it is in.
 typedef OwnAddress = ({NetworkInterface network, InternetAddress address});
 
-/// Asks in every network of this computer who is there for Google Cast, and once more every few seconds while somebody
+/// Asks in every network of this computer who is there for casting, and once more every few seconds while somebody
 /// listens. A computer is often in several: at home, in a VPN, and in those of Docker.
 class LanCastSearch implements CastSearch {
   const LanCastSearch({
@@ -41,9 +41,9 @@ class LanCastSearch implements CastSearch {
   ];
 
   @override
-  Stream<List<CastNeighbour>> search() {
+  Stream<List<CastNeighbour>> search({bool onlyFCast = false}) {
     final controller = StreamController<List<CastNeighbour>>();
-    controller.onListen = () => controller.onCancel = _Search(this, controller.add).end;
+    controller.onListen = () => controller.onCancel = _Search(this, controller.add, onlyFCast).end;
     return controller.stream;
   }
 }
@@ -56,16 +56,19 @@ class LanCastSearch implements CastSearch {
 typedef _Way = ({int network, InternetAddress own, bool isShared});
 
 class _Search {
-  _Search(this._settings, this._tell) {
+  _Search(this._settings, this._tell, bool onlyFCast)
+    : _notices = CastNotices(onlyFCast: onlyFCast),
+      _question = Mdns.ask(fcastService, also: onlyFCast ? null : castService),
+      _questionToMe = Mdns.ask(fcastService, also: onlyFCast ? null : castService, toMe: true) {
     unawaited(_ask());
   }
 
-  static final _question = Mdns.ask(castService);
-  static final _questionToMe = Mdns.ask(castService, toMe: true);
+  final List<int> _question;
+  final List<int> _questionToMe;
 
   final LanCastSearch _settings;
   final void Function(List<CastNeighbour>) _tell;
-  final _notices = CastNotices();
+  final CastNotices _notices;
   final _roll = CastRoll();
   final _sockets = <_Way, RawDatagramSocket>{};
   var _questions = 0;

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cast/fcast.dart' show FCastLine, CastException;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/account.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../observable.dart';
+import '../playback/open_streams.dart';
 import '../playback/playback.dart';
 import '../ports.dart';
 import 'cast_address.dart';
@@ -19,6 +21,7 @@ import 'cast_sign_in.dart';
 import 'cast_way.dart';
 import 'everyfin_cast_link.dart';
 import 'everyfin_page.dart';
+import 'fcast_link.dart';
 import 'google_cast.dart';
 import 'google_stage.dart';
 import 'jellyfin_cast_link.dart';
@@ -40,6 +43,7 @@ class _Kept {
     required this.page,
     required this.bitrate,
     required this.isTrusted,
+    required this.usesPersonal,
     this.isLeft = false,
   });
 
@@ -50,6 +54,9 @@ class _Kept {
 
   /// Whether the person wants it there although the device could not show that it is real.
   final bool isTrusted;
+
+  /// Only a page admitted after a refusal may rejoin with the person's sign-in.
+  final bool usesPersonal;
 
   /// Whether the person chose to play elsewhere, so that nothing goes there again before they choose it.
   final bool isLeft;
@@ -70,6 +77,7 @@ class _Kept {
         address: json['address']! as String,
         port: json['port']! as int,
         hasPicture: json['hasPicture']! as bool,
+        fcast: null,
         playing: '',
       ),
       sent: CastSent(
@@ -87,11 +95,20 @@ class _Kept {
       page: json['page']! as String,
       bitrate: json['bitrate']! as int,
       isTrusted: json['isTrusted']! as bool,
+      usesPersonal: json['usesPersonal'] == true,
       isLeft: json['isLeft'] == true,
     );
   }
 
-  _Kept get asLeft => _Kept(device, sent: sent, page: page, bitrate: bitrate, isTrusted: isTrusted, isLeft: true);
+  _Kept get asLeft => _Kept(
+    device,
+    sent: sent,
+    page: page,
+    bitrate: bitrate,
+    isTrusted: isTrusted,
+    usesPersonal: usesPersonal,
+    isLeft: true,
+  );
 
   String write() => jsonEncode({
     'id': device.id,
@@ -111,6 +128,7 @@ class _Kept {
     'page': page,
     'bitrate': bitrate,
     'isTrusted': isTrusted,
+    if (usesPersonal) 'usesPersonal': true,
     if (isLeft) 'isLeft': true,
   });
 }
@@ -135,6 +153,7 @@ class _Cast {
   /// Asks the person. Null when nobody is there to answer.
   final Future<bool> Function()? _mayTrust;
   bool isTrusted = false;
+  bool maySharePersonal = false;
 
   /// See [_Kept.isLeft]. The page may still be told something after that.
   bool isLeft = false;
@@ -168,9 +187,11 @@ class Casts {
     required JellyfinClient client,
     required Account account,
     required CastSignIn signIn,
+    OpenStreams? streams,
     required CastAddress address,
     required KeyValueStore store,
     required CarryCast carry,
+    Future<FCastLine> Function(CastNeighbour device)? openFCast,
     GoogleCast? google,
     required Future<int?> Function() findBitrate,
     required String? Function() findPage,
@@ -181,9 +202,11 @@ class Casts {
        _account = account,
        _server = CastServer(client: client, userId: account.userId, logger: logger),
        _signIn = signIn,
+       _streams = streams ?? OpenStreams(),
        _address = address,
        _store = store,
        _carry = carry,
+       _openFCast = openFCast,
        _google = google,
        _findBitrate = findBitrate,
        _findPage = findPage,
@@ -200,9 +223,11 @@ class Casts {
   final Account _account;
   final CastServer _server;
   final CastSignIn _signIn;
+  final OpenStreams _streams;
   final CastAddress _address;
   final KeyValueStore _store;
   final CarryCast _carry;
+  final Future<FCastLine> Function(CastNeighbour device)? _openFCast;
   final GoogleCast? _google;
   final Future<int?> Function() _findBitrate;
   final String? Function() _findPage;
@@ -216,6 +241,8 @@ class Casts {
 
   /// The last one, which may still be on its way out.
   CastLink? _link;
+  ({FCastLink link, _Cast cast, CastNews? previous})? _candidate;
+
   CastWay? _way;
   _Cast? _cast;
   int _turns = 0;
@@ -233,13 +260,18 @@ class Casts {
   /// Has [device] play for this person from now on, and goes on with what they have on there already. Nothing begins there
   /// before the first title, unless nobody uses the device. Null when nothing came of it, and then [news] says why.
   Future<CastWay?> open(CastNeighbour device) async {
-    if (!isOn.value) {
+    if (device.fcast == null ? !isOn.value : _openFCast == null) {
       return null;
     }
 
+    _discardCandidate();
     final askedAt = _steady();
+    final previous = _link?.isLeft == false ? news.value : null;
     news.value = CastNews(device, step: CastStep.connecting);
     final cast = _Cast(device, mayTrust: () => asker?.call(DoubtQuestion(device)) ?? Future.value(false));
+    if (device.fcast != null) {
+      return _openReceiver(cast, previous);
+    }
     final link = await _prepare(cast);
     if (link == null) {
       return null;
@@ -253,7 +285,84 @@ class Casts {
     return way;
   }
 
-  CastWay _lead(CastLink link, _Cast cast) => _way = CastWay(
+  Future<CastWay?> _openReceiver(_Cast cast, CastNews? previous) async {
+    _turns++;
+    final device = cast.device;
+    late final FCastLink link;
+    link = FCastLink(
+      device: device,
+      client: _client,
+      logger: _logger,
+      streams: _streams,
+      letIn: (cancelled) => _admitReceiver(cast, cancelled),
+      onStep: (step) => _tell(link, cast, step: step),
+      onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
+    );
+    _candidate = (link: link, cast: cast, previous: previous);
+    try {
+      final server = await _address.find(
+        _client.baseUrl,
+        serverId: _account.serverId,
+        device: device.address,
+        usesLocalNames: true,
+      );
+      if (server == null) {
+        _abandon(link, cast, 'Only this device gets to the server', CastTrouble.outOfReach);
+        return null;
+      }
+      cast.server = server;
+      cast.bitrate = await _findBitrate() ?? castBitrate;
+      if (link.isLeft) {
+        return null;
+      }
+      final line = await _openFCast!(device);
+      if (link.isLeft) {
+        line.cut();
+        return null;
+      }
+      link.connect(line);
+      return _wayTo(link, cast);
+    } on Exception catch (error) {
+      _abandon(link, cast, error, error is CastException ? CastTrouble.unanswered : _findTrouble(error));
+      return null;
+    } finally {
+      if (link.isLeft && _candidate?.link == link) _discardCandidate();
+    }
+  }
+
+  void _discardCandidate() {
+    final pending = _candidate;
+    if (pending == null) return;
+    _candidate = null;
+    pending.link.close();
+    final previous = pending.previous;
+    if (previous != null && _link?.isLeft == false && (isOn.value || previous.device.fcast != null)) {
+      news.value = previous;
+    } else if (news.value?.trouble == null) {
+      news.value = null;
+    }
+  }
+
+  /// Only after consent can the former device be left.
+  bool chooseReceiver(CastWay way, {required bool accepted}) {
+    final pending = _candidate;
+    if (pending == null || pending.link != way.link) return false;
+    if (!accepted || pending.link.isLeft) {
+      _discardCandidate();
+      return false;
+    }
+    _candidate = null;
+    _leavePage();
+    _way?.close();
+    _link?.close();
+    _cast = pending.cast;
+    _link = pending.link;
+    _way = way;
+    return true;
+  }
+
+  CastWay _lead(CastLink link, _Cast cast) => _way = _wayTo(link, cast);
+  CastWay _wayTo(CastLink link, _Cast cast) => CastWay(
     link,
     findDoubt: (link, {required isChoosing}) => _findDoubt(link, cast, isChoosing: isChoosing),
     ask: (question) => asker?.call(question) ?? Future.value(true),
@@ -263,7 +372,12 @@ class Casts {
 
   /// What would end if something of this person began there now. Null when that is nothing, or nobody knows of it.
   Future<InsteadQuestion?> _findDoubt(CastLink link, _Cast cast, {required bool isChoosing}) async {
-    final CastLink(:carrier) = link;
+    if (link is! PageLink) {
+      return link.isTheirs
+          ? InsteadQuestion(link.device.name, device: link.device, app: 'FCast', title: link.title)
+          : null;
+    }
+    final carrier = link.carrier;
     final _Cast(:device, :page) = cast;
     bool isIdle() => carrier.hasPage && !link.isTheirs && !(isChoosing && link.session.nowPlayingItem != null);
     if (isIdle()) {
@@ -301,7 +415,7 @@ class Casts {
 
   /// Has the page there for what is about to begin. Returns whether it came, and otherwise [news] says why not.
   Future<bool> prepare(CastWay way) async {
-    final cast = _cast!;
+    final cast = _candidate?.cast ?? _cast!;
     _tell(way.link, cast, step: CastStep.starting);
     try {
       await way.prepare();
@@ -325,7 +439,7 @@ class Casts {
 
   /// Goes on with Jellyfin's page where ours does not come up. Null when that leads nowhere either, and when nobody wants
   /// it any more.
-  Future<CastLink?> _goWithout(CastLink link, _Cast cast) async {
+  Future<PageLink?> _goWithout(CastLink link, _Cast cast) async {
     if (link != _link || link.isLeft) {
       return null;
     }
@@ -338,7 +452,7 @@ class Casts {
     return _prepare(cast);
   }
 
-  Future<CastLink?> _prepare(_Cast cast) async {
+  Future<PageLink?> _prepare(_Cast cast) async {
     final link = await _enter(cast);
     if (link == null) {
       return null;
@@ -385,7 +499,7 @@ class Casts {
   /// An idle page there goes only when somebody [isAsking], however this ends.
   Future<CastLink?> _rejoin(_Kept kept, {required Duration patience, bool isAsking = false}) async {
     // Google's code may be gone from here since, and nothing else leads to our own page.
-    if (!isOn.value || _signIn.token == null || kept._place.isOwn && _google == null) {
+    if (!isOn.value || _tokenOf(kept) == null || kept._place.isOwn && _google == null) {
       return null;
     }
 
@@ -414,19 +528,31 @@ class Casts {
   /// Lets go of the device. What plays there plays on. When it [isChosen], [rejoin] does not go back there.
   void leave({bool isChosen = false}) {
     _turns++;
+    _discardCandidate();
     _way?.close();
     _way = null;
     _link?.close();
     news.value = null;
-    if (isChosen) {
-      _cast?.isLeft = true;
-      final kept = _readKept();
-      kept == null || kept.isLeft ? null : unawaited(_store.write(_key, kept.asLeft.write()));
-    }
+    if (isChosen) _leavePage();
+  }
+
+  void _leavePage() {
+    if (!_signIn.isCurrent) return;
+    _cast?.isLeft = true;
+    final kept = _readKept();
+    kept == null || kept.isLeft ? null : unawaited(_store.write(_key, kept.asLeft.write()));
   }
 
   /// They want none of it any more, and have left what there was.
   void quit() => unawaited(_google?.quit());
+
+  /// The device being connected can be different from the one still under control.
+  bool get hasPage => _link is PageLink && !_link!.isLeft;
+
+  Future<void> leaveReceiver() async {
+    _discardCandidate();
+    if (_link case final FCastLink receiver) await receiver.leave();
+  }
 
   /// Nobody sees or hears anything of it for a while, and the program may stand still. What is there stays, without a line.
   Future<void> rest() async => await _way?.rest();
@@ -437,6 +563,23 @@ class Casts {
   /// the page tells the server where the film stopped, and has no other where the server makes none. What somebody else has
   /// cast plays on.
   Future<void> signOut() async {
+    await Future.wait([
+      _signIn.recover(),
+      _signOut(),
+      _streams.whenReturned(_client.token),
+    ]).timeout(lastReportLimit, onTimeout: () => []);
+  }
+
+  Future<void> _signOut() async {
+    _discardCandidate();
+    if (_link case final FCastLink receiver) {
+      if (!receiver.isLeft && !receiver.isTheirs) await receiver.control(PlaystateCommand.stop);
+      await receiver.leave();
+      if (!_signIn.isCurrent) {
+        leave();
+        return;
+      }
+    }
     final open = (_link?.isLeft ?? true) ? null : _link;
     final kept = _readKept();
     // The device that is chosen need not be the one that has something of this person on.
@@ -454,21 +597,27 @@ class Casts {
   }
 
   /// A new one in place of the last. Null when yet another was chosen before that was gone.
-  Future<CastLink?> _enter(_Cast cast, {bool isPageKept = false}) async {
+  Future<int> _leaveLast(_Cast cast) async {
     final turn = ++_turns;
     final last = _link;
-    if (last?.device.id != cast.device.id) {
-      last?.carrier.callOff();
+    if (last is PageLink && last.device.id != cast.device.id) {
+      last.carrier.callOff();
     }
-    // Nobody waits longer for a device that hangs.
-    await last?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
+    if (last is PageLink) {
+      await last.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
+    } else {
+      last?.close();
+    }
+    if (turn == _turns && last is PageLink && last.device.id == cast.device.id) {
+      last.carrier.leave();
+    }
+    return turn;
+  }
+
+  Future<PageLink?> _enter(_Cast cast, {bool isPageKept = false}) async {
+    final turn = await _leaveLast(cast);
     if (turn != _turns) {
       return null;
-    }
-
-    if (last?.device.id == cast.device.id) {
-      // Its page may still be on its way. That is for the new one now, and not to be ended.
-      last!.carrier.leave();
     }
     cast.isTrusted |= _findKept(cast.device)?.isTrusted ?? false;
     var carrier = _newCarrier(cast, isOwn: cast.page?.isOwn ?? _google != null);
@@ -534,12 +683,12 @@ class Casts {
     return kept?.device.id == device.id ? kept : null;
   }
 
-  CastLink _create(_Cast cast, CastCarrier carrier) {
-    late final CastLink link;
+  PageLink _create(_Cast cast, CastCarrier carrier) {
+    late final PageLink link;
     void tellStep(CastStep step) => _tell(link, cast, step: step);
     void tellTrouble(CastTrouble trouble) => _tell(link, cast, trouble: trouble);
     // One that took too long to leave has lost its place to another.
-    void keep(CastSent sent) => link == _link ? unawaited(_keep(cast, sent)) : null;
+    void keep(CastSent sent) => link == _link && _signIn.isCurrent ? unawaited(_keep(cast, sent)) : null;
     Future<void> forget({required bool isDone}) => isDone && cast == _letIn ? _forget() : Future.value();
     return link = cast.page!.isOwn
         ? EveryfinCastLink(
@@ -573,22 +722,26 @@ class Casts {
     final last = news.value;
     final isKnown = trouble == null && last?.device.id == cast.device.id && last?.step == step;
     // Whoever has left wants to hear nothing more, except why it let go by itself.
-    final isWanted = link == _link && (!link.isLeft || trouble == CastTrouble.gone);
+    final isWanted = link == (_candidate?.link ?? _link) && (!link.isLeft || trouble == CastTrouble.gone);
     if (isWanted && cast.isShown && !isKnown) {
       news.value = CastNews(cast.device, step: step, trouble: trouble, server: cast.server);
     }
   }
 
   void _abandon(CastLink link, _Cast cast, Object reason, CastTrouble? trouble) {
-    _logger.debug('Could not play on the Chromecast: $reason');
-    if (link == _link && !link.isLeft) {
+    _logger.debug(
+      link is FCastLink
+          ? 'Could not play on the FCast receiver: ${reason.runtimeType}'
+          : 'Could not play on the Chromecast: $reason',
+    );
+    if (link == (_candidate?.link ?? _link) && !link.isLeft) {
       news.value = trouble == null ? null : CastNews(cast.device, trouble: trouble, server: cast.server);
     }
     link.close();
   }
 
   /// Makes the line, and finds out how the device gets to the server. Returns whether it does at all.
-  Future<bool> _reach(CastLink link, _Cast cast) async {
+  Future<bool> _reach(PageLink link, _Cast cast) async {
     final server = _address.find(_client.baseUrl, serverId: _account.serverId, device: cast.device.address)..ignore();
     final bitrate = (cast.bitrate == null ? _findBitrate() : Future.value(cast.bitrate))..ignore();
     await link.carrier.open(cast.page!.id);
@@ -596,7 +749,8 @@ class Casts {
     cast
       ..server = found ?? _client.baseUrl
       ..bitrate = await bitrate ?? castBitrate;
-    link.sender = _speakFor(cast, _signIn.token!);
+    // Before admission the page needs its server and device identity only.
+    link.sender = _speakFor(cast, _tokenOf(_findKept(cast.device)) ?? '');
     return found != null;
   }
 
@@ -607,28 +761,35 @@ class Casts {
     token: token,
     device: cast.device.name,
     // Ours says who it is. The other one makes that of the name, or leaves it to the token.
-    deviceId: cast.page!.isOwn ? _signIn.ownDeviceId : findCastId(cast.device.name) ?? _signIn.deviceId,
+    deviceId: cast.page?.isOwn != false ? _signIn.ownDeviceId : findCastId(cast.device.name) ?? _signIn.deviceId,
     bitrate: cast.bitrate!,
   );
 
+  String? _tokenOf(_Kept? kept) {
+    if (kept == null || !_signIn.isCurrent) return null;
+    return kept.usesPersonal ? _client.token : _signIn.token;
+  }
+
   /// Goes on with what was sent there before. Returns whether that is still on.
-  Future<bool> _join(CastLink link, _Cast cast, {Duration patience = Duration.zero}) async {
+  Future<bool> _join(PageLink link, _Cast cast, {Duration patience = Duration.zero}) async {
     final kept = _findKept(cast.device);
-    if (kept == null || !await link.join(kept.sent, patience: patience)) {
+    final token = _tokenOf(kept);
+    if (kept == null || token == null || !await link.join(kept.sent, patience: patience)) {
       return false;
     }
 
     await link.carrier.vouch();
     _letIn = cast;
     // It has been let in with that.
-    cast.entry = Future.value(_signIn.token!);
+    cast.maySharePersonal = kept.usesPersonal;
+    cast.entry = Future.value(token);
     await link.greet();
     return true;
   }
 
   /// A page may come to a device that nobody uses. It would end whatever else is on, and a new sign-in would end what this
   /// person has on elsewhere.
-  Future<void> _look(CastLink link, _Cast cast) async {
+  Future<void> _look(PageLink link, _Cast cast) async {
     final wasTrusted = cast.isTrusted;
     final looking = link.carrier.look()..ignore();
     await link.carrier.vouch();
@@ -644,19 +805,76 @@ class Casts {
     cast.isFree = isFree && (kept == null || kept.device.id == cast.device.id);
   }
 
-  /// Has the server let the device in, once each time that it is chosen.
-  Future<void> _admit(CastLink link, _Cast cast) async {
-    if (link.isLeft && cast.entry == null) {
-      // Nobody would end the sign-in.
-      throw const CastFailure(CastFailureKind.unreachable, 'The device is left');
+  Future<void> _admit(PageLink link, _Cast cast) async {
+    bool ownsPage() => isOn.value && _cast == cast && _signIn.isCurrent;
+    bool wanted() => ownsPage() && _link?.isLeft == false;
+    const gone = CastFailure(CastFailureKind.unreachable, 'The device is left');
+    // A page already admitted can finish a change of tracks as its controller leaves.
+    if (!ownsPage() || link.isLeft && cast.entry == null) throw gone;
+    _letIn = cast;
+    Future<String> enter() async {
+      final own = await _signIn.renew(name: cast.device.name, isWanted: wanted);
+      if (!wanted()) throw gone;
+      cast.maySharePersonal = own == null;
+      return own ?? _client.token ?? (throw const CastFailure(CastFailureKind.refused, 'Signed out'));
     }
 
-    _letIn = cast;
-    final entry = cast.entry ??= _signIn.renew(name: cast.device.name);
+    final entry = cast.entry ??= enter();
     try {
-      link.sender = _speakFor(cast, await entry);
+      final token = await entry;
+      if (!ownsPage()) throw gone;
+      link.sender = _speakFor(cast, token);
     } on Exception {
       cast.entry = null;
+      rethrow;
+    }
+  }
+
+  Future<String> _receiverToken(_Cast cast, String? own, Future<bool> withdrawn) async {
+    final secure = cast.server!.isScheme('https');
+    final personal = own == null;
+    final warn = !secure || cast.device.fcast!.fingerprint == null;
+    if (personal ? !cast.maySharePersonal : warn && !cast.isTrusted) {
+      final question = DoubtQuestion(cast.device, isPersonal: personal, isServerSecure: secure);
+      final answer = asker?.call(question) ?? Future.value(false);
+      if (!await Future.any([answer, withdrawn])) {
+        throw const CastFailure(CastFailureKind.declined, 'Declined');
+      }
+      cast.maySharePersonal = personal;
+      cast.isTrusted = true;
+    }
+    return own ?? _client.token ?? (throw const CastFailure(CastFailureKind.refused, 'Signed out'));
+  }
+
+  /// A receiver owns only this sign-in. Even a question that is still open must leave the
+  /// page on the Chromecast and its saved sign-in alone.
+  Future<FCastAdmission> _admitReceiver(_Cast cast, Future<void> cancelled) async {
+    final login = _signIn.forReceiver();
+    var left = false;
+    final withdrawn = cancelled.then((_) {
+      left = true;
+      return false;
+    });
+    try {
+      final own = await login.renew(name: cast.device.name);
+      const declined = CastFailure(CastFailureKind.declined, 'Declined');
+      if (left) throw declined;
+      final token = await _receiverToken(cast, own, withdrawn);
+      if (left) throw declined;
+      return (
+        sender: CastSender(
+          server: cast.server!,
+          serverId: _account.serverId,
+          userId: _account.userId,
+          token: token,
+          device: cast.device.name,
+          deviceId: login.ownDeviceId,
+          bitrate: cast.bitrate!,
+        ),
+        end: login.releaseReceiver,
+      );
+    } on Exception {
+      await login.releaseReceiver();
       rethrow;
     }
   }
@@ -669,11 +887,13 @@ class Casts {
       page: cast.page!.id,
       bitrate: cast.bitrate!,
       isTrusted: cast.isTrusted,
+      usesPersonal: cast.maySharePersonal,
       isLeft: cast.isLeft,
     ).write(),
   );
 
   Future<void> _forget() async {
+    if (!_signIn.isCurrent) return;
     await _store.write(_key, null);
     await _signIn.end();
   }

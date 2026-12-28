@@ -32,6 +32,7 @@ class LookCasts {
         address: '127.0.0.${index + 2}',
         port: 8009,
         hasPicture: hasPicture,
+        fcast: null,
         playing: '',
       );
       _devices[neighbour] = device
@@ -60,6 +61,7 @@ class LookCasts {
 
   late final CastReach reach = (
     ways: const SystemWays(),
+    openFCast: null,
     open: (device) async => _devices[device]!.connect(),
     google: null,
   );

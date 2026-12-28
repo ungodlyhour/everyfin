@@ -45,7 +45,7 @@ const _Title _untitled = (tracks: TrackChoice(), end: Duration.zero, streams: []
 
 /// To our own page on a Chromecast. It says how it is whenever that changes, so nothing has to be guessed here. Orders
 /// about what plays go to Google's player in it, as from every app that casts.
-class EveryfinCastLink implements CastLink, OwnLink {
+class EveryfinCastLink implements PageLink, OwnLink {
   /// [version] is that of this app, for the server, and [findWishes] is asked for each queue. [letIn] has the server let
   /// the device in, and sets the [sender] for that. [onLeft] hears that the device is let go of, and whether it is done
   /// with: nothing plays there that was sent from here.

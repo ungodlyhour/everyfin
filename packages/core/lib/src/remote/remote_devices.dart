@@ -15,6 +15,7 @@ import '../sync_play/sync_play.dart';
 import 'cast_news.dart';
 import 'cast_way.dart';
 import 'casts.dart';
+import 'fcast_link.dart';
 import 'playing_elsewhere.dart';
 import 'remote_link.dart';
 import 'remote_player.dart';
@@ -172,7 +173,10 @@ class RemoteDevices {
 
   /// Also one that is on its way.
   void _quitCasts() {
-    if (casting.value != null || current.value == null) {
+    if (casting.value?.device.fcast != null) {
+      // A new receiver can still be connecting while the Chromecast is selected.
+      if (_casts!.hasPage) _dropRemote();
+    } else if (casting.value != null || current.value == null) {
       release();
     }
     _casts!.quit();
@@ -315,7 +319,10 @@ class RemoteDevices {
       return DeviceChoice.missed(CastNews(device, trouble: trouble));
     }
 
-    if (coming.value case final ComingCast last when last.device.id == device.id && current.value == null) {
+    // During FCast consent the former remote is still current. A second choice is for the
+    // pending receiver and must never start on the former one.
+    final selecting = current.value == null || device.fcast != null && current.value!.session.value.id != device.id;
+    if (coming.value case final ComingCast last when last.device.id == device.id && selecting) {
       coming.value = ComingCast(device, instead: instead ?? last.instead);
       return _arrival;
     }
@@ -336,7 +343,8 @@ class RemoteDevices {
         return const DeviceChoice.missed();
       }
 
-      _drop(isChosen: true);
+      final receiver = cast.device.fcast != null;
+      if (!receiver) _drop(isChosen: true);
       final link = await _casts!.open(cast.device);
       final isReady = link != null && choice == _choices && await _makeReady(link);
       if (choice != _choices) {
@@ -344,6 +352,11 @@ class RemoteDevices {
         return const DeviceChoice.missed();
       }
 
+      if (receiver && link != null) {
+        final trouble = _trouble;
+        if (!_casts.chooseReceiver(link, accepted: isReady)) return DeviceChoice.missed(trouble);
+        _dropRemote();
+      }
       if (!isReady) {
         return DeviceChoice.missed(_trouble);
       }
@@ -351,6 +364,7 @@ class RemoteDevices {
       return await _playOn(
         _control(link, link.session, _onCastProblem),
         choice,
+        receiver: link.receiver,
         findInstead: () => coming.value?.instead,
       ).whenComplete(link.giveUpRoom);
     } finally {
@@ -363,16 +377,17 @@ class RemoteDevices {
   /// Whether what is to begin there can. What plays here plays on until then.
   Future<bool> _makeReady(CastWay link) async {
     bool isAnother() => coming.value?.instead != null;
-    if (!isAnother() && _player.isIdle) {
+    final receiver = link.receiver != null;
+    if (!isAnother() && _player.isIdle && !(receiver && current.value != null)) {
       return true;
     }
 
     if (!await link.makeRoom(isChoosing: true)) {
-      _casts!.leave();
+      if (!receiver) _casts!.leave();
       return false;
     }
 
-    return !isAnother() || await _casts!.prepare(link);
+    return !isAnother() && !receiver || await _casts!.prepare(link);
   }
 
   CastNews? get _trouble => casting.value?.trouble == null ? null : casting.value;
@@ -380,7 +395,7 @@ class RemoteDevices {
   /// Why what plays here cannot go on there.
   CastTrouble? _findObstacle(CastNeighbour device) {
     final PlaybackState(:item, :isGrowing) = _player.playback.state.value;
-    return isGrowing
+    return isGrowing && !(device.fcast != null && _player.playback.state.value.isLive)
         ? CastTrouble.live
         : item == null
         ? null
@@ -426,16 +441,26 @@ class RemoteDevices {
       onStarted: () => remote == current.value ? _started.add(null) : null,
       onProblem: (problem) => onProblem(remote, problem),
       isPocketed: () => isPocketed.value,
+      queueControl: link is CastWay ? link.receiver : null,
       mayReplace: mayReplace,
     );
   }
 
   /// Hands over what plays here, or begins with what [findInstead] tells by then, as long as [choice] is still the last
   /// one, and has everything go there from then on.
-  Future<DeviceChoice> _playOn(RemotePlayer remote, int choice, {required Instead? Function() findInstead}) async {
+  Future<DeviceChoice> _playOn(
+    RemotePlayer remote,
+    int choice, {
+    required Instead? Function() findInstead,
+    FCastLink? receiver,
+  }) async {
     final isHandedOver = findInstead() == null && !_player.isIdle;
-    if (isHandedOver ? !await _handOver(remote, choice) : !await _clear(choice)) {
+    final ready = isHandedOver ? await _handOver(remote, choice) : await _clear(choice);
+    if (!ready ||
+        receiver != null &&
+            (receiver.isLeft || isHandedOver && !receiver.hasFilm || findInstead() != null && !receiver.isPrepared)) {
       remote.close();
+      if (receiver != null && choice == _choices && _trouble == null) _casts!.leave();
       return DeviceChoice.missed(choice == _choices ? _trouble : null);
     }
 
@@ -443,7 +468,12 @@ class RemoteDevices {
     if (isHandedOver) {
       _started.add(null);
     }
-    await findInstead()?.begin();
+    try {
+      await findInstead()?.begin();
+    } finally {
+      receiver?.finishPreparation();
+    }
+    if (receiver != null && choice != _choices) return const DeviceChoice.missed();
     _restAgain();
     return const DeviceChoice.made();
   }
@@ -513,6 +543,10 @@ class RemoteDevices {
 
   void _drop({bool isChosen = false}) {
     _casts?.leave(isChosen: isChosen);
+    _dropRemote();
+  }
+
+  void _dropRemote() {
     final remote = current.value;
     if (remote == null) {
       return;
@@ -521,21 +555,25 @@ class RemoteDevices {
     remote.close();
     current.value = null;
     if (_player.director == remote) {
+      // An album or playlist still being fetched for this queue must not begin here instead.
+      if (remote.keepsQueueHere) _player.ask();
       _player.director = null;
     }
   }
 
   /// What there is to go on with here: what plays there, or what a Chromecast did not manage. Nothing of anybody else.
-  RemotePlace? get _placeThere => (controlled?.isTheirs ?? false)
-      ? null
-      : controlled?.item != null || (casting.value?.trouble?.isEnd ?? false)
-      ? controlled?.place
-      : null;
+  RemotePlace? get _placeThere {
+    final remote = controlled;
+    if (remote == null || remote.isTheirs) return null;
+    if (remote.item != null) return remote.place;
+    return (casting.value?.trouble?.isEnd ?? false) ? remote.queueControl?.failedPlace ?? remote.place : null;
+  }
 
   bool get canTakeBack => _placeThere != null;
 
   /// Whether a Chromecast did not even begin with something, which may only be so for a moment.
-  bool get canTryAgain => casting.value?.trouble == CastTrouble.refused && _placeThere != null;
+  bool get canTryAgain =>
+      casting.value?.trouble == CastTrouble.refused && (controlled?.queueControl?.canRetry ?? _placeThere != null);
 
   /// The same once more, there.
   Future<void> tryAgain() async {
@@ -543,6 +581,7 @@ class RemoteDevices {
       return;
     }
 
+    if (controlled!.keepsQueueHere) return controlled!.retry();
     final (:queue, :position, :tracks) = _placeThere!;
     await controlled!.play(queue.items, start: queue.index, from: position, tracks: tracks);
   }

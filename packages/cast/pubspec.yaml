@@ -1,5 +1,5 @@
 name: cast
-description: The line to Chromecasts and speakers with Google Cast, written from its description. Has no code of Google's.
+description: Lines to FCast receivers, Chromecasts and speakers, written in Dart.
 publish_to: none
 version: 0.1.0
 environment:

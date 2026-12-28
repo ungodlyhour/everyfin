@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../playback/playback.dart';
 import 'cast_link.dart';
+import 'fcast_link.dart';
 import 'remote_link.dart';
 import 'remote_question.dart';
 
@@ -49,6 +50,11 @@ class CastWay implements OwnLink {
 
   CastLink get link => _link;
 
+  FCastLink? get receiver => switch (_link) {
+    final FCastLink link => link,
+    _ => null,
+  };
+
   SessionInfoDto get session => _link.session;
 
   /// Has the page there before anything is to play. Fails with whatever is in the way of that.
@@ -60,10 +66,11 @@ class CastWay implements OwnLink {
       _clearing ??= _makeRoom(isChoosing: isChoosing).whenComplete(() => _clearing = null);
 
   Future<bool> _makeRoom({required bool isChoosing}) async {
+    final turn = receiver?.turn;
     InsteadQuestion? last;
     while (true) {
       final doubt = await _track(_findDoubt(_link, isChoosing: isChoosing));
-      if (_isClosed) {
+      if (_isClosed || receiver?.turn != turn) {
         return false;
       }
 
@@ -128,12 +135,22 @@ class CastWay implements OwnLink {
   }
 
   @override
-  Future<void> add(List<BaseItemDto> items, {required bool isNext}) =>
-      _try(_requests, (link) => link.add(items, isNext: isNext));
+  Future<void> add(List<BaseItemDto> items, {required bool isNext}) {
+    if (receiver case final link? when link.isPreparingQueue) {
+      // This is an addition to the request that already has consent.
+      return link.add(items, isNext: isNext);
+    }
+    return _try(_requests, (link) => link.add(items, isNext: isNext));
+  }
 
   Future<void> _try(int request, Future<void> Function(CastLink link) work) async {
     // Our own page is there and has nothing on, or something of this person.
-    final isOurs = _link.carrier.hasPage && !_link.isTheirs;
+    final isOurs =
+        !_link.isTheirs &&
+        switch (_link) {
+          PageLink(:final carrier) => carrier.hasPage,
+          _ => true,
+        };
     final hasRoom = _hasRoom || isOurs || await makeRoom();
     _hasRoom = false;
     if (!hasRoom) {

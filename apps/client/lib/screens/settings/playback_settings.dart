@@ -115,7 +115,7 @@ class PlaybackSettings extends StatelessWidget {
           label: t(care.volume == null ? 'level_pulls_light' : 'level_pulls'),
           icon: AppIcons.brightness,
         ),
-      if (platform.castSearch != null)
+      if (platform.isNear && platform.castSearch != null)
         SettingRow.flag(
           device.usesCasts,
           label: t('casts'),

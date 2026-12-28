@@ -17,6 +17,7 @@ const _den = (
   address: '192.168.1.7',
   port: 8009,
   hasPicture: true,
+  fcast: null,
   playing: 'A film',
 );
 const _page = [
@@ -204,6 +205,16 @@ void main() {
 
       expect(asked.last.first, 'end');
     });
+  });
+
+  test('looking for FCast alone never starts Google', () async {
+    final own = FakeCastSearch();
+    final search = JointCastSearch(own, sut).search(onlyFCast: true).listen(null);
+    await pumpEventQueue();
+    expect(own.onlyFCast, isTrue);
+    expect(asked, isEmpty);
+    await search.cancel();
+    expect(own.isRunning, isFalse);
   });
 
   group('the list', () {

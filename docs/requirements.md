@@ -1498,7 +1498,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ## Chromecasts and speakers
 
-On phones, tablets and computers. A TV has none of it, and no setting for it.
+Chromecasts are for phones, tablets and computers. FCast receivers can be chosen on TVs as well (CST-13).
 
 ### CST-1: one list
 
@@ -1558,10 +1558,12 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 ### CST-6: a sign-in of its own
 
 - Each cast has a sign-in of its own at the server, where the server makes one. An administrator can take it away alone.
-- Where the server makes none, because Quick Connect is off or the person may not have another device, the Chromecast gets the sign-in of the person, as from Jellyfin's own app.
+- When Quick Connect is off or the server allows no more devices for this person, a verified Chromecast gets the person's sign-in without a question. The app can rejoin and stop that cast after it reopens. FCast asks first (CST-13).
+- A lost answer or a missing device sign-in never gives the device the person's sign-in. A late sign-in for a cast that was given up goes straight back to the server.
+- If the server cannot confirm that a cast sign-in has ended, the app remembers it and tries again when the person returns, before the next cast and at sign-out.
 - Either ends when somebody signs out here while the server can be reached, and with it what plays there. What somebody else has cast plays on, also on the device that is chosen.
 
-**Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard. Switch Quick Connect off and do it again: the film plays without another device in the dashboard, and after signing out that of the phone is gone.
+**Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard. Switch Quick Connect off. A film plays on a Chromecast without a question or another device in the dashboard. Close and reopen the app. The remote returns. Sign out and check that the film stops. Try both Chromecast pages.
 
 ### CST-7: our own page on the TV
 
@@ -1623,11 +1625,20 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - It stands still and empty with nothing chosen, moves while a device is on its way, and is filled once it is there. A screen reader hears "Cast to", "Connecting to Living room" and "Casting to Living room".
 - It opens the list (CST-1), also while something is in use: there it is louder or quieter, and let go of.
 - It is not in the settings, while somebody signs in or enters a PIN, over a book and over photos.
-- When nothing can be cast to, because the switch of CST-2 is off, it is not there. "Play on another device" then stands where it stands without it: in the menu of the person and under "More" over a video. In the menu of a title it always is, and sends that title at once.
+- When the switch of CST-2 is off, the button on phones, tablets and computers goes away. "Play on another device" then stands where it stands without it: in the menu of the person and under "More" over a video. In the menu of a title it always is, and sends that title at once.
 - Whoever goes by the keys of a computer reaches the button from the top of a page. Over a video "Play on another device" is under "More" for them, as the button comes and goes with the mouse there.
-- A TV has none of it, and its menus are as they were.
+- On a TV the button is for FCast receivers and the apps of DEV-2.
 
 **Check:** go through the first page, a library, a film, a season, the search, live TV and the music on a phone, upright and on its side, on a tablet and on a computer: it is in the same place on each. Do it with the largest texts and the largest zoom: no title runs into it. Open the settings and a book: it is not there. Choose a device and watch it move, and then be filled. Switch "Chromecasts and speakers" off: it is gone at once, and the menu of the person has "Play on another device". Reach it with the arrows of a keyboard.
+
+### CST-13: play on an FCast receiver
+
+- On a phone, tablet, computer or TV, FCast receivers at home stand in the same list, with "FCast" below the name. The app looks for them only while the list is in sight, also with "Chromecasts and speakers" off.
+- The app first asks the server for a separate sign-in (CST-6). Declining a switch leaves the previous cast as it was. An unused sign-in ends straight away. When casting ends, the person leaves or somebody else takes over, the sign-in ends after the last report and the return of any channel.
+- If the server gives none, the app asks before sharing the person's own sign-in with this receiver. Other devices on the network could use it until the person signs out here. The same question warns about older receivers and connections without encryption. With a separate sign-in, version 4 and a server reached over HTTPS there is no question about the sign-in.
+- Films, episodes and songs go on where they were. A channel plays live. The same remote and strip show what plays. The server learns the place. The next title follows at the end while the app stays connected. Stopping near the end starts nothing. A late report for one title cannot mark the next one watched. If the server refuses a title, "Try again" asks for that entry at the same place with the same tracks. Additions to the queue stay there. What was playing goes on meanwhile, and its end leaves the choice to try again.
+
+**Check:** open the list over a film, choose an FCast receiver and go on there. Pause, go to another place, change the sound and subtitles and turn it down. Check the place on the server. Play two episodes across the end of the first and stop the second from the strip. Try a song and a channel. Switch off "Chromecasts and speakers" and choose the receiver again. Try it from a TV too. Check that the separate sign-in is gone when somebody else takes over. Turn off Quick Connect, decline the question and check that the film goes on here. Try declining while a Chromecast plays. Press Next just after a song starts. Add a title after a refusal, let the previous title finish and try again. Check the title, place, tracks and queue. Leave while a channel is opening and choose another device at once. Close the app during a cast and check the dashboard after opening the same person again.
 
 ## On Android TV
 

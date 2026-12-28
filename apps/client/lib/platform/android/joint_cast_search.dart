@@ -13,30 +13,32 @@ class JointCastSearch implements CastSearch {
   final GoogleCast _google;
 
   @override
-  Stream<List<CastNeighbour>> search() => Stream.multi((listener) {
-    final roll = CastRoll();
-    List<CastNeighbour>? ours;
-    var googles = const <CastNeighbour>[];
-    void tell() {
-      if (ours == null) {
-        return;
-      }
+  Stream<List<CastNeighbour>> search({bool onlyFCast = false}) => onlyFCast
+      ? _own.search(onlyFCast: true)
+      : Stream.multi((listener) {
+          final roll = CastRoll();
+          List<CastNeighbour>? ours;
+          var googles = const <CastNeighbour>[];
+          void tell() {
+            if (ours == null) {
+              return;
+            }
 
-      if (roll.update([...?ours, ...googles]) case final List<CastNeighbour> there) {
-        listener.add(there);
-      }
-    }
+            if (roll.update([...?ours, ...googles]) case final List<CastNeighbour> there) {
+              listener.add(there);
+            }
+          }
 
-    final searches = [
-      _own.search().listen((there) {
-        ours = there;
-        tell();
-      }, onError: listener.addError),
-      _google.search().listen((there) {
-        googles = there;
-        tell();
-      }, onError: (_) {}), // Nothing is missing then but devices that do not answer us.
-    ];
-    listener.onCancel = () => [for (final search in searches) search.cancel()].wait;
-  });
+          final searches = [
+            _own.search().listen((there) {
+              ours = there;
+              tell();
+            }, onError: listener.addError),
+            _google.search().listen((there) {
+              googles = there;
+              tell();
+            }, onError: (_) {}), // Nothing is missing then but devices that do not answer us.
+          ];
+          listener.onCancel = () => [for (final search in searches) search.cancel()].wait;
+        });
 }

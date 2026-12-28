@@ -38,6 +38,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_googlecast._tcp</string>
+		<string>_fcast._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Everyfin looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>

@@ -122,10 +122,9 @@ abstract interface class Network {
   Observable<NetworkWay> get way;
 }
 
-/// Something at home that plays what it is told with Google Cast: a Chromecast, a TV, a speaker or a group of speakers. It
-/// says all of this about itself, and nobody has checked it.
+/// A receiver at home for Google Cast or FCast. It says all of this about itself, and nobody has checked it.
 typedef CastNeighbour = ({
-  /// Its own, which stays when it gets another name or address. Two may well have the same name.
+  /// The ID of a Chromecast, or the service name for FCast. This stays when the address changes.
   String id,
 
   /// What people call it. Never empty.
@@ -140,6 +139,9 @@ typedef CastNeighbour = ({
   /// A group of speakers is at the address of one of them, with a port of its own.
   int port,
 
+  /// Only for FCast. Older receivers have no public key.
+  ({String? fingerprint, int? version})? fcast,
+
   /// Otherwise there is only sound.
   bool hasPicture,
 
@@ -147,7 +149,7 @@ typedef CastNeighbour = ({
   String playing,
 });
 
-/// Looks for Chromecasts and speakers in the networks that this device is in.
+/// Looks for receivers in the networks that this device is in.
 abstract interface class CastSearch {
   /// All that are there, once more with each change. It looks for as long as somebody listens, and not a moment longer.
   /// Everybody keeps the place where they were found, and newcomers go to the end.
@@ -155,7 +157,7 @@ abstract interface class CastSearch {
   /// The first list comes when the search has begun, and is often empty. So there is none while the owner of the device is
   /// asked whether this app may look around at home. When they say no, or take back their yes later on, a [SearchRefused]
   /// comes instead. That does not end it: once they allow it after all, there are lists again.
-  Stream<List<CastNeighbour>> search();
+  Stream<List<CastNeighbour>> search({bool onlyFCast = false});
 }
 
 /// What the system of a device knows about the ways to others.

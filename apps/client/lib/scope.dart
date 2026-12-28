@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cast/cast.dart';
+import 'package:cast/fcast.dart' show FCastLine;
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -21,8 +22,13 @@ import 'platform/screen_keeper.dart';
 /// A title that another app wants open, and when it said so.
 typedef TitleWish = ({TitleAddress address, DateTime at});
 
-/// The way from this device to Chromecasts. Whoever opens a line gets one of its own.
-typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, GoogleCast? google});
+/// The way from this device to receivers at home. Whoever opens a line gets one of its own.
+typedef CastReach = ({
+  Ways ways,
+  Future<CastLine> Function(CastNeighbour device) open,
+  Future<FCastLine> Function(CastNeighbour device)? openFCast,
+  GoogleCast? google,
+});
 
 /// What the whole app shares, whoever is signed in.
 class Services {
@@ -90,9 +96,8 @@ class Services {
   final ClientPlatform platform;
   final Logger logger;
 
-  /// Whether what plays here goes elsewhere by one button on every page. It is for people who are near, and not there for
-  /// whoever wants no Chromecasts.
-  bool get hasCastButton => platform.isNear && platform.castSearch != null && preferences.usesCasts.value;
+  /// Whether the device list has its own button. TVs can send to FCast receivers.
+  bool get hasCastButton => platform.castSearch != null && (!platform.isNear || preferences.usesCasts.value);
 
   /// What a report to the server is made of.
   final Journal journal;
@@ -136,7 +141,7 @@ class Services {
   /// Null in a copy for development, which nobody replaces with a release, and in one for a shop, which does that itself.
   final ReleasePage? releases;
 
-  /// Null where nothing plays on Chromecasts from here, as on a TV.
+  /// Null where this app cannot reach receivers directly.
   final CastReach? castReach;
 
   /// Null where nothing is ever asked about new versions.
@@ -445,7 +450,7 @@ class Session {
   }
 
   /// Stops what plays before the app ends, and the line to the server with it. A book that is open ends there, too.
-  Future<void> leave() => Future.wait([untilReported(player.stop()), books.leave()]);
+  Future<void> leave() => Future.wait([untilReported(player.stop()), books.leave(), ?casts?.leaveReceiver()]);
 
   /// Completes when the server knows that the player has stopped, or takes too long to hear it. A player that does not
   /// let go keeps nobody from leaving.
@@ -792,10 +797,17 @@ class Session {
     logger: _services.logger,
   );
 
-  /// Playing on Chromecasts from here. Null where nobody does.
+  /// Playing on Chromecasts and FCast receivers from here. Null where nobody does.
   late final Casts? casts = switch (_services.castReach) {
     null => null,
-    (:final ways, :final open, :final google) => Casts(
+    (:final ways, :final open, :final openFCast, :final google) => Casts(
+      streams: _services.openStreamsOf(account),
+      openFCast: openFCast == null
+          ? null
+          : (device) {
+              _services._hosts.add(device.address);
+              return openFCast(device);
+            },
       isOn: _services.preferences.usesCasts,
       client: client,
       account: account,

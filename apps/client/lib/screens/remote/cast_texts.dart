@@ -28,7 +28,7 @@ String _describeTrouble(CastTrouble trouble, CastNews news) {
     CastTrouble.gaveUp => t('cast_gave_up', values),
     CastTrouble.stopped => t('cast_stopped', values),
     CastTrouble.impossible => t('cast_impossible', values),
-    CastTrouble.live => t('cast_live'),
+    CastTrouble.live => t(news.device.fcast == null ? 'cast_live' : 'fcast_recording'),
     CastTrouble.noPicture => t('cast_no_picture', values),
     CastTrouble.gone => t('device_gone', values),
   };
@@ -38,9 +38,19 @@ String _describeTrouble(CastTrouble trouble, CastNews news) {
 String describeLettingGo(RemoteDevices devices) => t(devices.endsThere ? 'cast_stop' : 'disconnect');
 
 ({String title, String detail}) describeQuestion(RemoteQuestion question) => switch (question) {
-  DoubtQuestion(:final device) => (
+  DoubtQuestion(:final device, :final isPersonal, :final isServerSecure) => (
     title: t('cast_untrusted', {'name': device.name}),
-    detail: t('cast_untrusted_detail'),
+    detail: device.fcast == null
+        ? t('cast_untrusted_detail')
+        : [
+            if (isPersonal) t('fcast_personal'),
+            if (device.fcast!.fingerprint == null)
+              t('fcast_plain')
+            else ...[
+              if (!isServerSecure) t('fcast_http'),
+              t('fcast_trust'),
+            ],
+          ].join(' '),
   ),
   InsteadQuestion(:final name, :final app, :final title, :final person) => (
     title: t('play_instead'),

@@ -15,6 +15,7 @@ struct Offer: Equatable {
   /// In numbers. One that only counts in a single network names that too, as in `fe80::1%en0`.
   var addresses: [String] = []
   var port = 0
+  var fcastName: String?
   var texts: [String: String] = [:]
 }
 
@@ -139,6 +140,7 @@ private final class Service {
     self.place = place
     self.line = line
     self.change = change
+    offer.fcastName = place.kind.hasPrefix("_fcast.") ? place.name : nil
     let hear: DNSServiceResolveReply = { _, _, _, error, _, host, port, length, texts, me in
       guard error == kDNSServiceErr_NoError, let host else { return }
 

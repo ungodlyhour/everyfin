@@ -15,7 +15,9 @@ sealed class MdnsRecord {
 
 /// There is a [service] of the kind [owner].
 class MdnsService extends MdnsRecord {
-  const MdnsService(super.owner, this.service, {required super.isOver});
+  const MdnsService(super.owner, this.service, {required super.isOver, this.spelling});
+
+  final String? spelling;
 
   final String service;
 }
@@ -42,7 +44,7 @@ class MdnsAddress extends MdnsRecord {
   final InternetAddress address;
 }
 
-/// Multicast DNS (RFC 6762), as far as it takes to find the services of one kind (RFC 6763).
+/// Multicast DNS (RFC 6762), as far as it takes to find services by name (RFC 6763).
 abstract final class Mdns {
   static const port = 5353;
 
@@ -71,18 +73,22 @@ abstract final class Mdns {
   static const _longestAnswer = 9000;
 
   /// Who is a [service], such as `_http._tcp.local`? Everybody hears the answer, unless it is [toMe].
-  static Uint8List ask(String service, {bool toMe = false}) {
-    final out = BytesBuilder()..add([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
-    for (final label in service.split('.')) {
-      out
-        ..addByte(label.length)
-        ..add(ascii.encode(label));
-    }
+  static Uint8List ask(String service, {bool toMe = false, String? also}) {
+    final names = [service, ?also];
+    final out = BytesBuilder()..add([0, 0, 0, 0, 0, names.length, 0, 0, 0, 0, 0, 0]);
     final kind = Uint8List(5);
     ByteData.sublistView(kind)
       ..setUint16(1, _pointer)
       ..setUint16(3, _internet | (toMe ? _toMe : 0));
-    return (out..add(kind)).takeBytes();
+    for (final name in names) {
+      for (final label in name.split('.')) {
+        out
+          ..addByte(label.length)
+          ..add(ascii.encode(label));
+      }
+      out.add(kind);
+    }
+    return out.takeBytes();
   }
 
   /// What an answer holds of the kinds above. Anybody can send anything, so all else is nothing at all: questions, noise and
@@ -120,7 +126,8 @@ abstract final class Mdns {
       final part = reader.part(reader.short());
       switch (kind) {
         case _pointer:
-          yield MdnsService(owner, part.name(), isOver: isOver);
+          final spelling = part.name(keepCase: true);
+          yield MdnsService(owner, spelling.toLowerCase(), spelling: spelling, isOver: isOver);
         case _place:
           part.skip(4);
           final port = part.short();
@@ -176,7 +183,7 @@ class _Reader {
   }
 
   /// The end of a name may be that of another one, further up. Only further up, or it would never end.
-  String name() {
+  String name({bool keepCase = false}) {
     final labels = <String>[];
     var length = 0, pointers = 0;
     var reader = this;
@@ -184,7 +191,7 @@ class _Reader {
       final start = reader._at;
       final next = reader.bytes(1).single;
       if (next == 0) {
-        return labels.join('.').toLowerCase();
+        return keepCase ? labels.join('.') : labels.join('.').toLowerCase();
       }
 
       if (next >= 0xc0) {

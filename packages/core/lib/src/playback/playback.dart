@@ -4010,11 +4010,12 @@ class Playback {
     volume: volume.value,
   );
 
-  /// The place that tells the server that this was watched to the end. Before version 12 it compares that with the length of
-  /// the title, whichever version of it was on, and a shorter one would never get there.
-  Duration get _endOfTitle {
-    final own = (state.value.item?.runTimeTicks ?? 0).ticks;
-    return position.value > own ? position.value : own;
+  Duration get _endOfTitle => endOfTitle(state.value.item, position.value);
+
+  /// Before version 12 the server compares the place with the length of the title, whichever version was on.
+  static Duration endOfTitle(BaseItemDto? item, Duration position) {
+    final own = (item?.runTimeTicks ?? 0).ticks;
+    return position > own ? position : own;
   }
 
   /// Whether there is much left of a recording that was running when it was opened. Someone who had watched

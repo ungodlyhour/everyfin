@@ -20,6 +20,7 @@ import '../shared/host_links.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
 import 'kept_store.dart';
 import 'tvos_device.dart';
@@ -178,7 +179,10 @@ class TvosPlatform implements ClientPlatform {
   );
 
   @override
-  CastSearch? get castSearch => null;
+  late final CastSearch castSearch = SystemCastSearch(
+    isHereOnly: devBridgeUrl.isNotEmpty,
+    openSettings: _device.openSettings,
+  );
 
   @override
   GoogleCast? get googleCast => null;

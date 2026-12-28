@@ -31,6 +31,15 @@ class RemoteQueue {
 /// What a device has on, and how far it has got with it.
 typedef RemotePlace = ({RemoteQueue queue, Duration position, TrackChoice tracks});
 
+/// When the sender runs the queue, selecting an entry and retrying it can keep its identity.
+abstract interface class RemoteQueueControl {
+  bool get isPreparingQueue;
+  Future<void> jumpTo(int index);
+  RemotePlace? get failedPlace;
+  bool get canRetry;
+  Future<void> retry();
+}
+
 /// Something asked for that the device has not confirmed yet.
 class _Wish {
   const _Wish(this.value, this.until);
@@ -55,6 +64,7 @@ class RemotePlayer implements PlaybackDirector {
     required void Function() onStarted,
     required void Function(RemotePlayerProblem problem) onProblem,
     bool Function()? isPocketed,
+    this.queueControl,
     Future<bool> Function(SessionInfoDto session)? mayReplace,
   }) : session = Observable(session),
        _link = link,
@@ -92,6 +102,8 @@ class RemotePlayer implements PlaybackDirector {
 
   /// See `RemoteDevices.isPocketed`. Null where nobody carries this around.
   final bool Function()? _isPocketed;
+
+  final RemoteQueueControl? queueControl;
   final Future<bool> Function(SessionInfoDto session)? _mayReplace;
   Future<bool>? _asking;
   final void Function() _onStarted;
@@ -139,6 +151,9 @@ class RemotePlayer implements PlaybackDirector {
   /// Counts what it was told to play, or to stop. Only the last of that is to be shown.
   int _requests = 0;
   RemotePlace? _lastPlace;
+
+  /// Whether this app holds the queue, so it can take additions even before the first title arrives.
+  bool get keepsQueueHere => queueControl != null;
 
   String get name => session.value.deviceName ?? '';
 
@@ -199,6 +214,7 @@ class RemotePlayer implements PlaybackDirector {
     MediaSegmentType? offer,
     bool isTheirs = false,
     bool isShared = false,
+    bool isStopped = false,
   }) {
     // What moved until now has got this far.
     _put(position);
@@ -208,7 +224,7 @@ class RemotePlayer implements PlaybackDirector {
     _isShared = isShared;
     _told = fresh;
     _toldAt = _steady();
-    _review();
+    isStopped ? _accept() : _review();
   }
 
   /// Takes over what the server said last, unless the device can still be on its way elsewhere.
@@ -367,6 +383,8 @@ class RemotePlayer implements PlaybackDirector {
   }
 
   void _showStart(BaseItemDto? item, Duration from) {
+    // A queue kept here has already reported the actual item, duration and place.
+    if (keepsQueueHere) return;
     _gap?.cancel();
     _gap = null;
     _wishes.clear();
@@ -385,8 +403,15 @@ class RemotePlayer implements PlaybackDirector {
     _followQueue();
   }
 
-  /// Sending everything once more is the only way to get to another place in the queue.
+  Future<void> _chooseEntry(Future<void> Function() select) async {
+    final request = ++_requests;
+    if (await _ask(select) && request == _requests) _onStarted();
+  }
+
+  Future<void> retry() => _chooseEntry(queueControl!.retry);
+
   Future<void> jumpTo(int index) {
+    if (queueControl case final control?) return _chooseEntry(() => control.jumpTo(index));
     final (part, start) = takeAround(queue.value.items, index, limit: remoteQueueLimit);
     _requests++;
     return _send(part, start);
@@ -511,7 +536,7 @@ class RemotePlayer implements PlaybackDirector {
 
   @override
   Future<void> add(List<BaseItemDto> items, {required bool isNext}) async {
-    if (item == null || isTheirs) {
+    if ((item == null || isTheirs) && queueControl?.isPreparingQueue != true) {
       await play(items, start: 0);
       return;
     }

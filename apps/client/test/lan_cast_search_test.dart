@@ -82,6 +82,7 @@ void main() {
         address: '127.0.77.1',
         port: 8009,
         hasPicture: true,
+        fcast: null,
         playing: '',
       ),
     ]);
