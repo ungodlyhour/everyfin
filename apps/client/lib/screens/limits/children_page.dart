@@ -8,6 +8,7 @@ import '../../components/avatar.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/panel.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
@@ -196,7 +197,8 @@ class ChildPage extends StatelessWidget {
         for (final other in devices) Option(value: (other,), label: other.name, detail: _describeUse(other.seen, now)),
       ],
       foot: (context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: OptionRow.inset),
+        // In line with the choices. A sheet from below has half of that around its foot already.
+        padding: EdgeInsets.symmetric(horizontal: Panel.isAside(context) ? OptionRow.inset : OptionRow.inset / 2),
         child: Text(
           t(device == null && devices.isEmpty ? 'child_device_first' : 'child_device_about', {'name': name}),
           style: TextStyles.small,
