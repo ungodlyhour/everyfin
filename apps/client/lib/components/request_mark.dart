@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import '../screens/requests/arrival_texts.dart';
 import '../theme.dart';
 import 'item_card.dart';
 import 'observe.dart';
@@ -30,8 +31,12 @@ class RequestMark extends StatelessWidget {
 
   final BaseItemDto item;
 
-  /// What the sign says to a screen reader. The caption below the card says all the others.
-  String? _describeSign(Standing standing) => standing == Standing.there ? t('in_library') : null;
+  /// What the sign says to a screen reader. The caption below the card says everything else.
+  String? _describeSign(Standing standing, Download? download, {required DateTime now}) => switch (standing) {
+    Standing.there => t('in_library'),
+    Standing.loading => describeUnsaid(download, said: captionComing(download, now: now)),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +45,7 @@ class RequestMark extends StatelessWidget {
       requests.revision,
       builder: (_, _) {
         final entry = AskedFor.find(context, item);
-        final Report(:download) = entry?.report ?? requests.reportOf(item);
+        final download = entry == null ? requests.reportOf(item).download : entry.download;
         final standing = entry?.standing ?? requests.reportOf(item).standing;
         final isKept = entry == null ? requests.isKept(item) : requests.isRequestKept(entry);
         final sign = isKept == null ? null : signOf(standing, isKept: isKept);
@@ -56,7 +61,7 @@ class RequestMark extends StatelessWidget {
                     icon,
                     size: 24,
                     color: color,
-                    semanticLabel: isKept ?? false ? null : _describeSign(standing),
+                    semanticLabel: isKept ?? false ? null : _describeSign(standing, download, now: requests.now()),
                   ),
                 ),
               ),

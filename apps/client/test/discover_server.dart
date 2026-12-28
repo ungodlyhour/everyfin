@@ -20,6 +20,7 @@ class Wish {
     this.ordinaryStatus = 1,
     int? mediaStatus,
     this.serverId,
+    this.downloads = const [],
   }) : askerName = askerName ?? (askerId == 1 ? 'Zed' : 'Ann $askerId'),
        mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
 
@@ -39,6 +40,9 @@ class Wish {
   /// On our own server.
   final String? serverId;
 
+  /// What Radarr or Sonarr load of it.
+  List<Map<String, Object?>> downloads;
+
   /// As the test begins, on the first of January 2015.
   DateTime _askedAt = DateTime(2014, 12, 30, 12).toUtc();
 
@@ -55,6 +59,7 @@ class Wish {
     'status': is4k ? ordinaryStatus : mediaStatus,
     'status4k': is4k ? mediaStatus : 1,
     is4k ? 'jellyfinMediaId4k' : 'jellyfinMediaId': serverId,
+    is4k ? 'downloadStatus4k' : 'downloadStatus': downloads,
   };
 
   Map<String, Object?> get _json => {
@@ -170,10 +175,11 @@ Future<TestContext> startWith(
   DiscoverServer server, {
   Map<String, Object?> answers = const {},
   Size? phone,
+  double textScale = 1,
 }) async {
   final ctx = TestContext(tester, {...server.answers, ...answers});
   await ctx.connectSeerr();
-  await ctx.start(phone: phone);
+  await ctx.start(phone: phone, textScale: textScale);
   return ctx;
 }
 

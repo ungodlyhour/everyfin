@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:client/components/button_row.dart';
+import 'package:client/components/item_card.dart';
 import 'package:client/components/row_list.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/outside_screen.dart';
@@ -9,12 +11,14 @@ import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'discover_server.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted;
+import 'outside_server.dart' show halfThere;
 import 'seerr_server.dart';
 
 const _all = 'GET /api/v1/request';
@@ -79,6 +83,49 @@ void main() {
     expect(find.text('Requested on 30 December'), findsOneWidget);
     await ctx.finish();
   });
+
+  for (final (where, phone, textScale, states) in [
+    ('a TV', null, 1.0, ['On its way · 40% · about 00:15', 'Paused · 40%', 'On its way · 40% · the first about 00:15']),
+    ('a phone', const Size(390, 844), 1.0, ['40% · about 00:15', 'Paused · 40%', '40% · about 00:15']),
+    ('a phone with large texts', const Size(390, 844), 2.0, ['about 00:15', 'Paused · 40%', 'about 00:15']),
+  ]) {
+    testWidgets('says how far a download is and about when it ends on $where', (tester) async {
+      final server = DiscoverServer([
+        Wish(1, status: 2, downloads: [halfThere]),
+        Wish(2, status: 2, downloads: [halfThere], is4k: true),
+        Wish(
+          3,
+          status: 2,
+          seasons: [1, 2],
+          downloads: [
+            for (final (season, timeLeft) in [(1, '00:06:00'), (2, '03:00:00'), (3, '00:01:00')])
+              {
+                ...halfThere,
+                'downloadId': '$season',
+                'timeLeft': timeLeft,
+                'episode': {'seasonNumber': season, 'episodeNumber': 1},
+              },
+          ],
+        ),
+      ]);
+      server.wishes[1].downloads = [
+        {...halfThere, 'status': 'paused'},
+      ];
+      final ctx = await startWith(tester, server, phone: phone, textScale: textScale);
+
+      openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.all);
+      await ctx.settle();
+
+      for (final state in states) {
+        expect(find.text(state), findsNWidgets(states.where((other) => other == state).length));
+      }
+      expect(find.byType(ProgressLine), findsNWidgets(3));
+      final signs = tester.widgetList<Icon>(find.byIcon(AppIcons.onItsWay)).map((icon) => icon.semanticLabel);
+      expect(signs, phone == null ? [null, null, null] : ['On its way', null, 'On its way']);
+      await ctx.shoot('request-list-loading $where');
+      await ctx.finish();
+    });
+  }
 
   for (final (where, phone, asker) in [
     ('a phone', const Size(390, 844), 'Ann Christophersen, on 30 December'),

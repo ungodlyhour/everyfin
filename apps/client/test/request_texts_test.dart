@@ -17,6 +17,7 @@ void main() {
     final film = newOutsideFilm();
     final series = newOutsideSeries();
     final later = newOutsideFilm(release: DateTime.utc(2027, 3, 5));
+    final soon = DateTime(today.year, today.month, today.day, 21, 37);
     OutsideTitle standingAt(Standing standing, {BaseItemDto? item, Download? download, TitleRequest? request}) =>
         OutsideTitle(
           item: item ?? film,
@@ -56,27 +57,11 @@ void main() {
         "It has arrived. It'll be in your library in a few minutes.",
       ),
       ('blocked', standingAt(Standing.blocked), "This can't be requested on your server."),
-      ('loading, and nobody knows how far', standingAt(Standing.loading), "It's on its way."),
+      ('loading, and nobody knows how far', standingAt(Standing.loading), 'On its way.'),
       (
-        'loading a file of unknown size',
-        standingAt(Standing.loading, download: newDownload(progress: null)),
-        "It's on its way.",
-      ),
-      ('loading', standingAt(Standing.loading, download: newDownload()), 'On its way: 40%.'),
-      (
-        'loading for a while yet',
-        standingAt(Standing.loading, download: newDownload(timeLeft: const Duration(minutes: 65))),
-        'On its way: 40%, about 1h 5m left.',
-      ),
-      (
-        'loading episodes',
-        standingAt(Standing.loading, item: series, download: newDownload(episodes: 3)),
-        'On its way: 3 episodes, 40%.',
-      ),
-      (
-        'loading, but it stands still',
-        standingAt(Standing.loading, download: newDownload(isStuck: true)),
-        "On its way: 40%. It isn't moving at the moment.",
+        'loading',
+        standingAt(Standing.loading, download: newDownload(arrivals: [soon])),
+        'On its way: 40%. It should be here about 21:45.',
       ),
       (
         'asked for by this person',
@@ -115,6 +100,17 @@ void main() {
         'Not in your library. The 4K version is requested.',
       ),
       (
+        'loading in 4K',
+        OutsideTitle(
+          item: film,
+          in4k: Report(
+            standing: Standing.loading,
+            download: newDownload(arrivals: [soon]),
+          ),
+        ),
+        'Not in your library. In 4K · On its way: 40%. It should be here about 21:45.',
+      ),
+      (
         'asked for in 4K as well',
         OutsideTitle(
           item: film,
@@ -134,7 +130,7 @@ void main() {
     const approved = Standing.approved;
     TitleRequest asked(List<int> seasons, {int by = 1, RequestStatus status = RequestStatus.waiting}) =>
         newRequest(seasons: seasons, askerId: by, status: status);
-    final stands = newDownload(episodes: 3);
+    final stands = newDownload(episodes: 3, season: 3, arrivals: [soon]);
     for (final (name, person, seasons, requests, sentence) in [
       (
         "one's own that wait",
@@ -172,7 +168,8 @@ void main() {
           asked([3], by: 2, status: RequestStatus.approved),
           asked([1, 2]),
         ],
-        'Seasons 1–2 requested yesterday. Waiting for approval. On its way: 3 episodes of Season 3, 40%.',
+        'Seasons 1–2 requested yesterday. Waiting for approval. On its way: 3 episodes of Season 3, 40%. '
+            'They should be here about 21:45.',
       ),
       (
         "one's own that is approved before those that wait for somebody else",
@@ -193,7 +190,7 @@ void main() {
           asked([5], by: 2),
           asked([1, 2, 3], by: 2, status: RequestStatus.approved),
         ],
-        'On its way: 3 episodes of Seasons 1–3, 40%. '
+        'On its way: 3 episodes of Seasons 1–3, 40%. They should be here about 21:45. '
             'Someone else has already requested Season 5. Waiting for approval.',
       ),
       (

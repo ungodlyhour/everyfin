@@ -35,7 +35,7 @@ void main() {
   });
 
   group('RequestEntry', () {
-    const loading = (progress: 0.4, timeLeft: null, episodes: 0, isStuck: false);
+    const loading = Download([ComingFile(id: 'a', stage: DownloadStage.loading)]);
     final (before, changed, after) = (DateTime.utc(2025), DateTime.utc(2026), DateTime.utc(2027));
     for (final (status, seasons, report, expected) in [
       (RequestStatus.waiting, const <int>[], const Report(standing: Standing.waiting), Standing.waiting),

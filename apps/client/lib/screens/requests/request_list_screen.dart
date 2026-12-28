@@ -14,6 +14,7 @@ import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
@@ -25,6 +26,7 @@ import '../open_item.dart';
 import '../play_item.dart';
 import '../settings/requests_page.dart';
 import '../under_title.dart';
+import 'arrival_texts.dart';
 import 'request_actions.dart';
 import 'request_texts.dart';
 
@@ -247,40 +249,42 @@ class _RequestLinesState extends State<_RequestLines> {
   };
 
   @override
-  Widget build(BuildContext context) => _count == 0
-      ? QuietPanel(
-          focusNode: widget.focusNode,
-          message: switch (widget.filter) {
-            RequestFilter.waiting => t('requests_none_waiting'),
-            RequestFilter.all => t('library_empty'),
-            RequestFilter.own => t('requests_none'),
-          },
-        )
-      : Padding(
-          padding: Room.marginsOf(context, inset: 12),
-          child: PullToLoad(
-            onLoad: widget.list.renew,
-            child: RowList(
-              count: _count,
-              index: _index,
-              extent: _rowHeight,
-              top: Sizes.listTop,
-              focusNode: widget.focusNode,
-              isAutofocused: true,
-              onMove: _highlight,
-              onSelect: _onSelect,
-              onHold: _onHold,
-              onPlay: _onPlay,
-              builder: (context, index, {required isFocused}) {
-                unawaited(widget.list.ensure(index));
-                return switch (widget.list[index]) {
-                  final entry? => _line(entry, isFocused: isFocused),
-                  null => null,
-                };
-              },
-            ),
-          ),
-        );
+  Widget build(BuildContext context) => _count == 0 ? _buildEmpty() : _buildLines(context);
+
+  Widget _buildEmpty() => QuietPanel(
+    focusNode: widget.focusNode,
+    message: switch (widget.filter) {
+      RequestFilter.waiting => t('requests_none_waiting'),
+      RequestFilter.all => t('library_empty'),
+      RequestFilter.own => t('requests_none'),
+    },
+  );
+
+  Widget _buildLines(BuildContext context) => Padding(
+    padding: Room.marginsOf(context, inset: 12),
+    child: PullToLoad(
+      onLoad: widget.list.renew,
+      child: RowList(
+        count: _count,
+        index: _index,
+        extent: _rowHeight,
+        top: Sizes.listTop,
+        focusNode: widget.focusNode,
+        isAutofocused: true,
+        onMove: _highlight,
+        onSelect: _onSelect,
+        onHold: _onHold,
+        onPlay: _onPlay,
+        builder: (context, index, {required isFocused}) {
+          unawaited(widget.list.ensure(index));
+          return switch (widget.list[index]) {
+            final entry? => _line(entry, isFocused: isFocused),
+            null => null,
+          };
+        },
+      ),
+    ),
+  );
 
   Widget _line(RequestEntry entry, {required bool isFocused}) {
     final TitleRequest(:title, :seasons, :is4k, :askedAt) = entry.request;
@@ -296,7 +300,7 @@ class _RequestLinesState extends State<_RequestLines> {
       detail: [if (seasons.isEmpty) ?card?.years else describeSeasons(seasons), if (is4k) t('in_4k')].join(' · '),
       beside: _State(
         standing: _session.requests.standingOf(entry),
-        download: entry.report.download,
+        download: entry.download,
         asker: widget.filter == RequestFilter.own
             ? t('request_own', {'when': describeWhen(askedAt, today: today)})
             : describeAsker(entry.request, today: today, isShort: Room.of(context).isNarrow),
@@ -316,6 +320,13 @@ class _State extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Room(:isNarrow) = Room.of(context);
+    final now = ServicesScope.of(context).now();
+    final coming = isNarrow ? describeComingBriefly(download, now: now) : describeComing(download, now: now);
+    final unsaid = standing == Standing.loading ? describeUnsaid(download, said: coming) : null;
+    // Large texts have room for the time alone, and the line says how far it is.
+    final shown = unsaid != null && RoomText.isLarge(context) ? [coming.last] : coming;
+    final progress = standing == Standing.loading ? download?.progress : null;
     final sign = switch (standing) {
       Standing.failed => (icon: AppIcons.error, color: Palette.text),
       Standing.there => (icon: AppIcons.check, color: Palette.text),
@@ -325,15 +336,15 @@ class _State extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 3,
+      spacing: isNarrow ? 2 : 3,
       children: [
         Row(
           spacing: 8,
           children: [
-            if (sign case (:final icon, :final color)) Icon(icon, size: 20, color: color),
+            if (sign case (:final icon, :final color)) Icon(icon, size: 20, color: color, semanticLabel: unsaid),
             Expanded(
               child: Text(
-                describeRequest(standing, download: download),
+                describeRequest(standing, coming: shown),
                 style: TextStyles.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -341,10 +352,15 @@ class _State extends StatelessWidget {
             ),
           ],
         ),
+        if (progress case final double progress)
+          Padding(
+            padding: isNarrow ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 3),
+            child: ProgressLine(progress: progress, height: isNarrow ? 3 : 5),
+          ),
         Text(
           asker,
           style: TextStyles.small,
-          maxLines: Room.of(context).isNarrow ? 1 : 2,
+          maxLines: isNarrow || progress != null ? 1 : 2,
           overflow: TextOverflow.ellipsis,
         ),
       ],

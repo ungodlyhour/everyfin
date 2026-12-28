@@ -102,8 +102,18 @@ const calmTurn = Duration(seconds: 15);
 /// How long nobody may have pressed anything for that, so that no press meant for the page answers a question.
 const calmDelay = Duration(seconds: 4);
 
-/// How often the page of a title that is under way asks how it stands.
-const titleRefresh = Duration(seconds: 30);
+/// How often the page of a title that is under way asks how it stands. Seerr itself asks Radarr and Sonarr once a minute.
+const titleRefresh = Duration(minutes: 1);
+
+/// To which times it is rounded up when something from outside arrives, by how far away that is, as nobody knows it to the
+/// minute. Whatever is nearer than the shortest time is only soon.
+const soonArrival = Duration(minutes: 10);
+const arrivalSteps = [
+  (within: Duration(hours: 1), step: Duration(minutes: 5)),
+  (within: Duration(hours: 4), step: Duration(minutes: 15)),
+  (within: Duration(hours: 12), step: Duration(minutes: 30)),
+];
+const roughArrivalStep = Duration(hours: 1);
 
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);

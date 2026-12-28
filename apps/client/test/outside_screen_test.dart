@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
@@ -132,7 +133,7 @@ void main() {
         OutsideServer(
           film: newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]),
         ),
-        'On its way: 40%, about 6m left.',
+        'On its way: 40%. It should be here about 00:15.',
         null,
       ),
       (
@@ -299,11 +300,13 @@ void main() {
           newRequestAnswer(2, askerId: 2, seasons: [3]),
         ],
         downloads: [
-          {
-            ...halfThere,
-            'status': 'warning',
-            'episode': {'seasonNumber': 3},
-          },
+          for (final (number, timeLeft) in [(1, '01:31:00'), (2, '02:44:00')])
+            {
+              ...halfThere,
+              'downloadId': '$number',
+              'timeLeft': timeLeft,
+              'episode': {'seasonNumber': 3, 'episodeNumber': number},
+            },
         ],
       );
       final ctx = await openOutside(
@@ -314,10 +317,11 @@ void main() {
       );
 
       final sentence = find.textContaining('Seasons 1–2 requested today.');
-      expect(find.textContaining("It isn't moving at the moment."), findsOneWidget);
+      expect(find.textContaining('The first should be here about 01:45, the last about 03:00.'), findsOneWidget);
       expect(tester.renderObject<RenderParagraph>(sentence).didExceedMaxLines, isFalse);
-      // The line for the download would touch the buttons below a second one.
-      expect(tester.getSize(sentence).height, phone == null ? lessThan(30) : greaterThan(30));
+      final (line, buttons) = (find.byType(ProgressLine), find.byType(ButtonRow).first);
+      expect(tester.getTopLeft(line).dy, greaterThan(tester.getBottomLeft(sentence).dy));
+      expect(tester.getTopLeft(buttons).dy - tester.getBottomLeft(line).dy, greaterThan(8));
       await ctx.shoot('seasons-stand ${phone?.width.round() ?? 'tv'}');
       await ctx.finish();
     });
@@ -401,12 +405,13 @@ void main() {
 
   testWidgets('an answer from before the request does not stay', (tester) async {
     const path = 'GET /api/v1/tv/12';
+    const moment = Duration(seconds: 5);
     Map<String, Object?> asked(List<int> seasons) => newMedia(2, requests: [newRequestAnswer(1, seasons: seasons)]);
     final server = OutsideServer(series: asked([1]));
     final ctx = await openOutside(tester, server, item: newOutsideSeries());
     final request = Completer<Object?>();
     ctx.server.answers['PUT /api/v1/request/7'] = request;
-    await ctx.settle(titleRefresh ~/ 2);
+    await ctx.settle(titleRefresh - moment);
     await ctx.press([right, select, select, right, select]);
     await ctx.back();
     final page = ctx.server.answers[path]! as Object? Function(ApiRequest);
@@ -415,7 +420,7 @@ void main() {
     ctx.server.answers[path] = answer;
 
     // The page asks how it stands while the request is still on its way.
-    await ctx.settle(titleRefresh ~/ 2);
+    await ctx.settle(moment);
     expect(ctx.askedSeerr.last, 'GET /tv/12');
     server.series = asked([1, 2, 3]);
     ctx.server.answers[path] = page;
@@ -740,6 +745,26 @@ void main() {
       final before = asked(ctx);
       await ctx.settle(titleRefresh * 2);
       expect(asked(ctx), before);
+      await ctx.finish();
+    });
+
+    testWidgets('a download that goes in the middle of it has not ended', (tester) async {
+      final server = OutsideServer(
+        film: newMedia(
+          3,
+          requests: [newRequestAnswer(2)],
+          downloads: [
+            {...halfThere, 'timeLeft': '09:00:00'},
+          ],
+        ),
+      );
+      final ctx = await openOutside(tester, server);
+
+      server.film = newMedia(3, requests: [newRequestAnswer(2)]);
+      await ctx.settle(titleRefresh);
+
+      expect(find.textContaining('The download has ended.'), findsNothing);
+      expect(find.byType(ProgressLine), findsNothing);
       await ctx.finish();
     });
 

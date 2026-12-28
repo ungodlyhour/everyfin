@@ -1,15 +1,26 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import 'download.dart';
 import 'outside_item.dart';
 
 /// How it stands with a title or a season, in one quality.
-enum Standing { free, declined, failed, waiting, approved, loading, partlyThere, there, blocked }
+enum Standing {
+  free,
+  declined,
+  failed,
+  waiting,
+  approved,
+  loading,
+  partlyThere,
+  there,
+  blocked;
+
+  /// Whether it can be another one any moment without anybody here doing something.
+  bool get isUnderWay => this == waiting || this == approved || this == loading;
+}
 
 enum RequestStatus { waiting, approved, declined, failed, finished }
-
-/// How far a download is. Without [progress] nobody knows.
-typedef Download = ({double? progress, Duration? timeLeft, int episodes, bool isStuck});
 
 class TitleRequest {
   const TitleRequest({
@@ -69,15 +80,23 @@ class Report {
   /// When a season of it was last complete.
   final DateTime? lastArrival;
 
-  Report _having(Iterable<int> numbers) => Report(
-    standing: standing,
+  /// The same with what is known of its download by now.
+  Report withDownload(Download? download) => _with(download: download, seasons: seasons);
+
+  Report _having(Iterable<int> numbers) => _with(
     download: download,
-    requests: requests,
     seasons: {
       ...seasons,
       for (final number in numbers)
         if (seasons[number] != Standing.partlyThere) number: Standing.there,
     },
+  );
+
+  Report _with({required Download? download, required Map<int, Standing> seasons}) => Report(
+    standing: standing,
+    download: download,
+    requests: requests,
+    seasons: seasons,
     serverId: serverId,
     lastArrival: lastArrival,
   );
@@ -108,6 +127,9 @@ extension RequestStanding on RequestEntry {
       RequestStatus.approved => isLoading ? Standing.loading : Standing.approved,
     };
   }
+
+  /// Of what was asked for alone.
+  Download? get download => request.seasons.isEmpty ? report.download : report.download?.ofSeasons(request.seasons);
 
   /// Older versions of the service leave a request for seasons approved once they are there. That the series is complete
   /// says nothing about specials, nor about a season that was approved since.
@@ -167,6 +189,18 @@ class OutsideTitle {
       isKept && report(is4k: is4k).seasons[number] == Standing.there;
 
   Report report({required bool is4k}) => is4k ? in4k : normal;
+
+  /// The same with what is known of both downloads by now.
+  OutsideTitle withDownloads({required Download? normal, required Download? in4k}) => OutsideTitle(
+    item: item,
+    normal: this.normal.withDownload(normal),
+    in4k: this.in4k.withDownload(in4k),
+    seasons: seasons,
+    collection: collection,
+    isMatched: isMatched,
+    inLibrary: inLibrary,
+    canBeKept: canBeKept,
+  );
 
   /// With our own item for it, and the numbers of the seasons we have. The service can be behind on those, but it knows
   /// best when only some episodes are there.

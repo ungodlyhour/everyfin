@@ -4,8 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/item_card.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-
-const _askedFor = {Standing.waiting, Standing.approved, Standing.loading};
+import 'arrival_texts.dart';
 
 /// So much later or earlier the same day and month can only be one, so that the year goes without saying.
 const _nearDays = 150;
@@ -112,7 +111,13 @@ String describeStanding(
   final usedUp = canAsk && !allowance.allows(1) ? _describeUsedUp(allowance, isSeries: isSeries, today: today) : null;
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
   final asked = _findAsked(report, me: me);
-  final in4k = _askedFor.contains(title.in4k.standing) ? t('request_4k_requested') : null;
+  final in4k = switch (title.in4k) {
+    Report(standing: Standing.loading, :final download) => [
+      t('in_4k'),
+      describeDownload(download, now: today),
+    ].join(' · '),
+    Report(:final standing) => standing.isUnderWay ? t('request_4k_requested') : null,
+  };
   String describe(_AskedSeasons asked) => _describeSeasonsAsked(asked, me: me, download: report.download, today: today);
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
@@ -129,7 +134,7 @@ String describeStanding(
       if (asked.single.standing == Standing.failed && !me.canDecide) t('request_not_passed_on_detail'),
       ?in4k,
     ].join(' '),
-    Standing.loading => [_describeDownload(report.download), ?in4k].join(' '),
+    Standing.loading => [describeDownload(report.download, now: today), ?in4k].join(' '),
     Standing.waiting when own != null => [
       t('request_own_waits', {'when': when(own.askedAt)}),
       ?in4k,
@@ -169,7 +174,7 @@ String _describeSeasonsAsked(
   // Specials are several by themselves.
   final count = seasons.contains(specialsSeason) ? seasons.length + 1 : seasons.length;
   return switch ((standing, request)) {
-    (Standing.loading, _) => _describeDownload(download, seasons: names['seasons']),
+    (Standing.loading, _) => describeDownload(download?.ofSeasons(seasons), seasons: names['seasons'], now: today),
     (Standing.waiting, final request?) when request.askerId == me.id => t('request_seasons_wait', {
       ...names,
       'when': describeWhen(request.askedAt, today: today),
@@ -197,30 +202,6 @@ String describeAbsence(OutsideTitle title) => switch ((title.normal.serverId, ca
 /// Short texts, one after another.
 String _join(List<String> texts) => [for (final text in texts) text.endsWith('.') ? text : '$text.'].join(' ');
 
-/// Of the [seasons], where only some are on their way.
-String _describeDownload(Download? download, {String? seasons}) {
-  final progress = download?.progress;
-  if (download == null || progress == null) {
-    return seasons == null ? t('request_on_its_way') : t('request_seasons_on_their_way', {'seasons': seasons});
-  }
-
-  final (:episodes, :timeLeft, :isStuck, progress: _) = download;
-  final percent = {'percent': (progress * 100).round()};
-  final some = plural('episode_count', episodes);
-  return [
-    if (episodes > 0)
-      t('request_progress_episodes', {
-        ...percent,
-        'episodes': seasons == null ? some : t('request_episodes_of', {'episodes': some, 'seasons': seasons}),
-      })
-    else if (timeLeft != null)
-      t('request_progress_time', {...percent, 'time': formatRuntime(timeLeft)})
-    else
-      t('request_progress', percent),
-    if (isStuck) t('request_stuck'),
-  ].join(' ');
-}
-
 String _describeUsedUp(Allowance allowance, {required bool isSeries, required DateTime today}) {
   final what = {'what': _describeLimit(allowance.limit!, isSeries: isSeries)};
   return switch (allowance.nextOn) {
@@ -244,15 +225,12 @@ String describeAsker(TitleRequest request, {required DateTime today, bool isShor
   {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)},
 );
 
-/// How it stands with a request in a list of them, which knows more than a card. [standing] is null as long as nobody
-/// knows.
-String describeRequest(Standing? standing, {Download? download}) => switch (standing) {
+/// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download.
+/// [standing] is null as long as nobody knows.
+String describeRequest(Standing? standing, {required List<String> coming}) => switch (standing) {
   Standing.waiting => t('waiting_for_approval'),
   Standing.approved => t('requests_approved'),
-  Standing.loading => [
-    t('on_its_way'),
-    if (download?.progress case final double progress) '${(progress * 100).round()}%',
-  ].join(' · '),
+  Standing.loading => coming.join(' · '),
   Standing.partlyThere => t('partly_there'),
   Standing.there => t('arrived'),
   Standing.declined => t('declined'),
@@ -328,30 +306,31 @@ Caption captionOutside(Requests requests, BaseItemDto item) =>
 
 /// Of what is there it claims nothing before it is known whether this person sees it.
 List<String> _describeCard(Requests requests, BaseItemDto item) {
-  final Report(:standing, :serverId) = requests.reportOf(item);
+  final Report(:standing, :serverId, :download) = requests.reportOf(item);
   return switch (requests.isKept(item)) {
     // A card has no room for more.
     true => [t('not_shared')],
+    false when standing == Standing.loading => captionComing(download, now: requests.now()),
     false => [?describeProgress(standing), ?item.years],
     null => [if (serverId == null) t('arrived'), ?item.years],
   };
 }
 
 /// The same for what someone asked for, which can have an end.
-Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) => _caption(
-  _nameAsked(requests, item),
-  requests.isRequestKept(entry) ?? false
-      ? [t('not_shared')]
-      : [
-          ?switch (entry.standing) {
-            Standing.there => t('arrived'),
-            Standing.declined => t('declined'),
-            Standing.failed => t('not_passed_on'),
-            final standing => describeProgress(standing),
-          },
-          if (entry.request.is4k) t('in_4k') else ?item.years,
-        ],
-);
+Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) =>
+    _caption(_nameAsked(requests, item), switch (entry.standing) {
+      _ when requests.isRequestKept(entry) ?? false => [t('not_shared')],
+      Standing.loading => [if (entry.request.is4k) t('in_4k'), ...captionComing(entry.download, now: requests.now())],
+      final standing => [
+        ?switch (standing) {
+          Standing.there => t('arrived'),
+          Standing.declined => t('declined'),
+          Standing.failed => t('not_passed_on'),
+          _ => describeProgress(standing),
+        },
+        if (entry.request.is4k) t('in_4k') else ?item.years,
+      ],
+    });
 
 /// Who would like it, for whoever decides.
 Caption captionWaiting(Requests requests, BaseItemDto item, RequestEntry entry) {

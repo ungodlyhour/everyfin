@@ -1119,6 +1119,25 @@ const recentRequestAge = Duration(days: 14);
 /// TMDB has no more pages of a list than this, whatever it says.
 const tmdbPageLimit = 500;
 
+/// How long it takes from the end of a download until it is in the library. Radarr and Sonarr look once a minute what has
+/// ended, and Jellyfin waits a minute before it looks at a new file.
+const importTime = Duration(minutes: 5);
+
+/// After how long something seems to keep it from getting there.
+const importLimit = Duration(minutes: 30);
+
+/// Below this part of a download, how long the rest takes is a guess that nobody can use.
+const earlyProgress = 0.02;
+
+/// Nobody can tell when something is here that still takes longer than that.
+const longestArrival = Duration(days: 7);
+
+/// By how much of the time until then a new guess may differ before somebody hears of it.
+const arrivalSlack = 0.2;
+
+/// Seerr asks Radarr and Sonarr only for the first page of what they download, those that end first. Each episode is one.
+const queuePage = 10;
+
 /// How much of a cast the page of a title shows.
 const castLimit = 20;
 

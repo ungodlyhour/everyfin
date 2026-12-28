@@ -192,16 +192,17 @@ void main() {
       Download? read(List<Map<String, Object?>> files) =>
           mapReport({'status': 3, 'downloadStatus': files}, title: series, is4k: false).download;
 
-      test('of a season counts once, however many episodes it has', () {
+      test('of a season is one file, however many episodes it has', () {
         final download = readTitle('series-season-loading').normal.download!;
 
         expect(download.progress, closeTo(0.6, 0.001));
-        expect(download.episodes, recordedDownloads('series-season-loading'));
-        expect(download.timeLeft, const Duration(minutes: 12));
-        expect(download.isStuck, isFalse);
+        expect(download.files.single.timeLeft, const Duration(minutes: 12));
+        expect(download.stage, DownloadStage.loading);
+        expect(download.episodes, hasLength(recordedDownloads('series-season-loading')));
+        expect(download.episodes.first, (season: 2, number: 1, name: 'Episode 1'));
       });
 
-      test('of several files is as far as all of them, and takes as long as the longest', () {
+      test('of several files is as far as all of them', () {
         final download = read([
           {'downloadId': 'a', 'size': 100, 'sizeLeft': 0, 'timeLeft': '00:00:00', 'status': 'completed'},
           {'downloadId': 'b', 'size': 300, 'sizeLeft': 300, 'timeLeft': '1.02:30:00', 'status': 'queued'},
@@ -209,28 +210,71 @@ void main() {
         ])!;
 
         expect(download.progress, 0.25);
-        expect(download.timeLeft, const Duration(days: 1, hours: 2, minutes: 30));
-        expect(download.episodes, 0);
-        expect(download.isStuck, isFalse);
+        expect(download.files.map((file) => file.timeLeft), [
+          Duration.zero,
+          const Duration(days: 1, hours: 2, minutes: 30),
+          null,
+        ]);
+        expect(download.episodes, isEmpty);
       });
+
+      for (final (status, left, stage) in [
+        ('downloading', 60, DownloadStage.loading),
+        ('downloading', 0, DownloadStage.importing),
+        ('completed', 0, DownloadStage.importing),
+        ('queued', 100, DownloadStage.waiting),
+        ('delay', 100, DownloadStage.delayed),
+        ('warning', 60, DownloadStage.stalled),
+        ('paused', 60, DownloadStage.paused),
+        ('downloadClientUnavailable', 100, DownloadStage.unreachable),
+        ('failed', 60, DownloadStage.failed),
+        ('Queued', 100, DownloadStage.waiting),
+        ('somethingNew', 60, DownloadStage.loading),
+        (null, 60, DownloadStage.loading),
+      ]) {
+        test('that is called $status with $left percent left is ${stage.name}', () {
+          final download = read([
+            {'downloadId': 'a', 'size': 100, 'sizeLeft': left, 'status': status},
+          ])!;
+
+          expect(download.stage, stage);
+        });
+      }
 
       test('of an unknown size has no progress', () {
         final download = read([
-          {'downloadId': 'a', 'size': 0, 'sizeLeft': 0, 'status': 'warning'},
+          {'downloadId': 'a', 'size': 0, 'sizeLeft': 0, 'status': 'downloading'},
         ])!;
 
         expect(download.progress, isNull);
-        expect(download.timeLeft, isNull);
-        expect(download.isStuck, isTrue);
+        expect(download.stage, DownloadStage.loading);
       });
 
-      test('without a number of its own is one for each file', () {
-        final download = read([
+      test('without a number of its own is one for each file, and no other title has the same', () {
+        final files = [
           {'size': 100, 'sizeLeft': 100},
           {'size': 100, 'sizeLeft': 0},
-        ])!;
+        ];
+        final (one, other) = (
+          mapReport({'downloadStatus': files}, title: film, is4k: false),
+          mapReport({'downloadStatus4k': files}, title: film, is4k: true),
+        );
 
-        expect(download.progress, 0.5);
+        expect(one.download!.progress, 0.5);
+        expect({...one.download!.files, ...other.download!.files}.map((file) => file.id).toSet(), hasLength(4));
+      });
+
+      test('may be more than the service was told once its first page is full', () {
+        List<Map<String, Object?>> episodes(int count) => [
+          for (var number = 1; number <= count; number++)
+            {
+              'downloadId': 'a',
+              'episode': {'seasonNumber': 1, 'episodeNumber': number},
+            },
+        ];
+
+        expect(read(episodes(queuePage - 1))!.isCut, isFalse);
+        expect(read(episodes(queuePage))!.isCut, isTrue);
       });
     });
   });

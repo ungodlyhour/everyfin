@@ -45,5 +45,27 @@ TitleRequest newRequest({
   seasons: seasons,
 );
 
-Download newDownload({double? progress = 0.4, Duration? timeLeft, int episodes = 0, bool isStuck = false}) =>
-    (progress: progress, timeLeft: timeLeft, episodes: episodes, isStuck: isStuck);
+/// Of a film, or with [episodes] numbered from 1. Each of the [arrivals] is that of a file.
+Download newDownload({
+  double? progress = 0.4,
+  DownloadStage stage = DownloadStage.loading,
+  List<DateTime?> arrivals = const [null],
+  int episodes = 0,
+  int season = 1,
+  bool isLate = false,
+  bool isCut = false,
+}) => Download([
+  for (final (index, arrival) in arrivals.indexed)
+    ComingFile(
+      id: '$season $index',
+      stage: stage,
+      size: progress == null ? 0 : 1000,
+      left: progress == null ? 0 : (1000 * (1 - progress)).round(),
+      arrivesAt: arrival,
+      isLate: isLate,
+      episodes: [
+        for (var number = index + 1; number <= episodes; number += arrivals.length)
+          (season: season, number: number, name: 'Episode $number'),
+      ],
+    ),
+], isCut: isCut);

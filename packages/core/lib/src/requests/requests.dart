@@ -11,6 +11,7 @@ import '../library/shelf.dart';
 import '../observable.dart';
 import '../portions.dart';
 import '../ports.dart';
+import 'download.dart';
 import 'outside_item.dart';
 import 'seerr_client.dart';
 import 'seerr_connection.dart';
@@ -28,8 +29,6 @@ typedef _RequestKey = ({int moves, int id});
 /// What can be found by its name.
 const _named = {..._kinds, BaseItemKind.person: OutsideKind.person};
 
-const _requested = {Standing.waiting, Standing.approved, Standing.loading};
-
 /// What someone can ask for, and how it stands with it.
 class Requests {
   Requests({
@@ -37,12 +36,11 @@ class Requests {
     required JellyfinClient client,
     required Profile profile,
     required this.language,
-    required DateTime Function() now,
+    required this.now,
     required Logger logger,
   }) : _connection = connection,
        _client = client,
        _profile = profile,
-       _now = now,
        _logger = logger {
     connection.moves.listen((_) => _askAnew());
   }
@@ -53,7 +51,7 @@ class Requests {
 
   /// Of the texts about titles. Its country decides which age ratings they have.
   final LanguageTag Function() language;
-  final DateTime Function() _now;
+  final DateTime Function() now;
   final Logger _logger;
 
   /// Goes up whenever it stands differently with something.
@@ -87,6 +85,8 @@ class Requests {
 
   /// The same for pages of requests. After a decision every list of them wants the newest.
   final _pages = <(RequestFilter, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
+
+  late final _arrivals = ArrivalTimes(now);
 
   /// The collection each known film belongs to.
   final _collections = <OutsideRef, int?>{};
@@ -180,7 +180,7 @@ class Requests {
       return !(card.item.type == BaseItemKind.person ||
           standing == Standing.blocked ||
           ((facts?.hidesThere ?? false) && card.report.isThere) ||
-          ((facts?.hidesRequested ?? false) && _requested.contains(standing)));
+          ((facts?.hidesRequested ?? false) && standing.isUnderWay));
     },
   );
 
@@ -375,7 +375,7 @@ class Requests {
 
   Future<OutsideTitle> _askForTitle(OutsideRef title) async {
     final asked = _turn;
-    final answer = await _connection.run(
+    final known = await _connection.run(
       (service) => service.getTitle(
         title,
         language: language(),
@@ -387,10 +387,17 @@ class Requests {
         },
       ),
     );
+    final answer = known.withDownloads(normal: _tell(known.normal).download, in4k: _tell(known.in4k).download);
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
     _collections[title] = answer.collection;
     return answer;
   }
+
+  /// With about when it is in the library.
+  Report _tell(Report report) => switch (report.download) {
+    final Download download => report.withDownload(_arrivals.tell(download)),
+    null => report,
+  };
 
   /// Someone from a cast. One of ours when the library has them: their page then takes the place of this one.
   Future<BaseItemDto> getPerson(BaseItemDto person) async {
@@ -577,7 +584,7 @@ class Requests {
       (service) => service.getRequests(personId: _connection.person!.id, start: 0, limit: pageSize),
     );
     final period = Duration(days: days);
-    final since = _now().subtract(period);
+    final since = now().subtract(period);
     final counted = [
       for (final (:request, report: _) in entries.reversed)
         if (request.title.kind == kind && request.status != RequestStatus.declined && request.askedAt.isAfter(since))
@@ -655,9 +662,9 @@ class Requests {
   /// Whether they have a request for it that [before] did not have.
   Future<bool> _isAskedFor(OutsideTitle before, {required bool is4k, required List<int> seasons}) async {
     try {
-      final now = await _getTitle(before.item.outside!);
+      final after = await _getTitle(before.item.outside!);
       final known = {for (final request in before.report(is4k: is4k).requests) request.id};
-      return now
+      return after
           .report(is4k: is4k)
           .requests
           .where((request) => _isOwn(request) && request.status != RequestStatus.declined)
@@ -775,7 +782,7 @@ class Requests {
     required int limit,
   }) async {
     final asked = _turn;
-    final (:entries, :total) = await _connection.runWithoutPictures(
+    final answer = await _connection.runWithoutPictures(
       (service) => service.getRequests(
         personId: filter == RequestFilter.own ? _connection.person!.id : null,
         isWaitingOnly: filter == RequestFilter.waiting,
@@ -783,9 +790,10 @@ class Requests {
         limit: limit,
       ),
     );
+    final entries = [for (final (:request, :report) in answer.entries) (request: request, report: _tell(report))];
     _learn(_summarizeTitles(entries), asked: asked);
     _followKept(entries.map((entry) => entry.report));
-    return (items: entries, total: total);
+    return (items: entries, total: answer.total);
   }
 
   /// Asks again for what is in [list]. What someone here did shows at once, because the answer can take long.
@@ -823,7 +831,7 @@ class Requests {
   }
 
   /// Takes over how it stands with [cards], unless someone changed that here since it was [asked]. Only the page of a
-  /// title says everything, so what is known from there is not lost to a list that says the same.
+  /// title says everything, so what is known from there is not lost to a list that says the same, except how far it is.
   void _learn(Iterable<OutsideCard> cards, {required int asked, bool isWhole = false}) {
     var hasChanged = false;
     for (final (:item, :report) in cards) {
@@ -833,17 +841,18 @@ class Requests {
         continue;
       }
 
-      final isSame = known?.standing == report.standing;
-      if (!isSame || isWhole) {
-        _reports[id] = report;
-      }
-      hasChanged |= !isSame;
+      final told = _tell(report);
+      final isSame = known?.standing == told.standing;
+      _reports[id] = isSame && !isWhole ? known!.withDownload(told.download) : told;
+      hasChanged |= !isSame || !_isAlike(known?.download, told.download);
     }
     if (hasChanged) {
       revision.value++;
     }
   }
 }
+
+bool _isAlike(Download? one, Download? other) => one == null ? other == null : one.isLike(other);
 
 /// Fills pages from those of the service, of which some leave little once everything is left out that should be. A page
 /// with a gap would show an empty card.

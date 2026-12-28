@@ -525,6 +525,60 @@ void main() {
       expect(sut.revision.value, 1);
     });
 
+    test('follows a download from one list to the next, and keeps to what it told about its end', () async {
+      Map<String, Object?> loadingFor(int left, {required String timeLeft}) => newPage([
+        {
+          ...newCard(2),
+          'mediaInfo': {
+            'mediaType': 'movie',
+            'status': 3,
+            'downloadStatus': [
+              {'downloadId': 'a', 'status': 'downloading', 'size': 100, 'sizeLeft': left, 'timeLeft': timeLeft},
+            ],
+          },
+        },
+      ]);
+      final (:server, :sut, connection: _, logger: _) = newContext({trending: loadingFor(60, timeLeft: '01:00:00')});
+      await sut.newList(SeerrList.trending).take(20);
+      final told = sut.reportOf(newOutside(2)).download!;
+      expect((told.progress, told.firstArrival), (0.4, DateTime.utc(2026, 12, 22, 1, 5)));
+      final before = sut.revision.value;
+
+      await sut.newList(SeerrList.trending).take(20);
+      expect(sut.revision.value, before);
+      server.answers[trending] = loadingFor(50, timeLeft: '01:08:00');
+      await sut.newList(SeerrList.trending).take(20);
+
+      final now = sut.reportOf(newOutside(2)).download!;
+      expect((now.progress, now.firstArrival), (0.5, told.firstArrival));
+      expect(sut.revision.value, before + 1);
+    });
+
+    test('of a request for seasons has only the download of those', () {
+      Download of(List<int> seasons) => Download([
+        for (final season in seasons)
+          ComingFile(id: '$season', stage: DownloadStage.loading, episodes: [(season: season, number: 1, name: null)]),
+      ]);
+      RequestEntry entry(List<int> seasons) => (
+        request: TitleRequest(
+          id: 1,
+          title: (kind: OutsideKind.series, number: 9),
+          status: RequestStatus.approved,
+          is4k: false,
+          askerId: 2,
+          askerName: 'someone',
+          askedAt: DateTime.utc(2026),
+          changedAt: DateTime.utc(2026),
+          seasons: seasons,
+        ),
+        report: Report(standing: Standing.loading, download: of([1, 2])),
+      );
+
+      expect(entry([2, 3]).download!.episodes.map((episode) => episode.season), [2]);
+      expect(entry([3]).download, isNull);
+      expect(entry(const []).download!.files, hasLength(2));
+    });
+
     group('with what the server has', () {
       final cards = newPage([
         newCard(1),

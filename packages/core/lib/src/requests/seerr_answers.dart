@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../language/language.dart';
 import '../library/item_facts.dart';
+import 'download.dart';
 import 'outside_item.dart';
 import 'seerr_client.dart';
 import 'standing.dart';
@@ -350,7 +351,7 @@ const _telling = [Standing.loading, Standing.waiting, Standing.approved, Standin
 Report mapReport(Object? media, {required OutsideRef title, required bool is4k, SeerrPerson? viewer}) {
   final suffix = is4k ? '4k' : '';
   final files = _list(media, 'downloadStatus$suffix');
-  final download = _mapDownload(files);
+  final download = _mapDownload(files, id: '${outsideId(title.kind, title.number)}$suffix');
   final requests = [
     for (final request in _mapRequests(media, title: title, is4k: is4k))
       if (request.status != RequestStatus.declined || (viewer?.canSee(request) ?? true)) request,
@@ -488,26 +489,52 @@ int mapWaitingCount(Object? json) => _number(json, 'pending') ?? 0;
   return (films: allowance('movie'), seasons: allowance('tv'));
 }
 
-const _moving = {'downloading', 'queued', 'completed'};
+/// The words of Radarr and Sonarr. What is not in here is a new one, of which nobody knows that anything is wrong.
+const _stages = {
+  'completed': DownloadStage.importing,
+  'queued': DownloadStage.waiting,
+  'delay': DownloadStage.delayed,
+  'fallback': DownloadStage.delayed,
+  'warning': DownloadStage.stalled,
+  'paused': DownloadStage.paused,
+  'downloadclientunavailable': DownloadStage.unreachable,
+  'failed': DownloadStage.failed,
+};
 
 /// Null when nothing is being downloaded. A whole season is there once for each of its episodes, each time with its
-/// full size.
-Download? _mapDownload(List<Object?> files) {
-  if (files.isEmpty) {
-    return null;
+/// full size. [id] is that of the title, in its quality.
+Download? _mapDownload(List<Object?> json, {required String id}) {
+  final files = <String, List<Object?>>{};
+  for (final (index, file) in json.indexed) {
+    (files['$id ${_text(file, 'downloadId') ?? index}'] ??= []).add(file);
   }
+  return files.isEmpty
+      ? null
+      : Download([
+          for (final MapEntry(:key, :value) in files.entries) _mapFile(key, value),
+        ], isCut: json.length >= queuePage);
+}
 
-  final downloads = {for (final (index, file) in files.indexed) _text(file, 'downloadId') ?? index: file}.values;
-  int sum(String field) => downloads.fold(0, (sum, file) => sum + (_number(file, field) ?? 0));
-  final (size, left) = (sum('size'), sum('sizeLeft'));
-  final times = [for (final file in downloads) ?_mapTimeLeft(_text(file, 'timeLeft'))]..sort();
-  return (
-    progress: size == 0 ? null : (1 - left / size).clamp(0, 1),
-    timeLeft: times.lastOrNull,
-    episodes: files.where((file) => _read<Map<String, Object?>>(file, 'episode') != null).length,
-    isStuck: !downloads.any((file) => _moving.contains(_text(file, 'status')?.toLowerCase())),
+ComingFile _mapFile(String id, List<Object?> entries) {
+  final file = entries.first;
+  final (size, left) = (_number(file, 'size') ?? 0, _number(file, 'sizeLeft') ?? 0);
+  final stage = _stages[_text(file, 'status')?.toLowerCase()] ?? DownloadStage.loading;
+  // While it is checked and unpacked, some still call it a download.
+  final isWhole = stage == DownloadStage.loading && size > 0 && left == 0;
+  return ComingFile(
+    id: id,
+    stage: isWhole ? DownloadStage.importing : stage,
+    size: size,
+    left: left,
+    timeLeft: _mapTimeLeft(_text(file, 'timeLeft')),
+    episodes: [for (final entry in entries) ?_mapEpisode(_read<Map<String, Object?>>(entry, 'episode'))],
   );
 }
+
+EpisodeRef? _mapEpisode(Object? json) => switch ((_number(json, 'seasonNumber'), _number(json, 'episodeNumber'))) {
+  (final season?, final number?) => (season: season, number: number, name: _text(json, 'title')),
+  _ => null,
+};
 
 /// From `00:12:00`, or `1.02:12:00` with days.
 Duration? _mapTimeLeft(String? text) {

@@ -41,8 +41,6 @@ class OutsideScreen extends StatefulWidget {
 }
 
 class _OutsideScreenState extends State<OutsideScreen> {
-  static const _underWay = {Standing.waiting, Standing.approved, Standing.loading};
-
   late final Session _session = SessionScope.of(context);
   final _reload = Observable(0);
   late final List<void Function()> _stops;
@@ -97,10 +95,16 @@ class _OutsideScreenState extends State<OutsideScreen> {
     }
   }
 
+  DateTime Function() get _now => ServicesScope.of(context).now;
+
   bool get _isInFront => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
-  static bool _isUnderWay(OutsideTitle title) =>
-      _underWay.contains(title.normal.standing) || _underWay.contains(title.in4k.standing);
+  static Download? _loadingIn(OutsideFacts? facts) => switch (facts?.title.normal) {
+    Report(standing: Standing.loading, :final download) => download,
+    _ => null,
+  };
+
+  static bool _isUnderWay(OutsideTitle title) => title.normal.standing.isUnderWay || title.in4k.standing.isUnderWay;
 
   /// From time to time this only looks whether there is anything to ask about.
   Future<OutsideFacts> _loadTitle() async {
@@ -129,7 +133,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
     }
     _wasLoading =
         facts.title.normal.standing == Standing.approved &&
-        (_wasLoading || shown?.title.normal.standing == Standing.loading);
+        (_wasLoading || (_loadingIn(shown)?.canBeOver(_now()) ?? false));
     _isOld = false;
     _facts = facts;
     _compare();
@@ -186,14 +190,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
         backdrop: item.backdrop ?? item.wide,
         heading: (node) => DetailsHeading(item: item, focusNode: node),
         canOpenHeading: hasAbout(item),
-        note: _Standing(
-          text: _describe(facts),
-          progress: switch (facts.title) {
-            OutsideTitle(inLibrary: null, normal: Report(standing: Standing.loading, :final download)) =>
-              download?.progress,
-            _ => null,
-          },
-        ),
+        noteHeight: _Standing.height,
+        note: _Standing(text: _describe(facts), progress: _findDownload(facts.title)?.progress),
         onPlay: () => _onPlay(facts.title),
         actions: _actions(facts),
         sections: [
@@ -206,12 +204,20 @@ class _OutsideScreenState extends State<OutsideScreen> {
     );
   }
 
+  /// What the line is about: the ordinary version, or else the one in 4K.
+  static Download? _findDownload(OutsideTitle title) => title.inLibrary == null
+      ? [
+          for (final Report(:standing, :download) in [title.normal, title.in4k])
+            if (standing == Standing.loading) download,
+        ].firstOrNull
+      : null;
+
   String _describe(OutsideFacts facts) => describeStanding(
     facts.title,
     me: facts.me,
     allowance: facts.allowance,
     canAsk: _session.requests.canAsk(facts.title.item),
-    today: ServicesScope.of(context).now(),
+    today: _now(),
     wasLoading: _wasLoading,
   );
 
@@ -275,9 +281,11 @@ class _OutsideScreenState extends State<OutsideScreen> {
 class _Standing extends StatelessWidget {
   const _Standing({required this.text, required this.progress});
 
+  /// With room for the line below two of text, so that nothing moves when a download begins.
+  static const height = 70.0;
   static const _width = 760.0;
 
-  /// So that hardly any text needs a second line, which leaves no room between the line for the download and the buttons.
+  /// So that hardly any text needs a second line.
   static const _widthAbove = 1180.0;
 
   final String text;

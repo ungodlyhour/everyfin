@@ -24,6 +24,7 @@ class DetailsPage extends StatelessWidget {
     required this.canOpenHeading,
     required this.actions,
     this.note,
+    this.noteHeight = 56,
     this.onPlay,
     this.choices = const [],
     this.sections = const [],
@@ -40,7 +41,6 @@ class DetailsPage extends StatelessWidget {
         actions: null,
       );
 
-  static const _noteHeight = 56.0;
   static const _buttonHeight = 44.0;
   static const _buttonsHeight = 64.0;
   static const _choicesHeight = 54.0;
@@ -63,6 +63,9 @@ class DetailsPage extends StatelessWidget {
 
   /// How things stand, right above the buttons. Up to two lines on a TV.
   final Widget? note;
+
+  /// Its room on a TV, taken up or not.
+  final double noteHeight;
 
   /// Null as long as they are not known.
   final List<RowAction>? actions;
@@ -122,7 +125,7 @@ class DetailsPage extends StatelessWidget {
       if (note case final Widget note)
         _top(
           id: 'note',
-          height: high(_noteHeight * growth),
+          height: high(noteHeight * growth),
           canFocus: false,
           builder: (_, {required isAutofocused}) => place(note),
         ),
