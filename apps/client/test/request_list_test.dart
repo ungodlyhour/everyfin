@@ -85,10 +85,22 @@ void main() {
     await ctx.finish();
   });
 
-  for (final (where, phone, textScale, states) in [
-    ('a TV', null, 1.0, ['On its way · 40% · about 00:15', 'Paused · 40%', 'On its way · 40% · the first about 00:15']),
-    ('a phone', const Size(390, 844), 1.0, ['40% · about 00:15', 'Paused · 40%', '40% · about 00:15']),
-    ('a phone with large texts', const Size(390, 844), 2.0, ['about 00:15', 'Paused · 40%', 'about 00:15']),
+  for (final (where, phone, textScale, states, sign) in [
+    (
+      'a TV',
+      null,
+      1.0,
+      ['On its way · 40% · about 00:15', 'Paused · 40%', 'On its way · 40% · the first about 00:15'],
+      null,
+    ),
+    ('a phone', const Size(390, 844), 1.0, ['40% · about 00:15', 'Paused · 40%', '40% · about 00:15'], 'On its way'),
+    (
+      'a phone with large texts',
+      const Size(390, 844),
+      2.0,
+      ['about 00:15', 'Paused · 40%', 'about 00:15'],
+      'On its way · 40%',
+    ),
   ]) {
     testWidgets('says how far a download is and about when it ends on $where', (tester) async {
       final server = DiscoverServer([
@@ -122,7 +134,7 @@ void main() {
       }
       expect(find.byType(ProgressLine), findsNWidgets(3));
       final signs = tester.widgetList<Icon>(find.byIcon(AppIcons.onItsWay)).map((icon) => icon.semanticLabel);
-      expect(signs, phone == null ? [null, null, null] : ['On its way', null, 'On its way']);
+      expect(signs, [sign, null, sign]);
       await ctx.shoot('request-list-loading $where');
       await ctx.finish();
     });

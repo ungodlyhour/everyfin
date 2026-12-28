@@ -339,9 +339,9 @@ class _State extends StatelessWidget {
     final Room(:isNarrow) = Room.of(context);
     final now = ServicesScope.of(context).now();
     final coming = isNarrow ? describeComingBriefly(download, now: now) : describeComing(download, now: now);
-    final unsaid = standing == Standing.loading ? describeUnsaid(download, said: coming) : null;
     // Large texts have room for the time alone, and the line says how far it is.
-    final shown = unsaid != null && RoomText.isLarge(context) ? [coming.last] : coming;
+    final shown = isNarrow && RoomText.isLarge(context) ? captionComing(download, now: now) : coming;
+    final unsaid = standing == Standing.loading ? describeUnsaid(download, said: shown) : null;
     final progress = standing == Standing.loading ? download?.progress : null;
     final sign = switch (standing) {
       Standing.failed => (icon: AppIcons.error, color: Palette.text),
