@@ -31,8 +31,8 @@
   <a class="brand" href="#top"><img src="icon.svg" width="40" height="40" alt=""> Everyfin</a>
   <nav aria-label="Page">
     <a class="wide" href="#does">What it does</a>
-    <a class="wide" href="#server">For your server</a>
     <a href="#get">Get it</a>
+    <a class="wide" href="#server">For your server</a>
     <a class="wide" href="https://github.com/zackpollard/everyfin">Source</a>
     <button class="switch" type="button" title="Lights" hidden><span class="rocker" aria-hidden="true"></span><span class="unseen">Lights</span></button>
   </nav>
@@ -191,48 +191,6 @@
     <p class="more"><a href="https://github.com/zackpollard/everyfin/blob/main/docs/parity.md">The whole list, compared with the official app</a></p>
   </section>
 
-  <section class="server" id="server" aria-labelledby="yours">
-    <h2 id="yours">If you run the server</h2>
-    <p class="lede">Everyfin has a plugin for Jellyfin. With it on your server, everybody who watches gets six more things. You can leave it out: the apps work without it.</p>
-
-    <div class="spot evening">
-      <div class="scene">
-        <div class="wall" aria-hidden="true">
-          <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/living-room-night-film-1400.avif"><img src="img/rooms/living-room-night-film-1400.webp" alt="" loading="lazy" decoding="async"></picture>
-          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/living-room-day-1400.avif"><img src="img/rooms/living-room-day-1400.webp" alt="" loading="lazy" decoding="async"></picture>
-        </div>
-        <picture class="device"><source type="image/avif" srcset="img/screens/tv-pick-for-us-720.avif 720w, img/screens/tv-pick-for-us-1000.avif 1000w, img/screens/tv-pick-for-us-1400.avif 1400w, img/screens/tv-pick-for-us-1920.avif 1920w" sizes="(max-width: 1099px) 90vw, 48vw"><img src="img/screens/tv-pick-for-us-1000.webp" width="1920" height="1080" alt="Pick for us on a TV: Sam and Robin are ticked, Alex and Kim are not. It suggests the film Cosmos Laundromat, and four others beside it." loading="lazy" decoding="async"></picture>
-      </div>
-      <div class="say">
-        <h3>Pick for us</h3>
-        <p>Everybody signs in on the TV once. Then tick who is on the sofa, and you get films and series that all of you may see and none of you has begun. Watch the film there to its end, and it counts as watched for each of you.</p>
-      </div>
-    </div>
-
-    <dl>
-      <div><dt>In a browser</dt><dd>Everybody can watch <a href="#browser">in a browser</a>, at the address of your server with <span class="whole">/everyfin</span> at its end. Nobody has to install anything.</dd></div>
-      <div><dt>Time for children</dt><dd>You say how many minutes they may watch in a day. That holds on every device, and in every app for Jellyfin.</dd></div>
-      <div><dt>Downloads overnight</dt><dd>Order a smaller film for your phone in the evening. The server makes it while nobody watches, and the phone loads it when you open the app.</dd></div>
-      <div><dt>Subtitles</dt><dd>Films often have theirs inside. For many devices the server has to read the whole film to get them out, while you wait. The plugin does that beforehand, for what is new and what you are watching.</dd></div>
-      <div><dt>Requests</dt><dd>You connect Seerr once. Then everybody you allow can ask for films and series, without another password. Whoever has an age limit in Jellyfin cannot.</dd></div>
-    </dl>
-
-    <div class="steps" id="plugin">
-      <h3>Putting the plugin on your server</h3>
-      <p class="need">Jellyfin 10.11 or later. On Windows or a Mac, the subtitles need Jellyfin 12. Requests need Seerr 3.3 or later.</p>
-      <div class="how">
-        <ol>
-          <li>In Jellyfin’s Dashboard, open Plugins, then Manage Repositories. Press New Repository, call it Everyfin, and paste this address:
-            <span class="copy"><code id="catalogue">https://github.com/<wbr>zackpollard/<wbr>everyfin/<wbr>releases/<wbr>latest/<wbr>download/<wbr>manifest.json</code></span></li>
-          <li>Press Add and go back to Plugins. Choose Available, then Everyfin, then Install. Jellyfin warns of every plugin that does not come from its own people.</li>
-          <li>Restart the server from the Dashboard. That interrupts whoever is watching, so wait for a quiet moment.</li>
-        </ol>
-        <p class="note">Once the server is back, Everyfin is at its address with <span class="whole">/everyfin</span> at the end. Tell the others. It also has a page of its own in the Dashboard. Limits, requests and downloads overnight begin when you set them there.</p>
-        <p class="act"><a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide, also to taking it off</a></p>
-      </div>
-    </div>
-  </section>
-
   <section class="get" id="get" aria-labelledby="runs">
     <h2 id="runs">Does it run on what you have?</h2>
     <p class="lede">You need a Jellyfin server, version 10.11 or later, and one of these. This is a test version that has been tried on few devices, so <a href="https://github.com/zackpollard/everyfin/issues">say when something is wrong</a>. It is in no app shop, and that is why most systems warn you about it. What they say stands with each.</p>
@@ -337,6 +295,48 @@
         </div>
       </li>
     </ul>
+  </section>
+
+  <section class="server" id="server" aria-labelledby="yours">
+    <h2 id="yours">If you run the server</h2>
+    <p class="lede">Everyfin has a plugin for Jellyfin. With it on your server, everybody who watches gets six more things. You can leave it out: the apps work without it.</p>
+
+    <div class="spot evening">
+      <div class="scene">
+        <div class="wall" aria-hidden="true">
+          <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/living-room-night-film-1400.avif"><img src="img/rooms/living-room-night-film-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/living-room-day-1400.avif"><img src="img/rooms/living-room-day-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <picture class="device"><source type="image/avif" srcset="img/screens/tv-pick-for-us-720.avif 720w, img/screens/tv-pick-for-us-1000.avif 1000w, img/screens/tv-pick-for-us-1400.avif 1400w, img/screens/tv-pick-for-us-1920.avif 1920w" sizes="(max-width: 1099px) 90vw, 48vw"><img src="img/screens/tv-pick-for-us-1000.webp" width="1920" height="1080" alt="Pick for us on a TV: Sam and Robin are ticked, Alex and Kim are not. It suggests the film Cosmos Laundromat, and four others beside it." loading="lazy" decoding="async"></picture>
+      </div>
+      <div class="say">
+        <h3>Pick for us</h3>
+        <p>Everybody signs in on the TV once. Then tick who is on the sofa, and you get films and series that all of you may see and none of you has begun. Watch the film there to its end, and it counts as watched for each of you.</p>
+      </div>
+    </div>
+
+    <dl>
+      <div><dt>In a browser</dt><dd>Everybody can watch <a href="#browser">in a browser</a>, at the address of your server with <span class="whole">/everyfin</span> at its end. Nobody has to install anything.</dd></div>
+      <div><dt>Time for children</dt><dd>You say how many minutes they may watch in a day. That holds on every device, and in every app for Jellyfin.</dd></div>
+      <div><dt>Downloads overnight</dt><dd>Order a smaller film for your phone in the evening. The server makes it while nobody watches, and the phone loads it when you open the app.</dd></div>
+      <div><dt>Subtitles</dt><dd>Films often have theirs inside. For many devices the server has to read the whole film to get them out, while you wait. The plugin does that beforehand, for what is new and what you are watching.</dd></div>
+      <div><dt>Requests</dt><dd>You connect Seerr once. Then everybody you allow can ask for films and series, without another password. Whoever has an age limit in Jellyfin cannot.</dd></div>
+    </dl>
+
+    <div class="steps" id="plugin">
+      <h3>Putting the plugin on your server</h3>
+      <p class="need">Jellyfin 10.11 or later. On Windows or a Mac, the subtitles need Jellyfin 12. Requests need Seerr 3.3 or later.</p>
+      <div class="how">
+        <ol>
+          <li>In Jellyfin’s Dashboard, open Plugins, then Manage Repositories. Press New Repository, call it Everyfin, and paste this address:
+            <span class="copy"><code id="catalogue">https://github.com/<wbr>zackpollard/<wbr>everyfin/<wbr>releases/<wbr>latest/<wbr>download/<wbr>manifest.json</code></span></li>
+          <li>Press Add and go back to Plugins. Choose Available, then Everyfin, then Install. Jellyfin warns of every plugin that does not come from its own people.</li>
+          <li>Restart the server from the Dashboard. That interrupts whoever is watching, so wait for a quiet moment.</li>
+        </ol>
+        <p class="note">Once the server is back, Everyfin is at its address with <span class="whole">/everyfin</span> at the end. Tell the others. It also has a page of its own in the Dashboard. Limits, requests and downloads overnight begin when you set them there.</p>
+        <p class="act"><a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide, also to taking it off</a></p>
+      </div>
+    </div>
   </section>
 </main>
 
