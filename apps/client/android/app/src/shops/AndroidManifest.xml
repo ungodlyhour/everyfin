@@ -4,6 +4,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove"/>
+    <!-- Google's shop takes no app that is for Android Auto and names the cars with Android inside as well. -->
+    <uses-feature android:name="android.hardware.type.automotive" tools:node="remove"/>
     <application>
         <receiver android:name=".InstallReceiver" tools:node="remove"/>
     </application>

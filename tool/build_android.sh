@@ -121,6 +121,7 @@ if [[ $google_cast == yes ]]; then
     "$built/app/outputs/mapping/release/mapping.txt"
 fi
 if [[ $kind == appbundle ]]; then
+  ! grep -F android.hardware.type.automotive "$built/manifest.txt" || { echo "Google's shop takes no app for Android Auto that names cars with Android inside"; exit 1; }
   # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
   if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
     <(tr '\n' ' ' <"$built/manifest.txt" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then
