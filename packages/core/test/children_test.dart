@@ -21,6 +21,7 @@ class _Context {
     server.answers
       ..['GET $_address'] = (() => {'people': _people})
       ..['PUT $_address/$_kim'] = _set
+      ..['PUT $_address/$_kim/device'] = _setDevice
       ..['POST $_address/$_kim/today'] = _give;
   }
 
@@ -41,6 +42,18 @@ class _Context {
       ..['minutes'] = wish['minutes']
       ..['days'] = wish['days']
       ..['rev'] = jsonEncode([wish['minutes'], wish['days']]);
+    return {...kim};
+  }
+
+  Object _setDevice(ApiRequest request) {
+    final wish = request.body! as Map<String, Object?>;
+    if (wish['rev'] != kim['rev']) {
+      return const ApiResponse(409);
+    }
+
+    kim
+      ..['device'] = wish['device'] == null ? null : {'id': wish['device'], 'name': "Kim's tablet"}
+      ..['rev'] = '${wish['device']}';
     return {...kim};
   }
 
@@ -79,6 +92,45 @@ void main() {
     final tom = ctx.sut.find(_tom)!;
     expect((tom.name, tom.limit.every, tom.today, tom.used), ('Tom', null, null, Duration.zero));
     expect(tom.limit.days, isEmpty);
+    expect((ctx.shown.device?.id, ctx.shown.device?.name), ('tablet-1', "Kim's tablet"));
+    expect(ctx.shown.devices!.single.seen, DateTime.utc(2026, 12, 27, 12));
+    expect((tom.device, tom.devices?.length), (null, 0));
+  });
+
+  test('a plugin from before there was a choice of devices has none to offer', () async {
+    final ctx = _Context();
+    ctx.kim
+      ..remove('device')
+      ..remove('devices');
+    await ctx.sut.load();
+
+    expect((ctx.shown.device, ctx.shown.devices), (null, null));
+  });
+
+  group('the device on which they take films along', () {
+    test('is chosen and taken back', () async {
+      final ctx = _Context();
+      await ctx.sut.load();
+      await ctx.sut.setDevice(ctx.shown, null);
+      expect(ctx.shown.device, isNull);
+      await ctx.sut.setDevice(ctx.shown, ctx.shown.devices!.single);
+
+      expect(ctx.shown.device?.id, 'tablet-1');
+      expect(ctx.sent, [
+        {'device': null, 'rev': '120.sun180.sat180@tablet-1'},
+        {'device': 'tablet-1', 'rev': 'null'},
+      ]);
+    });
+
+    test('stays when somebody else has changed something meanwhile', () async {
+      final ctx = _Context();
+      await ctx.sut.load();
+      final seen = ctx.shown;
+      ctx.setElsewhere(30);
+
+      await expectLater(ctx.sut.setDevice(seen, null), throwsA(isA<ChangedMeanwhile>()));
+      expect((ctx.shown.device?.id, ctx.shown.limit.every), ('tablet-1', 30));
+    });
   });
 
   test('something else at that address is nobody', () async {

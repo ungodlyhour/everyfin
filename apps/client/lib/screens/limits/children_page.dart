@@ -99,10 +99,11 @@ class ChildPage extends StatelessWidget {
           final ChildTime child => SettingsPage(
             title: name,
             detail: describeChild(child),
-            text: t('child_about'),
+            text: '${t('child_about')} ${t(child.devices == null ? 'child_downloads_none' : 'child_downloads_one')}',
             rows: [
               if (child.today case final TimeToday today when !today.isWholeDay) ..._rowsForToday(child),
               ..._rowsForDays(child),
+              if (child.today != null && child.devices != null) _rowForDevice(child),
             ],
           ),
           null => SettingsPage(title: name, rows: const []),
@@ -169,6 +170,51 @@ class ChildPage extends StatelessWidget {
         ),
     ];
   }
+
+  SettingRow _rowForDevice(ChildTime child) => SettingRow(
+    label: t('downloads'),
+    detail: () => switch (child.device) {
+      final AwayDevice device => t('child_device_one', {'device_name': device.name}),
+      null => t('child_device_none'),
+    },
+    onSelect: (context) => _chooseDevice(context, child),
+  );
+
+  /// What it means stands below the choices, so that nobody makes one without it.
+  Future<void> _chooseDevice(BuildContext context, ChildTime child) async {
+    final Session(:children) = SessionScope.of(context);
+    final ChildTime(:device, :devices!) = child;
+    final now = ServicesScope.of(context).now();
+    final chosen = await showOptions<(AwayDevice?,)>(
+      context,
+      title: '$name  ·  ${t('downloads')}',
+      selected: (devices.where((other) => other.id == device?.id).firstOrNull ?? device,),
+      options: [
+        Option(value: (null,), label: t('child_device_none')),
+        if (device != null && devices.every((other) => other.id != device.id))
+          Option(value: (device,), label: device.name, detail: t('child_device_gone', {'name': name})),
+        for (final other in devices) Option(value: (other,), label: other.name, detail: _describeUse(other.seen, now)),
+      ],
+      foot: (context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: OptionRow.inset),
+        child: Text(
+          t(device == null && devices.isEmpty ? 'child_device_first' : 'child_device_about', {'name': name}),
+          style: TextStyles.small,
+        ),
+      ),
+    );
+    if (chosen == null || chosen.value.$1?.id == device?.id || !context.mounted) {
+      return;
+    }
+
+    await attempt(context, () => children.setDevice(child, chosen.value.$1));
+  }
+
+  static String? _describeUse(DateTime? seen, DateTime now) => switch (seen?.toLocal()) {
+    final DateTime day when daysBetween(day, now) <= 0 => t('child_device_today'),
+    final DateTime day => t('child_device_seen', {'date': formatDate(day)}),
+    null => null,
+  };
 
   static String _describe(int? minutes) => switch (minutes) {
     0 => t('child_nothing'),

@@ -848,11 +848,12 @@ Whoever looks after a server sets here how long the others may watch (SRV-7), wi
 - Everybody who can have a limit is there, with how much they have watched today and how much is left. It goes on by itself.
 - "15 more minutes" is the first thing on the page of a child, and one press does it. It is for today alone. What was given can be taken back there.
 - Below that is the time for every day, and for each day of the week that has another: from nothing up to six hours, or no limit. What is chosen counts at once, and nothing on the way there does.
+- **"Downloads" chooses the one device on which they can take films along** (OFF-9), or none. It is there for whoever has a limit. The phones and tablets on which they have opened the client are the choices, by the names that Jellyfin has for them, with when each was last used. Before there is one it says how to get it there. Below them stands what the choice means: films there play without the server, too, and at worst the time of a day is used twice.
 - A child who waits in front of the TV sees within a second that there is more, and goes on with one press (PPL-9).
 - **At their TV:** an administrator who has signed in there and has a PIN gives 15 minutes more on the page that says it is over. The child stays signed in, and nothing else opens with that PIN. Without a PIN nobody is offered.
 - When somebody else has changed the same meanwhile, it says so and shows what is there now. When the server does not take something, what was there before comes back.
 
-**Check:** as an administrator, give somebody one minute for today's day of the week, on a phone. Have them watch a film on a TV until it is over. Press "15 more minutes" on the phone: the TV offers to keep watching. Take it back, wait for the end once more, and give them more at the TV with a PIN. Set another day, no time at all and no limit. Do it all with a remote, a finger and a mouse. Sign in as somebody who is no administrator, and take the plugin away: nothing of it is there. Without a limit for anybody it is in the settings alone.
+**Check:** as an administrator, give somebody one minute for today's day of the week, on a phone. Have them watch a film on a TV until it is over. Press "15 more minutes" on the phone: the TV offers to keep watching. Take it back, wait for the end once more, and give them more at the TV with a PIN. Set another day, no time at all and no limit. Do it all with a remote, a finger and a mouse. Choose a phone for their downloads and then none: the phone says so each time. Sign in as somebody who is no administrator, and take the plugin away: nothing of it is there. Without a limit for anybody it is in the settings alone.
 
 ### PPL-11: picking for several people
 

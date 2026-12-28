@@ -41,6 +41,7 @@ class _Family {
       }
       ..['GET $_people'] = ((ApiRequest _) => {'people': people})
       ..['PUT $_people/$_kim'] = _set
+      ..['PUT $_people/$_kim/device'] = _setDevice
       ..['POST $_people/$_kim/today'] = _give;
   }
 
@@ -59,6 +60,14 @@ class _Family {
       ..['days'] = wish['days'];
     return {...kim};
   }
+
+  Object _setDevice(ApiRequest request) {
+    final id = (request.body! as Map)['device'];
+    kim['device'] = devices.where((device) => device['id'] == id).firstOrNull;
+    return {...kim};
+  }
+
+  List<Map<String, Object?>> get devices => (kim['devices']! as List).cast();
 
   Object _give(ApiRequest request) {
     final seconds = ((request.body! as Map)['more'] as int) * 60;
@@ -210,6 +219,89 @@ void main() {
 
       expect(family.ctx.rows.first, 'Every day');
       expect(family.ctx.detailOf('Every day'), 'No limit');
+      await family.ctx.finish();
+    });
+  });
+
+  group('Films to take along', () {
+    testWidgets('one device is named for them, and what that means is said before', (tester) async {
+      final family = _Family(tester);
+      family.devices.add({'id': 'phone-1', 'name': "Kim's phone", 'seen': '2014-12-24T12:00:00Z'});
+      await family.openOnTv();
+      await family.ctx.press([select]);
+
+      await family.ctx.choose('Downloads');
+      expect(family.ctx.isHighlighted("Kim's tablet"), isTrue);
+      expect(find.textContaining('uses the time of a day twice'), findsOneWidget);
+      expect(find.text('Last used 24 December 2014'), findsOneWidget);
+      await family.ctx.shoot('device-tv');
+
+      await family.ctx.choose("Kim's phone");
+      expect(family.lastSent, {'device': 'phone-1', 'rev': '120.sun180.sat180@tablet-1'});
+      expect(family.ctx.detailOf('Downloads'), "Only on Kim's phone");
+
+      await family.ctx.choose('Downloads');
+      await family.ctx.choose('On no device');
+      expect((family.lastSent! as Map)['device'], isNull);
+      expect(family.ctx.detailOf('Downloads'), 'On no device');
+      await family.ctx.finish();
+    });
+
+    testWidgets('it is chosen in a hand, and the same again changes nothing', (tester) async {
+      final family = _Family(tester)..kim['device'] = null;
+      await family.openOnPhone();
+      await family.ctx.tapRow('Kim');
+      await family.ctx.fingers.pull(const Offset(195, 700), const Offset(195, 100));
+      expect(family.ctx.detailOf('Downloads'), 'On no device');
+      await family.ctx.shoot('child-phone-end');
+      await family.ctx.tapRow('Downloads');
+      await family.ctx.shoot('device-phone');
+      await family.ctx.tapRow('On no device');
+      expect(family.ctx.server.changes, isEmpty);
+
+      await family.ctx.tapRow('Downloads');
+      await family.ctx.tapRow("Kim's tablet");
+      expect(family.ctx.detailOf('Downloads'), "Only on Kim's tablet");
+      await family.ctx.finish();
+    });
+
+    testWidgets('a device where they have signed out stays named until somebody takes it back', (tester) async {
+      final family = _Family(tester);
+      family.devices.clear();
+      await family.openOnTv();
+      await family.ctx.press([select]);
+      await family.ctx.choose('Downloads');
+
+      expect(find.text('Kim is no longer signed in there'), findsOneWidget);
+      expect(family.ctx.isHighlighted("Kim's tablet"), isTrue);
+      await family.ctx.finish();
+    });
+
+    testWidgets('before they have used the app anywhere it says what to do', (tester) async {
+      final family = _Family(tester)..kim['device'] = null;
+      family.devices.clear();
+      await family.openOnTv();
+      await family.ctx.press([select]);
+      await family.ctx.choose('Downloads');
+
+      expect(find.textContaining('Open Everyfin on a phone or tablet once, signed in as Kim'), findsOneWidget);
+      await family.ctx.finish();
+    });
+
+    testWidgets('nobody without a limit has the choice, nor a server from before there was one', (tester) async {
+      final family = _Family(tester);
+      await family.openOnTv();
+      await family.ctx.choose('Tom');
+      expect(family.ctx.rows, isNot(contains('Downloads')));
+      await family.ctx.back();
+
+      family.kim
+        ..remove('device')
+        ..remove('devices');
+      await family.ctx.settle(const Duration(seconds: 61));
+      await family.ctx.choose('Kim');
+      expect(family.ctx.rows, isNot(contains('Downloads')));
+      expect(find.textContaining('Whoever has a limit cannot download films and episodes.'), findsOneWidget);
       await family.ctx.finish();
     });
   });

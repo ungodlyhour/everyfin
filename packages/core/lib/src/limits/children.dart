@@ -44,6 +44,30 @@ class DayLimit {
   };
 }
 
+/// A phone or a tablet of somebody that can count by itself, so that they may take films along on it.
+class AwayDevice {
+  const AwayDevice({required this.id, required this.name, this.seen});
+
+  /// Null for anything that the plugin would not say.
+  static AwayDevice? _read(Object? json) => switch (json) {
+    {'id': final String id, 'name': final String name} => AwayDevice(
+      id: id,
+      name: name,
+      seen: switch (json['seen']) {
+        final String seen => DateTime.tryParse(seen),
+        _ => null,
+      },
+    ),
+    _ => null,
+  };
+
+  final String id;
+  final String name;
+
+  /// When it was last used. Null when they are not signed in there any more.
+  final DateTime? seen;
+}
+
 /// Somebody whose time an administrator can set, and how it stands with them today.
 class ChildTime {
   const ChildTime({
@@ -53,6 +77,8 @@ class ChildTime {
     required this.today,
     required this.used,
     required this.extra,
+    required this.device,
+    required this.devices,
     required String rev,
     int origin = 0,
   }) : _rev = rev,
@@ -73,6 +99,12 @@ class ChildTime {
         today: TimeToday.read(today),
         used: _readSeconds(today['used']),
         extra: _readSeconds(today['extra']),
+        device: AwayDevice._read(json['device']),
+        devices: switch (json['devices']) {
+          final List<Object?> devices => [...devices.map(AwayDevice._read).nonNulls],
+          // The plugin is from before there was a choice.
+          _ => null,
+        },
         rev: rev,
       ),
     _ => null,
@@ -93,6 +125,12 @@ class ChildTime {
   /// What they were given for today alone.
   final Duration extra;
 
+  /// The one device on which they may take films along. Null for none.
+  final AwayDevice? device;
+
+  /// Those among which there is a choice. Null when the server has none to offer at all.
+  final List<AwayDevice>? devices;
+
   /// Which limit this is. Whoever changes it says so, and is refused when somebody else was quicker.
   final String _rev;
 
@@ -107,6 +145,8 @@ class ChildTime {
     today: today,
     used: used,
     extra: extra,
+    device: device,
+    devices: devices,
     rev: _rev,
     origin: origin ?? _origin,
   );
@@ -198,21 +238,7 @@ class Children {
       }
 
       try {
-        final known = _find(_known, id);
-        if (known?._origin != seen._origin) {
-          throw const ChangedMeanwhile();
-        }
-
-        final wish = {...limit._json, 'rev': known!._rev, 'offsets': ?_offsets};
-        _receive(await _ask('PUT', '/$id', wish), isOwn: true);
-      } on RequestRejected catch (error) {
-        _wanted.remove(id);
-        if (error.statusCode != 409) {
-          rethrow;
-        }
-
-        _replace(await _fetch());
-        throw const ChangedMeanwhile();
+        await _put(seen, '/$id', {...limit._json, 'offsets': ?_offsets});
       } finally {
         if (_wanted[id] == limit) {
           _wanted.remove(id);
@@ -220,6 +246,30 @@ class Children {
         _show();
       }
     });
+  }
+
+  /// Lets somebody take films along on one [device], or on none when that is null. Throws as [set] does.
+  Future<void> setDevice(ChildTime seen, AwayDevice? device) =>
+      _take(() => _put(seen, '/${seen.id}/device', {'device': device?.id}));
+
+  /// Changes something of somebody, for whoever has [seen] how it was.
+  Future<void> _put(ChildTime seen, String path, Map<String, Object?> wish) async {
+    try {
+      final known = _find(_known, seen.id);
+      if (known?._origin != seen._origin) {
+        throw const ChangedMeanwhile();
+      }
+
+      _receive(await _ask('PUT', path, {...wish, 'rev': known!._rev}), isOwn: true);
+    } on RequestRejected catch (error) {
+      _wanted.remove(seen.id);
+      if (error.statusCode != 409) {
+        rethrow;
+      }
+
+      _replace(await _fetch());
+      throw const ChangedMeanwhile();
+    }
   }
 
   /// Gives somebody so many [minutes] more for today, or takes them back when they are below 0.
