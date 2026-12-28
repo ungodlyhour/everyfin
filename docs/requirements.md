@@ -1837,6 +1837,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 ### DSK-5: typing
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
+- A page with a field can be typed in as soon as it is there, also when it comes right after another one, as after a wrong password.
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab goes to the next one (DSK-15).
 - Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them.
 - A new password is chosen on one page, with the old one above it and the new one once more below. What is wrong stands beside the line it is about, with the cursor in that line, and the rest stays. The page only goes once the password is changed. An empty new one is never taken, because Enter alone would lead there: "Remove password" is for that.

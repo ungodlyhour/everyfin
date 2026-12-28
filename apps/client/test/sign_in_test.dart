@@ -575,6 +575,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is through with one form before the next one opens, because a browser ends all typing then', (
+      tester,
+    ) async {
+      final ctx = await startAtDesk(tester, {'POST /Users/AuthenticateByName': 401});
+      await ctx.press([select]);
+      tester.testTextInput.log.clear();
+
+      await ctx.enter('wrong');
+
+      const steps = ['TextInput.finishAutofillContext', 'TextInput.setClient'];
+      final log = tester.testTextInput.log.map((call) => call.method).where(steps.contains);
+      expect(find.text('Password for Zed'), findsOneWidget);
+      expect(log, steps);
+      await ctx.finish();
+    });
+
     testWidgets('leads back to the list when the server no longer offers it', (tester) async {
       final ctx = await startAtDesk(tester);
       await ctx.press([left]);

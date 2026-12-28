@@ -5,6 +5,7 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/face.dart';
+import 'package:client/components/form_group.dart';
 import 'package:client/components/digit_pad.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/pressable.dart';
@@ -132,7 +133,7 @@ void main() {
         await ctx.press([enterKey, enterKey, enterKey]);
         expect(find.text('Those two were not the same'), findsOneWidget);
       },
-      page: find.byType(AutofillGroup),
+      page: find.byType(FormGroup),
       what: find.byWidgetPredicate((widget) => widget is DeskField || widget is ButtonRow),
     );
 
@@ -264,7 +265,7 @@ void main() {
         expectWhole(tester, find.byType(SignInByHand), find.byType(Face));
         await ctx.press([down, select]);
         await ctx.shoot('sign_in_form-${window.width.round()}');
-        expectWhole(tester, find.bySubtype<AutofillGroup>(), find.byType(DeskField));
+        expectWhole(tester, find.byType(FormGroup), find.byType(DeskField));
         expect(find.widgetWithText(BroadButton, 'Sign in').hitTestable(), findsOneWidget);
         return ctx.finish();
       }

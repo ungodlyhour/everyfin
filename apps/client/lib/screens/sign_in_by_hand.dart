@@ -10,6 +10,7 @@ import '../components/card_row.dart';
 import '../components/desk_text.dart';
 import '../components/face.dart';
 import '../components/face_grid.dart';
+import '../components/form_group.dart';
 import '../components/known_name.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
@@ -528,8 +529,9 @@ class _SignInFormState extends State<_SignInForm> {
   }
 
   @override
-  Widget build(BuildContext context) => _KeptOnceIn(
-    isIn: widget.isIn,
+  Widget build(BuildContext context) => FormGroup(
+    // Only what let someone in.
+    isWorthKeeping: widget.isIn,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -601,17 +603,6 @@ class _SignInFormState extends State<_SignInForm> {
             ),
           ),
   );
-}
-
-/// Has a password manager keep what was typed when this goes, but only what let someone in. Then all pages go at once, so
-/// there is no frame left to tell the group in.
-class _KeptOnceIn extends AutofillGroup {
-  const _KeptOnceIn({required this.isIn, required super.child});
-
-  final bool Function() isIn;
-
-  @override
-  AutofillContextAction get onDisposeAction => isIn() ? AutofillContextAction.commit : AutofillContextAction.cancel;
 }
 
 /// Shows the six digits that let someone in once they are entered on a device where they are signed in.

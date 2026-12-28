@@ -6,6 +6,7 @@ import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
 import '../components/desk_text.dart';
+import '../components/form_group.dart';
 import '../components/known_name.dart';
 import '../components/markable.dart';
 import '../components/room.dart';
@@ -194,7 +195,7 @@ class _FormScreenState extends State<_FormScreen> {
   @override
   Widget build(BuildContext context) => StepPage.suits(context) ? _buildStep() : _buildAtDesk();
 
-  Widget _buildGroup({required Widget child}) => AutofillGroup(
+  Widget _buildGroup({required Widget child}) => FormGroup(
     child: switch (widget.username) {
       final String name => KnownName(name, child: child),
       null => child,
