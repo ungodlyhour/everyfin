@@ -63,6 +63,11 @@ Duration _stepAt(Duration left) =>
     arrivalSteps.where((step) => left <= step.within).map((step) => step.step).firstOrNull ?? roughArrivalStep;
 
 DateTime _roundUp(DateTime time, {required Duration step}) {
+  // The clocks went back, and all of this hour has been once already. Only its end is not.
+  if (time.subtract(const Duration(hours: 1)).hour == time.hour) {
+    return DateTime(time.year, time.month, time.day, time.hour + 1);
+  }
+
   final minutes = time.hour * Duration.minutesPerHour + time.minute + (time.second > 0 ? 1 : 0);
   return DateTime(time.year, time.month, time.day, 0, (minutes / step.inMinutes).ceil() * step.inMinutes);
 }

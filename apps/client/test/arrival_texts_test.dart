@@ -54,6 +54,35 @@ void main() {
     });
   });
 
+  group('describeArrival in the night when the clocks go back', () {
+    const hour = Duration(hours: 1);
+    // When the hour that comes twice begins again.
+    final again = [
+      for (var hours = 0; hours < 365 * 24; hours++) DateTime.utc(2026).add(hour * hours).toLocal(),
+    ].where((time) => time.subtract(hour).hour == time.hour).firstOrNull;
+    final skip = again == null ? 'They never do here' : null;
+
+    for (final (name, before, left) in [
+      ('a time that has been', 10, 20),
+      ('one that comes once more before', 50, 80),
+    ]) {
+      test('never says $name', () {
+        final now = again!.subtract(Duration(minutes: before));
+
+        expect(describeArrival(now.add(Duration(minutes: left)), now: now), 'about ${formatTime(again.add(hour))}');
+      }, skip: skip);
+    }
+
+    test('says a time before that as ever', () {
+      final now = again!.subtract(const Duration(minutes: 50));
+
+      expect(
+        describeArrival(now.add(const Duration(minutes: 20)), now: now),
+        'about ${formatTime(again.subtract(const Duration(minutes: 30)))}',
+      );
+    }, skip: skip);
+  });
+
   const stages = DownloadStage.values;
   group('of a download that is', () {
     for (final (name, download, sentences, line, brief) in [
