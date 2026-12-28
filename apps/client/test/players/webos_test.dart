@@ -15,17 +15,19 @@ import 'player_promises.dart';
 import 'video_server.dart';
 
 /// The player for LG TVs, with mpv where the TV has its own.
-void main() {
+void main() => describeWebosPlayer(FilmWay.library);
+
+void describeWebosPlayer(FilmWay way) {
   giveWindows(TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger);
 
   describePlayer(
     () async {
       final folder = Directory.systemTemp.createTempSync('films');
       addTearDown(() => folder.deleteSync(recursive: true));
-      final (:app, tv: _) = await openFilms(folder, standIn: 'ndl_mpv.cc');
       final logger = MemoryLogger();
+      final (app: _, tv: _, :findFilms) = await openFilms(folder, standIn: 'ndl_mpv.cc', logger: logger, way: way);
       return WebosPlayer(
-        films: FilmLibrary(NativeFilms(app), logger: logger),
+        films: FilmLibrary(findFilms(), logger: logger),
         window: FilmWindow(logger: logger),
         appId: 'org.everyfin',
       );

@@ -1681,7 +1681,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### LGT-1: starting and leaving
 
-- The app is among the apps of the TV with its name and its icon. It plays on TVs with webOS 26 or later, and opens on some that are older (LGT-5).
+- The app is among the apps of the TV with its name and its icon. It runs on TVs with webOS 5 or later. On those from before webOS 26 nobody has tried yet whether it plays (LGT-5).
 - From the press on that icon until the first page, the icon stands on the black background of the app (ENV-9). Nothing flashes in between.
 - Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
 - Started again while it runs, the app comes back to the front and is as it was left. It never begins anew because of that.
@@ -1723,9 +1723,9 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Films, channels, recordings and music play as on the other TVs: from where someone stopped, with jumps, other sound, subtitles and another speed. A recording that is still being made plays from its beginning, and can be jumped through up to now.
 - The picture is shown whole, in its own shape. The app never freezes, whatever the TV or the server does with a video: going back works at once.
 - When the app is closed or left in the middle of a film, neither picture nor sound stays behind, and the TV never freezes. That holds also when the TV ends the app by itself.
-- On a TV before webOS 26, version 11.2, nothing plays yet. The app opens there all the same, and whoever wants to play something is told so, with what the TV needs.
+- The same holds on TVs with webOS 5 to 25, whose own player has another way in. Where the TV refuses the app that one too, whoever wants to play something is told so, with what the TV needs. What such a TV may show wrongly, such as Dolby Vision without other colours in an MKV, the server converts.
 
-**Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
+**Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound. **Untried:** all of it on a real TV from before webOS 26. The pretended one with `OLD_TV=yes` keeps the promises of the player.
 
 ### LGT-6: getting it, and newer versions
 

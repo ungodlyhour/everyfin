@@ -14,7 +14,10 @@ import '../shared/network_tables.dart';
 import '../shared/player_calls.dart';
 import 'player_events.dart';
 import 'player_library.dart';
+import 'player_services.dart';
 import 'player_window.dart';
+import 'service_films.dart';
+import 'tv_services.dart';
 
 /// The player of an LG TV. The TV fetches, unpacks and decodes the film, and shows it in a window behind the app.
 class WebosPlayer implements VideoPlayer {
@@ -30,6 +33,23 @@ class WebosPlayer implements VideoPlayer {
        _appId = appId {
     _shape.addListener(_placePicture);
     AppLifecycleListener(onHide: _window.onHidden);
+  }
+
+  /// With all that a TV has for it. The [appId] is the name that the TV knows the app by.
+  factory WebosPlayer.onTv(TvServices services, {required Logger logger, required String appId}) {
+    final others = PlayerServices(services, logger: logger, appId: appId);
+    final service = ServiceFilms(services, appId: appId);
+    return WebosPlayer(
+      films: FilmLibrary(
+        FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
+        logger: logger,
+      ),
+      window: FilmWindow(logger: logger),
+      appId: appId,
+      askShownRange: others.askShownRange,
+      changeVolume: (film, volume) async =>
+          service.changeVolume(film, volume) ? null : await others.changeVolume(film, volume),
+    );
   }
 
   final FilmLibrary _films;
