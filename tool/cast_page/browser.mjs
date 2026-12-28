@@ -42,7 +42,32 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
     await sleep(50);
     tab = (await (await fetch(`http://${place}/json`)).json()).find(({ type }) => type === 'page');
   }
-  const line = new WebSocket(tab.webSocketDebuggerUrl);
+  const page = await openTab(tab.webSocketDebuggerUrl, { path, url, width, height, early, gone });
+
+  return {
+    ...page,
+    /** Another tab of the same browser, which comes to the front. */
+    async openTab(url) {
+      const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });
+      const tab = await openTab(`ws://${place}/devtools/page/${targetId}`, { path, url, width, height, early, gone });
+      return { ...tab, close: () => tab.send('Page.close') };
+    },
+    async close() {
+      // Its helpers write into the folder for a moment longer than it does itself.
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // It has ended by itself.
+      }
+      await gone.catch(() => {});
+      rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    },
+  };
+}
+
+/** Has the tab at [address] show [url]. [gone] fails once the browser at [path] is not there any more. */
+async function openTab(address, { path, url, width, height, early, gone }) {
+  const line = new WebSocket(address);
   await new Promise((done) => line.addEventListener('open', done));
 
   /** What the page has asked for, what it has written into its log, and what went wrong in it. */
@@ -87,16 +112,6 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
     },
     async shoot(file) {
       writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-    },
-    async close() {
-      // Its helpers write into the folder for a moment longer than it does itself.
-      try {
-        process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // It has ended by itself.
-      }
-      await gone.catch(() => {});
-      rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }

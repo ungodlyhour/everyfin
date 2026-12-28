@@ -38,9 +38,20 @@ export async function openSite({ files, server, folders = [''] }) {
     isUpdated: false,
     /** Ends the lines to the server, as it does when it starts again. */
     cut: () => lines.forEach((line) => line.destroy()),
+    /** Whether there is no way to the server, nor to this. */
+    isAway: false,
+    goAway() {
+      site.isAway = true;
+      door.closeAllConnections();
+      site.cut();
+    },
+    comeBack() {
+      site.isAway = false;
+    },
     close: () => door.closeAllConnections() || door.close(),
   };
   const door = createServer((request, response) => {
+    if (site.isAway) return request.socket.destroy();
     const { pathname } = new URL(request.url, server);
     const start = starts.find((start) => pathname.startsWith(start));
     if (!start) {
@@ -72,6 +83,7 @@ export async function openSite({ files, server, folders = [''] }) {
     return createReadStream(isPacked ? `${file}.br` : file).pipe(response);
   });
   door.on('upgrade', (request, socket) => {
+    if (site.isAway) return socket.destroy();
     lines.add(socket);
     socket.on('close', () => lines.delete(socket));
     const passed = pass(request);

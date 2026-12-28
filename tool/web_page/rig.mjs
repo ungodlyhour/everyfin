@@ -45,6 +45,21 @@ export async function openRig({ browser, account, files, folders, missing, start
     site.close();
     throw problem;
   });
+  const drive = (page) => driveTab({ page, site, account, width });
+  const rig = drive(page);
+  return {
+    ...rig,
+    /** Another tab, which is at [start] of the same app. */
+    openTab: async (start = '') => drive(await page.openTab(site.addresses[0] + start)),
+    async close() {
+      await page.close();
+      site.close();
+    },
+  };
+}
+
+/** Reads and presses what is in one tab. */
+function driveTab({ page, site, account, width }) {
   const wait = async (what, find, patience = PATIENCE) => {
     for (const end = Date.now() + patience; Date.now() < end; await sleep(100)) {
       const found = await find();
@@ -95,10 +110,12 @@ export async function openRig({ browser, account, files, folders, missing, start
       const { data } = paper.getImageData(${left * 400}, ${top * 200}, ${(right - left) * 400}, ${(bottom - top) * 200});
       return data.some((value, at) => at % 4 === 3 && value > 100);
     })()`);
-  /** Asks the server itself, as the one who signs in here. */
-  const ask = async (path) => {
-    const answer = await fetch(account.url + path, { headers: { Authorization: `MediaBrowser Token="${account.token}"` } });
-    return answer.ok ? answer.json() : Promise.reject(new Error(`${answer.status} ${path}`));
+  /** Asks the server itself, as the one who signs in here, or tells it something. */
+  const ask = async (path, { method = 'GET', body } = {}) => {
+    const headers = { Authorization: `MediaBrowser Token="${account.token}"`, 'Content-Type': 'application/json' };
+    const answer = await fetch(account.url + path, { method, headers, body: body && JSON.stringify(body) });
+    if (!answer.ok) throw new Error(`${answer.status} ${path}`);
+    return answer.status === 204 ? null : answer.json();
   };
   const findItem = async (name, kind = 'Movie') => {
     const { Items } = await ask(`/Items?recursive=true&includeItemTypes=${kind}&searchTerm=${encodeURIComponent(name)}`);
@@ -115,6 +132,12 @@ export async function openRig({ browser, account, files, folders, missing, start
       const film = await look();
       return film?.at > 1 && film.src !== before && film;
     });
+  /** Goes to a place in what plays, as a button of the browser does. */
+  const jumpTo = (seconds) => page.run(`self.offered.seekto({ action: 'seekto', seekTime: ${seconds} })`);
+  /** Has the buttons over a film come up, for as long as nobody has moved the mouse for a while. */
+  const point = async () => {
+    for (const x of [width / 2, width / 2 + 20]) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 300 });
+  };
   /** Opens the page of the title [name] and has it played from its start, until it has for a second. */
   const play = async (name, kind) => {
     const { UserData } = await findItem(name, kind);
@@ -135,6 +158,8 @@ export async function openRig({ browser, account, files, folders, missing, start
     findTitle,
     play,
     watch,
+    jumpTo,
+    point,
     see,
     press,
     key,
@@ -151,10 +176,6 @@ export async function openRig({ browser, account, files, folders, missing, start
       await type(account.password);
       await key('Enter');
       await see('Home');
-    },
-    async close() {
-      await page.close();
-      site.close();
     },
   };
 }

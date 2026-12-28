@@ -5,13 +5,14 @@ Usage: live_tv.py serve [--port 18190] [--address 172.17.0.1]
        live_tv.py configure <data dir> [--port 18190] [--address 172.17.0.1]
 
 "serve" runs until it is stopped. It listens on this PC's address inside Docker, which containers
-can reach and the rest of the network cannot. "configure" needs it running, and tells the Jellyfin
-server about it. Repeating that adds nothing twice and fetches a fresh guide.
+can reach and the rest of the network cannot. At /live_tv.py/open.json it says which channels
+somebody has open. "configure" needs it running, and tells the Jellyfin server about it. Repeating
+that adds nothing twice and fetches a fresh guide.
 """
 import argparse, datetime, functools, http.server, itertools, json, pathlib, random, re, signal, subprocess, sys, time, typing, urllib.parse, urllib.request
 import xml.etree.ElementTree as xml
 
-PLAYLIST, GUIDE, RECORDINGS = "/live_tv.py/channels.m3u", "/live_tv.py/guide.xml", "/config/recordings"
+PLAYLIST, GUIDE, OPEN, RECORDINGS = "/live_tv.py/channels.m3u", "/live_tv.py/guide.xml", "/live_tv.py/open.json", "/config/recordings"
 IDENTITY = 'MediaBrowser Client="test-server", Device="setup", DeviceId="setup", Version="1"'
 MINUTE, HOUR, DAY = datetime.timedelta(minutes=1), datetime.timedelta(hours=1), datetime.timedelta(days=1)
 PAST, FUTURE = 6 * HOUR, 3 * DAY
@@ -312,6 +313,9 @@ def encoder(channel):
 
 
 class Tuner(http.server.BaseHTTPRequestHandler):
+    # Each has a thread of its own, and only adds and removes what is its own.
+    streams: typing.ClassVar = {}
+
     def do_GET(self):
         base = "http://{}:{}".format(*self.server.server_address)
         folder, _, name = urllib.parse.unquote(self.path).strip("/").partition("/")
@@ -321,6 +325,8 @@ class Tuner(http.server.BaseHTTPRequestHandler):
             self.reply("audio/x-mpegurl", make_playlist(base))
         elif self.path == GUIDE:
             self.reply("application/xml", make_guide(base))
+        elif self.path == OPEN:
+            self.reply("application/json", json.dumps(sorted(Tuner.streams.copy().values())).encode())
         elif folder == "logos" and channel:
             self.reply("image/png", draw_logo(channel))
         elif folder == "pictures" and name in PICTURES:
@@ -342,6 +348,7 @@ class Tuner(http.server.BaseHTTPRequestHandler):
         self.reply("video/mp2t")
         self.connection.settimeout(STALLED_READER_SECONDS)
         print("opened", channel.name, flush=True)
+        Tuner.streams[id(self)] = channel.name
         with subprocess.Popen(encoder(channel), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as process:
             try:
                 while chunk := process.stdout.read1():
@@ -350,6 +357,7 @@ class Tuner(http.server.BaseHTTPRequestHandler):
                 pass
             finally:
                 process.kill()
+                del Tuner.streams[id(self)]
         print("closed", channel.name, flush=True)
 
     def log_message(self, *_):
