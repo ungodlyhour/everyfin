@@ -1135,6 +1135,9 @@ const longestArrival = Duration(days: 7);
 /// By how much of the time until then a new guess may differ before somebody hears of it.
 const arrivalSlack = 0.2;
 
+/// So long a film can be in cinemas alone. Afterwards the day on which it came out for watching at home is only missing.
+const cinemaLimit = Duration(days: 180);
+
 /// Seerr asks Radarr and Sonarr only for the first page of what they download, those that end first. Each episode is one.
 const queuePage = 10;
 

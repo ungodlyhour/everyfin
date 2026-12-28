@@ -79,10 +79,41 @@ void main() {
         "Approved, but it couldn't be passed on. Whoever runs your server can try again.",
       ),
       ('approved', standingAt(Standing.approved), 'Approved. Whoever runs your server takes care of it.'),
+      for (final (name, outlook, sentence) in [
+        ('not out yet', Outlook(cinemaDay: DateTime(2027, 3, 5)), 'It comes out on 5 March.'),
+        (
+          'not to be watched at home yet',
+          Outlook(cinemaDay: DateTime(2026, 12, 4), homeDay: DateTime(2026, 12, 23)),
+          'It comes out for watching at home tomorrow.',
+        ),
+        (
+          'in cinemas',
+          Outlook(cinemaDay: DateTime(2026, 12, 4)),
+          "It's in cinemas, and nobody knows yet when it comes out for watching at home.",
+        ),
+      ])
+        (
+          'approved, and $name',
+          OutsideTitle(
+            item: film,
+            outlook: outlook,
+            normal: const Report(standing: Standing.approved),
+          ),
+          'Approved. $sentence',
+        ),
       (
-        'approved, and not out yet',
-        standingAt(Standing.approved, item: later),
-        'Approved. It comes out on 5 March 2027.',
+        'approved since yesterday',
+        standingAt(Standing.approved, request: newRequest(status: RequestStatus.approved)),
+        "Approved yesterday. It hasn't turned up anywhere yet.",
+      ),
+      (
+        'a series of which the next episode comes out soon',
+        OutsideTitle(
+          item: series,
+          outlook: Outlook(episodes: [(season: 1, day: DateTime(2026, 12, 25))]),
+          normal: const Report(standing: Standing.approved),
+        ),
+        'Approved. The next episode comes out on 25 December.',
       ),
       (
         'declined',
@@ -179,7 +210,7 @@ void main() {
           asked([1], by: 2),
           asked([2], status: RequestStatus.approved),
         ],
-        'Season 2 is approved. Whoever runs your server takes care of it. '
+        "Season 2 was approved yesterday. It hasn't turned up anywhere yet. "
             'Someone else has already requested Season 1. Waiting for approval.',
       ),
       (
@@ -200,7 +231,7 @@ void main() {
         [
           asked([1, 2], by: 2, status: RequestStatus.approved),
         ],
-        'Seasons 1–2 are approved. Whoever runs your server takes care of them.',
+        "Seasons 1–2 were approved yesterday. They haven't turned up anywhere yet.",
       ),
       (
         'that were not passed on',
@@ -234,6 +265,24 @@ void main() {
         expect(describeStanding(title, me: person, allowance: const Allowance(), canAsk: true, today: today), sentence);
       });
     }
+
+    test('says when the next episode of approved seasons comes out, and nothing of others', () {
+      String describe(List<int> seasons) => describeStanding(
+        OutsideTitle(
+          item: series,
+          outlook: Outlook(episodes: [(season: 3, day: DateTime(2027, 1, 4)), (season: 4, day: DateTime(2027, 9))]),
+          normal: Report(standing: approved, seasons: {for (final number in seasons) number: approved}),
+        ),
+        me: me,
+        allowance: const Allowance(),
+        canAsk: true,
+        today: today,
+      );
+
+      expect(describe([3]), 'Season 3 is approved. The next episode comes out on 4 January.');
+      expect(describe([3, 4]), 'Seasons 3–4 are approved. The next episode comes out on 4 January.');
+      expect(describe([1]), 'Season 1 is approved. Whoever runs your server takes care of it.');
+    });
 
     test('names the seasons that load also when nobody knows how far they are', () {
       const title = OutsideTitle(

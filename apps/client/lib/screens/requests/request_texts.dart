@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/item_card.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import 'arrival_texts.dart';
@@ -118,7 +119,7 @@ String describeStanding(
     ].join(' · '),
     Report(:final standing) => standing.isUnderWay ? t('request_4k_requested') : null,
   };
-  String describe(_AskedSeasons asked) => _describeSeasonsAsked(asked, me: me, download: report.download, today: today);
+  String describe(_AskedSeasons asked) => _describeSeasonsAsked(asked, title: title, me: me, today: today);
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
     Standing.there || Standing.partlyThere => [
@@ -127,7 +128,6 @@ String describeStanding(
     ].join(' '),
     Standing.blocked => _join([t('request_blocked')]),
     Standing.approved when wasLoading => t('request_download_ended'),
-    Standing.approved when comesOut != null => t('request_approved_out_on', comesOut),
     _ when asked.length > 1 => asked.take(2).map(describe).join(' '),
     _ when asked.isNotEmpty => [
       describe(asked.single),
@@ -145,7 +145,7 @@ String describeStanding(
     ]),
     Standing.waiting => [t('request_other_waits'), ?in4k].join(' '),
     Standing.failed => [t('request_not_passed_on'), if (!me.canDecide) t('request_not_passed_on_detail')].join(' '),
-    Standing.approved => [t('request_approved'), ?in4k].join(' '),
+    Standing.approved => [_describeApproved(title, today: today), ?in4k].join(' '),
     Standing.declined => [
       t('request_declined', {
         'when': when(report.requests.firstWhere((request) => request.status == RequestStatus.declined).changedAt),
@@ -165,11 +165,13 @@ String describeStanding(
 
 String _describeSeasonsAsked(
   _AskedSeasons asked, {
+  required OutsideTitle title,
   required SeerrPerson me,
-  required Download? download,
   required DateTime today,
 }) {
+  final OutsideTitle(:outlook, normal: Report(:download)) = title;
   final (:standing, :seasons, :request) = asked;
+  final next = outlook.nextDay(today: today, seasons: seasons);
   final names = {'seasons': describeSeasons(seasons)};
   // Specials are several by themselves.
   final count = seasons.contains(specialsSeason) ? seasons.length + 1 : seasons.length;
@@ -187,9 +189,40 @@ String _describeSeasonsAsked(
     }),
     (Standing.waiting, _) => t('request_seasons_other_waits', names),
     (Standing.failed, _) => plural('request_seasons_not_passed_on', count, names),
+    _ when next != null => plural('request_seasons_approved_next', count, {
+      ...names,
+      'when': describeWhen(next, today: today),
+    }),
+    (_, final request?) when _isLongSince(request, today: today) => plural('request_seasons_approved_missing', count, {
+      ...names,
+      'when': describeWhen(request.changedAt, today: today),
+    }),
     _ => plural('request_seasons_approved', count, names),
   };
 }
+
+/// What is known of a title that was approved and is not being downloaded.
+String _describeApproved(OutsideTitle title, {required DateTime today}) {
+  final OutsideTitle(:outlook, normal: Report(:requests)) = title;
+  final next = outlook.nextDay(today: today);
+  final request = requests.where((request) => request.status == RequestStatus.approved).firstOrNull;
+  final isFilm = title.item.type == BaseItemKind.movie;
+  return switch (next) {
+    final DateTime next when !isFilm => t('request_approved_next', {'when': describeWhen(next, today: today)}),
+    final DateTime next when outlook.homeDay == null => t('request_approved_out', {
+      'when': describeWhen(next, today: today),
+    }),
+    final DateTime next => t('request_approved_at_home', {'when': describeWhen(next, today: today)}),
+    null when outlook.isInCinemas(today) => t('request_approved_in_cinemas'),
+    null when request != null && _isLongSince(request, today: today) => t('request_approved_missing', {
+      'when': describeWhen(request.changedAt, today: today),
+    }),
+    null => t('request_approved'),
+  };
+}
+
+/// Whether what was approved would have been found by now, if it were there.
+bool _isLongSince(TitleRequest request, {required DateTime today}) => today.difference(request.changedAt) > searchTime;
 
 /// Why this person does not find a title that is there by the word of the service.
 String describeAbsence(OutsideTitle title) => switch ((title.normal.serverId, canBeKept: title.canBeKept)) {
@@ -225,11 +258,19 @@ String describeAsker(TitleRequest request, {required DateTime today, bool isShor
   {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)},
 );
 
-/// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download.
-/// [standing] is null as long as nobody knows.
-String describeRequest(Standing? standing, {required List<String> coming}) => switch (standing) {
+/// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download,
+/// and it comes out on the [nextDay]. [standing] is null as long as nobody knows.
+String describeRequest(
+  Standing? standing, {
+  required List<String> coming,
+  required DateTime? nextDay,
+  required DateTime today,
+}) => switch (standing) {
   Standing.waiting => t('waiting_for_approval'),
-  Standing.approved => t('requests_approved'),
+  Standing.approved => [
+    t('requests_approved'),
+    if (nextDay != null) t('out_when', {'when': describeWhen(nextDay, today: today)}),
+  ].join(' · '),
   Standing.loading => coming.join(' · '),
   Standing.partlyThere => t('partly_there'),
   Standing.there => t('arrived'),
@@ -321,6 +362,10 @@ Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) =>
     _caption(_nameAsked(requests, item), switch (entry.standing) {
       _ when requests.isRequestKept(entry) ?? false => [t('not_shared')],
       Standing.loading => [if (entry.request.is4k) t('in_4k'), ...captionComing(entry.download, now: requests.now())],
+      Standing.approved when requests.nextDayOf(entry.request) != null => [
+        t('out_when_alone', {'when': describeWhen(requests.nextDayOf(entry.request)!, today: requests.now())}),
+        if (entry.request.is4k) t('in_4k'),
+      ],
       final standing => [
         ?switch (standing) {
           Standing.there => t('arrived'),

@@ -206,10 +206,39 @@ OutsideTitle? mapTitle(
     normal: mapReport(media, title: title, is4k: false, viewer: viewer),
     in4k: mapReport(media, title: title, is4k: true, viewer: viewer),
     seasons: _mapSeasons(json, hasSpecials: hasSpecials),
+    outlook: isFilm ? _mapFilmOutlook(json) : _mapSeriesOutlook(json),
     collection: _number(_read<Map<String, Object?>>(json, 'collection'), 'id'),
     isMatched: isFilm || [_read<Map<String, Object?>>(json, 'externalIds'), media].any(_isMatched),
   );
 }
+
+/// The numbers TMDB has for the ways a film comes out. That of a festival or a first night helps nobody.
+const _inCinemas = {2, 3};
+const _atHome = {4, 5, 6};
+
+/// The first day in any country, because what can be watched at home in one can be had everywhere.
+Outlook _mapFilmOutlook(Object? json) {
+  final releases = [
+    for (final country in _list(_read<Map<String, Object?>>(json, 'releases'), 'results'))
+      ..._list(country, 'release_dates'),
+  ];
+  DateTime? firstOf(Set<int> kinds) => ([
+    for (final release in releases)
+      if (kinds.contains(_number(release, 'type'))) ?_calendarDay(release, 'release_date'),
+  ]..sort()).firstOrNull;
+  return Outlook(homeDay: firstOf(_atHome), cinemaDay: firstOf(_inCinemas) ?? _calendarDay(json, 'releaseDate'));
+}
+
+Outlook _mapSeriesOutlook(Object? json) => Outlook(
+  episodes: [
+    for (final first in [..._list(json, 'seasons'), _read<Map<String, Object?>>(json, 'nextEpisodeToAir')])
+      if ((_number(first, 'seasonNumber'), _calendarDay(first, 'airDate')) case (final season?, final day?))
+        (season: season, day: day),
+  ],
+);
+
+/// The day on a calendar here. What comes after it says nothing.
+DateTime? _calendarDay(Object? json, String field) => DateTime.tryParse(_text(json, field)?.split('T').first ?? '');
 
 bool _isMatched(Object? json) => (_number(json, 'tvdbId') ?? 0) > 0;
 

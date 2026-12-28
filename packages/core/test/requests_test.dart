@@ -554,6 +554,27 @@ void main() {
       expect(sut.revision.value, before + 1);
     });
 
+    test('knows when something that was asked for comes out once its page was read', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/9': {...newTitle(9), 'releaseDate': '2027-03-05'},
+      });
+      final request = TitleRequest(
+        id: 1,
+        title: (kind: OutsideKind.film, number: 9),
+        status: RequestStatus.approved,
+        is4k: false,
+        askerId: 2,
+        askerName: 'someone',
+        askedAt: DateTime.utc(2026),
+        changedAt: DateTime.utc(2026),
+      );
+      expect(sut.nextDayOf(request), isNull);
+
+      await sut.cards.get(request.title);
+
+      expect(sut.nextDayOf(request), DateTime(2027, 3, 5));
+    });
+
     test('of a request for seasons has only the download of those', () {
       Download of(List<int> seasons) => Download([
         for (final season in seasons)

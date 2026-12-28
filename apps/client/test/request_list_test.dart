@@ -128,6 +128,17 @@ void main() {
     });
   }
 
+  testWidgets('says when something approved comes out, on a line and on a card', (tester) async {
+    final wish = Wish(1, askerId: 1, status: 2, release: '2015-02-03');
+    final ctx = await _openList(tester, DiscoverServer([wish], permissions: 32), cards: 1);
+
+    expect(find.text('Approved · out on 3 February'), findsOneWidget);
+    await ctx.back();
+
+    expect(find.text('Out on 3 February'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('follows a download, but not what waits for a yes, nor what is over', (tester) async {
     final wish = Wish(2, status: 2, downloads: [halfThere]);
     final server = DiscoverServer([Wish(1), wish]);

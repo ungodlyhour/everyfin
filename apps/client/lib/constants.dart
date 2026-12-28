@@ -105,6 +105,9 @@ const calmDelay = Duration(seconds: 4);
 /// How often the page of a title that is under way asks how it stands. Seerr itself asks Radarr and Sonarr once a minute.
 const titleRefresh = Duration(minutes: 1);
 
+/// How long Radarr and Sonarr may take to find what was approved. Then it is not to be had just now.
+const searchTime = Duration(hours: 1);
+
 /// To which times it is rounded up when something from outside arrives, by how far away that is, as nobody knows it to the
 /// minute. Whatever is nearer than the shortest time is only soon.
 const soonArrival = Duration(minutes: 10);

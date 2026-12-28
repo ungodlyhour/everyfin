@@ -313,6 +313,7 @@ class _RequestLinesState extends State<_RequestLines> {
       beside: _State(
         standing: _session.requests.standingOf(entry),
         download: entry.download,
+        nextDay: _session.requests.nextDayOf(entry.request),
         asker: widget.filter == RequestFilter.own
             ? t('request_own', {'when': describeWhen(askedAt, today: today)})
             : describeAsker(entry.request, today: today, isShort: Room.of(context).isNarrow),
@@ -324,10 +325,13 @@ class _RequestLinesState extends State<_RequestLines> {
 
 /// What became of a request, and who asked for it.
 class _State extends StatelessWidget {
-  const _State({required this.standing, required this.download, required this.asker});
+  const _State({required this.standing, required this.download, required this.nextDay, required this.asker});
 
   final Standing? standing;
   final Download? download;
+
+  /// On which it comes out.
+  final DateTime? nextDay;
   final String asker;
 
   @override
@@ -356,7 +360,7 @@ class _State extends StatelessWidget {
             if (sign case (:final icon, :final color)) Icon(icon, size: 20, color: color, semanticLabel: unsaid),
             Expanded(
               child: Text(
-                describeRequest(standing, coming: shown),
+                describeRequest(standing, coming: shown, nextDay: nextDay, today: now),
                 style: TextStyles.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

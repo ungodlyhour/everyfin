@@ -91,11 +91,17 @@ class Requests {
   /// The collection each known film belongs to.
   final _collections = <OutsideRef, int?>{};
 
+  final _outlooks = <OutsideRef, Outlook>{};
+
   /// Of titles that someone asked for, for lists that have only their numbers.
   late final cards = TitleCards(load: (title) async => (await _getTitle(title)).item, logger: _logger);
 
   /// As far as anything has said so.
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
+
+  /// When something of [request] comes out, if that is still ahead. Only known once its card is.
+  DateTime? nextDayOf(TitleRequest request) =>
+      _outlooks[request.title]?.nextDay(today: now(), seasons: request.seasons);
 
   /// Whether [item] is on our server, but not for this person. Null as long as nobody knows.
   bool? isKept(BaseItemDto item) => _isKept(reportOf(item), item.id!);
@@ -390,6 +396,7 @@ class Requests {
     final answer = known.withDownloads(normal: _tell(known.normal).download, in4k: _tell(known.in4k).download);
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
     _collections[title] = answer.collection;
+    _outlooks[title] = answer.outlook;
     return answer;
   }
 

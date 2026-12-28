@@ -145,6 +145,37 @@ typedef OutsideCard = ({BaseItemDto item, Report report});
 /// A series Sonarr finds by its name.
 typedef SeriesMatch = ({int number, String name, int? year, String? overview});
 
+/// When there is something of a title to be had at all, as far as anybody knows. All of these are days.
+class Outlook {
+  const Outlook({this.homeDay, this.cinemaDay, this.episodes = const []});
+
+  /// The first on which a film can be watched at home, wherever that is.
+  final DateTime? homeDay;
+
+  /// The first on which it is in cinemas.
+  final DateTime? cinemaDay;
+
+  /// On which episodes of a series come out, as far as the service says so: the first of each season, and the next one.
+  final List<({int season, DateTime day})> episodes;
+
+  /// The next one, from [today] on. Of a series that of its [seasons], or of any without them.
+  DateTime? nextDay({required DateTime today, List<int> seasons = const []}) {
+    final days = [
+      ?homeDay ?? cinemaDay,
+      for (final (:season, :day) in episodes)
+        if (seasons.isEmpty || seasons.contains(season)) day,
+    ].where((day) => !day.isBefore(_startOf(today)));
+    return days.isEmpty ? null : days.reduce((one, other) => one.isBefore(other) ? one : other);
+  }
+
+  /// Whether a film is only to be seen in cinemas so far, and nobody knows until when. Of an older one the day is just
+  /// missing.
+  bool isInCinemas(DateTime today) =>
+      homeDay == null && cinemaDay != null && !cinemaDay!.isAfter(today) && today.difference(cinemaDay!) < cinemaLimit;
+
+  static DateTime _startOf(DateTime time) => DateTime(time.year, time.month, time.day);
+}
+
 /// Everything the page of a title shows.
 class OutsideTitle {
   const OutsideTitle({
@@ -152,6 +183,7 @@ class OutsideTitle {
     this.normal = const Report(),
     this.in4k = const Report(),
     this.seasons = const [],
+    this.outlook = const Outlook(),
     this.collection,
     this.isMatched = true,
     this.inLibrary,
@@ -165,6 +197,8 @@ class OutsideTitle {
 
   /// Those that can exist on this server: with episodes, and specials only where it takes them. Specials come last.
   final List<BaseItemDto> seasons;
+
+  final Outlook outlook;
 
   /// The number of the collection a film belongs to.
   final int? collection;
@@ -196,6 +230,7 @@ class OutsideTitle {
     normal: this.normal.withDownload(normal),
     in4k: this.in4k.withDownload(in4k),
     seasons: seasons,
+    outlook: outlook,
     collection: collection,
     isMatched: isMatched,
     inLibrary: inLibrary,
@@ -210,6 +245,7 @@ class OutsideTitle {
         normal: normal._having(ownSeasons),
         in4k: in4k,
         seasons: seasons,
+        outlook: outlook,
         collection: collection,
         isMatched: isMatched,
         inLibrary: ours,

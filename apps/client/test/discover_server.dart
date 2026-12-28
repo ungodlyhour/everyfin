@@ -21,6 +21,7 @@ class Wish {
     int? mediaStatus,
     this.serverId,
     this.downloads = const [],
+    this.release = '2010-03-01',
   }) : askerName = askerName ?? (askerId == 1 ? 'Zed' : 'Ann $askerId'),
        mediaStatus = mediaStatus ?? (status == 5 ? 5 : status);
 
@@ -43,8 +44,13 @@ class Wish {
   /// What Radarr or Sonarr load of it.
   List<Map<String, Object?>> downloads;
 
+  final String release;
+
   /// As the test begins, on the first of January 2015.
   DateTime _askedAt = DateTime(2014, 12, 30, 12).toUtc();
+
+  /// When it was decided.
+  DateTime? _changedAt;
 
   void askedLongAgo() => _askedAt = DateTime(2014).toUtc();
 
@@ -68,7 +74,7 @@ class Wish {
     'status': status,
     'is4k': is4k,
     'createdAt': '$_askedAt',
-    'updatedAt': '$_askedAt',
+    'updatedAt': '${_changedAt ?? _askedAt}',
     'requestedBy': {'id': askerId, 'displayName': askerName},
     'seasons': [
       for (final season in seasons) {'seasonNumber': season, 'status': status},
@@ -80,7 +86,7 @@ class Wish {
   Map<String, Object?> get title => {
     'id': number,
     isFilm ? 'title' : 'name': '${isFilm ? 'Wish' : 'Serial'} $number',
-    isFilm ? 'releaseDate' : 'firstAirDate': '2010-03-01',
+    isFilm ? 'releaseDate' : 'firstAirDate': release,
     'overview': 'What $number is about.',
     'externalIds': {'tvdbId': number},
     'seasons': [
@@ -124,7 +130,10 @@ class DiscoverServer {
       return refusal;
     }
 
-    wish.status = wish.mediaStatus = status;
+    wish
+      ..status = status
+      ..mediaStatus = status
+      .._changedAt = DateTime(2015).toUtc();
     return wish.answer;
   }
 

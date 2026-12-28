@@ -279,6 +279,62 @@ void main() {
     });
   });
 
+  group('when a title comes out', () {
+    Outlook read(OutsideRef title, Map<String, Object?> json) =>
+        mapTitle({'id': 1, ...json}, title, language: _english, hasSpecials: false)!.outlook;
+    Map<String, Object?> country(Map<int, String> releases) => {
+      'iso_3166_1': 'XX',
+      'release_dates': [
+        for (final MapEntry(key: type, value: day) in releases.entries)
+          {'type': type, 'release_date': '${day}T00:00:00.000Z'},
+      ],
+    };
+
+    test('is read from a recorded film, by the first country', () {
+      final Outlook(:homeDay, :cinemaDay) = readTitle('film-missing').outlook;
+
+      expect((homeDay, cinemaDay), (DateTime(2017, 2, 14), DateTime(2016, 11, 10)));
+    });
+
+    test('leaves out first nights, and days that are none', () {
+      final Outlook(:homeDay, :cinemaDay) = read(film, {
+        'releaseDate': '2027-01-01',
+        'releases': {
+          'results': [
+            country({1: '2026-01-01', 3: '2027-01-02', 5: '2027-05-01'}),
+            country({4: '2027-04-01', 6: 'some day'}),
+            null,
+          ],
+        },
+      });
+
+      expect((homeDay, cinemaDay), (DateTime(2027, 4), DateTime(2027, 1, 2)));
+    });
+
+    test('is the day that TMDB names for a film without any other', () {
+      expect(read(film, {'releaseDate': '2027-01-01'}).cinemaDay, DateTime(2027));
+      expect(read(film, {'releaseDate': ''}).cinemaDay, isNull);
+    });
+
+    test('is that of the seasons of a series, also of one without episodes, and of the next episode', () {
+      final outlook = read(series, {
+        'seasons': [
+          {'seasonNumber': 1, 'airDate': '2026-01-01', 'episodeCount': 10},
+          {'seasonNumber': 2, 'airDate': '2027-01-01', 'episodeCount': 0},
+          {'seasonNumber': 3, 'airDate': null, 'episodeCount': 0},
+        ],
+        'nextEpisodeToAir': {'seasonNumber': 1, 'episodeNumber': 5, 'airDate': '2026-12-30'},
+      });
+
+      expect(outlook.episodes, [
+        (season: 1, day: DateTime(2026)),
+        (season: 2, day: DateTime(2027)),
+        (season: 1, day: DateTime(2026, 12, 30)),
+      ]);
+      expect(outlook.homeDay, isNull);
+    });
+  });
+
   group('mapCard', () {
     test('fills an item the way the server would', () {
       final (:item, :report) = mapPage(recordedBody('films-with-states')).cards.first;

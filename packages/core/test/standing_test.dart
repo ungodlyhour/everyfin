@@ -3,6 +3,43 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('Outlook', () {
+    final today = DateTime(2026, 12, 28, 20);
+    DateTime day(int month, int day) => DateTime(2027, month, day);
+
+    for (final (name, sut, seasons, next) in [
+      ('a film for watching at home', Outlook(homeDay: day(2, 1), cinemaDay: day(1, 1)), <int>[], day(2, 1)),
+      ('a film of which only that is known', Outlook(cinemaDay: day(1, 1)), <int>[], day(1, 1)),
+      ('a film today', Outlook(homeDay: DateTime(2026, 12, 28)), <int>[], DateTime(2026, 12, 28)),
+      ('a film that is out already', Outlook(homeDay: DateTime(2026, 12, 27), cinemaDay: day(1, 1)), <int>[], null),
+      ('a film of which nothing is known', const Outlook(), <int>[], null),
+      (
+        'the first episode still to come of any season',
+        Outlook(episodes: [(season: 1, day: DateTime(2026)), (season: 3, day: day(3, 1)), (season: 2, day: day(2, 1))]),
+        <int>[],
+        day(2, 1),
+      ),
+      (
+        'an episode of the seasons that are wanted',
+        Outlook(episodes: [(season: 3, day: day(3, 1)), (season: 2, day: day(2, 1))]),
+        [1, 3],
+        day(3, 1),
+      ),
+    ]) {
+      test('has the day of $name', () => expect(sut.nextDay(today: today, seasons: seasons), next));
+    }
+
+    for (final (name, sut, isIn) in [
+      ('one that came out lately', Outlook(cinemaDay: DateTime(2026, 12)), true),
+      ('one that is not out', Outlook(cinemaDay: day(1, 1)), false),
+      ('an old one', Outlook(cinemaDay: DateTime(2026, 3)), false),
+      ('one that comes out for watching at home', Outlook(cinemaDay: DateTime(2026, 12), homeDay: day(2, 1)), false),
+      ('one of which nothing is known', const Outlook(), false),
+    ]) {
+      test('$name ${isIn ? 'is' : 'is not'} only in cinemas', () => expect(sut.isInCinemas(today), isIn));
+    }
+  });
+
   group('OutsideTitle', () {
     test('only seasons that nobody has or wants can be asked for, in each quality', () {
       final sut = OutsideTitle(
