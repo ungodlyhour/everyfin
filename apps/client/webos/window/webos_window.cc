@@ -26,7 +26,8 @@ constexpr int kArrowIsPicture = 0;
 
 constexpr int kSide = 1;
 constexpr int kBytesOfPixel = 4;
-/// `memfd_create` on ARM, and its MFD_CLOEXEC. TVs have it, and the C library that this is made with does not know it.
+/// `memfd_create` on ARM, and its MFD_CLOEXEC. TVs have it but for the oldest, and the C library that this is made with
+/// does not know it.
 constexpr long kMakeMemoryFile = 385;
 constexpr unsigned kCloseOnStart = 1;
 /// The TV sends the name of a film window right after it has made it.
@@ -62,6 +63,23 @@ const wl_webos_exported_listener kFilmListener = {
       }
     },
 };
+
+/// Something that the TV can look into as well. In a folder only on the oldest TVs: there may be none that the app can
+/// write to.
+int OpenShared() {
+  const int memory = static_cast<int>(syscall(kMakeMemoryFile, "arrow", kCloseOnStart));
+  const char* folder = getenv("HOME");
+  if (memory >= 0 || !folder) {
+    return memory;
+  }
+
+  std::string name = std::string(folder) + "/arrow-XXXXXX";
+  const int file = mkstemp(name.data());
+  if (file >= 0) {
+    unlink(name.c_str());
+  }
+  return file;
+}
 
 }  // namespace
 
@@ -152,8 +170,7 @@ void WebosWindow::SendArrow() {
 wl_buffer* WebosWindow::MakeEmptyPicture() {
   constexpr int kLine = kSide * kBytesOfPixel;
   constexpr int kSize = kLine * kSide;
-  // Not in a folder: there may be none that the app can write to.
-  const int file = memory_ ? static_cast<int>(syscall(kMakeMemoryFile, "arrow", kCloseOnStart)) : -1;
+  const int file = memory_ ? OpenShared() : -1;
   if (file < 0 || ftruncate(file, kSize) != 0) {
     perror("The app cannot hide the arrow");
     if (file >= 0) {
