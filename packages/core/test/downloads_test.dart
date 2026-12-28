@@ -1409,7 +1409,8 @@ void main() {
       await ctx.run(ctx.of().refresh);
       await ctx.run(() => ctx.of().removeTitles({for (final title in ctx.of().titles) title.id!}));
       expect(ctx.files, isEmpty);
-      expect(ctx.of().wishes, hasLength(1));
+      await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 5));
+      expect(ctx.of().wishes.single.readyCount, 5);
 
       home.add({
         'Id': 's2e7',

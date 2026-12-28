@@ -990,7 +990,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// are here stay, and so do those on their way that somebody has pressed for.
   Future<void> keepReady(DownloadWish wish, int readyCount) async {
     bool isWanted(BaseItemDto title) => readyCount > 0 || _isHere(title) || !wish.unasked.contains(title.id);
-    if (!wish.titles.any(isWanted)) {
+    // One that somebody has seen to its end has none until there is another episode.
+    if (readyCount == 0 && !wish.titles.any(isWanted)) {
       return remove(wish);
     }
 
