@@ -63,11 +63,9 @@ Future<void> _hear() async {
   final services = TvServices(logger);
   _say('answer ${await services.ask('com.palm.systemservice/time/getSystemTime')}');
   _say('no answer ${await services.ask('com.example.nobody/ask')}');
-  services.follow(
-    'com.webos.service.tvpower/power2/getPowerState',
-    const {},
-    onAnswer: (answer) => _say('power ${answer['state']}'),
-  );
+  const power = 'com.webos.service.tvpower/power2/getPowerState';
+  _say('power, asked once: ${(await services.ask(power))?['state']}');
+  services.follow(power, const {}, onAnswer: (answer) => _say('power ${answer['state']}'));
   final films = FilmWindow(logger: logger);
   _say('film window ${await films.open(isFree: true)}');
   await films.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));

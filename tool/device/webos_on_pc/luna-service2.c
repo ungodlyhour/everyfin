@@ -40,14 +40,18 @@ typedef bool (*Listener)(LSHandle*, LSMessage*, void*);
 
 enum { MOST_CALLS = 1000 };
 
-static struct {
+typedef struct {
   LSHandle* handle;
-  Listener listener;
+  Listener listener;  // none, once nobody listens any more
   void* data;
   const char* method;
+  bool is_once;
   bool is_refused;
-} calls[MOST_CALLS];
+} Call;
+static Call calls[MOST_CALLS];
 static unsigned long count;
+// The app asks on one thread, and what comes on the pipe is read on another. Both hold this while they look at the calls.
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
 typedef struct {
   unsigned long call;
@@ -56,20 +60,29 @@ typedef struct {
 
 static int deliver(void* data) {
   Answer* answer = data;
-  Listener listener = calls[answer->call].listener;
-  if (listener) {
+  pthread_mutex_lock(&lock);
+  const Call call = calls[answer->call];
+  // Whoever wants one answer has gone when a second one comes.
+  if (call.is_once) {
+    calls[answer->call].listener = NULL;
+  }
+  pthread_mutex_unlock(&lock);
+  if (call.listener) {
     LSMessage* message = calloc(1, sizeof *message);
     message->uses = 1;
     message->token = answer->call;
     message->payload = answer->payload;
-    fprintf(stderr, "[bus] -> %s %s\n", calls[answer->call].method, answer->payload);
-    listener(calls[answer->call].handle, message, calls[answer->call].data);
+    fprintf(stderr, "[bus] -> %s %s\n", call.method, answer->payload);
+    call.listener(call.handle, message, call.data);
     LSMessageUnref(message);
+  } else {
+    free(answer->payload);
   }
   free(answer);
   return 0;
 }
 
+// With the lock.
 static void answer(unsigned long call, const char* payload) {
   Answer* made = malloc(sizeof *made);
   made->call = call;
@@ -167,12 +180,14 @@ static void* read_pipe(void* data) {
 
       *payload++ = 0;
       bool is_heard = false;
-      for (unsigned long call = 1; call <= count && call < MOST_CALLS; call++) {
-        if (!strcmp(calls[call].method, line) && !calls[call].is_refused) {
+      pthread_mutex_lock(&lock);
+      for (unsigned long call = 1; call <= count; call++) {
+        if (calls[call].listener && !strcmp(calls[call].method, line) && !calls[call].is_refused) {
           answer(call, payload);
           is_heard = true;
         }
       }
+      pthread_mutex_unlock(&lock);
       // An app that has not said that it is there is ended when somebody opens it again, and started anew.
       if (!is_heard && !strcmp(line, "registerNativeApp")) {
         fprintf(stderr, "[bus] the app never said that it is there, so the TV starts it anew\n");
@@ -231,18 +246,16 @@ bool LSGmainAttach(LSHandle* handle, void* loop, LSError* error) {
 bool LSGmainContextAttach(LSHandle* handle, void* context, LSError* error) { return listen_in(handle, context); }
 void* LSGmainGetContext(LSHandle* handle, LSError* error) { return handle->context; }
 
-bool LSCallFromApplication(LSHandle* handle, const char* address, const char* payload, const char* app,
-                           Listener listener, void* data, unsigned long* token, LSError* error) {
+// With the lock.
+static bool ask(Call asked, const char* address, const char* payload, unsigned long* token) {
   fprintf(stderr, "[bus] <- %s %s\n", address, payload);
   if (count + 1 >= MOST_CALLS) {
     return false;
   }
 
   unsigned long call = ++count;
-  calls[call].handle = handle;
-  calls[call].listener = listener;
-  calls[call].data = data;
-  calls[call].method = strdup(strrchr(address, '/') + 1);
+  asked.method = strdup(strrchr(address, '/') + 1);
+  calls[call] = asked;
   if (token) {
     *token = call;
   }
@@ -260,14 +273,26 @@ bool LSCallFromApplication(LSHandle* handle, const char* address, const char* pa
   }
   return true;
 }
+bool LSCallFromApplication(LSHandle* handle, const char* address, const char* payload, const char* app,
+                           Listener listener, void* data, unsigned long* token, LSError* error) {
+  pthread_mutex_lock(&lock);
+  bool is_asked = ask((Call){.handle = handle, .listener = listener, .data = data}, address, payload, token);
+  pthread_mutex_unlock(&lock);
+  return is_asked;
+}
 bool LSCallFromApplicationOneReply(LSHandle* handle, const char* address, const char* payload, const char* app,
                                    Listener listener, void* data, unsigned long* token, LSError* error) {
-  return LSCallFromApplication(handle, address, payload, app, listener, data, token, error);
+  pthread_mutex_lock(&lock);
+  bool is_asked = ask((Call){.handle = handle, .listener = listener, .data = data, .is_once = true}, address, payload, token);
+  pthread_mutex_unlock(&lock);
+  return is_asked;
 }
 bool LSCallCancel(LSHandle* handle, unsigned long call, LSError* error) {
+  pthread_mutex_lock(&lock);
   if (call < MOST_CALLS) {
     calls[call].listener = NULL;
   }
+  pthread_mutex_unlock(&lock);
   return true;
 }
 bool LSCallSetTimeout(LSHandle* handle, unsigned long call, int milliseconds, LSError* error) { return true; }

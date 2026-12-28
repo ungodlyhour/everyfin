@@ -33,6 +33,11 @@ expect_none() {
   if grep -qE -- "$2" "$out/both.log"; then echo "  FAIL $1: $(grep -E -m 1 -- "$2" "$out/both.log")"; failed=1; else echo "  ok   $1"; fi
 }
 both() { cat "$out/app.log" "$out/tv.log" >"$out/both.log"; }
+expect_once() {
+  local times
+  times=$(grep -cE -- "$2" "$out/both.log")
+  if [ "$times" = 1 ]; then echo "  ok   $1"; else echo "  FAIL $1: \"$2\" is there $times times"; failed=1; fi
+}
 
 buttons=(red green yellow blue channelup channeldown guide play pause stop rewind forward up down left right ok back)
 PATIENCE=0.6 try "The remote" "${buttons[@]}" 1 9 0 293 294 289 290 291 292 303 614 614 hold:down move:"500 300" up move:"600 300" click wheel:1
@@ -41,8 +46,7 @@ for button in "${buttons[@]}" 1 9 0; do expected+=("heard: button down $button\$
 expect "every button of Linux" "${expected[@]}"
 expect "the buttons that only remotes of LG have" "heard: button down channelup" "heard: button up channelup" "heard: button down channeldown" \
   "heard: button down red" "heard: button down green" "heard: button down yellow" "heard: button down blue" "heard: button down back"
-expect "an unknown button" "Nobody knows the button with the number 614"
-[ "$(grep -c "with the number 614" "$out/both.log")" = 1 ] || { echo "  FAIL an unknown button is told of more than once"; failed=1; }
+expect_once "an unknown button, told of once" "Nobody knows the button with the number 614"
 expect "a button that is held" "heard: button down down" "heard: button again down" "heard: button again down" "heard: button again down" "heard: button up down"
 expect "the pointer" "heard: pointer at 500 300" "heard: pointer at 600 300" "heard: press at 600 300" "heard: wheel [1-9]"
 expect "the arrow goes with a button, and comes with the pointer" "arrow is that of the TV" "arrow is a picture of the app" "arrow is that of the TV"
@@ -53,8 +57,9 @@ try "The TV" idle:5 down:left focus:0 up:left focus:1 left down:right hide up:ri
 both
 expect "it is told that the app is there" "The TV says of the app: .*registered"
 expect "its language, and another one" "heard: language de-DE" "heard: language zh-Hant-TW"
-expect "its services answer, once and again and again" "heard: answer {returnValue: true, utc" "heard: no answer null" "heard: power Active\$" \
-  "heard: power Active Standby"
+expect "its services answer, once and again and again" "heard: answer {returnValue: true, utc" "heard: no answer null" "heard: power, asked once: Active\$" \
+  "heard: power Active\$" "heard: power Active Standby"
+expect_once "and not whoever has asked for one answer and has it" "\[bus\] -> getPowerState .*Active Standby"
 expect "a window for films" "heard: film window _Window_Id_1"
 expect "a film has its place" "shows 0,0 720x576 of 0,0 720x576 at 320,180 1280x720"
 expect "out of sight and back" "heard: state paused" "heard: state resumed"
