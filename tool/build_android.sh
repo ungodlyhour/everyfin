@@ -7,8 +7,8 @@
 # ANDROID_KEYS is a folder outside of this repository with the key that every version has to be signed with, or else nobody
 # can install the next one over it. In it is key.properties, with storeFile (its name in that folder), storePassword, keyAlias
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
-# CAR_SCREEN=yes makes a file for people who install it by hand: Android Auto has the pages of the app on the screen of a car as
-# well then, while that is parked. It says that it is a game, so it is nothing for everybody. See docs/car.md.
+# CAR_SCREEN=yes makes another app, "Everyfin video", which stands beside the usual one: Android Auto has its pages on the screen of a
+# car while that is parked. It says that it is a game, so no shop takes it, and people install it by hand. See docs/car.md.
 # FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
 # cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
@@ -35,7 +35,7 @@ fi
 kind=apk
 made=flutter-apk/app-release.apk
 if [[ ${FOR_SHOPS:-} == yes ]]; then
-  [[ $car_screen == no ]] || { echo "No shop takes the file for the screen of a car, because it says that it is a game"; exit 1; }
+  [[ $car_screen == no ]] || { echo "No shop takes the app for the screen of a car, because it says that it is a game"; exit 1; }
   kind=appbundle
   made=bundle/release/app-release.aab
   set -- --dart-define=FOR_SHOPS=yes "$@"
@@ -115,12 +115,17 @@ if [[ $google_cast == yes ]]; then
 else
   check_without_google "$built/opened"
 fi
-# All kinds of files are built in the same folder. The door for a car, and that it is a game (0), are in one of them alone.
+# All kinds of files are built in the same folder. The door for a car, and that it is a game (0), are in one of them alone. That one
+# has no lists for a car, or Android Auto may show those and not its pages.
 for part in CAR_LAUNCHER 'appCategory[^ =]*="?0\b'; do
   has_part=no
   ! grep -E "$part" "$built/manifest.txt" >/dev/null || has_part=yes
   [[ $has_part == "$car_screen" ]] || { echo "What the screen of a car takes ($part) in it: $has_part, and wanted: $car_screen"; exit 1; }
 done
+if [[ $car_screen == yes ]] && grep -E 'com.google.android.gms.car.application|MediaBrowserService|MediaLibraryService' "$built/manifest.txt"; then
+  echo "The app for the screen of a car has lists for a car"
+  exit 1
+fi
 if [[ $google_cast == yes ]]; then
   "$root/tool/google_cast.py" asleep "$built/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml" \
     "$built/app/outputs/mapping/release/mapping.txt"

@@ -76,7 +76,7 @@ Future<Services> openServices(ClientPlatform platform, ClientLogger logger, Surr
 
 Services _newServices(ClientPlatform platform, ClientLogger logger, Surroundings around) {
   final identity = ClientIdentity(
-    client: appName,
+    client: appTitle,
     version: appVersion,
     device: platform.deviceName,
     deviceId: _readDeviceId(platform),

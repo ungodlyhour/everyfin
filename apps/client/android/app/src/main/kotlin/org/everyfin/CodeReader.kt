@@ -33,7 +33,8 @@ private const val QUESTION = 1
 /** Often enough for whoever holds the phone still for a moment, and it leaves the phone cool. */
 private const val LOOK_EVERY_MS = 100
 
-fun hasCamera(app: Context) = app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+/** The app for the screen of a car lets nobody else in, so it asks for none. */
+fun hasCamera(app: Context) = !app.isCarApp && app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
 /**
  * Reads codes with the camera, which is only on between "open" and "close". Its pictures go to the screen and are looked through

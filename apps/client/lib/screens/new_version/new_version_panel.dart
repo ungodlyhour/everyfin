@@ -132,8 +132,8 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
 
   Widget _buildStep(VersionStep step) => switch (step) {
     VersionWaiting(:final place) => _ask(
-      t('new_version_permit', {'app': appName}),
-      detail: t('new_version_permit_${keyOf(place)}', {'app': appName}),
+      t('new_version_permit', {'app': appTitle}),
+      detail: t('new_version_permit_${keyOf(place)}', {'app': appTitle}),
       actions: [
         RowAction(label: t('open_settings'), onSelect: () => unawaited(_openPermitPage())),
         _later,
@@ -146,7 +146,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     ),
     VersionReady(:final release) => _ask(
       t('new_version_ready', _names(release)),
-      detail: t('new_version_closes', {'app': appName}),
+      detail: t('new_version_closes', {'app': appTitle}),
       actions: [
         RowAction(label: t('install'), onSelect: () => unawaited(_finish())),
         _later,
@@ -154,19 +154,19 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     ),
     VersionInstalling(:final release) => QuestionPanel(
       title: t('new_version_installing', _names(release)),
-      detail: t('new_version_closes', {'app': appName}),
+      detail: t('new_version_closes', {'app': appTitle}),
       below: const Center(heightFactor: 1, child: Spinner()),
     ),
     VersionFailed(:final release, :final problem) => _ask(
       t('new_version_missing', _names(release)),
-      detail: t('new_version_${keyOf(problem)}', {'app': appName, 'address': sourceAddress}),
+      detail: t('new_version_${keyOf(problem)}', {'app': appTitle, 'address': sourceAddress}),
       actions: problem.isFinal || !_versions.canHave
           ? [RowAction(label: t('ok'), onSelect: _leave)]
           : [RowAction(label: t('try_again'), onSelect: _install), _later],
     ),
   };
 
-  static Map<String, String> _names(Release release) => {'app': appName, 'version': '${release.version}'};
+  static Map<String, String> _names(Release release) => {'app': appTitle, 'version': '${release.version}'};
 
   Widget _ask(String title, {required String detail, required List<RowAction> actions}) => QuestionPanel(
     title: title,

@@ -1,7 +1,6 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../platform/platform.dart';
@@ -54,7 +53,7 @@ class _ParkedGateState extends State<ParkedGate> {
         if (_isShut)
           ColoredBox(
             color: Palette.background,
-            child: MessagePanel(message: t('car_drives', {'app': appName})),
+            child: MessagePanel(message: t('car_drives', {'app': appTitle})),
           ),
       ],
     ),

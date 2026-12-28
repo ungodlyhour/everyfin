@@ -9,7 +9,7 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-/** Whether [door] is one of those for the home screen. That for the screen of a car (`src/carScreen`) stays open, whatever the icon. */
+/** Whether [door] is one of those for the home screen. The app for the screen of a car has more of them. */
 fun isIconDoor(door: String) = door.startsWith("org.everyfin.icon.")
 
 /**

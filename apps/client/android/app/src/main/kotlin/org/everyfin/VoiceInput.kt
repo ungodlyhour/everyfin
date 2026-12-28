@@ -75,7 +75,7 @@ class VoiceInput(private val app: Context, private val front: Front, messenger: 
      * is to look for a film by voice.
      */
     private fun find(): ServiceInfo? {
-        if (isFireTv(app) || front.isInCar) {
+        if (isFireTv(app) || front.isInCar || app.isCarApp) {
             return null
         }
 

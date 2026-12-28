@@ -151,7 +151,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     return ServicesScope(
       services: _services,
       child: WidgetsApp(
-        title: appName,
+        title: appTitle,
         color: Palette.background,
         textStyle: TextStyles.body,
         debugShowCheckedModeBanner: false,

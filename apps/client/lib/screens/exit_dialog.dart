@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../components/question.dart';
-import '../constants.dart';
 import '../i18n.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
@@ -24,7 +23,7 @@ Future<void> leaveApp(BuildContext context) async {
 Future<bool> _isSure(BuildContext context) async =>
     await askQuestion(
       context,
-      title: t('exit_question', {'app': appName}),
+      title: t('exit_question', {'app': appTitle}),
       answers: [(t('exit'), true), (t('stay'), false)],
     ) ??
     false;

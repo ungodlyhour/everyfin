@@ -2,7 +2,7 @@
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit] [part]
 # The version is the one in the manifest. They land in .toolchain/release: everyfin-<version>.tpk for Samsung TVs,
 # everyfin-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
-# everyfin-<version>.apk for Android and everyfin-<version>-car.apk for the screen of a car, see docs/car.md. newest.json beside
+# everyfin-<version>.apk for Android and everyfin-<version>-car.apk, an app of its own for the screen of a car, see docs/car.md. newest.json beside
 # them is what the app reads to find out about a new version, see tool/describe_release.py. everyfin-<version>-jellyfin.zip and
 # manifest.json are for servers, see tool/build_plugin.sh. They land in the folder "unpublished" as long as isPluginPublished in
 # constants.dart is false. everyfin-<version>.ipk is for LG TVs, and webos.json tells their Homebrew Channel about it, see
@@ -105,14 +105,12 @@ if [ -z "${ANDROID_KEYS:-}" ]; then
   "$folder/code/tool/describe_release.py" "$folder" "$version"
   exit
 fi
-# Puts the file $1 into the release as $2.
+# Puts the file $1 into the release as $2, and says in $content what is in it.
 take_android() {
-  local package=$folder/$2 content permissions
+  local package=$folder/$2
   cp "$folder/code/apps/client/build/android/$1" "$package"
-  # Android's tools choose the names in these two folders. Libraries bring permissions along, so those count as well.
+  # Android's tools choose the names in these two folders.
   content=$(open_package "$package" | grep -vE '^(META-INF|res)/')
-  permissions=$(ask_android "$2" aapt2 dump permissions | sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
-  check_content package_android.txt "$content"$'\n'"$permissions"
   sha256sum "$package"
 }
 
@@ -122,23 +120,30 @@ ask_android() {
   docker run --rm -v "$folder/$file:/app.apk:ro" "$android_image" bash -c '"$ANDROID_HOME"/build-tools/*/"$@" /app.apk' ask "$@"
 }
 
+# What Android's tools make by the manifest: they leave out code and pictures that it does not name.
+by_manifest='classes\.dex|resources\.arsc|assets/dexopt/.*|res/.*'
+
 # Everything that makes the file $1 what it is, in lines: who signed it, all of its manifest, and the checksum of every other
-# file. Numbers of pictures and lines are left out, because they change with every picture and line that is added.
+# file but those whose names are like $2. Numbers of pictures and lines are left out, because they change with every picture and
+# line that is added.
 describe_android() {
   ask_android "$1" apksigner verify --print-certs
   ask_android "$1" aapt2 dump xmltree --file AndroidManifest.xml |
     sed -E 's/^ +//; s/ \((line=[0-9]+|Raw: ".*")\)$//; s#http://schemas.android.com/apk/res/android:##; s/\(0x[0-9a-f]+\)//; s/=@0x[0-9a-f]+$/=@/'
-  unzip -v "$folder/$1" | awk '$8 && $8 != "AndroidManifest.xml" { print $7, $8 }'
+  unzip -v "$folder/$1" | awk '$8 { print $7, $8 }' | grep -vE " (AndroidManifest\.xml|$2)\$"
 }
 
 "$folder/code/tool/build_android.sh"
 take_android everyfin.apk "everyfin-$version.apk"
+# Libraries bring permissions along, so those count as well.
+permissions=$(ask_android "everyfin-$version.apk" aapt2 dump permissions | sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
+check_content package_android.txt "$content"$'\n'"$permissions"
 # Everything is there from the build before, apart from the manifest.
 CAR_SCREEN=yes "$folder/code/tool/build_android.sh"
 take_android everyfin-car.apk "everyfin-$version-car.apk"
 # So that is all that they may differ in, and only by what a car wants. Whatever holds for one holds for the other then.
-describe_android "everyfin-$version.apk" >"$folder/usual.txt"
-describe_android "everyfin-$version-car.apk" >"$folder/car.txt"
+describe_android "everyfin-$version.apk" "$by_manifest" >"$folder/usual.txt"
+describe_android "everyfin-$version-car.apk" "$by_manifest" >"$folder/car.txt"
 difference=$(diff --old-line-format='-%L' --new-line-format='+%L' --unchanged-line-format= "$folder"/{usual,car}.txt || [[ $? == 1 ]])
-check_content car_screen.txt "$difference"
+check_content car_app.txt "$difference"
 "$folder/code/tool/describe_release.py" "$folder" "$version"

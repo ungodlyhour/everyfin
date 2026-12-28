@@ -196,7 +196,9 @@ class AndroidPlatform implements ClientPlatform {
   AppMenus? get menus => null;
 
   @override
-  late final IconChoice iconChoice = SystemIcon(_logger, find: _device.findIcon, show: _device.showIcon);
+  late final IconChoice? iconChoice = isCarApp
+      ? null
+      : SystemIcon(_logger, find: _device.findIcon, show: _device.showIcon);
 
   /// The least is enough for a picture as large as the screen and the cards of a few rows. The graphics chip needs a third more
   /// than this, because Flutter keeps smaller copies of each picture to draw it small.

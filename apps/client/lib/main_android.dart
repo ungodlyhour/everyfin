@@ -3,9 +3,10 @@ import 'i18n.dart';
 import 'platform/android/android_platform.dart';
 import 'start_row_keeper.dart';
 
-/// `Program.kt` says in [args] what this runs on.
+/// `Program.kt` says in [args] what this runs on, and whether it is the app for the screen of a car.
 void main(List<String> args) {
-  final kind = DeviceKind.values.byName(args.single);
+  final kind = DeviceKind.values.byName(args.first);
+  isCarApp = args.contains('car');
   runClient(_loaderFor(kind), on: kind, licences: AndroidPlatform.licences);
 }
 

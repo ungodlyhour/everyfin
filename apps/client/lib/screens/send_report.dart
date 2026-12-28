@@ -17,7 +17,7 @@ Future<void> reportToServer(BuildContext context) async {
   Future<String?> send() async {
     final server = await client.system.getPublicSystemInfo();
     final report = writeReport(
-      app: '$appName $appVersion',
+      app: '$appTitle $appVersion',
       device: '${platform.deviceName}, software ${platform.software}',
       server: server.version,
       capabilities: platform.capabilities,

@@ -21,13 +21,15 @@ class PackageLists(unittest.TestCase):
             with self.subTest(package.name):
                 self.assertEqual(missing, [])
 
-    def test_know_what_the_file_for_the_screen_of_a_car_has_more(self):
-        parts = re.compile(r'\b(?:android:)?(name|targetActivity)="([^"]+)"')
-        manifest = (CLIENT / "android/app/src/carScreen/AndroidManifest.xml").read_text()
-        wanted = [(part, re.sub(r"^\.", "org.everyfin.", value)) for part, value in parts.findall(manifest)]
+    def test_know_what_the_app_for_the_screen_of_a_car_does_without(self):
+        manifest = (CLIENT / "android/app/src/carApp/AndroidManifest.xml").read_text()
+        wanted = [re.sub(r"^\.", "org.everyfin.", name) for name in re.findall(r'android:name="([^"]+)" tools:node="remove"', manifest)]
         self.assertTrue(wanted)
 
-        self.assertCountEqual(parts.findall((ROOT / "tool/toolchain/car_screen.txt").read_text()), wanted)
+        list_ = (ROOT / "tool/toolchain/car_app.txt").read_text()
+        for name in wanted:
+            with self.subTest(name):
+                self.assertIn(f'-A: name="{name}"', list_)
 
     def test_name_no_address_in_a_network_at_home(self):
         self.assertIn(HOME, (ROOT / "tool/release.sh").read_text())

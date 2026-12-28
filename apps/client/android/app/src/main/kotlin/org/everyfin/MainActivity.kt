@@ -21,6 +21,11 @@ private val FLUTTER_IS = RenderMode.surface
 /** Everything in the app that goes by how long a key is held was made for a TV that repeats it this often. */
 private const val REPEAT_MS = 100
 
+/** What the name of the app for the screen of a car ends with, see `src/carApp`. Its other half is that of the usual one beside it. */
+const val CAR_APP = ".car"
+
+val Context.isCarApp get() = packageName.endsWith(CAR_APP)
+
 /** A build for development has another name than this program, and stands beside the real one. */
 val Context.isForDevelopment get() = packageName != MainActivity::class.java.`package`?.name
 

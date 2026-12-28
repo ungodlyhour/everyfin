@@ -29,7 +29,7 @@ class Program private constructor(
     val picture = Picture()
     val engine: FlutterEngine = FlutterEngineGroup(app, flags.toTypedArray())
         .createAndRunEngine(
-            FlutterEngineGroup.Options(app).setAutomaticallyRegisterPlugins(false).setDartEntrypointArgs(listOf(kind.word))
+            FlutterEngineGroup.Options(app).setAutomaticallyRegisterPlugins(false).setDartEntrypointArgs(listOfNotNull(kind.word, "car".takeIf { app.isCarApp }))
                 .setDartEntrypoint(findStart(work)),
         )
     private val messenger = engine.dartExecutor.binaryMessenger

@@ -4,6 +4,8 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'constants.dart';
+
 const fallbackLanguage = 'en';
 
 /// What the texts call the device this runs on.
@@ -14,6 +16,13 @@ DeviceKind thisDevice = DeviceKind.other;
 
 /// Whether the app is a page in a browser there. Said along with [thisDevice].
 bool isPage = false;
+
+/// Whether this is the app for the screen of a car, which stands beside the usual one on a phone, see `docs/car.md`. Said along
+/// with [thisDevice].
+bool isCarApp = false;
+
+/// What this copy is called where the device or the server names it.
+String get appTitle => isCarApp ? '$appName video' : appName;
 
 /// How texts, dates and times are written for whoever is in front of the TV.
 typedef Reading = ({

@@ -10,7 +10,6 @@ import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
 import '../../components/step_page.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
@@ -143,7 +142,7 @@ class _SettingsViewState extends State<SettingsView> {
       ),
       (
         page: SettingRow(
-          label: '${t('about')} $appName',
+          label: '${t('about')} $appTitle',
           detail: () => describeVersion(services),
           setting: services.versions?.state,
           icon: AppIcons.star,

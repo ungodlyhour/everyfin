@@ -121,18 +121,65 @@ void main() {
     }
   });
 
-  test('is a game with a door for the screen of a car only in the file that is made for that', () {
-    final door = File('android/app/src/carScreen/AndroidManifest.xml').readAsStringSync();
-    expect(door, contains('android:appCategory="game" tools:replace="android:appCategory"'));
-    expect(door, contains('android:targetActivity=".MainActivity"'));
-    expect(findAll('<category android:name="([^"]+)"', door), ['android.intent.category.CAR_LAUNCHER']);
-    expect(door, isNot(contains('distractionOptimized')));
+  group('the app for the screen of a car', () {
+    final car = File('android/app/src/carApp/AndroidManifest.xml').readAsStringSync();
+    final (removed, replaced) = (
+      findAll('<[^>]* android:name="([^"]+)" tools:node="remove"/>', car),
+      findAll('<service android:name="([^"]+)" android:exported="false" tools:replace="android:exported">', car),
+    );
 
-    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
-    expect(gradle, contains('wish("CAR_SCREEN") == "yes"'));
-    expect(gradle, matches(r'if \(isForCarScreen\) \{\s+sourceSets[^\n]+src/carScreen/AndroidManifest[.]xml'));
-    final installer = read('kotlin/org/everyfin/Installer.kt').split('fun isForCarScreen()')[1].split('\n    }\n')[0];
-    expect(installer, contains('"android.intent.category.CAR_LAUNCHER"'), reason: 'an update would lose it');
+    test('is one of its own, and a game with a door for that, as Android Auto wants it', () {
+      expect(car, contains('android:appCategory="game"'));
+      expect(findAll('<category android:name="([^"]+)"', car), [
+        'android.intent.category.LAUNCHER',
+        'android.intent.category.CAR_LAUNCHER',
+      ]);
+      expect(findAll('android:targetActivity="([^"]+)"', car).toSet(), {'.MainActivity'});
+      expect(car, isNot(contains('distractionOptimized')));
+
+      final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+      expect(gradle, contains('wish("CAR_SCREEN") == "yes"'));
+      expect(gradle, matches(r'if \(isCarApp\) \{\s+sourceSets[^\n]+src/carApp/AndroidManifest[.]xml'));
+      expect(read('kotlin/org/everyfin/MainActivity.kt'), contains('const val CAR_APP = ".car"'));
+      expect(gradle, contains('"car".takeIf { isCarApp }).joinToString(".")'));
+    });
+
+    test('says nothing of lists for a car and takes no addresses, which are both for the usual one', () {
+      expect(removed, contains('com.google.android.gms.car.application'));
+      expect(replaced, ['.PlayService']);
+      for (final (kind, name) in [('activity', '.MainActivity'), ('service', '.PlayService')]) {
+        expect(car, matches('<$kind android:name="$name"[^>]*>\\s*<intent-filter tools:node="removeAll"/>'));
+      }
+    });
+
+    test('has nothing in it for a TV, and asks for neither the camera nor the microphone', () {
+      expect(
+        removed,
+        containsAll([
+          'com.android.providers.tv.permission.READ_EPG_DATA',
+          'com.android.providers.tv.permission.WRITE_EPG_DATA',
+          'android.permission.CAMERA',
+          'android.permission.RECORD_AUDIO',
+          '.StartPageJob',
+          '.StartPictures',
+        ]),
+      );
+      // Whatever it takes away has to be there under that name, or it would take away nothing.
+      for (final name in removed) {
+        expect(manifest, contains('android:name="$name"'));
+      }
+    });
+
+    test('has one icon, which is another one than that of the usual app', () {
+      final icons = findAll('android:icon="@drawable/([^"]+)"', car);
+
+      expect(icons.toSet(), hasLength(1));
+      expect(icons.first, isNot('icon_${keyOf(AppIcon.values.first)}'));
+      expect([
+        '.icon.${AppIcon.values.first.name}',
+        ...removed.where((name) => name.startsWith('.icon.')),
+      ], AppIcon.values.map((icon) => '.icon.${icon.name}'));
+    });
   });
 
   test('cannot install new versions of itself in the file for shops, which take none that can', () {

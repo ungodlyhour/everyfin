@@ -40,7 +40,7 @@ private val PICTURE = Regex("[0-9A-Za-z-]+")
 
 /** Fire OS and Android before 8 may have none. */
 fun hasStartPage(app: Context) =
-    Build.VERSION.SDK_INT >= 26 && app.packageManager.resolveContentProvider(TvContract.AUTHORITY, 0) != null
+    !app.isCarApp && Build.VERSION.SDK_INT >= 26 && app.packageManager.resolveContentProvider(TvContract.AUTHORITY, 0) != null
 
 /** What Dart wants on the start page, see `StartTitle` there. */
 data class StartTitle(

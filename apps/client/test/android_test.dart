@@ -152,13 +152,20 @@ void main() {
 
   test('asks the system which icon it shows, and has it show another one', () async {
     description['icon'] = 'moonlight';
-    final sut = (await load()).iconChoice;
+    final sut = (await load()).iconChoice!;
     await pumpEventQueue();
     expect((sut.icon.value, sut.reach), (AppIcon.moonlight, IconReach.everywhere));
 
     expect(await sut.choose(AppIcon.seaGreen), isTrue);
 
     expect((calls.last.method, calls.last.arguments), ('showIcon', 'seaGreen'));
+  });
+
+  test('has one icon in the app for the screen of a car, which nobody changes', () async {
+    isCarApp = true;
+    addTearDown(() => isCarApp = false);
+
+    expect((await load()).iconChoice, isNull);
   });
 
   test('asks for no icon while it starts', () async {

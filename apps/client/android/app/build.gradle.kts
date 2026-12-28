@@ -11,8 +11,8 @@ fun wish(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() 
 /** Another app beside the real one, with settings of its own, as tool/build_android.sh makes for development. */
 val suffix = wish("APP_SUFFIX")
 
-/** Whether Android Auto may have the pages on the screen of a car. See tool/build_android.sh. */
-val isForCarScreen = wish("CAR_SCREEN") == "yes"
+/** Whether this is the app for the screen of a car, which stands beside the usual one. See tool/build_android.sh. */
+val isCarApp = wish("CAR_SCREEN") == "yes"
 
 /** Whether this goes to a shop, which sees to new versions itself. See tool/build_android.sh. */
 val isForShops = wish("FOR_SHOPS") == "yes"
@@ -37,9 +37,8 @@ android {
     useLibrary("android.car")
 
     defaultConfig {
-        applicationId = "org.everyfin"
-        applicationIdSuffix = suffix?.let { ".$it" }
-        manifestPlaceholders["label"] = if (suffix == null) "Everyfin" else "Everyfin ($suffix)"
+        applicationId = listOfNotNull("org.everyfin", suffix, "car".takeIf { isCarApp }).joinToString(".")
+        manifestPlaceholders["label"] = listOfNotNull("Everyfin", "video".takeIf { isCarApp }, suffix?.let { "($it)" }).joinToString(" ")
         // Android 7.1. Newer than 16 would have to ask before it may look for servers at home.
         minSdk = 25
         targetSdk = 36
@@ -67,8 +66,8 @@ android {
         }
     }
 
-    if (isForCarScreen) {
-        sourceSets.getByName("release").manifest.srcFile("src/carScreen/AndroidManifest.xml")
+    if (isCarApp) {
+        sourceSets.getByName("release").manifest.srcFile("src/carApp/AndroidManifest.xml")
     }
     if (isForShops) {
         sourceSets.getByName("release").manifest.srcFile("src/shops/AndroidManifest.xml")

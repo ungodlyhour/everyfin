@@ -79,7 +79,7 @@ class AboutPage extends StatefulWidget {
     ),
     if (state.newer case final Release newer when canInstall)
       SettingRow(
-        label: t('new_version_offer', {'app': appName, 'version': '${newer.version}'}),
+        label: t('new_version_offer', {'app': appTitle, 'version': '${newer.version}'}),
         detail: () => newer.news,
         icon: AppIcons.star,
         onSelect: showNewVersion,
@@ -117,7 +117,7 @@ class _AboutPageState extends State<AboutPage> {
       ObserveAll([?_services.versions?.state, ?_services.platform.car?.state], builder: _buildPage);
 
   Widget _buildPage(BuildContext context) => SettingsPage(
-    title: appName,
+    title: appTitle,
     detail: _describeDevice(_services),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
     aside: AboutPage._opensCode(context) ? null : const QrView('https://$sourceAddress', size: _codeSize),
