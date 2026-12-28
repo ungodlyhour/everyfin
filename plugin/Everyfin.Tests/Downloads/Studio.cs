@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Jellyfin.Data;
@@ -43,6 +44,7 @@ internal sealed class Studio : IPlace, IDisposable
         #!/bin/sh
         here=$(dirname "$0")
         echo "$*" >> "$here/lines"
+        echo $$ > "$here/process"
         box() { printf '\000\000\000\020moofAAAAAAAA' > "$1"; }
         case "$*" in
         *whole.mp4)
@@ -116,6 +118,9 @@ internal sealed class Studio : IPlace, IDisposable
 
     /// <summary>What ffmpeg was told, one after the other.</summary>
     public string[] Told => File.Exists(At("lines")) ? File.ReadAllLines(At("lines")) : [];
+
+    /// <summary>Whether the last ffmpeg is still there.</summary>
+    public bool IsRunning => Process.GetProcesses().Any(process => process.Id == int.Parse(File.ReadAllText(At("process")), CultureInfo.InvariantCulture));
 
     /// <summary>All that lies there of films, with the names of folders and orders left out.</summary>
     public string[] Files => Directory.Exists(Downloads)
@@ -222,7 +227,7 @@ internal sealed class Studio : IPlace, IDisposable
     public Quiet NewQuiet() => new(Jellyfin.Paths, _library, Jellyfin.TaskManager, Jellyfin.Tv, Jellyfin.Clock);
 
     /// <summary>With as much room as there is, and at any time.</summary>
-    public Conversion NewConversion() => new(Orders, NewVersions(), NewLines(), NewStock(), new(_encoder), Jellyfin.Clock, LoggerFactory.Create(builder => builder.AddProvider(Log)).CreateLogger<Conversion>())
+    public Conversion NewConversion() => new(Orders, NewVersions(), NewLines(), NewStock(), new(_encoder, Jellyfin.Clock), Jellyfin.Clock, LoggerFactory.Create(builder => builder.AddProvider(Log)).CreateLogger<Conversion>())
     {
         Setup = new(new(default, default, TimeZoneInfo.Utc), long.MaxValue),
     };

@@ -106,7 +106,7 @@ public sealed class ConversionTests : IDisposable
         var film = _jellyfin.Order(_kim, _jellyfin.AddFilm());
         var sut = _jellyfin.NewConversion();
         await BreakOff(sut, "1");
-        var folder = _jellyfin.Jellyfin.At($"cache/everyfin/downloads/{_jellyfin.Find(film).Folder}");
+        var folder = Folder(_jellyfin.Find(film).Folder!);
         const string Script = "exec 3> 1.mp4.tmp; echo ready; read -r _; echo late >&3; echo late > 0.mp4; echo late > list-0.m3u8";
         using var left = Process.Start(new ProcessStartInfo("sh", ["-c", Script]) { WorkingDirectory = folder, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
         Assert.Equal("ready", await left.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken));
@@ -214,6 +214,35 @@ public sealed class ConversionTests : IDisposable
         Assert.Single(_jellyfin.Log.Lines);
         sut.Tidy();
         Assert.False(held.Exists && Directory.Exists(held.FullName));
+    }
+
+    // Such as graphics or a disk that never answer. Everything else would wait for it.
+    [Theory]
+    [InlineData("0")]
+    [InlineData("2")]
+    [InlineData("sound")]
+    public async Task One_that_writes_nothing_any_more_is_ended(string at)
+    {
+        var film = _jellyfin.Order(_kim, _jellyfin.AddFilm());
+        var sut = _jellyfin.NewConversion();
+        var (how, half) = GetWay(at);
+        _jellyfin.Tell(how, at);
+        var making = sut.Do(FindNext(sut)!, End);
+        await Until(() => _jellyfin.Files.Contains(half));
+
+        // One that is slow goes on for as long as it writes something now and then.
+        await PassTimeToWrite(making);
+        var another = Path.Combine(Folder(_jellyfin.Find(film).Folder!), "another");
+        File.WriteAllText(another, "");
+        File.SetLastWriteTimeUtc(another, DateTime.UtcNow.AddMinutes(1));
+        await PassTimeToWrite(making);
+        Assert.Equal((false, true), (making.IsCompleted, _jellyfin.IsRunning));
+
+        await PassTimeToWrite(making);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => making);
+        Assert.False(_jellyfin.IsRunning);
+        Assert.Equal((_jellyfin.Jellyfin.Clock.GetUtcNow(), 0), (_jellyfin.Find(film).FailedAt, _jellyfin.Files.Length));
     }
 
     [Fact]
@@ -510,16 +539,31 @@ public sealed class ConversionTests : IDisposable
         }
     }
 
+    /// <summary>How ffmpeg is made to hang there, and what lies there then.</summary>
+    private static (string How, string Half) GetWay(string at) => at == "sound" ? ("hang-sound", "whole.mp4") : ("hang", $"{at}.mp4.tmp");
+
     /// <summary>Stops it in this piece, or while the sound is added.</summary>
-    private async Task BreakOff(Conversion sut, string at)
+    private async Task BreakOff(Conversion sut, string at, (string How, string Half)? way = null, Action? meanwhile = null)
     {
-        var (how, half) = at == "sound" ? ("hang-sound", "whole.mp4") : ("hang", $"{at}.mp4.tmp");
+        var (how, half) = way ?? GetWay(at);
         _jellyfin.Tell(how, at);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(End);
         var making = sut.Do(FindNext(sut)!, stop.Token);
         await Until(() => _jellyfin.Files.Contains(half));
+        meanwhile?.Invoke();
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);
         _jellyfin.Untell(how);
     }
+
+    /// <summary>Lets it pass, and somebody look what was written.</summary>
+    private async Task PassTimeToWrite(Task making)
+    {
+        var clock = _jellyfin.Jellyfin.Clock;
+        await Until(() => clock.IsWaitingFor(Ffmpeg.TimeToWrite));
+        clock.Pass(Ffmpeg.TimeToWrite);
+        await Until(() => making.IsCompleted || clock.IsWaitingFor(Ffmpeg.TimeToWrite));
+    }
+
+    private string Folder(string name) => _jellyfin.Jellyfin.At($"cache/everyfin/downloads/{name}");
 }
