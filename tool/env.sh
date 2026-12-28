@@ -108,6 +108,8 @@ check_apple_keys() {
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {
-  mkdir -p "$1"
+  mkdir -p "$1/plugin"
   rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs} "$1/"
+  # What the plugin answers, which tests of the app read.
+  rsync -a --delete "$root/plugin/examples" "$1/plugin/"
 }
