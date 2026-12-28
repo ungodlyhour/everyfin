@@ -181,6 +181,10 @@ const sessionLoanLimit = Duration(seconds: 2);
 /// last minute was silent, and then deletes the files.
 const leftConversionLimit = Duration(seconds: 130);
 
+/// How long a copy of the app may take to learn from the others which seat is free, see `ChannelSeats`. As a rule that is a
+/// few milliseconds.
+const seatLimit = Duration(seconds: 1);
+
 /// How much louder or quieter one press makes it, in percent.
 const volumeStep = 5;
 

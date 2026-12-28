@@ -12,6 +12,7 @@ import 'browser_clock.dart';
 import 'browser_controls.dart';
 import 'browser_files.dart';
 import 'browser_name.dart';
+import 'browser_note.dart';
 import 'browser_relay.dart';
 import 'browser_small_window.dart';
 import 'browser_store.dart';
@@ -62,9 +63,9 @@ class WebPlatform implements ClientPlatform {
   @override
   final BrowserStore store;
 
-  /// Every tab has the same one.
+  /// For all tabs.
   @override
-  bool get isAlone => false;
+  final SharedNote sharedNote = BrowserNote(name: nameOfStore(Uri.base));
 
   @override
   final ServerPage page;

@@ -521,8 +521,9 @@ abstract interface class ClientPlatform {
 
   KeyValueStore get store;
 
-  /// Whether no other copy of the app can have the same [store] open meanwhile.
-  bool get isAlone;
+  /// What this copy of the app and any others tell each other that have the same [store] open meanwhile. Null where there can
+  /// be none.
+  SharedNote? get sharedNote;
 
   DeviceClock get clock;
 

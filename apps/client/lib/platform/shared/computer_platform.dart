@@ -19,6 +19,14 @@ import 'mpv/mpv_player.dart';
 import 'playlist_relay.dart';
 import 'window_full_screen.dart';
 
+/// On a disk that has no locks nobody can write without another copy doing it as well.
+class _UnreadableNote implements SharedNote {
+  const _UnreadableNote();
+
+  @override
+  Future<void> change(String Function(String? text) write) => Future.error(UnsupportedError('This disk has no locks'));
+}
+
 /// What is the same on every computer.
 abstract class ComputerPlatform implements ClientPlatform {
   /// [http] fetches the pictures.
@@ -28,7 +36,7 @@ abstract class ComputerPlatform implements ClientPlatform {
     required KeptFiles files,
     required HttpClient http,
   }) : store = files.store,
-       isAlone = files.isAlone,
+       sharedNote = files.isAlone ? null : const _UnreadableNote(),
        _cache = files.cache,
        _http = http {
     fullScreen = WindowFullScreen(hasWindow: hasWindow);
@@ -54,7 +62,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
-  final bool isAlone;
+  final SharedNote? sharedNote;
 
   @override
   final PlaylistRelay relay = LoopbackRelay();

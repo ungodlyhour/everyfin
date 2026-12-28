@@ -83,7 +83,7 @@ class TvosPlatform implements ClientPlatform {
   final KeyValueStore store;
 
   @override
-  bool get isAlone => true;
+  SharedNote? get sharedNote => null;
 
   @override
   final DeviceClock clock = AppleClock();

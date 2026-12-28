@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'memory_note.dart';
 
 const _end = 'DELETE /Videos/ActiveEncodings';
 const _report = 'POST /Sessions/Playing/Stopped';
@@ -79,6 +80,7 @@ class _Context {
   });
   final changes = <LibraryChange>[];
   final store = _SlowStore();
+  final note = MemoryNote();
   OpenStreams streams = OpenStreams();
   bool isKnown = true;
   Duration now = Duration.zero;
@@ -164,12 +166,12 @@ class _Context {
     List<Map<String, Object?>?> after = const [_still],
   }) => showSession(playing: null, before: before, after: after);
 
-  /// Another copy of the app that has the same [store] open, as another tab of a browser has.
+  /// Another copy of the app on the same device, as another tab of a browser is.
   PlaybackReporter openCopy() => PlaybackReporter(
     client: server.client(),
     logger: MemoryLogger(),
     queue: PlayQueue(),
-    seats: ChannelSeats(store: store, now: () => time),
+    seats: ChannelSeats(note: note, now: () => time),
     now: () => time,
   );
 

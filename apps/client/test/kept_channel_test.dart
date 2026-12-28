@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../../packages/core/test/memory_note.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
 
@@ -60,13 +61,14 @@ void main() {
 
   testWidgets('nothing is kept of an open channel where another copy of the app may have it', (tester) async {
     final ctx = TestContext(tester, _tunesIn);
-    ctx.platform.isAlone = false;
+    final note = ctx.platform.sharedNote = MemoryNote();
     await ctx.start();
 
     await ctx.play(newChannel(1));
 
     expect(ctx.server.to('/Sessions/Playing/Progress'), isNotEmpty);
     expect(ctx.platform.store.read(_key), isNull);
+    expect(note.text, isNotNull, reason: 'the others learn of it');
     await ctx.finish();
   });
 

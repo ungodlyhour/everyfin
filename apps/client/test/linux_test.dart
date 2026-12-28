@@ -1,6 +1,7 @@
 @TestOn('!windows')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:client/platform/linux/linux_discovery.dart';
@@ -13,6 +14,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 import 'pretend_computer.dart';
+
+/// Of a disk that has no locks.
+class _FileWithoutLock extends Fake implements File, RandomAccessFile {
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) async => this;
+
+  @override
+  Future<RandomAccessFile> lock([FileLock mode = FileLock.exclusive, int start = 0, int end = -1]) =>
+      throw const FileSystemException('', '', OSError('', _notSupported));
+
+  static const _notSupported = 95;
+
+  @override
+  Future<void> close() async {}
+}
 
 void main() {
   group('findSoundOutputs', () {
@@ -62,6 +78,19 @@ void main() {
 
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
+  });
+
+  test('is nobody else to a server when it cannot see whether there is another copy', () async {
+    PretendComputer();
+    final sut = await IOOverrides.runZoned(
+      () => LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null),
+      createFile: (path) => path.endsWith('/lock') ? _FileWithoutLock() : Zone.root.run(() => File(path)),
+    );
+
+    final seats = [for (var copy = 0; copy < 2; copy++) await ChannelSeats(note: sut.sharedNote!).take()];
+
+    expect(seats.toSet(), hasLength(2));
+    expect(seats, everyElement(greaterThan(1)));
   });
 
   test('finds servers behind a firewall', () async {

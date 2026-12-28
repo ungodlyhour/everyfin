@@ -175,7 +175,10 @@ class PlaybackReporter {
       return;
     }
 
-    final seat = channel.isConverted ? _seats?.take() ?? 1 : 1;
+    final seat = switch (_seats) {
+      final ChannelSeats seats when channel.isConverted => await seats.take(),
+      _ => 1,
+    };
     _viewer = seat == 1 ? _client : _client.on('${_client.identity.deviceId}-$seat');
     _claimed = plan;
     _isInSession = true;

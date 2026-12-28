@@ -959,7 +959,7 @@ class Session {
           queue: queue,
           now: _services.clock.steadyNow,
           streams: _services.openStreamsOf(account),
-          kept: _services.platform.isAlone
+          kept: _services.platform.sharedNote == null
               ? KeptChannel(
                   store: _services.platform.store,
                   accountId: account.id,
@@ -969,7 +969,10 @@ class Session {
                   logger: _services.logger,
                 )
               : null,
-          seats: _services.platform.isAlone ? null : ChannelSeats(store: _services.platform.store),
+          seats: switch (_services.platform.sharedNote) {
+            final SharedNote note => ChannelSeats(note: note),
+            null => null,
+          },
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),

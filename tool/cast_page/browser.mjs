@@ -46,9 +46,9 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
 
   return {
     ...page,
-    /** Another tab of the same browser, which comes to the front. */
-    async openTab(url) {
-      const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });
+    /** Another tab of the same browser, which comes to the front. The first one stays in sight when this is in a window [isBeside] it. */
+    async openTab(url, { isBeside = false } = {}) {
+      const { targetId } = await page.send('Target.createTarget', { url: 'about:blank', newWindow: isBeside });
       const tab = await openTab(`ws://${place}/devtools/page/${targetId}`, { path, url, width, height, early, gone });
       return { ...tab, close: () => tab.send('Page.close') };
     },

@@ -49,8 +49,8 @@ export async function openRig({ browser, account, files, folders, missing, start
   const rig = drive(page);
   return {
     ...rig,
-    /** Another tab, which is at [start] of the same app. */
-    openTab: async (start = '') => drive(await page.openTab(site.addresses[0] + start)),
+    /** Another tab, which is at [start] of the same app. For [more] see `openBrowser`. */
+    openTab: async (start = '', more) => drive(await page.openTab(site.addresses[0] + start, more)),
     async close() {
       await page.close();
       site.close();

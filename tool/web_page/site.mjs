@@ -32,6 +32,10 @@ export async function openSite({ files, server, folders = [''] }) {
   const site = {
     /** What the server was asked for. */
     asked: [],
+    /** The same, with the ID of the device that each said to be. */
+    askers: [],
+    /** What an answer of the server waits for that is about this path. */
+    holdBack: async () => {},
     /** Files that do not come. */
     missing: /^$/,
     /** Whether the server has another page by now than the one it was opened with. */
@@ -57,11 +61,16 @@ export async function openSite({ files, server, folders = [''] }) {
     const { pathname } = new URL(request.url, server);
     const start = starts.find((start) => pathname.startsWith(start));
     if (!start) {
-      site.asked.push(`${request.method} ${pathname}`);
+      const asked = `${request.method} ${pathname}`;
+      site.asked.push(asked);
+      site.askers.push({ asked, device: request.headers.authorization?.match(/DeviceId="([^"]+)"/)?.[1] });
       if (folderOf(pathname) === undefined) return response.writeHead(404).end();
       const passed = pass(request);
       passed.on('error', () => response.destroy());
-      passed.on('response', (answer) => answer.pipe(response.writeHead(answer.statusCode, answer.headers)));
+      passed.on('response', async (answer) => {
+        await site.holdBack(pathname);
+        answer.pipe(response.writeHead(answer.statusCode, answer.headers));
+      });
       response.on('close', () => passed.destroy());
       return request.pipe(passed);
     }

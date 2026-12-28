@@ -442,6 +442,25 @@ for (const file of WEB_SERVERS.split(':')) {
       await wait('A tuner that is free', async () => (await countOpen()) === before);
     });
 
+    test('has the server take two windows for two that open a channel at the same moment', async (t) => {
+      const { openTab, page, signIn, site } = await open();
+      const find = await findChannels(t, ctx);
+      if (!find) return;
+      await signIn();
+      const other = await openTab('', { isBeside: true });
+      await other.see('Home');
+      // The server opens it for one while the other waits, and has answers for both at almost the same time.
+      const waiting = [];
+      const haveBoth = (go) => waiting.push(go) >= 2 && waiting.forEach((go) => go());
+      site.holdBack = async (path) => path.endsWith('/PlaybackInfo') && new Promise(haveBoth);
+
+      await Promise.all([ctx, other].map((tab) => watchChannel(tab, find('82'), 2)));
+
+      const names = site.askers.filter(({ asked }) => asked === 'POST /Sessions/Playing/Progress').map(({ device }) => device);
+      assert.equal(new Set(names).size, 2, names.join());
+      for (const tab of [other.page, page]) await tab.send('Page.navigate', { url: 'about:blank' });
+    });
+
     test('goes along with the buttons of the browser, and with media keys', async () => {
       const { page, key, look, play, signIn, wait } = await open();
       const ask = (action, more) => page.run(`self.offered.${action}(${JSON.stringify({ action, ...more })})`);

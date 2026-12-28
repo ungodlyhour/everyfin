@@ -1,67 +1,127 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'memory_note.dart';
+
+/// One that a browser does not let the page have.
+class _NoNote implements SharedNote {
+  _NoNote(this.answer);
+
+  final Future<void> Function() answer;
+
+  @override
+  Future<void> change(String Function(String? text) write) => answer();
+}
 
 void main() {
-  late MemoryStore store;
+  late MemoryNote note;
   late DateTime now;
-  setUp(() => (store, now) = (MemoryStore(), DateTime(2026)));
+  setUp(() => (note, now) = (MemoryNote(), DateTime(2026)));
 
-  ChannelSeats newSut() => ChannelSeats(store: store, now: () => now);
+  ChannelSeats newSut() => ChannelSeats(note: note, now: () => now);
 
-  test('gives each copy of the app a seat of its own', () {
-    expect([for (var copy = 0; copy < 3; copy++) newSut().take()], [1, 2, 3]);
+  /// Of a copy of the app that has just begun.
+  Future<int> takeNew() => newSut().take();
+
+  test('gives each copy of the app a seat of its own', () async {
+    expect([for (var copy = 0; copy < 3; copy++) await takeNew()], [1, 2, 3]);
   });
 
-  test('gives one away again as soon as the server has the channel back', () {
-    final (first, second) = (newSut()..take(), newSut()..take());
+  test('gives each a seat of its own also when they open a channel at the same moment', () async {
+    expect(await Future.wait([takeNew(), takeNew(), takeNew()]), [1, 2, 3]);
+  });
+
+  test('gives one away again as soon as the server has the channel back', () async {
+    final (first, second) = (newSut(), newSut());
+    await first.take();
+    await second.take();
 
     first.free();
 
-    expect(newSut().take(), 1);
+    expect(await takeNew(), 1);
     second.free();
-    expect(newSut().take(), 2);
+    expect(await takeNew(), 2);
   });
 
-  test('keeps one taken that was left, until the server has the channel back by itself', () {
-    final left = newSut()..take();
+  test('keeps one taken that was left, for as long as the server may count it', () async {
+    final left = newSut();
+    await left.take();
 
     left.leave();
-    now = now.add(leftConversionLimit ~/ 2);
-    expect(newSut().take(), 2);
+    now = now.add(leftConversionLimit - const Duration(seconds: 1));
+    expect(await takeNew(), 2);
 
-    now = now.add(leftConversionLimit ~/ 2);
-    expect(newSut().take(), 1);
+    now = now.add(const Duration(seconds: 1));
+    expect(await takeNew(), 1);
   });
 
-  test('keeps the one of a copy that goes on telling the server', () {
-    final sut = newSut()..take();
+  test('keeps the one of a copy that goes on telling the server', () async {
+    final sut = newSut();
+    await sut.take();
 
     for (var span = 0; span < 5; span++) {
       now = now.add(leftConversionLimit ~/ 2);
       sut.keep();
     }
 
-    expect(newSut().take(), 2);
+    expect(await takeNew(), 2);
   });
 
-  test('has nothing to keep once it was left', () {
-    final sut = newSut()
-      ..take()
-      ..leave();
+  test('has nothing to keep once it was left', () async {
+    final sut = newSut();
+    await sut.take();
+    sut.leave();
 
     now = now.add(leftConversionLimit);
     sut.keep();
 
-    expect(newSut().take(), 1);
+    expect(await takeNew(), 1);
   });
 
-  test('is not confused by a clock that was put back', () {
-    newSut().take();
+  for (final (name, act) in <(String, void Function(ChannelSeats))>[
+    ('goes on', (sut) => sut.keep()),
+    ('gives back what it had', (sut) => sut.free()),
+  ]) {
+    test('leaves a seat to whoever has it now, when a copy $name that was silent for too long', () async {
+      final [silent, next] = [newSut(), newSut()];
+      await silent.take();
+      now = now.add(leftConversionLimit);
+      await next.take();
+      final before = note.text;
+      now = now.add(const Duration(minutes: 1));
+
+      act(silent);
+      await pumpEventQueue();
+
+      expect(note.text, before);
+    });
+  }
+
+  test('is not confused by a clock that was put back', () async {
+    await takeNew();
 
     now = now.subtract(const Duration(days: 1));
 
-    expect(newSut().take(), 1);
+    expect(await takeNew(), 1);
   });
+
+  for (final (reason, answer) in <(String, Future<void> Function())>[
+    ('is refused', () => Future.error(StateError('no database'))),
+    ('never comes', () => Completer<void>().future),
+  ]) {
+    test('is one that nobody else has when an answer about the others $reason', () async {
+      final timers = HeldTimers();
+      ChannelSeats newSut() => ChannelSeats(note: _NoNote(answer), now: () => now);
+
+      final taking = timers.run(() => Future.wait([newSut().take(), newSut().take()]));
+      await timers.elapse(seatLimit);
+      final seats = await taking;
+
+      expect(seats.toSet(), hasLength(2));
+      expect(seats, everyElement(greaterThan(1)));
+    });
+  }
 }

@@ -21,6 +21,12 @@ abstract interface class KeyValueStore {
   Future<void> flush();
 }
 
+/// What several copies of the app tell each other that are open on one device at the same time.
+abstract interface class SharedNote {
+  /// Has [write] make a new text of the one that stands there, while no other copy does. Throws where nobody knows what that is.
+  Future<void> change(String Function(String? text) write);
+}
+
 /// Files that can be had again, for what is too long for the [KeyValueStore]. The device may throw them away at any time.
 abstract interface class SpareFiles {
   /// Null when it is not there, or cannot be read.
