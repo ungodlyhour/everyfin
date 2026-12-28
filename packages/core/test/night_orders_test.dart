@@ -327,6 +327,22 @@ void main() {
       expect(nights.asked, hasLength(asked));
     });
 
+    test('is not kept there for ever when the line breaks as soon as it is here', () async {
+      await take('film');
+      nights
+        ..isDeaf = true
+        ..makeAll(_bytes);
+      await ask();
+      expect((ctx.of().sumUp(wish()).phase, nights.orders.length), (FetchPhase.done, 1));
+      await ctx.restart();
+      nights.isDeaf = false;
+      await refresh();
+      expect(nights.orders, isEmpty);
+      final asked = nights.asked.length;
+      await refresh();
+      expect(nights.asked, hasLength(asked));
+    });
+
     test('is made at once for whoever does not wait any longer', () async {
       await take('film');
       await ctx.run(() => ctx.of().bringNow(wish()));
@@ -399,6 +415,13 @@ void main() {
 
     test('goes with whoever signs out', () async {
       await take('film');
+      await ctx.run(ctx.of().takeBackNights);
+      expect(nights.orders, isEmpty);
+    });
+
+    test('goes with them also before the server has said anything in this run of the app', () async {
+      await take('film');
+      await ctx.restart();
       await ctx.run(ctx.of().takeBackNights);
       expect(nights.orders, isEmpty);
     });

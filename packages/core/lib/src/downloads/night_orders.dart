@@ -158,7 +158,8 @@ class NightOrders {
   /// Has the server make what is [wanted], and forget all else. What it did not take before it is asked for only [again]
   /// when somebody may have changed something. Throws as [hear] does.
   Future<void> order(Map<String, NightWish> wanted, {bool again = false}) async {
-    await _write({for (final name in wanted.keys) name: _orders[name] ?? NightOrder.untold});
+    // What nobody wants any more is known here until the server has forgotten it, in case the line breaks before that.
+    await _write({..._orders, for (final name in wanted.keys) name: _orders[name] ?? NightOrder.untold});
     final asked = [
       for (final name in wanted.keys)
         if (_isToTell(_orders[name]!, again: again)) name,
@@ -172,11 +173,13 @@ class NightOrders {
         break;
       }
     }
-    final ids = {for (final order in _orders.values) ?order.id};
-    for (final id in _there.difference(ids)) {
+    final all = {..._there, for (final order in _orders.values) ?order.id};
+    final ids = {for (final name in wanted.keys) ?_orders[name]?.id};
+    for (final id in all.difference(ids)) {
       await _ask('DELETE', '/orders/$id');
       _there = {..._there}..remove(id);
     }
+    await _write({for (final name in wanted.keys) name: ?_orders[name]});
   }
 
   static bool _isToTell(NightOrder order, {required bool again}) => switch (order) {

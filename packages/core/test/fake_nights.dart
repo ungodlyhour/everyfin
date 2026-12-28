@@ -34,6 +34,9 @@ class FakeNights {
 
   /// It takes the next order, and nobody hears that.
   bool isUnheard = false;
+
+  /// The line breaks whenever somebody says that they need something no more.
+  bool isDeaf = false;
   int _count = 0;
 
   /// `METHOD /path` of all that it was asked, without the first part that is always the same.
@@ -104,6 +107,10 @@ class FakeNights {
   }
 
   ApiResponse _drop(String id, String token) {
+    if (isDeaf) {
+      throw const ServerUnreachable('cut');
+    }
+
     if (orders[id]?['by'] == token) {
       orders.remove(id);
       files.remove('$root/orders/$id/file');
