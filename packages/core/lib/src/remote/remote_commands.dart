@@ -136,6 +136,9 @@ class RemoteCommands {
 
   Playback get _playback => _player.playback;
 
+  /// What is on, and what was asked for last.
+  (String?, int) get _playing => (_player.queue.state.value.current?.id, _player.asked.value);
+
   void start() {
     _stops = [
       _events.isConnected.listen((_) => _announce()),
@@ -214,8 +217,17 @@ class RemoteCommands {
   }
 
   Future<void> _control(PlaystateRequest request) async {
-    if (request.command == PlaystateCommand.stop && await _time.isWhyToStop()) {
-      return _player.holdBack();
+    if (request.command == PlaystateCommand.stop) {
+      final meant = _playing;
+      final isTimeOver = await _time.isWhyToStop();
+      if (_playing != meant) {
+        // It was for what played before the server was asked. If this may not play either, the server says so again.
+        return;
+      }
+
+      if (isTimeOver) {
+        return _player.holdBack();
+      }
     }
 
     final wish = switch (request.command) {

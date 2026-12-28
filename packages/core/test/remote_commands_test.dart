@@ -610,6 +610,29 @@ void main() {
         expect(ctx.player.isIdle, isTrue);
       });
     }
+
+    for (final (what, begin) in [
+      ('music', (_Context ctx) => ctx.player.playAll([BaseItemDto(queue.newItem('e2', type: 'Audio'))])),
+      ('another film', (_Context ctx) => ctx.player.playAll([BaseItemDto(queue.newItem('e2', type: 'Movie'))])),
+      ('the next in line', (_Context ctx) => ctx.player.next()),
+    ]) {
+      test('ends nothing that began while the server was asked, such as $what', () async {
+        for (final answer in ['me-over', 'me']) {
+          final ctx = _Context(isLimited: true);
+          await ctx.start();
+          await ctx.play({
+            'ItemIds': ['e1', 'e2'],
+          });
+          final slow = ctx.server.answers[me] = Completer<Object?>();
+          await ctx.control('Stop');
+          await begin(ctx);
+          slow.complete(example(answer));
+          await pumpEventQueue();
+
+          expect((ctx.playing.phase, ctx.playing.playing), (QueuePhase.open, 'e2'), reason: answer);
+        }
+      });
+    }
   });
 
   test('what is over is not opened again by a change to it', () async {
