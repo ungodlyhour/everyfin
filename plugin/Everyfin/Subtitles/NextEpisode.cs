@@ -14,43 +14,43 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
     /// <summary>Jellyfin gives its ffmpeg 30 minutes. One that stands still most of the time may need more.</summary>
     private static readonly TimeSpan MostTime = TimeSpan.FromMinutes(25);
 
-    /// <summary>What somebody watches while the job is done, and what the job is for.</summary>
-    private Guid? _now;
-    private Guid _for;
+    /// <summary>Whom the job is done for right now, and whom it is for.</summary>
+    private Playback? _now;
+    private Playback? _for;
     private MediaSourceInfo? _file;
 
     /// <summary>What nobody may delete to make room for it: that itself, and what they watch.</summary>
     private IReadOnlySet<string> _wanted = new HashSet<string>();
 
-    /// <summary>What somebody watches and nothing is left to do for.</summary>
-    private Guid? _done;
+    /// <summary>For whom nothing is left to do.</summary>
+    private Playback? _done;
 
     public override string Name => "next-episode";
 
-    public override bool IsWaiting => preparation.IsOn && Trickle.IsPossible && watching.SinceBegan >= Head && FindViewer() is { } viewer && viewer.Title != _done;
+    public override bool IsWaiting => preparation.IsOn && Trickle.IsPossible && watching.SinceBegan >= Head && Find() is { } playback && playback != _done;
 
     /// <summary>Until then their film loads, and some have seen enough of it.</summary>
     internal TimeSpan Head { get; set; } = TimeSpan.FromMinutes(2);
 
-    /// <summary>It ends when they go on with the next episode, and also when somebody else begins to watch.</summary>
-    public override bool MayWork(Watching watching) => preparation.IsOn && FindViewer() is { } viewer && (_now is null || viewer.Title == _now);
+    /// <summary>It ends when they go on with the next episode or want another one next, and also when somebody else begins to watch.</summary>
+    public override bool MayWork(Watching watching) => preparation.IsOn && Find() is { } playback && (_now is null || playback.Viewer == _now.Viewer);
 
     public override Job? FindNext(Func<Job, bool> isLeftAlone, CancellationToken stop)
     {
-        if (FindViewer() is not { } viewer)
+        if (Find() is not { } playback)
         {
             return null;
         }
 
         // Also when something cannot be read.
-        _done = viewer.Title;
-        var next = titles.FindNext(viewer);
-        _wanted = preparation.Wanted.Concat(next.Select(title => title.Id)).Append($"{viewer.Title:N}").ToHashSet();
+        _done = playback;
+        var next = titles.FindNext(playback.Viewer);
+        _wanted = preparation.Wanted.Concat(next.Select(title => title.Id)).Append($"{playback.Viewer.Title:N}").ToHashSet();
         foreach (var title in next)
         {
             if (shelf.FindJob(title) is { } job && !isLeftAlone(job) && titles.FindFile(title) is { Size: <= MostBytes } file && shelf.MakeRoom(_wanted))
             {
-                (_for, _file, _done) = (viewer.Title, file, null);
+                (_for, _file, _done) = (playback, file, null);
                 return job;
             }
         }
@@ -83,5 +83,12 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
 
     public override void CleanUp(Job job) => shelf.Delete(job.Id, job.WasThere);
 
-    private LoneViewer? FindViewer() => watching.FindLone() is { HasSubtitles: true } viewer ? viewer : null;
+    private Playback? Find()
+    {
+        var began = watching.LastBegan;
+        return watching.FindLone() is { HasSubtitles: true } viewer ? new(viewer, began) : null;
+    }
+
+    /// <summary>Somebody who watches, and since when. Whoever comes back later may find more room, or a file that can be read.</summary>
+    private sealed record Playback(LoneViewer Viewer, long Began);
 }

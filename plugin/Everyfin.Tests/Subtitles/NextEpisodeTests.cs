@@ -227,6 +227,81 @@ public sealed class NextEpisodeTests : IDisposable
         Assert.NotEmpty(_jellyfin.ListFiles(_episodes[1]));
     }
 
+    [Fact]
+    public async Task Whoever_watches_the_same_after_them_may_go_on_with_something_else()
+    {
+        Queue(Watch(_episodes[0]), _episodes[1]);
+        await DoAll();
+        Stop();
+
+        Queue(Watch(_episodes[0], person: _jellyfin.AddPerson().Id), _episodes[3]);
+        await DoAll();
+
+        Assert.Equal(["Episode 2: 1", "Episode 4: 1"], _jellyfin.Read);
+    }
+
+    // There was no room for it, or it has gone since.
+    [Fact]
+    public async Task Whoever_begins_anew_has_it_looked_for_again()
+    {
+        _jellyfin.Shelf.Most = 0;
+        Watch(_episodes[0]);
+        await DoAll();
+        Assert.Empty(_jellyfin.Read);
+        Stop();
+
+        _jellyfin.Shelf.Most = 1000;
+        Watch(_episodes[0]);
+        await DoAll();
+
+        Assert.Equal(["Episode 2: 1"], _jellyfin.Read);
+    }
+
+    [Fact]
+    public async Task Whoever_changes_what_comes_next_has_that_made_ready()
+    {
+        var session = Watch(_episodes[0]);
+        Queue(session, _episodes[1]);
+        await DoAll();
+
+        Queue(session, _episodes[3]);
+        await DoAll();
+
+        Assert.Equal(["Episode 2: 1", "Episode 4: 1"], _jellyfin.Read);
+    }
+
+    [Fact]
+    public async Task It_is_over_when_they_change_what_comes_next()
+    {
+        var session = Watch(_episodes[0]);
+        Queue(session, _episodes[1]);
+        using var stop = new CancellationTokenSource();
+        var doing = Begin(stop.Token);
+        Assert.True(_sut.MayWork(_watching));
+
+        Queue(session, _episodes[3]);
+        Assert.False(_sut.MayWork(_watching));
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => doing);
+        AssertWorks(true);
+    }
+
+    // As Everyfin does shortly before the end.
+    [Fact]
+    public async Task It_goes_on_when_their_player_loads_the_next_one_ahead()
+    {
+        Watch(_episodes[0]);
+        using var stop = new CancellationTokenSource();
+        var doing = Begin(stop.Token);
+
+        Load(_episodes[1]);
+
+        Assert.True(_sut.MayWork(_watching));
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => doing);
+    }
+
     // They want these now, and the server has to read for them alone.
     [Fact]
     public async Task It_is_over_when_they_go_on_with_the_next_one()
@@ -360,9 +435,9 @@ public sealed class NextEpisodeTests : IDisposable
         Assert.Equal(["1.srt: earlier"], _jellyfin.ListFiles(_episodes[1]));
     }
 
-    private SessionInfo Watch(BaseItem title, TimeSpan? since = null)
+    private SessionInfo Watch(BaseItem title, TimeSpan? since = null, Guid? person = null)
     {
-        var session = _jellyfin.Jellyfin.Open(_kim, "tv", title: title.Id, kind: BaseItemKind.Episode);
+        var session = _jellyfin.Jellyfin.Open(person ?? _kim, "tv", title: title.Id, kind: BaseItemKind.Episode);
         session.PlayState.SubtitleStreamIndex = 1;
         Load(title);
         _jellyfin.Jellyfin.Clock.Pass(since ?? _sut.Head);
@@ -375,6 +450,15 @@ public sealed class NextEpisodeTests : IDisposable
         Load(title);
         _jellyfin.Jellyfin.Clock.Pass(_sut.Head);
     }
+
+    private void Stop()
+    {
+        _jellyfin.Jellyfin.Sessions.Clear();
+        _jellyfin.Jellyfin.Stop(_episodes[0].Id, "tv");
+    }
+
+    /// <summary>Their player goes on with this one.</summary>
+    private static void Queue(SessionInfo session, BaseItem next) => session.NowPlayingQueue = [new() { Id = session.NowPlayingItem.Id }, new() { Id = next.Id }];
 
     private void Load(BaseItem title) => _watching.Look(FilmRequest.New(title.Id, "Videos", "GetVideoStream", "?DeviceId=tv"));
 

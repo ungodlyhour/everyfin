@@ -61,7 +61,10 @@ public sealed class Watching
     internal Func<Guid, Film, bool> MayHave { get; set; } = (_, _) => true;
 
     /// <summary>How long nobody has pressed play.</summary>
-    public TimeSpan SinceBegan => _clock.GetElapsedTime(Interlocked.Read(ref _began));
+    public TimeSpan SinceBegan => _clock.GetElapsedTime(LastBegan);
+
+    /// <summary>When somebody has pressed play last. It is another one each time.</summary>
+    internal long LastBegan => Interlocked.Read(ref _began);
 
     /// <summary>
     /// How long films have made somebody wait since the start of the server, all of it together. While it hardly grows, the server and its disks
