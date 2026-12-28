@@ -45,6 +45,7 @@ String describeMusicFailure(Session session) =>
       (null, PlaybackProblem.serverUnreachable) => t('error_server_unreachable'),
       (null, PlaybackProblem.notAllowed) => t('player_error_not_allowed'),
       (null, PlaybackProblem.noPlayer) => t('player_error_missing', {'app': appName}),
+      (null, PlaybackProblem.playerKept) => t('player_error_kept', {'app': appName}),
       (null, PlaybackProblem.systemTooOld) => t('player_error_system_too_old', {'app': appName}),
       _ => t('music_error_unplayable'),
     };

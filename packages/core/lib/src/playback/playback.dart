@@ -85,10 +85,11 @@ enum PlaybackProblem {
   notAllowed,
   unplayable,
   noPlayer,
+  playerKept,
   systemTooOld;
 
   /// Nothing else can play here either.
-  bool get isOfDevice => this == noPlayer || this == systemTooOld;
+  bool get isOfDevice => this == noPlayer || this == playerKept || this == systemTooOld;
 }
 
 /// The version and tracks someone picked before starting. Null leaves it to the server.
@@ -3258,6 +3259,7 @@ class Playback {
         NoPlayableStream(code: PlaybackErrorCode.notAllowed) => PlaybackProblem.notAllowed,
         RequestRejected(statusCode: 401 || 403) => PlaybackProblem.notAllowed,
         SystemTooOld() => PlaybackProblem.systemTooOld,
+        PlayerKept() => PlaybackProblem.playerKept,
         PlayerMissing() => PlaybackProblem.noPlayer,
         _ => PlaybackProblem.unplayable,
       },

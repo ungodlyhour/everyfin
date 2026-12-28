@@ -443,6 +443,7 @@ void main() {
 
     for (final (missing, problem) in [
       (const PlayerMissing(), PlaybackProblem.noPlayer),
+      (const PlayerKept('kept'), PlaybackProblem.playerKept),
       (const SystemTooOld('old'), PlaybackProblem.systemTooOld),
     ]) {
       test('is not passed over when there is no player for the next one either: ${problem.name}', () async {

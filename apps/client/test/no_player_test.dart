@@ -11,6 +11,10 @@ void main() {
       "Nothing can play, because the player of Everyfin didn't start. Installing Everyfin again may help",
     ),
     (
+      const PlayerKept('no plane'),
+      "Nothing can play, because this TV keeps its player from Everyfin. Some LG TVs of 2019 do that with every app that isn't from LG's store",
+    ),
+    (
       const SystemTooOld('no NDL_MediaInitWithWindowId'),
       'Nothing can play on this TV yet. Everyfin needs webOS 26, version 11.2 or later, which may come as an update of the TV',
     ),

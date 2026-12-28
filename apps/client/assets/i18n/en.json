@@ -1110,6 +1110,7 @@
   "played_last": "Watched last",
   "played_often": "Watched often",
   "player_error_channel": "This channel can't be opened",
+  "player_error_kept": "Nothing can play, because this TV keeps its player from {app}. Some LG TVs of 2019 do that with every app that isn't from LG's store",
   "player_error_missing": "Nothing can play, because the player of {app} didn't start. Installing {app} again may help",
   "player_error_not_allowed": "Your account isn't allowed to play this",
   "player_error_system_too_old": "Nothing can play on this TV yet. {app} needs webOS 26, version 11.2 or later, which may come as an update of the TV",

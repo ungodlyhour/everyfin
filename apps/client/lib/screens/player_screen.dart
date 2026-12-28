@@ -1467,6 +1467,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
     PlaybackProblem.notAllowed => t('player_error_not_allowed'),
     PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
+    PlaybackProblem.playerKept => t('player_error_kept', {'app': appName}),
     PlaybackProblem.systemTooOld => t('player_error_system_too_old', {'app': appName}),
     _ => _live.isOn ? t('player_error_channel') : t('player_error_unplayable'),
   };

@@ -111,6 +111,11 @@ class PlayerMissing extends PlayerException {
   const PlayerMissing([super.reason = 'There is none']);
 }
 
+/// The device has one, and keeps it from the app.
+class PlayerKept extends PlayerMissing {
+  const PlayerKept(super.reason);
+}
+
 /// There will be a player here once the device has a newer system.
 class SystemTooOld extends PlayerMissing {
   const SystemTooOld(super.reason);

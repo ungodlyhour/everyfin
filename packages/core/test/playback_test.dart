@@ -677,6 +677,7 @@ void main() {
 
     for (final (missing, problem) in [
       (const PlayerMissing('no graphics'), PlaybackProblem.noPlayer),
+      (const PlayerKept('no graphics'), PlaybackProblem.playerKept),
       (const SystemTooOld('no graphics'), PlaybackProblem.systemTooOld),
     ]) {
       test('asks for no other way when there is no player: ${problem.name}', () async {

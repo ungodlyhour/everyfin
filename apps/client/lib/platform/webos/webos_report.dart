@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import 'kept_decoder.dart';
 import 'tv_services.dart';
 
 /// What the app might want to know from the TV one day. Which of it an app may ask is only known once one has.
@@ -106,6 +107,9 @@ Future<void> reportTv(TvServices services, Logger logger) async {
   for (final place in _otherPlaces) {
     logger.debug('This TV: $place ${_tryToWrite(place)}');
   }
+  logger.debug(
+    'This TV: $chipFile ${_read(chipFile).join()}, its decoder is ${keepsDecoder() ? 'kept' : 'not known to be kept'}',
+  );
   final certificates = Directory(_certificates);
   logger.debug(
     'This TV: $_certificates has ${certificates.existsSync() ? certificates.listSync().length : 'no'} files',

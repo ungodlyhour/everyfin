@@ -263,6 +263,66 @@ void main() {
       expect(films.asked, isEmpty);
     });
 
+    group('and where the TV keeps its player from the app', () {
+      late bool isKept;
+
+      setUp(() {
+        isKept = true;
+        sut = WebosPlayer(
+          films: FilmLibrary(films, logger: logger),
+          window: window,
+          appId: 'app',
+          isKept: () => isKept,
+        );
+        films.answers[FilmCall.load] = () => 'no';
+      });
+
+      final isOfTv = throwsA(isA<PlayerKept>().having((error) => error.reason, 'reason', 'no'));
+
+      test('that is said once what the server makes of the film fails as well', () async {
+        await expectLater(open(), fails(reason: 'no'));
+        await expectLater(open(), isOfTv);
+        await expectLater(open(), isOfTv);
+      });
+
+      test('whatever became of songs', () async {
+        await expectLater(open(isSong: true), fails(reason: 'no'));
+        films.answers.remove(FilmCall.load);
+        await open(isSong: true);
+        films.answers[FilmCall.load] = () => 'no';
+
+        await expectLater(open(), fails(reason: 'no'));
+        await expectLater(open(), isOfTv);
+      });
+
+      test('but not once a film has played', () async {
+        films.answers.remove(FilmCall.load);
+        await open();
+        films.answers[FilmCall.load] = () => 'no';
+        await expectLater(open(), fails(reason: 'no'));
+        await expectLater(open(), fails(reason: 'no'));
+      });
+
+      test('nor where another TV fails', () async {
+        isKept = false;
+        await expectLater(open(), fails(reason: 'no'));
+        await expectLater(open(), fails(reason: 'no'));
+      });
+
+      test('nor because somebody closed a film meanwhile', () async {
+        films.answers[FilmCall.load] = () => Completer<Object>().future;
+        for (var i = 0; i < 2; i++) {
+          final session = await sut.open(uri);
+          final failing = expectLater(session.prepare(), fails(reason: 'Closed'));
+          await settle();
+          await session.close();
+          await failing;
+        }
+        films.answers[FilmCall.load] = () => 'no';
+        await expectLater(open(), fails(reason: 'no'));
+      });
+    });
+
     test('nothing where the TV has no such library, and says that no other way helps', () async {
       final sut = WebosPlayer(
         films: FilmLibrary(_MissingFilms(), logger: logger),

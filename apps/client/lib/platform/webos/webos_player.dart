@@ -13,6 +13,7 @@ import '../../picture_area.dart';
 import '../shared/network_tables.dart';
 import '../shared/player_calls.dart';
 import 'film_plane.dart';
+import 'kept_decoder.dart';
 import 'player_events.dart';
 import 'player_library.dart';
 import 'player_services.dart';
@@ -28,6 +29,7 @@ class WebosPlayer implements VideoPlayer {
     required String appId,
     this.askShownRange,
     this.changeVolume,
+    this.isKept,
     this.readTable,
   }) : _films = films,
        _window = window,
@@ -51,6 +53,7 @@ class WebosPlayer implements VideoPlayer {
       askShownRange: others.askShownRange,
       changeVolume: (film, volume) async =>
           service.changeVolume(film, volume) ? null : await others.changeVolume(film, volume),
+      isKept: keepsDecoder,
     );
   }
 
@@ -66,10 +69,17 @@ class WebosPlayer implements VideoPlayer {
   /// Of the film that has this name for the TV, from 0 to 1.
   final Future<void> Function(String film, double volume)? changeVolume;
 
+  /// Whether the TV is one that may keep its decoder from the app, as far as that can be told from outside.
+  final bool Function()? isKept;
+
   /// How to read what the TV counts. A test puts something else in its place.
   final Future<String> Function(String path)? readTable;
 
   WebosPlayerSession? _session;
+
+  /// How many videos failed before the first one opened. A sound needs nothing that a TV keeps.
+  int _failures = 0;
+  bool _hasOpened = false;
 
   /// The size of the picture in the file. Where its pixels are not square, it is not the one that it is shown in.
   Size _stored = Size.zero;
@@ -101,6 +111,12 @@ class WebosPlayer implements VideoPlayer {
     mark(Moment.answered);
     _pictureSize.value = null;
     return _session = WebosPlayerSession._(this, uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound);
+  }
+
+  /// After the first failure the server makes another file of the same film, so only the second says anything about the TV.
+  PlayerException _explain(PlayerException error) {
+    final isOfTv = !_hasOpened && ++_failures > 1 && (isKept?.call() ?? false);
+    return isOfTv ? PlayerKept(error.reason) : error;
   }
 
   void _show(WebosPlayerSession session, Size? stored, {double? aspectRatio}) {
@@ -231,18 +247,29 @@ class WebosPlayerSession implements PlayerSession {
 
   @override
   Future<void> prepare({Duration? start}) async {
+    try {
+      await _open(start ?? Duration.zero);
+      _player._hasOpened |= _expected != null;
+    } on PlayerException catch (error) {
+      throw _isClosed || _expected == null ? error : _player._explain(error);
+    }
+  }
+
+  Future<void> _open(Duration start) async {
     final films = _player._films;
     final window = await _run(() => _player._window.open(isFree: films.isEmpty));
     if (window.isEmpty && _expected != null) {
-      throw const PlayerException('The TV has no window for the picture');
+      throw _player._window.isRefused
+          ? const PlayerKept('The TV does not give the app its plane')
+          : const PlayerException('The TV has no window for the picture');
     }
 
     _place = await _run(() => _taking = films.take(window, _onEvent));
-    final from = _start = _position = start ?? Duration.zero;
+    _start = _position = start;
     await _ask(
       FilmCall.load,
       text: '$_uri',
-      options: jsonEncode(_describe(window: window, start: from)),
+      options: jsonEncode(_describe(window: window, start: start)),
     );
     await _run(() => _loaded.future, limit: _prepareLimit);
     if (_expected != null) {
