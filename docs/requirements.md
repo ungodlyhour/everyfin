@@ -2635,7 +2635,7 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - A channel costs the line no more after hours than in its first minute.
 - A channel goes on in a tab out of sight, and one that is paused there waits where it is. After the computer slept it goes on from where it was, or at live where the server has ended it meanwhile.
 - When there is no way to the server, a channel plays what has come already. Once the picture has stood still for ten seconds after that, the app says that it cannot reach the server. It comes back by itself, at live. A shorter break takes nothing away of what somebody can go back to.
-- Several tabs can have the same channel, also while somebody else watches it. The server has it back from each of them, and has the tuner back as soon as the last one is gone. A page that ends without a word gives its channel back within about two minutes.
+- Several tabs can have the same channel, also while somebody else watches it. The server has it back from each of them, and has the tuner back as soon as the last one is gone. A page that ends without a word gives its channel back within about two minutes, or within twelve when its line to the server was only just back.
 - Where a browser plays nothing before somebody has pressed something, the app says so and waits at the beginning, for as long as that takes.
 - Closing or reloading the tab ends the playback on the server, and the place in the film is kept. A channel gives its tuner back, and whoever else watches it goes on.
 
