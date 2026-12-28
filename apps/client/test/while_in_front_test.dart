@@ -50,16 +50,16 @@ void main() {
     final navigator = await open(tester);
     navigator.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => const SizedBox())).ignore();
     await tester.pumpAndSettle();
-    await tester.pump(every * 5);
+    await tester.pump(every * 4.9);
     expect(turns, 0);
 
     navigator.pop();
     await tester.pump();
     expect(turns, 1);
-    await tester.pumpAndSettle();
+    await tester.pump(every * 0.9);
     expect(turns, 1);
 
-    await tester.pump(every);
+    await tester.pump(every * 0.1);
     expect(turns, 2);
   });
 

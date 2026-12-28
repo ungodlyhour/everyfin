@@ -21,15 +21,17 @@ void main() {
     expect(turns, 1);
 
     hideApp(tester);
-    await tester.pump(every * 5);
+    await tester.pump(every * 4.9);
     expect(turns, 1);
     showApp(tester);
     expect(turns, 2);
 
     hideApp(tester);
-    await tester.pump(every ~/ 10);
+    await tester.pump(every * 0.9);
     showApp(tester);
     expect(turns, 2);
+    await tester.pump(every * 0.1);
+    expect(turns, 3);
     await ctx.finish();
   });
 }
