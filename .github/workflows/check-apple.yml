@@ -46,3 +46,18 @@ jobs:
           tool/toolchain/try_apple_keys.py "$RUNNER_TEMP/keys"
           unzip -q "apps/client/build/$SYSTEM"/everyfin-*.ipa -d "$RUNNER_TEMP"
           TRY_SIGNING=yes APPLE_KEYS="$RUNNER_TEMP/keys" tool/toolchain/sign_apple.sh "$RUNNER_TEMP/Payload/Everyfin.app" "$SYSTEM"
+      # What Apple's systems only say at the start, such as about a job in the background that the app does not name.
+      - name: Start it on a simulated device
+        if: matrix.system != 'macos'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          "tool/build_$SYSTEM.sh" simulator
+          tool/toolchain/start_apple.sh "$SYSTEM" "apps/client/build/$SYSTEM/simulator/Everyfin.app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.system != 'macos'
+        with:
+          name: start-${{ matrix.system }}
+          path: apps/client/build/${{ matrix.system }}/simulator/start.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Starts the app on a simulated device and sees whether it stays open, on a Mac with Xcode: tool/toolchain/start_apple.sh ios <Everyfin.app>
+# "tvos" is for an Apple TV. The app is one of tool/build_ios.sh simulator or tool/build_tvos.sh simulator. Some things end an app right at
+# its start, and nothing says so when it is built, such as a job in the background that Info.plist does not name.
+# What is on the screen then lands beside the app, as start.png.
+set -euo pipefail
+
+case ${1:-} in
+  ios) kind=iPhone ;;
+  tvos) kind='Apple TV' ;;
+  *) sed -n '2,/^set/s/^# \{0,1\}//p' "$0" >&2 && exit 2 ;;
+esac
+app=$2
+# In seconds. The first start of a build for development takes longest.
+patience=30
+
+device=$(xcrun simctl list devices available | sed -nE "s/^ +$kind.* \(([0-9A-F-]{36})\) .*/\1/p" | sed -n 1p)
+if [[ -z $device ]]; then
+  echo "This Mac has no simulated $kind"
+  exit 1
+fi
+trap 'xcrun simctl shutdown "$device" || true' EXIT
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" >/dev/null
+xcrun simctl install "$device" "$app"
+began=$(mktemp)
+# It answers with the ID of the app and the number of its process, which is one of this Mac.
+started=$(xcrun simctl launch "$device" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")")
+number=${started##* }
+for ((left = patience; left > 0; left--)); do
+  if ! kill -0 "$number" 2>/dev/null; then
+    echo "It has ended by itself after $((patience - left)) seconds"
+    find ~/Library/Logs/DiagnosticReports -name 'Everyfin*' -newer "$began" -exec head -c 8000 {} +
+    exit 1
+  fi
+  sleep 1
+done
+xcrun simctl io "$device" screenshot "$(dirname "$app")/start.png"
+echo "It stays open on a simulated $kind"
