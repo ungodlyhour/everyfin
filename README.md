@@ -147,7 +147,7 @@ If you cannot install that, open a terminal in the folder with the file, and sta
 
 Everybody who has an account on your server can watch in a browser, with nothing to install: on any computer, in Chrome, Edge, Firefox or Safari. Whoever runs the server puts Everyfin there once, as a plugin for Jellyfin 10.11 or newer, and it is at the address of the server with `/everyfin` at its end. If they want, it is what everybody gets who opens that address in a browser.
 
-**It is not out yet**, and comes with one of the next versions. How to install it, and what a browser cannot do, is in [plugin/README.md](plugin/README.md).
+How to install it, and what a browser cannot do, is in [plugin/README.md](plugin/README.md).
 
 ## Subtitles without waiting
 
