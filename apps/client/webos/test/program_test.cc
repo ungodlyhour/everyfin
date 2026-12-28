@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "data_folder.h"
+#include "ending.h"
 #include "flutter/shell/platform/linux_embedded/window/buttons.h"
 #include "flutter/shell/platform/linux_embedded/window/languages.h"
 #include "flutter/shell/platform/linux_embedded/window/wake.h"
@@ -129,6 +130,22 @@ void TestWake() {
   sut.Clear();
 }
 
+void TestTheTvEndsTheApp() {
+  auto& wake = flutter::Wake::Get();
+  pollfd file = {wake.file(), POLLIN, 0};
+  FollowEnd();
+  EXPECT(!IsToldToEnd());
+  EXPECT(poll(&file, 1, 0) == 0);
+  raise(SIGTERM);
+  EXPECT(IsToldToEnd());
+  EXPECT(poll(&file, 1, 0) == 1);
+  wake.Clear();
+  // The next one is for an app that hangs.
+  struct sigaction next = {};
+  EXPECT(sigaction(SIGTERM, nullptr, &next) == 0);
+  EXPECT(next.sa_handler == SIG_DFL);
+}
+
 /// A folder of its own for a test, with nothing in it.
 std::string MakeHome() {
   std::string home = room + "/home.XXXXXX";
@@ -214,6 +231,7 @@ int main(int, char** arguments) {
   TestUnknownButtonsAreNewOnce();
   TestLanguages();
   TestWake();
+  TestTheTvEndsTheApp();
   TestDataStaysWhereItIs();
   TestDataIsFoundOnAFullTv();
   TestSettingsOfSomebodyElseAreNotOurs();

@@ -10,5 +10,5 @@ trap 'rm -rf "$made"' EXIT
 mkdir -p "$made/flutter/shell/platform/linux_embedded"
 ln -s "$webos/window" "$made/flutter/shell/platform/linux_embedded/window"
 c++ -std=c++17 -Wall -Wextra -Werror -g -fsanitize=address,undefined -pthread -I"$made" -I"$webos/runner" -o "$made/test" \
-  "$webos"/test/program_test.cc "$webos"/window/{buttons,languages,wake}.cc "$webos/runner/data_folder.cc"
+  "$webos"/test/program_test.cc "$webos"/window/{buttons,languages,wake}.cc "$webos"/runner/{data_folder,ending}.cc
 "$made/test" "$made"

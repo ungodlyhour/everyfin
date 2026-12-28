@@ -71,7 +71,7 @@ void StartDevelopmentLog() {
   RepeatSystemLog();
   dprintf(STDERR_FILENO, "The program starts\n");
   std::atexit([] { dprintf(STDERR_FILENO, "The program ends by itself\n"); });
-  for (const int signal : {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS, SIGTERM}) {
+  for (const int signal : {SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV, SIGSYS}) {
     std::signal(signal, WriteDownEnd);
   }
 }

@@ -13,6 +13,7 @@
 #include "channels.h"
 #include "data_folder.h"
 #include "development_log.h"
+#include "ending.h"
 #include "films.h"
 #include "flutter/shell/platform/linux_embedded/window/webos_window.h"
 #include "rapidjson/document.h"
@@ -101,6 +102,7 @@ int main(int count, char** arguments) {
   StartDevelopmentLog();
   // Writing to somebody who has hung up is an error for whoever writes, and no reason to end the app.
   std::signal(SIGPIPE, SIG_IGN);
+  FollowEnd();
 
   const std::string folder = FindFolder();
   const std::string id = folder.substr(folder.rfind('/') + 1);
@@ -131,7 +133,7 @@ int main(int count, char** arguments) {
   Channels channels(controller.engine()->messenger(), bus);
   Register(bus, channels);
   FollowLanguage(bus, *controller.engine());
-  while (controller.view()->DispatchEvent()) {
+  while (!IsToldToEnd() && controller.view()->DispatchEvent()) {
     bus.HandOn();
     WaitForWork(display, controller.engine()->ProcessMessages());
   }

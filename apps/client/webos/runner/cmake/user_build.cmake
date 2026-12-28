@@ -6,6 +6,7 @@ set(USER_APP_SRCS
   everyfin/channels.cc
   everyfin/data_folder.cc
   everyfin/development_log.cc
+  everyfin/ending.cc
   everyfin/everyfin.cc
   everyfin/films.cc
   everyfin/start.cc
