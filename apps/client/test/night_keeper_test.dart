@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/constants.dart';
+import 'package:client/download_keeper.dart';
 import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -165,22 +166,50 @@ void main() {
     await finish(home);
   });
 
-  testWidgets('the device hears nothing new until the server has answered', (tester) async {
-    final home = await sleep(tester, ['film']);
+  /// The server takes its time to say how it stands, until it is let go of.
+  void Function() holdAnswer(NightHome home) {
     final held = Completer<void>();
-    home.nights.make('order1', 5000);
     const question = 'GET ${FakeNights.root}/orders';
     final answers = home.ctx.server.answers;
     final answer = answers[question]! as Object Function(ApiRequest request);
     answers[question] = (ApiRequest request) => held.future.then((_) => (answer(request) as ApiResponse).body);
+    return held.complete;
+  }
+
+  testWidgets('the device hears nothing new until the server has answered', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.make('order1', 5000);
     home.titles.toldNight.clear();
+    final letGo = holdAnswer(home);
     await wake(home);
     expect(home.titles.toldNight, isEmpty);
     final said = home.titles.waiting.length;
 
-    held.complete();
+    letGo();
     await home.ctx.settle(const Duration(seconds: 2));
     expect((home.titles.toldNight.last, home.titles.waiting.length), (null, said + 1));
+    await finish(home);
+  });
+
+  testWidgets('nor does it when it has just begun the app for that', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.titles.toldNight.clear();
+    final letGo = holdAnswer(home);
+    final services = home.ctx.services;
+    final sut = DownloadKeeper(
+      services,
+      downloads: services.downloads!,
+      keeping: home.titles,
+      session: Observable(null),
+      isSeen: () => false,
+    );
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.toldNight, isEmpty);
+
+    letGo();
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.toldNight.single!.next, isNotNull);
+    sut.close();
     await finish(home);
   });
 }
