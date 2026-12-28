@@ -701,6 +701,21 @@ void main() {
       expect((ctx.files.length, loads().length, isConverting()), (1, 1, false));
     });
 
+    test('of two people are no reason to begin anew what comes already for the one who wants it now', () async {
+      home.source.breakAt = (piece: 2, after: 100);
+      await take('film', by: 'ben', time: DownloadTime.now);
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+
+      home.source.breakAt = null;
+      await ctx.run(ctx.downloads.retry);
+      await settle();
+      expect(home.source.pieces.where((piece) => piece == 0), hasLength(1));
+      expect((ctx.files.length, loads().length, nights.orders.length), (1, 0, 0));
+      expect(ctx.of().sumUp(wish()).phase, FetchPhase.done);
+    });
+
     test('of two people who both wait belong to each of them', () async {
       await take('film');
       await take('film', by: 'ben');
