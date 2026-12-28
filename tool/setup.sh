@@ -5,7 +5,8 @@
 # tool/build_macos.sh, tool/build_ios.sh or tool/build_tvos.sh does. With "browsers" it fetches the old ones that
 # tool/test_cast_page.sh is worth most with, which nothing else needs, and with "plugin" it makes the container that
 # tool/build_plugin.sh and tool/test_plugin.sh use.
-# The part for LG is not in the whole, because it takes long: Flutter's engine is built for it, see tool/toolchain/webos_engine.sh.
+# The part for LG is not in the whole: its compiler alone is 370 MB, and where GitHub has no engine for these TVs, as after a change
+# to it, one is made here, which takes long. See tool/toolchain/webos_engine.sh.
 # WITH_LG_KIT=yes brings LG's kit in its place, which needs a person who agrees to a contract, see tool/toolchain/webos_parts.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"

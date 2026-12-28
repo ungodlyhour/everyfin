@@ -195,7 +195,8 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Have GitHub build the packages for every device, and keep them as a draft | `git tag v<version>`, then `git push origin v<version>` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV. A part of it is written in Rust, which comes in the container | `tool/build_android.sh` |
-| Build the app for LG TVs. The first time makes Flutter's engine for them, which takes 12 GB of disk and up to an hour or two | `tool/setup.sh webos`, then `tool/build_webos.sh` |
+| Build the app for LG TVs | `tool/setup.sh webos`, then `tool/build_webos.sh` |
+| Put Flutter's engine for LG TVs on GitHub, after a change to what it is made of | `tool/toolchain/release_webos_engine.sh`, which explains itself |
 | Build the app for browsers, as a folder that any server can hand out. It needs `brotli` | `tool/setup.sh web`, then `tool/build_web.sh` |
 | Try that in a browser, with a private Jellyfin | `tool/test_web.sh .test-server/server.json` |
 | Make the folder where anybody can try the app on the site, from what `tool/build_web.sh` has built, and try that | `tool/build_try.py`, then `tool/test_try.sh` |

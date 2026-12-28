@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Makes what the app for LG TVs is built with, out of nothing but open sources: Flutter's engine for such a TV, and the program
 # around the app, which is Sony's window code for Flutter with changes of ours. Nothing of LG's kit is needed for it, or looked for.
-#   webos_engine.sh           both. The engine takes 12 GB of disk and five minutes with 64 processors, more than an hour with
-#                             four, and is only made again once something about it has changed
+#   webos_engine.sh           both. The engine comes from GitHub, where release_webos_engine.sh has put it. Where there is none, as
+#                             after a change to what it is made of, it is made here: 12 GB of disk and five minutes with 64
+#                             processors, more than an hour with four
 #   webos_engine.sh program   the program alone, in seconds
-#   webos_engine.sh key       says by what name to keep the engine. It lies in .toolchain/webos-engine/engine, and whoever puts
-#                             it there again need not make it
-# At the end it says the checksums of what it made. Those of the engine have to be the ones in webos_engine.sha256.
-# KEEP_SOURCE=yes leaves the source of the engine there. BUILD_CPUS and BUILD_MEMORY are how much it may take.
+#   webos_engine.sh key       says by what name the engine is kept, which changes only with what it is made of
+# At the end it says the checksums of what is there. Those of the engine have to be the ones in webos_engine.sha256.
+# FROM_SOURCE=yes makes the engine here in any case. KEEP_SOURCE=yes leaves its source there. BUILD_CPUS and BUILD_MEMORY are how
+# much that may take.
 set -euo pipefail
 
 # Runs in the container, with the network, and leaves everything in /made.
@@ -159,15 +160,42 @@ run() {
     -v "$made:/made" -v "$recipe:/recipe:ro" -v "$root/apps/client/webos:/webos:ro" "$webos_image" bash /recipe/webos_engine.sh "$@"
 }
 
-mkdir -p "$made"/{downloads,source}
+# Brings the engine from GitHub, or says no where it has to be made here.
+fetch_engine() {
+  local new=$made/engine.new answer
+  [ "${FROM_SOURCE:-}" != yes ] || return 1
+  rm -rf "$new"
+  mkdir "$new"
+  answer=$(curl -sSL --retry 3 -o "$new/packed" -w '%{http_code}' \
+    "https://github.com/zackpollard/everyfin/releases/download/webos-engine-$key/webos-engine.tar.xz") || answer="nothing, or only a part of it"
+  case $answer in
+    200) ;;
+    404) echo "GitHub has no engine for LG TVs called $key, so it is made here from its source"; return 1 ;;
+    *) echo "The engine for LG TVs did not come from GitHub, which answered: $answer. Is there a network? Making it here needs one as well"; exit 1 ;;
+  esac
+
+  tar -xJf "$new/packed" -C "$new" engine/{libflutter_engine.so,icudtl.dat,gen_snapshot}
+  (cd "$new" && sha256sum --check --quiet "$recipe/webos_engine.sha256") || {
+    echo "What came from GitHub is not the engine that webos_engine.sha256 describes, so none of it is used. FROM_SOURCE=yes makes it here"
+    exit 1
+  }
+  rm -rf "$made/engine"
+  mv "$new/engine" "$made/engine"
+  rm -rf "$new"
+}
+
+mkdir -p "$made/downloads"
 if [ "$what" = all ]; then
   docker build -t "$webos_image" -f "$recipe/webos.Dockerfile" "$recipe"
-  if [ "$(cat "$made/engine/key" 2>/dev/null)" != "$key" ]; then
-    run bridge fetch code library
-    run bridge fetch_flutter
-    run none make_engine
+  if [ "${FROM_SOURCE:-}" = yes ] || [ "$(cat "$made/engine/key" 2>/dev/null)" != "$key" ]; then
+    if ! fetch_engine; then
+      mkdir -p "$made/source"
+      run bridge fetch code library
+      run bridge fetch_flutter
+      run none make_engine
+      [ "${KEEP_SOURCE:-}" = yes ] || rm -rf "$made/source"
+    fi
     echo "$key" >"$made/engine/key"
-    [ "${KEEP_SOURCE:-}" = yes ] || rm -rf "$made/source"
   fi
   run bridge fetch archive
 fi
