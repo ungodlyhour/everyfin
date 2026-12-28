@@ -227,12 +227,12 @@ class Downloads {
   Future<void> retry({Set<String>? names}) => _fetcher.retry(names: names);
 
   /// The same for what waits for its server, once that is there. What it refused it would refuse again.
-  Future<void> retryAway() => retry(
-    names: {
-      for (final report in _reports.values)
-        if (report.problem == FetchProblem.serverAway) report.name,
-    },
-  );
+  Future<void> retryAway() => retry(names: _listStopped(FetchProblem.serverAway));
+
+  Set<String> _listStopped(FetchProblem problem) => {
+    for (final report in _reports.values)
+      if (report.problem == problem) report.name,
+  };
 
   /// Puts [wish] in the place of the same one, or at the end. What is here of that one stays until the same titles are here
   /// as they are wanted now, but files that are [outdated] are fetched again. Throws [NoRoomLeft] when it cannot be kept.
@@ -467,6 +467,10 @@ class Downloads {
     await _fetcher.want(wanted);
     // Some may have become whole before they were stopped.
     await _deleteAll(_forgetOthers(named));
+    // Nobody has to wait until it is tried again by itself.
+    if (_listStopped(FetchProblem.noRoom) case final names when names.isNotEmpty && unnamed.isNotEmpty) {
+      await retry(names: names);
+    }
     // How much there is of those whose turn comes later nobody would hear otherwise.
     (await _fetcher.recall()).forEach(_note);
     progress.value++;

@@ -57,17 +57,22 @@ class TitleFinder {
   /// What the server keeps about one version of a title, as if it were one.
   Future<BaseItemDto> getVersion(String sourceId) => _library.getItem(sourceId);
 
-  Future<List<BaseItemDto>> getTitles(BaseItemDto item, DownloadKind kind, {Set<String> refused = const {}}) async =>
-      switch (kind) {
-        DownloadKind.title => await getFacts([
-          item.id!,
-          // The rest of a film that is spread over several files.
-          if ((item.partCount ?? 1) > 1)
-            for (final part in (await _client.video.getAdditionalPart(itemId: item.id!)).items) part.id!,
-        ]),
-        DownloadKind.next => await _getNext(item.id!, refused: refused),
-        DownloadKind.whole => [...(await _getAll(item)).where((title) => title.canTakeAlong && !title.isHolder)],
-      };
+  /// Of the next episodes no more than [readyCount], without those that somebody has [refused].
+  Future<List<BaseItemDto>> getTitles(
+    BaseItemDto item,
+    DownloadKind kind, {
+    int readyCount = nextEpisodeCount,
+    Set<String> refused = const {},
+  }) async => switch (kind) {
+    DownloadKind.title => await getFacts([
+      item.id!,
+      // The rest of a film that is spread over several files.
+      if ((item.partCount ?? 1) > 1)
+        for (final part in (await _client.video.getAdditionalPart(itemId: item.id!)).items) part.id!,
+    ]),
+    DownloadKind.next => await _getNext(item.id!, count: readyCount, refused: refused),
+    DownloadKind.whole => [...(await _getAll(item)).where((title) => title.canTakeAlong && !title.isHolder)],
+  };
 
   Future<List<BaseItemDto>> _getAll(BaseItemDto item) async => switch (item.type) {
     BaseItemKind.season => (await _client.show.getEpisodes(
@@ -108,7 +113,7 @@ class TitleFinder {
   }
 
   /// From the one that this person is at, without those they have seen or do not want.
-  Future<List<BaseItemDto>> _getNext(String seriesId, {required Set<String> refused}) async {
+  Future<List<BaseItemDto>> _getNext(String seriesId, {required int count, required Set<String> refused}) async {
     final next = await _library.getSeriesNextUp(seriesId);
     if (next == null) {
       return const [];
@@ -118,7 +123,7 @@ class TitleFinder {
       next,
       ...await _library.getFollowing(next),
     ].where((episode) => !episode.isPlayed && !refused.contains(episode.id));
-    return getFacts([for (final episode in wanted.take(nextEpisodeCount)) episode.id!]);
+    return getFacts([for (final episode in wanted.take(count)) episode.id!]);
   }
 
   /// What [titles] belong to, without [holder], which is known.

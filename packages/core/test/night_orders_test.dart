@@ -724,16 +724,44 @@ void main() {
       expect(nights.orders.keys, ['order2', 'order3']);
     });
 
-    test('that come next go the same way as the first ones', () async {
+    for (final time in DownloadTime.values) {
+      test('that come next are for the night, when the first ones came ${time.name}', () async {
+        addEpisodes(5);
+        await take('series', kind: DownloadKind.next, time: time);
+        nights.makeAll(1000);
+        await ask();
+        expect((ctx.of().sumUp(wish()).here, isConverting()), (3, time == DownloadTime.now));
+
+        final converted = home.source.pieces.length;
+        home.mark('s1e1', {'Played': true});
+        await refresh();
+        expect([for (final wish in nights.wishes) wish['source']], ['s1e4']);
+        expect(home.source.pieces, hasLength(converted));
+      });
+    }
+
+    test('that come next come at once where the server makes none beforehand any more', () async {
       addEpisodes(5);
       await take('series', kind: DownloadKind.next);
-      expect(nights.orders, hasLength(3));
+      nights.makeAll(1000);
+      await ask();
+      nights.isOn = false;
+      home.mark('s1e1', {'Played': true});
+      await refresh();
+      expect((ctx.of().sumUp(wish()).here, nights.orders.length, isConverting()), (4, 0, true));
+    });
+
+    test('that nobody wants any more are taken back, once no more are to be ready', () async {
+      addEpisodes(5);
+      await take('series', kind: DownloadKind.next);
       nights.makeAll(1000);
       await ask();
       home.mark('s1e1', {'Played': true});
       await refresh();
-      expect([for (final wish in nights.wishes) wish['source']], ['s1e4']);
-      expect((wish().time, isConverting()), (_night, false));
+      expect(nights.orders, hasLength(1));
+      await ctx.run(() => ctx.of().keepReady(wish(), 0));
+      await settle();
+      expect((nights.orders.length, ctx.of().sumUp(wish()).here, wish().titles.length), (0, 3, 3));
     });
 
     test('of two people on this device are made once each, and one that is here is enough for both', () async {

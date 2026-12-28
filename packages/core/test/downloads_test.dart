@@ -1181,6 +1181,165 @@ void main() {
       expect(ctx.of().find('season2'), isNotNull);
     });
 
+    Iterable<String?> listWanted() => ctx.of().wishes.single.titles.map((title) => title.id);
+    Future<void> watch(List<String> ids) async {
+      for (final id in ids) {
+        home.mark(id, {'Played': true, 'LastPlayedDate': ctx.now().toIso8601String()});
+      }
+      await ctx.run(ctx.of().refresh);
+    }
+
+    test('are as many as somebody wants, also after a restart', () async {
+      await ctx.run(ctx.of().removeAll);
+      await ctx.take('series', kind: DownloadKind.next, readyCount: 2);
+      expect(listWanted(), ['s1e1', 's1e2']);
+      await ctx.restart();
+      await watch(['s1e1']);
+      expect(listWanted(), ['s1e1', 's1e2', 's1e3']);
+    });
+
+    test('become more or fewer, and what is here stays', () async {
+      await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 5));
+      expect(ctx.files, {for (var episode = 1; episode <= 5; episode++) 'srv-s1e$episode.mkv'});
+      await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 1));
+      await watch(['s1e1']);
+      expect(listWanted(), ['s1e1', 's1e2', 's1e3', 's1e4', 's1e5']);
+      await watch(['s1e2', 's1e3', 's1e4', 's1e5']);
+      expect(listWanted().last, 's1e6');
+    });
+
+    test('of which there are to be fewer need not come', () async {
+      await ctx.run(ctx.of().removeAll);
+      home.source.isAway = true;
+      await ctx.take('series', kind: DownloadKind.next, readyCount: 5);
+      await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 2));
+      expect(listWanted(), ['s1e1', 's1e2']);
+    });
+
+    group('of which no more are to come', () {
+      test('stay as they are here, and go with the last one', () async {
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+        await watch(['s1e1']);
+        expect(ctx.files, {'srv-s1e1.mkv', 'srv-s1e2.mkv', 'srv-s1e3.mkv'});
+        await ctx.run(() => ctx.of().removeTitles({'s1e1', 's1e2'}));
+        expect(listWanted(), ['s1e3']);
+        await ctx.run(() => ctx.of().removeTitles({'s1e3'}));
+        expect(ctx.of().wishes, isEmpty);
+      });
+
+      test('still come where somebody has pressed for them, and not where the app has found them', () async {
+        home.source.isAway = true;
+        await watch(['s1e1']);
+        await ctx.run(ctx.of().removeAll);
+        await ctx.take('series', kind: DownloadKind.next);
+        await watch(['s1e2']);
+        expect(listWanted(), ['s1e3', 's1e4', 's1e5']);
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+        expect(listWanted(), ['s1e3', 's1e4']);
+      });
+
+      test('are forgotten where nothing is here and nobody has pressed for any', () async {
+        home.source.isAway = true;
+        await ctx.run(ctx.of().removeAll);
+        await ctx.take('series', kind: DownloadKind.next, readyCount: 1);
+        await watch(['s1e1']);
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+        expect(ctx.of().wishes, isEmpty);
+      });
+
+      test('move on again once somebody wants that, with what is here', () async {
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+        await watch(['s1e1']);
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 3));
+        expect(listWanted(), ['s1e1', 's1e2', 's1e3', 's1e4']);
+      });
+    });
+
+    test('that are taken once more leave what was watched here', () async {
+      await watch(['s1e1']);
+      await ctx.take('series', kind: DownloadKind.next, readyCount: 2);
+      expect(ctx.files, {for (var episode = 1; episode <= 4; episode++) 'srv-s1e$episode.mkv'});
+    });
+
+    test('come once where they come with their season already, in whatever quality', () async {
+      await ctx.run(ctx.of().removeAll);
+      await ctx.take('season1', kind: DownloadKind.whole);
+      await ctx.take('series', kind: DownloadKind.next, readyCount: 1);
+      final asked = home.requests.length;
+      await watch(['s1e1']);
+      final next = ctx.of().wishes.last;
+      expect([for (final title in next.titles) title.id], ['s1e1', 's1e2']);
+      expect(home.requests.skip(asked).where((request) => request.contains('PlaybackInfo')), isEmpty);
+      expect(ctx.files, hasLength(6));
+
+      await ctx.run(() => ctx.of().remove(ctx.of().wishes.first));
+      expect(ctx.files, {'srv-s1e1.mkv', 'srv-s1e2.mkv'});
+    });
+
+    test('come for nobody who may only watch for so long each day', () async {
+      ctx.isTimeLimited = true;
+      await watch(['s1e1']);
+      expect(ctx.files, hasLength(3));
+      ctx.isTimeLimited = false;
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, hasLength(4));
+    });
+
+    group('that were watched', () {
+      Iterable<String?> listOutworn({required bool isUsual}) =>
+          ctx.of().listOutworn(isUsual: isUsual).map((title) => title.id);
+
+      setUp(() async {
+        home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+        await ctx.take('film');
+        await ctx.time.pass(const Duration(hours: 1));
+      });
+
+      for (final (isOn, usual, expected) in [
+        (null, false, <String>[]),
+        (null, true, ['s1e1', 'film']),
+        (true, false, ['s1e1']),
+        (false, true, ['film']),
+      ]) {
+        test('make room where somebody wants that: $isOn for the series, and otherwise $usual', () async {
+          if (isOn != null) {
+            await ctx.run(() => ctx.of().setRemoval(ctx.of().wishes.first, isOn: isOn));
+          }
+          await watch(['s1e1', 'film']);
+          expect(listOutworn(isUsual: usual), unorderedEquals(expected));
+        });
+      }
+
+      test('make room as well where they came with their season', () async {
+        await ctx.run(ctx.of().removeAll);
+        await ctx.take('season1', kind: DownloadKind.whole);
+        await ctx.time.pass(const Duration(hours: 1));
+        await watch(['s1e1']);
+        await ctx.take('series', kind: DownloadKind.next, removesWatched: true);
+        await ctx.restart();
+        expect(listOutworn(isUsual: false), ['s1e1']);
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.last, 0));
+        expect(listOutworn(isUsual: false), isEmpty);
+      });
+
+      test('make room as well when somebody has taken the next ones anew since', () async {
+        await watch(['s1e1']);
+        await ctx.time.pass(const Duration(hours: 1));
+        await ctx.take('series', kind: DownloadKind.next, removesWatched: true);
+        expect(listOutworn(isUsual: false), ['s1e1']);
+      });
+
+      test('let the next one come where there was no room for it', () async {
+        await ctx.run(() => ctx.of().setRemoval(ctx.of().wishes.first, isOn: true));
+        final used = ctx.folder.files.values.fold(0, (sum, bytes) => sum + bytes.length);
+        ctx.folder.space = roomToKeep + used + 99;
+        await watch(['s1e1']);
+        expect(ctx.files, isNot(contains('srv-s1e4.mkv')));
+        await ctx.run(() => ctx.of().removeTitles({...listOutworn(isUsual: false).nonNulls}));
+        expect(ctx.files, contains('srv-s1e4.mkv'));
+      });
+    });
+
     test('that were taken away do not come back', () async {
       await ctx.run(() => ctx.of().removeTitles({'s1e2'}));
       await ctx.run(ctx.of().refresh);

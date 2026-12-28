@@ -1,9 +1,10 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../library/item_abilities.dart';
 import '../playback/quality.dart';
 
-/// What someone wants on this device: one title, all of something, or always the next episodes of a series.
+/// What someone wants on this device: one title, all of something, or the next episodes of a series.
 enum DownloadKind {
   title,
   whole,
@@ -41,7 +42,8 @@ class DownloadWish {
     this.mayCost,
     this.isPaused = false,
     this.quality = Quality.best,
-    this.time = DownloadTime.now,
+    this.readyCount = nextEpisodeCount,
+    this.removesWatched,
     this.replaced = const [],
   });
 
@@ -59,7 +61,8 @@ class DownloadWish {
     mayCost: json['mayCost'] as bool?,
     isPaused: json['isPaused'] as bool? ?? false,
     quality: Quality.read('${json['quality']}') ?? Quality.best,
-    time: DownloadTime.values.asNameMap()[json['time']] ?? DownloadTime.now,
+    readyCount: json['readyCount'] as int? ?? nextEpisodeCount,
+    removesWatched: json['removesWatched'] as bool?,
     replaced: _readItems(json['replaced'] ?? const <Object?>[]),
   );
 
@@ -91,13 +94,21 @@ class DownloadWish {
   /// What somebody chose, which also holds for the episodes that come next.
   final Quality quality;
 
-  /// The same for when they are made.
-  final DownloadTime time;
+  /// How many of the next episodes are to be ready, for as long as others come once these were watched. None when somebody
+  /// wants no more of them.
+  final int readyCount;
+
+  /// Whether those that were watched make room by themselves, if somebody has said so for this series alone. Null for what
+  /// holds for all of them, see `DevicePreferences.removesWatched`.
+  final bool? removesWatched;
 
   /// Those of the [titles] that are here in another quality, for as long as they are not in this one. They play meanwhile.
   final List<BaseItemDto> replaced;
 
   BaseItemDto get item => holder ?? titles.first;
+
+  /// Whether others come by themselves.
+  bool get isMovingOn => kind == DownloadKind.next && readyCount > 0;
 
   /// The same thing is wanted once.
   String get key => keyOf(kind, item);
@@ -113,6 +124,8 @@ class DownloadWish {
     bool? mayCost,
     bool? isPaused,
     Quality? quality,
+    int? readyCount,
+    bool? removesWatched,
     List<BaseItemDto>? replaced,
   }) => DownloadWish(
     kind: kind,
@@ -125,7 +138,8 @@ class DownloadWish {
     mayCost: mayCost ?? this.mayCost,
     isPaused: isPaused ?? this.isPaused,
     quality: quality ?? this.quality,
-    time: time,
+    readyCount: readyCount ?? this.readyCount,
+    removesWatched: removesWatched ?? this.removesWatched,
     replaced: replaced ?? this.replaced,
   );
 
@@ -157,7 +171,8 @@ class DownloadWish {
     'mayCost': ?mayCost,
     'isPaused': isPaused,
     if (quality != Quality.best) 'quality': quality.write(),
-    if (time != DownloadTime.now) 'time': time.name,
+    if (kind == DownloadKind.next) 'readyCount': readyCount,
+    'removesWatched': ?removesWatched,
     if (replaced.isNotEmpty) 'replaced': [for (final title in replaced) title.json],
   };
 }

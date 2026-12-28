@@ -49,6 +49,7 @@ class DownloadOffer {
     this.holder,
     this.parents = const [],
     this.quality = Quality.best,
+    this.readyCount = nextEpisodeCount,
     this.round = 0,
   });
 
@@ -79,6 +80,9 @@ class DownloadOffer {
 
   /// What somebody chose. What comes of it is a matter of each file, see [TitleFile.forecast].
   final Quality quality;
+
+  /// See [DownloadWish.readyCount].
+  final int readyCount;
 
   /// How much news of the server [PersonDownloads] had counted when this was asked for. Someone may take a while to choose.
   final int round;
@@ -506,10 +510,15 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Asks the server what there is to take, and what it would make of that in this [quality]. Throws [ApiException] and
   /// [PlaceGone].
-  Future<DownloadOffer> look(BaseItemDto item, DownloadKind kind, {Quality quality = Quality.best}) async {
+  Future<DownloadOffer> look(
+    BaseItemDto item,
+    DownloadKind kind, {
+    Quality quality = Quality.best,
+    int readyCount = nextEpisodeCount,
+  }) async {
     final round = _round;
     final finder = _newFinder();
-    final titles = await finder.getTitles(item, kind);
+    final titles = await finder.getTitles(item, kind, readyCount: readyCount);
     final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
     return DownloadOffer(
       kind: kind,
@@ -518,6 +527,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       holder: holder,
       parents: await finder.getParents(titles, holder: holder),
       quality: quality,
+      readyCount: readyCount,
       round: round,
     );
   }
@@ -535,6 +545,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     holder: offer.holder,
     parents: offer.parents,
     quality: quality,
+    readyCount: offer.readyCount,
     round: offer.round,
   );
 
@@ -564,9 +575,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<List<DownloadOffer>> lookAll(
     List<BaseItemDto> items, {
     Quality Function(BaseItemDto item) findQuality = _takeBest,
+    int readyCount = nextEpisodeCount,
   }) async => [
     for (final some in portionsOf(items, copiesAskedAtOnce))
-      ...await Future.wait([for (final item in some) look(item, DownloadKind.of(item), quality: findQuality(item))]),
+      ...await Future.wait([
+        for (final item in some) look(item, DownloadKind.of(item), quality: findQuality(item), readyCount: readyCount),
+      ]),
   ];
 
   static Quality _takeBest(BaseItemDto item) => Quality.best;
@@ -653,17 +667,25 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here, or
   /// a copy of one. [audioIndex] is the track that a copy is to have. [mayCost] is what somebody chose for this alone, see
-  /// [DownloadWish.mayCost], and [time] is for what the server converts. Throws [NoRoomLeft] when there is not even room to
-  /// write that down, and [ApiException].
+  /// [DownloadWish.mayCost], [removesWatched] the same, and [time] is for what the server converts. Throws [NoRoomLeft] when
+  /// there is not even room to write that down, and [ApiException].
   Future<void> add(
     DownloadOffer offer, {
     MediaSourceInfo? file,
     int? audioIndex,
     bool? mayCost,
+    bool? removesWatched,
     DownloadTime time = DownloadTime.now,
   }) async {
     final isAll = await _takeOffers([offer]);
-    final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex, time: time);
+    final titles = await _choose(
+      offer.titles,
+      wanted: file,
+      audioIndex: audioIndex,
+      time: time,
+      // Whoever has just chosen another version or sound of one of them means that one.
+      known: offer.kind == DownloadKind.next ? _listOthers(offer.key!, quality: offer.quality) : const {},
+    );
     if (titles.isEmpty && offer.kind != DownloadKind.next) {
       return;
     }
@@ -674,13 +696,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         _account.id,
         DownloadWish(
           kind: offer.kind,
-          titles: titles,
+          titles: offer.kind == DownloadKind.next ? _withHere(offer.key!, titles) : titles,
           addedAt: _now(),
           holder: offer.holder,
           parents: offer.parents,
           mayCost: mayCost,
           quality: offer.quality,
-          time: time,
+          readyCount: offer.readyCount,
+          removesWatched: removesWatched ?? wishes.where((wish) => wish.key == offer.key).firstOrNull?.removesWatched,
         ).map(_bringUpToDate),
         outdated: _listOutdated(titles),
       ),
@@ -688,6 +711,23 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     if (!isAll) {
       unawaited(refreshAgain());
     }
+  }
+
+  /// Those of all wishes but the one with this [key], as they are meant to come. Only of those in one [quality], if any.
+  Map<String, BaseItemDto> _listOthers(String key, {Quality? quality}) => {
+    for (final wish in wishes)
+      if (wish.key != key && wish.quality == (quality ?? wish.quality))
+        for (final title in wish.titles) title.id!: title,
+  };
+
+  /// The next episodes with those that are here of the wish with this [key]. Nobody has said that these are to go.
+  List<BaseItemDto> _withHere(String key, List<BaseItemDto> next) {
+    final ids = {for (final title in next) title.id};
+    return [
+      ...next,
+      for (final wish in wishes)
+        if (wish.key == key) ...listHere(wish).where((title) => !ids.contains(title.id)),
+    ]..sort(byNumber);
   }
 
   /// [item] from an offer with what is known of it by now. Someone may have taken a while to choose.
@@ -775,15 +815,21 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     (own) => _nameOf(own) == _nameOf(title) && own.mediaSources.first.size != title.mediaSources.first.size,
   );
 
-  /// Without those that this person may not have, and those that would not play here.
+  /// Without those that this person may not have, and those that would not play here. What is [known] comes already.
   Future<List<BaseItemDto>> _choose(
     List<OfferedTitle> titles, {
     MediaSourceInfo? wanted,
     int? audioIndex,
     required DownloadTime time,
+    Map<String, BaseItemDto> known = const {},
   }) async {
     final chosen = <BaseItemDto>[];
     for (final (:item, :files, isHere: _) in titles.where((title) => title.item.canDownload ?? true)) {
+      if (known[item.id] case final BaseItemDto own) {
+        chosen.add(own);
+        continue;
+      }
+
       if (_findSame(item, files, wanted: wanted, audioIndex: audioIndex) case final BaseItemDto here) {
         chosen.add(here);
         continue;
@@ -917,6 +963,34 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     await askNights();
   }
 
+  /// Has another number of the next episodes ready from now on, see [DownloadWish.readyCount]. With none of them, those that
+  /// are here stay, and so do those on their way that somebody has pressed for.
+  Future<void> keepReady(DownloadWish wish, int readyCount) async {
+    bool isWanted(BaseItemDto title) => readyCount > 0 || _isHere(title) || !wish.unasked.contains(title.id);
+    if (!wish.titles.any(isWanted)) {
+      return remove(wish);
+    }
+
+    await _downloads.change(
+      _account.id,
+      wish.key,
+      (wish) => wish.copyWith(titles: _narrow(wish, isWanted), readyCount: readyCount),
+    );
+    if (readyCount > 0) {
+      await refreshAgain();
+    }
+  }
+
+  /// Whether those that were watched make room by themselves, see [DownloadWish.removesWatched].
+  Future<void> setRemoval(DownloadWish wish, {required bool isOn}) =>
+      _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(removesWatched: isOn));
+
+  /// The titles of [wish] that are still wanted. One that is here in another quality stays as it is.
+  static List<BaseItemDto> _narrow(DownloadWish wish, bool Function(BaseItemDto title) isWanted) => [
+    for (final title in wish.titles)
+      ?isWanted(title) ? title : wish.replaced.where((old) => old.id == title.id).firstOrNull,
+  ];
+
   Future<void> remove(DownloadWish wish) => _drop({wish.key});
 
   Future<void> removeAll() => _drop({for (final wish in wishes) wish.key});
@@ -949,15 +1023,30 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   ];
 
   /// Those of them that were watched since they were taken along. Someone who takes along what they know wants to see it
-  /// once more.
+  /// once more. Of the next episodes nobody has seen any when they came.
   List<BaseItemDto> get watchedSince {
     final since = <String, DateTime>{};
-    for (final wish in wishes) {
+    for (final wish in wishes.where((wish) => wish.kind != DownloadKind.next)) {
       for (final title in wish.titles) {
         since.update(title.id!, (at) => at.isAfter(wish.addedAt) ? at : wish.addedAt, ifAbsent: () => wish.addedAt);
       }
     }
-    return [...watched.where((title) => title.userData?.lastPlayedDate?.isAfter(since[title.id]!) ?? false)];
+    return [
+      ...watched.where((title) {
+        final addedAt = since[title.id];
+        return addedAt == null || (title.userData?.lastPlayedDate?.isAfter(addedAt) ?? false);
+      }),
+    ];
+  }
+
+  /// Those of them that make room by themselves. [isUsual] says whether they do unless somebody has said otherwise for their
+  /// series.
+  List<BaseItemDto> listOutworn({required bool isUsual}) {
+    final own = {
+      for (final wish in wishes)
+        if (wish.isMovingOn) wish.item.id: ?wish.removesWatched,
+    };
+    return [...watchedSince.where((title) => own[title.seriesId] ?? isUsual)];
   }
 
   /// Takes these away, whoever chose them: by themselves, or with a season.
@@ -966,7 +1055,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     bool isOver(DownloadWish wish) => switch (wish.kind) {
       DownloadKind.title => ids.contains(wish.item.id),
       DownloadKind.whole => leave(wish).isEmpty,
-      DownloadKind.next => false,
+      DownloadKind.next => !wish.isMovingOn && leave(wish).isEmpty,
     };
     // Those they have seen the app does not find again by itself. If it does, somebody has begun anew.
     final refused = ids.difference({for (final title in watched) title.id});
@@ -1469,14 +1558,28 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     return canCome ? _keep(item, timed?.describe(file) ?? file) : null;
   }
 
+  /// Nobody waits for those that were found like that, so a server that makes films while nobody watches does so. For
+  /// somebody who may only watch for so long each day none come.
   Future<void> _findNext() async {
-    for (final wish in wishes.where((wish) => wish.kind == DownloadKind.next)) {
+    for (final wish in wishes.where((wish) => wish.isMovingOn && !_isTimeLimited())) {
       final finder = _newFinder();
-      final next = await finder.getTitles(wish.holder!, DownloadKind.next, refused: wish.refused);
+      final next = await finder.getTitles(
+        wish.holder!,
+        DownloadKind.next,
+        readyCount: wish.readyCount,
+        refused: wish.refused,
+      );
       final ids = {for (final title in next) title.id};
       final known = {for (final title in wish.titles) title.id};
+      final others = _listOthers(wish.key);
       final unknown = [...next.where((title) => !known.contains(title.id))];
-      final added = await _choose(await _offer(unknown, quality: wish.quality), time: wish.time);
+      final added = [
+        ...unknown.map((title) => others[title.id]).nonNulls,
+        ...await _choose(
+          await _offer([...unknown.where((title) => !others.containsKey(title.id))], quality: wish.quality),
+          time: DownloadTime.overnight,
+        ),
+      ];
       // Those seen elsewhere before they were here need not come any more.
       bool isWanted(BaseItemDto title) => ids.contains(title.id) || _isHere(title);
       if (added.isEmpty && wish.titles.every(isWanted)) {
@@ -1486,17 +1589,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       final parents = await finder.getParents([...wish.titles.where(isWanted), ...added], holder: wish.holder);
       await _takeOver(parents);
       await _downloads.change(_account.id, wish.key, (current) {
-        // Somebody has taken them anew meanwhile, maybe in another quality. What comes next was looked up for that.
-        if (current.addedAt != wish.addedAt) {
+        // Somebody has taken them anew meanwhile, maybe in another quality, or wants more of them or none. What comes next was
+        // looked up for that.
+        if (current.addedAt != wish.addedAt || current.readyCount != wish.readyCount) {
           return current;
         }
 
-        final titles = [
-          for (final title in current.titles)
-            // One that is here in another quality stays as it is.
-            ?isWanted(title) ? title : current.replaced.where((old) => old.id == title.id).firstOrNull,
-          ...added,
-        ];
+        final titles = [..._narrow(current, isWanted), ...added];
         final unasked = {...current.unasked, for (final title in added) title.id!};
         return current.copyWith(
           titles: titles..sort(byNumber),

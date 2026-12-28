@@ -442,9 +442,12 @@ class DownloadsContext {
     String by = 'ann',
     bool? mayCost,
     Quality quality = Quality.best,
+    int readyCount = nextEpisodeCount,
+    bool? removesWatched,
   }) => run(() async {
     final person = of(by);
-    await person.add(await person.look(BaseItemDto(home.items[id]!), kind, quality: quality), mayCost: mayCost);
+    final offer = await person.look(BaseItemDto(home.items[id]!), kind, quality: quality, readyCount: readyCount);
+    await person.add(offer, mayCost: mayCost, removesWatched: removesWatched);
   });
 
   /// The files that are whole, without what else belongs to a title.

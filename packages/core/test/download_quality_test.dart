@@ -536,8 +536,10 @@ void main() {
         await settle();
 
         final wish = ctx.of().wishes.single;
-        expect(wish.titles.map((title) => title.id), ['s1e2', 's1e3', 's1e4']);
-        expect(wish.titles.map((title) => TitleCopy.of(title.mediaSources.first)?.quality), everyElement(smaller));
+        expect(wish.titles.map((title) => (title.id, TitleCopy.of(title.mediaSources.first)?.quality)), [
+          ('s1e1', _small),
+          for (final id in ['s1e2', 's1e3', 's1e4']) (id, smaller),
+        ]);
       },
     );
   });
