@@ -130,8 +130,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
         _isAsking = false;
       }
     }
-    // The page has asked again since then.
-    if (question != _question) {
+    // The page is gone, or has asked again since then.
+    if (!mounted || question != _question) {
       return facts;
     }
 

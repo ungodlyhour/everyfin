@@ -782,6 +782,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('an answer that comes after someone has left changes nothing', (tester) async {
+      const path = 'GET /api/v1/movie/11';
+      final server = OutsideServer(
+        film: newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]),
+      );
+      final ctx = await openOutside(tester, server);
+      final page = ctx.server.answers[path]! as Object? Function(ApiRequest);
+      final answer = Completer<Object?>();
+      ctx.server.answers[path] = answer;
+      await ctx.settle(titleRefresh);
+      await ctx.back();
+      expect(find.byType(OutsideScreen), findsNothing);
+
+      server.film = newMedia(3, requests: [newRequestAnswer(2)]);
+      answer.complete(page(ctx.server.requests.first));
+      await ctx.settle();
+
+      expect(tester.takeException(), isNull);
+      await ctx.finish();
+    });
+
     testWidgets('nothing is asked about what is not', (tester) async {
       final ctx = await openOutside(tester, OutsideServer());
       final first = asked(ctx);
