@@ -147,7 +147,7 @@ App Store Connect has a field for whoever looks at the app at Apple (**App Revie
 
 - **Background audio:** play an album and lock the device. It goes on, with its controls on the lock screen.
 - **Background fetch:** what somebody watched in plane mode is told to their own server later on.
-- **Background processing:** films that somebody has ordered for the night in the sheet "Download as…" are loaded from their own server while the device charges. That needs our plugin on the server, and a film that was ordered.
+- **Background processing:** films that somebody has ordered for the night in the sheet "Download as…" are loaded from their own server while the device charges. That needs our plugin on the server, and a film that was ordered. With every server, it is also for the next episodes of a series for which somebody has turned on "Keep the next episodes ready": the app asks at night which one that is, and has it come.
 
 ## Sending a build
 

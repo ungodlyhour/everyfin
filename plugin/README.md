@@ -58,7 +58,7 @@ It needs Jellyfin 12, or Jellyfin 10.11 on Linux or in a container.
 
 Somebody who takes a film along on a phone often wants a smaller one. Jellyfin makes that while the phone loads it, which takes long, and the phone has to stay awake. With this plugin the server can make it beforehand, in hours when nobody watches. Then it is ready to be loaded, and a load that breaks off goes on where it was.
 
-Whoever downloads a smaller film in Everyfin then chooses between "Overnight" and "Now", and reads by when it is about ready. Once it is made, the phone or tablet loads it by itself: at night while it lies on its charger, over Wi-Fi, or else as soon as the app is open. So a film for the journey has to be ordered the evening before. When iPhones and iPads do that at night is up to them, so open Everyfin once before leaving, and see that it is there.
+Whoever downloads a smaller film in Everyfin then chooses between "Overnight" and "Now", and reads by when it is about ready. Once it is made, the phone or tablet loads it by itself: at night while it lies on its charger, over Wi-Fi, or else as soon as the app is open. So a film for the journey has to be ordered the evening before. Of a series, Everyfin can keep the next episodes ready: once you have watched one, the next is made the following night. When iPhones and iPads do that at night is up to them, so open Everyfin once before leaving, and see that it is there.
 
 It is off until you say how much room it may take:
 

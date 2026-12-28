@@ -153,6 +153,19 @@ void main() {
       await home.finish();
     });
 
+    testWidgets('offers as many as are ready of this one, whatever was wanted of another', (tester) async {
+      final home = DownloadsHome.converting(tester)..have(['series']);
+      await home.start();
+      home.ctx.session.preferences.readyCount.value = 1;
+      unawaited(takeAlong(aroundOf(tester), [BaseItemDto(home.items['series']!)], isAsked: true));
+      await home.ctx.settle();
+      expect(rows(tester)[_keep], 'The next 3 · More come as you watch');
+      await tap(home.ctx, row(_keep));
+      expect(rows(tester)[_keep], 'The next 3 · More come as you watch');
+      expect(rows(tester), contains('As it is on your server'));
+      await home.finish();
+    });
+
     testWidgets('goes by what holds on this device until somebody says otherwise', (tester) async {
       final home = DownloadsHome(tester)..have(['series']);
       home.ctx.services.preferences.removesWatched.value = true;

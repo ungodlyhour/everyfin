@@ -437,11 +437,12 @@ class DownloadNews {
   int get hashCode => _facts.hashCode;
 }
 
-/// What servers make for this device while nobody watches, and what of that is on its way since. Nobody sees any of it.
+/// What servers make for this device while nobody watches, and what of that is on its way since. Or that somebody may have watched
+/// an episode elsewhere, so that the next one is to come. Nobody sees any of it.
 class NightNews {
   const NightNews({required this.next, required this.isLoading, required this.isRunning, required this.mayCost});
 
-  /// When it is worth asking them next. Null when they have made all of it.
+  /// When it is worth asking them next. Null while there is nothing to wait for.
   final DateTime? next;
 
   /// Whether some of it is made and not here yet.

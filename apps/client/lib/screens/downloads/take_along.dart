@@ -78,21 +78,21 @@ Future<void> removeFromHere(BuildContext context, BaseItemDto item, {List<BaseIt
 Future<bool> _chooseEpisodes(BuildContext context, BaseItemDto series, {required bool isAsked}) async {
   final Session(:library, :here, :preferences) = SessionScope.of(context);
   final logger = ServicesScope.of(context).logger;
-  final hasNext = here!.findNextOf(series)?.isMovingOn ?? false;
-  final next = [
+  final next = here!.findNextOf(series);
+  final first = [
     // Who has them already may still want them in another quality.
-    if (!hasNext || isAsked)
+    if (!(next?.isMovingOn ?? false) || isAsked)
       Option<BaseItemDto?>(
         value: null,
         label: t('download_keep_next'),
-        detail: [describeReadyCount(preferences.readyCount.value), t('download_next_come')].join(' · '),
+        detail: [describeReadyCount(_findReadyCount(preferences, next)), t('download_next_come')].join(' · '),
       ),
   ];
   Future<List<Option<BaseItemDto?>>> findSeasons() async {
     try {
       final seasons = await library.getSeasons(series.id!);
       return [
-        ...next,
+        ...first,
         for (final season in seasons)
           Option(
             value: season,
@@ -105,17 +105,22 @@ Future<bool> _chooseEpisodes(BuildContext context, BaseItemDto series, {required
       ];
     } on Exception catch (error) {
       logger.debug('No seasons to take along: $error');
-      return next;
+      return first;
     }
   }
 
-  final chosen = await showOptions(context, title: t('download'), options: next, update: findSeasons());
+  final chosen = await showOptions(context, title: t('download'), options: first, update: findSeasons());
   if (chosen == null || !context.mounted) {
     return false;
   }
 
   return _take(context, [chosen.value ?? series], isAsked: isAsked);
 }
+
+/// How many of the next episodes come when nobody says otherwise: as many as they have ready of this series by [wish], or as
+/// they last wanted of another.
+int _findReadyCount(PersonPreferences preferences, DownloadWish? wish) =>
+    wish != null && wish.isMovingOn ? wish.readyCount : preferences.readyCount.value;
 
 Future<bool> _take(
   BuildContext context,
@@ -140,7 +145,7 @@ Future<bool> _take(
     logger: services.logger,
     videos: own ?? videos ?? Quality.best,
     music: own ?? music ?? Quality.best,
-    readyCount: readyCount ?? (next != null && next.isMovingOn ? next.readyCount : person.readyCount.value),
+    readyCount: readyCount ?? _findReadyCount(person, next),
     removesWatched: next?.removesWatched,
     replacing: replacing,
   );

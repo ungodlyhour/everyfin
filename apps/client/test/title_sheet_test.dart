@@ -209,13 +209,13 @@ void main() {
       expect(_tiles(tester), ['Shuffle', 'Watched', 'Favourite', 'Download']);
 
       await _tap(ctx, _inSheet(find.text('Download')));
-      expect(find.text('Always the next 3 episodes'), findsOneWidget);
+      expect(find.text('Keep the next episodes ready'), findsOneWidget);
       await ctx.back();
       openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), const BaseItemDto(_series));
       await ctx.settle();
       await _tap(ctx, find.text('Download').hitTestable());
 
-      expect(find.text('Always the next 3 episodes'), findsOneWidget);
+      expect(find.text('Keep the next episodes ready'), findsOneWidget);
       await ctx.finish();
     });
 
