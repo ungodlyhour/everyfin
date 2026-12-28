@@ -16,7 +16,6 @@ public sealed class Preparation : Work
     private readonly ILogger<Preparation> _logger;
     private readonly Queue<Title> _next = [];
     private readonly HashSet<string> _leftOut = [];
-    private HashSet<string> _wanted = [];
 
     /// <summary>That of the job.</summary>
     private MediaSourceInfo? _file;
@@ -36,6 +35,9 @@ public sealed class Preparation : Work
 
     /// <summary>Whether somebody wants it at all.</summary>
     public bool IsOn { get; set; }
+
+    /// <summary>What people are likely to watch soon, so it stays where it is.</summary>
+    public IReadOnlySet<string> Wanted { get; private set; } = new HashSet<string>();
 
     public override bool IsWaiting => IsOn && (_next.Count > 0 || IsLookDue);
 
@@ -57,7 +59,7 @@ public sealed class Preparation : Work
         {
             if (FindJob(title, isLeftAlone) is { } job)
             {
-                if (_shelf.MakeRoom(_wanted))
+                if (_shelf.MakeRoom(Wanted))
                 {
                     return job;
                 }
@@ -81,7 +83,7 @@ public sealed class Preparation : Work
             _shelf.Add(job);
 
             // Nobody knows before how much there is of it, and there may be no other job for weeks.
-            _shelf.MakeRoom(_wanted);
+            _shelf.MakeRoom(Wanted);
         }
         finally
         {
@@ -115,9 +117,8 @@ public sealed class Preparation : Work
     {
         try
         {
-            _shelf.DeleteOld(title);
-            var job = new Job(title.Id, title.Of, _shelf.List(title.Id));
-            _file = _shelf.Has(title) || isLeftAlone(job) ? null : _titles.FindFile(title);
+            var job = _shelf.FindJob(title);
+            _file = job is null || isLeftAlone(job) ? null : _titles.FindFile(title);
             return _file is null ? null : job;
         }
         catch (Exception e)
@@ -136,7 +137,7 @@ public sealed class Preparation : Work
         var titles = _titles.FindWanted(stop);
         (_looked, _hasNews) = (_clock.GetTimestamp(), false);
         _shelf.ForgetWhatIsGone();
-        _wanted = [.. titles.Select(title => title.Id)];
+        Wanted = titles.Select(title => title.Id).ToHashSet();
         _next.Clear();
         foreach (var title in titles)
         {

@@ -51,6 +51,8 @@ Many films have their subtitles inside. When somebody turns them on, Jellyfin re
 
 For that, the server takes them out beforehand while it has nothing else to do. It does so for what people go on with, for the next three episodes of their series, and for what is new. As soon as somebody presses play it stops.
 
+There is one exception. While one person alone watches an episode with subtitles on, the server gets those of the next one, so that they are there when it begins. It reads for that only a little at a time, and not at all while the film needs the disk. This needs Linux or a container, and leaves out files of more than 10 GB.
+
 It is on from the start. The page of the plugin has a switch, and says how many titles are ready and how much room that took. It stops at 10 GB, and usually needs far less. With less than 5 GB free on a disk of Jellyfin's, it waits.
 
 It needs Jellyfin 12, or Jellyfin 10.11 on Linux or in a container.

@@ -10,6 +10,7 @@ using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.MediaInfo;
 using MediaBrowser.Model.Querying;
+using LoneViewer = Jellyfin.Plugin.Everyfin.Frame.LoneViewer;
 using People = Jellyfin.Plugin.Everyfin.Frame.People;
 
 namespace Jellyfin.Plugin.Everyfin.Subtitles;
@@ -41,7 +42,7 @@ public sealed class Titles(
                 {
                     stop.ThrowIfCancellationRequested();
                     soon.Add(episode);
-                    later.AddRange(FindAfter(person, episode));
+                    later.AddRange(FindAfter(person, episode, EpisodesAhead - 1, isPlayed: false));
                 }
             }
         }
@@ -54,6 +55,15 @@ public sealed class Titles(
         }
 
         return [.. wanted.DistinctBy(title => title.Id)];
+    }
+
+    /// <summary>What comes after the episode that somebody watches: what their player goes on with, or else the next one of the series.</summary>
+    internal IReadOnlyList<Title> FindNext(LoneViewer viewer)
+    {
+        var next = viewer.Next is { } known
+            ? library.GetItemById(known)
+            : users.GetUserById(viewer.Person) is { } person && library.GetItemById(viewer.Title) is { } now ? FindAfter(person, now, 1).FirstOrDefault() : null;
+        return next is null ? [] : [.. GetTitles(next)];
     }
 
     /// <summary>The file, or null when it is gone, another one by now, or on a disk that is away.</summary>
@@ -92,16 +102,16 @@ public sealed class Titles(
     private IReadOnlyList<BaseItem> FindNextUp(User person) =>
         series.GetNextUp(new NextUpQuery { User = person, Limit = MostSeries, EnableTotalRecordCount = false }, new DtoOptions(false)).Items;
 
-    private IEnumerable<BaseItem> FindAfter(User person, BaseItem next) => next is not Episode { ParentIndexNumber: { } season, IndexNumber: { } number } episode
+    private IEnumerable<BaseItem> FindAfter(User person, BaseItem now, int most, bool? isPlayed = null) => now is not Episode { ParentIndexNumber: { } season, IndexNumber: { } number } episode
         ? []
         : Find(new(person)
         {
             AncestorIds = [episode.SeriesId],
             IncludeItemTypes = [BaseItemKind.Episode],
-            IsPlayed = false,
+            IsPlayed = isPlayed,
             MinParentAndIndexNumber = (season, number + 1),
             OrderBy = [(ItemSortBy.ParentIndexNumber, SortOrder.Ascending), (ItemSortBy.IndexNumber, SortOrder.Ascending)],
-            Limit = EpisodesAhead - 1,
+            Limit = most,
         });
 
     private IReadOnlyList<BaseItem> FindNew() => Find(new()

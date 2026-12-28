@@ -51,12 +51,13 @@ public sealed class Extraction
         && (!track.IsExternal || track.Path.EndsWith(".mks", StringComparison.OrdinalIgnoreCase)))];
 
     /// <summary>Takes out everything that is not there yet. When it is told to stop, it leaves nothing that is half done.</summary>
-    public async Task Take(MediaSourceInfo file, IReadOnlyList<string> wasThere, CancellationToken stop)
+    /// <param name="trickle">Has it read only a little at a time.</param>
+    public async Task Take(MediaSourceInfo file, IReadOnlyList<string> wasThere, CancellationToken stop, Trickle? trickle = null)
     {
         var tracks = GetTracks(file);
         try
         {
-            await Take(file, tracks, wasThere, stop);
+            await Take(file, tracks, wasThere, trickle, stop);
         }
         finally
         {
@@ -71,9 +72,9 @@ public sealed class Extraction
 
     private static bool IsThere(string place) => new FileInfo(place) is { Exists: true, Length: > 0 };
 
-    private async Task Take(MediaSourceInfo file, MediaStream[] tracks, IReadOnlyList<string> wasThere, CancellationToken stop)
+    private async Task Take(MediaSourceInfo file, MediaStream[] tracks, IReadOnlyList<string> wasThere, Trickle? trickle, CancellationToken stop)
     {
-        var film = new Film(file, tracks, await FindPlaces(file, tracks), wasThere);
+        var film = new Film(file, tracks, await FindPlaces(file, tracks), wasThere, trickle);
 
         // Jellyfin goes from the film to each file of subtitles beside it, but no further than to the first in which a track is empty.
         var sources = tracks.GroupBy(track => track.Path).Select(source => source.ToArray()).ToArray();
@@ -156,6 +157,11 @@ public sealed class Extraction
         var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, stop));
         try
         {
+            if (film.Trickle is { } trickle)
+            {
+                await trickle.Follow(taking, () => FindWriter([.. these.Select(film.FindPlace)])?.Id, stop);
+            }
+
             if (!_stopsWhenTold)
             {
                 await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
@@ -285,7 +291,9 @@ public sealed class Extraction
     /// <param name="Tracks">All of its subtitles that can be taken out.</param>
     /// <param name="Places">Where each of them goes, by its number.</param>
     /// <param name="WasThere">What was there before.</param>
-    private sealed record Film(MediaSourceInfo File, MediaStream[] Tracks, IReadOnlyDictionary<int, string> Places, IReadOnlyList<string> WasThere)
+    /// <param name="Trickle">Has it read only a little at a time. Null when nobody could mind.</param>
+    private sealed record Film(
+        MediaSourceInfo File, MediaStream[] Tracks, IReadOnlyDictionary<int, string> Places, IReadOnlyList<string> WasThere, Trickle? Trickle)
     {
         public string FindPlace(MediaStream track) => Places[track.Index];
 

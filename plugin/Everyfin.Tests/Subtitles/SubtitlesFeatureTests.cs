@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Subtitles;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -83,6 +84,25 @@ public sealed class SubtitlesFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task In_the_plugin_it_makes_the_next_episode_ready_while_somebody_watches()
+    {
+        var (now, next) = (_jellyfin.AddEpisode(1, Words()), _jellyfin.AddEpisode(2, Words()));
+        _jellyfin.Jellyfin.Open(_jellyfin.AddPerson().Id, "tv", title: now.Id, kind: BaseItemKind.Episode).PlayState.SubtitleStreamIndex = 1;
+        await using var server = new WebServer([typeof(SubtitlesFeature), typeof(Hurry.HurryFeature)], jellyfin: _jellyfin);
+        await server.InitializeAsync();
+        await server.AskAs("administrator", "/everyfin/api/about");
+        using var film = await server.Ask($"/Videos/{now.Id}/stream?DeviceId=tv");
+
+        _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromSeconds(1));
+
+        for (var left = 500; _jellyfin.ListFiles(next).Length < 2; left--)
+        {
+            Assert.True(left > 0, string.Join(Environment.NewLine, server.Log.Lines));
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task Where_it_cannot_work_the_page_says_what_is_needed()
     {
         _jellyfin.Problem = new PlatformNotSupportedException("Needs Jellyfin 12.");
@@ -112,8 +132,10 @@ public sealed class SubtitlesFeatureTests : IDisposable
     {
         var quiet = _jellyfin.NewQuiet();
         var kept = new Kept(_jellyfin.Jellyfin.Paths);
-        var workshop = new Workshop(quiet, _jellyfin.Jellyfin.NewWatching(), kept, NullLogger<Workshop>.Instance);
+        var watching = _jellyfin.Jellyfin.NewWatching();
+        var workshop = new Workshop(quiet, watching, kept, NullLogger<Workshop>.Instance);
         _made.Add(workshop);
-        return new(kept, _jellyfin.NewPreparation(), _jellyfin.Shelf, quiet, workshop);
+        var preparation = _jellyfin.NewPreparation();
+        return new(kept, preparation, _jellyfin.NewNextEpisode(watching, preparation), _jellyfin.Shelf, quiet, workshop);
     }
 }

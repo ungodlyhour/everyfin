@@ -1,7 +1,7 @@
 """Subtitles that are ready before somebody asks for them: plugin/Everyfin/Subtitles. The feature "hurry" of the tests is there, so nothing
 waits for minutes. The films are ten minutes long and nearly empty. Reading one takes a moment, or as long as the file "slow" says, and
 ends in the middle while there is a file "broken"."""
-import json, struct, subprocess, time, urllib.error, urllib.request, uuid
+import json, struct, subprocess, threading, time, urllib.error, urllib.request, uuid
 
 LENGTH = 600
 LONG_AGO = "2020-01-01T00:00:00.0000000Z"
@@ -81,13 +81,18 @@ def check(jellyfin):
         except urllib.error.HTTPError as error:
             return error.code, b"", time.time() - start
 
-    def report(what, name, position=0):
-        jellyfin.call("POST", f"/Sessions/{what}", {"ItemId": ids[name], "MediaSourceId": ids[name], "PlaySessionId": "test", "PositionTicks": position * 10_000_000})
+    def report(what, name, position=0, **more):
+        jellyfin.call("POST", f"/Sessions/{what}", {"ItemId": ids[name], "MediaSourceId": ids[name], "PlaySessionId": "test", "PositionTicks": position * 10_000_000} | more)
 
     def is_read():
         """Whether an ffmpeg takes subtitles out right now."""
         found = subprocess.run(["docker", "exec", jellyfin.name, "sh", "-c", "cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' '"], text=True, stdout=subprocess.PIPE)
         return "-map 0:" in found.stdout
+
+    def is_standing():
+        """Whether that one stands still. None when there is none."""
+        states = subprocess.run(["docker", "exec", jellyfin.name, "sh", "-c", "for one in /proc/[0-9]*; do grep -qz '^0:' $one/cmdline && cut -d' ' -f3 $one/stat; done 2>/dev/null"], text=True, stdout=subprocess.PIPE)
+        return states.stdout.split()[0] == "T" if states.stdout else None
 
     def begin_anew(name):
         """Has it read a film again."""
@@ -296,6 +301,52 @@ def check(jellyfin):
     jellyfin.call("POST", "/everyfin/api/hurry/1/most", {"bytes": 10_000_000_000})
     touch()
     until(lambda: there(later[4]), "it goes on once there is room")
+
+    # The next episode, while somebody watches the one before it. All of these were seen already, so nothing else would make them ready.
+    second, third = later[:2]
+    slow.write_text(str(LENGTH - 30))
+    report("Playing", first, SubtitleStreamIndex=GOOD)
+    time.sleep(4)
+    expect("what is read for whoever has the film from elsewhere", (is_watched(), is_read(), there(second)), (True, False, {}))
+    playing, is_over = [first], threading.Event()
+
+    def load():
+        """Their player takes a bit of the film every second."""
+        while not is_over.wait(1):
+            jellyfin.ask(f"Videos/{ids[playing[0]]}/stream.mkv?static=true", Range="bytes=0-99", Authorization=jellyfin.identity())
+
+    loading = threading.Thread(target=load, daemon=True)
+    loading.start()
+    report("Playing/Progress", first, SubtitleStreamIndex=-1)
+    time.sleep(4)
+    expect("what is read for whoever has no subtitles on", (is_watched(), is_read(), there(second)), (True, False, {}))
+    report("Playing/Progress", first, SubtitleStreamIndex=GOOD)
+    until(lambda: is_read() and there(second), "the next episode is read while they watch")
+    seen = [is_standing() for _ in range(20)]
+    assert seen.count(True) > seen.count(False) > 0, f"It should stand still most of the time, and go on in between: {seen}"
+
+    # Somebody else begins to watch, and goes again. Then they go on with that episode themselves, before its subtitles are there.
+    jellyfin.ask(f"Videos/{old}/stream.mkv?static=true&DeviceId=tablet", Authorization=jellyfin.identity())
+    until(lambda: not is_read(), "it ends for somebody else", 3)
+    until(lambda: there(second) == {}, "nothing is left of it", 1)
+    until(lambda: is_read() and there(second), "it begins anew once they are gone")
+    playing[0] = second
+    report("Playing", second, SubtitleStreamIndex=GOOD)
+    until(lambda: there(second) == {}, "it ends when they go on", 3)
+    slow.write_text(str(LENGTH - 5))
+    until(lambda: there(third) == there(later[2]), "the one after that is ready")
+    until(lambda: not is_read(), "that is all")
+    before = readings(third)
+    expect("whether they still watch", (is_watched(), there(second)), (True, {}))
+    report("Playing", third, SubtitleStreamIndex=GOOD)
+    status, content, took = ask(third, GOOD)
+    expect("what they get when they go on", (status, content.count(b" --> "), readings(third) - before), (200, LENGTH // 2 - 1, 0))
+    assert took < 1, f"They waited for {took} seconds"
+    is_over.set()
+    loading.join()
+    report("Playing/Stopped", third)
+    slow.unlink()
+    until(lambda: state().startswith("Ready: 7 titles"), "what had to wait for them is ready, too")
 
     beside_subtitle_extract(jellyfin, ids, there, until, expect, readings, ask, turn, state)
 

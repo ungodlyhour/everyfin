@@ -1732,6 +1732,10 @@ Whoever turns on subtitles that are inside a film waits until the server has rea
 - **A track without a single line** has Jellyfin read the whole film again whenever anybody asks for any of its tracks. After two tries something is put in its place that shows nothing: a line without words, or the end of a picture that never began. For styled ones there is nothing of the kind, and a film in which no track has a line is left alone. Files with subtitles beside the film (`.mks`) are asked for one by one, because Jellyfin comes to them only when no track inside is empty.
 - **Jellyfin keeps them by the number of the track**, and a file with subtitles that is laid beside a film goes before all others. Then number 3 is another language than before, and Jellyfin hands out what it had under 3. So the plugin notes the numbers with each title, and deletes what is wrong as soon as Jellyfin tells of the change, not at the next quiet moment.
 - **What was there before is noted with each job**, so neither a stop nor a crash takes away what somebody else has made.
+- **The next episode is read while somebody watches the one before it**, because whoever watches one after the other leaves the server no quiet moment. Only for one person alone, so there is one film that must not suffer, and only one that goes out through Jellyfin and has its subtitles on.
+- **That ffmpeg stands still for four fifths of each second** (`Trickle`), by the signals that Linux has for it. So it has at most a fifth of the disk and of a processor, however slow they are. Jellyfin starts it, so it cannot be told to read slowly, and a lower priority does nothing for most disks and shares.
+- **It goes on standing still while the film needs the disk.** The frame hands on every bit of a film (`Outflow`), so it knows when somebody waits for the server and when the server waits for them. The film needs the disk when it has waited for more than 60 % of the time in which ours stood still. Nothing has to be known about the disk, the film or the player, and right after a jump it is the same.
+- **And while the server converts the film**, which reads ahead as fast as it can. Whoever jumps finds the film there, so what we take from that shows later. Everything that Jellyfin has started counts, as soon as it reads (`/proc`). A conversion that is done or has a rest does not.
 
 Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and five people who each watch ten series:
 
@@ -1745,6 +1749,22 @@ Measured on a busy PC with a fast disk, with 12 GB of film, 600 episodes and fiv
 | The same without it | 0.7 s | 0.8 s | |
 
 So waiting costs nothing that can be told from chance. A disk of 150 MB a second needs 80 seconds for the same film. On 10.11 the long ones are an ffmpeg that has only begun and not opened its files yet. A film that goes out costs 1.3 to 1.6 s of a processor for each GB with the plugin and 1.1 to 1.3 without. For one of 80 Mbit/s that is 0.3 % of a processor more.
+
+The next episode beside a film of 5 MB a second, whose player keeps 20 seconds ahead and jumps twice in two minutes. The disk lies in memory, and Linux lets it give only so much (`io.max`). Jellyfin 12.4, and in brackets what happens when the next episode is read as fast as the disk can:
+
+| The disk gives | 50 MB a second | 12 | 8 | 6 |
+| --- | --- | --- | --- | --- |
+| After a jump the film goes on, without the next episode | 0.25 s | 0.85 s | 1.3 s | 1.9 s |
+| With it | 0.2 s (0.25) | 0.85 s (3.3) | 1.4 s (4.9) | 1.8 s (6.8) |
+| The film stands still, without it | never | never | never | never |
+| With it | never (never) | never (5 times) | never (7 times) | never (8 times) |
+| Read of the next episode, which has 400 MB | all, in 37 s | 219 MB | 34 MB | nothing |
+
+10.11.11 and 10.11.0 did the same with 12 MB a second. A jump into the very moment in which the next episode is read takes 0.3 s longer. In pieces, which the server copies out of the file or converts anew, each jump took as long with the next episode as without, to within half a second. That is so with 6 MB a second as well, where the film stands still twice by itself, and with a processor that is just quick enough. Read as fast as the disk can, the next episode made one jump take 10 s instead of 0.3. It begins once the last piece is made, and was ready after 88 s with 50 MB a second.
+
+Jellyfin's own page (12.4, 10.11.11) and Everyfin 0.3.0 for Linux (12.4) played one episode after the other with it. Each time, the subtitles of the next one were ready while the one before played, and its file was read once.
+
+While it is read, Jellyfin takes no more of a processor than otherwise. With 1,600 other processes on the machine it is 1 s in a minute, because it looks for new ones. Not tried: a real hard disk, whose head has to go back and forth.
 
 #### Downloads beforehand
 

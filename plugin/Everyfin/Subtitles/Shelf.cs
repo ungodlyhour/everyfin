@@ -29,6 +29,13 @@ public sealed class Shelf(Kept kept, IPathManager places, TimeProvider clock)
 
     public bool Has(Title title) => _ready.TryGetValue(title.Id, out var ready) && ready.Of == title.Of;
 
+    /// <summary>What is to be done for a title. Null when it is ready.</summary>
+    public Job? FindJob(Title title)
+    {
+        DeleteOld(title);
+        return Has(title) ? null : new(title.Id, title.Of, List(title.Id));
+    }
+
     /// <summary>What lies there of a title. An empty file is as good as none.</summary>
     public IReadOnlyList<string> List(string id) => [.. GetFiles(id).Where(file => file.Length > 0).Select(file => file.FullName)];
 

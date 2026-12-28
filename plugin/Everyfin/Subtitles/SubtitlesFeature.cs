@@ -19,19 +19,20 @@ public sealed class SubtitlesFeature : Feature
 
     private readonly Kept _kept;
     private readonly Preparation _preparation;
+    private readonly NextEpisode _next;
     private readonly Shelf _shelf;
     private readonly Quiet _quiet;
     private readonly Workshop _workshop;
 
-    public SubtitlesFeature(Kept kept, Preparation preparation, Shelf shelf, Quiet quiet, Workshop workshop)
+    public SubtitlesFeature(Kept kept, Preparation preparation, NextEpisode next, Shelf shelf, Quiet quiet, Workshop workshop)
     {
-        (_kept, _preparation, _shelf, _quiet, _workshop) = (kept, preparation, shelf, quiet, workshop);
+        (_kept, _preparation, _next, _shelf, _quiet, _workshop) = (kept, preparation, next, shelf, quiet, workshop);
         _preparation.IsOn = (kept.GetSettings<SubtitlesSettings>(Name) ?? new(true)).IsOn;
     }
 
     public override JsonObject Describe(Person person) => new() { ["on"] = _preparation.IsOn };
 
-    public override Task Run(CancellationToken stop) => _workshop.Run(_preparation, stop);
+    public override Task Run(CancellationToken stop) => Task.WhenAll(_workshop.Run(_preparation, stop), _workshop.Run(_next, stop));
 
     public override object GetSettings() => new SubtitlesSettings(_preparation.IsOn);
 

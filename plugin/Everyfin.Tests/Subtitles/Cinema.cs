@@ -139,6 +139,11 @@ public sealed partial class Cinema : IPlace, IDisposable
 
     internal Preparation NewPreparation() => new(NewTitles(), NewExtraction(), Shelf, _library, _data, Jellyfin.Clock, NewLogger<Preparation>()) { IsOn = true };
 
+    internal Trickle NewTrickle(Watching watching) => new(watching, Jellyfin.Clock);
+
+    internal NextEpisode NewNextEpisode(Watching watching, Preparation preparation) =>
+        new(NewTitles(), NewExtraction(), NewTrickle(watching), Shelf, preparation, watching, Jellyfin.Clock);
+
     internal Quiet NewQuiet() => new(Jellyfin.Paths, _library, Jellyfin.TaskManager, Jellyfin.Tv, Jellyfin.Clock);
 
     /// <summary>Everything of Jellyfin that the feature needs.</summary>

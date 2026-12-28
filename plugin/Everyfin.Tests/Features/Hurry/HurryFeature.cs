@@ -17,12 +17,13 @@ internal sealed class HurryFeature : Feature
     private readonly IServerApplicationHost _jellyfin;
 
     public HurryFeature(
-        Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, Shelf shelf, Keeper keeper, TimeProvider clock, IServerApplicationHost jellyfin)
+        Quiet quiet, Watching watching, Workshop workshop, Preparation preparation, NextEpisode next, Shelf shelf, Keeper keeper, TimeProvider clock, IServerApplicationHost jellyfin)
     {
         (_quiet, _watching, _shelf, _keeper, _clock, _jellyfin) = (quiet, watching, shelf, keeper, clock, jellyfin);
         watching.Patience = TimeSpan.FromSeconds(3);
         workshop.Pace = TimeSpan.FromSeconds(1);
         preparation.BetweenLooks = TimeSpan.FromSeconds(1);
+        next.Head = TimeSpan.FromSeconds(1);
     }
 
     public override void Map(Addresses addresses)
