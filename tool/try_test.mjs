@@ -294,6 +294,16 @@ suite('Recordings', () => {
     assert.deepEqual(await ofRule(), []);
   });
 
+  test('of a series can be only those at its usual time', async () => {
+    const { ask, list } = start();
+    const timers = async () => (await list('/LiveTv/Timers')).filter(({ SeriesTimerId }) => SeriesTimerId);
+    const [all, [rule]] = [await timers(), await list('/LiveTv/SeriesTimers')];
+    await ask(`POST /LiveTv/SeriesTimers/${rule.Id}`, { body: { ...rule, RecordAnyTime: false } });
+    const usual = all.filter(({ StartDate }) => StartDate.slice(11) === rule.StartDate.slice(11));
+    assert.ok(usual.length > 5 && usual.length < all.length, `${usual.length} of ${all.length}`);
+    assert.deepEqual((await timers()).map(({ Id }) => Id), usual.map(({ Id }) => Id));
+  });
+
   /** Has what is on now recorded for five minutes. */
   async function record() {
     const it = start();

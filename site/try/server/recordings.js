@@ -11,6 +11,8 @@ const RECORDED = ['Great Bridges', 'The Quiet Forest', 'Summer Concert'];
 const [PLANNED, RULE] = ['Harbour Lights', 'Night Ferry'];
 
 const rename = (id, mark) => mark + id.slice(4);
+/** The time of the day, by the clock of whoever looks. */
+const readClock = (moment) => new Date(moment).toTimeString().slice(0, 5);
 const programmeOf = (id) => rename(id, 'ec0d');
 
 export class Recordings {
@@ -142,7 +144,8 @@ export class Recordings {
     for (const rule of this.#rules.values()) {
       const channels = rule.RecordAnyChannel ? null : [rule.ChannelId];
       for (const programme of this.guide.list(channels, rule.since, Guide.reach(this.now()).to)) {
-        if (programme.name !== rule.Name || (rule.RecordNewOnly && programme.isRepeat) || this.#skipped.has(programme.id)) continue;
+        const isWanted = programme.name === rule.Name && !(rule.RecordNewOnly && programme.isRepeat) && (rule.RecordAnyTime || readClock(programme.start) === readClock(rule.StartDate));
+        if (!isWanted || this.#skipped.has(programme.id)) continue;
         all.set(programme.id, this.#plan(programme, rule.since, rule));
       }
     }
