@@ -547,6 +547,15 @@ void main() {
       ('is paused from elsewhere', (ctx) => ctx.session.player.pause(), false),
       ('ends', (ctx) async => ctx.platform.player.sessions.last.sink.add(const PlayerEnded()), true),
       ('fails', (ctx) async => ctx.platform.player.sessions.last.sink.add(const PlayerFailed('broken')), true),
+      (
+        'is followed by one that cannot be opened',
+        (ctx) async {
+          ctx.server.answers['GET /Items/e2'] = 500;
+          await ctx.session.player.next();
+        },
+        true,
+      ),
+      ('is taken away because the time is over', (ctx) => ctx.session.player.holdBack(), true),
     ]) {
       testWidgets('is over when the video $name', (tester) async {
         final ctx = await watch(tester);

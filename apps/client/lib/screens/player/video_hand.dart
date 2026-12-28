@@ -174,7 +174,11 @@ class _VideoHandState extends State<VideoHand> {
   @override
   void initState() {
     super.initState();
-    _stops = [widget.scrubber.target.listen(_onTarget), _playback.state.listen(_onPlayback)];
+    _stops = [
+      widget.scrubber.target.listen(_onTarget),
+      _playback.state.listen(_onPlayback),
+      widget.player.state.listen(_onQueue),
+    ];
   }
 
   @override
@@ -343,6 +347,13 @@ class _VideoHandState extends State<VideoHand> {
   /// The video can stop under the finger. The next one goes on as fast.
   void _onPlayback(PlaybackState state) {
     if (_halts.contains(state.phase) || state.speed != _fast) {
+      _slowDown();
+    }
+  }
+
+  /// The next one may not open, or the time to watch is over. The player itself is stopped then, as between two videos.
+  void _onQueue(QueuePlayerState state) {
+    if (state.phase == QueuePhase.failed) {
       _slowDown();
     }
   }
