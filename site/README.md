@@ -3,6 +3,7 @@
 `public` has the files as they are. `infra` puts them online. Nothing there comes from anybody else, sets a cookie or sends anything, and `_headers` has browsers see to that. Only `cast` takes one thing from elsewhere, the player of Google, and has rules of its own for that.
 
 - `index.html`, at `/`: the start page. `page.js` turns the arrow keys into a remote, lights the room and puts the device of the visitor first. Without it everything can still be read. The page names no version, and its downloads always lead to the newest release.
+- `live.js` and `live.css`: the app itself in the TV of the start page, from `try`. `page.js` fetches them once somebody presses "Try it here", and nothing of the app before that. `remote.js` and `remote.css` are the other way in, for `?way=b`: a remote below the TV. One of the two ways goes again once it is decided which one stays.
 - `privacy.html`, at `/privacy`: what the app does with what it knows about people. The app and the shops lead there, so it has to stay, and what it says has to be true for every version that people may still have. Whatever makes the app ask another place changes this page too, and its date.
 - `support.html`, at `/support`: where to write to, and what helps most often. The shops lead there. Both pages name `hello@everyfin.org`.
 - `404.html`: what stands at an address that does not exist.
@@ -22,12 +23,13 @@ To see them as Cloudflare hands them out, copy `public` and `_headers` into one 
 ```sh
 tool/setup.sh web && tool/build_web.sh   # The app itself, as for everybody else
 tool/build_try.py                        # Puts both together
-tool/test_try.sh                         # Goes through it in a browser
+tool/test_try.sh                         # Goes through it in a browser, by itself and in the TV of the start page
 node tool/try_page/site.mjs site/public 8080 0.0.0.0   # Hands out the site as Cloudflare does, for looking at it
 ```
 
 - `made-of.json` in there has a checksum of all the files that it was made of. `infra/domain/site.tf` counts them again, and refuses to put the site online when the folder is missing or was made of anything else. So whoever changes the app builds this anew before the next time that the site goes online.
 - `tool/record_try.py` makes `library.json`, `pictures`, `previews` and `play` from a private Jellyfin of one's own. Nothing about that server or its PC goes along, which `tool/test_site.sh` looks for. A change of a name or a text can also be made by hand.
+- In the TV the app begins with what is on the picture there. `STARTS` in `live.js` has the addresses for that, which name titles of `library.json`. The pictures `tv-*` are of a window of 1280 by 720, and so is the app, so that it stands exactly where the picture was. A new picture needs the same size.
 - What plays are the first seconds of recordings and parts of films that may be shared. `index.html` says at its end who made them, so another one needs a line there.
 - Every piece of a film lasts three seconds, or a channel would stumble over it.
 
