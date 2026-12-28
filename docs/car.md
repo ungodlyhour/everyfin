@@ -1,6 +1,6 @@
 # Trying it in a car
 
-Everyfin plays music and audiobooks through Android Auto, and the sound of films, series and channels: the phone does the work, and the car shows it. This is for a car or a radio with Android Auto, by cable or without, and a phone or tablet with Android 9 or later that has Everyfin on it. It has only been tried with a program that behaves like a car so far, never in a real one. So the steps with Android Auto itself are what Google describes, and the menus can have slightly different names on yours.
+Everyfin plays music and audiobooks through Android Auto, and the sound of films, series and channels: the phone does the work, and the car shows it. This is for a car or a radio with Android Auto, by cable or without, and a phone or tablet with Android 9 or later that has Everyfin on it. It has played in one real car so far, and otherwise in a program that behaves like a car. The steps with Android Auto itself are what Google describes, and the menus can have slightly different names on yours.
 
 ## Letting Android Auto show it
 
