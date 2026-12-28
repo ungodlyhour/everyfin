@@ -99,6 +99,16 @@ void WebosWindow::Open(wl_display* display, wl_compositor* compositor, wl_surfac
   }
   // Without this the TV keeps the Back button for itself, and offers to end the app.
   wl_webos_shell_surface_set_property(webos, "_WEBOS_ACCESS_POLICY_KEYS_BACK", "true");
+  webos_surface_ = webos;
+}
+
+void WebosWindow::ComeToFront() {
+  if (!webos_surface_) {
+    return;
+  }
+
+  wl_webos_shell_surface_set_state(webos_surface_, WL_WEBOS_SHELL_SURFACE_STATE_FULLSCREEN);
+  wl_display_flush(display_);
 }
 
 void WebosWindow::ShowArrow(bool is_shown) {

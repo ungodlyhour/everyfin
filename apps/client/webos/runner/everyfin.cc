@@ -57,13 +57,16 @@ void Register(Bus& bus, Channels& channels) {
   const auto hear = [&channels](const char* answer) {
     rapidjson::Document said;
     said.Parse(answer);
-    const std::string event = GetText(said, "/event"), error = GetText(said, "/errorText");
+    // To an app that registers in this way webOS 11.2 says "message", and the open webOS says "event".
+    const std::string event = GetText(said, said.HasParseError() || !said.IsObject() || !said.HasMember("event") ? "/message" : "/event");
+    const std::string error = GetText(said, "/errorText");
     // Nothing else of it: an address that the app is to open can have the codes in it that let somebody in.
     fprintf(stderr, "The TV says of the app: %s\n",
             !event.empty()   ? event.c_str()
             : !error.empty() ? error.c_str()
                              : "neither an event nor an error");
     if (event == "relaunch") {
+      flutter::WebosWindow::Get().ComeToFront();
       channels.OnStart(answer);
     } else if (event == "close") {
       flutter::WebosWindow::Get().on_close();

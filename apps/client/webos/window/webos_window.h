@@ -7,6 +7,7 @@
 #include <string>
 
 struct wl_webos_shell;
+struct wl_webos_shell_surface;
 struct wl_webos_foreign;
 struct wl_webos_exported;
 
@@ -24,6 +25,8 @@ class WebosWindow {
   bool is_offered() const { return shell_ && webos_shell_; }
 
   void Open(wl_display* display, wl_compositor* compositor, wl_surface* surface, const char* app_id);
+  /// Somebody opens the app again that runs already. The TV leaves it to the app to show itself.
+  void ComeToFront();
   /// Null until the window is open.
   wl_display* display() const { return display_; }
 
@@ -60,6 +63,7 @@ class WebosWindow {
   wl_display* display_ = nullptr;
   wl_compositor* compositor_ = nullptr;
   wl_surface* surface_ = nullptr;
+  wl_webos_shell_surface* webos_surface_ = nullptr;
 
   bool has_arrow_ = true;
   wl_pointer* pointer_ = nullptr;
