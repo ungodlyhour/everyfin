@@ -134,16 +134,23 @@ void main() {
       expect(await sut.find(Uri.parse('https://jelly.example.com')), isNull);
     });
 
-    test('finds a server at whichever of its addresses answers, and no other that is there by now', () async {
+    test('keeps the addresses of the other app unless a different server answers', () async {
+      final outside = Uri.parse('https://films.example.org');
+      final silent = Uri.parse('http://nas');
+      final other = Uri.parse('https://another.example.org');
       final server = FakeServer({
-        'GET http://10.0.0.2/System/Info/Public': {..._info, 'Id': 's2'},
-        'GET https://jelly.example.com/System/Info/Public': _info,
+        'GET $other/System/Info/Public': {..._info, 'Id': 's2', 'Version': '10.10.7'},
+        'GET $_home/System/Info/Public': _info,
+        'GET $outside/System/Info/Public': ApiResponse(200, _info, Uri.parse('$_home/System/Info/Public')),
+        'GET $silent/System/Info/Public': const ServerUnreachable('Away'),
       });
       final sut = ServerConnector(server, MemoryLogger());
-      final addresses = [Uri.parse('http://10.0.0.2'), Uri.parse('https://jelly.example.com'), Uri.parse('http://nas')];
+      final addresses = [other, _home, silent, outside];
 
-      expect((await sut.findAt(addresses, id: 's1'))?.baseUrl, addresses[1]);
-      expect(await sut.findAt(addresses, id: 's3'), isNull);
+      final found = await sut.findFromSibling(addresses, id: 's1');
+      expect(found?.baseUrl, _home);
+      expect((await Future.wait(found!.addressesToKeep)).nonNulls, [silent, outside]);
+      expect(await sut.findFromSibling(addresses, id: 's3'), isNull);
     });
 
     test('says why it failed', () {

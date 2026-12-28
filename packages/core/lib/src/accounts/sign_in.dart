@@ -74,31 +74,43 @@ class SignIn {
       QuickConnect._(this, places: places, onLate: onLate);
 
   /// Lets in those whom somebody has said yes to in another app on this device, which has these [secrets] for them, see
-  /// [SiblingAnswer]. Whoever has the first one watches. Returns null when cancelled, or when there is nobody. What goes wrong with
-  /// one of them only counts when nobody gets in: the server has ended the earlier sign-ins of the others by then.
-  Future<Account?> withSecrets(List<String> secrets) async {
+  /// [SiblingAnswer]. Only whoever has the first one may watch without being chosen again. Returns null when cancelled
+  /// or when nobody has been let in.
+  Future<({Account? watcher, bool isComplete})?> withSecrets(List<String> secrets) async {
     ApiException? failure;
-    Future<T?> attempt<T>(Future<T> question) =>
-        question.then<T?>((answer) => answer).onError<ApiException>((error, _) {
-          failure = error;
-          return null;
-        });
-    final api = _client.authentication;
-    final states = await Future.wait([for (final secret in secrets) attempt(api.getQuickConnectState(secret: secret))]);
-    final people = <Account>[];
-    for (final (index, state) in states.indexed) {
-      if (state?.authenticated ?? false) {
-        final result = await attempt(
-          api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: secrets[index])),
-        );
-        people.addAll([if (result != null) _read(result)]);
+    Future<T?> attempt<T>(Future<T> question) async {
+      try {
+        return await question;
+      } on ApiException catch (error) {
+        failure = error;
+        return null;
+      } on FormatException {
+        return null;
       }
     }
-    if (people.isNotEmpty) {
-      return _welcome(people, proof: Proof.code);
+
+    final api = _client.authentication;
+    final states = await Future.wait([for (final secret in secrets) attempt(api.getQuickConnectState(secret: secret))]);
+    final approved = [
+      for (final (index, state) in states.indexed)
+        if (state?.authenticated ?? false) index,
+    ];
+    final people = <int, Account>{};
+    for (final index in approved) {
+      final account = await attempt(
+        api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: secrets[index])).then(_read),
+      );
+      if (account != null) {
+        people[index] = account;
+      }
+    }
+    if (people.isEmpty) {
+      return failure == null ? null : throw failure!;
     }
 
-    return failure == null ? null : throw failure!;
+    final watcher = people[0];
+    final first = await _welcome(people.values.toList(), proof: Proof.code, isWatching: watcher != null);
+    return first == null ? null : (watcher: watcher, isComplete: watcher != null && people.length == approved.length);
   }
 
   Future<Account?> _finish(AuthenticationResult result, {required Proof proof}) =>
@@ -114,8 +126,8 @@ class SignIn {
     return accountOf(user!, token: token);
   }
 
-  /// The first of [people] is the one who watches.
-  Future<Account?> _welcome(List<Account> people, {required Proof proof}) async {
+  /// Returns the first of [people], or null when cancelled.
+  Future<Account?> _welcome(List<Account> people, {required Proof proof, bool isWatching = true}) async {
     if (_isCancelled) {
       await Future.wait(people.map(_sendAway));
       return null;
@@ -123,7 +135,11 @@ class SignIn {
 
     _isIn = true;
     final [first, ...others] = people;
-    await _accounts.signIn(first, address: server.baseUrl, proof: proof, others: others);
+    await _accounts.signIn(first, address: server.baseUrl, proof: proof, others: others, isWatching: isWatching);
+    final known = _accounts.addressesOf(server.id);
+    for (final answer in server.addressesToKeep) {
+      unawaited(answer.then((address) => address == null ? null : known?.addUnlessWorse(address)));
+    }
     return first;
   }
 

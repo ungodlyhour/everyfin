@@ -187,7 +187,10 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                                 child: _withMenus(
                                   session == null
                                       ? _navigate(
-                                          _services.accounts.all.value.isEmpty ? _connect() : const PeopleScreen(),
+                                          Observe(
+                                            _services.accounts.all,
+                                            builder: (_, people) => people.isEmpty ? _connect() : const PeopleScreen(),
+                                          ),
                                         )
                                       : SessionScope(
                                           session: session,

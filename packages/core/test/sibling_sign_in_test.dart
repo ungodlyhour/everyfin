@@ -98,9 +98,9 @@ void main() {
         ..approve(request.codes[1], person: 'amy', by: 'amy')
         ..approve(request.codes[0], person: 'ben', by: 'ben');
 
-      final account = await ctx.newSignIn().withSecrets(answer.secrets);
+      final result = await ctx.newSignIn().withSecrets(answer.secrets);
 
-      expect(account?.userId, 'ben');
+      expect((result?.watcher?.userId, result?.isComplete), ('ben', true));
       expect(ctx.here.active.value?.userId, 'ben');
       expect(
         {for (final account in ctx.here.all.value) account.userId: account.token},
@@ -108,21 +108,41 @@ void main() {
       );
     });
 
-    test('keeps who is in when somebody else does not get in, and minds no number that has expired', () async {
+    for (final (failed, reply, why) in [
+      (0, const ApiResponse(500), 'the watcher is refused'),
+      (1, const ApiResponse(500), 'the second person is refused'),
+      (0, const ApiResponse(200, {}), 'the watcher gets an empty answer'),
+    ]) {
+      test('keeps the other sign-in without changing who watches when $why', () async {
+        final ctx = _Context();
+        final (:request, :answer) = await ctx.expectCar();
+        ctx.door
+          ..approve(request.codes[0], person: 'ben', by: 'ben')
+          ..approve(request.codes[1], person: 'amy', by: 'amy');
+        ctx.server.answers['POST /Users/AuthenticateWithQuickConnect'] = (ApiRequest asked) =>
+            (asked.body! as Map<String, Object?>)['Secret'] == answer.secrets[failed] ? reply : ctx.door.enter(asked);
+        final watched = <Account?>[];
+        ctx.here.active.listen(watched.add);
+
+        final result = await ctx.newSignIn().withSecrets(answer.secrets);
+
+        final watcher = failed == 0 ? null : 'ben';
+        expect(result?.isComplete, isFalse);
+        expect(result?.watcher?.userId, watcher);
+        expect(ctx.here.all.value.single.token, failed == 0 ? 'new token of amy' : 'new token of ben');
+        expect(watched.map((person) => person?.userId), [if (watcher != null) watcher]);
+        expect(ctx.here.active.value?.userId, watcher);
+      });
+    }
+
+    test('an unused number that has expired leaves the watcher alone', () async {
       final ctx = _Context();
       final (:request, :answer) = await ctx.expectCar();
-      ctx.door
-        ..approve(request.codes[0], person: 'ben', by: 'ben')
-        ..approve(request.codes[1], person: 'amy', by: 'amy');
-      ctx.server.answers['POST /Users/AuthenticateWithQuickConnect'] = (ApiRequest asked) =>
-          ctx.authorizationsTo('/Users/AuthenticateWithQuickConnect').length > 1
-          ? const ApiResponse(500)
-          : ctx.door.enter(asked);
+      ctx.door.approve(request.codes.first, person: 'ben', by: 'ben');
 
-      final account = await ctx.newSignIn().withSecrets([...answer.secrets, 'secret of nothing']);
+      final result = await ctx.newSignIn().withSecrets([...answer.secrets, 'secret of nothing']);
 
-      expect(account?.userId, 'ben');
-      expect({for (final account in ctx.here.all.value) account.userId: account.token}, {'ben': 'new token of ben'});
+      expect((result?.watcher?.userId, result?.isComplete), ('ben', true));
     });
 
     test('says so when nobody gets in', () async {

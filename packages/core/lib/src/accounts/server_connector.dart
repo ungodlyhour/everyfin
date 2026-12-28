@@ -8,12 +8,22 @@ import '../report.dart';
 import 'server_address.dart';
 
 class ServerInfo {
-  const ServerInfo({required this.id, required this.name, required this.version, required this.baseUrl});
+  const ServerInfo({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.baseUrl,
+    this.addressesToKeep = const [],
+  });
 
   final String id;
   final String name;
   final String version;
   final Uri baseUrl;
+
+  /// Other addresses already checked by the app beside this one. Null where another server answers now.
+  /// Signing in need not wait for them.
+  final List<Future<Uri?>> addressesToKeep;
 
   /// Where someone who is signed in lets in the device that shows this [code] of Quick Connect.
   Uri getCodePage(String code) => Uri.parse('$baseUrl/web/#/quickconnect?code=$code');
@@ -62,9 +72,33 @@ class ServerConnector {
   /// The server that answers at [address] itself. Null when there is none that this app works with.
   Future<ServerInfo?> find(Uri address) async => (await _attempt(address)).$1;
 
-  /// The server with this [id] at whichever of its [addresses] answers first. Null when it does at none.
-  Future<ServerInfo?> findAt(Iterable<Uri> addresses, {required String id}) =>
-      Stream.fromFutures(addresses.map(find)).firstWhere((server) => server?.id == id, orElse: () => null);
+  /// The other app has checked these [addresses] before. An address for outside may be silent at home.
+  /// The first answer with the right [id] is enough to start signing in.
+  Future<ServerInfo?> findFromSibling(Iterable<Uri> addresses, {required String id}) async {
+    Future<({ServerInfo? server, Uri? keep})> ask(Uri address) async {
+      String? seen;
+      final (server, _) = await _attempt(address, onId: (value) => seen = value);
+      return (server: server, keep: seen == null || seen == id ? address : null);
+    }
+
+    final answers = addresses.map(ask).toList();
+    final servers = Stream.fromFutures(answers).map((answer) => answer.server);
+    final first = await servers.firstWhere((server) => server?.id == id, orElse: () => null);
+    if (first == null) {
+      return null;
+    }
+
+    return ServerInfo(
+      id: id,
+      name: first.name,
+      version: first.version,
+      baseUrl: first.baseUrl,
+      addressesToKeep: [
+        for (final answer in answers)
+          answer.then((other) => other.keep?.host == first.baseUrl.host ? null : other.keep),
+      ],
+    );
+  }
 
   /// Asks whether the server with this [id] answers at [address] itself. Returns why not, or null when it does.
   Future<ServerUnreachable?> check(Uri address, {required String id}) async => switch (await _attempt(address)) {
@@ -74,7 +108,7 @@ class ServerConnector {
     _ => const ServerUnreachable('Not at this address', wasHeard: false),
   };
 
-  Future<(ServerInfo?, ConnectFailure?)> _attempt(Uri baseUrl) async {
+  Future<(ServerInfo?, ConnectFailure?)> _attempt(Uri baseUrl, {void Function(String id)? onId}) async {
     final uri = baseUrl.replace(path: '${baseUrl.path}$_infoPath');
     final ApiResponse response;
     try {
@@ -102,6 +136,9 @@ class ServerConnector {
 
     // Any website may have answered, so the facts can be of any type.
     final (id, name, version) = (body['Id'], body['ServerName'], body['Version']);
+    if (id is String) {
+      onId?.call(id);
+    }
     if (id is! String || version is! String) {
       return (null, ConnectFailure.notJellyfin);
     }

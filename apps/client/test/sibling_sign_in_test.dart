@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -179,6 +182,47 @@ void main() {
       await ctx.finish();
     });
 
+    for (final failed in ['ben', 'amy']) {
+      testWidgets('says when $failed could not sign in and never chooses somebody else to watch', (tester) async {
+        final door = QuickConnectServer();
+        final ctx = await _startCarApp(tester, answers: door.answers);
+        final codes = {
+          for (final id in ['ben', 'amy']) id: door.giveCode(),
+        };
+        codes.forEach((id, code) => door.approve(code, person: id, by: id));
+        ctx.server.answers['POST /Users/AuthenticateWithQuickConnect'] = (ApiRequest asked) =>
+            (asked.body! as Map<String, Object?>)['Secret'] == 'secret of ${codes[failed]}'
+            ? const ApiResponse(500)
+            : door.enter(asked);
+
+        ctx.platform.sibling!.tell!(
+          SiblingAnswer(
+            serverId: 's1',
+            addresses: [Uri.parse('http://server')],
+            secrets: [for (final code in codes.values) 'secret of $code'],
+          ).toText(),
+        );
+        await ctx.settle();
+
+        final accounts = ctx.services.accounts;
+        expect(find.text('Not everyone was signed in'), findsOneWidget);
+        if (failed == 'ben') {
+          expect(accounts.active.value, isNull);
+          expect(find.text("The person chosen to watch couldn't sign in."), findsOneWidget);
+          expect(find.text("Who's watching?"), findsOneWidget);
+          expect(find.byType(HomeShell), findsNothing);
+          expect(AccountStore(ctx.platform.store, use: DeviceUse.carried).active.value, isNull);
+          await tester.tap(find.text('Amy'));
+          await ctx.settle();
+          expect(accounts.active.value?.userId, 'amy');
+        } else {
+          expect(accounts.active.value?.userId, 'ben');
+        }
+        expect(find.byType(HomeShell), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('lets nobody into the usual one', (tester) async {
       final ctx = await _startCarApp(tester);
       ctx.platform.sibling!.tell!(_question);
@@ -189,14 +233,80 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('has the page of the server where it wants a password', (tester) async {
-      final ctx = await _startCarApp(tester);
-      ctx.platform.sibling!.tell!(SiblingAnswer(serverId: 's1', addresses: [Uri.parse('http://server')]).toText());
-      await ctx.settle();
+    for (final byPassword in [false, true]) {
+      final way = byPassword ? 'a password' : 'Quick Connect';
+      testWidgets('finds the films away from home after signing in at home with $way', (tester) async {
+        final home = Uri.parse('http://server');
+        final outside = Uri.parse('https://films.example.org');
+        final other = Uri.parse('https://another.example.org');
+        const info = {'Id': 's1', 'Version': '12.4.0', 'StartupWizardCompleted': true};
+        var isHome = true;
+        final door = QuickConnectServer();
+        final code = door.giveCode();
+        door.approve(code, person: 'amy', by: 'amy');
+        final ctx = await _startCarApp(
+          tester,
+          answers: {
+            if (!byPassword) ...door.answers,
+            'GET /System/Info/Public': (ApiRequest request) {
+              final host = request.uri.host;
+              if (host == other.host) {
+                return {...info, 'Id': 's2'};
+              }
+              if (host == (isHome ? home : outside).host) {
+                return info;
+              }
+              if (isHome && byPassword) {
+                return Completer<Object?>().future;
+              }
+              throw const ServerUnreachable('Away');
+            },
+            'GET /QuickConnect/Enabled': !byPassword,
+            'GET /Users/Public': [
+              {'Id': 'amy', 'Name': 'Amy', 'HasPassword': true},
+            ],
+            'POST /Users/AuthenticateByName': {
+              'User': {'Id': 'amy', 'Name': 'Amy'},
+              'AccessToken': 'amy',
+            },
+          },
+        );
+        ctx.platform.sibling!.tell!(
+          SiblingAnswer(
+            serverId: 's1',
+            addresses: [home, outside, other],
+            secrets: [if (!byPassword) 'secret of $code'],
+          ).toText(),
+        );
+        await ctx.settle();
 
-      expect(find.byType(SignInScreen), findsOneWidget);
-      await ctx.finish();
-    });
+        if (byPassword) {
+          expect(find.byType(SignInScreen), findsOneWidget);
+          expect(ctx.services.accounts.addressesOf('s1'), isNull);
+          await tester.tap(find.text('Amy'));
+          await ctx.settle();
+          await tester.enterText(find.byType(EditableText), 'pw');
+          await tester.tap(find.text('Sign in'));
+          await ctx.settle();
+        }
+
+        expect(ctx.session.client.baseUrl, home);
+        await ctx.settle(connectAttemptTimeout);
+        expect(AccountStore(ctx.platform.store).addressesOf('s1')!.all.value, [home, outside]);
+
+        hideApp(tester);
+        await ctx.settle();
+        isHome = false;
+        showApp(tester);
+        await ctx.settle();
+        ctx.server.answers['GET /Items/Latest'] = (ApiRequest request) =>
+            request.uri.host == outside.host ? [newFilm(42)] : throw const ServerUnreachable('Away');
+        final films = await ctx.session.client.library.getLatestMedia();
+        expect(films.single.name, 'Film 42');
+        expect(ctx.server.to('/Items/Latest').last.uri.host, outside.host);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('tells another server at the same address nothing', (tester) async {
       final ctx = await _startCarApp(tester);

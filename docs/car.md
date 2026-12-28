@@ -45,13 +45,18 @@ To try it, make a device of the kind "Automotive" in the Device Manager of Andro
 
 **It has worked in one real car so far**, a Leapmotor B10 in December 2026, with live TV and after the phone had been restarted. A film, any other car, and what the car does with it when you drive off have not been tried in a real one. Films and channels play on the second screen of an emulator, which has no Android Auto. The picture does not depend on what the car does: see below when there is one.
 
-"Everyfin video" stands beside Everyfin on the phone and has the same pages. Everyfin stays as it is, with its lists and its sound in the car. What you watch in one of them, the other knows from your server.
+"Everyfin video" stands beside Everyfin on the phone and has the same pages. Everyfin stays as it is, with its lists and its sound in the car. Links open in Everyfin alone. What you watch in one of them, the other knows from your server.
 
 It takes a phone with Android 15 or newer, and no computer. The app is in every release after 0.5.0:
 
 1. On the phone, open [`https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk). It leads to the newest version.
 2. Open the file and press "Install". The first time, Android wants you to allow your browser to install apps, [as with the usual file](../README.md#trying-it-on-an-android-phone-or-tablet).
-3. Open "Everyfin video" on the phone and press "Sign in with Everyfin on this phone". Everyfin opens and asks who. Nobody has to type anything, and each app has a sign-in of its own. That takes an Everyfin after 0.5.0. Without one, sign in as you do anywhere else.
+3. Open "Everyfin video" on the phone and press "Sign in with Everyfin on this phone". Everyfin opens and asks who. The first person ticked is the one who watches. Each app has a sign-in of its own. That takes an Everyfin after 0.5.0. Without one, sign in as you do anywhere else.
+
+   If only some people get in, "Everyfin video" says so and keeps them signed in. If the first person could not sign in, it asks "Who's watching?", even if only one other person got in.
+
+   If your server has Quick Connect turned off, type your password in "Everyfin video". Either way, it keeps the addresses from Everyfin, including one that only works away from home. It leaves out any address where a different server answers.
+
 4. Restart the phone, once. In the car where it worked, the app was only there after that.
 5. Allow "Unknown sources" in Android Auto, as described [above](#letting-android-auto-show-it), and plug the phone in.
 6. While the car is parked, look for "Everyfin video" among the apps on its screen. If it is not there, look under "Customize launcher" in the settings of Android Auto.
@@ -64,7 +69,7 @@ When a new version is there, "Everyfin video" says so on the phone, never on the
 
 ### If you have the file for the car from 0.5.0 or before
 
-That one was Everyfin itself with the car's screen in it. With its next update it becomes the usual Everyfin, everybody stays signed in, and it says once that the car has an app of its own now. Do the steps above for that one.
+That one was Everyfin itself with the car's screen in it. With its next update it becomes the usual Everyfin, everybody stays signed in, and it says once that the car has an app of its own now. It waits until the home page is in view and nothing is playing, even if you close the app or update it again in the meantime. Do the steps above for the new app.
 
 ### Making the file yourself
 

@@ -1540,6 +1540,7 @@
   "sibling_old_detail": "Open {app} and install its new version. Then come back here.",
   "sibling_sign_in": "Sign in with {app} on this {device}",
   "sibling_sign_in_detail": "{app} opens and asks who. Nobody has to type anything.",
+  "sibling_watcher": "The person chosen to watch couldn't sign in.",
   "sign_in": "Sign in",
   "sign_in_again": "Sign in again",
   "sign_in_browser": "Open in your browser",

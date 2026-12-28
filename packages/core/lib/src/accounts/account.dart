@@ -155,6 +155,9 @@ class AccountStore {
   static const accountsKey = 'accounts';
   static const lastKey = 'active_account';
 
+  /// When the chosen watcher could not sign in, even the only person here must be chosen first.
+  static const _nobody = '';
+
   final KeyValueStore _store;
   final DeviceUse _use;
   final bool Function() _isAskingWho;
@@ -196,7 +199,7 @@ class AccountStore {
   bool get _isOneOfSeveral => _isAskingWho() && all.value.length > 1;
 
   /// Who used the app most recently, if they are still signed in. Else the only one there is.
-  Account? get last => find(_lastId) ?? (all.value.length == 1 ? all.value.single : null);
+  Account? get last => find(_lastId) ?? (_lastId != _nobody && all.value.length == 1 ? all.value.single : null);
 
   /// Who used the app most recently, as long as anybody who opens it is taken for them: they have no PIN, and nobody is asked
   /// who is watching. What they watch may be seen from outside of the app.
@@ -216,12 +219,14 @@ class AccountStore {
   /// Without a [proof] their PIN is asked for. A password also clears a PIN they forgot, unless they are here because
   /// the server signed them out. A code does not, because somebody else may have let them in.
   ///
-  /// The [others] on that server came with them, and keep their PIN as well.
+  /// The [others] on that server came with them, and keep their PIN as well. When [isWatching] is false, all of them
+  /// came with somebody who could not get in.
   Future<void> signIn(
     Account account, {
     required Uri address,
     Proof proof = Proof.none,
     List<Account> others = const [],
+    bool isWatching = true,
   }) {
     final known = find(account.id);
     final hasForgotten = proof == Proof.password && !(known?.isSignedOut ?? false);
@@ -230,11 +235,11 @@ class AccountStore {
     addresses.addUnlessWorse(address);
     all.value = List.unmodifiable(_with([kept, ...others.map(_keepPin)]));
     final isIn = proof != Proof.none || kept.pin == null;
-    _lastId = kept.id;
-    active.value = isIn ? kept : null;
+    _lastId = isWatching ? kept.id : _nobody;
+    active.value = isWatching && isIn ? kept : null;
     question.value = null;
     // While their PIN is asked for nobody was here last, or the next start would let them in without it.
-    return Future.wait([_save(), _store.write(lastKey, isIn ? kept.id : null)]);
+    return Future.wait([_store.write(lastKey, isIn ? _lastId : null), _save()]);
   }
 
   /// Somebody else is on this device from now on, on a server that is known here. Whoever is watching goes on.

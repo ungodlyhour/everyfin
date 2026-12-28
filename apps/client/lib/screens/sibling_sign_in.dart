@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/dialog.dart';
 import '../components/load_view.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -134,7 +135,7 @@ Future<void> letSiblingIn(BuildContext context, SiblingQuestion question) async 
 Future<void> enterFromSibling(BuildContext context, SiblingAnswer answer) async {
   final services = ServicesScope.of(context);
   try {
-    final server = await holdWhile(context, services.connector.findAt(answer.addresses, id: answer.serverId));
+    final server = await holdWhile(context, services.connector.findFromSibling(answer.addresses, id: answer.serverId));
     if (!context.mounted) {
       return;
     }
@@ -147,25 +148,34 @@ Future<void> enterFromSibling(BuildContext context, SiblingAnswer answer) async 
       return await openSignIn(context, server);
     }
 
-    final isIn = await holdWhile(context, _enter(services, server, answer));
-    if (!context.mounted) {
+    final signIn = SignIn(
+      server: server,
+      client: services.createClient(OneAddress(server.baseUrl)),
+      accounts: services.accounts,
+    );
+    final result = await holdWhile(context, signIn.withSecrets(answer.secrets));
+    if (result == null) {
+      if (context.mounted) {
+        await tell(context, title: t('guests_none_in'));
+      }
       return;
     }
 
-    isIn ? Navigator.of(context).popUntil((route) => route.isFirst) : await tell(context, title: t('guests_none_in'));
+    if (!result.isComplete) {
+      services.toasts.show(
+        Toast(
+          t(result.watcher == null ? 'sibling_watcher' : 'guests_some_in'),
+          title: result.watcher == null ? t('guests_some_in') : null,
+          isAboutPeople: true,
+        ),
+      );
+    }
+    if (context.mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   } on ApiException catch (error) {
     if (context.mounted) {
       await tell(context, title: t('guests_none_in'), detail: describeError(error));
     }
   }
-}
-
-/// The car is elsewhere than the sofa, so the app needs all the addresses of the server that the other one has.
-Future<bool> _enter(Services services, ServerInfo server, SiblingAnswer answer) async {
-  final Services(:accounts, :createClient) = services;
-  final signIn = SignIn(server: server, client: createClient(OneAddress(server.baseUrl)), accounts: accounts);
-  final account = await signIn.withSecrets(answer.secrets);
-  final known = account == null ? null : accounts.addressesOf(account.serverId);
-  answer.addresses.forEach(known?.addUnlessWorse ?? (_) {});
-  return account != null;
 }
