@@ -62,7 +62,7 @@
       go(index);
     }));
     addEventListener('resize', () => list.scrollTo({ left: now * list.clientWidth, behavior: 'instant' }));
-    return { list, count: slides.length, move: (by) => go(now + by), go, warmUp: () => fetch(1) };
+    return { list, count: slides.length, move: (by) => go(now + by), go, now: () => now, warmUp: () => fetch(1) };
   }
 
   const [tv, phone] = all('.screens').map(setUp);
@@ -84,7 +84,7 @@
 
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (step) {
-      const remote = [tv, phone].find(({ list }) => list.contains(document.activeElement)) || [tv, phone].find(({ list }) => isSeen(list));
+      const remote = [tv, phone].find(({ list }) => list.contains(document.activeElement)) || [tv, phone].find(({ list }) => isSeen(list) && !list.inert);
       if (!remote) {
         return;
       }
@@ -107,6 +107,18 @@
   const hint = document.querySelector('.hint');
   hint.textContent = matchMedia('(hover: hover)').matches ? 'Try the arrow keys, then a number.' : 'Swipe the picture, or press a number.';
   hint.hidden = false;
+
+  // The app itself, in the TV. Nothing of it is fetched before somebody asks for it.
+  const invite = document.querySelector('.invite');
+  const [start, words] = invite.children;
+  const about = [...words.childNodes];
+  const ask = () => import('./live.js');
+  invite.hidden = false;
+  start.addEventListener('pointerdown', () => ask().catch(() => {}), { once: true });
+  start.addEventListener('click', () => {
+    words.replaceChildren(...about);
+    ask().then(({ begin }) => begin(tv.now()), () => { words.textContent = 'It did not come. The pictures stay.' });
+  });
 
   // The light switch. It starts as the visitor's device has it.
   const root = document.documentElement;

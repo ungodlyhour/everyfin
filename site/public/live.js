@@ -1,0 +1,568 @@
+// The app itself, in the TV of the start page. page.js fetches this and live.css once somebody wants to try it out. What the
+// frame shows is /try/: the web app as it is, with a server that is only pretended inside of it (site/try). It is never taken out
+// of the page and put in again, which would load it anew: filling the screen and going back only gives it another size.
+
+/** The pictures on the TV are those of a window this large. So the app stands where the picture was, line for line. */
+const WINDOW = { width: 1280, height: 720 };
+/** In points. On a smaller TV, or a phone on its side, nobody finds anything, so there the app has all of the window from the beginning. */
+const [SMALLEST_TV, SMALLEST_TABLET] = [640, 600];
+/** In milliseconds: how long nothing may come until the line counts as gone, how long the pictures of the first page are waited
+    for, when to say that it takes long, how long a word on the whole screen stays, and how often the room looks at the screen. */
+const [PATIENCE, PICTURES, LONG, WORD, LOOK] = [45_000, 2500, 4000, 6000, 1500];
+/** So often in a row the browser may be late with drawing until the light in the room stands still. */
+const LATE = 2;
+/** Below this part of the TV in sight, nobody watches. */
+const IN_SIGHT = .3;
+
+/** What stands in site/try/library.json. */
+const SERVER = '2ed38546dbde52ff298784813d92d6f2';
+/** Where the app begins, by the picture that was on the TV. */
+export const STARTS = [
+  { shows: 'Home' },
+  { shows: 'Matinee', address: `title/${SERVER}/8fb130951c8e11a50ad2679830443c16`, plays: true },
+  { shows: 'Live TV', address: 'place/54c4e8dbdc43511d9b3a452c48adf58a' },
+  { shows: 'Films', address: 'place/db4c1708cbb5dd1676284a40f2950aba' },
+  { shows: 'Spring', address: `title/${SERVER}/87ca7dbacb2cc764f206a5a74caa4616` },
+  { shows: 'Who is watching', asksWho: true },
+];
+
+export const WORDS = {
+  old: 'This browser cannot run the app. The pictures stay, and below is the app for your devices.',
+  line: 'The line broke off before the app was here. The pictures stay.',
+  broken: 'The app did not start here. The pictures stay.',
+  long: 'Still on its way, about 4 MB. Press again to leave it.',
+};
+
+const root = document.documentElement;
+const glass = document.querySelector('.glass');
+const make = (kind, facts = {}, ...children) => {
+  const it = Object.assign(document.createElement(kind), facts);
+  it.append(...children);
+  return it;
+};
+const draw = (kind, facts, ...children) => {
+  const it = document.createElementNS('http://www.w3.org/2000/svg', kind);
+  Object.entries(facts).forEach(([name, value]) => it.setAttribute(name, value));
+  it.append(...children);
+  return it;
+};
+const icon = (path) => draw('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, draw('path', { d: path }));
+const ICONS = {
+  fill: 'M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z',
+  leave: 'M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z',
+  close: 'M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z',
+  off: 'M11 3h2v9h-2zM7.76 5.68l1.3 1.56a5.5 5.5 0 1 0 5.88 0l1.3-1.56a7.5 7.5 0 1 1-8.48 0z',
+};
+const button = (name, words, onPress) => {
+  const it = make('button', { type: 'button', className: `press ${name}` }, icon(ICONS[name]), make('span', { textContent: words }));
+  it.addEventListener('click', onPress);
+  return it;
+};
+/** Words, in which the names of keys look like keys. */
+const KEYS = new Set(['Arrows', 'Enter', 'Backspace', 'Esc']);
+const write = (words) => words.map((word) => (KEYS.has(word) ? make('kbd', { textContent: word }) : word));
+const pause = (time) => new Promise((done) => setTimeout(done, time));
+/** Whether the browser draws at least 30 pictures a second at the moment. */
+const keepsUp = async () => {
+  const start = performance.now();
+  for (let drawn = 0; drawn < 12; drawn++) {
+    await new Promise(requestAnimationFrame);
+  }
+  return performance.now() - start < 400;
+};
+
+let styled;
+/** What the page has to look like for the app, before anything of it is shown. */
+const style = () =>
+  (styled ??= new Promise((done, fail) => {
+    const onerror = () => {
+      styled = null;
+      fail(new Error(WORDS.line));
+    };
+    document.head.append(make('link', { rel: 'stylesheet', href: 'live.css', onload: done, onerror }));
+  }));
+style().catch(() => {});
+
+/**
+ * The app in the TV, from the moment somebody wants it until it is switched off. It says "change" when the keys go somewhere else,
+ * "press" for each key in the app, and "end".
+ */
+export class Live extends EventTarget {
+  isOn = false;
+  isFilled = false;
+  /** Whether the app has the keys. */
+  hasKeys = false;
+  /** Whether somebody uses the app now, and whether anybody ever has. Only now the wheel is for it. */
+  isMeant = false;
+  isUsed = false;
+  #ends = new AbortController();
+  #around = [];
+  #isInSight = true;
+  /** Whether what the app begins with has to play. Its button is the one that is highlighted. */
+  #plays;
+
+  constructor({ address = '', asksWho = false, plays = false }) {
+    super();
+    this.#plays = plays;
+    const { width } = glass.getBoundingClientRect();
+    this.isAlone = width < SMALLEST_TV || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < SMALLEST_TABLET);
+    this.frame = make('iframe', { title: 'Everyfin, the app itself, to try out', src: `try/${address && `#${address}`}`, allow: 'autoplay; fullscreen; picture-in-picture' });
+    this.note = make('p', { className: 'note' });
+    this.bar = make('div', { className: 'bar' }, this.note, button('leave', 'Leave full screen', () => this.fill(false)), button('fill', 'Full screen', () => this.fill(true)), this.isAlone ? button('close', 'Close', () => this.end()) : button('off', 'Switch off', () => this.end()));
+    this.stage = make('div', { className: `live${matchMedia('(hover: hover)').matches ? '' : ' small'}`, tabIndex: -1 }, this.frame, this.bar);
+    if (this.isAlone && !document.fullscreenEnabled) {
+      this.bar.querySelector('.fill').remove();
+    }
+    const live = this;
+    this.frame.everyfinHost = {
+      asksWho,
+      // On a phone the app fills the window already, and only has to turn its films.
+      canFill: !this.isAlone,
+      get isFull() { return live.isFilled && !live.isAlone; },
+      get isMeant() { return live.isMeant || live.isFilled; },
+      fill: (isFull) => live.fill(isFull),
+      leave: (step) => live.leave(step),
+    };
+  }
+
+  /** Whether there is a way back to something smaller. Where the app has the whole window from the beginning, only the browser has one. */
+  get isFull() {
+    return this.isAlone ? document.fullscreenElement === this.stage : this.isFilled;
+  }
+
+  /** What the app hands out, see site/try/server/frame.js. */
+  get app() {
+    // What a browser shows in the place of a page that did not come is not ours to look into.
+    return this.frame.contentDocument ? this.frame.contentWindow.everyfinTry : undefined;
+  }
+
+  /** Has the app start behind the picture, and is done once its first page is there with its pictures. */
+  async load() {
+    const { signal } = this.#ends;
+    await style();
+    signal.throwIfAborted();
+    this.#watchSize();
+    document.addEventListener('fullscreenchange', () => this.#onScreen(), { signal });
+    addEventListener('pagehide', () => this.end({ isBack: true }), { signal });
+    glass.append(this.stage);
+    if (this.isAlone) {
+      this.#beAlone();
+    }
+    let hasLoaded = false;
+    this.frame.addEventListener('load', () => (hasLoaded = true), { signal });
+    let [came, last] = [0, performance.now()];
+    while (!signal.aborted) {
+      await pause(80);
+      const page = this.frame.contentDocument;
+      const now = page ? this.frame.contentWindow.performance.getEntriesByType('resource').length : 0;
+      if (now > came) {
+        [came, last] = [now, performance.now()];
+      }
+      if (hasLoaded && !this.app || performance.now() - last > PATIENCE) {
+        throw new Error(WORDS.line);
+      }
+      const start = page?.getElementById('start');
+      if (start?.className === 'failed') {
+        throw new Error(navigator.onLine ? WORDS.broken : WORDS.line);
+      }
+      if (this.app && !start) {
+        break;
+      }
+    }
+    await this.#until(() => !this.app.waiting);
+    signal.throwIfAborted();
+    if (this.#plays) {
+      this.app.frame.press('Enter');
+      await this.#until(() => this.app.frame.isPlaying);
+      signal.throwIfAborted();
+    }
+    this.#listen();
+  }
+
+  /** Waits for something that is nice to have, and not for long. */
+  async #until(isThere) {
+    for (const end = performance.now() + PICTURES; performance.now() < end && !this.#ends.signal.aborted; ) {
+      await pause(120);
+      if (isThere()) {
+        return;
+      }
+    }
+  }
+
+  /** The TV wakes up. */
+  show() {
+    this.isOn = true;
+    root.classList.add('is-live');
+    this.stage.classList.add('is-on');
+    for (const part of [glass.querySelector('.screens'), document.querySelector('.set .numbers')]) {
+      part.inert = true;
+      this.#around.push(part);
+    }
+    this.#lightRoom();
+    this.#tell();
+  }
+
+  /** The app gets the keys. */
+  take() {
+    this.#use();
+    if (!this.isFilled) {
+      this.stage.scrollIntoView({ block: 'nearest' });
+    }
+    this.frame.focus({ preventScroll: true });
+    this.frame.contentWindow.focus();
+    this.#tell();
+  }
+
+  #use() {
+    this.isMeant = this.isUsed = true;
+  }
+
+  /** The page gets them back: at the TV, or [step] further. */
+  leave(step = 0) {
+    this.isMeant = false;
+    let next = this.stage;
+    if (step !== 0) {
+      const all = [...document.querySelectorAll('a[href], button, summary, [tabindex="0"], iframe')].filter((it) => !it.closest('[inert]') && it.getClientRects().length && getComputedStyle(it).visibility === 'visible');
+      next = all[(all.indexOf(this.frame) + step + all.length) % all.length];
+    }
+    const go = () => next.focus({ focusVisible: true, preventScroll: step === 0 });
+    go();
+    // Firefox does not always let go of a frame in the middle of a press.
+    setTimeout(() => document.activeElement === this.frame && !this.isMeant && go());
+    this.#tell();
+  }
+
+  /** The whole screen, or the whole window where the browser does not give that to a page. Nothing is loaded anew for it. */
+  async fill(isFull) {
+    if (isFull === this.isFull) {
+      return;
+    }
+
+    if (!isFull) {
+      return document.fullscreenElement === this.stage ? document.exitFullscreen() : this.#setFilled(this.isAlone);
+    }
+
+    try {
+      await this.stage.requestFullscreen({ navigationUI: 'hide' });
+    } catch {
+      this.#setFilled(true);
+    }
+  }
+
+  #onScreen() {
+    this.#setFilled(this.isAlone || document.fullscreenElement === this.stage);
+  }
+
+  #setFilled(isFilled) {
+    if (this.#ends.signal.aborted) {
+      return;
+    }
+
+    if (isFilled !== this.isFilled) {
+      this.isFilled = isFilled;
+      root.classList.toggle('is-filled', isFilled);
+      this.stage.classList.toggle('is-filled', isFilled);
+      this.#leaveAround(isFilled);
+    }
+    this.stage.classList.toggle('is-full', this.isFull);
+    // What the button of the app shows, and what is under the finger, are up to date again.
+    const page = this.frame.contentDocument;
+    page?.dispatchEvent(new Event('fullscreenchange'));
+    if (this.isOn) {
+      this.take();
+      const hasKeyboard = matchMedia('(any-hover: hover)').matches;
+      this.#say(this.isFull && hasKeyboard ? ['Esc', ' leaves the full screen, ', 'Backspace', ' goes back in the app.'] : []);
+    }
+  }
+
+  /** Where the app has all of the window nobody can come to what is behind it, also not with Tab or a screen reader. */
+  #leaveAround(isLeft) {
+    if (!isLeft) {
+      this.hidden?.forEach((it) => (it.inert = false));
+      this.hidden = null;
+      return;
+    }
+
+    this.hidden = [];
+    for (let it = this.stage; it !== document.body; it = it.parentElement) {
+      this.hidden.push(...[...it.parentElement.children].filter((other) => other !== it && !other.inert));
+    }
+    this.hidden.forEach((it) => (it.inert = true));
+  }
+
+  /** On a phone the app has the window at once, and with it the button of the phone that goes back. */
+  #beAlone() {
+    const { signal } = this.#ends;
+    root.classList.add('is-alone');
+    this.stage.classList.add('is-on');
+    this.note.textContent = 'The real app, free films, an invented server';
+    this.#setFilled(true);
+    this.fill(true);
+    const mark = () => history.pushState({ everyfin: 'live' }, '');
+    mark();
+    addEventListener('popstate', () => (this.app?.goBack?.() ? mark() : this.end({ isBack: true })), { signal });
+  }
+
+  /** Movement brings the bar over the whole screen, and [words] stay a moment longer. */
+  #say(words) {
+    if (!this.isAlone) {
+      this.note.replaceChildren(...write(words));
+    }
+    this.#wake(words.length ? WORD : undefined);
+  }
+
+  #wake(time = 2500) {
+    if (this.wakes > performance.now() + time) {
+      return;
+    }
+
+    this.wakes = performance.now() + time;
+    this.stage.classList.add('is-moved');
+    clearTimeout(this.sleep);
+    this.sleep = setTimeout(() => {
+      this.stage.classList.remove('is-moved');
+      if (!this.isAlone) {
+        this.note.textContent = '';
+      }
+    }, time);
+  }
+
+  /** The frame keeps the size of its window and is drawn as large as the TV is. */
+  #watchSize() {
+    const fit = () => {
+      const page = this.frame.contentWindow;
+      const width = Math.round(this.stage.clientWidth * devicePixelRatio) / devicePixelRatio;
+      this.frame.style.transform = this.isFilled ? '' : `scale(${width / WINDOW.width})`;
+      if (this.app) {
+        page.visualViewport.dispatchEvent(new Event('resize'));
+      }
+    };
+    const watch = new ResizeObserver(fit);
+    watch.observe(this.stage);
+    this.#ends.signal.addEventListener('abort', () => watch.disconnect());
+  }
+
+  #listen() {
+    const { signal } = this.#ends;
+    const page = this.frame.contentWindow;
+    // Browsers say in different places that the keys went into a frame or out of it, and some a moment before it is so.
+    for (const it of [page, window]) {
+      for (const type of ['focus', 'blur']) {
+        it.addEventListener(type, () => setTimeout(() => this.isOn && this.#tell()), { signal, capture: true });
+      }
+    }
+    this.stage.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target === this.stage) {
+        event.preventDefault();
+        this.take();
+      } else if (event.key === 'Escape') {
+        this.fill(false);
+      }
+    }, { signal });
+    page.addEventListener('pointerdown', () => this.#use(), { signal, capture: true });
+    page.addEventListener('keydown', ({ key }) => {
+      this.#use();
+      this.dispatchEvent(new CustomEvent('press', { detail: key }));
+    }, { signal, capture: true });
+    for (const it of [page, this.stage]) {
+      for (const type of ['pointermove', 'pointerdown', 'focusin']) {
+        it.addEventListener(type, () => this.#wake(), { signal, capture: true });
+      }
+    }
+    // A film that nobody sees any more waits for them. Sound from nowhere is not what somebody expects who reads on.
+    const watch = new IntersectionObserver(([{ intersectionRatio }]) => {
+      const isInSight = intersectionRatio >= IN_SIGHT;
+      if (isInSight !== this.#isInSight) {
+        this.#isInSight = isInSight;
+        isInSight ? this.app.frame.goOn() : this.app.frame.hold();
+      }
+    }, { threshold: [0, IN_SIGHT] });
+    watch.observe(this.stage);
+    signal.addEventListener('abort', () => watch.disconnect());
+  }
+
+  /** By night the screen is the only light. A lamp without a colour of its own takes on that of what is there. */
+  #lightRoom() {
+    const lamps = document.querySelector('.set .lamps');
+    const lamp = make('div', { className: 'lamp glow' }, make('img', { src: lamps.querySelector('img').currentSrc, alt: '' }), make('div'));
+    lamps.append(lamp);
+    requestAnimationFrame(() => lamp.classList.add('is-on'));
+    const paint = ([left, right] = []) => {
+      lamp.style.setProperty('--left', toLight(left));
+      lamp.style.setProperty('--right', toLight(right));
+    };
+    let late = 0;
+    const look = async () => {
+      // Day has the sun, and the whole screen no room around it. Without movement the light does not follow a film either.
+      const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches && this.app?.frame.isPlaying;
+      if (this.isFilled || !this.#isInSight || document.hidden || isStill || getComputedStyle(lamps).display === 'none') {
+        return;
+      }
+
+      paint(this.app?.frame.look() ?? []);
+      // Without a graphics card so much light is a lot of work, and what is in the TV comes first.
+      late = (await keepsUp()) ? 0 : late + 1;
+      if (late === LATE) {
+        clearInterval(timer);
+        lamp.classList.add('is-calm');
+        paint();
+      }
+    };
+    const timer = setInterval(look, LOOK);
+    look();
+    this.#ends.signal.addEventListener('abort', () => {
+      clearInterval(timer);
+      lamp.classList.remove('is-on');
+      setTimeout(() => lamp.remove(), 1000);
+    });
+  }
+
+  #tell() {
+    const hadKeys = this.hasKeys;
+    this.hasKeys = this.isOn && document.activeElement === this.frame;
+    if (this.hasKeys && !hadKeys) {
+      this.#use();
+      this.app.frame.enter();
+    }
+    this.stage.classList.toggle('has-keys', this.hasKeys);
+    this.dispatchEvent(new Event('change'));
+  }
+
+  /** Nothing of the app is left after this: no sound, no line, no memory. */
+  end({ isBack = false } = {}) {
+    if (this.#ends.signal.aborted) {
+      return;
+    }
+
+    // Whoever only came by keeps their place on the page.
+    const hadFocus = this.isUsed && (this.stage.contains(document.activeElement) || document.activeElement === document.body);
+    try {
+      this.app?.frame?.hold();
+    } catch {
+      // It may be too far gone for that.
+    }
+    this.#leaveAround(false);
+    this.#ends.abort();
+    this.isOn = false;
+    if (document.fullscreenElement === this.stage) {
+      document.exitFullscreen().catch(() => {});
+    }
+    if (this.isAlone && !isBack && history.state?.everyfin === 'live') {
+      history.back();
+    }
+    this.stage.remove();
+    root.classList.remove('is-live', 'is-filled', 'is-alone');
+    this.#around.forEach((part) => (part.inert = false));
+    this.dispatchEvent(new CustomEvent('end', { detail: { hadFocus } }));
+  }
+}
+
+/** What a TV gives even where it shows black. */
+const DARK = [14, 15, 18];
+
+/** A colour of the screen as the light that it gives, for a picture of the room with hardly any colour. */
+export function toLight(colour = [26, 28, 34]) {
+  const all = colour.map((part, at) => part + DARK[at]);
+  const most = Math.max(...all);
+  const strength = Math.min(1, .3 + most / 150);
+  return `rgb(${all.map((part) => Math.round(255 * strength * (part / most) ** 1.2)).join(' ')})`;
+}
+
+/** What stands under the TV while the app is on: who has the keys, and what this is. With [buttons] below the TV as well. */
+export function makePanel(live, buttons = [button('fill', 'Full screen', () => live.fill(true)), button('off', 'Switch off', () => live.end())]) {
+  const words = make('p', { className: 'keys' });
+  words.setAttribute('role', 'status');
+  const honest = make('p', { className: 'honest', textContent: 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.' });
+  const panel = make('div', { className: 'under' }, words, make('div', { className: 'ends' }, ...buttons), honest);
+  const learned = new Set();
+  let said;
+  const say = (name, ...text) => {
+    if (said !== name + text) {
+      said = name + text;
+      words.replaceChildren(make('b', { textContent: name }), ...write(text));
+    }
+  };
+  const tell = () => {
+    if (!matchMedia('(any-hover: hover)').matches) {
+      return say('Go ahead', 'Tap and swipe, as in any app.');
+    }
+    if (!live.hasKeys) {
+      return live.isUsed ? say('Your keys work the page again', 'Click the TV to go on, or press ', 'Enter', '.') : say('Go ahead', 'Point and click, or press ', 'Arrows', ' and ', 'Enter', '.');
+    }
+    // Who has moved, chosen and gone back knows how. The way out stays.
+    learned.size < 3 ? say('Your keys work the TV', 'Arrows', ' and ', 'Enter', '. ', 'Backspace', ' goes back, ', 'Esc', ' lets go.') : say('Your keys work the TV', 'Esc', ' lets go.');
+  };
+  const steps = { ArrowLeft: 'move', ArrowRight: 'move', ArrowUp: 'move', ArrowDown: 'move', Enter: 'choose', BrowserBack: 'back' };
+  live.addEventListener('press', ({ detail }) => steps[detail] && learned.add(steps[detail]) && tell());
+  live.addEventListener('change', tell);
+  return panel;
+}
+
+/** Whether this browser can run the app at all. */
+export const isAble = () => typeof WebAssembly === 'object';
+
+/** One sentence for whoever waited. */
+export const nameProblem = ({ message }) => (Object.values(WORDS).includes(message) ? message : WORDS.broken);
+
+let live;
+
+/** Starts the app in the TV, from the picture with the number [screen]. Called again while it starts, it ends that. */
+export async function begin(screen = 0) {
+  if (live) {
+    return live.end();
+  }
+
+  const invite = document.querySelector('.invite');
+  const [start, words] = [invite.querySelector('button'), invite.querySelector('p')];
+  const label = start.querySelector('span');
+  const usual = { label: label.textContent, words: [...words.childNodes] };
+  if (!isAble()) {
+    start.hidden = true;
+    words.textContent = WORDS.old;
+    return;
+  }
+
+  const mine = live = new Live(STARTS[screen]);
+  const rest = () => {
+    invite.classList.remove('is-starting');
+    start.removeAttribute('aria-busy');
+    label.textContent = usual.label;
+    words.replaceChildren(...usual.words);
+    live = null;
+  };
+  const panel = makePanel(mine);
+  mine.addEventListener('end', ({ detail: { hadFocus } }) => {
+    rest();
+    invite.classList.remove('is-gone');
+    const isHere = hadFocus || panel.contains(document.activeElement);
+    panel.remove();
+    if (isHere) {
+      start.focus({ preventScroll: true });
+    }
+  });
+  invite.classList.add('is-starting');
+  start.setAttribute('aria-busy', 'true');
+  label.textContent = 'Starting';
+  const late = setTimeout(() => (words.textContent = WORDS.long), LONG);
+  try {
+    await mine.load();
+  } catch (error) {
+    if (live === mine) {
+      mine.end();
+      words.textContent = nameProblem(error);
+    }
+    return;
+  } finally {
+    clearTimeout(late);
+  }
+
+  invite.classList.replace('is-starting', 'is-gone');
+  if (!mine.isAlone) {
+    glass.after(panel);
+  }
+  mine.show();
+  // Somebody who has gone on to something else meanwhile keeps the keys.
+  if (mine.isAlone || document.activeElement === start || document.activeElement === document.body) {
+    mine.take();
+  }
+}

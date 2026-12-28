@@ -61,13 +61,44 @@ test('loads what is there, and nothing from anybody else', () => {
   assert.doesNotMatch(style, /@import/);
 });
 
+/** What the scripts of the start page fetch once somebody wants it. */
+const scripts = Object.fromEntries(['page', 'live'].map((name) => [name, read(`site/public/${name}.js`)]));
+const later = findAll(Object.values(scripts).join('\n'), /(?:import\('\.\/|href: ')([\w.]+)'/g);
+
 test('has no file that nobody asks for', () => {
-  const asked = [...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
+  const asked = [...later.map((name) => `/${name}`), ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
   // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops. The app
   // to try out is only there when somebody has built it, see tool/try_test.mjs.
   const elsewhere = ['/cast/', '/films/', '/try/'];
   assert.deepEqual(files.filter((file) => !needed.has(file) && !elsewhere.some((folder) => file.startsWith(folder))), []);
+});
+
+// tool/test_try.sh sees to the same in a browser, and tries all of the rest there.
+test('loads nothing of the app before somebody wants it', () => {
+  const now = [...page.replace(/<p[ >][^]*?<\/p>/g, '').matchAll(/(?:src|href|srcset)="(?:try\/|live\.|remote\.)/g)];
+  assert.deepEqual(now, []);
+  assert.deepEqual([...new Set(later)].sort(), ['live.css', 'live.js']);
+  assert.doesNotMatch(scripts.page, /^import /m);
+  assert.match(page, /<div class="invite" hidden>/, 'without JavaScript nobody is invited');
+});
+
+test('says of the app in the TV that its films are free and its server is invented', () => {
+  const [words] = findAll(page, /<div class="invite" hidden>[^]*?<p role="status">(.+?)<\/p>/g);
+  assert.match(words.replace(/<[^>]+>/g, ''), /real app.*free films.*invented server/);
+  assert.match(scripts.live, /real app, with parts of free films and an invented server/);
+});
+
+test('begins the app with what is on the picture', () => {
+  const library = JSON.parse(read('site/try/library.json'));
+  const named = [...library.views, ...library.items, ...library.channels];
+  const [server] = findAll(scripts.live, /const SERVER = '(\w+)'/g);
+  assert.equal(server, library.server.Id);
+  const starts = [...scripts.live.matchAll(/\{ shows: '([^']+)'(?:, address: ['`](?:place|title\/\$\{SERVER\})\/(\w+)['`])?/g)];
+  assert.equal(starts.length, findAll(page, /<li id="(tv-\d)"/g).length);
+  for (const [, name, id] of starts.filter(([, , id]) => id)) {
+    assert.equal(named.find(({ Id }) => Id === id)?.Name, name);
+  }
 });
 
 test('has links that lead somewhere', () => {
