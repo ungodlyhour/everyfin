@@ -131,6 +131,7 @@ void main() {
   FetchOrder order(
     String name, {
     int? size = 1000,
+    String? edition,
     FetchLane lane = FetchLane.videos,
     String host = 'server',
     String authorization = 'me',
@@ -144,6 +145,7 @@ void main() {
     authorization: authorization,
     lane: lane,
     size: size,
+    edition: edition,
     mayCost: mayCost,
     isPaused: isPaused,
     isAsked: isAsked,
@@ -292,6 +294,24 @@ void main() {
       await want(newFetcher(), [order('film', authorization: 'me again')]);
 
       expect(loader.underWay.values.map((load) => load.authorization).toSet(), {'me again'});
+    });
+
+    test('takes nothing of a film that the server has made anew since, however long that is', () async {
+      folder.files['film.1000.a.part'] = bytesOf(100);
+      await want(newFetcher(), [order('film', edition: 'a')]);
+      await finish(['film.1000.a.400']);
+      loader.files['/film'] = bytesOf(1000, seed: 9);
+
+      await want(newFetcher(), [order('film', edition: 'b')]);
+
+      const anew = ['film.1000.b.0', 'film.1000.b.400', 'film.1000.b.800'];
+      expect(loader.underWay.keys, anew);
+      expect(loader.kept, isEmpty);
+      expect(folder.files, isEmpty);
+
+      await finish(anew);
+
+      expect(folder.files, {'film': bytesOf(1000, seed: 9)});
     });
 
     test('goes on with a portion that is still under way', () async {

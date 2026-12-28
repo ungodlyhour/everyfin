@@ -112,7 +112,7 @@ class SystemSource implements FileSource {
     }
   }
 
-  /// The one with what is at [place]. Where they begin and end never changes for a file of the same length.
+  /// The one with what is at [place]. Where they begin and end never changes for the same file.
   _Portion _findPortion(FetchOrder order, int place) => switch (order.size) {
     null => _Portion(order, start: 0),
     final int size => _Portion(
@@ -320,7 +320,7 @@ class _Portion {
 
   int? get length => end == null ? null : end! - start;
 
-  String get id => '${order.name}.${order.size ?? 'all'}.$start';
+  String get id => [order.name, order.size ?? 'all', ?order.edition, start].join('.');
 
   /// Null for all of the file.
   ({int start, int end})? get part => length == order.size ? null : (start: start, end: end!);

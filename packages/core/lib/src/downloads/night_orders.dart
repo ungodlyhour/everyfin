@@ -80,6 +80,12 @@ class NightOrder {
   /// How many bytes it has. That is a guess until it is made.
   int? get size => json['size'] as int?;
 
+  /// Which one it is of all that were made for this order: what the server has lost it makes anew. Null until it is made.
+  String? get edition => json['edition'] as String?;
+
+  /// Everything about it that is another once there is another file to load.
+  (String?, NightState, int?, String?) get file => (id, state, state == NightState.made ? size : null, edition);
+
   /// What comes of it.
   StreamFacts get facts => StreamFacts(
     codec: json['codec'] as String?,
@@ -127,8 +133,9 @@ class NightOrders {
   /// All that the server has from this device by its last word, wanted or not.
   var _there = const <String>{};
 
-  /// Where the film is once it is made.
-  static Uri locate(JellyfinClient client, NightOrder order) => client.resolve('$_address/orders/${order.id}/file');
+  /// Where the film is once it is made. The server hands out no other one there that it has made meanwhile.
+  static Uri locate(JellyfinClient client, NightOrder order) =>
+      client.resolve('$_address/orders/${order.id}/file', {'edition': order.edition});
 
   bool get isEmpty => _orders.isEmpty;
 

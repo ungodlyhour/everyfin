@@ -201,6 +201,9 @@ class FakeSource implements FileSource {
   /// The status for a path, instead of the file.
   final statuses = <String, int>{};
 
+  /// Which one of several it has at a path by now. Whoever asks for another one is refused.
+  final editions = <String, String>{};
+
   /// Breaks off once it has sent so many bytes.
   int? cutAfter;
 
@@ -238,7 +241,9 @@ class FakeSource implements FileSource {
     }
 
     final file = files[uri.path];
-    final status = statuses[uri.path] ?? (file == null ? 404 : 200);
+    final edition = uri.queryParameters['edition'];
+    final isOther = edition != null && edition != editions[uri.path];
+    final status = statuses[uri.path] ?? (file == null ? 404 : (isOther ? 409 : 200));
     if (status != 200) {
       return FileAnswer(statusCode: status);
     }

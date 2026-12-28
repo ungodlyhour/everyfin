@@ -1056,20 +1056,22 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         if (now[_nameOf(title)] case final NightOrder order when order.state == NightState.made)
           _nameOf(title): order.facts.withBitrate(findRate(order.size ?? 0, (title.runTimeTicks ?? 0).ticks)),
     };
-    final isMoved = now.keys.any(
-      (name) => now[name]!.state != before[name]?.state || now[name]!.id != before[name]?.id,
-    );
-    if (isMoved || now.length != before.length) {
+    if (now.keys.any((name) => now[name]!.file != before[name]?.file) || now.length != before.length) {
       await _downloads.settleNights(made);
     } else if (now.keys.any((name) => !identical(now[name], before[name]))) {
       _downloads.progress.value++;
     }
     if (again) {
-      await _downloads.retry(
-        names: {...made.keys.where((name) => !(_downloads.reportOf(name).problem?.mayPass ?? true))},
-      );
+      await _downloads.retry(names: {...made.keys.where(_isWorthAnotherTry)});
     }
   }
+
+  /// Whether the server may hand out by now what it has refused. A file that is not the one it tells of would be that again
+  /// at once, on and on.
+  bool _isWorthAnotherTry(String name) => switch (_downloads.reportOf(name).problem) {
+    null || FetchProblem.changed => false,
+    final problem => !problem.mayPass,
+  };
 
   /// What was to be made while nobody watches is made while it is loaded, as on a server without our plugin.
   Future<void> _endNights() async {

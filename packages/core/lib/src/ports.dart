@@ -288,6 +288,7 @@ class FetchOrder {
     required this.authorization,
     required this.lane,
     this.size,
+    this.edition,
     this.mayCost = false,
     this.isPaused = false,
     this.isAsked = true,
@@ -306,6 +307,10 @@ class FetchOrder {
 
   /// How many bytes the server says it has. A file of another size is another file.
   final int? size;
+
+  /// Which one it is, where the server may have made another one that is just as large. Can be part of the name of a file.
+  /// A part of one is good for nothing in another. Null where nobody says that.
+  final String? edition;
 
   /// Whether it may be fetched where every byte costs something, as on a mobile network.
   final bool mayCost;
@@ -334,8 +339,8 @@ class FetchOrder {
   /// Whether what comes for this one already is as good for [other]: it differs in nothing, or may cost something by now.
   bool isGoodFor(FetchOrder other) => other._facts == _facts && (other.mayCost || !mayCost);
 
-  (String, Uri, String, FetchLane, int?, bool, bool, int?, FileOriginal?) get _facts =>
-      (name, uri, authorization, lane, size, isPaused, isInPieces, about, original);
+  (String, Uri, String, FetchLane, int?, String?, bool, bool, int?, FileOriginal?) get _facts =>
+      (name, uri, authorization, lane, size, edition, isPaused, isInPieces, about, original);
 
   @override
   bool operator ==(Object other) => other is FetchOrder && other._facts == _facts && other.mayCost == mayCost;

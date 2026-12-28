@@ -669,6 +669,7 @@ With the plugin (SRV-8), the server can make a smaller film while nobody watches
 | The server could not make it, cannot, or takes no more of theirs | It says so, with "Download now" |
 | There is no room for it on the server | It waits, and goes on once there is |
 | The film is another file by now | It is ordered anew |
+| The server has lost what it had made, and has made it again | It is loaded from its beginning, whatever is here of the one before |
 | The film is gone | It says so. It goes on if the film is back |
 | Somebody may not download or convert any more | It says so. It goes on when they may again |
 

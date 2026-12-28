@@ -69,7 +69,7 @@ class DownloadsHome {
 
   /// Has the server make films while nobody watches as well, as somebody has known since they were here last.
   FakeNights addNights() {
-    final nights = FakeNights(conversions.files);
+    final nights = FakeNights(conversions);
     Object answer(ApiRequest request) => nights.answer(request, 'u1');
     ctx.server.answers.addAll({
       'GET /everyfin/api/about': jsonDecode(FakeNights.about),

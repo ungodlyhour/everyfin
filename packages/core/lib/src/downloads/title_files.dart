@@ -197,11 +197,11 @@ String nameOfFile(BaseItemDto item, {required String serverId}) {
   final file = item.mediaSources.first;
   if (TitleCopy.of(file) case final TitleCopy copy) {
     final ending = file.videoStream == null ? 'm4a' : 'mp4';
-    return _clean('$serverId-${file.id}-${_digest('${copy.recipe} ${file.size}')}.$ending');
+    return cleanName('$serverId-${file.id}-${_digest('${copy.recipe} ${file.size}')}.$ending');
   }
 
   final container = file.container?.split(',').first ?? item.fileExtension;
-  return _clean('$serverId-${file.id}.${container.toLowerCase()}');
+  return cleanName('$serverId-${file.id}.${container.toLowerCase()}');
 }
 
 /// The same few letters for the same [text], today and after an update. This is the lower 48 bits of FNV-1a with 64, in two
@@ -224,7 +224,7 @@ String _digest(String text) {
 String? nameOfCopy(Uri uri, {required String serverId}) {
   // The server may be below a path of its own, and at another address by now.
   final path = _copied.firstMatch(uri.path)?[0];
-  return path == null ? null : _clean('$serverId$path');
+  return path == null ? null : cleanName('$serverId$path');
 }
 
 /// The title whose file [uri] leads to, when that is a book.
@@ -234,7 +234,8 @@ final _copied = RegExp('/(?:Items/[^/]+/Images|Videos|Audio|MediaSegments)/.+');
 final _bookFile = RegExp(r'/Items/([^/]+)/File$');
 final _unclean = RegExp('[^A-Za-z0-9._-]');
 
-String _clean(String name) => name.replaceAll('/', '-').replaceAll(_unclean, '_');
+/// [name] with nothing in it that means something in the name of a file.
+String cleanName(String name) => name.replaceAll('/', '-').replaceAll(_unclean, '_');
 
 /// All that belongs to a title apart from its file: what is drawn over it, what it is shown with, and where its parts
 /// are. [item] is as [keepFile] made it.

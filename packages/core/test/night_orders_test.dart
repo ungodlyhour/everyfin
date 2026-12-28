@@ -67,7 +67,7 @@ void main() {
   setUp(() async {
     ctx = await DownloadsContext.start(people: ['ann', 'ben']);
     home = ctx.home;
-    nights = FakeNights(home.source.files);
+    nights = FakeNights(home.source);
     home.plugin = nights.answer;
     home.source.film = FakeFilm(codec: 'avc1');
     ctx.capabilities = const PlaybackCapabilities(
@@ -596,6 +596,50 @@ void main() {
       nights.make('order1', _bytes - 5);
       await ask();
       expect(ctx.file(ctx.files.single), bytesOf(_bytes - 5, seed: 7));
+    });
+
+    group('when it was made anew while the app was closed', () {
+      setUp(() async {
+        await take('film');
+        nights.make('order1', _bytes);
+        home.source.cutAfter = 2000000;
+        await ask();
+        expect(ctx.of().sumUp(wish()).received, 2000000);
+        home.source.cutAfter = null;
+        // Whoever asks on and on would never end.
+        home.hold = (_) {
+          home.isAway |= home.requests.length > 200;
+          return null;
+        };
+      });
+
+      for (final (name, bytes) in [('of the same length', _bytes), ('shorter', _bytes - 5), ('longer', _bytes + 5)]) {
+        test('and is $name: nothing of the one before is in there', () async {
+          nights.make('order1', bytes, seed: 9);
+          await ctx.restart();
+          await refresh();
+          expect((ctx.files.length, home.isAway), (1, false));
+          expect(ctx.file(ctx.files.single), bytesOf(bytes, seed: 9));
+          expect((nights.orders.length, ctx.of().sumUp(wish()).phase), (0, FetchPhase.done));
+          expect(ctx.folder.files.keys.where((name) => name.endsWith('.part')), isEmpty);
+        });
+      }
+
+      test('and is not as long as the server says: nobody asks for it on and on', () async {
+        nights.make('order1', _bytes, seed: 9);
+        nights.orders['order1']!['size'] = _bytes - 5;
+        await ctx.restart();
+        await refresh();
+        expect((ctx.files.length, home.isAway), (0, false));
+        expect(ctx.of().sumUp(wish()).problem, FetchProblem.changed);
+      });
+
+      test('and nobody has heard of that yet: the server hands out no other one', () async {
+        nights.make('order1', _bytes, seed: 9);
+        await ctx.restart();
+        await settle();
+        expect(ctx.file(ctx.files.single), bytesOf(_bytes, seed: 9));
+      });
     });
 
     test('when it is on a card that is not in the device: the server hears that it is here', () async {

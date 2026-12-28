@@ -459,6 +459,7 @@ class Downloads {
         required FetchLane lane,
         bool isAsked = true,
         int? size,
+        String? edition,
         TitleCopy? copy,
         FileOriginal? original,
       }) {
@@ -472,6 +473,7 @@ class Downloads {
                 authorization: known?.authorization ?? client.authorization,
                 lane: lane,
                 size: known == null ? size : known.size,
+                edition: known == null ? edition : known.edition,
                 mayCost: mayCost(wish) || (known?.mayCost ?? false),
                 isPaused: wish.isPaused && (known?.isPaused ?? true),
                 isAsked: isAsked || (known?.isAsked ?? false),
@@ -500,6 +502,7 @@ class Downloads {
         final copy = TitleCopy.of(file);
         final name = nameOfFile(title, serverId: serverId);
         final isAsked = _asked.contains(name);
+        final night = copy?.night == null ? null : of(account).findNight(name);
         if (copy?.night == null) {
           add(
             name,
@@ -515,8 +518,18 @@ class Downloads {
               _ => null,
             },
           );
-        } else if (of(account).findNight(name) case final NightOrder night when night.state == NightState.made) {
-          add(name, NightOrders.locate(client, night), lane: laneOf(title), isAsked: isAsked, size: night.size);
+        } else if (night != null && night.state == NightState.made) {
+          add(
+            name,
+            NightOrders.locate(client, night),
+            lane: laneOf(title),
+            isAsked: isAsked,
+            size: night.size,
+            edition: switch (night.edition) {
+              final String edition => cleanName(edition),
+              null => null,
+            },
+          );
         } else {
           orders.putIfAbsent(name, () => null);
         }

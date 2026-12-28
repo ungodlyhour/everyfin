@@ -23,9 +23,9 @@ Duration fetchPause(int tries) {
 
 /// Fetches files for as long as the app runs, for devices that have nothing of their own to do it with.
 ///
-/// What there is of a file that is not whole has a name of its own with the size in it. So it goes on from there after
-/// a restart, unless the server has another file by then. One whose size nobody knows begins again, unless it comes in
-/// pieces.
+/// What there is of a file that is not whole has a name of its own with the size in it, and with which one it is where the
+/// server says so. So it goes on from there after a restart, unless the server has another file by then. One whose size
+/// nobody knows begins again, unless it comes in pieces.
 class PlainFetcher implements Fetcher {
   /// [isLineCostly] is for devices that also have a mobile network. [countAhead] says how many bytes of a file are on the
   /// device already, after what is in [folder], and [isHere] whether those from a place on are among them. [isBound] says
@@ -135,8 +135,7 @@ class PlainFetcher implements Fetcher {
     }
   }
 
-  static String partOf(FetchOrder order) =>
-      [order.name, if (order.size case final int size) '.$size', unfinishedEnding].join();
+  static String partOf(FetchOrder order) => '${[order.name, ?order.size, ?order.edition].join('.')}$unfinishedEnding';
 
   void _startNext() {
     if (_files.values.any((file) => file.order.isAsked && file.canStart)) {
