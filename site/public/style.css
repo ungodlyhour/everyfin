@@ -110,7 +110,7 @@ h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
 
 .glass { position: relative }
 .glass::before { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; background: #0a0d13; box-shadow: 0 0 0 max(3px, calc(var(--tv) * .006)) #050506 }
-.glass::after { content: ""; display: var(--day); position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; pointer-events: none; background: linear-gradient(112deg, #ffe9c81f, #ffe9c80a 38%, #0000 38.3%) }
+.glass::after, .evening .device::after { content: ""; display: var(--day); position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; pointer-events: none; background: linear-gradient(112deg, #ffe9c81f, #ffe9c80a 38%, #0000 38.3%) }
 .screens { position: relative; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain }
 .screens::-webkit-scrollbar { display: none }
 .screens > li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0 }
@@ -169,7 +169,8 @@ h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
 .say { position: relative; z-index: 1; max-width: 25rem }
 .say h3 { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.6rem) }
 .say p { margin-top: .8rem; font-size: 1.1rem }
-.scene .wall { mask: var(--pool) }
+/* Without the clip, screens with a scale such as 150 % show the edge of the picture as a thin line */
+.scene .wall { mask: var(--pool); clip-path: inset(2px) }
 .device { position: absolute; display: block }
 .device > img, .device .screens { border-radius: var(--round, 0) }
 
@@ -190,11 +191,12 @@ dt { text-align: right; font-weight: 500; color: var(--soft) }
 .yet { margin-top: 1.4em }
 .more { margin: 1.6rem 0 0 calc((100% + clamp(1.2rem, 2.4vw, 3rem)) * 5 / 12) }
 
-/* What the plugin adds. The TV hangs in the room of the first section, which was made around it as well. */
+/* What the plugin adds. The TV hangs in the room of the first section, which was made around it as well. The room
+   ends before the plant, whose vase would be cut off. */
 .server { position: relative; isolation: isolate; overflow: clip; padding: clamp(2rem, 4vw, 4rem) 0 clamp(3rem, 6vw, 6rem) }
 .server > :is(h2, .lede, dl, .steps) { margin-inline: var(--side) }
 .server .lede { max-width: 34em }
-.evening .wall { left: calc(var(--w) * -.83333); top: calc(var(--w) * -.65207); width: calc(var(--w) * 2.66667); height: calc(var(--w) * 2.22222); mask: radial-gradient(37% 38% at 49% 41%, #000 46%, #0000), linear-gradient(#000 57%, #0000 65%); mask-composite: intersect }
+.evening .wall { left: calc(var(--w) * -.83333); top: calc(var(--w) * -.65207); width: calc(var(--w) * 2.66667); height: calc(var(--w) * 2.22222); mask: radial-gradient(33% 38% at 50% 41%, #000 46%, #0000), linear-gradient(#000 57%, #0000 65%), linear-gradient(90deg, #000 69.3%, #0000 71%); mask-composite: intersect }
 .evening .scene { width: var(--w); height: calc(var(--w) * .5625) }
 .evening .device { background: #000; box-shadow: 0 0 0 max(3px, calc(var(--w) * .006)) #050506 }
 .server dl { font-size: clamp(1.05rem, .9rem + .4vw, 1.35rem); line-height: 1.42 }
@@ -286,7 +288,8 @@ summary { cursor: pointer; padding: .5rem 0; width: fit-content }
   .desk { --w: min(45vw, 74rem); margin-bottom: calc(var(--w) * .4); min-height: calc(var(--w) * 1.75); margin-top: calc(var(--w) * -.3); grid-template-columns: 1fr var(--w); column-gap: 9vw }
   .desk .say { order: -1; max-width: 21rem; align-self: start; margin-top: calc(var(--w) * .42) }
   .desk .scene { width: var(--w); height: calc(var(--w) * .63333); left: -3vw }
-  .evening { --w: min(48vw, 78rem); grid-template-columns: var(--w) 1fr; column-gap: 8vw; min-height: calc(var(--w) * .98) }
+  .evening { --w: 48vw; grid-template-columns: 1fr var(--w); column-gap: 8vw; min-height: calc(var(--w) * .98) }
+  .evening .say { order: -1 }
 }
 .device { inset: 0 }
 .sofa .scene { --round: calc(var(--w) * .125); rotate: -4deg }
@@ -325,7 +328,7 @@ summary { cursor: pointer; padding: .5rem 0; width: fit-content }
   .sofa { --w: min(62vw, 20rem); --pool: radial-gradient(60% 32% at 50% 50%, #000 62%, #0000) }
   .sofa .scene { width: var(--w); height: calc(var(--w) * 2.1641); margin-top: calc(var(--w) * .45); margin-bottom: calc(var(--w) * .42) }
   .desk .scene { width: var(--w); height: calc(var(--w) * .63333); margin-top: calc(var(--w) * .45); margin-bottom: calc(var(--w) * .56) }
-  .evening { --w: min(100vw - 24px, 44rem); padding: 0 }
+  .evening { --w: calc(100vw - 24px); padding: 0 }
   .evening .scene { margin-top: calc(var(--w) * .16); margin-bottom: calc(var(--w) * .2) }
   .evening .say { padding: 0 var(--side); margin-bottom: 2rem; max-width: 38rem }
   .off .scene { --tv: calc(100vw - 24px); height: calc(var(--tv) * 1.66) }
