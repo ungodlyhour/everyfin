@@ -22,6 +22,9 @@ public sealed class Extraction
     /// <summary>Fonts are out of a file in less, and a font that is cut short would be handed out like that.</summary>
     private static readonly TimeSpan TimeForFonts = TimeSpan.FromSeconds(2);
 
+    /// <summary>How often something is put in the place of an empty track, when others who ask for it have it deleted.</summary>
+    private const int MostTurns = 3;
+
     /// <summary>What stands for a track without a single line, by the kind of file.</summary>
     private static readonly Dictionary<string, byte[]> Nothing = new()
     {
@@ -37,12 +40,14 @@ public sealed class Extraction
     private readonly Shelf _shelf;
     private readonly Report _report;
     private readonly bool _stopsWhenTold;
+    private readonly bool _wantsNotes;
 
     public Extraction(ISubtitleEncoder subtitles, IAttachmentExtractor fonts, IPathManager places, Shelf shelf, Kept kept, IApplicationHost jellyfin)
     {
         (_subtitles, _fonts, _places, _shelf) = (subtitles, fonts, places, shelf);
         _report = new(Path.Combine(kept.Cache, "ffmpeg.log"));
         _stopsWhenTold = StopsWhenTold(jellyfin.ApplicationVersion, OperatingSystem.IsLinux());
+        _wantsNotes = jellyfin.ApplicationVersion.Major >= 12;
     }
 
     /// <summary>Where Linux lists what runs.</summary>
@@ -120,18 +125,27 @@ public sealed class Extraction
         var others = source.Except(empty).ToArray();
         await TakeTracks(film, others, stop);
         var note = others.Select(track => $"{film.FindPlace(track)}.meta").FirstOrDefault(File.Exists);
-        foreach (var place in empty.Select(film.FindPlace))
+        if (_wantsNotes && note is null)
         {
-            if (!Nothing.TryGetValue(Path.GetExtension(place), out var nothing))
+            // It would take none of it for what there is, and delete it.
+            return;
+        }
+
+        var standIns = empty.Where(track => Nothing.ContainsKey(Path.GetExtension(film.FindPlace(track)))).ToArray();
+        for (var turn = 0; turn < MostTurns && film.FindEmpty(standIns) is { Length: > 0 } missing; turn++)
+        {
+            foreach (var place in missing.Select(film.FindPlace))
             {
-                continue;
+                await File.WriteAllBytesAsync(place, Nothing[Path.GetExtension(place)], CancellationToken.None);
+                if (note is not null)
+                {
+                    File.Copy(note, $"{place}.meta", overwrite: true);
+                }
             }
 
-            await File.WriteAllBytesAsync(place, nothing, CancellationToken.None);
-            if (note is not null)
-            {
-                File.Copy(note, $"{place}.meta", overwrite: true);
-            }
+            // Whoever has asked for them meanwhile may have seen that they are missing. Jellyfin tries those again then, and deletes what is
+            // there when nothing comes. This asks as well, and so waits until they are through. It reads nothing when all is there.
+            await Ask(film, standIns, [], stop);
         }
     }
 
@@ -155,11 +169,18 @@ public sealed class Extraction
 
         // The first 10.11 takes one without anything in it for what there is.
         Array.ForEach([.. empty.Select(film.FindPlace).Where(File.Exists)], File.Delete);
+        await Ask(film, these, empty, stop);
+    }
+
+    /// <summary>Asks Jellyfin for some of the tracks. When somebody else has asked for the same before, it has their turn first.</summary>
+    /// <param name="missing">Those that count only when the ffmpeg has said that it has read everything.</param>
+    private async Task Ask(Film film, MediaStream[] these, MediaStream[] missing, CancellationToken stop)
+    {
         var times = film.WasThere.Select(File.GetLastWriteTimeUtc).ToArray();
+        var places = these.Select(film.FindPlace).ToArray();
         Offer(film.Tracks, these);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, end.Token));
-        var places = these.Select(film.FindPlace).ToArray();
         try
         {
             if (film.Trickle is { } trickle)
@@ -180,7 +201,7 @@ public sealed class Extraction
 
         // By now somebody else who has waited for them may have half of them there.
         stop.ThrowIfCancellationRequested();
-        if (!(_report.IsWhole() ?? empty.Length == 0))
+        if (!(_report.IsWhole() ?? missing.Length == 0))
         {
             // Jellyfin takes what it has got until then for all that there is. What has no note, Jellyfin 12 makes anew, whoever made it before.
             _shelf.Delete(film.File.Id, [.. film.WasThere.Where((there, at) => File.GetLastWriteTimeUtc(there) == times[at])]);

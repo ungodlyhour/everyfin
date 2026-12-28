@@ -125,6 +125,9 @@ public sealed partial class Cinema : IPlace, IDisposable
     /// <summary>What happens while a film is read, instead of what its ffmpeg does otherwise.</summary>
     public Func<string[], CancellationToken, Task>? Reading { get; set; }
 
+    /// <summary>What somebody else does with the files while whoever asks for them now waits for that.</summary>
+    public Func<CancellationToken, Task>? OnTurn { get; set; }
+
     public Func<string, CancellationToken, Task>? ReadingFonts { get; set; }
 
     /// <summary>What the ffmpeg says that reads a film, as the real one does. Null when it does not come to that.</summary>
@@ -250,6 +253,16 @@ public sealed partial class Cinema : IPlace, IDisposable
     /// <summary>As Jellyfin does it: first what is inside of the film, then each file beside it, and nothing more after one with an empty track.</summary>
     private async Task Take(MediaSourceInfo file, CancellationToken stop)
     {
+        try
+        {
+            await (OnTurn?.Invoke(stop) ?? Task.CompletedTask);
+        }
+        catch (OperationCanceledException)
+        {
+            // It only writes that into its log.
+            return;
+        }
+
         var tracks = file.MediaStreams.Where(track => track.SupportsExternalStream && !IsDone(GetPlace(track, file))).ToArray();
         foreach (var source in tracks.OrderBy(track => track.IsExternal).GroupBy(track => track.Path ?? file.Path))
         {
@@ -261,7 +274,7 @@ public sealed partial class Cinema : IPlace, IDisposable
     }
 
     /// <summary>Before Jellyfin 12, whatever is there is done. That one wants a note beside it, which only a whole reading without a fault leaves.</summary>
-    private bool IsDone(string place) => Version.Major >= 12 ? File.Exists($"{place}.meta") : IsThere(place);
+    private bool IsDone(string place) => IsThere(place) && (Version.Major < 12 || File.Exists($"{place}.meta"));
 
     /// <summary>The first 10.11 is content with a file that has nothing in it.</summary>
     private bool IsThere(string place) => new FileInfo(place) is { Exists: true } file && (file.Length > 0 || Version == new Version(10, 11, 0));

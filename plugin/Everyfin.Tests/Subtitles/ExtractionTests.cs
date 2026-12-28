@@ -112,17 +112,63 @@ public sealed class ExtractionTests : IDisposable
             _jellyfin.ListFiles(film).Where(file => !file.EndsWith(": note", StringComparison.Ordinal)));
     }
 
-    [Fact]
-    public async Task Words_beside_the_film_come_out_also_when_there_are_none_inside()
+    // Jellyfin 12 has noted nothing of the film then, and takes nothing without a note for what there is.
+    [Theory]
+    [InlineData("10.11.11", $"1.srt: {NoWords}", "2.srt: words")]
+    [InlineData("12.4.0", "2.srt: words", "2.srt.meta: note")]
+    public async Task Words_beside_the_film_come_out_also_when_there_are_none_inside(string version, params string[] expected)
     {
-        _jellyfin.Version = new(10, 11, 11);
+        _jellyfin.Version = new(version);
         var film = _jellyfin.AddFilm("Film", Words(), Beside("/films/Film.mks"));
         _jellyfin.Inside[1] = string.Empty;
 
         await Take(film);
 
-        Assert.Equal([$"1.srt: {NoWords}", "2.srt: words"], _jellyfin.ListFiles(film));
+        Assert.Equal(expected, _jellyfin.ListFiles(film));
         Assert.Equal(["Film: 1", "Film: 2", "Film: 1"], _jellyfin.Read);
+    }
+
+    // An app has asked for them meanwhile. Jellyfin has seen for it that one is missing, and tries that one again when it is its turn.
+    [Theory]
+    [InlineData("10.11.11")]
+    [InlineData("12.4.0")]
+    public async Task Whoever_asks_in_between_takes_away_nothing_for_good(string version)
+    {
+        _jellyfin.Version = new(version);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        _jellyfin.Inside[2] = string.Empty;
+        var asking = 2;
+        _jellyfin.OnTurn = async _ =>
+        {
+            if (asking > 0 && File.Exists(NewFolder(film, "2.srt")))
+            {
+                // After that, what is read has no report any more.
+                await Task.Delay(10, Now);
+                asking--;
+                File.Delete(NewFolder(film, "2.srt"));
+            }
+        };
+
+        await Take(film);
+
+        Assert.Equal(0, asking);
+        Assert.Contains($"2.srt: {NoWords}", _jellyfin.ListFiles(film));
+    }
+
+    [Fact]
+    public async Task With_somebody_asking_all_the_time_it_comes_to_an_end()
+    {
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        _jellyfin.Inside[2] = string.Empty;
+        _jellyfin.OnTurn = _ =>
+        {
+            File.Delete(NewFolder(film, "2.srt"));
+            return Task.CompletedTask;
+        };
+
+        await Take(film);
+
+        Assert.Equal(["Film: 1, 2", "Film: 2", "Film: 1", "Film: 2", "Film: 2", "Film: 2"], _jellyfin.Read);
     }
 
     [Fact]
