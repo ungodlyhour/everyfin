@@ -51,6 +51,8 @@ expect_once "an unknown button, told of once" "Nobody knows the button with the 
 expect "a button that is held" "heard: button down down" "heard: button again down" "heard: button again down" "heard: button again down" "heard: button up down"
 expect "the pointer" "heard: pointer at 500 300" "heard: pointer at 600 300" "heard: press at 600 300" "heard: wheel [1-9]"
 expect "the arrow goes with a button, and comes with the pointer" "arrow is that of the TV" "arrow is a picture of the app" "arrow is that of the TV"
+expect "the TV tells of that as of a button" "the TV has its arrow come" "the TV has its arrow go" "the TV has its arrow come"
+expect_none "which is none for the app" "button (down|again|up) 15000004a[ef]|Nobody knows the button with the number 119[89]"
 expect_none "the TV takes every wish for the arrow" "\[tv\] refused"
 
 try "The TV" idle:5 down:left focus:0 up:left focus:1 left down:right hide up:right hold:up show right bus:'getPowerState {"returnValue":true,"state":"Active Standby"}' again \

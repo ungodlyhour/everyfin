@@ -30,7 +30,7 @@ void weston_seat_init(struct weston_seat*, struct weston_compositor*, const char
 int weston_seat_init_pointer(struct weston_seat*);
 int weston_seat_init_keyboard(struct weston_seat*, struct xkb_keymap*);
 
-enum { WHEEL_STEP = 10, BACK = 412 };
+enum { WHEEL_STEP = 10, BACK = 412, ARROW_COMES = 1198, ARROW_GOES = 1199 };
 
 static struct weston_compositor* compositor;
 static struct weston_layer layer;
@@ -226,6 +226,20 @@ static void take(struct wl_client* client, void* data, uint32_t version, uint32_
   wl_resource_set_implementation(resource, offer->functions, NULL, NULL);
 }
 
+// The TV has its own arrow come with the pointer and go with a button, and tells the app of both as of a button (seen on webOS 11.2).
+static bool has_arrow;
+static void show_arrow(bool is_shown, const struct timespec* now) {
+  if (has_arrow == is_shown) {
+    return;
+  }
+
+  has_arrow = is_shown;
+  SAY("the TV has its arrow %s", is_shown ? "come" : "go");
+  uint32_t code = is_shown ? ARROW_COMES : ARROW_GOES;
+  notify_key(&seat, now, code, WL_KEYBOARD_KEY_STATE_PRESSED, STATE_UPDATE_AUTOMATIC);
+  notify_key(&seat, now, code, WL_KEYBOARD_KEY_STATE_RELEASED, STATE_UPDATE_AUTOMATIC);
+}
+
 static void press(double code, enum wl_keyboard_key_state state, const struct timespec* now) {
   if (code == BACK && !has_back) {
     SAY("the TV keeps Back, and asks whether to end the app");
@@ -277,6 +291,7 @@ static void obey(const char* line) {
 #define IS(word) (strcmp(what, word) == 0)
   if (IS("key") || IS("down")) {
     press(first, WL_KEYBOARD_KEY_STATE_PRESSED, &now);
+    show_arrow(false, &now);
   }
   if (IS("repeat")) {
     press_again(first, &now);
@@ -285,6 +300,7 @@ static void obey(const char* line) {
     press(first, WL_KEYBOARD_KEY_STATE_RELEASED, &now);
   }
   if (IS("move")) {
+    show_arrow(true, &now);
     notify_motion_absolute(&seat, &now, (struct weston_coord_global){.c = weston_coord(first, second)});
     notify_pointer_frame(&seat);
   }

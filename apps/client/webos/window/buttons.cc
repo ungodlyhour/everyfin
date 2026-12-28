@@ -1,5 +1,7 @@
 #include "flutter/shell/platform/linux_embedded/window/buttons.h"
 
+#include <algorithm>
+#include <iterator>
 #include <map>
 #include <unordered_map>
 
@@ -10,6 +12,11 @@ namespace {
 constexpr uint64_t kOfLinux = 0x1500000000;
 constexpr uint32_t kSpace = 0x20;
 constexpr uint32_t kDelete = 0x7f;
+
+/// The TV tells of its arrow as if it was a button: once when it comes, and once when it goes. The symbols are the same
+/// on every webOS (`qweboskeyextension.h` in the open one, Apache-2.0). The numbers were seen on webOS 11.2.
+constexpr uint32_t kArrowSymbols[] = {0x01200201, 0x01200202};
+constexpr uint32_t kArrowCodes[] = {1198, 1199};
 
 /// What a button stands for, unless the TV has a character for it (`keyboard_key.g.dart` in Flutter, BSD-3-Clause, The
 /// Flutter Authors). The remotes of LG have numbers of their own from 289 to 303, besides those of Linux from 398 on:
@@ -128,6 +135,11 @@ uint64_t Find(const Map& map, uint32_t code) {
   return found == map.end() ? 0 : found->second;
 }
 
+bool IsArrow(uint32_t code, uint32_t symbol) {
+  return std::count(std::begin(kArrowSymbols), std::end(kArrowSymbols), symbol) ||
+         std::count(std::begin(kArrowCodes), std::end(kArrowCodes), code);
+}
+
 uint64_t GetMeaning(uint32_t code, uint32_t symbol, uint32_t character) {
   if (character >= kSpace && character != kDelete) {
     return character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character;
@@ -140,6 +152,10 @@ uint64_t GetMeaning(uint32_t code, uint32_t symbol, uint32_t character) {
 }  // namespace
 
 std::optional<Buttons::Press> Buttons::Hear(uint32_t code, bool is_down, uint32_t symbol, uint32_t character) {
+  if (IsArrow(code, symbol)) {
+    return std::nullopt;
+  }
+
   const auto held = held_.find(code);
   if (held != held_.end()) {
     const Names names = held->second;

@@ -24,7 +24,7 @@ class Buttons {
 
   /// What the TV says of the button with that `code`. It has a `symbol` and a `character` for most of a keyboard, and
   /// for few of a remote; both are 0 without. A button that is held down comes again and again. Nothing for one that is
-  /// let go and was never pressed here.
+  /// let go and was never pressed here, and for the arrow of the TV, which nobody presses.
   std::optional<Press> Hear(uint32_t code, bool is_down, uint32_t symbol, uint32_t character);
 
   /// Lets go of all that is held: another app hears the rest.

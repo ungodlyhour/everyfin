@@ -102,6 +102,17 @@ void TestUnknownButtonsAreNewOnce() {
   EXPECT(sut.Hear(615, true, 0, 0)->is_new);
 }
 
+void TestTheArrowIsNoButton() {
+  Buttons sut;
+  // By its number, and by its symbol where another webOS has other numbers.
+  for (const auto& [code, symbol] : {std::pair{1198, 0}, {1199, 0}, {700, 0x01200201}, {700, 0x01200202}}) {
+    EXPECT(!sut.Hear(code, true, symbol, 0));
+    EXPECT(!sut.Hear(code, false, symbol, 0));
+  }
+  sut.Hear(1198, true, 0, 0);
+  EXPECT(sut.LetGo().empty());
+}
+
 void TestLanguages() {
   const auto is = [](const char* name, const char* language, const char* script, const char* country) {
     const auto read = flutter::ReadLanguage(name);
@@ -229,6 +240,7 @@ int main(int, char** arguments) {
   TestCharactersGoFirst();
   TestHeldButtons();
   TestUnknownButtonsAreNewOnce();
+  TestTheArrowIsNoButton();
   TestLanguages();
   TestWake();
   TestTheTvEndsTheApp();
