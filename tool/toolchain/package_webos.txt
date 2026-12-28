@@ -1,4 +1,5 @@
 appinfo.json
+application.launcher
 data/flutter_assets/AssetManifest.bin
 data/flutter_assets/FontManifest.json
 data/flutter_assets/NOTICES.Z
@@ -30,4 +31,7 @@ icon.png
 largeIcon.png
 lib/libapp.so
 lib/libflutter_engine.so
+settings.query
 start.png
+systemconfig.query
+time.query

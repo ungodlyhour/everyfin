@@ -72,11 +72,14 @@ docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus
       --elf=/everyfin/package/app/lib/libapp.so .dart_tool/flutter_build/*/app.dill
     cp -r /everyfin/package/assets/flutter_assets /everyfin/package/app/data/
     ares-package --no-minify /everyfin/package/app -o /everyfin/package' build "$flutter"
-# It has what it always had, and nothing of LG's.
+# It has what it always had, may ask the TV what it always could, and there is nothing of LG's in it.
 list=$root/tool/toolchain/package_webos.txt
-if [[ -z $suffix${WITH_FILES:-} ]] && ! diff "$list" <(cd "$app" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); then
-  echo "What is above is missing in the package (<) or new (>). $list says what belongs in there"
-  exit 1
+if [[ -z $suffix${WITH_FILES:-}${WITHOUT_PERMISSIONS:-} ]]; then
+  content=$("$root/tool/webos_package.py" "$copy"/package/*.ipk) || { echo "$content"; exit 1; }
+  if ! diff "$list" <(echo "$content"); then
+    echo "What is above is missing in the package (<) or new (>). $list says what belongs in there"
+    exit 1
+  fi
 fi
 check_for_shops "$app"
 check_without_google "$app"
