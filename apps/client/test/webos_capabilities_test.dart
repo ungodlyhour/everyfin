@@ -161,6 +161,42 @@ void main() {
       expect(profile.transcodingProfiles.first.segmentLength, 2);
     });
 
+    group('is careful on a TV from before webOS 26, where nobody has looked', () {
+      WebosFacts facts(String system) =>
+          WebosFacts(system: system, panelWidth: 3840, hasHdr: true, hasDolbyVision: true, hasDts: false);
+
+      test('with Dolby Vision, which it may not see in an MKV', () {
+        final sut = webosCapabilities(facts('5.4.2'));
+        final hevc = find(sut, 'hevc');
+
+        expect(hevc.ranges, allOf(contains(VideoRangeType.doviWithHDR10), isNot(contains(VideoRangeType.dovi))));
+        expect(hevc.rangesIn, containsPair('mp4', [VideoRangeType.dovi]));
+        expect(hevc.rangesIn.keys, isNot(contains('mkv')));
+        expect(hevc.refusedTags, isEmpty);
+        expect(sut.hdr, contains(VideoRangeType.dovi));
+      });
+
+      test('with sounds that LG has in no list for it', () {
+        final (old, newer) = (webosCapabilities(facts('5.4.2')), webosCapabilities(facts('9.2.0')));
+
+        expect(old.audioCodecs, isNot(anyOf(contains('opus'), contains('vorbis'))));
+        expect(newer.audioCodecs, allOf(contains('opus'), isNot(contains('vorbis'))));
+        expect(old.audioCodecs, contains('flac'));
+        expect(old.soundsIn['mkv'], allOf(contains('eac3'), isNot(contains('flac'))));
+      });
+
+      test('and not on one with webOS 26, or one that does not say what it has', () {
+        for (final facts in [facts('11.2.0'), const WebosFacts(panelWidth: 3840, hasDolbyVision: true)]) {
+          final sut = webosCapabilities(facts);
+
+          expect(find(sut, 'hevc').ranges, contains(VideoRangeType.dovi));
+          expect(find(sut, 'hevc').rangesIn, isEmpty);
+          expect(sut.audioCodecs, containsAll(['opus', 'vorbis']));
+          expect(sut.soundsIn, isEmpty);
+        }
+      });
+    });
+
     test('says whether the TV told it', () {
       expect(webosCapabilities(oled).isReported, isTrue);
       expect(webosCapabilities(const WebosFacts()).isReported, isFalse);
