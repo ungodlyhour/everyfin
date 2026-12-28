@@ -37,10 +37,14 @@ public sealed class Watching
     /// <summary>What goes out to people whose time is counted.</summary>
     private readonly ConcurrentDictionary<(Load Load, string Who), Showing> _showings = new();
 
+    private readonly Waits _waits;
+    private long _began;
+
     public Watching(ISessionManager sessions, ILibraryManager library, Viewers viewers, Together together, TimeProvider clock)
     {
         (_sessions, _library, _viewers, _together, _clock) = (sessions, library, viewers, together, clock);
-        sessions.PlaybackStart += (_, _) => Began?.Invoke();
+        (_waits, _began) = (new(clock), clock.GetTimestamp());
+        sessions.PlaybackStart += (_, _) => TellBegan();
         sessions.PlaybackStopped += (_, stopped) => Forget(stopped);
     }
 
@@ -55,6 +59,15 @@ public sealed class Watching
 
     /// <summary>Whether somebody whose time is counted may have a film, or a part of it.</summary>
     internal Func<Guid, Film, bool> MayHave { get; set; } = (_, _) => true;
+
+    /// <summary>How long nobody has pressed play.</summary>
+    public TimeSpan SinceBegan => _clock.GetElapsedTime(Interlocked.Read(ref _began));
+
+    /// <summary>
+    /// How long films have made somebody wait since the start of the server, all of it together. While it hardly grows, the server and its disks
+    /// can do more than is asked of them.
+    /// </summary>
+    public TimeSpan Waited => _waits.Total;
 
     public bool IsSomebody => _loads.Values.Any(IsRecent) || _sessions.Sessions.Any(IsWatching);
 
@@ -81,16 +94,41 @@ public sealed class Watching
         Note(load);
         var count = who.Count > 0 ? NewCount(load, who, film, request.HttpContext) : null;
         var answer = request.HttpContext.Response;
-        answer.Body = new Outflow(answer.Body, bytes =>
+        var outflow = new Outflow(answer.Body, _waits, bytes =>
         {
             Note(load);
             count?.Invoke(bytes);
         });
+        answer.Body = outflow;
+        answer.OnCompleted(() =>
+        {
+            outflow.End();
+            return Task.CompletedTask;
+        });
         if (isNew)
         {
             ForgetOld();
-            Began?.Invoke();
+            TellBegan();
         }
+    }
+
+    /// <summary>
+    /// Whoever watches an episode while nobody else watches anything. Null when there is nobody like that, when something goes out that may be for
+    /// somebody else, and when nothing does: some players take their films from the disk themselves, and nobody knows how long those wait.
+    /// </summary>
+    internal LoneViewer? FindLone()
+    {
+        var loads = _loads.Where(load => IsRecent(load.Value)).Select(load => load.Key).ToArray();
+        if (_sessions.Sessions.Where(IsWatching).Take(2).ToArray() is not [{ NowPlayingItem: { Type: BaseItemKind.Episode } playing } session]
+            || loads.Length == 0
+            || !loads.All(load => load.IsFor(session)))
+        {
+            return null;
+        }
+
+        var queue = session.NowPlayingQueue?.Select(entry => entry.Id).ToArray() ?? [];
+        var at = Array.IndexOf(queue, playing.Id) + 1;
+        return new(session.UserId, playing.Id, at > 0 && at < queue.Length ? queue[at] : null, session.PlayState?.SubtitleStreamIndex >= 0);
     }
 
     /// <summary>
@@ -215,6 +253,12 @@ public sealed class Watching
         return session is not { PlayState.IsPaused: true, LastPausedDate: { } since } || _clock.GetUtcNow() - since < Patience;
     }
 
+    private void TellBegan()
+    {
+        Interlocked.Exchange(ref _began, _clock.GetTimestamp());
+        Began?.Invoke();
+    }
+
     private bool IsRecent(long last) => _clock.GetElapsedTime(last) < Patience;
 
     private void Note(Load load) => _loads[load] = _clock.GetTimestamp();
@@ -241,6 +285,9 @@ public sealed class Watching
     {
         public bool IsOf(PlaybackStopEventArgs stopped) =>
             stopped.Item?.Id == Title && (IsSame(Device, stopped.DeviceId) || IsSame(Playback, stopped.PlaySessionId));
+
+        /// <summary>Whether it goes to this player. Without a device it is taken to be so when the title is the one that plays there.</summary>
+        public bool IsFor(SessionInfo session) => string.IsNullOrEmpty(Device) ? Title == session.NowPlayingItem.Id : Device == session.DeviceId;
 
         private static bool IsSame(string? one, string? other) => !string.IsNullOrEmpty(one) && one == other;
     }

@@ -3,6 +3,7 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using Jellyfin.Plugin.Everyfin.Hurry;
 using Jellyfin.Plugin.Everyfin.Tests.Subtitles;
+using MediaBrowser.Model.Session;
 using Microsoft.AspNetCore.Http;
 using Xunit;
 
@@ -169,6 +170,148 @@ public sealed class WatchingTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_watches_an_episode_alone_is_known_with_what_comes_next()
+    {
+        var (kim, next) = (Guid.NewGuid(), Guid.NewGuid());
+        Assert.Null(_sut.FindLone());
+
+        var session = _jellyfin.Open(kim, "tv", title: Title, kind: BaseItemKind.Episode);
+        LoadOnTv();
+        Assert.Equal(new(kim, Title, null, false), _sut.FindLone());
+
+        session.PlayState.SubtitleStreamIndex = 2;
+        session.NowPlayingQueue = [new() { Id = Guid.NewGuid() }, new() { Id = Title }, new() { Id = next }];
+        Assert.Equal(new(kim, Title, next, true), _sut.FindLone());
+
+        // At its end, and one of something that was played there before.
+        session.PlayState.SubtitleStreamIndex = -1;
+        foreach (var queue in new[] { new[] { next, Title }, [next, kim] })
+        {
+            session.NowPlayingQueue = [.. queue.Select(id => new QueueItem { Id = id })];
+            Assert.Equal(new(kim, Title, null, false), _sut.FindLone());
+        }
+    }
+
+    // A film has none after it, and an app that is only open does not matter.
+    [Theory]
+    [InlineData(BaseItemKind.Movie, null, false)]
+    [InlineData(BaseItemKind.Episode, null, true)]
+    [InlineData(BaseItemKind.Episode, BaseItemKind.Movie, false)]
+    public void Nobody_is_alone_beside_somebody_who_watches(BaseItemKind first, BaseItemKind? second, bool expected)
+    {
+        _jellyfin.Open(Guid.NewGuid(), "tv", title: Title, kind: first);
+        _jellyfin.Open(Guid.NewGuid(), "phone", title: second is null ? null : Guid.NewGuid(), kind: second ?? BaseItemKind.Movie);
+        LoadOnTv();
+
+        Assert.Equal(expected, _sut.FindLone() is not null);
+    }
+
+    // What their player loads is theirs, also when it is what comes next. What may be for somebody else is not.
+    [Theory]
+    [InlineData(true, "?DeviceId=tv", null, true)]
+    [InlineData(true, "", "tv", true)]
+    [InlineData(true, "", null, true)]
+    [InlineData(false, "?DeviceId=tv", null, true)]
+    [InlineData(false, "", null, false)]
+    [InlineData(true, "?DeviceId=tablet", "tv", false)]
+    [InlineData(true, "", "tablet", false)]
+    public void Nobody_is_alone_while_something_goes_out_to_somebody_else(bool isSameTitle, string query, string? signedIn, bool expected)
+    {
+        _jellyfin.Open(Guid.NewGuid(), "tv", title: Title, kind: BaseItemKind.Episode);
+        LoadOnTv();
+
+        _sut.Look(FilmRequest.New(isSameTitle ? Title : Guid.NewGuid(), "Videos", "GetVideoStream", query, device: signedIn));
+
+        Assert.Equal(expected, _sut.FindLone() is not null);
+        _jellyfin.Clock.Pass(_sut.Patience);
+        LoadOnTv();
+        Assert.NotNull(_sut.FindLone());
+    }
+
+    // It may come to their player from the disk without this server, which cannot tell then whether they have to wait.
+    [Fact]
+    public void Nobody_is_known_whose_film_does_not_go_out_here()
+    {
+        _jellyfin.Open(Guid.NewGuid(), "tv", title: Title, kind: BaseItemKind.Episode);
+        Assert.Null(_sut.FindLone());
+
+        LoadOnTv();
+        Assert.NotNull(_sut.FindLone());
+
+        _jellyfin.Clock.Pass(_sut.Patience);
+        Assert.Null(_sut.FindLone());
+    }
+
+    [Fact]
+    public void It_knows_how_long_nobody_has_pressed_play()
+    {
+        _jellyfin.Clock.Pass(Second);
+        Assert.Equal(Second, _sut.SinceBegan);
+
+        _jellyfin.Play();
+        Assert.Equal(TimeSpan.Zero, _sut.SinceBegan);
+
+        _jellyfin.Clock.Pass(Second);
+        _sut.Look(FilmRequest.New(Title, "Videos", "GetVideoStream"));
+        Assert.Equal(TimeSpan.Zero, _sut.SinceBegan);
+    }
+
+    // The server reads for them, and then they take their time with what they have got.
+    [Fact]
+    public async Task Whoever_watches_waits_for_the_server_but_the_server_waits_for_them_too()
+    {
+        var request = FilmRequest.New(Title, "Videos", "GetVideoStream");
+        request.HttpContext.Response.Body = new Slow(() => _jellyfin.Clock.Pass(TimeSpan.FromMinutes(1)));
+        _jellyfin.Clock.Pass(Second);
+        Assert.Equal(TimeSpan.Zero, _sut.Waited);
+
+        _sut.Look(request);
+        _jellyfin.Clock.Pass(Second);
+        Assert.Equal(Second, _sut.Waited);
+
+        await request.Send(100);
+        Assert.Equal(Second, _sut.Waited);
+        _jellyfin.Clock.Pass(Second);
+        Assert.Equal(2 * Second, _sut.Waited);
+
+        request.HttpContext.Response.Body.Write([1, 2]);
+        Assert.Equal(2 * Second, _sut.Waited);
+        _jellyfin.Clock.Pass(Second);
+        await request.End();
+        _jellyfin.Clock.Pass(Second);
+        Assert.Equal(3 * Second, _sut.Waited);
+    }
+
+    [Fact]
+    public async Task What_several_wait_for_at_the_same_time_counts_once()
+    {
+        var (first, second) = (FilmRequest.New(Title, "Videos", "GetVideoStream"), FilmRequest.New(Title, "DynamicHls", "GetHlsVideoSegment"));
+        _sut.Look(first);
+        _jellyfin.Clock.Pass(Second);
+        _sut.Look(second);
+        _jellyfin.Clock.Pass(Second);
+        await first.End();
+        _jellyfin.Clock.Pass(Second);
+
+        Assert.Equal(3 * Second, _sut.Waited);
+    }
+
+    // Such as when they close the app in the middle.
+    [Fact]
+    public async Task Whoever_goes_away_waits_no_more()
+    {
+        var request = FilmRequest.New(Title, "Videos", "GetVideoStream");
+        request.HttpContext.Response.Body = new Slow(() => throw new OperationCanceledException());
+        _sut.Look(request);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => request.Send(100));
+        await request.End();
+        _jellyfin.Clock.Pass(Second);
+
+        Assert.Equal(TimeSpan.Zero, _sut.Waited);
+    }
+
+    [Fact]
     public void A_channel_has_no_title()
     {
         var request = FilmRequest.New(Title, "LiveTv", "GetLiveStreamFile");
@@ -196,5 +339,19 @@ public sealed class WatchingTests : IDisposable
         Assert.Equal((status, content), (answer.StatusCode, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
         var (_, says) = await server.AskAs("administrator", "/everyfin/api/hurry/1/watching");
         Assert.Equal(isWatching, (bool)says!["isSomebody"]!);
+    }
+
+    private void LoadOnTv() => _sut.Look(FilmRequest.New(Title, "Videos", "GetVideoStream", "?DeviceId=tv"));
+
+    /// <summary>A line to an app that takes its time.</summary>
+    private sealed class Slow(Action onWrite) : MemoryStream
+    {
+        public override void Write(ReadOnlySpan<byte> buffer) => onWrite();
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            onWrite();
+            return ValueTask.CompletedTask;
+        }
     }
 }
