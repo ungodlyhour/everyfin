@@ -250,6 +250,23 @@ void main() {
         expect(download.stage, DownloadStage.loading);
       });
 
+      for (final (name, sizes) in [
+        ('how much is left', {'size': 100}),
+        ('how large it is', {'sizeLeft': 60}),
+        ('either', <String, Object?>{}),
+      ]) {
+        test('of which nobody says $name is still loading, and counts for nothing among others', () {
+          final download = read([
+            {'downloadId': 'a', 'status': 'downloading', 'timeLeft': '01:00:00', ...sizes},
+            {'downloadId': 'b', 'status': 'downloading', 'size': 100, 'sizeLeft': 40},
+          ])!;
+
+          expect(download.files.first.stage, DownloadStage.loading);
+          expect(download.files.first.timeLeft, const Duration(hours: 1));
+          expect(download.progress, 0.6);
+        });
+      }
+
       test('without a number of its own is one for each file, and no other title has the same', () {
         final files = [
           {'size': 100, 'sizeLeft': 100},

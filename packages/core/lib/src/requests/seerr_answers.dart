@@ -546,7 +546,11 @@ Download? _mapDownload(List<Object?> json, {required String id}) {
 
 ComingFile _mapFile(String id, List<Object?> entries) {
   final file = entries.first;
-  final (size, left) = (_number(file, 'size') ?? 0, _number(file, 'sizeLeft') ?? 0);
+  // One without the other says nothing.
+  final (size, left) = switch ((_number(file, 'size'), _number(file, 'sizeLeft'))) {
+    (final size?, final left?) => (size, left),
+    _ => (0, 0),
+  };
   final stage = _stages[_text(file, 'status')?.toLowerCase()] ?? DownloadStage.loading;
   // While it is checked and unpacked, some still call it a download.
   final isWhole = stage == DownloadStage.loading && size > 0 && left == 0;
