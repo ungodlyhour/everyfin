@@ -585,12 +585,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _dimSoon();
   }
 
-  /// Whether nobody is busy with the controls. Who has them read aloud cannot tell that they went, so they stay.
+  /// Who has the controls read aloud cannot tell that they went, so they stay.
+  bool get _areReadAloud => !_stage.isBar && MediaQuery.accessibleNavigationOf(context);
+
+  /// Whether nobody is busy with the controls.
   bool get _isLeftAlone =>
       _phase == PlaybackPhase.playing &&
       !_isScrubbing &&
       (ModalRoute.of(context)?.isCurrent ?? false) &&
-      (_stage.isBar || !MediaQuery.accessibleNavigationOf(context));
+      !_areReadAloud;
 
   void _hideSoon() {
     _hide?.cancel();
@@ -804,6 +807,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onFast({required bool hadControls}) {
+    if (_areReadAloud) {
+      return;
+    }
+
     _areControlsWanted = _areControlsWanted && hadControls;
     _isHeldFast = true;
     _offerEnd?.cancel();

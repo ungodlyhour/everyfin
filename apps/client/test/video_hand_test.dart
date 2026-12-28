@@ -635,6 +635,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leaves the controls where they are read aloud', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        accessibleNavigation: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final ctx = await watch(tester);
+
+      final (finger, hadControls) = await holdFast(ctx);
+      expect((speed(ctx), hadControls), (2, true));
+      await finger.up();
+      await ctx.settle();
+
+      expect((speed(ctx), hasControls(ctx)), (1, true));
+      await ctx.finish();
+    });
+
     testWidgets('does nothing to a video that stands still', (tester) async {
       final ctx = await watch(tester);
       await ctx.session.player.pause();
