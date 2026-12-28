@@ -155,6 +155,12 @@ void main() {
       }
     });
 
+    test('has channels in pieces that are ready once the server has listened to them', () {
+      final profile = mapDeviceProfile(webosCapabilities(oled), maxBitrate: 8000000, isLive: true);
+
+      expect(profile.transcodingProfiles.first.segmentLength, 2);
+    });
+
     test('says whether the TV told it', () {
       expect(webosCapabilities(oled).isReported, isTrue);
       expect(webosCapabilities(const WebosFacts()).isReported, isFalse);

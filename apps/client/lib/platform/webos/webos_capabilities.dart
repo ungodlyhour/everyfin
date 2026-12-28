@@ -87,6 +87,8 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
     // TrueHD is in none of LG's lists.
     audioCodecs: [..._sound, if (facts.hasDts ?? false) 'dts'],
     segmentFormat: SegmentFormat.ts,
+    // One is ready as soon as the server has listened to the channel.
+    channelPieceSeconds: 2,
     segmentVideoCodecs: const ['h264', 'hevc'],
     segmentAudioCodecs: const ['aac', 'ac3', 'eac3', 'mp3'],
     surroundCodec: _surroundCodec,
