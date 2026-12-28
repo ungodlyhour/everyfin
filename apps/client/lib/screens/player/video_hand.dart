@@ -65,8 +65,8 @@ class VideoHand extends StatefulWidget {
   /// Shows the place that a pull has led to, where no line does.
   final Widget Function(Duration place, {required bool isLive})? bubble;
 
-  /// What the mouse does here. Holding it is the same as holding a finger, and `onLetGo` says whether that did anything.
-  final Widget Function({required VoidCallback onHold, required bool Function() onLetGo}) buildClicks;
+  /// What the mouse does here. Holding it is the same as holding a finger, and `onHold` says whether that does anything.
+  final Widget Function({required bool Function() onHold, required VoidCallback onLetGo}) buildClicks;
 
   @override
   State<VideoHand> createState() => _VideoHandState();
@@ -97,6 +97,9 @@ class _VideoHandState extends State<VideoHand> {
   static const _moreTaps = Duration(milliseconds: 700);
   static const _signDuration = Duration(milliseconds: 800);
   static const _fast = 2.0;
+
+  /// Nothing is fast after these.
+  static const _halts = {PlaybackPhase.paused, PlaybackPhase.ended, PlaybackPhase.failed};
 
   /// Where signs stand that belong to one side of the picture.
   static const _aside = 0.7;
@@ -132,7 +135,7 @@ class _VideoHandState extends State<VideoHand> {
 
   /// Before it was made faster.
   double? _usualSpeed;
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
 
   Playback get _playback => widget.player.playback;
 
@@ -143,12 +146,14 @@ class _VideoHandState extends State<VideoHand> {
   @override
   void initState() {
     super.initState();
-    _stop = widget.scrubber.target.listen(_onTarget);
+    _stops = [widget.scrubber.target.listen(_onTarget), _playback.state.listen(_onPlayback)];
   }
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     for (final timer in [_signEnd, _taps, _hiding]) {
       timer?.cancel();
     }
@@ -160,10 +165,7 @@ class _VideoHandState extends State<VideoHand> {
 
   /// Ends what a finger was doing when this went, such as with the small window.
   void _letGo() {
-    if (_usualSpeed case final double speed) {
-      unawaited(widget.player.setSpeed(speed));
-      widget.onHeldFast(false);
-    }
+    _giveSpeedBack();
     if (_pull == _Pull.place) {
       widget.scrubber.cancel();
     }
@@ -265,38 +267,55 @@ class _VideoHandState extends State<VideoHand> {
 
   // Holding.
 
-  void _speedUp() {
+  /// Returns whether it is faster now.
+  bool _speedUp() {
     // A mouse and a finger can hold at once. The usual speed is the one before both.
     if (_usualSpeed != null) {
-      return;
+      return true;
     }
 
     final speeds = ServicesScope.of(context).platform.capabilities.speeds;
     if (!widget.isReady || !_isPlaying || !widget.player.canSetSpeed || !speeds.contains(_fast)) {
-      return;
+      return false;
     }
 
     _isSpent = true;
     unawaited(Feedback.forLongPress(context));
     _usualSpeed = _playback.state.value.speed;
-    unawaited(widget.player.setSpeed(_fast));
     widget.onHeldFast(true);
     _show(const _SpeedSign(speed: _fast), at: Alignment.topCenter, isLasting: true);
+    unawaited(widget.player.setSpeed(_fast));
+    return true;
+  }
+
+  void _slowDown() {
+    if (_giveSpeedBack()) {
+      _signEnd?.cancel();
+      _signEnd = Timer(Duration.zero, _clearSign);
+    }
   }
 
   /// Returns whether it was faster.
-  bool _slowDown() {
+  bool _giveSpeedBack() {
     final speed = _usualSpeed;
     if (speed == null) {
       return false;
     }
 
     _usualSpeed = null;
-    unawaited(widget.player.setSpeed(speed));
+    // Another one was chosen elsewhere meanwhile, or the player has refused this one.
+    if (_playback.state.value.speed == _fast) {
+      unawaited(widget.player.setSpeed(speed));
+    }
     widget.onHeldFast(false);
-    _signEnd?.cancel();
-    _signEnd = Timer(Duration.zero, _clearSign);
     return true;
+  }
+
+  /// The video can stop under the finger. The next one goes on as fast.
+  void _onPlayback(PlaybackState state) {
+    if (_halts.contains(state.phase) || state.speed != _fast) {
+      _slowDown();
+    }
   }
 
   // Pulls.

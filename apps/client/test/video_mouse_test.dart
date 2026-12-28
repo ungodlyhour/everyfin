@@ -164,6 +164,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is no click either when the video was paused meanwhile', (tester) async {
+      final (ctx, mouse) = await play(tester);
+      final hand = await hold(ctx, mouse);
+
+      await ctx.press([LogicalKeyboardKey.space]);
+      expect((speedOf(ctx), phaseOf(ctx), hasControls()), (1, PlaybackPhase.paused, true));
+      expect(find.text('2×'), findsNothing);
+      await hand.release();
+
+      expect((speedOf(ctx), phaseOf(ctx), hasControls()), (1, PlaybackPhase.paused, true));
+      await ctx.finish();
+    });
+
     testWidgets('is a slow click while the video is paused', (tester) async {
       final (ctx, mouse) = await play(tester);
       await mouse.press();
@@ -185,7 +198,20 @@ void main() {
       await finger.up();
       await hand.release();
 
-      expect(speedOf(ctx), 1);
+      expect((speedOf(ctx), phaseOf(ctx)), (1, PlaybackPhase.playing));
+      await ctx.finish();
+    });
+
+    testWidgets('is no click either when a finger was there first', (tester) async {
+      final (ctx, mouse) = await play(tester);
+
+      final finger = await tester.startGesture(_picture + const Offset(200, 0), pointer: 300);
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+      final hand = await hold(ctx, mouse);
+      await finger.up();
+      await hand.release();
+
+      expect((speedOf(ctx), phaseOf(ctx)), (1, PlaybackPhase.playing));
       await ctx.finish();
     });
   });

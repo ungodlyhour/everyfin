@@ -2,6 +2,7 @@ import 'package:client/components/load_view.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/video_hand.dart';
@@ -504,6 +505,73 @@ void main() {
 
       expect((speed(ctx), phase(ctx), hasControls(ctx)), (1, PlaybackPhase.playing, true));
       expect(did(ctx, 'seek'), isEmpty);
+      await ctx.finish();
+    });
+
+    for (final (name, stop, isOver) in <(String, Future<void> Function(TestContext ctx), bool)>[
+      ('is paused from elsewhere', (ctx) => ctx.session.player.pause(), false),
+      ('ends', (ctx) async => ctx.platform.player.sessions.last.sink.add(const PlayerEnded()), true),
+      ('fails', (ctx) async => ctx.platform.player.sessions.last.sink.add(const PlayerFailed('broken')), true),
+    ]) {
+      testWidgets('is over when the video $name', (tester) async {
+        final ctx = await watch(tester);
+        await hideControls(ctx);
+        final (finger, _) = await holdFast(ctx);
+
+        await stop(ctx);
+        await ctx.settle();
+        expect((speed(ctx), hasControls(ctx)), (1, true));
+        expect(find.text('2×'), findsNothing);
+        expect(find.byType(Cover), isOver ? findsOneWidget : findsNothing);
+        final reached = phase(ctx);
+        await finger.up();
+        await ctx.settle();
+
+        expect((speed(ctx), phase(ctx), hasControls(ctx)), (1, reached, true));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('is over when the player goes no faster', (tester) async {
+      final ctx = await watch(tester);
+      ctx.platform.player.sessions.last.canSetSpeed = false;
+      final finger = await ctx.fingers.touch(at(ctx, 0.3));
+      await ctx.settle(kLongPressTimeout + kPressTimeout);
+
+      expect((speed(ctx), hasControls(ctx)), (1, true));
+      expect(find.text('2×'), findsNothing);
+      await finger.up();
+      await ctx.finish();
+    });
+
+    testWidgets('leaves alone what somebody else has made of the speed', (tester) async {
+      final ctx = await watch(tester);
+      final (finger, _) = await holdFast(ctx);
+
+      await ctx.session.player.setSpeed(1.5);
+      await ctx.settle();
+      expect(find.text('2×'), findsNothing);
+      expect(hasControls(ctx), isTrue);
+      await finger.up();
+      await ctx.settle();
+
+      expect(speed(ctx), 1.5);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on in the next video', (tester) async {
+      final ctx = await watch(tester);
+      final (finger, _) = await holdFast(ctx);
+
+      await ctx.session.player.next();
+      await ctx.settle();
+      expect(ctx.session.player.playback.state.value.item?.id, 'e2');
+      expect((speed(ctx), hasControls(ctx)), (2, false));
+      expect(find.text('2×'), findsOneWidget);
+      await finger.up();
+      await ctx.settle();
+
+      expect((speed(ctx), hasControls(ctx)), (1, true));
       await ctx.finish();
     });
 

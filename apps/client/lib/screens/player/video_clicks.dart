@@ -24,10 +24,9 @@ class VideoClicks extends StatefulWidget {
   /// Comes a moment after the click, when it was not the first half of a double click. That is for full screen.
   final VoidCallback onPress;
 
-  final VoidCallback onHold;
-
-  /// Returns whether holding did anything. If not, it was a slow click.
-  final bool Function() onLetGo;
+  /// Returns whether holding does anything. If not, it is a slow click.
+  final bool Function() onHold;
+  final VoidCallback onLetGo;
 
   /// The mouse has come to it, such as from what lies over it.
   final VoidCallback onEnter;
@@ -46,6 +45,7 @@ class _VideoClicksState extends State<VideoClicks> {
 
   /// Whether the last click was for something else than the picture.
   bool _isMeantElsewhere = false;
+  bool _hasHeld = false;
 
   @override
   void initState() {
@@ -80,9 +80,14 @@ class _VideoClicksState extends State<VideoClicks> {
   void _onPress() => _isMeantElsewhere ? null : widget.onPress();
 
   /// OK on a remote that points pauses, as with its arrows, however long it is held.
-  void _onHold() => _isMeantElsewhere || ServicesScope.of(context).platform.isPointedAt ? null : widget.onHold();
+  void _onHold() => _hasHeld = !_isMeantElsewhere && !ServicesScope.of(context).platform.isPointedAt && widget.onHold();
 
-  void _onLetGo() => widget.onLetGo() ? null : _onPress();
+  void _onLetGo() {
+    widget.onLetGo();
+    if (!_hasHeld) {
+      _onPress();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => MouseRegion(
