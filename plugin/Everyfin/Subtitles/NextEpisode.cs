@@ -33,7 +33,7 @@ public sealed class NextEpisode(Titles titles, Extraction extraction, Trickle tr
     internal TimeSpan Head { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>It ends when they go on with the next episode or want another one next, and also when somebody else begins to watch.</summary>
-    public override bool MayWork(Watching watching) => preparation.IsOn && Find() is { } playback && (_now is null || playback.Viewer == _now.Viewer);
+    public override bool MayWork(Watching watching) => preparation.IsOn && Find() is { } playback && (_now is not { } now || playback.Viewer == now.Viewer);
 
     public override Job? FindNext(Func<Job, bool> isLeftAlone, CancellationToken stop)
     {
