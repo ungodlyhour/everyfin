@@ -55,7 +55,7 @@ The answer says what comes of that, as Jellyfin decides it for a film that is co
 | `changed` | | 409 | The file is another one than when it was ordered. An app orders it anew, as the tracks may have other numbers |
 | `gone` | 403 | 403 | The title is not there, or not for this person |
 | `not_for_you` | 403 | 403 | They lack a right, or with sound that changes the one to convert that, or they have a limit of time |
-| `impossible` | 400 | | The server does not make that codec, or cannot make it of this file |
+| `impossible` | 400 | | The server does not make that codec, cannot make it of this file, or not in so few bits. 192,000 a second are always enough |
 | `too_many` | 403 | | Somebody has 500 orders |
 | `unknown` | | 404 | There is no such order, or none of this device |
 | `off` | 404 | 404 | An app asks `about` again |

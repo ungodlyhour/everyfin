@@ -57,6 +57,20 @@ public sealed class LinesTests : IDisposable
         Assert.Equal((most, most / 8L * Studio.Seconds), (recipe.TotalBitrate, recipe.Bytes));
     }
 
+    // With so few there is no room for both.
+    [Theory]
+    [InlineData(64_000, false, 64_000)]
+    [InlineData(64_000, true, null)]
+    [InlineData(191_999, true, null)]
+    [InlineData(192_000, true, 192_000)]
+    public void Few_bits_have_to_be_enough_for_the_picture_and_the_sound(int wished, bool hasSound, int? expected)
+    {
+        var film = _jellyfin.AddFilm();
+        film.File.MediaStreams = hasSound ? film.File.MediaStreams : [film.File.VideoStream];
+
+        Assert.Equal(expected, _jellyfin.TryPlan(film, wish => wish with { Bitrate = wished, Sound = null })?.TotalBitrate);
+    }
+
     [Theory]
     [InlineData("eac3", 6, 640_000, 4_000_000, "aac,eac3", 6, true, 640_000, 6)]
     [InlineData("eac3", 6, 640_000, 4_000_000, "aac", 6, false, 640_000, 6)]

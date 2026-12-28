@@ -60,7 +60,13 @@ public sealed class Lines(EncodingHelper helper, IMediaEncoder encoder, IServerC
         }
 
         var kept = sound is null ? null : PlanSound(file, sound, wish);
-        var job = NewJob(file, codec, Math.Max(wish.Bitrate - (kept?.Bitrate ?? 0), LeastBitrate), wish.Width, wish.Height);
+        var left = wish.Bitrate - (kept?.Bitrate ?? 0);
+        if (left < LeastBitrate)
+        {
+            return null;
+        }
+
+        var job = NewJob(file, codec, left, wish.Width, wish.Height);
         var picture = job.VideoStream;
         var bitrate = helper.GetVideoBitrateParamValue(job.BaseRequest, picture, codec);
 
