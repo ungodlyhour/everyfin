@@ -43,7 +43,7 @@
     <div class="words">
       <h1 id="one">One app for Jellyfin, from the TV to the phone</h1>
       <p class="lede">Everyfin plays what is on your <a href="https://jellyfin.org">Jellyfin</a> server: films, series, live TV, music, photos and books.</p>
-      <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#androidauto">Android Auto</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a> and <a href="#linux">Linux</a>, <a href="#browser">in a browser</a>, and on <a href="#samsung">Samsung TVs from 2021 on</a>.</p>
+      <p class="runs">It runs on <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#appletv">Apple TV</a>, <a href="#ios">iPhone and iPad</a>, <a href="#android">Android</a>, <a href="#androidauto">Android Auto</a>, <a href="#windows">Windows</a>, <a href="#mac">Mac</a>, <a href="#linux">Linux</a>, <a href="#browser">browsers</a> and <a href="#samsung">Samsung TVs from 2021 on</a>.</p>
       <p class="act"><a class="button" id="own" href="#get">Get Everyfin</a> <a class="also" id="others" href="#does">What it does</a></p>
       <p class="small">Free and open source. Still a test version<span class="wide">, for people who like to try things</span>.</p>
     </div>
@@ -193,7 +193,7 @@
 
   <section class="server" id="server" aria-labelledby="yours">
     <h2 id="yours">If you run the server</h2>
-    <p class="lede">Our plugin is free, and brings six more things to everybody who watches there. It is optional: everything else on this page works without it.</p>
+    <p class="lede">Everyfin has a plugin for Jellyfin. With it on your server, everybody who watches gets six more things. You can leave it out: the apps work without it.</p>
 
     <div class="spot evening">
       <div class="scene">
@@ -205,21 +205,21 @@
       </div>
       <div class="say">
         <h3>Pick for us</h3>
-        <p>Tick who is on the sofa. You get films and series that all of you may see and nobody has begun. What you watch to its end counts as watched for everybody.</p>
+        <p>Everybody signs in on the TV once. Then tick who is on the sofa, and you get films and series that all of you may see and none of you has begun. Watch the film there to its end, and it counts as watched for each of you.</p>
       </div>
     </div>
 
     <dl>
-      <div><dt>In a browser</dt><dd>Everybody can open Everyfin <a href="#browser">in a browser</a>, at the address of your server. Nobody has to install anything.</dd></div>
+      <div><dt>In a browser</dt><dd>Everybody can watch <a href="#browser">in a browser</a>, at the address of your server with <span class="whole">/everyfin</span> at its end. Nobody has to install anything.</dd></div>
       <div><dt>Time for children</dt><dd>You say how many minutes they may watch in a day. That holds on every device, and in every app for Jellyfin.</dd></div>
       <div><dt>Downloads overnight</dt><dd>Order a smaller film for your phone in the evening. The server makes it while nobody watches, and the phone loads it when you open the app.</dd></div>
-      <div><dt>Subtitles</dt><dd>They are there as soon as you turn them on. The server has taken them out beforehand, for what is new and what you are watching.</dd></div>
-      <div><dt>Requests</dt><dd>You connect Seerr once. Then everybody you allow can ask for films and series, without another password.</dd></div>
+      <div><dt>Subtitles</dt><dd>Films often have theirs inside. For many devices the server has to read the whole film to get them out, while you wait. The plugin does that beforehand, for what is new and what you are watching.</dd></div>
+      <div><dt>Requests</dt><dd>You connect Seerr once. Then everybody you allow can ask for films and series, without another password. Whoever has an age limit in Jellyfin cannot.</dd></div>
     </dl>
 
-    <div class="steps">
-      <h3>How to get it</h3>
-      <p class="need">Jellyfin 10.11 or later. The subtitles need Jellyfin 12, or 10.11 on Linux or in a container.</p>
+    <div class="steps" id="plugin">
+      <h3>Putting the plugin on your server</h3>
+      <p class="need">Jellyfin 10.11 or later. On Windows or a Mac, the subtitles need Jellyfin 12. Requests need Seerr 3.3 or later.</p>
       <div class="how">
         <ol>
           <li>In Jellyfin’s Dashboard, open Plugins, then Manage Repositories. Press New Repository, call it Everyfin, and paste this address:
@@ -227,7 +227,7 @@
           <li>Press Add and go back to Plugins. Choose Available, then Everyfin, then Install. Jellyfin warns of every plugin that does not come from its own people.</li>
           <li>Restart the server from the Dashboard. That interrupts whoever is watching, so wait for a quiet moment.</li>
         </ol>
-        <p class="note">After that Everyfin has a page of its own in the Dashboard. Limits, requests and downloads overnight begin when you set them there.</p>
+        <p class="note">Once the server is back, Everyfin is at its address with <span class="whole">/everyfin</span> at the end. Tell the others. It also has a page of its own in the Dashboard. Limits, requests and downloads overnight begin when you set them there.</p>
         <p class="act"><a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide, also to taking it off</a></p>
       </div>
     </div>
@@ -281,7 +281,7 @@
         <h3>Android Auto</h3>
         <p class="need">A phone or tablet with Android 9 or later</p>
         <div class="how">
-          <p class="note">There is nothing more to download: it comes with the app on your <a href="#android">Android phone</a>. The car plays your music, your audiobooks and the sound of films, series and channels, also when you ask for them by voice. Everyfin is not in Google’s shop, so you switch on “Unknown sources” in the settings of Android Auto once. Films on the screen of a parked car have <a href="https://github.com/zackpollard/everyfin/blob/main/docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone">not worked in a real car yet</a>.</p>
+          <p class="note">Your car plays music, audiobooks and the sound of films, series and channels, also when you ask by voice. This comes with the app on your <a href="#android">Android phone</a>, so there is nothing more to download. Everyfin is not in Google’s shop, so switch on “Unknown sources” in the settings of Android Auto once.</p>
           <p class="act"><a class="also" href="https://github.com/zackpollard/everyfin/blob/main/docs/car.md">How to set it up<span class="unseen"> on Android Auto</span></a></p>
         </div>
       </li>
@@ -311,14 +311,14 @@
       </li>
       <li id="browser" data-short="In a browser">
         <h3>In a browser</h3>
-        <p class="need">Chrome, Edge, Firefox or Safari on a computer, and Jellyfin 10.11 or later</p>
+        <p class="need">Our plugin on the server, and Chrome, Edge, Firefox or Safari on a computer</p>
         <div class="how">
           <div class="sides">
-            <p><b>If you watch</b> There is nothing to download. Open the address of your server with <span class="whole">/everyfin</span> at its end, and sign in.</p>
+            <p><b>If you watch</b> Ask whoever runs the server whether our plugin is on it. If so, open the address of the server with <span class="whole">/everyfin</span> at its end, and sign in. There is nothing to download.</p>
             <p><b>If you run the server</b> Put our plugin on it once. Then it is there for everybody who has an account.</p>
           </div>
           <p class="note">A browser cannot take films along, play on a Chromecast or search by voice. It keeps the screen on only when your server has https, and your server has to convert more for it, such as films in HDR. On a phone or tablet the app is the better choice.</p>
-          <p class="act"><a class="button" href="#server">Put it on your server</a> <a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide<span class="unseen"> to the plugin</span></a></p>
+          <p class="act"><a class="button" href="#plugin">Put it on your server</a> <a class="also" href="https://github.com/zackpollard/everyfin/blob/main/plugin/README.md">The whole guide<span class="unseen"> to the plugin</span></a></p>
         </div>
       </li>
       <li id="samsung" data-short="Samsung TV">
