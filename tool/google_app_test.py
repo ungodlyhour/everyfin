@@ -118,6 +118,14 @@ class Google(http.server.BaseHTTPRequestHandler):
             kept = [each for each in google.live["tracks"].get(wanted["track"], []) if release["status"] == "draft" != each["status"]]
             there["tracks"][wanted["track"]] = [*kept, release]
             self.answer(200, wanted)
+        elif what.startswith("testers/"):
+            test = what.partition("/")[2]
+            if self.command == "PUT" and test in google_app.INTERNAL:
+                self.refuse(403, "Cannot set tester group on an internal track.")
+                return
+            if self.command == "PUT":
+                there["testers"][test] = json.loads(content)
+            self.answer(200, there["testers"].get(test, {}))
         elif what == "listings":
             self.answer(200, {"listings": [*there["listings"].values()]} if there["listings"] else {})
         elif re.fullmatch("listings/[^/]+", what):
@@ -182,7 +190,7 @@ class Server(http.server.HTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), Google)
         self.asked, self.assertions, self.troubles, self.edits = [], [], [], {}
-        self.live = {"tracks": {"production": [], "beta": [], "alpha": [], "internal": []}, "bundles": [], "listings": {}, "pictures": {}}
+        self.live = {"tracks": {"production": [], "beta": [], "alpha": [], "internal": []}, "bundles": [], "listings": {}, "pictures": {}, "testers": {}}
         self.reviews, self.safety, self.arrived, self.size, self.damage, self.elsewhere = {}, None, b"", 0, None, None
         self.is_draft = self.is_in_review = self.wants_a_person = False
 
@@ -565,6 +573,37 @@ class Moving(Case):
 
         self.assertIn(f"Google has no bundle with the number 5. It has: {OLDER}, {NUMBER}.", reason)
         self.check_nothing_changed(before)
+
+
+class Inviting(Case):
+    GROUP, FRIENDS = "everyfin-testers@googlegroups.com", "friends@googlegroups.com"
+
+    def test_lets_a_group_test_beside_those_that_do_already(self):
+        for test, there, after in (("alpha", [], [self.GROUP]), ("friends and family", [self.FRIENDS], [self.FRIENDS, self.GROUP])):
+            with self.subTest(test):
+                self.google.live["tracks"]["friends and family"] = []
+                self.google.live["testers"] = {urllib.parse.quote(test): {"googleGroups": there}} if there else {}
+
+                reason, said = self.run_command("testers", self.GROUP, test)
+
+                self.assertIsNone(reason)
+                self.assertIn(f'{", ".join(after)} can test "{test}" now', said)
+                self.assertEqual(self.google.live["testers"], {urllib.parse.quote(test): {"googleGroups": after}})
+
+    def test_changes_nothing_when_the_group_is_there(self):
+        self.google.live["testers"]["alpha"] = {"googleGroups": [self.FRIENDS, self.GROUP]}
+        before = copy.deepcopy(self.google.live)
+
+        self.assertIn("Nothing was changed", self.run_command("testers", self.GROUP, "alpha")[1])
+
+        self.assertEqual((self.read_asked("PUT", ""), self.read_asked("POST", "commit")), ([], []))
+        self.check_nothing_changed(before)
+
+    def test_only_closed_tests_have_groups(self):
+        for test, reason in (("internal", "Internal testing"), ("qa", "Internal testing"), ("beta", "only the owner of the account"), ("production", "only the owner of the account")):
+            with self.subTest(test):
+                self.assertIn(reason, str(self.run_command("testers", self.GROUP, test)[0]))
+        self.assertEqual(self.google.asked, [])
 
 
 class Looking(Case):

@@ -5,6 +5,7 @@ shop for everybody: only the owner of the account does that, in the Play Console
   look                   How far each test is.
   send <bundle> <test>   Puts everyfin.aab into a test, which is internal or the name of a closed one. The first closed one is called alpha.
   move <number> <test>   Puts a bundle into another test that Google has already.
+  testers <group> <test> Lets everybody in a Google Group, which is an address, into a closed test, beside the groups that are in it.
   listing <pictures>     The texts of docs/google_play, and the pictures of that folder.
   safety <form>          The answers about data. The form is the file that the Play Console exports.
 
@@ -361,6 +362,23 @@ def move(number, test):
         put(edit, test, number, notes or read_notes())
 
 
+def add_testers(group, test):
+    check_test(test)
+    if test in INTERNAL:
+        fail("Google takes groups for closed tests only. Who is in the internal one is on a list, which is made by hand: in the Play Console, "
+             'under "Test and release", "Testing", "Internal testing", "Testers".')
+    with open_edit(Google()) as edit:
+        path = f"/testers/{quote(find_track(edit, test)['track'])}"
+        groups = edit.ask("GET", path).get("googleGroups", [])
+        if group in groups:
+            print(f'{group} can test "{test}" already. Nothing was changed.')
+            return
+        groups.append(group)
+        edit.ask("PUT", path, {"googleGroups": groups})
+        edit.hand_in()
+    print(f'{", ".join(groups)} can test "{test}" now.')
+
+
 def describe(release, reviews):
     numbers = release.get("versionCodes", [])
     review = next((reviews[number] for number in numbers if number in reviews), None)
@@ -499,7 +517,7 @@ def explain(refusal):
     return None
 
 
-COMMANDS = {"look": (look, 0), "send": (send, 2), "move": (move, 2), "listing": (send_listing, 1), "safety": (send_safety, 1)}
+COMMANDS = {"look": (look, 0), "send": (send, 2), "move": (move, 2), "testers": (add_testers, 2), "listing": (send_listing, 1), "safety": (send_safety, 1)}
 
 
 def main(words):

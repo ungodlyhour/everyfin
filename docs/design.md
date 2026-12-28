@@ -2470,6 +2470,7 @@ One bundle serves phones, tablets, Android TV and Android Auto. `.github/workflo
 
 - A person makes the app in the Play Console, with its package name. Its pages want the [first bundle by hand](https://developers.google.com/android-publisher/edits) as well, but ours went through the interface, straight to the people of the internal test. The workflow keeps every bundle it builds (`bundle-for-google-play`), should one ever have to go there by hand.
 - [Others](https://docs.codemagic.io/troubleshooting/common-google-play-errors/) with an app that Google had never looked through were told "Only releases with status draft may be created on draft app". The internal test did not say that to us. Should the closed one, the tool hands in a draft, and says what to press.
+- Who tests is [on a list or in a group](https://support.google.com/googleplay/android-developer/answer/9845334). A list of addresses is only made in the Play Console, and the internal test takes nothing else. A closed test also takes Google Groups: `tool/google_app.py testers <group> <test>` adds one to those that are there. Who has joined the internal test gets nothing of a closed one before leaving it.
 - [No project at Google Cloud has to be linked](https://developers.google.com/android-publisher/getting_started) to the Play Console any more. The service account is made in any project that has the Google Play Android Developer API switched on. Then it is invited in the Play Console like a person, under "Users and permissions", for Everyfin alone.
 - [These rights](https://support.google.com/googleplay/android-developer/answer/9844686) are the fewest that do:
 
@@ -2477,6 +2478,7 @@ One bundle serves phones, tablets, Android TV and Android Auto. `.github/workflo
   | --- | --- |
   | View app information (read-only) | Seeing what is there |
   | Release apps to testing tracks | `send` and `move` |
+  | Manage testing tracks and edit tester lists | `testers` |
   | Manage store presence | `listing` |
   | Manage policy declarations | `safety` |
 
@@ -2504,9 +2506,10 @@ FOR_SHOPS=yes ANDROID_UPLOAD_KEYS=<folder> tool/build_android.sh
 tool/google_app.py look
 tool/google_app.py send apps/client/build/android/everyfin.aab internal
 tool/google_app.py move <number> alpha
+tool/google_app.py testers <group>@googlegroups.com alpha
 ```
 
-**What has been tried:** a bundle built and signed with an upload key made for that alone, and everything that goes to Google with a pretended one, which keeps to its documents: lines that break off at every step, an edit that somebody else ended, numbers that are taken, a review that is under way, and an app that was never looked through. The real Google has taken 0.4.0 into the internal test with `send`. `move`, `listing` and `safety` have only been tried with the pretended one.
+**What has been tried:** a bundle built and signed with an upload key made for that alone, and everything that goes to Google with a pretended one, which keeps to its documents: lines that break off at every step, an edit that somebody else ended, numbers that are taken, a review that is under way, and an app that was never looked through. The real Google has taken 0.4.0 into the internal test with `send`. `move`, `testers`, `listing` and `safety` have only been tried with the pretended one.
 
 ## Getting it on the TV
 
