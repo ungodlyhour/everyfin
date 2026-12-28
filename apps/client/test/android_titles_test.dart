@@ -25,17 +25,19 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  Future<void> hold({bool unasked = true, bool unseen = true}) async {
+    final held = {'unasked': unasked, 'unseen': unseen};
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(MethodCall('hold', held)),
+      (_) {},
+    );
+    await pumpEventQueue();
+    expect(_findWords('Titles.kt', r'"(\w+)" to \('), held.keys.toSet());
+  }
+
   test('what comes by itself waits until Android has time for it, and whenever that is over', () async {
     messenger.setMockMethodCallHandler(channel, (call) async => null);
-    Future<void> hold({required bool isHeld}) async {
-      await messenger.handlePlatformMessage(
-        channel.name,
-        channel.codec.encodeMethodCall(MethodCall('hold', isHeld)),
-        (_) {},
-      );
-      await pumpEventQueue();
-    }
-
     FetchOrder newOrder(String name, {bool isAsked = false}) => FetchOrder(
       name: name,
       uri: Uri.parse('http://server/$name'),
@@ -53,13 +55,25 @@ void main() {
     await pumpEventQueue();
     expect(begun, ['film']);
 
-    await hold(isHeld: false);
+    await hold(unasked: false);
     expect(begun, ['film', 'episode']);
 
-    await hold(isHeld: true);
+    await hold();
     await fetcher.want([newOrder('other')]);
     await pumpEventQueue();
     expect(begun, ['film', 'episode']);
+  });
+
+  test('what came of a night waits until Android has begun the app for that', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async => null);
+    final sut = AndroidTitles(MemoryLogger(), isLineCostly: () => false);
+    expect(sut.mayLoadUnseen.value, isFalse);
+    await hold(unasked: false);
+    expect(sut.mayLoadUnseen.value, isFalse);
+    await hold(unseen: false);
+    expect(sut.mayLoadUnseen.value, isTrue);
+    await hold();
+    expect(sut.mayLoadUnseen.value, isFalse);
   });
 
   test('Android hears what somebody pressed for apart from what comes by itself, in words that it knows', () async {

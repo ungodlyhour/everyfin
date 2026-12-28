@@ -117,6 +117,10 @@ class Downloads {
   /// Whether somebody looks at the app right now.
   bool Function() isSeen = () => true;
 
+  /// Whether the device has power for what is [unseen], and time. It waits otherwise, with what there is of it. Whoever changes
+  /// that calls [settle].
+  bool Function() mayLoadUnseen = () => true;
+
   /// The files that a server has made beforehand while nobody looked at the app, or that come then because it does not make them any
   /// more, whole by now or on their way. The device knows that somebody ordered them for the night, and does without a word about
   /// them until they [see] for themselves. This lasts longer than the app runs, which the device may end and begin several times in
@@ -516,6 +520,7 @@ class Downloads {
   /// Every file that belongs to a wish, by its name. What somebody pressed for goes first, and then it is in the order of the
   /// wishes, whoever they are from. Null for what cannot be asked for, because the server has signed that person out.
   Map<String, FetchOrder?> _listOrders() {
+    final held = isSeen() || mayLoadUnseen() ? const <String>{} : unseen;
     final all = [
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
         for (final wish in wishes) (accountId: accountId, wish: wish),
@@ -547,7 +552,7 @@ class Downloads {
                 size: known == null ? size : known.size,
                 edition: known == null ? edition : known.edition,
                 mayCost: mayCost(wish) || (known?.mayCost ?? false),
-                isPaused: wish.isPaused && (known?.isPaused ?? true),
+                isPaused: (wish.isPaused || held.contains(name)) && (known?.isPaused ?? true),
                 isAsked: isAsked || (known?.isAsked ?? false),
                 isInPieces: known?.isInPieces ?? copy != null,
                 about: known == null ? copy?.size : known.about,

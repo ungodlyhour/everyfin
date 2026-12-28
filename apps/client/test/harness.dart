@@ -494,7 +494,14 @@ class FakeTitles implements TitleKeeping {
   final waiting = <bool>[];
   final _wakes = StreamController<void>.broadcast(sync: true);
 
-  void wake() => _wakes.add(null);
+  /// With [hasPower] the device has the app do all that it can while nobody looks.
+  void wake({bool hasPower = true}) {
+    mayLoadUnseen.value = hasPower;
+    _wakes.add(null);
+  }
+
+  @override
+  final mayLoadUnseen = Observable(true);
 
   @override
   Stream<void> get wakes => _wakes.stream;

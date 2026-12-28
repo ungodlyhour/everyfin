@@ -23,8 +23,10 @@ class AndroidTitles implements TitleKeeping {
         case 'go':
           await _fetcher?.retry();
         case 'hold':
-          _isUnaskedHeld = call.arguments as bool;
-          _fetcher?.holdUnasked(isHeld: _isUnaskedHeld);
+          final {'unasked': isHeld as bool, 'unseen': isUnseenHeld as bool} = call.arguments as Map<Object?, Object?>;
+          _isUnaskedHeld = isHeld;
+          _fetcher?.holdUnasked(isHeld: isHeld);
+          mayLoadUnseen.value = !isUnseenHeld;
         case 'wake':
           _wakes.add(null);
       }
@@ -53,6 +55,10 @@ class AndroidTitles implements TitleKeeping {
 
   @override
   final isAskedFor = Observable(false);
+
+  /// Not before Android has begun the job for it, which it only does on power.
+  @override
+  final mayLoadUnseen = Observable(false);
 
   /// The app may have been opened by what Android shows of titles.
   Future<void> _begin() async {

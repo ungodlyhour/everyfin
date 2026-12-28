@@ -44,6 +44,8 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     super.init()
     NotificationCenter.default.addObserver(
       self, selector: #selector(goOutOfSight), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(tellPower), name: UIDevice.batteryStateDidChangeNotification, object: nil)
   }
 
   func listen(to messenger: FlutterBinaryMessenger) {
@@ -52,12 +54,19 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   }
 
   /// The program only sleeps, and has some time now.
-  func wake() { channel?.invokeMethod("wake", arguments: nil) }
+  func wake() {
+    tellPower()
+    channel?.invokeMethod("wake", arguments: nil)
+  }
+
+  /// A program that begins asks for it. One that sleeps does not hear when it changes, so it is told whenever it wakes.
+  @objc private func tellPower() { channel?.invokeMethod("power", arguments: Device.hasPower) }
 
   /// iOS has nothing left to load for one of the sessions, and says so with the next words of that.
   func wake(for session: String, _ ending: @escaping () -> Void) {
     noteForNight("nothing left to load of \(session)")
     endings[session] = ending
+    tellPower()
     _ = sessions
     goOutOfSight()
   }

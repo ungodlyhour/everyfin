@@ -10,9 +10,8 @@ func noteForNight(_ what: String) {
 
     let time = DateFormatter()
     time.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    let hasPower = [.charging, .full].contains(UIDevice.current.batteryState)
     _ = try? file.seekToEnd()
-    try? file.write(contentsOf: Data("\(time.string(from: Date())) iOS: \(what), \(hasPower ? "charging" : "on battery")\n".utf8))
+    try? file.write(contentsOf: Data("\(time.string(from: Date())) iOS: \(what), \(Device.hasPower ? "charging" : "on battery")\n".utf8))
     try? file.close()
   #endif
 }

@@ -13,7 +13,8 @@ class IosFacts {
       cache = description['cache']! as String,
       isComingBack = description['isComingBack']! as bool,
       hasCamera = description['hasCamera']! as bool,
-      hasSmallWindow = description['hasSmallWindow']! as bool;
+      hasSmallWindow = description['hasSmallWindow']! as bool,
+      hasPower = description['hasPower']! as bool;
 
   /// iOS keeps the name that its owner gave it to itself.
   final String kind;
@@ -34,6 +35,9 @@ class IosFacts {
 
   final bool hasCamera;
   final bool hasSmallWindow;
+
+  /// Whether it was on its charger when the app began.
+  final bool hasPower;
 }
 
 /// What only an iPhone or iPad is asked, by `ios/Runner/Device.swift`.

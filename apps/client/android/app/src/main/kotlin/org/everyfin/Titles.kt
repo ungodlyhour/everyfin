@@ -165,7 +165,7 @@ class Titles private constructor(private val app: Context) {
     private val asked = Errand(JOB, TITLES_NOTICE, isAsked = true)
     private val unasked = Errand(JOB_UNASKED, UNASKED_NOTICE, isAsked = false)
     private val errands = listOf(asked, unasked)
-    private val nights = Nights(app, begin = ::wake, onEnd = { Outside.of(app).onTitles() })
+    private val nights = Nights(app, begin = ::beginNight, onEnd = ::endNight)
 
     /** For what somebody pressed for. */
     private var service: TitlesService? = null
@@ -251,9 +251,10 @@ class Titles private constructor(private val app: Context) {
         hold()
     }
 
-    /** Has what comes by itself wait while there is no time for it. */
+    /** Has what comes by itself wait while there is no time for it, and what came of a night while there is no power either. */
     private fun hold() {
-        channel?.invokeMethod("hold", !isSeen && unasked.job == null)
+        val held = mapOf("unasked" to (!isSeen && unasked.job == null), "unseen" to (!isSeen && !nights.isBusy))
+        channel?.invokeMethod("hold", held)
     }
 
     /** From Android 13 on. Whatever they say, titles come. */
@@ -441,6 +442,16 @@ class Titles private constructor(private val app: Context) {
         telling = job to params
         main.postDelayed(giveUpTelling, TITLES_PATIENCE_MS)
         wake()
+    }
+
+    private fun beginNight() {
+        hold()
+        wake()
+    }
+
+    private fun endNight() {
+        hold()
+        Outside.of(app).onTitles()
     }
 
     /** Dart tells and asks everything by itself when it begins. */

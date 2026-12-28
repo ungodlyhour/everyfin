@@ -16,10 +16,13 @@ const _channel = MethodChannel('client/titles');
 /// for one that sleeps or that it has ended. What the server makes piece by piece comes while the app runs, and for the half
 /// minute that it has once it is out of sight.
 class IosTitles implements TitleKeeping {
-  IosTitles(this._logger, {required bool Function() isLineCostly}) : _isLineCostly = isLineCostly {
+  IosTitles(this._logger, {required bool hasPower, required bool Function() isLineCostly})
+    : mayLoadUnseen = Observable(hasPower),
+      _isLineCostly = isLineCostly {
     _channel.setMethodCallHandler(
       (call) async => switch (call.method) {
         'wake' => _wakes.add(null),
+        'power' => mayLoadUnseen.value = call.arguments as bool,
         _ => _loader.hear((call.arguments as Map).cast()),
       },
     );
@@ -45,6 +48,10 @@ class IosTitles implements TitleKeeping {
 
   @override
   Observable<bool> get isAskedFor => Observable(false);
+
+  /// iOS finds the time for it by itself.
+  @override
+  final Observable<bool> mayLoadUnseen;
 
   @override
   Future<List<TitlePlace>> findPlaces() async => [await _findPlace()];

@@ -942,6 +942,55 @@ void main() {
       expect(ctx.downloads.unseen, isEmpty);
     });
 
+    test('what is made waits for power, goes on from there, and comes at once when somebody looks', () async {
+      final held = Completer<void>();
+      home.source.hold = () => held.isCompleted ? null : held.future;
+      var hasPower = false;
+      ctx.downloads.mayLoadUnseen = () => hasPower;
+      Future<void> change({required bool to}) async {
+        hasPower = to;
+        await ctx.run(ctx.downloads.settle);
+        await settle();
+      }
+
+      FetchReport report() => ctx.of().reportOf(wish().titles.single);
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      expect((report().phase, loads().length), (FetchPhase.waiting, 0));
+      expect(ctx.of().isUnseen(wish().titles.single), isTrue);
+      expect(ctx.downloads.arrivals, isEmpty);
+
+      await change(to: true);
+      expect((report().phase, loads().length), (FetchPhase.running, 1));
+      await change(to: false);
+      expect((report().phase, loads().length), (FetchPhase.waiting, 1));
+
+      held.complete();
+      ctx.downloads.isSeen = () => true;
+      await ctx.run(ctx.downloads.see);
+      await settle();
+      expect((report().phase, loads().length), (FetchPhase.done, 2));
+    });
+
+    test('nothing has to wait first when somebody opens the app without power', () async {
+      ctx.downloads.mayLoadUnseen = () => false;
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      ctx.fetcher = ctx.newFetcher();
+      ctx.downloads = ctx.newDownloads()..mayLoadUnseen = () => false;
+      await ctx.open();
+      await settle();
+      expect((ctx.files.length, loads().length), (1, 1));
+    });
+
+    test('what somebody has come at once waits for no power', () async {
+      ctx.downloads.mayLoadUnseen = () => false;
+      await take('film', time: DownloadTime.now);
+      expect(ctx.files, hasLength(1));
+    });
+
     test('people are told once of what has come, also by an app that begins anew', () async {
       addFilm('other');
       await take('film');

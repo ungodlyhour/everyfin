@@ -38,7 +38,9 @@ class DownloadKeeper {
        _keeping = keeping,
        _session = session,
        _isSeen = isSeen {
-    _downloads.isSeen = isSeen;
+    _downloads
+      ..isSeen = isSeen
+      ..mayLoadUnseen = () => _keeping.mayLoadUnseen.value;
     _stops = [
       session.listen((_) => unawaited(_enter())),
       if (_services.platform.network case Network(:final way))
@@ -52,6 +54,7 @@ class DownloadKeeper {
       _services.preferences.downloadPlace.listen((_) => _isOpen ? _try(_downloads.retry) : null),
       _keeping.pauses.listen((_) => _try(_pauseAll)).cancel,
       _keeping.wakes.listen((_) => _isOpen ? _refresh() : null).cancel,
+      _keeping.mayLoadUnseen.listen((_) => _isOpen && _downloads.unseen.isNotEmpty ? _try(_downloads.settle) : null),
       // One that is just being told is not kept waiting.
       _downloads.hasUntold.listen((_) => _isOpen && _refreshing == null ? _tellWaiting() : null),
     ];

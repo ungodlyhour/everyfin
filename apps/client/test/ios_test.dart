@@ -128,6 +128,7 @@ void main() {
         'data': '${home.path}/data',
         'cache': '${home.path}/cache',
         'isComingBack': true,
+        'hasPower': false,
         'hasCamera': true,
         'hasSmallWindow': true,
       };
@@ -173,6 +174,7 @@ void main() {
       final sut = await load();
 
       expect((sut.deviceName, sut.software, sut.isComingBack), ('iPad', 'iPadOS 26.5', true));
+      expect(sut.titles.mayLoadUnseen.value, isFalse);
     });
 
     test('keeps what it knows in the folder that stays on this device', () async {

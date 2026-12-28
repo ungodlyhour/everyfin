@@ -506,6 +506,10 @@ abstract interface class TitleKeeping {
   /// The device has the app ask servers now, or tell them something.
   Stream<void> get wakes;
 
+  /// Whether the device has power for what servers have made while nobody looks at the app, and time for the app to load it. It
+  /// waits otherwise.
+  Observable<bool> get mayLoadUnseen;
+
   /// To be told whenever that changes, and only once servers were asked. The device starts the app at about that time, where it has
   /// power and a network for it, and keeps it for what is on its way. It shows nothing of that. Null once nothing is left.
   Future<void> tellNight(NightNews? news);

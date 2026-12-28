@@ -87,6 +87,21 @@ void main() {
     await finish(home);
   });
 
+  testWidgets('a film that is made waits for the charger, whatever the device has begun the app for', (tester) async {
+    final home = await sleep(tester, ['film']);
+    home.nights.make('order1', 5000);
+    home.titles.wake(hasPower: false);
+    await home.ctx.settle(const Duration(seconds: 2));
+    final news = home.titles.toldNight.last!;
+    expect((home.here.titles.length, news.isLoading, news.isRunning), (0, true, false));
+
+    home.titles.mayLoadUnseen.value = true;
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect((home.here.titles.length, home.titles.toldNight.last), (1, null));
+    expect(home.titles.told.nonNulls, isEmpty);
+    await finish(home);
+  });
+
   testWidgets('the next one is asked for after a while, and both are told of together', (tester) async {
     final home = await sleep(tester, ['film', 'season']);
     home.nights.make('order1', 5000);

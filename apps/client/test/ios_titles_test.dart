@@ -49,7 +49,8 @@ void main() {
     home.deleteSync(recursive: true);
   });
 
-  IosTitles newTitles() => IosTitles(MemoryLogger(), isLineCostly: () => false);
+  IosTitles newTitles({bool hasPower = true}) =>
+      IosTitles(MemoryLogger(), hasPower: hasPower, isLineCostly: () => false);
 
   FetchOrder newOrder({int? size, bool mayCost = false}) => FetchOrder(
     name: 'song.mp3',
@@ -65,7 +66,7 @@ void main() {
     final swift = File('ios/Runner/Titles.swift').readAsStringSync();
     Set<String?> find(String pattern, String text) => {for (final match in RegExp(pattern).allMatches(text)) match[1]};
 
-    expect(swift, contains('invokeMethod("wake"'));
+    expect(find(r'invokeMethod\("(\w+)"', swift), {'wake', 'power', 'load'});
     expect(find(r'case \("(\w+)"', swift), find(r"_channel\s*\.invoke\w+(?:<.+>)?\('(\w+)'", dart));
     expect(find(r'"phase": "(\w+)"', swift), {for (final phase in LoadPhase.values) phase.name});
     expect(find(r'wish\["(\w+)"\]', swift), {'id', 'facts', 'lane', 'uri', 'authorization', 'range', 'mayCost'});
@@ -193,6 +194,18 @@ void main() {
 
     expect(calls.map((call) => (call.method, call.arguments)), [('waiting', true), ('waiting', false)]);
     await wakes;
+  });
+
+  test('iOS says whether there is power for what came of a night, from the start on', () async {
+    expect(newTitles(hasPower: false).mayLoadUnseen.value, isFalse);
+    final sut = newTitles();
+    expect(sut.mayLoadUnseen.value, isTrue);
+    await messenger.handlePlatformMessage(
+      _channel.name,
+      _channel.codec.encodeMethodCall(const MethodCall('power', false)),
+      (_) {},
+    );
+    expect(sut.mayLoadUnseen.value, isFalse);
   });
 
   test('has one place, which has room', () async {

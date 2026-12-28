@@ -6,6 +6,12 @@ final class Device {
   private let channel: FlutterMethodChannel
   private let isComingBack: Bool
 
+  /// Whether it is on its charger. iOS only looks after that once somebody has asked it to, and knows it of no simulator.
+  static var hasPower: Bool {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    return UIDevice.current.batteryState != .unplugged
+  }
+
   init(_ messenger: FlutterBinaryMessenger, isComingBack: Bool) {
     self.isComingBack = isComingBack
     channel = FlutterMethodChannel(name: "client/device", binaryMessenger: messenger)
@@ -53,6 +59,7 @@ final class Device {
       "kind": device.model, "system": "\(device.systemName) \(device.systemVersion)",
       "memory": Int64(ProcessInfo.processInfo.physicalMemory), "data": folders.data.path, "cache": folders.cache.path,
       "isComingBack": isComingBack, "hasCamera": CodeReader.hasCamera, "hasSmallWindow": SmallWindow.isSupported,
+      "hasPower": Self.hasPower,
     ]
   }
 

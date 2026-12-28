@@ -245,6 +245,7 @@ class IosPlatform implements ClientPlatform {
   @override
   late final TitleKeeping titles = IosTitles(
     _device.logger,
+    hasPower: _facts.hasPower,
     isLineCostly: () => network.way.value.kind == NetworkKind.costly,
   );
 
