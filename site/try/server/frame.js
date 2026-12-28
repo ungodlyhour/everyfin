@@ -69,7 +69,7 @@ function shareScreen(page, host) {
 
 const isTyping = ({ document }) => /^(input|textarea)$/i.test(document.activeElement?.localName ?? '');
 
-/** What a browser scrolls with. In there that would be the page around. */
+/** What a browser scrolls with. In there that would be the page around. With another key they are its own: Alt and an arrow go back. */
 const SCROLLS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 /** Arrows and Enter are for the app. These lead out of it, or back in it as the key of a remote does. */
@@ -83,9 +83,10 @@ function shareKeys(page, host) {
   const taken = new Set();
   page.addEventListener('keydown', (event) => {
     const { key, code, ctrlKey, altKey, metaKey, repeat, isTrusted } = event;
+    if (ctrlKey || altKey || metaKey) return;
     if (SCROLLS.has(key) && !isTyping(page)) event.preventDefault();
     const way = ways[key];
-    if (!way || !isTrusted || ctrlKey || altKey || metaKey || (key === 'Backspace' && isTyping(page))) return;
+    if (!way || !isTrusted || (key === 'Backspace' && isTyping(page))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     taken.add(code);

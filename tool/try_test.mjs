@@ -693,6 +693,12 @@ suite('The page around the app', () => {
     assert.equal(type(' '), true);
   });
 
+  test('leaves the browser its own keys, such as those that go back', () => {
+    const { type } = openFrame();
+    const all = [['ArrowLeft', { altKey: true }], ['ArrowRight', { altKey: true }], ['ArrowLeft', { metaKey: true }], ['Home', { ctrlKey: true }]];
+    assert.deepEqual(all.map(([key, facts]) => type(key, facts)), [true, true, true, true]);
+  });
+
   test('keeps the wheel and the focus until somebody means the app', () => {
     const { page, around, heard, ran } = openFrame({ host: { isMeant: false } });
     page.dispatchEvent({ type: 'wheel' });
