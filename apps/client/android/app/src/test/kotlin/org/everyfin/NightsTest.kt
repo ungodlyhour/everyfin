@@ -2,6 +2,8 @@ package org.everyfin
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 
 class NightsTest {
     private val later = NightNews(next = 1_800_000, isLoading = false, isRunning = false, mayCost = false)
@@ -40,5 +42,39 @@ class NightsTest {
     @Test
     fun `leaves alone what runs`() {
         assertEquals(null, nextNight(NightOrder(at = 1_800_000, mayCost = false), loading.copy(mayCost = true), isRunning = true))
+    }
+
+    private fun at(zone: String, day: Int, hour: Int, minute: Int = 0) = Calendar.getInstance(TimeZone.getTimeZone(zone)).apply {
+        clear()
+        set(2026, Calendar.DECEMBER, day, hour, minute)
+    }
+
+    @Test
+    fun `says by day what has come`() {
+        listOf(7 to 0, 12 to 30, 21 to 59).forEach { (hour, minute) ->
+            assertEquals(null, findMorning(at("Europe/Berlin", day = 28, hour, minute)))
+        }
+    }
+
+    @Test
+    fun `waits for the next morning at night, where the phone is by then`() {
+        val seven = at("Europe/Berlin", day = 28, hour = 7)
+        val abroad = at("America/New_York", day = 28, hour = 7).timeInMillis
+
+        assertEquals(seven.timeInMillis, findMorning(at("Europe/Berlin", day = 28, hour = 0)))
+        assertEquals(seven.timeInMillis, findMorning(at("Europe/Berlin", day = 28, hour = 6, minute = 59)))
+        assertEquals(abroad, findMorning(at("America/New_York", day = 27, hour = 22)))
+        // It was to be said at seven in Berlin.
+        assertEquals(abroad, findMorning(seven.apply { timeZone = TimeZone.getTimeZone("America/New_York") }))
+    }
+
+    @Test
+    fun `waits for the first of January on the last evening of a year`() {
+        val morning = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin")).apply {
+            clear()
+            set(2027, Calendar.JANUARY, 1, 7, 0)
+        }
+
+        assertEquals(morning.timeInMillis, findMorning(at("Europe/Berlin", day = 31, hour = 23)))
     }
 }

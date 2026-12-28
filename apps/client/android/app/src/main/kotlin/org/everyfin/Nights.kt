@@ -9,11 +9,16 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import java.util.Calendar
 
 /** To ask servers what they have made and to load it, and to say once what has come of that. */
 private const val JOB_NIGHT = 5
 private const val JOB_ARRIVED = 6
 private const val ARRIVED_NOTICE = 2003
+
+/** From when on and until when people hear what has come. The first is `arrivalHour` in Dart. */
+private const val MORNING_HOUR = 7
+private const val NIGHT_HOUR = 22
 
 /** What servers make for this phone while nobody watches, as `NightNews` in Dart says it. The time is in milliseconds. */
 data class NightNews(val next: Long?, val isLoading: Boolean, val isRunning: Boolean, val mayCost: Boolean) {
@@ -46,6 +51,24 @@ data class NightOrder(val at: Long, val mayCost: Boolean) {
 fun nextNight(known: NightOrder?, now: NightNews, isRunning: Boolean): NightOrder? {
     val next = NightOrder(at = if (now.isLoading) 0 else now.next ?: 0, mayCost = now.mayCost)
     return if (isRunning || next == known) null else next
+}
+
+/**
+ * When to say what has come, or null for [now]. That was to be in the morning, but the phone may be in another part of the world by then,
+ * or was off until the next night.
+ */
+fun findMorning(now: Calendar): Long? {
+    val hour = now.get(Calendar.HOUR_OF_DAY)
+    if (hour in MORNING_HOUR until NIGHT_HOUR) {
+        return null
+    }
+
+    return (now.clone() as Calendar).run {
+        if (hour >= NIGHT_HOUR) add(Calendar.DATE, 1)
+        set(get(Calendar.YEAR), get(Calendar.MONTH), get(Calendar.DATE), MORNING_HOUR, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+        timeInMillis
+    }
 }
 
 /**
@@ -112,7 +135,8 @@ class Nights(private val app: Context, private val begin: () -> Unit, private va
     /** Returns whether it goes on after this. */
     fun onJob(job: TitlesJob, params: JobParameters): Boolean {
         if (params.jobId == JOB_ARRIVED) {
-            show(params.extras)
+            val morning = findMorning(Calendar.getInstance())
+            if (morning == null) show(params.extras) else orderArrived(params.extras, morning)
             return false
         }
 
@@ -143,9 +167,13 @@ class Nights(private val app: Context, private val begin: () -> Unit, private va
         }
 
         val words = PersistableBundle().apply { listOf("title", "detail", "kind").forEach { putString(it, news[it] as String) } }
+        orderArrived(words, (news["at"] as Number).toLong())
+    }
+
+    private fun orderArrived(words: PersistableBundle, at: Long) {
         val order = JobInfo.Builder(JOB_ARRIVED, ComponentName(app, TitlesJob::class.java))
             .setPersisted(true)
-            .setMinimumLatency(findDelay((news["at"] as Number).toLong()))
+            .setMinimumLatency(findDelay(at))
             .setExtras(words)
         jobs.schedule(order.build())
     }

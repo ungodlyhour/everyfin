@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/android/android_titles.dart';
 import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
@@ -119,6 +120,7 @@ void main() {
       expect(_findWords('Nights.kt', r'said\["(\w+)"\]'), {...night.keys});
       expect(_findWords('Nights.kt', r'"(title|detail|kind|at)"'), {...arrived.keys});
       expect(_findWords('Titles.kt', r'"(\w+)" ->'), containsAll(['night', 'arrived']));
+      expect(_findWords('Nights.kt', r'MORNING_HOUR = (\d+)'), {'$arrivalHour'});
     },
   );
 }
