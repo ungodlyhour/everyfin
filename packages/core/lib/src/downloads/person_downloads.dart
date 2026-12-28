@@ -287,7 +287,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   String _nameOf(BaseItemDto title) => nameOfFile(title, serverId: _account.serverId);
 
-  bool _isHere(BaseItemDto title) => _downloads.isHere(_nameOf(title));
+  bool _isHere(BaseItemDto title) => _downloads.isHere(_nameOf(title)) && !_isRefused(title);
+
+  /// Whether the server no longer lets this person have [title], which it was to make for them beforehand. They only still
+  /// have it in their list then, also when the same file is here for somebody else.
+  bool _isRefused(BaseItemDto title) =>
+      !_nights.isEmpty &&
+      TitleCopy.of(title.mediaSources.first)?.night != null &&
+      !(_nights[_nameOf(title)]?.state.hasWayOut ?? true);
 
   BaseItemDto _withNote(BaseItemDto title) => switch (_notes[title.id!]) {
     final WatchNote note => BaseItemDto({
@@ -346,7 +353,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   bool hasTitle(String id) => _known.titles.containsKey(id);
 
-  FetchReport reportOf(BaseItemDto title) => _downloads.reportOf(_nameOf(title));
+  FetchReport reportOf(BaseItemDto title) => _isRefused(title)
+      ? FetchReport(name: _nameOf(title), phase: FetchPhase.waiting)
+      : _downloads.reportOf(_nameOf(title));
 
   /// Whether somebody pressed for it, and the app does not only fetch it by itself.
   bool isAsked(BaseItemDto title) => _downloads.isAsked(_nameOf(title));
@@ -420,7 +429,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   bool isMadeLater(BaseItemDto title) => _findLater(title) != null;
 
   /// What the server is to make of it beforehand, and the name of the file that comes of that. Null for what comes
-  /// otherwise, or is on this device already.
+  /// otherwise, or is on this device for them already.
   ({String name, NightWish wish})? _nightOf(BaseItemDto title) {
     final file = title.mediaSources.firstOrNull;
     final night = file == null ? null : TitleCopy.of(file)?.night;
@@ -429,7 +438,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
 
     final name = _nameOf(title);
-    return _downloads.isOnDevice(name) ? null : (name: name, wish: night);
+    return _downloads.isOnDevice(name) && !_isRefused(title) ? null : (name: name, wish: night);
   }
 
   /// How it stands with that. Null once it is made.

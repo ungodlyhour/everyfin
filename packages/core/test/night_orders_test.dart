@@ -776,6 +776,74 @@ void main() {
       await ask();
       expect((ctx.files.length, loads().length, nights.orders.length), (1, 1, 0));
     });
+
+    test('of two people take nothing away that plays for the one who may not have it made any more', () async {
+      await take('film', quality: Quality.best, time: DownloadTime.now);
+      await take('film');
+      await take('film', by: 'ben');
+      nights
+        ..say('order1', 'not_for_you')
+        ..make('order2', _bytes);
+      await ask();
+      expect(ctx.files, hasLength(2));
+      expect((playing(), stateOf()), ('srv-film.mkv', NightState.notForYou));
+    });
+  });
+
+  group('of two people who want the same, somebody whose right to download goes', () {
+    setUp(() async {
+      await take('film');
+      await take('film', by: 'ben');
+      home.refused['ann'] = {'film'};
+      nights
+        ..say('order1', 'not_for_you')
+        ..make('order2', _bytes);
+      await ask();
+    });
+
+    test('has nothing of what comes for the other one', () async {
+      expect(ctx.of('ben').findFile('film')?.source.id, 'film');
+      expect(ctx.of('ben').sumUp(wish('ben')).phase, FetchPhase.done);
+
+      expect((ctx.of().findFile('film'), ctx.of().titles.length, ctx.of().listHere(wish()).length), (null, 0, 0));
+      expect(ctx.of().findHere(wish().titles.single), isNull);
+      final progress = ctx.of().sumUp(wish());
+      expect((progress.here, progress.received, progress.phase), (0, 0, FetchPhase.waiting));
+      expect((stateOf(), ctx.of().size), (NightState.notForYou, 0));
+    });
+
+    test('has nothing of it after a restart either, and still reads why', () async {
+      home.isAway = true;
+      await ctx.restart();
+      await settle();
+      expect((ctx.of().findFile('film'), stateOf()), (null, NightState.notForYou));
+      home.isAway = false;
+      await refresh();
+      expect((ctx.of().findFile('film'), stateOf()), (null, NightState.notForYou));
+    });
+
+    test('has it as soon as they may again', () async {
+      home.refused.clear();
+      nights.say('order1', 'waiting');
+      await refresh();
+      expect(ctx.of().findFile('film')?.source.id, 'film');
+      expect((ctx.of().sumUp(wish()).phase, stateOf()), (FetchPhase.done, null));
+      expect((nights.orders.length, loads().length), (0, 1));
+    });
+
+    test('has it when they take it anew as soon as they may again, before the server says anything more', () async {
+      home.refused.clear();
+      home.plugin = (_, _) => throw const ServerUnreachable('cut');
+      await take('film', time: DownloadTime.now);
+      expect(ctx.of().findFile('film')?.source.id, 'film');
+      expect((ctx.of().sumUp(wish()).phase, isConverting()), (FetchPhase.done, false));
+    });
+
+    test('keeps no file here that nobody else wants any more', () async {
+      await ctx.run(ctx.of('ben').removeAll);
+      await settle();
+      expect((ctx.files.length, stateOf()), (0, NightState.notForYou));
+    });
   });
 
   group('before somebody says yes', () {

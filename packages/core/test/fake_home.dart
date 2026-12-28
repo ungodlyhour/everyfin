@@ -38,6 +38,9 @@ class FakeHome implements ApiTransport, FileReader {
 
   /// In libraries that nobody here may see. A list by IDs has them all the same.
   final hidden = <String>{};
+
+  /// What somebody may not download, by who that is.
+  final refused = <String, Set<String>>{};
   final requests = <String>[];
   final source = FakeConversions();
   bool isAway = false;
@@ -144,7 +147,11 @@ class FakeHome implements ApiTransport, FileReader {
   void mark(String id, Map<String, Object?> data, {String token = 'ann'}) =>
       marks['$token/$id'] = {...?marks['$token/$id'], ...data};
 
-  Map<String, Object?> _describe(String id, String token) => {...items[id]!, 'UserData': _marksOf(id, token)};
+  Map<String, Object?> _describe(String id, String token) => {
+    ...items[id]!,
+    if (refused[token]?.contains(id) ?? false) 'CanDownload': false,
+    'UserData': _marksOf(id, token),
+  };
 
   Map<String, Object?> _marksOf(String id, String token) => {
     'PlaybackPositionTicks': 0,

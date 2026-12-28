@@ -211,15 +211,15 @@ class Downloads {
   /// Puts [wish] in the place of the same one, or at the end. What is here of that one stays until the same titles are here
   /// as they are wanted now, but files that are [outdated] are fetched again. Throws [NoRoomLeft] when it cannot be kept.
   Future<void> put(String accountId, DownloadWish wish, {Set<String> outdated = const {}}) => _add(() async {
-    final serverId = _accounts.find(accountId)?.serverId;
-    if (serverId == null) {
+    final account = _accounts.find(accountId);
+    if (account == null) {
       return;
     }
 
     final wishes = _wishes[accountId] ??= [];
     final place = wishes.indexWhere((other) => other.key == wish.key);
-    final replacing = place < 0 ? wish : _replace(serverId, wish, before: wishes[place]);
-    final kept = replacing.map((title) => _describeMade(serverId, title));
+    final replacing = place < 0 ? wish : _replace(of(account), wish, before: wishes[place]);
+    final kept = replacing.map((title) => _describeMade(account.serverId, title));
     await _writeWish(accountId, kept);
     place < 0 ? wishes.add(kept) : wishes[place] = kept;
     await _deleteHere(outdated);
@@ -247,45 +247,43 @@ class Downloads {
     await _settle();
   });
 
-  bool _isTitleHere(String serverId, BaseItemDto title) => isHere(nameOfFile(title, serverId: serverId));
-
-  /// [wish] with those files of the same one [before] that play until there are others.
-  DownloadWish _replace(String serverId, DownloadWish wish, {required DownloadWish before}) {
-    final missing = _listMissing(serverId, wish);
+  /// [wish] of [person] with those files of the same one [before] that play until there are others.
+  static DownloadWish _replace(PersonDownloads person, DownloadWish wish, {required DownloadWish before}) {
+    final missing = _listMissing(person, wish);
     final here = {
       for (final title in [...before.replaced, ...before.titles])
-        if (missing.contains(title.id) && _isTitleHere(serverId, title)) title.id: title,
+        if (missing.contains(title.id) && person.findHere(title) != null) title.id: title,
     };
     return wish.copyWith(replaced: [...here.values]);
   }
 
   /// By their IDs.
-  Set<String> _listMissing(String serverId, DownloadWish wish) => {
+  static Set<String> _listMissing(PersonDownloads person, DownloadWish wish) => {
     for (final title in wish.titles)
-      if (!_isTitleHere(serverId, title)) title.id!,
+      if (person.findHere(title) == null) title.id!,
   };
 
   /// Forgets what was replaced as soon as the same title is here in another way.
-  Future<void> _forgetReplaced() => _changeAll((serverId, wish) {
+  Future<void> _forgetReplaced() => _changeAll((account, wish) {
     if (wish.replaced.isEmpty) {
       return wish;
     }
 
-    final missing = _listMissing(serverId, wish);
+    final missing = _listMissing(of(account), wish);
     final left = [...wish.replaced.where((title) => missing.contains(title.id))];
     return left.length == wish.replaced.length ? wish : wish.copyWith(replaced: left);
   });
 
   /// Makes something else of the wishes for which [change] does not return the same.
-  Future<void> _changeAll(DownloadWish Function(String serverId, DownloadWish wish) change) async {
+  Future<void> _changeAll(DownloadWish Function(Account account, DownloadWish wish) change) async {
     for (final MapEntry(key: accountId, value: wishes) in _wishes.entries) {
-      final serverId = _accounts.find(accountId)?.serverId;
-      if (serverId == null) {
+      final account = _accounts.find(accountId);
+      if (account == null) {
         continue;
       }
 
       for (final (place, wish) in [...wishes.indexed]) {
-        final changed = change(serverId, wish);
+        final changed = change(account, wish);
         if (!identical(changed, wish)) {
           await _writeWish(accountId, changed);
           wishes[place] = changed;
@@ -315,7 +313,7 @@ class Downloads {
 
   /// Takes down with each title what really came of it.
   Future<void> _keepMade() => _add(() async {
-    await _changeAll((serverId, wish) => wish.map((title) => _describeMade(serverId, title)));
+    await _changeAll((account, wish) => wish.map((title) => _describeMade(account.serverId, title)));
     revision.value++;
   });
 
@@ -346,7 +344,7 @@ class Downloads {
   Future<void> settleNights(Map<String, StreamFacts> made) => _add(() async {
     if (made.entries.any((entry) => _made[entry.key] != entry.value)) {
       _made.addAll(made);
-      await _changeAll((serverId, wish) => wish.map((title) => _describeMade(serverId, title)));
+      await _changeAll((account, wish) => wish.map((title) => _describeMade(account.serverId, title)));
     }
     await _settle();
   });
@@ -530,7 +528,8 @@ class Downloads {
               null => null,
             },
           );
-        } else {
+        } else if (night?.state.hasWayOut ?? true) {
+          // Nothing is kept here for whoever may not have it any more.
           orders.putIfAbsent(name, () => null);
         }
         addExtras(listExtras(client, title), isAsked: isAsked);
