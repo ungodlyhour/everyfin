@@ -54,7 +54,6 @@ gboolean OnSilence(void* data) {
 }  // namespace
 
 void Bus::Join(const std::string& app_id) {
-  app_id_ = app_id;
   // An app may use its ID as its name, or the one that the open webOS hands to each program. Without a name it can
   // still ask.
   for (const char* name :
@@ -65,6 +64,7 @@ void Bus::Join(const std::string& app_id) {
 
     LSError error;
     LSErrorInit(&error);
+    // Its name says which app it is. The TV refuses an app that gives its ID besides, here and with each question.
     if (!LSRegister(*name ? name : nullptr, &handle_, &error)) {
       fprintf(stderr, "The TV does not let \"%s\" onto its bus: %s\n", name, Take(error).c_str());
       handle_ = nullptr;
@@ -87,8 +87,8 @@ std::string Bus::Ask(const std::string& address, const std::string& question, bo
   auto asked = std::make_unique<Question>(Question{std::move(on_answer), is_followed, handle_});
   LSError error;
   LSErrorInit(&error);
-  const auto ask = is_followed ? LSCallFromApplication : LSCallFromApplicationOneReply;
-  if (!ask(handle_, address.c_str(), question.c_str(), app_id_.c_str(), OnAnswer, asked.get(), &asked->token, &error)) {
+  const auto ask = is_followed ? LSCall : LSCallOneReply;
+  if (!ask(handle_, address.c_str(), question.c_str(), OnAnswer, asked.get(), &asked->token, &error)) {
     return Take(error);
   }
 

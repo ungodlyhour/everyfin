@@ -232,7 +232,13 @@ bool LSRegister(const char* name, LSHandle** handle, LSError* error) {
   return true;
 }
 bool LSRegisterApplicationService(const char* name, const char* app, LSHandle** handle, LSError* error) {
-  return LSRegister(name, handle, error);
+  if (!app) {
+    return LSRegister(name, handle, error);
+  }
+
+  error->code = -1;
+  error->message = "Invalid permissions";
+  return false;
 }
 bool LSUnregister(LSHandle* handle, LSError* error) { return true; }
 bool LSRegisterCategory(LSHandle* handle, const char* category, void* methods, void* signals, void* properties,
@@ -273,19 +279,39 @@ static bool ask(Call asked, const char* address, const char* payload, unsigned l
   }
   return true;
 }
-bool LSCallFromApplication(LSHandle* handle, const char* address, const char* payload, const char* app,
-                           Listener listener, void* data, unsigned long* token, LSError* error) {
+static bool call(LSHandle* handle, const char* address, const char* payload, Listener listener, void* data, bool is_once,
+                 unsigned long* token) {
   pthread_mutex_lock(&lock);
-  bool is_asked = ask((Call){.handle = handle, .listener = listener, .data = data}, address, payload, token);
+  bool is_asked = ask((Call){.handle = handle, .listener = listener, .data = data, .is_once = is_once}, address, payload, token);
   pthread_mutex_unlock(&lock);
   return is_asked;
 }
+bool LSCall(LSHandle* handle, const char* address, const char* payload, Listener listener, void* data,
+            unsigned long* token, LSError* error) {
+  return call(handle, address, payload, listener, data, false, token);
+}
+bool LSCallOneReply(LSHandle* handle, const char* address, const char* payload, Listener listener, void* data,
+                    unsigned long* token, LSError* error) {
+  return call(handle, address, payload, listener, data, true, token);
+}
+
+// An app has no such rights on a TV (seen on webOS 11.2, which refuses its ID in the function above as well).
+static bool may_name(const char* app, LSError* error) {
+  if (!app) {
+    return true;
+  }
+
+  error->code = -1;
+  error->message = "LSCallFromApplication but not privileged";
+  return false;
+}
+bool LSCallFromApplication(LSHandle* handle, const char* address, const char* payload, const char* app,
+                           Listener listener, void* data, unsigned long* token, LSError* error) {
+  return may_name(app, error) && call(handle, address, payload, listener, data, false, token);
+}
 bool LSCallFromApplicationOneReply(LSHandle* handle, const char* address, const char* payload, const char* app,
                                    Listener listener, void* data, unsigned long* token, LSError* error) {
-  pthread_mutex_lock(&lock);
-  bool is_asked = ask((Call){.handle = handle, .listener = listener, .data = data, .is_once = true}, address, payload, token);
-  pthread_mutex_unlock(&lock);
-  return is_asked;
+  return may_name(app, error) && call(handle, address, payload, listener, data, true, token);
 }
 bool LSCallCancel(LSHandle* handle, unsigned long call, LSError* error) {
   pthread_mutex_lock(&lock);

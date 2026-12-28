@@ -23,5 +23,4 @@ class Bus {
 
  private:
   LSHandle* handle_ = nullptr;
-  std::string app_id_;
 };
