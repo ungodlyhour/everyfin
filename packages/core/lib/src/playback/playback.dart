@@ -2688,6 +2688,11 @@ class Playback {
         return;
       }
 
+      if (error is NoPlayableStream && _renameSource()) {
+        _logger.debug('The recording is over by now: $error');
+        return _open();
+      }
+
       if (error is NoPlayableStream && _foundBitrate != null) {
         _logger.debug('Lower quality refused: $error');
         _foundBitrate = null;
@@ -3175,6 +3180,18 @@ class Playback {
       _notices.add(PlaybackNotice.deliveryChanged);
     }
     await _open();
+  }
+
+  /// While a recording runs, its source has a name of its own, and the server has nothing under that as soon as it is over. From
+  /// then on it has that of the recording. Returns false for everything else.
+  bool _renameSource() {
+    final PlaybackState(:item, :source, :isGrowing, :isLive) = state.value;
+    if (!isGrowing || isLive || source?.id == item?.id) {
+      return false;
+    }
+
+    _set(source: MediaSourceInfo.of(id: item?.id, isInfiniteStream: true));
+    return true;
   }
 
   /// A player does not say whether it refused the picture or the sound, and only the sound came as it is. Returns false when

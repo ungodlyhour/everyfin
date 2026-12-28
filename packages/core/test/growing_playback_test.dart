@@ -667,6 +667,83 @@ void main() {
     });
   }
 
+  group('opened again after its end', () {
+    const refusal = {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'};
+
+    /// The server knows a recording by another name from then on, and has nothing under the one from before.
+    void end(TestContext ctx) {
+      final finished = {
+        'PlaySessionId': 'session2',
+        'MediaSources': [
+          {'Id': 'item1', 'RunTimeTicks': at(120).inTicks, 'SupportsDirectPlay': true, 'Container': 'mkv'},
+        ],
+      };
+      // Without a name it might be another version, when the same film was recorded before.
+      ctx.server.answers['POST /Items/item1/PlaybackInfo'] = (ApiRequest request) =>
+          (request.body! as Map<String, Object?>)['MediaSourceId'] == 'item1' ? finished : refusal;
+    }
+
+    test('goes on where it was in what the recording has become', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(40));
+      end(ctx);
+
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+
+      expect((ctx.phase, ctx.player.sessions.length), (PlaybackPhase.playing, 2));
+      expect(ctx.player.current.log, contains('seek 40'));
+      expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.duration), (false, at(120)));
+    });
+
+    test('is not watched when it is left there, and goes on from there later', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(40));
+      end(ctx);
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+      await ctx.advance(at(10));
+
+      await ctx.sut.stop();
+      await ctx.settle();
+
+      expect(
+        ctx.bodies('/Sessions/Playing/Stopped').last,
+        allOf(containsPair('PositionTicks', at(50).inTicks), containsPair('MediaSourceId', 'item1')),
+      );
+    });
+
+    test('can be tried again by hand', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(40));
+      ctx.server.answers['POST /Items/item1/PlaybackInfo'] = refusal;
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+      expect(ctx.phase, PlaybackPhase.failed);
+      end(ctx);
+
+      await ctx.sut.retry();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('says nothing about a channel, which has no end', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(40));
+      ctx.server.answers['POST /Items/item1/PlaybackInfo'] = refusal;
+
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.failed);
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').skip(1).map((body) => body['MediaSourceId']).toSet(), {'live1'});
+    });
+  });
+
   group('where the video ends for now', () {
     test('waits for more instead of lowering the quality', () async {
       final ctx = newContext();

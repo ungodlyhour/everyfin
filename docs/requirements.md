@@ -88,6 +88,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - In the first seconds of a channel there is no closer place yet. Then the picture stays where it is, and the clock says so.
 - A player looks every few seconds for what is new, and refuses to go to what it does not know yet. It is asked again until it gets there, for up to 8 seconds. Someone who wants to go elsewhere meanwhile gets there and stays there, also right after opening. If it never works, the clock shows where the picture really is.
 - If the recording ends meanwhile, the video plays on to its end. Skipping past the end then ends it, as in a film.
+- When it has to be opened again after that, such as for another quality, it goes on at the same place in what the recording has become.
 - Under a finger the same line can be pulled from the beginning to live, and says in words how far behind that is. Someone who is behind when the programme ends stays where they are, and what was the way to live is gone (PHN-18).
 - Leaving early does not mark it as watched. Playing on to its end does.
 

@@ -664,6 +664,17 @@ void main() {
       });
     }
 
+    test(
+      'asks for no other version of a title than the one that was chosen, also when the server has nothing of it',
+      () async {
+        final ctx = TestContext(playbackInfo: const {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'});
+
+        await ctx.sut.start(ctx.item);
+
+        expect(ctx.bodies('/Items/item1/PlaybackInfo').map((body) => body['MediaSourceId']).toSet(), {'source1'});
+      },
+    );
+
     for (final (missing, problem) in [
       (const PlayerMissing('no graphics'), PlaybackProblem.noPlayer),
       (const SystemTooOld('no graphics'), PlaybackProblem.systemTooOld),
