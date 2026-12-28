@@ -77,9 +77,17 @@ The app says when a new version is there, and opens the page to download it from
 
 ## Trying it on an iPhone or iPad
 
-It is for iOS 15 and iPadOS 15 or later. So far it has run on one iPad and on simulated devices, and nobody has tried it on a real iPhone yet. Nobody has put it on a device in the way below either: those steps are what the makers of AltStore and SideStore describe.
+It is for iOS 15 and iPadOS 15 or later. So far it has run on one iPad and on simulated devices, and nobody has tried it on a real iPhone yet.
 
-Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
+1. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664), Apple's own app for test versions.
+2. Open [this link](https://testflight.apple.com/join/ptcnEthJ) on the iPhone or iPad, and press Accept, then Install.
+3. Open Everyfin. It asks whether it may find devices on your local network. Allow it, or it cannot reach a server in your home.
+
+New versions come by themselves through TestFlight. They can be there a few days later than on this page, because Apple looks at them first.
+
+### Without TestFlight
+
+Nobody has put it on a device in this way yet: these steps are what the makers of AltStore and SideStore describe. Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
 
 1. Set up AltStore or SideStore, as their pages explain. Both need a computer the first time.
 2. Download [`everyfin.ipa`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipa) on the iPhone or iPad and open it with that app.
@@ -91,7 +99,13 @@ The signature lasts 7 days. AltStore signs again by itself while the computer is
 
 It is for tvOS 15 or later. So far it has run on one Apple TV.
 
-As on an iPhone, somebody has to sign the app before it can go onto the device. [atvloadly](https://github.com/bitxeno/atvloadly) does that on a computer that stays on in the same network, with a free Apple ID made just for this, and signs it again before the 7 days are over.
+1. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) on the Apple TV and on an iPhone or iPad with the same Apple account.
+2. Open [this link](https://testflight.apple.com/join/ptcnEthJ) on the iPhone or iPad, and press Accept.
+3. Everyfin is in TestFlight on the Apple TV then. Install it there.
+
+### Without TestFlight
+
+Somebody has to sign the app before it can go onto the device. [atvloadly](https://github.com/bitxeno/atvloadly) does that on a computer that stays on in the same network, with a free Apple ID made just for this, and signs it again before the 7 days are over.
 
 1. Set up atvloadly, as its page explains.
 2. On the Apple TV, open Settings, Remotes and Devices, Remote App and Devices, and leave that page open. Choose the Apple TV in atvloadly and enter the code that the TV shows.
