@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -80,13 +81,19 @@ const _otherPlaces = ['/media/internal', '/media/developer'];
 /// A longer line would be cut on its way.
 const _longest = 1000;
 
+/// The size of the picture, how often it changes, and the language. The open runner tells Flutter of no display, and
+/// asking a view for its own throws then.
+String describeScreen(PlatformDispatcher platform) {
+  final view = platform.views.first;
+  final rate = platform.displays.firstOrNull?.refreshRate;
+  return '${view.physicalSize.width.round()} x ${view.physicalSize.height.round()} at ${view.devicePixelRatio}, '
+      '${rate ?? 'unknown'} Hz, ${platform.locale.toLanguageTag()}';
+}
+
 /// Writes down what the TV says to every question, for development builds: nobody can look at it in another way.
 Future<void> reportTv(TvServices services, Logger logger) async {
-  final platform = WidgetsBinding.instance.platformDispatcher;
-  final view = platform.views.first;
   logger.debug(
-    'This TV: ${view.physicalSize.width.round()} x ${view.physicalSize.height.round()} at ${view.devicePixelRatio}, '
-    '${view.display.refreshRate} Hz, ${platform.locale.toLanguageTag()}, ${DateTime.now().timeZoneName}, '
+    'This TV: ${describeScreen(WidgetsBinding.instance.platformDispatcher)}, ${DateTime.now().timeZoneName}, '
     '${Platform.operatingSystemVersion}, Dart ${Platform.version}',
   );
   for (final (address, question) in _questions) {

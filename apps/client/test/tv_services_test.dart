@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Display, FlutterView, PlatformDispatcher;
 
 import 'package:client/platform/webos/tv_memory.dart';
 import 'package:client/platform/webos/tv_place.dart';
@@ -16,6 +17,40 @@ const _state = 'com.webos.service.tvpower/power/getPowerState';
 const _screensaver = 'com.webos.service.tvpower/power/registerScreenSaverRequest';
 const _screensaverAnswer = 'com.webos.service.tvpower/power/responseScreenSaverRequest';
 const _launch = 'com.webos.applicationManager/launch';
+
+class _Display extends Fake implements Display {
+  @override
+  double get refreshRate => 120;
+}
+
+class _View extends Fake implements FlutterView {
+  _View(this._displays);
+
+  final List<Display> _displays;
+
+  @override
+  Size get physicalSize => const Size(1920, 1080);
+
+  @override
+  double get devicePixelRatio => 1;
+
+  /// As the engine has it: without a display this throws.
+  @override
+  Display get display => _displays.firstOrNull!;
+}
+
+class _Platform extends Fake implements PlatformDispatcher {
+  _Platform(this.displays);
+
+  @override
+  final List<Display> displays;
+
+  @override
+  Iterable<FlutterView> get views => [_View(displays)];
+
+  @override
+  Locale get locale => const Locale('de', 'DE');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -225,6 +260,15 @@ void main() {
     expect(logger.lines, contains(startsWith('This TV: /media/internal takes no data')));
     expect(logger.lines, contains(startsWith('This TV: /etc/umediaserver/device_codec_capability_config.json cannot')));
   });
+
+  for (final (name, displays, rate) in [
+    ('says how often the picture changes', [_Display()], '120.0'),
+    ('knows no rate where Flutter was told of no display', const <Display>[], 'unknown'),
+  ]) {
+    test('describeScreen $name', () {
+      expect(describeScreen(_Platform(displays)), '1920 x 1080 at 1.0, $rate Hz, de-DE');
+    });
+  }
 
   group('readTimeZone', () {
     late Directory zones;
