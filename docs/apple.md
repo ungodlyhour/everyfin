@@ -141,6 +141,14 @@ On a Mac with Xcode, with the image downloaded by a browser, so that macOS has m
 
 Then open the app. macOS asks once whether you are sure, and says that Apple checked it. Play a film, which loads all libraries, and look for something with the microphone in the search: macOS asks whether it may listen, and then the words appear.
 
+## What to tell the review
+
+App Store Connect has a field for whoever looks at the app at Apple (**App Review Information**, **Notes**). What the app does out of sight is worth a line each, as it cannot be seen within some minutes:
+
+- **Background audio:** play an album and lock the device. It goes on, with its controls on the lock screen.
+- **Background fetch:** what somebody watched in plane mode is told to their own server later on.
+- **Background processing:** films that somebody has ordered for the night in the sheet "Download as…" are loaded from their own server while the device charges. That needs our plugin on the server, and a film that was ordered.
+
 ## Sending a build
 
 On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits up to half an hour for what Apple finds. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
