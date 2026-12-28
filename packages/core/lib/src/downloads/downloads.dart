@@ -16,6 +16,7 @@ import '../playback/title_copy.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'download_wish.dart';
+import 'night_orders.dart';
 import 'person_downloads.dart';
 import 'title_files.dart';
 
@@ -170,6 +171,9 @@ class Downloads {
 
   /// Whether the file is here as a whole.
   bool isHere(String name) => _present.containsKey(name);
+
+  /// The same, or it is on a card that is not in the device.
+  bool isOnDevice(String name) => isHere(name) || _away.contains(name);
 
   /// Whether somebody pressed for this file and has it come, and the app does not only fetch it by itself.
   bool isAsked(String name) => _asked.contains(name);
@@ -338,6 +342,26 @@ class Downloads {
   /// Throws away what nobody here wants, and has everything else fetched.
   Future<void> settle() => _add(_settle);
 
+  /// The same once a server has [made] something beforehand, with what came of that, or will not do so any more.
+  Future<void> settleNights(Map<String, StreamFacts> made) => _add(() async {
+    if (made.entries.any((entry) => _made[entry.key] != entry.value)) {
+      _made.addAll(made);
+      await _changeAll((serverId, wish) => wish.map((title) => _describeMade(serverId, title)));
+    }
+    await _settle();
+  });
+
+  /// Whether servers make anything for people here while nobody watches.
+  bool get hasNights => _listPeople().any((person) => person.hasNights);
+
+  /// Asks servers how it stands with that.
+  Future<void> askNights() => Future.wait([
+    for (final person in _listPeople())
+      if (person.hasNights) person.askNights(),
+  ]);
+
+  Iterable<PersonDownloads> _listPeople() => [..._accounts.all.value.map(of)];
+
   Future<void> _settle() async {
     _wishes.removeWhere((accountId, _) => _accounts.find(accountId) == null);
     _people.removeWhere((accountId, _) => _accounts.find(accountId) == null);
@@ -345,6 +369,8 @@ class Downloads {
     await _forgetReplaced();
     _asked = _listAsked();
     final orders = _listOrders();
+    // What the server makes beforehand by now may have been on its way.
+    _reports.removeWhere((name, _) => orders.containsKey(name) && orders[name] == null && !isHere(name));
     _costly = {
       for (final MapEntry(key: name, value: order) in orders.entries)
         if (order?.mayCost ?? false) name,
@@ -368,7 +394,10 @@ class Downloads {
     // How much there is of those whose turn comes later nobody would hear otherwise.
     (await _fetcher.recall()).forEach(_note);
     progress.value++;
+    _tellNights();
   }
+
+  void _tellNights() => _listPeople().forEach((person) => person.tellNights());
 
   /// Which files are here that are not [named]. From then on they are not. Those that are not whole are the business of
   /// who fetches them.
@@ -422,7 +451,8 @@ class Downloads {
     final orders = <String, FetchOrder?>{};
     for (final (:accountId, :wish) in all) {
       final client = _clientOf(accountId)!;
-      final serverId = _accounts.find(accountId)!.serverId;
+      final account = _accounts.find(accountId)!;
+      final serverId = account.serverId;
       void add(
         String name,
         Uri uri, {
@@ -433,6 +463,7 @@ class Downloads {
         FileOriginal? original,
       }) {
         final known = orders[name];
+        // Whoever was first says where it comes from. The server may have made it for one of them already.
         orders[name] = client.token == null
             ? known
             : FetchOrder(
@@ -440,13 +471,13 @@ class Downloads {
                 uri: known?.uri ?? uri,
                 authorization: known?.authorization ?? client.authorization,
                 lane: lane,
-                size: known?.size ?? size,
+                size: known == null ? size : known.size,
                 mayCost: mayCost(wish) || (known?.mayCost ?? false),
                 isPaused: wish.isPaused && (known?.isPaused ?? true),
                 isAsked: isAsked || (known?.isAsked ?? false),
-                isInPieces: copy != null,
-                about: known?.about ?? copy?.size,
-                original: known?.original ?? original,
+                isInPieces: known?.isInPieces ?? copy != null,
+                about: known == null ? copy?.size : known.about,
+                original: known == null ? original : known.original,
               );
       }
 
@@ -469,20 +500,26 @@ class Downloads {
         final copy = TitleCopy.of(file);
         final name = nameOfFile(title, serverId: serverId);
         final isAsked = _asked.contains(name);
-        add(
-          name,
-          copy == null
-              ? client.library.getDownloadUri(itemId: file.id!)
-              : client.resolve(copy.recipe, {'DeviceId': '${client.identity.deviceId}$_ofCopies'}),
-          lane: laneOf(title),
-          isAsked: isAsked,
-          size: copy == null ? file.size : null,
-          copy: copy,
-          original: switch (file.size) {
-            final int size when copy != null => (uri: client.library.getFileUri(itemId: file.id!), size: size),
-            _ => null,
-          },
-        );
+        if (copy?.night == null) {
+          add(
+            name,
+            copy == null
+                ? client.library.getDownloadUri(itemId: file.id!)
+                : client.resolve(copy.recipe, {'DeviceId': '${client.identity.deviceId}$_ofCopies'}),
+            lane: laneOf(title),
+            isAsked: isAsked,
+            size: copy == null ? file.size : null,
+            copy: copy,
+            original: switch (file.size) {
+              final int size when copy != null => (uri: client.library.getFileUri(itemId: file.id!), size: size),
+              _ => null,
+            },
+          );
+        } else if (of(account).findNight(name) case final NightOrder night when night.state == NightState.made) {
+          add(name, NightOrders.locate(client, night), lane: laneOf(title), isAsked: isAsked, size: night.size);
+        } else {
+          orders.putIfAbsent(name, () => null);
+        }
         addExtras(listExtras(client, title), isAsked: isAsked);
       }
     }
@@ -570,6 +607,24 @@ class Downloads {
     progress.value++;
     if (report.problem == FetchProblem.changed) {
       unawaited(refresh());
+    } else {
+      _onNightReport(report);
+    }
+  }
+
+  /// What a server says of a file that it has made beforehand, and does not hand out.
+  static const _nightProblems = {FetchProblem.serverAway, FetchProblem.notAllowed, FetchProblem.gone};
+
+  /// The server need not keep what is here. It may have lost what it does not hand out, and make it anew.
+  void _onNightReport(FetchReport report) {
+    if (report.phase == FetchPhase.done) {
+      return _tellNights();
+    }
+
+    if (_nightProblems.contains(report.problem)) {
+      _listPeople()
+          .where((person) => person.findNight(report.name) != null)
+          .forEach((person) => person.askNights().ignore());
     }
   }
 

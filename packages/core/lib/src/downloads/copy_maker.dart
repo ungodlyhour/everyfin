@@ -7,6 +7,7 @@ import '../library/item_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/conversion_address.dart';
 import '../playback/device_profile.dart';
+import '../playback/night_wish.dart';
 import '../playback/quality.dart';
 import '../playback/quality_forecast.dart';
 import '../playback/size_guess.dart';
@@ -33,6 +34,7 @@ typedef CopyAnswer = ({TitleCopy? copy, List<int> sounds, CopyRefusal? refusal, 
 /// decides as it does for playing: the picture is taken over whenever this device can show it, and sound that it plays
 /// stays as it is.
 class CopyMaker {
+  /// [nightCodecs] are those in which the server makes films while nobody watches.
   const CopyMaker({
     required JellyfinClient client,
     required FileReader files,
@@ -40,11 +42,13 @@ class CopyMaker {
     required ConversionChoices choices,
     required UserPolicy? policy,
     required Logger logger,
+    Set<String> nightCodecs = const {},
   }) : _client = client,
        _files = files,
        _capabilities = capabilities,
        _choices = choices,
        _policy = policy,
+       _nightCodecs = nightCodecs,
        _logger = logger;
 
   final JellyfinClient _client;
@@ -54,6 +58,7 @@ class CopyMaker {
 
   /// What the server lets this person do. Without it, everything.
   final UserPolicy? _policy;
+  final Set<String> _nightCodecs;
   final Logger _logger;
 
   /// [audioIndex] is the track whose sound is wanted, and [quality] is one that [fitQuality] has made fit. The server
@@ -132,6 +137,17 @@ class CopyMaker {
         isPictureKept: isPictureKept,
         quality: quality,
         promised: made?.withBitrate(findRate(size, length) ?? made.bitrate),
+        night: isPictureKept
+            ? null
+            : _planNight(
+                file,
+                recipe,
+                codec: made?.codec,
+                bitrate: possible.most ?? copyBitrate,
+                sound: sound?.index,
+                soundCodecs: capabilities.segmentAudioCodecs,
+                channels: findMaxChannels(capabilities, choices),
+              ),
       ),
       sounds: sounds,
       refusal: null,
@@ -140,6 +156,33 @@ class CopyMaker {
         ...findGaps(possible, file, facts: made),
       },
     );
+  }
+
+  /// The same as the [recipe] says, for the server to make while nobody watches. Null where it does not.
+  NightWish? _planNight(
+    MediaSourceInfo file,
+    String recipe, {
+    required String? codec,
+    required int bitrate,
+    required int? sound,
+    required List<String> soundCodecs,
+    required int channels,
+  }) {
+    final facts = Uri.parse(recipe).queryParameters;
+    // Of those in the recipe the server takes the first that it makes.
+    final picture = codec ?? facts['VideoCodec']?.split(',').where(_nightCodecs.contains).firstOrNull;
+    return picture == null || !_nightCodecs.contains(picture)
+        ? null
+        : NightWish(
+            source: file.id!,
+            codec: picture,
+            bitrate: bitrate,
+            width: int.tryParse(facts['MaxWidth'] ?? ''),
+            height: int.tryParse(facts['MaxHeight'] ?? ''),
+            sound: sound,
+            soundCodecs: soundCodecs,
+            channels: channels,
+          );
   }
 
   static CopyAnswer _refuse(CopyRefusal refusal, {List<int> sounds = const []}) => (

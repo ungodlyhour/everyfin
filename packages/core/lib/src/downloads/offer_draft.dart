@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../books/reading_facts.dart';
@@ -5,12 +7,14 @@ import '../constants.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../playback/connection.dart';
+import '../playback/night_wish.dart';
 import '../playback/quality.dart';
 import '../playback/quality_forecast.dart';
 import '../playback/stream_facts.dart';
 import '../portions.dart';
 import '../ports.dart';
 import 'download_wish.dart';
+import 'night_orders.dart';
 import 'person_downloads.dart';
 import 'title_files.dart';
 
@@ -61,6 +65,15 @@ class OfferDraft {
   /// Those of them that have come.
   final _said = <(Quality, Quality), List<DownloadOffer>>{};
   Set<String>? _switchedOff;
+
+  /// What it has said about making titles while nobody watches, by what it would be told.
+  final _foretold = <String, NightOrder>{};
+
+  /// What it is asked about that, or was.
+  final _foretelling = <String>{};
+
+  /// Whether it does nothing of the kind any more.
+  bool _isNightOver = false;
 
   /// What it is asked now.
   Future<List<DownloadOffer>>? _asked;
@@ -224,6 +237,9 @@ class OfferDraft {
 
   TitleFile? _findOwn(List<TitleFile> files) => files.where((file) => file.source.id == _version).firstOrNull;
 
+  /// What comes of one of the titles.
+  TitleFile? _fileOf(OfferedTitle title) => _own ?? chooseFile(title.files);
+
   /// What comes of a title by itself.
   TitleFile? get file => _own ?? chooseFile(files) ?? files.where((file) => file.sounds.isNotEmpty).firstOrNull;
 
@@ -297,7 +313,7 @@ class OfferDraft {
   int? bitrateOf(OfferPart part) {
     final rates = [
       for (final (_, offer) in _of(part))
-        for (final title in offer.titles) (_own ?? chooseFile(title.files))?.source.bitrate,
+        for (final title in offer.titles) _fileOf(title)?.source.bitrate,
     ];
     return rates.isEmpty || rates.contains(null)
         ? null
@@ -330,7 +346,7 @@ class OfferDraft {
   Set<StreamFacts> listFacts(OfferPart part) => {
     if (_isAnswered)
       for (final (_, offer) in _of(part))
-        for (final title in offer.titles) ?(_own ?? chooseFile(title.files))?.forecast?.facts,
+        for (final title in offer.titles) ?_fileOf(title)?.forecast?.facts,
   };
 
   /// Where something else comes than somebody chose, each once.
@@ -338,7 +354,7 @@ class OfferDraft {
     final gaps = <QualityGap, OfferGap>{};
     for (final offer in _isAnswered ? _offers : const <DownloadOffer>[]) {
       for (final title in offer.titles) {
-        final file = _own ?? chooseFile(title.files);
+        final file = _fileOf(title);
         for (final gap in file?.gaps ?? const <QualityGap>{}) {
           gaps[gap] ??= (gap: gap, file: file!);
         }
@@ -380,14 +396,63 @@ class OfferDraft {
   static bool losesPicture(TitleFile? file) =>
       file?.copy != null && !file!.copy!.isPictureKept && file.quality == Quality.best;
 
+  /// What the server would be told to make while nobody watches, as far as it does that and things stand.
+  List<NightWish> get _nights => [
+    if (_isAnswered)
+      for (final offer in _offers)
+        for (final title in offer.titles)
+          if (!title.isHere) ?_fileOf(title)?.copy?.night,
+  ];
+
+  /// Whether some of it can be made while nobody watches, before it is loaded.
+  bool get canWait => canCome && !isNightRefused && _nights.isNotEmpty;
+
+  /// Whether the server says no to that. As long as it has not said anything about the first of them, it goes by what our
+  /// plugin does there.
+  bool get isNightRefused => _isNightOver || (night?.state.isStuck ?? false);
+
+  /// How many titles that is.
+  int get nightCount => _nights.length;
+
+  /// What the server says of the first of them. Null until it has.
+  NightOrder? get night => _foretold[_keyOfNight];
+  String? get _keyOfNight => switch (_nights.firstOrNull) {
+    final NightWish wish => jsonEncode(wish.toJson()),
+    null => null,
+  };
+
+  /// Asks when the first of them would be ready. What nobody says is left out, and nothing waits for it.
+  Future<void> foretellNight() async {
+    final (wish, key) = (_nights.firstOrNull, _keyOfNight);
+    if (wish == null || !_foretelling.add(key!)) {
+      return;
+    }
+
+    try {
+      final order = await _here.foretellNight(wish);
+      order == null ? _isNightOver = true : _foretold[key] = order;
+    } on Exception catch (error) {
+      _foretelling.remove(key);
+      return _logger.debug('Nobody knows when it would be ready: $error');
+    }
+    revision.value++;
+  }
+
   /// Has all of it brought here. See [PersonDownloads.add].
-  Future<void> add({bool? mayCost}) async {
+  Future<void> add({bool? mayCost, DownloadTime time = DownloadTime.now}) async {
     if (replacing.isNotEmpty) {
-      return _here.replace(replacing, _offers, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost);
+      return _here.replace(
+        replacing,
+        _offers,
+        file: _own?.source,
+        audioIndex: audioIndex,
+        mayCost: mayCost,
+        time: time,
+      );
     }
 
     for (final offer in _offers) {
-      await _here.add(offer, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost);
+      await _here.add(offer, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost, time: time);
     }
   }
 }

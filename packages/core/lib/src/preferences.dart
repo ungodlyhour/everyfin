@@ -7,6 +7,7 @@ import 'accounts/account.dart';
 import 'accounts/following_settings.dart';
 import 'constants.dart';
 import 'display_zoom.dart';
+import 'downloads/download_wish.dart';
 import 'language/language.dart';
 import 'library/home_rows.dart';
 import 'library/home_suggestions.dart';
@@ -266,6 +267,7 @@ class PersonPreferences {
       downloadQuality = Setting.qualityOrAsk(store, '$accountId/download_quality'),
       musicDownloadQuality = Setting.qualityOrAsk(store, '$accountId/music_download_quality'),
       customDownloadQuality = Setting.custom(store, '$accountId/custom_download_quality'),
+      downloadTime = Setting.wish(store, '$accountId/download_time', DownloadTime.values),
       zoom = Setting.zoom(store, '$accountId/display_size'),
       isOnStartPage = Setting.flag(store, '$accountId/start_page', initial: true),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
@@ -409,6 +411,9 @@ class PersonPreferences {
 
   /// What this person last put together for videos to take along. Null until they do.
   final Setting<CustomQuality?> customDownloadQuality;
+
+  /// When this person last had videos made that the server has to convert. Null until they have chosen.
+  final Setting<DownloadTime?> downloadTime;
 
   /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
   final Setting<int> zoom;

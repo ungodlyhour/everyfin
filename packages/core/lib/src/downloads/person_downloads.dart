@@ -17,18 +17,21 @@ import '../music/music_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/custom_quality.dart';
 import '../playback/device_profile.dart';
+import '../playback/night_wish.dart';
 import '../playback/quality.dart';
 import '../playback/size_guess.dart';
 import '../playback/quality_forecast.dart';
 import '../playback/title_copy.dart';
 import '../playback/titles_here.dart';
 import '../playback/track_memory.dart';
+import '../plugin/server_plugin.dart';
 import '../portions.dart';
 import '../ports.dart';
 import '../same_json.dart';
 import 'copy_maker.dart';
 import 'download_wish.dart';
 import 'downloads.dart';
+import 'night_orders.dart';
 import 'note_teller.dart';
 import 'title_files.dart';
 import 'title_finder.dart';
@@ -144,6 +147,11 @@ class DownloadOffer {
 /// How far something is that someone wants: titles that are here, and bytes.
 typedef DownloadProgress = ({int here, int count, int received, int total, FetchPhase phase, FetchProblem? problem});
 
+/// How it stands with those of several titles that the server has still to make before they can be loaded: how many these are,
+/// how the next of them stands, and when all are about ready. With the [trouble] of the first one that comes to nothing,
+/// where others still come.
+typedef NightProgress = ({int count, NightState state, int percent, DateTime? readyAt, NightState? trouble});
+
 /// Titles as they are meant to come, those of which there are files here, what they belong to, and the IDs of those that are
 /// known of each series, season or playlist, by their IDs.
 typedef _Known = ({
@@ -186,7 +194,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _isKnown = isKnown,
        _logger = logger,
        _now = now,
-       _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now);
+       _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now),
+       _nights = NightOrders(store: store, accountId: account.id, isKnown: isKnown, newClient: newClient);
 
   final Account _account;
   final Downloads _downloads;
@@ -203,6 +212,15 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final Logger _logger;
   final DateTime Function() _now;
   final WatchNotes _notes;
+
+  /// What the server is to make for them while nobody watches.
+  final NightOrders _nights;
+  final _nightsEnd = StreamController<void>.broadcast(sync: true);
+  Future<void>? _askingNights;
+
+  /// Whether to ask once more after that, and for what the server has refused as well.
+  bool _isNightDue = false;
+  bool _isAskedAgain = false;
   final _changes = StreamController<LibraryChange>.broadcast(sync: true);
   Future<bool>? _telling;
   Future<bool>? _comparing;
@@ -219,6 +237,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// What the server knows better since it was asked or told, for lists to load again.
   Stream<LibraryChange> get changes => _changes.stream;
+
+  /// The server makes nothing any more while nobody watches.
+  Stream<void> get nightsEnd => _nightsEnd.stream;
 
   /// Oldest first.
   List<DownloadWish> get wishes => _downloads.wishesOf(_account.id);
@@ -388,11 +409,81 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         null => null,
       };
 
-  /// How long the rest of [wish] takes, or null while nobody can tell.
+  /// How long the rest of [wish] takes, or null while nobody can tell. What the server has not made yet is not counted.
   Duration? getTimeLeft(DownloadWish wish) {
-    final (:received, :total, here: _, count: _, phase: _, problem: _) = sumUp(wish);
-    return _downloads.getTimeLeft(wish.titles.map(_nameOf), missing: total - received);
+    final part = wish.copyWith(titles: [...wish.titles.where((title) => !isMadeLater(title))]);
+    final (:received, :total, here: _, count: _, phase: _, problem: _) = sumUp(part);
+    return _downloads.getTimeLeft(part.titles.map(_nameOf), missing: total - received);
   }
+
+  /// Whether the server has to make [title] before any of it can be loaded.
+  bool isMadeLater(BaseItemDto title) => _findLater(title) != null;
+
+  /// What the server is to make of it beforehand, and the name of the file that comes of that. Null for what comes
+  /// otherwise, or is on this device already.
+  ({String name, NightWish wish})? _nightOf(BaseItemDto title) {
+    final file = title.mediaSources.firstOrNull;
+    final night = file == null ? null : TitleCopy.of(file)?.night;
+    if (night == null) {
+      return null;
+    }
+
+    final name = _nameOf(title);
+    return _downloads.isOnDevice(name) ? null : (name: name, wish: night);
+  }
+
+  /// How it stands with that. Null once it is made.
+  NightOrder? _findLater(BaseItemDto title) => switch (_nightOf(title)) {
+    (:final name, wish: _) => switch (_nights[name]) {
+      NightOrder(state: NightState.made) => null,
+      final order => order ?? NightOrder.untold,
+    },
+    null => null,
+  };
+
+  /// What the server has said last about the file of this [name].
+  NightOrder? findNight(String name) => _nights[name];
+
+  /// How it stands with what the server makes of [wish] beforehand. Null when all of that is made, or there is none.
+  NightProgress? nightOf(DownloadWish wish) => _sumUpNights(wish.titles);
+
+  /// Whether any of [wish] that is not here yet was to be made beforehand, and the server does not do that any more.
+  bool isNightOver(DownloadWish wish) => wish.titles.any(
+    (title) => !_isHere(title) && title.mediaSources.any((file) => TitleCopy.of(file)?.isNightOver ?? false),
+  );
+
+  /// How it stands with [item], by itself or with what it was chosen with.
+  NightProgress? nightOfItem(BaseItemDto item) =>
+      _sumUpNights(wishes.where((wish) => wish.item.id == item.id).firstOrNull?.titles ?? [?_known.titles[item.id]]);
+
+  NightProgress? _sumUpNights(List<BaseItemDto> titles) {
+    final orders = [for (final title in titles) ?_findLater(title)];
+    if (orders.isEmpty) {
+      return null;
+    }
+
+    final next = _nextNights.map((state) => orders.where((order) => order.state == state).firstOrNull).nonNulls;
+    final first = next.firstOrNull ?? orders.first;
+    final times = orders.map((order) => order.readyAt).nonNulls;
+    return (
+      count: orders.length,
+      state: first.state,
+      percent: first.progress,
+      readyAt: times.fold(null, (last, time) => last == null || time.isAfter(last) ? time : last),
+      trouble: first.state.isStuck
+          ? null
+          : orders.map((order) => order.state).where((state) => state.isStuck).firstOrNull,
+    );
+  }
+
+  /// What is said first of several.
+  static const _nextNights = [
+    NightState.making,
+    NightState.waiting,
+    NightState.untold,
+    NightState.changed,
+    NightState.noRoom,
+  ];
 
   /// Asks the server what there is to take, and what it would make of that in this [quality]. Throws [ApiException] and
   /// [PlaceGone].
@@ -521,15 +612,34 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       choices: _findChoices(),
       policy: (await client.user.getCurrentUser()).policy,
       logger: _logger,
+      nightCodecs: readNightCodecs(ServerPlugin.recall(_store, _account.id)),
     );
+  }
+
+  /// What would come of a [wish] for the night, and when. Null when the server makes nothing then any more. Throws
+  /// [ApiException].
+  Future<NightOrder?> foretellNight(NightWish wish) async {
+    try {
+      return await _nights.foretell(wish);
+    } on NightsOver {
+      _nightsEnd.add(null);
+      return null;
+    }
   }
 
   /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here, or
   /// a copy of one. [audioIndex] is the track that a copy is to have. [mayCost] is what somebody chose for this alone, see
-  /// [DownloadWish.mayCost]. Throws [NoRoomLeft] when there is not even room to write that down, and [ApiException].
-  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, int? audioIndex, bool? mayCost}) async {
+  /// [DownloadWish.mayCost], and [time] is for what the server converts. Throws [NoRoomLeft] when there is not even room to
+  /// write that down, and [ApiException].
+  Future<void> add(
+    DownloadOffer offer, {
+    MediaSourceInfo? file,
+    int? audioIndex,
+    bool? mayCost,
+    DownloadTime time = DownloadTime.now,
+  }) async {
     final isAll = await _takeOffers([offer]);
-    final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex);
+    final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex, time: time);
     if (titles.isEmpty && offer.kind != DownloadKind.next) {
       return;
     }
@@ -546,6 +656,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
           parents: offer.parents,
           mayCost: mayCost,
           quality: offer.quality,
+          time: time,
         ).map(_bringUpToDate),
         outdated: _listOutdated(titles),
       ),
@@ -574,6 +685,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     MediaSourceInfo? file,
     int? audioIndex,
     bool? mayCost,
+    DownloadTime time = DownloadTime.now,
   }) async {
     final isAll = await _takeOffers(offers);
     final offered = {
@@ -583,7 +695,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final others = <String, BaseItemDto>{};
     for (final copy in copies) {
       final wanted = file ?? copy.mediaSources.first;
-      final chosen = await _choose([?offered[copy.id]], wanted: wanted, audioIndex: audioIndex);
+      final chosen = await _choose([?offered[copy.id]], wanted: wanted, audioIndex: audioIndex, time: time);
       if (chosen.firstOrNull case final BaseItemDto other) {
         others[_nameOf(copy)] = other;
       }
@@ -640,7 +752,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   );
 
   /// Without those that this person may not have, and those that would not play here.
-  Future<List<BaseItemDto>> _choose(List<OfferedTitle> titles, {MediaSourceInfo? wanted, int? audioIndex}) async {
+  Future<List<BaseItemDto>> _choose(
+    List<OfferedTitle> titles, {
+    MediaSourceInfo? wanted,
+    int? audioIndex,
+    required DownloadTime time,
+  }) async {
     final chosen = <BaseItemDto>[];
     for (final (:item, :files, isHere: _) in titles.where((title) => title.item.canDownload ?? true)) {
       if (_findSame(item, files, wanted: wanted, audioIndex: audioIndex) case final BaseItemDto here) {
@@ -660,7 +777,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       final TitleFile(:source, :canPlay) = file;
       final copy = await _findCopyWith(item, file, audioIndex: audioIndex);
       if (canPlay || copy != null) {
-        chosen.add(await _keep(item, copy?.describe(source) ?? source));
+        final timed = time == DownloadTime.now ? copy?.withoutNight() : copy;
+        chosen.add(await _keep(item, timed?.describe(source) ?? source));
       }
     }
     return chosen;
@@ -731,6 +849,39 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     wish.key,
     (wish) => wish.copyWith(mayCost: isAllowed, unasked: isAllowed ? const {} : null),
   );
+
+  /// Has the server make what is missing of [wish] while it is loaded, for whoever does not wait for the night. They have
+  /// pressed for all of it, or for those with these [ids].
+  Future<void> bringNow(DownloadWish wish, {Set<String>? ids}) {
+    bool isMeant(BaseItemDto title) => ids?.contains(title.id) ?? true;
+    return _downloads.change(
+      _account.id,
+      wish.key,
+      (wish) => wish
+          .map((title) => isMeant(title) ? _withoutNight(title) : title)
+          .copyWith(isPaused: false, unasked: wish.unasked.where((id) => !(ids?.contains(id) ?? true)).toSet()),
+    );
+  }
+
+  /// Those of [wish] that the server was to make beforehand, and of which nothing comes by itself.
+  List<BaseItemDto> listStuck(DownloadWish wish) => [
+    ...wish.titles.where((title) => _findLater(title)?.state.isStuck ?? false),
+  ];
+
+  BaseItemDto _withoutNight(BaseItemDto title, {bool isOver = false}) {
+    if (_nightOf(title) == null) {
+      return title;
+    }
+
+    final file = title.mediaSources.first;
+    return withFile(title, TitleCopy.of(file)!.withoutNight(isOver: isOver).describe(file));
+  }
+
+  /// Has the server try once more what of [wish] came to nothing there.
+  Future<void> orderAgain(DownloadWish wish) async {
+    await _nights.forgetState({...listStuck(wish).map(_nameOf)});
+    await askNights();
+  }
 
   Future<void> remove(DownloadWish wish) => _drop({wish.key});
 
@@ -838,7 +989,102 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       await _renew();
       await _findNext();
     }
+    await askNights(again: true);
   }).whenComplete(() => _comparing = null);
+
+  /// Whether something may come of what the server is to make while nobody watches, so that it is worth asking.
+  bool get hasNights => wishes.any((wish) => !(nightOf(wish)?.state.isStuck ?? true));
+
+  /// Has the server hear what else it is to make by now, or that it need not any more because that is here or was taken away.
+  void tellNights() {
+    if (_nights.isDue({..._nightWishes.keys})) {
+      askNights().ignore();
+    }
+  }
+
+  /// Asks the server how it stands with what it makes while nobody watches, and tells it what that is to be. Nothing is asked
+  /// for somebody who wants none of that. [again] is for what it has refused before, too.
+  Future<void> askNights({bool again = false}) {
+    _isNightDue = true;
+    _isAskedAgain |= again;
+    return _askingNights ??= _ask(() async {
+      while (_isNightDue) {
+        _isNightDue = false;
+        await _askNights();
+      }
+    }).whenComplete(() => _askingNights = null);
+  }
+
+  /// By the names of their files.
+  Map<String, NightWish> get _nightWishes => {
+    for (final wish in wishes)
+      for (final title in wish.titles)
+        if (_nightOf(title) case (:final name, :final wish)) name: wish,
+  };
+
+  Future<void> _askNights() async {
+    if (_nights.isEmpty && _nightWishes.isEmpty) {
+      return;
+    }
+
+    final again = _isAskedAgain;
+    _isAskedAgain = false;
+    final before = _readNights();
+    try {
+      await _nights.hear();
+      final changed = [
+        for (final title in wishes.expand((wish) => wish.titles))
+          if (_findLater(title)?.state == NightState.changed) title,
+      ];
+      // Its tracks may have other numbers by now.
+      await _renewFiles(changed);
+      await _nights.order(_nightWishes, again: again);
+    } on NightsOver {
+      await _endNights();
+    } finally {
+      await _noteNights(before, again: again);
+    }
+  }
+
+  Map<String, NightOrder> _readNights() => {for (final name in _nightWishes.keys) name: ?_nights[name]};
+
+  /// Whoever fetches files hears of what is made by now.
+  Future<void> _noteNights(Map<String, NightOrder> before, {required bool again}) async {
+    final now = _readNights();
+    final made = {
+      for (final title in wishes.expand((wish) => wish.titles))
+        if (now[_nameOf(title)] case final NightOrder order when order.state == NightState.made)
+          _nameOf(title): order.facts.withBitrate(findRate(order.size ?? 0, (title.runTimeTicks ?? 0).ticks)),
+    };
+    final isMoved = now.keys.any(
+      (name) => now[name]!.state != before[name]?.state || now[name]!.id != before[name]?.id,
+    );
+    if (isMoved || now.length != before.length) {
+      await _downloads.settleNights(made);
+    } else if (now.keys.any((name) => !identical(now[name], before[name]))) {
+      _downloads.progress.value++;
+    }
+    if (again) {
+      await _downloads.retry(
+        names: {...made.keys.where((name) => !(_downloads.reportOf(name).problem?.mayPass ?? true))},
+      );
+    }
+  }
+
+  /// What was to be made while nobody watches is made while it is loaded, as on a server without our plugin.
+  Future<void> _endNights() async {
+    await _nights.clear();
+    await _change((title) => _withoutNight(title, isOver: true));
+    _nightsEnd.add(null);
+  }
+
+  /// Nobody is there any more for what the server was to make.
+  Future<void> takeBackNights() async {
+    await _askingNights;
+    if (!_nights.isEmpty) {
+      await _ask(() => _nights.order(const {}));
+    }
+  }
 
   /// The same as [refresh] for what has changed there just now. A comparison that runs already may have asked before that.
   Future<void> refreshAgain() => _refreshingNext ??= Future<void>.value(_comparing).then((_) {
@@ -1057,8 +1303,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     // With a limit by age or by tags, nobody says whether what is missing was deleted or is kept from this person.
     final isMissingKept = policy?.hidesTitles ?? false;
     final forbidden = {
-      for (final id in titles.keys)
-        if (hidden.contains(id) || (found[id] == null ? isMissingKept : found[id]!.canDownload == false)) id,
+      for (final MapEntry(key: id, value: title) in titles.entries)
+        if (hidden.contains(id) ||
+            switch (found[id]) {
+              null => isMissingKept,
+              // What was only to be made beforehand stays in the list, and says that it may not come.
+              final mark => mark.canDownload == false && _nightOf(title) == null,
+            })
+          id,
     };
     if (forbidden.isNotEmpty) {
       _logger.debug('The server no longer allows ${forbidden.length} titles');
@@ -1117,7 +1369,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final before = own.mediaSources.first;
     final file = item.mediaSources.where((file) => file.id == before.id).firstOrNull;
     if (file == null) {
-      return (await _choose(await _offer([item], quality: quality))).firstOrNull;
+      return (await _choose(
+        await _offer([item], quality: quality),
+        time: TitleCopy.of(before)?.night == null ? DownloadTime.now : DownloadTime.overnight,
+      )).firstOrNull;
     }
 
     final copy = TitleCopy.of(before);
@@ -1137,7 +1392,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final isAsItIs = copy == null && file.size == before.size;
     final offered = await _offer([only], quality: isAsItIs ? Quality.best : quality, audioIndex: audioIndex);
     final TitleFile(:canCome, copy: other) = offered.single.files.single;
-    return canCome ? _keep(item, other?.describe(file) ?? file) : null;
+    final timed = copy?.night == null ? other?.withoutNight() : other;
+    return canCome ? _keep(item, timed?.describe(file) ?? file) : null;
   }
 
   Future<void> _findNext() async {
@@ -1147,7 +1403,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       final ids = {for (final title in next) title.id};
       final known = {for (final title in wish.titles) title.id};
       final unknown = [...next.where((title) => !known.contains(title.id))];
-      final added = await _choose(await _offer(unknown, quality: wish.quality));
+      final added = await _choose(await _offer(unknown, quality: wish.quality), time: wish.time);
       // Those seen elsewhere before they were here need not come any more.
       bool isWanted(BaseItemDto title) => ids.contains(title.id) || _isHere(title);
       if (added.isEmpty && wish.titles.every(isWanted)) {

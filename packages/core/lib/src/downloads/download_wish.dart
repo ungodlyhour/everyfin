@@ -18,6 +18,15 @@ enum DownloadKind {
   };
 }
 
+/// When the server makes what it has to convert.
+enum DownloadTime {
+  /// While nobody watches, before any of it is loaded. Only a server with our plugin does that.
+  overnight,
+
+  /// While it is loaded.
+  now,
+}
+
 /// Something that one person wants on this device, with all that their pages show of it. So these can be drawn without
 /// the server.
 class DownloadWish {
@@ -32,6 +41,7 @@ class DownloadWish {
     this.mayCost,
     this.isPaused = false,
     this.quality = Quality.best,
+    this.time = DownloadTime.now,
     this.replaced = const [],
   });
 
@@ -49,6 +59,7 @@ class DownloadWish {
     mayCost: json['mayCost'] as bool?,
     isPaused: json['isPaused'] as bool? ?? false,
     quality: Quality.read('${json['quality']}') ?? Quality.best,
+    time: DownloadTime.values.asNameMap()[json['time']] ?? DownloadTime.now,
     replaced: _readItems(json['replaced'] ?? const <Object?>[]),
   );
 
@@ -79,6 +90,9 @@ class DownloadWish {
 
   /// What somebody chose, which also holds for the episodes that come next.
   final Quality quality;
+
+  /// The same for when they are made.
+  final DownloadTime time;
 
   /// Those of the [titles] that are here in another quality, for as long as they are not in this one. They play meanwhile.
   final List<BaseItemDto> replaced;
@@ -111,6 +125,7 @@ class DownloadWish {
     mayCost: mayCost ?? this.mayCost,
     isPaused: isPaused ?? this.isPaused,
     quality: quality ?? this.quality,
+    time: time,
     replaced: replaced ?? this.replaced,
   );
 
@@ -142,6 +157,7 @@ class DownloadWish {
     'mayCost': ?mayCost,
     'isPaused': isPaused,
     if (quality != Quality.best) 'quality': quality.write(),
+    if (time != DownloadTime.now) 'time': time.name,
     if (replaced.isNotEmpty) 'replaced': [for (final title in replaced) title.json],
   };
 }

@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import 'night_wish.dart';
 import 'quality.dart';
 import 'stream_facts.dart';
 import 'track_memory.dart';
@@ -16,6 +17,8 @@ class TitleCopy {
     this.quality = Quality.best,
     this.promised,
     this.made,
+    this.night,
+    this.isNightOver = false,
   }) : audioIndex = audioIndex ?? int.tryParse(Uri.parse(recipe).queryParameters['AudioStreamIndex'] ?? '');
 
   /// Null for a [file] that is on this device as it is on the server.
@@ -29,6 +32,8 @@ class TitleCopy {
         quality: Quality.read('${json['quality']}') ?? Quality.best,
         promised: StreamFacts.fromJson(json['promised']),
         made: StreamFacts.fromJson(json['made']),
+        night: NightWish.fromJson(json['night']),
+        isNightOver: json['isNightOver'] == true,
       ),
     _ => null,
   };
@@ -58,8 +63,15 @@ class TitleCopy {
   /// What the server said beforehand that it would make. Null where nobody asked, and where the picture stays the same.
   final StreamFacts? promised;
 
-  /// What came. Without a bitrate until all of it is here, and null until there is something of it.
+  /// What came, or was made beforehand. Without a bitrate until all of it is there, and null until there is something of it.
   final StreamFacts? made;
+
+  /// What the server is told to make while nobody watches, before any of it is loaded. Null for a copy that it makes while
+  /// it is loaded.
+  final NightWish? night;
+
+  /// Whether that was to be so, and the server does not do it any more.
+  final bool isNightOver;
 
   /// Whether that is what somebody was told. True as well for as long as nobody can tell.
   bool get isAsPromised {
@@ -80,18 +92,30 @@ class TitleCopy {
       if (quality != Quality.best) 'quality': quality.write(),
       'promised': ?promised?.toJson(),
       'made': ?made?.toJson(),
+      'night': ?night?.toJson(),
+      if (isNightOver) 'isNightOver': true,
     },
   });
 
   /// The same copy of [file], whose tracks have other numbers by now than they had [before].
-  TitleCopy recount(MediaSourceInfo file, {required MediaSourceInfo before}) => _copyWith(
-    audioIndex: findRenumbered(audioIndex, before: before, after: file),
-    made: made,
-  );
+  TitleCopy recount(MediaSourceInfo file, {required MediaSourceInfo before}) {
+    final index = findRenumbered(audioIndex, before: before, after: file);
+    return _copyWith(audioIndex: index, made: made, night: night?.withSound(index), isNightOver: isNightOver);
+  }
 
-  TitleCopy withMade(StreamFacts? made) => _copyWith(audioIndex: audioIndex, made: made);
+  TitleCopy withMade(StreamFacts? made) =>
+      _copyWith(audioIndex: audioIndex, made: made, night: night, isNightOver: isNightOver);
 
-  TitleCopy _copyWith({required int? audioIndex, required StreamFacts? made}) => TitleCopy(
+  /// The same made while it is loaded. [isOver] is for one that the server was to make beforehand and does not.
+  TitleCopy withoutNight({bool isOver = false}) =>
+      _copyWith(audioIndex: audioIndex, made: made, night: null, isNightOver: isOver);
+
+  TitleCopy _copyWith({
+    required int? audioIndex,
+    required StreamFacts? made,
+    required NightWish? night,
+    required bool isNightOver,
+  }) => TitleCopy(
     recipe: recipe,
     size: size,
     isPictureKept: isPictureKept,
@@ -99,5 +123,7 @@ class TitleCopy {
     quality: quality,
     promised: promised,
     made: made,
+    night: night,
+    isNightOver: isNightOver,
   );
 }

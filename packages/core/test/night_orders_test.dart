@@ -1,0 +1,765 @@
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'adapters.dart';
+import 'fake_folder.dart';
+import 'fake_home.dart';
+import 'fake_nights.dart';
+import 'fake_pieces.dart';
+
+const _small = Quality.upTo(200000);
+const _night = DownloadTime.overnight;
+const _bytes = 3000000;
+
+Map<String, Object?> _example(String name) =>
+    jsonDecode(readFile('../../plugin/examples/downloads/$name.json')) as Map<String, Object?>;
+
+/// Films that the server makes smaller while nobody watches, before any of them is loaded.
+void main() {
+  late DownloadsContext ctx;
+  late FakeHome home;
+  late FakeNights nights;
+
+  Map<String, Object?> fileOf(String id, {int bytes = 900000}) => {
+    'Id': id,
+    'Protocol': 'File',
+    'Container': 'mkv',
+    'Size': bytes,
+    'Bitrate': 400000,
+    'RunTimeTicks': 180000000,
+    'MediaStreams': [
+      {
+        'Type': 'Video',
+        'Index': 0,
+        'Codec': 'h264',
+        'Width': 1920,
+        'Height': 1080,
+        'BitRate': 392000,
+        'ReferenceFrameRate': 25,
+      },
+      {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Channels': 2, 'BitRate': 8000, 'Language': 'eng'},
+      {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Channels': 2, 'BitRate': 8000, 'Language': 'deu'},
+    ],
+    'DefaultAudioStreamIndex': 1,
+  };
+
+  void addFilm(String id) {
+    home.add({'Id': id, 'Type': 'Movie', 'RunTimeTicks': 180000000}, bytes: 900000);
+    home.items[id]!['MediaSources'] = [fileOf(id)];
+    home.addFile('/Items/$id/File', 900000);
+  }
+
+  void addEpisodes(int count) {
+    home.addSeries(episodes: count, bytes: 5000);
+    for (final MapEntry(key: id, value: item) in home.items.entries) {
+      if (item['Type'] == 'Episode') {
+        item['MediaSources'] = [fileOf(id, bytes: 5000)];
+        home.addFile('/Items/$id/File', 5000);
+      }
+    }
+  }
+
+  void allow(String name, {String? about}) => ctx.store.values['srv/$name/plugin'] = about ?? FakeNights.about;
+
+  setUp(() async {
+    ctx = await DownloadsContext.start(people: ['ann', 'ben']);
+    home = ctx.home;
+    nights = FakeNights(home.source.files);
+    home.plugin = nights.answer;
+    home.source.film = FakeFilm(codec: 'avc1');
+    ctx.capabilities = const PlaybackCapabilities(
+      containers: ['mkv', 'mp4'],
+      video: [
+        VideoSupport(codec: 'h264'),
+        VideoSupport(codec: 'hevc'),
+        VideoSupport(codec: 'av1'),
+      ],
+      audioContainers: ['mp3', 'm4a'],
+      audioCodecs: ['aac'],
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+    );
+    allow('ann');
+    allow('ben');
+    addFilm('film');
+    await ctx.open();
+  });
+
+  Future<void> settle() => pumpEventQueue(times: 600);
+
+  Future<DownloadOffer> look(String id, {Quality quality = _small, DownloadKind kind = DownloadKind.title}) =>
+      ctx.run(() => ctx.of().look(BaseItemDto(home.items[id]!), kind, quality: quality));
+
+  Future<void> take(
+    String id, {
+    String by = 'ann',
+    Quality quality = _small,
+    DownloadKind kind = DownloadKind.title,
+    DownloadTime time = _night,
+    int? audioIndex,
+    bool? mayCost,
+  }) async {
+    await ctx.run(() async {
+      final person = ctx.of(by);
+      final offer = await person.look(BaseItemDto(home.items[id]!), kind, quality: quality);
+      await person.add(offer, time: time, audioIndex: audioIndex, mayCost: mayCost);
+    });
+    await settle();
+  }
+
+  Future<void> ask() async {
+    await ctx.run(ctx.downloads.askNights);
+    await settle();
+  }
+
+  Future<void> refresh() async {
+    await ctx.run(ctx.downloads.refresh);
+    await settle();
+  }
+
+  DownloadWish wish([String by = 'ann']) => ctx.of(by).wishes.single;
+
+  NightState? stateOf([String by = 'ann']) => ctx.of(by).nightOf(wish(by))?.state;
+
+  TitleCopy copy([String by = 'ann']) => TitleCopy.of(wish(by).titles.first.mediaSources.first)!;
+
+  /// Under which name the film is here that plays.
+  String? playing() => ctx.of().findFile('film')?.uri.pathSegments.last;
+
+  bool isConverting() => home.source.asked.any((path) => path.contains('master.m3u8'));
+
+  Iterable<String> loads() => home.source.asked.where((path) => path.endsWith('/file'));
+
+  group('what the server says it can do', () {
+    Future<NightWish?> plan({Quality quality = _small}) async =>
+        chooseFile((await look('film', quality: quality)).titles.single.files)?.copy?.night;
+
+    test('says how a film is to be ordered, in the words of the plugin', () async {
+      final night = (await plan())!.toJson();
+      expect(night, {
+        'source': 'film',
+        'codec': 'h264',
+        'bitrate': 200000,
+        'width': null,
+        'height': null,
+        'sound': 1,
+        'soundCodecs': ['aac'],
+        'channels': 6,
+      });
+      expect(night.keys, (_example('ordered')['with']! as Map<String, Object?>).keys);
+      expect(NightWish.fromJson(jsonDecode(jsonEncode(night)))?.toJson(), night);
+    });
+
+    test('has the codec and the size of a quality of their own', () async {
+      final night = await plan(quality: const Quality.custom(CustomQuality(codec: 'av1', lines: 720, most: 200000)));
+      expect((night?.codec, night?.width, night?.height), ('av1', 1280, 720));
+    });
+
+    test('has the codec that comes where the wanted one is switched off', () async {
+      home.switchedOff.add('av1');
+      expect((await plan(quality: const Quality.custom(CustomQuality(codec: 'av1', most: 200000))))?.codec, 'h264');
+    });
+
+    test('is asked for nothing where a film comes as it is, or with its picture', () async {
+      expect(await plan(quality: Quality.best), isNull);
+      home.items['film']!['MediaSources'] = [wmvOf('film', 900000)];
+      final offer = await look('film', quality: Quality.best);
+      expect(chooseFile(offer.titles.single.files)?.copy, isNotNull);
+      expect(chooseFile(offer.titles.single.files)?.copy?.night, isNull);
+    });
+
+    final about = jsonDecode(FakeNights.about) as Map<String, Object?>;
+    String saying(Map<String, Object?> downloads) => jsonEncode({
+      ...about,
+      'features': {
+        'downloads': {
+          ...((about['features']! as Map<String, Object?>)['downloads']! as Map<String, Object?>),
+          ...downloads,
+        },
+      },
+    });
+    for (final (name, said) in [
+      ('is turned off', saying({'on': false, 'state': 'off'})),
+      ('is not for an administrator either', saying({'state': 'not_for_you'})),
+      (
+        'makes no such codec',
+        saying({
+          'codecs': ['hevc'],
+        }),
+      ),
+      (
+        'is of a later time',
+        saying({
+          'v': [2],
+        }),
+      ),
+      ('has no such feature', readFile('../../plugin/examples/about/without-features.json')),
+      ('cannot be read', 'nonsense'),
+    ]) {
+      test('offers nothing of it where that $name', () async {
+        allow('ann', about: said);
+        expect(await plan(), isNull);
+        await take('film');
+        expect(copy().night, isNull);
+        expect(isConverting(), isTrue);
+        expect(nights.asked, isEmpty);
+      });
+    }
+  });
+
+  test('nobody asks for anything who has ordered nothing', () async {
+    await take('film', time: DownloadTime.now);
+    await refresh();
+    await ask();
+    await ctx.run(ctx.of().removeAll);
+    expect(nights.asked, isEmpty);
+    expect(ctx.store.values.keys.where((key) => key.contains('night')), isEmpty);
+  });
+
+  group('a film for the night', () {
+    test('is ordered at once, and nothing of it is loaded before it is made', () async {
+      home.items['film']!['ImageTags'] = {'Primary': 'p'};
+      home.addFile('/Items/film/Images/Primary', 20);
+      await take('film');
+      expect(nights.asked, ['GET /orders', 'POST /orders']);
+      expect(nights.wishes, [copy().night!.toJson()]);
+      final progress = ctx.of().sumUp(wish());
+      expect((progress.phase, progress.problem, progress.received), (FetchPhase.waiting, null, 0));
+      expect(ctx.of().nightOf(wish()), (
+        count: 1,
+        state: NightState.waiting,
+        percent: 0,
+        readyAt: DateTime.utc(2026, 1, 1, 4, 10),
+        trouble: null,
+      ));
+      expect(ctx.of().nightOfItem(BaseItemDto(home.items['film']!))?.state, NightState.waiting);
+      expect((isConverting(), loads().length), (false, 0));
+      // What it is shown with is here meanwhile.
+      expect(ctx.file('srv-Items-film-Images-Primary'), isNotNull);
+    });
+
+    test('is loaded by itself once it is made, and the server need not keep it any more', () async {
+      await take('film');
+      nights.orders['order1']!.addAll({'state': 'making', 'progress': 40});
+      await ask();
+      expect((stateOf(), ctx.of().nightOf(wish())?.percent, loads().length), (NightState.making, 40, 0));
+
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.files, {matches(r'^srv-film-[0-9a-f]+\.mp4$')});
+      expect(ctx.file(ctx.files.single), bytesOf(_bytes, seed: 7));
+      expect((isConverting(), loads().length), (false, 1));
+      expect(nights.orders, isEmpty);
+      expect(nights.asked.last, 'DELETE /orders/order1');
+      expect((copy().made?.codec, copy().made?.bitrate, copy().isAsPromised), ('h264', _bytes * 8 ~/ 18, false));
+      expect(ctx.of().nightOf(wish()), isNull);
+      expect(ctx.store.values.keys.where((key) => key.contains('night')), isEmpty);
+      expect(ctx.of().findFile('film')?.source.id, 'film');
+
+      final asked = nights.asked.length;
+      await refresh();
+      await ask();
+      expect(nights.asked, hasLength(asked));
+    });
+
+    test('goes on after a break from the same byte, also in another run of the app', () async {
+      await take('film');
+      nights.make('order1', _bytes);
+      home.source.cutAfter = 2000000;
+      await ask();
+      expect(ctx.of().sumUp(wish()).received, 2000000);
+      expect(nights.orders, hasLength(1));
+
+      await ctx.restart();
+      home.source.cutAfter = null;
+      await ctx.run(ctx.downloads.retry);
+      await settle();
+      expect(loads(), ['0 ${FakeNights.root}/orders/order1/file', startsWith('2000000 ')]);
+      expect(ctx.file(ctx.files.single), bytesOf(_bytes, seed: 7));
+      expect(nights.orders, isEmpty);
+    });
+
+    test('is known after a restart, and not ordered twice', () async {
+      await take('film');
+      await ctx.restart();
+      expect((stateOf(), ctx.of().nightOf(wish())?.readyAt), (NightState.waiting, DateTime.utc(2026, 1, 1, 4, 10)));
+      await refresh();
+      expect(nights.asked.where((question) => question.startsWith('POST')), hasLength(1));
+      expect(nights.orders, hasLength(1));
+    });
+
+    test('is ordered once the server is there', () async {
+      final offer = await look('film');
+      home.isAway = true;
+      await ctx.run(() => ctx.of().add(offer, time: _night));
+      await settle();
+      expect((stateOf(), nights.orders.length), (NightState.untold, 0));
+      home.isAway = false;
+      await refresh();
+      expect((stateOf(), nights.orders.length), (NightState.waiting, 1));
+    });
+
+    test('is there once when the server took it and nobody heard that', () async {
+      nights.isUnheard = true;
+      await take('film');
+      expect((stateOf(), nights.orders.length), (NightState.untold, 1));
+      await ctx.restart();
+      await refresh();
+      expect((stateOf(), nights.orders.keys.join()), (NightState.waiting, 'order1'));
+    });
+
+    test('is taken back when nobody wants it any more, also one that was taken and not heard of', () async {
+      nights.isUnheard = true;
+      await take('film');
+      home.isAway = true;
+      await ctx.run(ctx.of().removeAll);
+      await ctx.restart();
+      expect(nights.orders, hasLength(1));
+      home.isAway = false;
+      await refresh();
+      expect(nights.orders, isEmpty);
+      final asked = nights.asked.length;
+      await refresh();
+      expect(nights.asked, hasLength(asked));
+    });
+
+    test('is made at once for whoever does not wait any longer', () async {
+      await take('film');
+      await ctx.run(() => ctx.of().bringNow(wish()));
+      await settle();
+      expect(nights.orders, isEmpty);
+      expect((copy().night, copy().isNightOver, isConverting()), (null, false, true));
+      expect(ctx.files, {matches(r'^srv-film-[0-9a-f]+\.mp4$')});
+      expect(ctx.of().sumUp(wish()).phase, FetchPhase.done);
+    });
+
+    test('is ordered for whoever has it converted already and would rather wait', () async {
+      home.source.breakAt = (piece: 2, after: 100);
+      await take('film', time: DownloadTime.now);
+      expect(ctx.of().sumUp(wish()).received, greaterThan(0));
+      await take('film');
+      final progress = ctx.of().sumUp(wish());
+      expect((progress.received, progress.phase, stateOf()), (0, FetchPhase.waiting, NightState.waiting));
+      expect(ctx.folder.files.keys.where((name) => name.endsWith('.part')), isEmpty);
+    });
+
+    test('has the sound that somebody chose', () async {
+      await take('film', audioIndex: 2);
+      expect((copy().audioIndex, nights.wishes.single['sound']), (2, 2));
+    });
+
+    test('waits for its turn and for the right network like all else', () async {
+      final costly = PlainFetcher(
+        background: testBackground,
+        folder: ctx.folder,
+        source: home.source,
+        logger: ctx.logger,
+        now: ctx.now,
+        isLineCostly: () => true,
+      );
+      ctx.fetcher = costly;
+      ctx.downloads = ctx.newDownloads();
+      await ctx.open();
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.of().sumUp(wish()).problem, FetchProblem.costlyNetwork);
+      expect((loads().length, nights.orders.length, stateOf()), (0, 1, null));
+
+      await ctx.run(() => ctx.of().allowCost(wish(), isAllowed: true));
+      await settle();
+      expect((ctx.files.length, nights.orders.length), (1, 0));
+    });
+
+    test('takes the place of what is here in another quality only once it is here itself', () async {
+      await take('film', quality: Quality.best, time: DownloadTime.now);
+      await take('film');
+      expect(ctx.files, {'srv-film.mkv'});
+      expect((playing(), stateOf()), ('srv-film.mkv', NightState.waiting));
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.files, hasLength(1));
+      expect(playing(), endsWith('.mp4'));
+    });
+
+    test('is not loaded while somebody has it wait', () async {
+      await take('film');
+      await ctx.run(() => ctx.of().pause(wish(), isPaused: true));
+      nights.make('order1', _bytes);
+      await ask();
+      expect((loads().length, nights.orders.length), (0, 1));
+      await ctx.run(() => ctx.of().pause(wish(), isPaused: false));
+      await settle();
+      expect(ctx.files, hasLength(1));
+    });
+
+    test('goes with whoever signs out', () async {
+      await take('film');
+      await ctx.run(ctx.of().takeBackNights);
+      expect(nights.orders, isEmpty);
+    });
+  });
+
+  group('what becomes of an order', () {
+    test('when the server does nothing of the kind any more: it is made while it is loaded, and says so', () async {
+      await take('film');
+      var ends = 0;
+      ctx.of().nightsEnd.listen((_) => ends++);
+      nights.isOn = false;
+      await ask();
+      expect((copy().night, copy().isNightOver, isConverting(), ends), (null, true, true, 1));
+      expect(ctx.of().sumUp(wish()).phase, FetchPhase.done);
+      final asked = nights.asked.length;
+      await refresh();
+      expect(nights.asked, hasLength(asked));
+    });
+
+    test('when our plugin is gone: the same', () async {
+      await take('film');
+      home.plugin = null;
+      await refresh();
+      expect((copy().night, copy().isNightOver, isConverting()), (null, true, true));
+    });
+
+    test('when only something before the server says 404, as while that starts: it stays', () async {
+      await take('film');
+      home.plugin = null;
+      home.statuses['/Users/Me'] = 404;
+      await ask();
+      expect((stateOf(), copy().night == null, isConverting()), (NightState.waiting, false, false));
+
+      home.statuses.clear();
+      home.plugin = nights.answer;
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.files, hasLength(1));
+    });
+
+    test('when the server is only in trouble: it stays', () async {
+      await take('film');
+      for (final status in [424, 500, 502]) {
+        home.statuses['${FakeNights.root}/orders'] = status;
+        await ask();
+        expect((stateOf(), copy().night == null, isConverting()), (NightState.waiting, false, false));
+      }
+    });
+
+    for (final (said, state, hasWayOut) in [
+      ('gone', NightState.gone, false),
+      ('not_for_you', NightState.notForYou, false),
+      ('failed', NightState.failed, true),
+    ]) {
+      test('when it says $said: nothing comes of it, and nobody asks for it all the time', () async {
+        await take('film');
+        nights.say('order1', said);
+        await ask();
+        expect((stateOf(), stateOf()!.hasWayOut, ctx.of().hasNights), (state, hasWayOut, false));
+        expect((isConverting(), loads().length), (false, 0));
+        final asked = nights.asked.length;
+        await ask();
+        expect(nights.asked, hasLength(asked));
+
+        // Somebody may have the right again.
+        nights.make('order1', _bytes);
+        await refresh();
+        expect(ctx.files, hasLength(1));
+      });
+    }
+
+    test('when the right to download goes: it stays and says so, unless it is here already', () async {
+      home.addSeries(episodes: 2);
+      await take('film');
+      await take('s1e1', quality: Quality.best, time: DownloadTime.now);
+      expect(ctx.of().titles.map((title) => title.id), ['s1e1']);
+      for (final id in ['film', 's1e1']) {
+        home.items[id]!['CanDownload'] = false;
+      }
+      nights.say('order1', 'not_for_you');
+      await refresh();
+      expect([for (final wish in ctx.of().wishes) wish.item.id], ['film']);
+      expect((stateOf(), ctx.of().titles.length, isConverting()), (NightState.notForYou, 0, false));
+
+      home.items['film']!['CanDownload'] = true;
+      nights.make('order1', _bytes);
+      await refresh();
+      expect(ctx.files, hasLength(1));
+    });
+
+    test('when the server makes nothing of the question: the others are ordered all the same', () async {
+      addFilm('other');
+      home.plugin = (request, token) => switch (request.body) {
+        {'source': 'film'} => const ApiResponse(400),
+        _ => nights.answer(request, token),
+      };
+      await take('film');
+      await take('other');
+      expect(
+        [for (final wish in ctx.of().wishes) ctx.of().nightOf(wish)?.state],
+        [NightState.impossible, NightState.waiting],
+      );
+    });
+
+    test('when the server has another version instead: that is made in the same way', () async {
+      await take('film');
+      home.items['film']!['MediaSources'] = [
+        {...fileOf('film'), 'Id': 'other'},
+      ];
+      await refresh();
+      expect((stateOf(), nights.wishes.single['source'], isConverting()), (NightState.waiting, 'other', false));
+    });
+
+    test('when there is no room there: it goes on by itself', () async {
+      await take('film');
+      nights.say('order1', 'no_room');
+      await ask();
+      expect((stateOf(), ctx.of().hasNights), (NightState.noRoom, true));
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.files, hasLength(1));
+    });
+
+    test('when it has failed: somebody can have it tried again', () async {
+      await take('film');
+      nights.say('order1', 'failed');
+      await ask();
+      await ctx.run(() => ctx.of().orderAgain(wish()));
+      expect((stateOf(), nights.orders.keys.join()), (NightState.waiting, 'order1'));
+    });
+
+    test('when the file is another one: it is ordered anew, with the track that it has now', () async {
+      await take('film', audioIndex: 1);
+      final name = wish().titles.single;
+      home.items['film']!['MediaSources'] = [
+        {
+          ...fileOf('film', bytes: 700000),
+          'MediaStreams': [
+            {'Type': 'Subtitle', 'Codec': 'srt', 'Index': 0},
+            for (final stream in (fileOf('film')['MediaStreams']! as List<Object?>).cast<Map<String, Object?>>())
+              {...stream, 'Index': (stream['Index']! as int) + 1},
+          ],
+        },
+      ];
+      nights.say('order1', 'changed');
+      await ask();
+      expect(wish().titles.single.mediaSources.single.size, isNot(name.mediaSources.single.size));
+      expect((nights.orders.keys.join(), nights.wishes.single['sound']), ('order2', 2));
+      expect((stateOf(), copy().night?.sound), (NightState.waiting, 2));
+    });
+
+    test('when nobody has fetched it for so long that the server has forgotten it: it is ordered anew', () async {
+      await take('film');
+      nights.orders.clear();
+      await ask();
+      expect((stateOf(), nights.orders.keys.join()), (NightState.waiting, 'order2'));
+    });
+
+    test('when the server has lost what it had made: it is made again', () async {
+      await take('film');
+      nights.make('order1', _bytes);
+      home.source.cutAfter = 2000000;
+      await ask();
+      nights.say('order1', 'waiting');
+      home.source
+        ..cutAfter = null
+        ..statuses['${FakeNights.root}/orders/order1/file'] = 409;
+      await ctx.run(ctx.downloads.retry);
+      await settle();
+      expect(stateOf(), NightState.waiting);
+      home.source.statuses.clear();
+      nights.make('order1', _bytes - 5);
+      await ask();
+      expect(ctx.file(ctx.files.single), bytesOf(_bytes - 5, seed: 7));
+    });
+
+    test('when it is on a card that is not in the device: the server hears that it is here', () async {
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      final name = ctx.files.single;
+      final bytes = ctx.folder.files.remove(name)!;
+      ctx.folder.away.add(name);
+      await ctx.run(ctx.downloads.recount);
+      await refresh();
+      expect((nights.orders.length, stateOf()), (0, null));
+      expect(ctx.of().sumUp(wish()).problem, FetchProblem.placeGone);
+      ctx.folder
+        ..away.clear()
+        ..files[name] = bytes;
+      await ctx.run(ctx.downloads.recount);
+      expect(ctx.of().sumUp(wish()).phase, FetchPhase.done);
+    });
+  });
+
+  group('what the server does not take', () {
+    test('is asked for again only when somebody opens the app', () async {
+      nights.refusal = 'impossible';
+      await take('film');
+      expect((stateOf(), stateOf()!.isStuck, isConverting()), (NightState.impossible, true, false));
+      final asked = nights.asked.length;
+      await ask();
+      expect(nights.asked, hasLength(asked));
+      nights.refusal = null;
+      await refresh();
+      expect(stateOf(), NightState.waiting);
+    });
+
+    test('is no reason to ask for all the others when there are too many', () async {
+      addEpisodes(5);
+      nights.most = 2;
+      await take('season1', kind: DownloadKind.whole);
+      expect(nights.orders, hasLength(2));
+      expect(nights.asked.where((question) => question.startsWith('POST')), hasLength(3));
+      final progress = ctx.of().nightOf(wish())!;
+      expect((progress.count, progress.state, progress.trouble), (5, NightState.waiting, NightState.tooMany));
+
+      nights.makeAll(1000);
+      await ask();
+      await refresh();
+      nights.makeAll(1000);
+      await refresh();
+      await refresh();
+      nights.makeAll(1000);
+      await refresh();
+      expect((ctx.of().sumUp(wish()).here, nights.orders.length), (5, 0));
+    });
+  });
+
+  group('several at once', () {
+    test('are ordered in their order, and each is loaded as soon as it is made', () async {
+      addEpisodes(3);
+      await take('season1', kind: DownloadKind.whole);
+      expect([for (final wish in nights.wishes) wish['source']], ['s1e1', 's1e2', 's1e3']);
+      nights.orders['order2']!['readyAt'] = '2026-01-02T04:10:00+00:00';
+      nights.make('order1', 1000);
+      await ask();
+      final progress = ctx.of().sumUp(wish());
+      expect((progress.here, progress.count, progress.phase), (1, 3, FetchPhase.waiting));
+      expect(ctx.of().nightOf(wish()), (
+        count: 2,
+        state: NightState.waiting,
+        percent: 0,
+        readyAt: DateTime.utc(2026, 1, 2, 4, 10),
+        trouble: null,
+      ));
+      expect(nights.orders.keys, ['order2', 'order3']);
+    });
+
+    test('that come next go the same way as the first ones', () async {
+      addEpisodes(5);
+      await take('series', kind: DownloadKind.next);
+      expect(nights.orders, hasLength(3));
+      nights.makeAll(1000);
+      await ask();
+      home.mark('s1e1', {'Played': true});
+      await refresh();
+      expect([for (final wish in nights.wishes) wish['source']], ['s1e4']);
+      expect((wish().time, isConverting()), (_night, false));
+    });
+
+    test('of two people on this device are made once each, and one that is here is enough for both', () async {
+      await take('film');
+      await take('film', by: 'ben', time: DownloadTime.now);
+      expect(ctx.files, hasLength(1));
+      expect(ctx.of().sumUp(wish()).phase, FetchPhase.done);
+      expect(nights.orders, isEmpty);
+    });
+
+    test('of two people are not made once more for the one who wants it now', () async {
+      await take('film');
+      await ctx.run(() => ctx.of().pause(wish(), isPaused: true));
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.files, isEmpty);
+      await take('film', by: 'ben', time: DownloadTime.now);
+      expect((ctx.files.length, loads().length, isConverting()), (1, 1, false));
+    });
+
+    test('of two people who both wait belong to each of them', () async {
+      await take('film');
+      await take('film', by: 'ben');
+      expect([for (final order in nights.orders.values) order['by']], ['ann', 'ben']);
+      nights.make('order2', _bytes);
+      await ask();
+      expect((ctx.files.length, loads().length, nights.orders.length), (1, 1, 0));
+    });
+  });
+
+  group('before somebody says yes', () {
+    OfferDraft draftOf(List<String> ids) => OfferDraft(
+      here: ctx.of(),
+      items: [for (final id in ids) BaseItemDto(home.items[id]!)],
+      canShrink: (_) => true,
+      logger: ctx.logger,
+      videos: _small,
+    );
+
+    Future<OfferDraft> begin(List<String> ids) async {
+      final draft = draftOf(ids);
+      await ctx.run(draft.ask);
+      await ctx.run(draft.foretellNight);
+      return draft;
+    }
+
+    test('it is said when it would be ready, and nothing is ordered', () async {
+      final draft = await begin(['film']);
+      expect((draft.canWait, draft.nightCount, draft.night?.readyAt), (true, 1, DateTime.utc(2026, 1, 1, 4, 10)));
+      expect(nights.orders, isEmpty);
+      await ctx.run(draft.foretellNight);
+      expect(nights.asked, ['POST /forecast']);
+      await ctx.run(() => draft.add(time: _night));
+      expect(nights.orders, hasLength(1));
+    });
+
+    test('of several, it is asked of the first', () async {
+      addFilm('other');
+      final draft = await begin(['film', 'other']);
+      expect((draft.canWait, draft.nightCount), (true, 2));
+      expect(nights.asked, ['POST /forecast']);
+    });
+
+    test('there is nothing to wait for where the file comes as it is', () async {
+      final draft = draftOf(['film']);
+      await ctx.run(() => draft.chooseQuality(OfferPart.videos, Quality.best));
+      expect(draft.canWait, isFalse);
+      await ctx.run(draft.foretellNight);
+      expect(nights.asked, isEmpty);
+    });
+
+    test('nobody is offered what the server says no to', () async {
+      nights.refusal = 'impossible';
+      expect((await begin(['film'])).canWait, false);
+      nights
+        ..refusal = null
+        ..isOn = false;
+      var ends = 0;
+      ctx.of().nightsEnd.listen((_) => ends++);
+      expect(((await begin(['film'])).canWait, ends), (false, 1));
+    });
+
+    test('it can be ordered all the same when nobody says when it is ready', () async {
+      final draft = draftOf(['film']);
+      await ctx.run(draft.ask);
+      home.isAway = true;
+      await ctx.run(draft.foretellNight);
+      expect((draft.canWait, draft.night), (true, null));
+    });
+  });
+
+  test('an order says what the examples of the plugin say', () {
+    final says = _example('waiting')['says']! as Map<String, Object?>;
+    final order = NightOrder((says['orders']! as List<Object?>).single! as Map<String, Object?>);
+    expect(
+      (order.id, order.state, order.progress, order.size, order.readyAt),
+      ('7c1e0a9b8d6f4e2c9a1b3c5d7e9f0a2b', NightState.waiting, 0, 90000000, DateTime.utc(2026, 12, 28, 0, 1)),
+    );
+    expect(order.facts, const StreamFacts(codec: 'h264', width: 1280, height: 532, bitrate: 4000000));
+    final states = _example('states').keys.toSet().difference({'off', 'unknown'});
+    expect(states.difference({for (final state in NightState.values) state.word}), isEmpty);
+    // A word of a later time.
+    expect(const NightOrder({'state': 'resting'}).state, NightState.waiting);
+  });
+}

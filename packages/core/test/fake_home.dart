@@ -61,6 +61,9 @@ class FakeHome implements ApiTransport, FileReader {
   /// What an answer waits for.
   Future<void>? Function(ApiRequest request)? hold;
 
+  /// What our plugin there says. Null on a server without it.
+  ApiResponse Function(ApiRequest request, String token)? plugin;
+
   List<String> to(String start) => [...requests.where((request) => request.startsWith(start))];
 
   /// [bytes] is the length of its file, for a title that has one.
@@ -194,6 +197,10 @@ class FakeHome implements ApiTransport, FileReader {
     final token = RegExp('Token="([^"]*)"').firstMatch(headers['Authorization']!)?[1];
     if (token == null) {
       return const ApiResponse(401);
+    }
+
+    if (uri.path.startsWith('/everyfin/')) {
+      return plugin?.call(request, token) ?? const ApiResponse(404);
     }
 
     final answer = _answer(method, uri, body, token);
