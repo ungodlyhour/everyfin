@@ -46,9 +46,9 @@ async function open(browser, { search = '', isBroken = false } = {}) {
   runInContext(script, createContext(page));
   await new Promise(setImmediate);
   /** Whether the app hears of a [key]. */
-  const press = (key) => {
+  const press = (key, { isTrusted = true } = {}) => {
     let isHeard = true;
-    const event = { key, code: key, stopImmediatePropagation: () => (isHeard = false) };
+    const event = { key, code: key, isTrusted, stopImmediatePropagation: () => (isHeard = false) };
     for (const listener of listeners.keydown) listener(event);
     return isHeard;
   };
@@ -117,4 +117,10 @@ test('hears a key again that is pressed again at once', async () => {
 
   assert.deepEqual([press('MediaPlayPause'), press('MediaPlayPause')], [true, true]);
   assert.equal(page.everyfinIsFirst('play', 'control'), false);
+});
+
+test('leaves the keys of the browser to it, but for one that a script presses', async () => {
+  const { press } = await open(CHROME);
+
+  assert.deepEqual([press('BrowserBack'), press('BrowserBack', { isTrusted: false })], [false, true]);
 });

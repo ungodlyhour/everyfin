@@ -7,9 +7,10 @@
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   // What belongs to the browser stays with it, so the app never hears of these: the size of the page, going back and forward,
-  // the whole screen with the browser's own key, and the end of the browser.
+  // the whole screen with the browser's own key, and the end of the browser. A key that a script presses was never the browser's.
   const zooms = new Set(['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0']);
-  const isOfBrowser = ({ key, code, ctrlKey, metaKey, altKey }) => {
+  const isOfBrowser = ({ key, code, ctrlKey, metaKey, altKey, isTrusted }) => {
+    if (!isTrusted) return false;
     if (key === 'F11' || key === 'BrowserBack' || key === 'BrowserForward') return true;
     if (altKey) return !isMac && !ctrlKey && !metaKey && (key === 'ArrowLeft' || key === 'ArrowRight');
     if (!ctrlKey && !metaKey) return false;
