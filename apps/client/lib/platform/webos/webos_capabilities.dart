@@ -25,19 +25,39 @@ const _sdr = [VideoRangeType.sdr];
 
 /// A file may have a second layer that the TV passes over.
 const _hdrInFiles = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus];
+
+/// Where a TV from before webOS 26 sees that a film is in Dolby Vision. In an MKV it does not before webOS 25, as jellyfin-web has it,
+/// and shows wrong colours then. Of the pieces that a server makes nobody has said anything.
+const _dolbyVisionInFiles = {
+  'mp4': [VideoRangeType.dovi],
+  'm4v': [VideoRangeType.dovi],
+  'mov': [VideoRangeType.dovi],
+};
 const _dolbyVisionTags = ['dvh1', 'dvhe'];
 const _fullHd = (width: 1920, height: 1080);
 const _uhd = (width: 3840, height: 2160);
 const _uhd8 = (width: 7680, height: 4320);
 
-/// LG TVs with webOS 26. A TV says what its screen can do, but not what it decodes, so that is what LG publishes for each size
-/// of screen: https://webostv.developer.lge.com/develop/specifications/video-audio-260
+/// What the versions are called that LG sells as webOS 24 and 26.
+const _webos24 = 9;
+const _webos26 = 11;
+
+/// A TV says what its screen can do, but not what it decodes, so that is what LG publishes for each size of screen:
+/// https://webostv.developer.lge.com/develop/specifications/video-audio-260. For webOS 5 to 25 there is such a page as well, and all of
+/// them have the same picture formats. A TV that lacks one of these all the same says so when a film begins, and the server converts it.
 PlaybackCapabilities webosCapabilities(WebosFacts facts) {
+  final system = facts.systemNumber ?? _webos26;
+  final isOld = system < _webos26;
   final width = facts.panelWidth ?? _fullHd.width;
   final isFullHd = width <= _fullHd.width;
   // LG has none with 4K that lacks it.
   final hasHdr = facts.hasHdr ?? !isFullHd;
   final hasDolbyVision = hasHdr && (facts.hasDolbyVision ?? false);
+  final sounds = [
+    // LG has the first in its lists from webOS 24 on. Somebody's TV with webOS 5.6 refused the second.
+    ..._sound.where((codec) => !(codec == 'opus' && system < _webos24) && !(codec == 'vorbis' && isOld)),
+    if (facts.hasDts ?? false) 'dts',
+  ];
   final size = isFullHd ? _fullHd : _uhd;
   // Of the 8K ones, some do not decode VP9 that large.
   final is8k = width >= _uhd8.width;
@@ -48,18 +68,22 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
     int? level,
     int bits = 10,
     List<RateLimit> rates = const [(above: 0, perSecond: 60)],
-  }) => VideoSupport(
-    codec: codec,
-    maxWidth: size.width,
-    maxHeight: size.height,
-    maxBitDepth: bits,
-    maxLevel: level,
-    ranges: hasHdr && bits > 8 ? [..._hdr, if (codec == 'hevc' && hasDolbyVision) VideoRangeType.dovi] : _sdr,
-    rangesInFiles: hasHdr && codec == 'hevc' ? _hdrInFiles : const [],
-    refusedTags: codec == 'hevc' && !hasDolbyVision ? _dolbyVisionTags : const [],
-    profiles: codec == 'hevc' ? const ['Main', 'Main 10'] : const [],
-    rates: rates,
-  );
+  }) {
+    final isDolbyVision = codec == 'hevc' && hasDolbyVision;
+    return VideoSupport(
+      codec: codec,
+      maxWidth: size.width,
+      maxHeight: size.height,
+      maxBitDepth: bits,
+      maxLevel: level,
+      ranges: hasHdr && bits > 8 ? [..._hdr, if (isDolbyVision && !isOld) VideoRangeType.dovi] : _sdr,
+      rangesInFiles: hasHdr && codec == 'hevc' ? _hdrInFiles : const [],
+      rangesIn: isDolbyVision && isOld ? _dolbyVisionInFiles : const {},
+      refusedTags: codec == 'hevc' && !hasDolbyVision ? _dolbyVisionTags : const [],
+      profiles: codec == 'hevc' ? const ['Main', 'Main 10'] : const [],
+      rates: rates,
+    );
+  }
 
   return PlaybackCapabilities(
     containers: _files,
@@ -85,7 +109,13 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
       for (final codec in const ['vp8', 'mpeg2video', 'mpeg1video', 'mpeg4']) describe(codec, size: _fullHd, bits: 8),
     ],
     // TrueHD is in none of LG's lists.
-    audioCodecs: [..._sound, if (facts.hasDts ?? false) 'dts'],
+    audioCodecs: sounds,
+    // It is in none of LG's lists for an MKV, only as a file of its own.
+    soundsIn: isOld
+        ? {
+            'mkv': [...sounds.where((codec) => codec != 'flac')],
+          }
+        : const {},
     segmentFormat: SegmentFormat.ts,
     // One is ready as soon as the server has listened to the channel.
     channelPieceSeconds: 2,

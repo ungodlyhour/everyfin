@@ -64,13 +64,15 @@ class WebosFacts {
 
   final String? model;
 
-  /// 11 for webOS 26.
   final String? system;
   final String? firmware;
   final int? panelWidth;
   final bool? hasHdr;
   final bool? hasDolbyVision;
   final bool? hasDts;
+
+  /// Its first number, which is 11 for webOS 26.
+  int? get systemNumber => int.tryParse(system?.split('.').first ?? '');
 
   /// Whether the TV has said what its screen can do.
   bool get isReported => panelWidth != null && hasHdr != null;
