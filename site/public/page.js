@@ -228,13 +228,11 @@
   row.classList.add('yours');
   row.prepend(tag);
   row.parentElement.prepend(row);
-  if (kind !== 'lg') {
-    const own = document.getElementById('own');
-    const short = { android: 'Android', ios: /iPhone/.test(agent) ? 'iPhone' : 'iPad' }[kind] || row.dataset.short;
-    own.textContent = `Get it for ${short}`;
-    own.hash = kind;
-    const others = document.getElementById('others');
-    others.textContent = 'Other devices';
-    others.hash = 'get';
-  }
+  const own = document.getElementById('own');
+  const short = { android: 'Android', ios: /iPhone/.test(agent) ? 'iPhone' : 'iPad' }[kind] || row.dataset.short;
+  own.textContent = `Get it for ${short}`;
+  own.hash = kind;
+  const others = document.getElementById('others');
+  others.textContent = 'Other devices';
+  others.hash = 'get';
 })();
