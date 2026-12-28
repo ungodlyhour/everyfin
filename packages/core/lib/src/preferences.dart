@@ -136,6 +136,7 @@ class DevicePreferences {
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
+      isCarAppExplained = Setting.flag(store, 'car_app_explained', initial: false),
       timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
@@ -160,6 +161,9 @@ class DevicePreferences {
 
   /// Whether Chromecasts may be looked for and used from here.
   final Setting<bool> usesCasts;
+
+  /// Whether somebody has read on this phone what there is to know about the app for the screen of a car.
+  final Setting<bool> isCarAppExplained;
 
   /// Whether what someone takes along may come where every byte costs something, unless they say otherwise for one.
   final Setting<bool> downloadsMayCost;

@@ -10,6 +10,9 @@ import io.flutter.plugin.common.MethodChannel
 private const val DOOR = "org.everyfin.SiblingDoor"
 private const val WORD = "word"
 
+/** In the manifest of a copy that takes the place of one with the screen of a car in it, see `src/formerCar`. */
+private const val FORMER_CAR = "org.everyfin.formerCar"
+
 /** The name of the app for the screen of a car beside the usual one that is called [name], and the other way round. */
 fun findSibling(name: String) = if (name.endsWith(CAR_APP)) name.removeSuffix(CAR_APP) else name + CAR_APP
 
@@ -37,6 +40,7 @@ class Sibling(private val app: Context, private val front: Front, messenger: Bin
                 }
                 "find" -> result.success(find())
                 "say" -> result.success(say(call.arguments as String))
+                "isMissed" -> result.success(isMissed())
                 else -> result.notImplemented()
             }
         }
@@ -63,6 +67,11 @@ class Sibling(private val app: Context, private val front: Front, messenger: Bin
     }
 
     private fun newWay() = Intent().setComponent(ComponentName(name, DOOR))
+
+    private fun isMissed(): Boolean {
+        val own = packages.getApplicationInfo(app.packageName, PackageManager.GET_META_DATA).metaData
+        return own?.getBoolean(FORMER_CAR) == true && find() == "none"
+    }
 
     /** Returns whether it is there to hear that. */
     private fun say(word: String) = find() == "ready" && front.open(newWay().putExtra(WORD, word))

@@ -3,6 +3,9 @@ const appVersion = devBridgeUrl == '' ? '0.5.0' : '0.5.0 (development)';
 const sourceAddress = 'github.com/zackpollard/everyfin';
 const releasesPage = 'https://$sourceAddress/releases';
 
+/// Where the newest app for the screen of a car is, see `docs/car.md`.
+final carAppAddress = Uri.parse('$releasesPage/latest/download/everyfin-car.apk');
+
 /// What the app does with what it knows about people. Shops want it in the app, so it has to stay there.
 const privacyAddress = 'everyfin.org/privacy';
 

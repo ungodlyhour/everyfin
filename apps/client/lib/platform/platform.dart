@@ -333,6 +333,9 @@ abstract interface class Sibling {
 
   /// Opens it with a [word]. Returns whether it is there to hear that.
   Future<bool> say(String word);
+
+  /// Whether this is a usual app that had the screen of a car in it up to 0.5.0, and the app for that is not here.
+  Future<bool> isMissed();
 }
 
 /// What the app does itself of what its menus offer.

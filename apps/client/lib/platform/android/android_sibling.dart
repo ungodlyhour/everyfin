@@ -21,4 +21,7 @@ class AndroidSibling implements Sibling {
 
   @override
   Future<bool> say(String word) async => (await _channel.invokeMethod<bool>('say', word))!;
+
+  @override
+  Future<bool> isMissed() async => (await _channel.invokeMethod<bool>('isMissed'))!;
 }

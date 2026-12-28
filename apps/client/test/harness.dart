@@ -823,6 +823,10 @@ class FakeSibling implements Sibling {
 
   /// What it was told.
   final heard = <SiblingWord>[];
+  bool isGone = false;
+
+  @override
+  Future<bool> isMissed() async => isGone;
 
   @override
   Future<void> begin(void Function(String word) onWord) async {

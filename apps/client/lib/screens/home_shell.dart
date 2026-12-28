@@ -1,3 +1,4 @@
+import 'car_app_notes.dart';
 import 'dart:async';
 
 import 'package:core/core.dart';
@@ -734,22 +735,24 @@ class _TabsState extends State<_Tabs> {
       onTurn: _askAgain,
       child: NewVersionHost(
         isFree: !widget.areKept && _index == _homeIndex,
-        child: WithMusicStrip(
-          places: _hasBar ? _buildBar(context) : null,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: RemoteArea(canFocus: false, onPress: _onContentPress, child: _buildPages()),
-              ),
-              if (!_hasBar && _platform.isNear) _buildFade(context),
-              if (!_hasBar)
-                PositionedDirectional(
-                  top: Room.of(context).barTop,
-                  start: Room.marginsOf(context, inset: 20).start,
-                  end: Room.marginsOf(context, inset: 20).end,
-                  child: _buildLine(context),
+        child: CarAppNotes(
+          child: WithMusicStrip(
+            places: _hasBar ? _buildBar(context) : null,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: RemoteArea(canFocus: false, onPress: _onContentPress, child: _buildPages()),
                 ),
-            ],
+                if (!_hasBar && _platform.isNear) _buildFade(context),
+                if (!_hasBar)
+                  PositionedDirectional(
+                    top: Room.of(context).barTop,
+                    start: Room.marginsOf(context, inset: 20).start,
+                    end: Room.marginsOf(context, inset: 20).end,
+                    child: _buildLine(context),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

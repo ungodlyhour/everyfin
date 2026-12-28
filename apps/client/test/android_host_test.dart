@@ -122,6 +122,14 @@ void main() {
     }
   });
 
+  test('knows a copy that takes the place of one with the screen of a car in it, and is the usual app in all else', () {
+    final former = File('android/app/src/formerCar/AndroidManifest.xml').readAsStringSync();
+    final [name] = [...findAll('android:name="([^"]+)"', former)];
+
+    expect(read('kotlin/org/everyfin/Sibling.kt'), contains('const val FORMER_CAR = "$name"'));
+    expect(File('../../tool/toolchain/former_car.txt').readAsLinesSync().first, '+A: name="$name"');
+  });
+
   group('the app for the screen of a car', () {
     final car = File('android/app/src/carApp/AndroidManifest.xml').readAsStringSync();
     final (removed, replaced) = (
