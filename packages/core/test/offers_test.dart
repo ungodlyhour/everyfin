@@ -238,7 +238,65 @@ void main() {
       ('chapters without names', {0.0: 'Chapter 1', 19.0: 'Chapter 2'}, <String>[]),
       ('two that start at once', {0.0: 'Intro', 0.001: 'Story'}, <String>[]),
     ]) {
-      test('goes by the whole names of $what', () => expect(find(chapters), parts));
+      test('recognises the parts of $what', () => expect(find(chapters), parts));
+    }
+
+    for (final (intro, ending) in [
+      ('Introduction', 'Ending Theme'),
+      ('Opening Theme', 'Ending Song'),
+      ('Opening Title', 'Outro Theme'),
+      ('Opening Sequence', 'Ending Sequence'),
+      ('Theme Song', 'Outro Song'),
+      ('Opening Song', 'Closing Titles'),
+      ('Intro Sequence', 'Outro Sequence'),
+      ('Main Title', 'End Titles'),
+      ('Main Title & Credits', 'Closing Theme'),
+      ('Part 1 - Opening', 'Part 4 - Ending'),
+      ('OP 1: First Light', 'ED – Last Light'),
+      ('OP1', 'ED2'),
+      ('Vorspann', 'Abspann'),
+      ('Générique de début', 'Générique de fin'),
+      ('Créditos iniciales', 'Créditos finales'),
+      ('Introducción', 'Créditos'),
+      ('Créditos iniciais', 'Créditos finais'),
+      ('Abertura', 'Encerramento'),
+      ('Sigla iniziale', 'Sigla finale'),
+      ('Заставка', 'Титры'),
+      ('Опенинг', 'Эндинг'),
+      ('オープニング', 'エンディング'),
+      ('片头曲', '片尾曲'),
+      ('片頭', '片尾'),
+    ]) {
+      test('offers "$intro" and "$ending" in an episode only', () {
+        final chapters = {0.0: intro, 1.5: 'Story', 19.0: ending};
+        expect(find(chapters), ['Intro 0-90', 'Outro 1140-1200']);
+        expect(find(chapters, isEpisode: false), isEmpty);
+      });
+    }
+
+    for (final (start, end, type) in [
+      ('Intro Start', 'Intro End', 'Intro'),
+      ('Chapter 2: INTRO', 'End of intro', 'Intro'),
+      ('Opening Theme: First Light', 'Opening Theme - End', 'Intro'),
+      ('Opening Credits, First Light', 'Opening Credits End', 'Intro'),
+      ('OP: First Light', 'OP End', 'Intro'),
+      ('ED: Last Light', 'End of ED', 'Outro'),
+      ('Previously on the show', 'Recap End', 'Recap'),
+      ('Part 3 - Preview', 'End of preview', 'Preview'),
+      ('次回予告', 'Preview End', 'Preview'),
+    ]) {
+      test('offers only the part between "$start" and "$end"', () {
+        expect(find({0.0: start, 1.0: end, 2.0: 'Story'}), ['$type 0-60']);
+      });
+    }
+
+    for (final names in [
+      ['op', 'Op', 'The Opening Night', 'Opening Night'],
+      ['ed', 'Ed', 'Where is Ed?', 'The Ending We Wanted'],
+    ]) {
+      test('offers none of ${names.join(', ')}', () {
+        expect(find({for (final (i, name) in names.indexed) i.toDouble(): name, 5.0: 'Story'}), isEmpty);
+      });
     }
 
     test('leaves out names that mean a part of the story in a film', () {
@@ -274,6 +332,67 @@ void main() {
 
     final intro = newSegment('Intro', Duration.zero, _at(1));
     final credits = newSegment('Outro', _at(18), _at(20));
+
+    for (final (what, protocol, id) in [('on resuming', 'Rtsp', 'e1'), ('on going straight on', 'Http', 'e2')]) {
+      test('offers a late intro from $protocol $what, asking nothing for a file that has none', () async {
+        final ctx = TestContext();
+        for (final episode in ['e1', 'e2']) {
+          final item = ctx.server.answers['GET /Items/$episode']! as Map<String, Object?>;
+          final source = (item['MediaSources']! as List<Map<String, Object?>>).single;
+          source['Protocol'] = id == episode ? protocol : 'File';
+          source['HasSegments'] = false;
+        }
+        final answer = ctx.server.answers['GET /MediaSegments/$id'] = Completer<Object?>();
+        await ctx.sut.play(BaseItemDto(newItem('e1')), from: id == 'e1' ? _at(0, 20) : Duration.zero);
+        if (id == 'e2') {
+          await ctx.finishItem();
+          await ctx.wait(upNextCountdown);
+          expect(ctx.playing, 'e2');
+        }
+        await ctx.wait(Duration.zero);
+        expect(ctx.sut.offer.value, isNull);
+        if (id == 'e2') {
+          expect(ctx.server.to('/MediaSegments/e1'), isEmpty);
+        }
+
+        answer.complete({
+          'Items': [intro],
+        });
+        await pumpEventQueue();
+        await ctx.wait(Duration.zero);
+        expect(ctx.sut.offer.value, isA<SkipOffer>().having((offer) => offer.segment.end, 'end', _at(1)));
+      });
+    }
+
+    for (final (chapter, types) in [
+      ('Ending', [MediaSegmentType.intro, MediaSegmentType.outro]),
+      ('Opening', [MediaSegmentType.intro]),
+    ]) {
+      test('offers the intro of another version before its "$chapter" chapter arrives and only once', () async {
+        final ctx = newContext(const []);
+        final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+        final sources = item['MediaSources']! as List<Map<String, Object?>>;
+        sources.add({...sources.single, 'Id': 'other'});
+        final chapters = ctx.server.answers['GET /Items/other'] = Completer<Object?>();
+        ctx.server.answers['GET /MediaSegments/other'] = {
+          'Items': [intro],
+        };
+        await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(sourceId: 'other'));
+        await ctx.wait(Duration.zero);
+        expect(ctx.sut.offer.value, isA<SkipOffer>());
+
+        ctx.sut.dismissOffer();
+        chapters.complete({
+          'Chapters': [
+            {'Name': chapter, 'StartPositionTicks': _at(19).inTicks},
+          ],
+        });
+        await pumpEventQueue();
+        await ctx.wait(Duration.zero);
+        expect(ctx.sut.offer.value, isNull);
+        expect(ctx.sut.parts.value.map((part) => part.type), types);
+      });
+    }
 
     test('asks for no segments when nobody cares about any', () async {
       final ctx = newContext([intro]);

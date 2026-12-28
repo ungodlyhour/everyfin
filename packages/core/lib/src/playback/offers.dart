@@ -89,6 +89,12 @@ class OfferWatch {
     _isSkipHidden = _isNextHidden = _hasOfferedNext = false;
   }
 
+  /// Fill in only the kinds the server did not find, keeping any offer that was already dismissed.
+  void addNamedParts(List<Segment> parts) {
+    final known = {for (final segment in _segments) segment.type};
+    _segments = _join([..._segments, ...parts.where((part) => !known.contains(part.type))]);
+  }
+
   /// Two detectors on a server find the same intro, and hardly ever agree about the second it starts.
   static List<Segment> _join(List<Segment> segments) {
     final joined = <Segment>[];
@@ -119,7 +125,10 @@ class OfferWatch {
     _wanted = to < from || found == _wanted ? found : null;
   }
 
-  Segment? _find(Duration position) => segments.where((segment) => segment.contains(position)).lastOrNull;
+  Segment? _find(Duration position) {
+    final here = segments.where((segment) => segment.contains(position));
+    return here.where((segment) => !segment.isGuessed).lastOrNull ?? here.lastOrNull;
+  }
 
   SegmentAction _actionFor(Segment segment) => _person.segmentAction(segment.type).value;
 

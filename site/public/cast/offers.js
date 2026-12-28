@@ -11,7 +11,8 @@ export function watchOffers(parts, { actions, isEpisode }) {
   let current = null;
   let wanted = null;
   let last = null;
-  const find = (at) => segments.filter((part) => part.start <= at && at < part.end).pop() || null;
+  const wantedParts = segments.filter(({ type }) => actions[type] && actions[type] !== 'none');
+  const find = (at) => wantedParts.filter((part) => part.start <= at && at < part.end).pop() || null;
   /** Whether nothing worth seeing comes after these credits. The [end] is 0 when nobody knows it. */
   const isLast = (part, end) => part.type === 'Outro' && end > 0 && part.end >= end - CLOSING && !segments.some((other) => other !== part && other.end > part.end);
   return {

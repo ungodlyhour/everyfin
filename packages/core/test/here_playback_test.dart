@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -85,6 +86,33 @@ void main() {
     await ctx.run(ctx.downloads.refresh);
     expect(home.marks['ann/film'], containsPair('PlayCount', 2));
   });
+
+  for (final (protocol, hasSegments) in [('Http', false), ('File', true)]) {
+    test('offers the intro saved from $protocol offline, even over a chapter called Recap', () async {
+      home.addSeries(episodes: 1);
+      final episode = home.items['s1e1']!;
+      final source = (episode['MediaSources']! as List<Map<String, Object?>>).single;
+      source['Protocol'] = protocol;
+      source['HasSegments'] = hasSegments;
+      episode['Chapters'] = [
+        {'Name': 'Recap', 'StartPositionTicks': 50000000},
+        {'Name': 'Story', 'StartPositionTicks': 600000000},
+      ];
+      home.source.files['/MediaSegments/s1e1'] = utf8.encode('{"Items":[{"Type":"Intro","EndTicks":600000000}]}');
+      await ctx.take('s1e1');
+      home.isAway = true;
+      await ctx.run(sut.client.look);
+      sut.person.segmentAction(MediaSegmentType.recap).value = SegmentAction.ask;
+
+      await sut.play('s1e1');
+      await sut.goTo(const Duration(seconds: 10));
+
+      expect(
+        sut.player.offer.value,
+        isA<SkipOffer>().having((offer) => offer.segment.type, 'part', MediaSegmentType.intro),
+      );
+    });
+  }
 
   group('a server that takes long to fail', () {
     setUp(

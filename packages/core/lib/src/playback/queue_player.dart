@@ -1525,10 +1525,20 @@ class QueuePlayer {
     _hasExtras = true;
     final attempt = _attempt;
     final source = playback.state.value.source;
-    final (segments, _) = await (_getSegments(source), _loadChapters()).wait;
-    if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
-      final known = {for (final segment in segments) segment.type};
-      _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
+    bool isCurrent() => attempt == _attempt && source?.id == playback.state.value.source?.id;
+
+    final loading = _loadChapters();
+    final segments = await _getSegments(source);
+    if (!isCurrent()) {
+      return;
+    }
+
+    _offers.begin(segments);
+    parts.value = _offers.segments;
+    // Another version's chapters may take longer than its intro.
+    await loading;
+    if (isCurrent() && chapters.value.isNotEmpty) {
+      _offers.addNamedParts(_getNamedParts());
       parts.value = _offers.segments;
     }
   }
@@ -1557,8 +1567,11 @@ class QueuePlayer {
   Future<List<Segment>> _getSegments(MediaSourceInfo? source) async {
     const types = PersonPreferences.segmentTypes;
     final isWanted = types.any((type) => _person.segmentAction(type).value != SegmentAction.none);
-    final hasSegments = source?.hasSegments ?? false;
-    return hasSegments && isWanted ? _extras.getSegments(source!.id!, types: types) : const [];
+    // Jellyfin only checks HasSegments for files, even when a link has segments of its own.
+    final isLink = (source?.protocol ?? MediaProtocol.file) != MediaProtocol.file;
+    final mayHaveParts = source?.hasSegments == true || (isLink && !_isHeard && !playback.state.value.isLive);
+    final id = source?.id;
+    return id != null && mayHaveParts && isWanted ? _extras.getSegments(id, types: types) : const [];
   }
 
   void _followOffers() {

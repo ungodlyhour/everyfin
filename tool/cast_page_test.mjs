@@ -83,6 +83,13 @@ suite('offers', () => {
   const film = { end: 1200, hasNext: true };
   const watch = (actions, isEpisode = false) => watchOffers(parts, { actions, isEpisode });
 
+  for (const actions of [{ Intro: 'ask' }, { Intro: 'ask', Recap: 'none' }]) {
+    test(`offers the intro when the overlapping recap is ${actions.Recap || 'unset'}`, () => {
+      const sut = watchOffers([part('Intro', 10, 60), part('Recap', 10, 30)], { actions, isEpisode: true });
+      assert.equal(sut.follow(15, film).type, 'Intro');
+    });
+  }
+
   test('offers what is asked for, and not for the last moment of it', () => {
     const sut = watch({ Intro: 'ask' });
     assert.deepEqual(sut.follow(5, film), {});
