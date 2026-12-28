@@ -638,7 +638,7 @@ suite('The page around the app', () => {
 
   /** A window in a frame, in which the app hears of [heard]. [ran] is what the page around is asked for. */
   function openFrame({ host = {}, scale = 1, films = [] } = {}) {
-    const [heard, ran] = [[], []];
+    const [heard, ran, draws] = [[], [], []];
     const page = {
       ...openEar(),
       visualViewport: openEar(),
@@ -647,6 +647,7 @@ suite('The page around the app', () => {
       HTMLElement: class { focus() { ran.push('focus'); } },
       document: { documentElement: {}, body: { dispatchEvent: (event) => page.dispatchEvent(event) }, activeElement: null, querySelectorAll: () => films },
       get devicePixelRatio() { return 2; },
+      requestAnimationFrame: (draw) => draws.push(draw),
     };
     const around = { canFill: true, isFull: false, isMeant: true, fill: (isFull) => ran.push(['fill', isFull]), leave: (step) => ran.push(['leave', step]), ...host };
     const shared = shareFrame(page, around);
@@ -658,7 +659,7 @@ suite('The page around the app', () => {
       page.dispatchEvent(event);
       return !event.isPrevented;
     };
-    return { page, around, shared, heard, ran, type };
+    return { page, around, shared, heard, ran, type, draws };
   }
 
   test('gets its keys back, and goes back in the app as a remote does', () => {
@@ -718,6 +719,27 @@ suite('The page around the app', () => {
     assert.equal(red, (200 + 180 + 120 + 60) / 4);
     assert.deepEqual(mix(points([80, 80, 80], [40, 40, 40])), [60, 60, 60]);
     assert.deepEqual(mix(points([0, 0, 0])), [0, 0, 0]);
+  });
+
+  test('says when there may be something new on the screen, and only then', () => {
+    const film = () => ({ shown: [], requestVideoFrameCallback(next) { this.shown.push(next); } });
+    const films = [film()];
+    const { page, shared, draws } = openFrame({ films });
+    let count = 0;
+    shared.watch(() => count++);
+    assert.equal(count, 1);
+
+    films[0].shown.shift()();
+    films[0].shown.shift()();
+    assert.equal(count, 3, 'a picture of the film');
+    assert.equal(films[0].shown.length, 1);
+
+    let drawn;
+    page.requestAnimationFrame((time) => (drawn = time));
+    assert.equal(count, 3, 'nothing is drawn yet');
+    films.push(film());
+    draws.shift()(20);
+    assert.deepEqual([drawn, count, films.map(({ shown }) => shown.length)], [20, 4, [1, 1]], 'the app has drawn, and there is another film');
   });
 
   test('has only those films go on that were playing', () => {

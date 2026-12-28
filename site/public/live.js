@@ -1,17 +1,15 @@
 // The app itself, in the TV of the start page. page.js fetches this and live.css once somebody wants to try it out. What the
 // frame shows is /try/: the web app as it is, with a server that is only pretended inside of it (site/try). It is never taken out
 // of the page and put in again, which would load it anew: filling the screen and going back only gives it another size.
+import { Light } from './light.js';
 
 /** The pictures on the TV are those of a window this large. So the app stands where the picture was, line for line. */
 const WINDOW = { width: 1280, height: 720 };
 /** In points. On a smaller TV, or a phone on its side, nobody finds anything, so there the app has all of the window from the beginning. */
 const [SMALLEST_TV, SMALLEST_TABLET] = [640, 600];
 /** In milliseconds: how long nothing may come until the line counts as gone, how long the pictures of the first page are waited
-    for, how long a press may take, when to say that it takes long, how long a word on the whole screen stays, and how often the
-    room looks at the screen. */
-const [PATIENCE, PICTURES, PRESS, LONG, WORD, LOOK] = [45_000, 2500, 400, 4000, 6000, 1500];
-/** So often in a row the browser may be late with drawing until the light in the room stands still. */
-const LATE = 2;
+    for, how long a press may take, when to say that it takes long, and how long a word on the whole screen stays. */
+const [PATIENCE, PICTURES, PRESS, LONG, WORD] = [45_000, 2500, 400, 4000, 6000];
 /** Below this part of the TV in sight, nobody watches. */
 const IN_SIGHT = .3;
 
@@ -65,14 +63,6 @@ const button = (name, words, onPress) => {
 const KEYS = new Set(['Arrows', 'Enter', 'Backspace', 'Esc']);
 const write = (words) => words.map((word) => (KEYS.has(word) ? make('kbd', { textContent: word }) : word));
 const pause = (time) => new Promise((done) => setTimeout(done, time));
-/** Whether the browser draws at least 30 pictures a second at the moment. */
-const keepsUp = async () => {
-  const start = performance.now();
-  for (let drawn = 0; drawn < 12; drawn++) {
-    await new Promise(requestAnimationFrame);
-  }
-  return performance.now() - start < 400;
-};
 
 let styled;
 /** What the page has to look like for the app, before anything of it is shown. */
@@ -103,6 +93,7 @@ export class Live extends EventTarget {
   #isInSight = true;
   /** Whether what the app begins with has to play. Its button is the one that is highlighted. */
   #plays;
+  #light;
 
   constructor({ address = '', asksWho = false, plays = false }) {
     super();
@@ -279,6 +270,7 @@ export class Live extends EventTarget {
       root.classList.toggle('is-filled', isFilled);
       this.stage.classList.toggle('is-filled', isFilled);
       this.#leaveAround(isFilled);
+      this.#light?.wake();
     }
     this.stage.classList.toggle('is-full', this.isFull);
     // What the button of the app shows, and what is under the finger, are up to date again.
@@ -391,6 +383,7 @@ export class Live extends EventTarget {
       if (isInSight !== this.#isInSight) {
         this.#isInSight = isInSight;
         isInSight ? this.app.frame.goOn() : this.app.frame.hold();
+        this.#light?.wake();
       }
     }, { threshold: [0, IN_SIGHT] });
     watch.observe(this.stage);
@@ -400,34 +393,20 @@ export class Live extends EventTarget {
   /** By night the screen is the only light. A lamp without a colour of its own takes on that of what is there. */
   #lightRoom() {
     const lamps = document.querySelector('.set .lamps');
-    const lamp = make('div', { className: 'lamp glow' }, make('img', { src: lamps.querySelector('img').currentSrc, alt: '' }), make('div'));
+    const paper = make('canvas', { width: 4, height: 1 });
+    const lamp = make('div', { className: 'lamp glow' }, make('img', { src: lamps.querySelector('img').currentSrc, alt: '' }), paper);
+    // Day has the sun, and the whole screen no room around it. Without movement the light does not follow a film either.
+    const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches && this.app.frame.isPlaying;
+    this.#light = new Light(paper.getContext('2d'), () => (!this.app || this.isFilled || !this.#isInSight || !lamps.clientWidth || isStill() ? undefined : this.app.frame.look()));
     lamps.append(lamp);
+    this.app.frame.watch(() => this.#light?.wake());
+    // It changes its size when it gets dark.
+    const night = new ResizeObserver(() => this.#light.wake());
+    night.observe(lamps);
     requestAnimationFrame(() => lamp.classList.add('is-on'));
-    const paint = ([left, right] = []) => {
-      lamp.style.setProperty('--left', toLight(left));
-      lamp.style.setProperty('--right', toLight(right));
-    };
-    let late = 0;
-    const look = async () => {
-      // Day has the sun, and the whole screen no room around it. Without movement the light does not follow a film either.
-      const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches && this.app?.frame.isPlaying;
-      if (this.isFilled || !this.#isInSight || document.hidden || isStill || getComputedStyle(lamps).display === 'none') {
-        return;
-      }
-
-      paint(this.app?.frame.look() ?? []);
-      // Without a graphics card so much light is a lot of work, and what is in the TV comes first.
-      late = (await keepsUp()) ? 0 : late + 1;
-      if (late === LATE) {
-        clearInterval(timer);
-        lamp.classList.add('is-calm');
-        paint();
-      }
-    };
-    const timer = setInterval(look, LOOK);
-    look();
     this.#ends.signal.addEventListener('abort', () => {
-      clearInterval(timer);
+      this.#light = null;
+      night.disconnect();
       lamp.classList.remove('is-on');
       setTimeout(() => lamp.remove(), 1000);
     });
@@ -473,19 +452,8 @@ export class Live extends EventTarget {
   }
 }
 
-/** What a TV gives even where it shows black. */
-const DARK = [5, 5, 6];
-
-/** A colour of the screen as the light that it gives, for a picture of the room with hardly any colour. */
-export function toLight(colour = [26, 28, 34]) {
-  const all = colour.map((part, at) => part + DARK[at]);
-  const most = Math.max(...all);
-  const strength = Math.min(1, .4 + most / 130);
-  return `rgb(${all.map((part) => Math.round(255 * strength * (part / most) ** 1.6)).join(' ')})`;
-}
-
 /** What this is, for as long as it is on. */
-export const HONEST = 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.';
+const HONEST = 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.';
 
 /** Who has the keys, for the place under the TV while the app is on. */
 export function tellKeys(live) {

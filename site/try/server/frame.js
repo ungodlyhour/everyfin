@@ -40,6 +40,7 @@ export function shareFrame(page, host) {
       return listFilms(page).some(({ paused }) => !paused);
     },
     look: () => look(page),
+    watch: (tell) => watch(page, tell),
   };
 }
 
@@ -116,7 +117,9 @@ const listFilms = ({ document }) => [...document.querySelectorAll('video')].filt
 function look(page) {
   const { document } = page;
   const { width, height } = PAPER;
-  const paper = (look.paper ??= Object.assign(document.createElement('canvas'), PAPER).getContext('2d', { willReadFrequently: true }));
+  // On the graphics card, where the films are: a whole picture that comes from there takes longer than these few points.
+  const paper = (look.paper ??= Object.assign(document.createElement('canvas'), PAPER).getContext('2d', { willReadFrequently: false }));
+  paper.imageSmoothingQuality = 'medium';
   paper.fillStyle = '#000';
   paper.fillRect(0, 0, width, height);
   // Only a canvas that is handed whole pictures may be looked at. One that WebGL draws on is empty after that in Safari, until
@@ -126,6 +129,30 @@ function look(page) {
   const halves = [0, width / 2].map((left) => mix(paper.getImageData(left, 0, width / 2, height).data));
   return halves.flat().some(Boolean) ? halves : null;
 }
+/** Calls [tell] each time that something new may be on the screen: a picture of a film, or what the app draws. It draws nothing while nothing changes. */
+function watch(page, tell) {
+  const known = new WeakSet();
+  const follow = (film) => {
+    known.add(film);
+    if (!film.requestVideoFrameCallback) return film.addEventListener('timeupdate', tell);
+    const next = () => film.requestVideoFrameCallback(() => {
+      tell();
+      next();
+    });
+    next();
+  };
+  const { requestAnimationFrame } = page;
+  const drawn = () => {
+    [...page.document.querySelectorAll('video')].filter((film) => !known.has(film)).forEach(follow);
+    tell();
+  };
+  page.requestAnimationFrame = (draw) => requestAnimationFrame.call(page, (time) => {
+    draw(time);
+    drawn();
+  });
+  drawn();
+}
+
 
 /** Red, yellow, green and so on, as directions on the wheel of colours. */
 const HUES = Array.from({ length: 12 }, (_, at) => [Math.cos((at * Math.PI) / 6), Math.sin((at * Math.PI) / 6)]);

@@ -60,14 +60,11 @@ kbd { display: inline-block; padding: 0 .45em; border-radius: .3em; background: 
 .bar .leave, .is-full .bar .fill { display: none }
 .is-full .bar .leave { display: inline-flex }
 
-/* The light of whatever is on the screen: a room with hardly any colour, and over it the two that live.js finds. */
-@property --left { syntax: "<color>"; inherits: true; initial-value: #6a6f7c }
-@property --right { syntax: "<color>"; inherits: true; initial-value: #6a6f7c }
+/* The light of whatever is on the screen: a room with hardly any colour, and over it the two that light.js finds, on four points. */
 .is-live .lamp:not(.glow) { opacity: 0 }
-.glow { isolation: isolate; transition: opacity .9s ease-out, --left 1.2s linear, --right 1.2s linear }
-.glow.is-calm { transition: none }
+.glow { isolation: isolate }
 .glow img { filter: saturate(.3) brightness(1.7) }
-.glow div { position: absolute; inset: 0; mix-blend-mode: multiply; background: linear-gradient(90deg, var(--left) 36%, var(--right) 64%) }
+.glow canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; will-change: transform }
 
 /* For fingers the bar is as small as it can be, and below what the app has along the upper edge. */
 .for-fingers .bar { left: auto; translate: none; right: .5rem; top: 4.2rem; padding: 0; border-radius: .8rem }
