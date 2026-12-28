@@ -382,6 +382,110 @@ void main() {
     });
   });
 
+  group('the next episodes', () {
+    const size = 9000000;
+
+    setUp(() {
+      home.addSeries(episodes: 5);
+      for (final MapEntry(key: id, value: item) in home.items.entries) {
+        if (item['Type'] == 'Episode') {
+          item['MediaSources'] = [fileOf(id), if (id == 's1e1') fileOf('large', bytes: 2 * size, bitrate: 8000000)];
+        }
+      }
+    });
+
+    Iterable<(DownloadKind, String?, int)> listWishes() => ctx.of().wishes.map(
+      (wish) => (wish.kind, wish.item.id, wish.kind == DownloadKind.next ? wish.readyCount : wish.titles.length),
+    );
+
+    test('come along with an episode or a season only once somebody wants that', () async {
+      for (final id in ['s1e1', 'season1']) {
+        final sut = await ask([id]);
+        expect((sut.hasReadyCount, sut.isNextOptional, sut.readyCount), (true, true, 0));
+      }
+      final sut = await ask(['s1e1']);
+      await ctx.run(sut.add);
+      expect(listWishes(), [(DownloadKind.title, 's1e1', 1)]);
+    });
+
+    test('count once, however many of them are chosen by themselves', () async {
+      final sut = await ask(['s1e1']);
+      await ctx.run(() => sut.chooseReadyCount(3));
+      expect((sut.size, sut.offer!.titles.length), (3 * size, 3));
+      await ctx.run(() => sut.chooseReadyCount(5));
+      expect(sut.size, 5 * size);
+      expect(sut.sizeIn(OfferPart.videos, _small), 5 * (100000 * 18 ~/ 8));
+      expect((await ctx.run(() => sut.foretell(_small))).map((one) => one.file.id), hasLength(5));
+
+      await ctx.run(() => sut.chooseReadyCount(0));
+      expect((sut.size, sut.offer!.titles.length), (size, 1));
+    });
+
+    test('are in the quality of the episode, which keeps its version and its sound', () async {
+      final sut = await ask(['s1e1']);
+      await ctx.run(() => sut.chooseReadyCount(2));
+      sut.chooseVersion(sut.files.last);
+      expect((sut.files.length, sut.size), (2, 3 * size));
+      await ctx.run(() => sut.chooseQuality(OfferPart.videos, _small));
+      sut
+        ..chooseSound(2)
+        ..chooseRemoval(isOn: true);
+      expect(sut.file?.source.id, 'large');
+      await ctx.run(() => sut.add(mayCost: true));
+      expect(listWishes(), [(DownloadKind.title, 's1e1', 1), (DownloadKind.next, 'series', 2)]);
+
+      final DownloadWish(:titles, :removesWatched, :mayCost, :quality) = ctx.of().wishes.last;
+      expect((removesWatched, mayCost, quality), (true, true, _small));
+      final files = [for (final title in titles) title.mediaSources.single];
+      expect([for (final file in files) (file.id, TitleCopy.of(file)?.audioIndex)], [('large', 2), ('s1e2', 1)]);
+      expect(ctx.of().wishes.first.removesWatched, isNull);
+    });
+
+    test('are always meant with a series, and only their number is to choose', () async {
+      final sut = await ask(['series']);
+      expect((sut.hasReadyCount, sut.isNextOptional, sut.readyCount), (true, false, 3));
+      await ctx.run(() => sut.chooseReadyCount(1));
+      expect(sut.size, size);
+      await ctx.run(sut.add);
+      expect(listWishes(), [(DownloadKind.next, 'series', 1)]);
+
+      expect((await ask(['film', 'series'])).hasReadyCount, isFalse);
+      expect((await ask(['film'])).hasReadyCount, isFalse);
+    });
+
+    test('of a series stay as many as they are when that is chosen among others', () async {
+      await ctx.take('series', kind: DownloadKind.next, readyCount: 2, removesWatched: true);
+      final sut = await ask(['film', 'series']);
+      await ctx.run(() => sut.chooseQuality(OfferPart.videos, _small));
+      await ctx.run(sut.add);
+      expect(listWishes(), [(DownloadKind.next, 'series', 2), (DownloadKind.title, 'film', 1)]);
+      final DownloadWish(:removesWatched, :quality) = ctx.of().wishes.first;
+      expect((removesWatched, quality), (true, _small));
+    });
+
+    test('are nothing to choose with an episode where they come already', () async {
+      await ctx.take('series', kind: DownloadKind.next);
+      expect((await ask(['s1e1'])).hasReadyCount, isFalse);
+      await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+      expect((await ask(['s1e1'])).hasReadyCount, isTrue);
+    });
+
+    test('are not here already when there are to be more of them, or they are to make room', () async {
+      for (var episode = 1; episode <= 3; episode++) {
+        home.addFile('/Items/s1e$episode/Download', size);
+      }
+      await ctx.take('series', kind: DownloadKind.next);
+      final sut = await ask(['series']);
+      expect(sut.isHereAlready, isTrue);
+      sut.chooseRemoval(isOn: true);
+      expect(sut.isHereAlready, isFalse);
+      await ctx.run(() => ctx.of().setRemoval(ctx.of().wishes.single, isOn: true));
+      expect(sut.isHereAlready, isTrue);
+      await ctx.run(() => sut.chooseReadyCount(2));
+      expect((sut.isHereAlready, sut.canCome, sut.size), (false, true, 0));
+    });
+  });
+
   test('a version that was chosen stays in any quality', () async {
     addFilm('film', files: [fileOf('film'), fileOf('large', bytes: 18000000, bitrate: 8000000)]);
     home.addFile('/Items/large/Download', 18000000);

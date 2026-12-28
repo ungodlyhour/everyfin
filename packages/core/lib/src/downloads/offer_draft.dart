@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../books/reading_facts.dart';
 import '../constants.dart';
+import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../playback/connection.dart';
@@ -44,15 +45,21 @@ class OfferDraft {
     required Logger logger,
     Quality videos = Quality.best,
     Quality music = Quality.best,
+    int readyCount = nextEpisodeCount,
+    this.removesWatched,
     this.replacing = const [],
   }) : _here = here,
        _canShrink = canShrink,
        _logger = logger,
        _qualities = {OfferPart.videos: videos, OfferPart.music: music},
+       _readyCount = items.any((item) => item.type == BaseItemKind.series) ? readyCount : 0,
        _version = replacing.length == 1 ? replacing.single.mediaSources.first.id : null;
 
   /// Each of them is taken by itself.
   final List<BaseItemDto> items;
+
+  /// See [DownloadWish.removesWatched].
+  bool? removesWatched;
 
   /// The copies in whose place these come, see [PersonDownloads.replace]. Without any they are chosen anew.
   final List<BaseItemDto> replacing;
@@ -60,12 +67,13 @@ class OfferDraft {
   final bool Function(BaseItemDto item) _canShrink;
   final Logger _logger;
   final Map<OfferPart, Quality> _qualities;
+  int _readyCount;
 
-  /// What the server has said, by the qualities of videos and of music that it was asked with.
-  final _answers = <(Quality, Quality), Future<List<DownloadOffer>>>{};
+  /// What the server has said, by the qualities of videos and of music that it was asked with, and by [readyCount].
+  final _answers = <(Quality, Quality, int), Future<List<DownloadOffer>>>{};
 
   /// Those of them that have come.
-  final _said = <(Quality, Quality), List<DownloadOffer>>{};
+  final _said = <(Quality, Quality, int), List<DownloadOffer>>{};
   Set<String>? _switchedOff;
 
   /// What it has said about making titles while nobody watches, by what it would be told.
@@ -83,7 +91,12 @@ class OfferDraft {
 
   /// What it is asked now.
   Future<List<DownloadOffer>>? _asked;
+
+  /// One for each of [_wanted].
   var _offers = const <DownloadOffer>[];
+
+  /// The same with each title once: the next episodes may be among those of a season.
+  var _distinct = const <DownloadOffer>[];
   String? _version;
   int? _audioIndex;
 
@@ -100,6 +113,42 @@ class OfferDraft {
 
   /// Whether what the server has said last is about what is chosen now.
   bool get _isAnswered => !isAsking && error == null;
+
+  /// The series of an episode or a season by itself, whose next episodes can be kept ready as well. Null where they are
+  /// already, and for everything else.
+  late final BaseItemDto? _series = switch (items) {
+    [final only] when only.seriesId != null && replacing.isEmpty && !(_here.findNextOf(only)?.isMovingOn ?? false) =>
+      only.seriesCard,
+    _ => null,
+  };
+
+  /// Whether somebody may choose here how many episodes are to be ready.
+  bool get hasReadyCount => isNextOptional || (items.length == 1 && items.single.type == BaseItemKind.series);
+
+  /// Whether that may be none, because something else is taken along.
+  bool get isNextOptional => _series != null;
+
+  /// See [DownloadWish.readyCount]. None where nobody has said so.
+  int get readyCount => _readyCount;
+
+  /// The same for one of several things. A series that keeps some ready already goes on with as many.
+  int _countFor(BaseItemDto item) => switch (_here.findNextOf(item)) {
+    final DownloadWish wish when items.length > 1 && wish.isMovingOn => wish.readyCount,
+    _ => _readyCount,
+  };
+
+  Future<void> chooseReadyCount(int count) {
+    _readyCount = count;
+    return ask();
+  }
+
+  void chooseRemoval({required bool isOn}) {
+    removesWatched = isOn;
+    revision.value++;
+  }
+
+  /// All that is taken along. The next episodes go last.
+  List<BaseItemDto> get _wanted => [...items, if (_readyCount > 0) ?_series];
 
   /// Of what there is a quality to choose. The others come as they are.
   List<OfferPart> get parts => [
@@ -119,6 +168,7 @@ class OfferDraft {
       final offers = await asked;
       if (identical(asked, _asked)) {
         _offers = offers;
+        _distinct = _leaveOutTwice(offers);
         offer = DownloadOffer.sumUp(offers);
         _asked = null;
       }
@@ -144,20 +194,30 @@ class OfferDraft {
     );
   }
 
-  (Quality, Quality) _keyOf(Quality videos) => (videos, qualityOf(OfferPart.music));
+  (Quality, Quality, int) _keyOf(Quality videos) => (videos, qualityOf(OfferPart.music), _readyCount);
 
   Future<List<DownloadOffer>> _look(Map<OfferPart, Quality> qualities) async {
     Quality find(BaseItemDto item) => qualities[OfferPart.of(item)] ?? Quality.best;
     return _offers.isEmpty
-        ? await _here.lookAll(items, findQuality: find)
+        ? await _here.lookAll(_wanted, findQuality: find, findReadyCount: _countFor)
         : [
-            for (final some in portionsOf([..._offers.indexed], copiesAskedAtOnce))
-              ...await Future.wait([for (final (index, offer) in some) _lookAgain(offer, find(items[index]))]),
+            for (final some in portionsOf([..._wanted.indexed], copiesAskedAtOnce))
+              ...await Future.wait([
+                for (final (index, item) in some)
+                  _lookAgain(item, before: _offers.elementAtOrNull(index), quality: find(item)),
+              ]),
           ];
   }
 
-  Future<DownloadOffer> _lookAgain(DownloadOffer offer, Quality quality) async =>
-      offer.quality == quality ? offer : await _here.lookAgain(offer, quality: quality);
+  Future<DownloadOffer> _lookAgain(BaseItemDto item, {required DownloadOffer? before, required Quality quality}) async {
+    final readyCount = _countFor(item);
+    final isKnown = before != null && (before.kind != DownloadKind.next || before.readyCount == readyCount);
+    if (!isKnown) {
+      return _here.look(item, DownloadKind.of(item), quality: quality, readyCount: readyCount);
+    }
+
+    return before.quality == quality ? before : _here.lookAgain(before, quality: quality);
+  }
 
   Quality _findQuality(BaseItemDto item) => _qualities[OfferPart.of(item)] ?? Quality.best;
 
@@ -199,9 +259,16 @@ class OfferDraft {
     final all => QualityForecast.sumUp(all),
   };
 
+  static List<DownloadOffer> _leaveOutTwice(List<DownloadOffer> offers) {
+    final known = <String?>{};
+    return [for (final offer in offers) offer.withTitles((title) => known.add(title.item.id))];
+  }
+
+  BaseItemDto _itemOf(int index) => index < items.length ? items[index] : _series!;
+
   List<FileForecast> _foresee(List<DownloadOffer> offers) => [
-    for (final (index, offer) in offers.indexed)
-      if (OfferPart.of(items[index]) == OfferPart.videos)
+    for (final (index, offer) in _leaveOutTwice(offers).indexed)
+      if (OfferPart.of(_itemOf(index)) == OfferPart.videos)
         for (final title in offer.titles)
           if (_findOwn(title.files) ?? chooseFile(title.files) ?? title.files.firstOrNull case TitleFile(
             :final forecast?,
@@ -228,7 +295,7 @@ class OfferDraft {
 
   /// The files of a title by itself, where somebody may choose one.
   List<TitleFile> get files => switch (_offers) {
-    [DownloadOffer(titles: [final only])] => only.files,
+    [DownloadOffer(titles: [final only]), ...] when items.length == 1 => only.files,
     _ => const [],
   };
 
@@ -244,7 +311,7 @@ class OfferDraft {
   TitleFile? _findOwn(List<TitleFile> files) => files.where((file) => file.source.id == _version).firstOrNull;
 
   /// What comes of one of the titles.
-  TitleFile? _fileOf(OfferedTitle title) => _own ?? chooseFile(title.files);
+  TitleFile? _fileOf(OfferedTitle title) => _findOwn(title.files) ?? chooseFile(title.files);
 
   /// What comes of a title by itself.
   TitleFile? get file => _own ?? chooseFile(files) ?? files.where((file) => file.sounds.isNotEmpty).firstOrNull;
@@ -279,8 +346,13 @@ class OfferDraft {
         (offer) =>
             offer.titles.isNotEmpty &&
             offer.titles.every((title) => title.isHere) &&
-            _here.wishes.any((wish) => wish.key == offer.key && wish.quality == offer.quality),
+            _here.wishes.any((wish) => _isMet(offer, by: wish)),
       );
+
+  bool _isMet(DownloadOffer offer, {required DownloadWish by}) =>
+      by.key == offer.key &&
+      by.quality == offer.quality &&
+      (offer.kind != DownloadKind.next || (by.readyCount == offer.readyCount && by.removesWatched == removesWatched));
 
   /// How many bytes are to come. As long as the server has not said it, that is a guess.
   int get size => sizeOf(null);
@@ -291,15 +363,23 @@ class OfferDraft {
   /// The [size] of one part of it, or of all.
   int sizeOf(OfferPart? part) {
     final some = _of(part);
-    return _isAnswered ? _own?.size ?? some.fold(0, (sum, it) => sum + it.$2.size) : _sumUp(some, _findQuality);
+    return _isAnswered
+        ? some.fold(0, (sum, it) => sum + (_findOwnOf(it.$2)?.size ?? it.$2.size))
+        : _sumUp(some, _findQuality);
   }
+
+  /// The version that somebody chose, where [offer] is of that title.
+  TitleFile? _findOwnOf(DownloadOffer offer) => switch (offer.titles) {
+    [final only] => _findOwn(only.files),
+    _ => null,
+  };
 
   /// See [isGuess].
   bool isGuessOf(OfferPart? part) {
     if (!_isAnswered) {
       return (part == null ? parts : [part]).any((part) => qualityOf(part) != Quality.best);
     }
-    return _own == null ? _of(part).any((it) => it.$2.copyCount > 0) : _own!.copy != null;
+    return _of(part).any((it) => it.$2.titles.any((title) => _fileOf(title)?.copy != null));
   }
 
   /// About how many bytes there are of the [part] in a [quality].
@@ -307,12 +387,13 @@ class OfferDraft {
       (part == OfferPart.videos ? forecastIn(quality)?.size : null) ?? _sumUp(_of(part), (_) => quality);
 
   int _sumUp(Iterable<(BaseItemDto, DownloadOffer)> some, Quality Function(BaseItemDto item) findQuality) => [
-    for (final (item, offer) in some) offer.sizeUpTo(fitQuality(item, findQuality(item)).most, file: _own?.source),
+    for (final (item, offer) in some)
+      offer.sizeUpTo(fitQuality(item, findQuality(item)).most, file: _findOwnOf(offer)?.source),
   ].fold(0, (sum, size) => sum + size);
 
   Iterable<(BaseItemDto, DownloadOffer)> _of(OfferPart? part) => [
-    for (final (index, offer) in _offers.indexed)
-      if (part == null || OfferPart.of(items[index]) == part) (items[index], offer),
+    for (final (index, offer) in _distinct.indexed)
+      if (part == null || OfferPart.of(_itemOf(index)) == part) (_itemOf(index), offer),
   ];
 
   /// How many bits a second the largest file of the [part] has. Null when nobody knows that of each of them.
@@ -358,7 +439,7 @@ class OfferDraft {
   /// Where something else comes than somebody chose, each once.
   List<OfferGap> get gaps {
     final gaps = <QualityGap, OfferGap>{};
-    for (final offer in _isAnswered ? _offers : const <DownloadOffer>[]) {
+    for (final offer in _isAnswered ? _distinct : const <DownloadOffer>[]) {
       for (final title in offer.titles) {
         final file = _fileOf(title);
         for (final gap in file?.gaps ?? const <QualityGap>{}) {
@@ -396,7 +477,7 @@ class OfferDraft {
   }
 
   /// Whether something is meant that nobody has said: of a series that was chosen among others, the next episodes.
-  bool get hasNext => _offers.length > 1 && _offers.any((offer) => offer.kind == DownloadKind.next);
+  bool get hasNext => items.length > 1 && _offers.any((offer) => offer.kind == DownloadKind.next);
 
   /// Whether the server converts the picture only because this device does not play it.
   static bool losesPicture(TitleFile? file) =>
@@ -405,20 +486,24 @@ class OfferDraft {
   /// What the server would be told to make while nobody watches, as far as it does that and things stand.
   List<NightWish> get _nights => [
     if (_isAnswered)
-      for (final offer in _offers)
+      for (final offer in _distinct)
         for (final title in offer.titles)
-          if (_here.findMissing(title, version: _versionOf(title), audioIndex: audioIndex) case final TitleFile file)
-            ?_nightOf(file),
+          if (_here.findMissing(title, version: _versionOf(title), audioIndex: _soundOf(title))
+              case final TitleFile file)
+            ?_nightOf(file, audioIndex: _soundOf(title)),
   ];
 
   /// The one that [add] asks for. Whatever takes the place of a copy is made of the same.
-  MediaSourceInfo? _versionOf(OfferedTitle title) => _own?.source ?? _replaced[title.item.id];
+  MediaSourceInfo? _versionOf(OfferedTitle title) => _findOwn(title.files)?.source ?? _replaced[title.item.id];
+
+  /// The same for the track, which somebody chooses only of a title by itself.
+  int? _soundOf(OfferedTitle title) => replacing.isNotEmpty || identical(title.files, files) ? audioIndex : null;
 
   late final _replaced = {for (final copy in replacing) copy.id: copy.mediaSources.first};
 
   /// What it would be told of [file]. Before it has said what comes with the sound that somebody chose, that is the same as
   /// for the other one.
-  NightWish? _nightOf(TitleFile file) => switch (audioIndex) {
+  NightWish? _nightOf(TitleFile file, {required int? audioIndex}) => switch (audioIndex) {
     final int index when index != file.copy?.audioIndex =>
       _heard.containsKey((file, index)) ? _heard[(file, index)]?.night : file.copy?.night?.withSound(index),
     _ => file.copy?.night,
@@ -436,7 +521,7 @@ class OfferDraft {
 
   Future<void> _askSound(TitleFile file, int index) async {
     try {
-      _heard[(file, index)] = await _here.findCopyWith(_offers.single.titles.single.item, file, audioIndex: index);
+      _heard[(file, index)] = await _here.findCopyWith(_offers.first.titles.single.item, file, audioIndex: index);
       revision.value++;
     } on Exception catch (error) {
       _logger.debug('Nobody knows what comes with that sound: $error');
@@ -492,8 +577,16 @@ class OfferDraft {
       );
     }
 
-    for (final offer in _offers) {
-      await _here.add(offer, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost, time: time);
+    for (final (index, offer) in _offers.indexed) {
+      final isMeant = index < items.length;
+      await _here.add(
+        offer,
+        file: isMeant ? _own?.source : null,
+        audioIndex: isMeant ? audioIndex : null,
+        mayCost: mayCost,
+        removesWatched: offer.kind == DownloadKind.next ? removesWatched : null,
+        time: time,
+      );
     }
   }
 }

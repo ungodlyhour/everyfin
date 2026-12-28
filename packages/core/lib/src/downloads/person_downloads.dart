@@ -73,6 +73,18 @@ class DownloadOffer {
   final DownloadKind kind;
   final List<OfferedTitle> titles;
 
+  /// The same with only those that [isMeant].
+  DownloadOffer withTitles(bool Function(OfferedTitle title) isMeant) => DownloadOffer(
+    kind: kind,
+    titles: [...titles.where(isMeant)],
+    room: room,
+    holder: holder,
+    parents: parents,
+    quality: quality,
+    readyCount: readyCount,
+    round: round,
+  );
+
   /// How many bytes may still be put on this device.
   final int room;
   final BaseItemDto? holder;
@@ -364,6 +376,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       ? FetchReport(name: _nameOf(title), phase: FetchPhase.waiting)
       : _downloads.reportOf(_nameOf(title));
 
+  /// What this person wants of the next episodes of the series that [item] is, or belongs to. Null when they never did.
+  DownloadWish? findNextOf(BaseItemDto item) =>
+      wishes.where((wish) => wish.kind == DownloadKind.next && wish.item.id == (item.seriesId ?? item.id)).firstOrNull;
+
+  /// Whether anything of the series that [item] is, or belongs to, is here or on its way.
+  bool hasSeriesOf(BaseItemDto item) => _known.parts.containsKey(item.seriesId ?? item.id);
+
   /// Whether somebody pressed for it, and the app does not only fetch it by itself.
   bool isAsked(BaseItemDto title) => _downloads.isAsked(_nameOf(title));
 
@@ -571,19 +590,22 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     };
   }
 
-  /// What [look] says of several things that somebody chose at once, each in the quality that [findQuality] has for it.
+  /// What [look] says of several things that somebody chose at once, each in the quality that [findQuality] has for it, and
+  /// with as many episodes as [findReadyCount] says.
   Future<List<DownloadOffer>> lookAll(
     List<BaseItemDto> items, {
     Quality Function(BaseItemDto item) findQuality = _takeBest,
-    int readyCount = nextEpisodeCount,
+    int Function(BaseItemDto item) findReadyCount = _takeUsual,
   }) async => [
     for (final some in portionsOf(items, copiesAskedAtOnce))
       ...await Future.wait([
-        for (final item in some) look(item, DownloadKind.of(item), quality: findQuality(item), readyCount: readyCount),
+        for (final item in some)
+          look(item, DownloadKind.of(item), quality: findQuality(item), readyCount: findReadyCount(item)),
       ]),
   ];
 
   static Quality _takeBest(BaseItemDto item) => Quality.best;
+  static int _takeUsual(BaseItemDto item) => nextEpisodeCount;
 
   /// Asks the server for copies of what does not play here, or is more than [quality]. [isEachFile] is for when someone may
   /// choose among several of one title. Otherwise the one that comes as it is is enough. [audioIndex] is for one whose sound
