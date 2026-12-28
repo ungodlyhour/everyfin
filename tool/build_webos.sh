@@ -7,6 +7,8 @@
 # WINDOW_SIZE=3840x2160 asks for a window of that size instead of 1920x1080, to see on a TV what that brings and costs.
 # WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
 # without it that TV says what it would answer to anybody.
+# FILMS_BY_SERVICE=yes has the media service of the TV play everything, as on TVs from before webOS 26, whatever TV it is. Only for an
+# app beside the real one. A TV with webOS 26 needs WITHOUT_PERMISSIONS=yes as well for that: LG has no permission for this service.
 # WITH_FILES=<folder> puts the files in it beside the program.
 # PACKAGE_FOLDER=<folder> takes the place of apps/client/build/webos, and like that one it is emptied first.
 # WITH_LG_KIT=yes builds it as before, with the kit and the engine of LG, see tool/toolchain/webos_lg_kit.sh. That stays until a package
@@ -20,6 +22,7 @@ target=lib/main_webos.dart
 defines=()
 [ -z "${DEV_BRIDGE:-}" ] || defines+=("DEV_BRIDGE=$DEV_BRIDGE")
 [[ ${FOR_SHOPS:-} != yes ]] || defines+=("FOR_SHOPS=yes")
+[[ ${FILMS_BY_SERVICE:-} != yes ]] || defines+=("FILMS_BY_SERVICE=yes")
 while (($#)); do
   case $1 in
     --target) target=$2; shift 2 ;;
@@ -33,6 +36,7 @@ done
 copy=$root/.toolchain/webos
 folder=${PACKAGE_FOLDER:-$root/apps/client/build/webos}
 suffix=${APP_SUFFIX:-${DEV_BRIDGE:+dev}}
+[[ ${FILMS_BY_SERVICE:-} != yes || $suffix ]] || { echo "FILMS_BY_SERVICE=yes is for an app beside the real one: name it with APP_SUFFIX"; exit 1; }
 copy_code "$copy"
 rm -rf "$folder" "$copy/package"
 mkdir -p "$folder" "$copy/package"/{assets,app/lib,app/data}
