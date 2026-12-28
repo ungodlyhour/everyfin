@@ -633,6 +633,30 @@ void main() {
         }
       });
     }
+
+    for (final slow in [me, 'GET /everyfin/api/about']) {
+      test('holds back what plays when the first limit there ever was leaves nothing, and $slow is slow', () async {
+        final ctx = _Context();
+        await ctx.start();
+        await ctx.play({
+          'ItemIds': ['e1'],
+        });
+        final said = <String, Object?>{
+          me: example('me-over'),
+          'GET /everyfin/api/about': jsonDecode(readFile('../../plugin/examples/about/with-a-limit.json')),
+        };
+        final held = Completer<Object?>();
+        ctx.server.answers
+          ..addAll(said)
+          ..[slow] = held;
+        await ctx.obey('DisplayMessage', news);
+        await ctx.control('Stop');
+        held.complete(said[slow]);
+        await pumpEventQueue();
+
+        expect(ctx.player.state.value.failure, isA<TimeIsOver>());
+      });
+    }
   });
 
   test('what is over is not opened again by a change to it', () async {

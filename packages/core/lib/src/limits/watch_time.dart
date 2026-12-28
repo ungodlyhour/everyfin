@@ -78,6 +78,9 @@ class WatchTime {
   bool _wasOn = false;
   bool _isRefused = false;
 
+  /// Whether the server has said that there is news, and not yet what.
+  bool _isHearing = false;
+
   /// Whether somebody has set how long this person may watch.
   bool get isLimited => _isLimited(_offer.value);
 
@@ -118,7 +121,9 @@ class WatchTime {
   Future<TimeNews?> hear() async {
     _pass();
     final before = today.value;
+    _isHearing = true;
     final (:isKnown, today: now) = await _ask();
+    _isHearing = false;
     return isKnown ? _compare(before, now) : null;
   }
 
@@ -137,7 +142,9 @@ class WatchTime {
   /// Whether what plays is told to stop because the time is over, rather than by somebody. Asked of the server each time,
   /// as the order to stop comes right after the news.
   Future<bool> isWhyToStop() async {
-    if (!isLimited || !_player.hasVideo) {
+    // The first limit that somebody gets may leave nothing. Then the order comes before the plugin has said that they have one.
+    final mayBe = isLimited || _isHearing || today.value != null;
+    if (!mayBe || !_player.hasVideo) {
       return false;
     }
 
