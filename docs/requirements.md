@@ -2720,16 +2720,17 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 
 ### WEB-11: the app in the TV of the start page
 
-- Whoever only reads the start page, or points at the TV, fetches nothing of the app: no script, no data, no film. Without JavaScript nobody is invited.
+- Whoever only reads the start page, or comes past the TV, fetches nothing of the app: no script, no data, no film. Once a mouse stays on the TV, the keys come to it or a finger taps it, the browser fetches in advance what the app begins with, but not with data saver, mobile data or a slow line. Without JavaScript nobody is invited.
+- "Try it here" is the first thing one sees on the TV. A light around it breathes until somebody comes to it, and no more once the app was used. For whoever wants less motion it shines as much and stands still.
 - A press on "Try it here", or a click on the picture, wakes the TV. For a finger the picture is there to swipe, so there only the button does it. Until the app is there the picture stays, and the fins of the logo light up in turn. Then the app is there in the same place, with the same page as the picture had: Home, a channel that plays, the guide, the films, one film, or the question who is watching.
 - Before the press and all the time after it the page says that this is the real app, with parts of free films and an invented server. How much comes for it is said before the press.
 - Arrows, Enter and Backspace are the remote. Escape gives the keys back to the page, and Tab leads on to what comes after the TV or before it. A light around the TV and a line below it say who has the keys. The hints for them go once somebody knows how.
-- The wheel is for the app while somebody uses it, and otherwise for the page.
+- The wheel is for the app while somebody uses it, and otherwise for the page. Doing anything outside of the TV ends that. The browser keeps its own keys, such as Alt and Left for going back.
 - "Full screen" fills the screen with the app in the layout for that size, and Escape or the button at the top goes back. The button comes with the mouse, and with Tab. Nothing is loaded anew, a film goes on, and the page of the app stays. The app's own button and its key F do the same. Escape is the browser's there, so the screen says for a moment that it leaves the full screen and that Backspace goes back in the app. Where a browser gives the screen to no page, the app fills the window.
 - On a phone the app has the whole window at once, below a line with a button to close it. The phone's own way back goes back in the app, and from its first page back to the site.
-- "Switch off" ends everything: no sound, nothing is fetched any more, and the picture is there again. So does leaving the page. A film that is scrolled out of sight waits, and goes on when somebody comes back to it.
+- "Switch off" ends everything: no sound, nothing is fetched any more, and the picture is there again. So does leaving the page. What plays waits while nobody sees it, because the TV is scrolled out of sight or another tab is open, and goes on when somebody comes back to it. The same goes for a channel that would begin meanwhile. Only a film in the small window goes on. Whoever reads on while the app starts stays where they are, and keeps the keys.
 - Where the app cannot run or does not come, the picture stays, with one sentence about it.
-- By night the room has the light of what is on the screen.
+- By night the room has the light of what is on the screen. A cut in a film is in the room within 0.4 seconds, without a step, and no flicker shows there.
 
 **Check:** `tool/test_try.sh`. Then with a phone of each kind: open it, play a film, turn the phone, go back until the site is there again. In Safari on a Mac: the whole screen and back while a film plays.
 
