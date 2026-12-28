@@ -111,6 +111,7 @@ for old in "" yes; do
   expect "and with all that belongs to an end" "The program ends by itself"
   expect "its window goes" "_Window_Id_1 is gone"
   expect_none "and no film outlives that" "the TV freezes"
+  expect_none "what lets somebody in stays out of the logs" "nobody-may-read-this"
 done
 
 NO_WINDOW=yes try "A TV without a window for it"

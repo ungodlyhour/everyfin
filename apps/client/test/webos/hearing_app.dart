@@ -43,6 +43,9 @@ final _names = {
 /// Told to open this, it plays a film. Nobody has to fetch one: the pretended library takes any name.
 const _film = 'everyfin://film';
 
+/// This comes with the address of a film, and no log may have it.
+const _code = '?api_key=nobody-may-read-this';
+
 void _say(String what) => debugPrint('heard: $what');
 
 Future<void> _hear() async {
@@ -96,7 +99,7 @@ Future<void> _play(FilmWindow window, TvServices services, Logger logger) async 
   );
   final name = await window.open(isFree: true);
   final place = await films.take(name, (_) {});
-  await films.ask(FilmCall.load, place: place, text: _film, options: '{"option":{"windowId":"$name"}}');
+  await films.ask(FilmCall.load, place: place, text: '$_film$_code', options: '{"option":{"windowId":"$name"}}');
   await films.ask(FilmCall.play, place: place);
   _say('film plays');
 }

@@ -66,6 +66,16 @@ typedef struct {
   char* payload;
 } Answer;
 
+// Without the addresses in it: they can have the codes in them that let somebody in, and logs are kept and shown to others.
+static void write_down(const char* way, const char* name, const char* payload) {
+  static const char scheme[] = "://";
+  fprintf(stderr, "[bus] %s %s ", way, name);
+  for (const char* address; (address = strstr(payload, scheme)); payload = address + strcspn(address, "\"")) {
+    fprintf(stderr, "%.*s://...", (int)(address - payload), payload);
+  }
+  fprintf(stderr, "%s\n", payload);
+}
+
 static int deliver(void* data) {
   Answer* answer = data;
   pthread_mutex_lock(&lock);
@@ -80,7 +90,7 @@ static int deliver(void* data) {
     message->uses = 1;
     message->token = answer->call;
     message->payload = answer->payload;
-    fprintf(stderr, "[bus] -> %s %s\n", call.method, answer->payload);
+    write_down("->", call.method, answer->payload);
     call.listener(call.handle, message, call.data);
     LSMessageUnref(message);
   } else {
@@ -284,7 +294,7 @@ void* LSGmainGetContext(LSHandle* handle, LSError* error) { return handle->conte
 
 // With the lock.
 static bool ask(Call asked, const char* address, const char* payload, unsigned long* token) {
-  fprintf(stderr, "[bus] <- %s %s\n", address, payload);
+  write_down("<-", address, payload);
   if (count + 1 >= MOST_CALLS) {
     return false;
   }
