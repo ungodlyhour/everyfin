@@ -12,12 +12,15 @@
 # FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
 # cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
 # here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
+# ANDROID_UPLOAD_KEYS is a folder like ANDROID_KEYS with the key for such a bundle, which only tells Google who sends it. Google takes
+# that off and signs with the key of the app. tool/toolchain/make_upload_key.py makes it. No bundle is ever signed with ANDROID_KEYS.
 # GOOGLE_CAST=yes takes Google's own code for casting along, to try it. Otherwise tool/env.sh decides. See docs/design.md.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
 # or a plugin is used, and has to be looked through and committed. With GOOGLE_CAST=yes it is about what that brings along, and
 # writes down the licences in there as well.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
+check_android_keys
 suffix=${APP_SUFFIX:-}
 if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${suffix:-dev}
@@ -61,8 +64,10 @@ if [[ $google_cast == yes && ${CHECKSUMS:-} != new ]]; then
   "$root/tool/google_cast.py" add "$copy/$checksums" "$root/$more"
 fi
 keys=()
-if [[ -n ${ANDROID_KEYS:-} ]]; then
-  keys=(-v "$(realpath "$ANDROID_KEYS"):/keys:ro" -e ANDROID_KEYS=/keys)
+# Only one of the two is there, see check_android_keys.
+key_folder=${ANDROID_KEYS:-${ANDROID_UPLOAD_KEYS:-}}
+if [[ $key_folder ]]; then
+  keys=(-v "$(realpath "$key_folder"):/keys:ro" -e ANDROID_KEYS=/keys)
 fi
 # What Gradle fetches, and the key for trying, stay for the next time.
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -122,6 +127,7 @@ if [[ $google_cast == yes ]]; then
 fi
 if [[ $kind == appbundle ]]; then
   ! grep -F android.hardware.type.automotive "$built/manifest.txt" || { echo "Google's shop takes no app for Android Auto that names cars with Android inside"; exit 1; }
+  check_upload_key "$built/app/outputs/$made"
   # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
   if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
     <(tr '\n' ' ' <"$built/manifest.txt" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then

@@ -15,7 +15,7 @@ folder=$root/.toolchain/release
 export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
 export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image DOLBY_VISION_IMAGE=$dolby_vision_image
 export PLUGIN_IMAGE=$plugin_image WEB_LETTERS=$web_letters HLS=$hls
-unset DEV_BRIDGE FOR_SHOPS GOOGLE_CAST CAR_SCREEN WEB PLUGIN_VERSION PLUGIN_BUILD PLUGIN_FEATURES
+unset DEV_BRIDGE FOR_SHOPS ANDROID_UPLOAD_KEYS GOOGLE_CAST CAR_SCREEN WEB PLUGIN_VERSION PLUGIN_BUILD PLUGIN_FEATURES
 
 rm -rf "$folder"
 git clone --quiet --shared --no-checkout "$root" "$folder/code"

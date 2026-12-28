@@ -105,6 +105,36 @@ check_apple_keys() {
   }
 }
 
+# Ends a build for Android before it begins when it was given the wrong one of the two keys. ANDROID_KEYS has that of the app, which
+# signs what people install. A bundle for Google's shop has another one, from ANDROID_UPLOAD_KEYS, that only says who sends it.
+check_android_keys() {
+  if [ "${FOR_SHOPS:-}" = yes ]; then
+    [ -z "${ANDROID_KEYS:-}" ] || {
+      echo "ANDROID_KEYS has the key of the app, and no bundle is ever signed with that. Take ANDROID_UPLOAD_KEYS, see docs/design.md"
+      exit 1
+    }
+  elif [ -n "${ANDROID_UPLOAD_KEYS:-}" ]; then
+    echo "ANDROID_UPLOAD_KEYS is only for what goes to Google's shop, with FOR_SHOPS=yes"
+    exit 1
+  elif [ -n "${ANDROID_KEYS:-}" ] && grep -qsx storeFile=upload.jks "$ANDROID_KEYS/key.properties"; then
+    # Any other key goes, because people make files for themselves, and releases are tried with a key made for that.
+    echo "ANDROID_KEYS has the upload key, see tool/toolchain/make_upload_key.py. Nobody could install what that signs over the app they have"
+    exit 1
+  fi
+}
+
+# Ends the build when the bundle $1 is signed with the key of the app after all, whatever that came from. Android looks for the
+# certificate of that key on our site.
+check_upload_key() {
+  local signer
+  signer=$(unzip -p "$1" 'META-INF/*.RSA' | openssl pkcs7 -inform der -print_certs | openssl x509 -noout -fingerprint -sha256) ||
+    { echo "Nobody can read who signed $1"; exit 1; }
+  case $(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' "$root/site/public/.well-known/assetlinks.json") in
+    "") echo "site/public/.well-known/assetlinks.json does not say which certificate the app has"; exit 1 ;;
+    *"${signer#*=}"*) echo "$1 is signed with the key of the app. Google gets it with another one, see docs/design.md"; exit 1 ;;
+  esac
+}
+
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {
