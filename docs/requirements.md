@@ -2710,7 +2710,9 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - At `/try/` of the site stands the real web app, built like every other, for anybody to press everything in. It begins at Home, signed in as one of four people, with parts of free films, three albums and invented channels.
 - Its server is only pretended, inside of the page. No server is asked for anything, and nobody else is either: the browser itself refuses every address but the site's own. What somebody does there, such as watching, choosing favourites, making lists or recording a programme, is there until they leave, and then it is gone. The browser keeps nothing of it.
 - Lists, filters, searching, going on where one stopped, switching between people and the guide work as with a real server. The guide is about the present, by the clock of whoever looks.
+- A recording that somebody stops, or whose series is no longer wanted, stays as far as it came. How early one begins and how late it ends is kept.
 - What cannot work there is not offered, such as downloads and other devices, or says in a few words that this is only a try-out, such as the way to Jellyfin's own page.
+- An iPhone with iOS 17.0 or older plays its films and music, and says of channels and recordings that it is too old for them.
 - It says what it is as soon as it opens. Inside of another page of the site that page says it, and going back in the browser goes back in that page.
 - A question of the app for which nothing was prepared is answered at once, as a server does with what it does not know.
 
@@ -2718,12 +2720,12 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 
 ### WEB-11: the app in the TV of the start page
 
-- Whoever only reads the start page fetches nothing of the app: no script, no data, no film. Without JavaScript nobody is invited.
-- A press on "Try it here" wakes the TV. Until the app is there the picture stays, and the fins of the logo light up in turn. Then the app is there in the same place, with the same page as the picture had: Home, a channel that plays, the guide, the films, one film, or the question who is watching.
+- Whoever only reads the start page, or points at the TV, fetches nothing of the app: no script, no data, no film. Without JavaScript nobody is invited.
+- A press on "Try it here", or a click on the picture, wakes the TV. For a finger the picture is there to swipe, so there only the button does it. Until the app is there the picture stays, and the fins of the logo light up in turn. Then the app is there in the same place, with the same page as the picture had: Home, a channel that plays, the guide, the films, one film, or the question who is watching.
 - Before the press and all the time after it the page says that this is the real app, with parts of free films and an invented server. How much comes for it is said before the press.
 - Arrows, Enter and Backspace are the remote. Escape gives the keys back to the page, and Tab leads on to what comes after the TV or before it. A light around the TV and a line below it say who has the keys. The hints for them go once somebody knows how.
 - The wheel is for the app while somebody uses it, and otherwise for the page.
-- "Full screen" fills the screen with the app in the layout for that size, and Escape or the button at the top goes back. Nothing is loaded anew, a film goes on, and the page of the app stays. The app's own button and its key F do the same. Escape is the browser's there, so the screen says for a moment that it leaves the full screen and that Backspace goes back in the app. Where a browser gives the screen to no page, the app fills the window.
+- "Full screen" fills the screen with the app in the layout for that size, and Escape or the button at the top goes back. The button comes with the mouse, and with Tab. Nothing is loaded anew, a film goes on, and the page of the app stays. The app's own button and its key F do the same. Escape is the browser's there, so the screen says for a moment that it leaves the full screen and that Backspace goes back in the app. Where a browser gives the screen to no page, the app fills the window.
 - On a phone the app has the whole window at once, below a line with a button to close it. The phone's own way back goes back in the app, and from its first page back to the site.
 - "Switch off" ends everything: no sound, nothing is fetched any more, and the picture is there again. So does leaving the page. A film that is scrolled out of sight waits, and goes on when somebody comes back to it.
 - Where the app cannot run or does not come, the picture stays, with one sentence about it.
