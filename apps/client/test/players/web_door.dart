@@ -47,9 +47,9 @@ Future<void> main(List<String> arguments) async {
       case ['empty', final port]:
         servers[int.parse(port)]!.isEmpty = bool.parse(more);
       case ['asked', final port]:
-        response.write(await servers[int.parse(port)]!.countAsked());
+        response.write(await servers[int.parse(port)]!.countAsked(more.isEmpty ? null : more));
       case ['close', final port]:
-        await servers.remove(int.parse(port))!.close();
+        await servers.remove(int.parse(port))?.close();
     }
     await response.close();
     if (more.contains('All tests passed!') || more.contains('Some tests failed.')) {

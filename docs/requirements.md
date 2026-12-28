@@ -2609,11 +2609,15 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - HDR is only sent where the screen shows it, or where the browser makes ordinary colours of it that look right.
 - Another sound comes from the same place on. Where a browser lets no page choose, the server repackages the film for it.
 - An album goes from one song into the next without a gap that anybody hears.
-- A channel is there about three seconds after the server has tuned in. The keys and numbers for channels are those of LTV-1 and LTV-4. So far nobody can rewind a channel here, or a recording that is still running.
+- A channel is there about three seconds after the server has tuned in. The keys and numbers for channels are those of LTV-1 and LTV-4.
+- A channel can be paused, gone back in and brought to live as in LTV-3, back to the moment it was opened. A recording that still runs plays from its beginning, and on to its end, as in LTV-2. What the playback information says of either is LTV-7.
+- A channel costs the line no more after hours than in its first minute.
+- A channel goes on in a tab out of sight, and one that is paused there waits where it is. After the computer slept it goes on from where it was, or at live where the server has ended it meanwhile.
+- When there is no way to the server, a channel plays what has come already. Once the picture has stood still for ten seconds after that, the app says that it cannot reach the server. It comes back by itself, at live. A shorter break takes nothing away of what somebody can go back to.
 - Where a browser plays nothing before somebody has pressed something, the app says so and waits at the beginning, for as long as that takes.
 - Closing or reloading the tab ends the playback on the server, and the place in the film is kept. A channel gives its tuner back, and whoever else watches it goes on.
 
-**Check:** `tool/test_web_player.sh`, once more with `js`, and once with a Firefox in `BROWSER`. `tool/test_web.sh` plays a file, a film that the server converts, each kind of subtitles and two channels, and goes away in the middle. Then play one film of each kind in each browser and compare the playback information with the table. Listen to an album that was recorded in one go. Watch a channel on another device as well, close the tab, and see the channel go on there and one viewer less on the server.
+**Check:** `tool/test_web_player.sh`, once more with `js`, and once with a Firefox in `BROWSER`. `tool/test_web.sh` plays a file, a film that the server converts, each kind of subtitles and two channels, and goes away in the middle. It goes back in a channel and to live, plays a recording that runs from its beginning to its end, and takes the server away for a while. Then play one film of each kind in each browser and compare the playback information with the table. Listen to an album that was recorded in one go. Watch a channel on another device as well, close the tab, and see the channel go on there and one viewer less on the server. Pause a channel, go to another tab for ten minutes, come back and carry on. Let a laptop sleep for a minute and for an hour while a channel plays.
 
 ### WEB-8: sizes
 

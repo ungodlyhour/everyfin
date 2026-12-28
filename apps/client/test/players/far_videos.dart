@@ -39,7 +39,7 @@ class FarVideos implements VideoSource {
   }
 
   @override
-  Future<int> countAsked() async => int.parse(await _tell('asked/${_address.port}'));
+  Future<int> countAsked([String? name]) async => int.parse(await _tell('asked/${_address.port}', name ?? ''));
 
   @override
   Uri find(String name) => _address.resolve(name);

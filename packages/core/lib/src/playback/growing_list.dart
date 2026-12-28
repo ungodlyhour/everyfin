@@ -138,6 +138,7 @@ class GrowingList {
   GrowingList(this.uri);
 
   static final _longestMark = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
+  static final _beginMark = RegExp('#EXT-X-MAP:URI="([^"]+)"');
 
   /// Where the list itself is.
   final Uri uri;
@@ -163,6 +164,9 @@ class GrowingList {
   /// How many of them came with the last look at it.
   int get lastWeight => _lastWeight;
   int _lastWeight = 0;
+
+  /// What each piece in MP4 needs before it. MPEG has none.
+  Uri? _begin;
 
   /// How long its longest piece is, in whole seconds.
   Duration get longest => Duration(seconds: _longestSeconds);
@@ -213,6 +217,10 @@ class GrowingList {
     _lastWeight = text.length;
     _isComplete = isWholeList(text);
     _longestSeconds = max(1, int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds'));
+    _begin ??= switch (_beginMark.firstMatch(text)) {
+      final match? => uri.resolve(match[1]!),
+      null => null,
+    };
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
     var pieceLength = Duration.zero;
     for (final line in text.substring(known < 0 ? 0 : known + _lastName!.length).split('\n')) {
@@ -257,10 +265,11 @@ class GrowingList {
     return startOf(index) < moment ? startOf(index + 1) : startOf(index);
   }
 
-  /// The same video from piece [first] on, for a player. With [limit], the pieces after that are kept back.
-  String write({required int first, int? limit}) {
-    final pieces = _pieces.skip(first).take(limit ?? _pieces.length);
-    final isWhole = first + pieces.length == _pieces.length;
+  /// The same video from piece [first] on, for a player. With [limit], the pieces after that are kept back. One that has read
+  /// this list before can add to that what is new, and is only told how many are [known] to it.
+  String write({required int first, int? limit, int known = 0}) {
+    final pieces = _pieces.skip(first + known).take(limit ?? _pieces.length);
+    final isWhole = first + known + pieces.length == _pieces.length;
     final text = StringBuffer()
       ..writeln('#EXTM3U')
       ..writeln('#EXT-X-VERSION:3')
@@ -269,6 +278,12 @@ class GrowingList {
       ..writeln('#EXT-X-PLAYLIST-TYPE:EVENT')
       // Players may start near the end of a list that is still growing.
       ..writeln('#EXT-X-START:TIME-OFFSET=0,PRECISE=YES');
+    if (_begin case final Uri begin) {
+      text.writeln('#EXT-X-MAP:URI="$begin"');
+    }
+    if (known > 0) {
+      text.writeln('#EXT-X-SKIP:SKIPPED-SEGMENTS=$known');
+    }
     for (final piece in pieces) {
       text
         ..writeln('$_pieceMark${(piece.length.inMicroseconds / Duration.microsecondsPerSecond).toStringAsFixed(6)},')

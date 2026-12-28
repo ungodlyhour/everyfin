@@ -11,7 +11,7 @@ import 'web_session.dart';
 
 /// The player that a browser has. It lies behind the app, which leaves a hole for it.
 class WebPlayer implements VideoPlayer {
-  WebPlayer() {
+  WebPlayer(this._relay) {
     _shape.addListener(_fit);
     _fit();
     _moveTo(null);
@@ -24,6 +24,8 @@ class WebPlayer implements VideoPlayer {
       );
     }
   }
+
+  final PlaylistRelay _relay;
 
   /// The first is for what plays, and the other for what comes after it.
   final _videos = [_make(), _make()];
@@ -112,7 +114,7 @@ class WebPlayer implements VideoPlayer {
     _video.remove();
     final session = isExpected
         ? next
-        : _begin(_video, (uri: uri, isGrowing: isGrowing, hasPicture: picture != null, hasSound: hasSound));
+        : (_begin(_video, (uri: uri, isGrowing: isGrowing, hasPicture: picture != null, hasSound: hasSound))..begin());
     if (session.video != _video) {
       _videos.add(_videos.removeAt(0));
     }
@@ -125,6 +127,7 @@ class WebPlayer implements VideoPlayer {
     return session = WebSession(
       video,
       wanted,
+      relay: _relay,
       onSize: _measure,
       onPlayed: () => presses.add(const ControlPress(ControlButton.play)),
       onEnding: ({required isDue}) {

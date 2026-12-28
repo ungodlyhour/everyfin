@@ -12,7 +12,7 @@ import '../platform.dart';
 
 /// Has the browser fetch something, and gives up when nothing more of it comes for as long as [patience]. Throws
 /// [ServerUnreachable].
-Future<T> _fetch<T>(
+Future<T> fetchInPage<T>(
   Uri uri, {
   required Duration patience,
   required Future<T> Function(web.Response response, void Function() onBytes) read,
@@ -46,6 +46,24 @@ Future<T> _fetch<T>(
   }
 }
 
+/// Has [read] take the body as it comes. Nothing more of it does once that throws.
+Future<void> readParts(web.Response response, void Function(JSUint8Array part) read) async {
+  final reader = response.body?.getReader() as web.ReadableStreamDefaultReader?;
+  while (reader != null) {
+    final next = await reader.read().toDart;
+    if (next.done) {
+      return;
+    }
+
+    try {
+      read(next.value! as JSUint8Array);
+    } on Object {
+      await reader.cancel().toDart;
+      rethrow;
+    }
+  }
+}
+
 Future<Uint8List> _readAll(web.Response response) async => (await response.arrayBuffer().toDart).toDart.asUint8List();
 
 /// Pictures by way of the browser, which keeps them as long as the server says and there is room.
@@ -70,7 +88,7 @@ class BrowserPictures implements PictureStore {
     return (isOutside ? null : addressesOf(serverId))?.fetch(uri, ask) ?? ask(uri);
   }
 
-  Future<Uint8List> _load(Uri uri, {required String? authorization, required bool isKept}) => _fetch(
+  Future<Uint8List> _load(Uri uri, {required String? authorization, required bool isKept}) => fetchInPage(
     uri,
     patience: patience,
     headers: {'Authorization': ?authorization},
@@ -125,7 +143,7 @@ class BrowserFileReader implements FileReader {
     Future<T> ask<T>(
       Future<T> Function(web.Response response, void Function() onBytes) read, {
       Map<String, String> more = const {},
-    }) => _fetch(
+    }) => fetchInPage(
       uri,
       patience: patience,
       // Parts of a file would only fill the room that the browser has for pictures.
@@ -191,25 +209,14 @@ class BrowserFileReader implements FileReader {
     required int limit,
     required void Function() onBytes,
   }) async {
-    final body = response.body;
-    if (body == null) {
-      return Uint8List(0);
-    }
-
-    final reader = body.getReader() as web.ReadableStreamDefaultReader;
     final bytes = BytesBuilder(copy: false);
-    while (true) {
-      final next = await reader.read().toDart;
-      if (next.done) {
-        return bytes.takeBytes();
-      }
-
+    await readParts(response, (part) {
       onBytes();
-      bytes.add((next.value! as JSUint8Array).toDart);
+      bytes.add(part.toDart);
       if (bytes.length > limit) {
-        await reader.cancel().toDart;
         throw const FileTooLarge();
       }
-    }
+    });
+    return bytes.takeBytes();
   }
 }

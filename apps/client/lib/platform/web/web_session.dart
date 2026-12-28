@@ -20,11 +20,13 @@ class WebSession implements PlayerSession {
   WebSession(
     this._video,
     this._wanted, {
+    required PlaylistRelay relay,
     required void Function() onSize,
     required void Function() onPlayed,
     required void Function({required bool isDue}) onEnding,
     required void Function() onClosed,
-  }) : _onSize = onSize,
+  }) : _relay = relay,
+       _onSize = onSize,
        _onPlayed = onPlayed,
        _onEnding = onEnding,
        _onClosed = onClosed {
@@ -72,6 +74,7 @@ class WebSession implements PlayerSession {
 
   final web.HTMLVideoElement _video;
   final Wanted _wanted;
+  final PlaylistRelay _relay;
   final void Function() _onSize;
 
   /// Hears that somebody had it play by a button of the browser.
@@ -84,6 +87,7 @@ class WebSession implements PlayerSession {
   final _events = StreamController<PlayerEvent>.broadcast();
   final _ending = web.AbortController();
   final _waits = <({bool Function() isSo, Completer<void> done})>{};
+  Future<void>? _begun;
   Future<void>? _prepared;
   PieceStream? _pieces;
   PlayerException? _problem;
@@ -216,8 +220,8 @@ class WebSession implements PlayerSession {
     });
   }
 
-  /// hls.js says itself when pieces do not come, and those of a channel take their time.
-  bool get _isWaitingWorthIt => _pieces != null || _wanted.isGrowing;
+  /// hls.js says itself when pieces do not come, and those of a channel take their time. Not so without a way to the server.
+  bool get _isWaitingWorthIt => !(_pieces?.isCutOff ?? !_wanted.isGrowing);
 
   /// Whether the picture stands still since the last jump while the sound goes on. Firefox before 160 did so with HEVC in an
   /// MKV. Out of sight a browser makes no pictures, and then this says nothing.
@@ -248,27 +252,37 @@ class WebSession implements PlayerSession {
   @override
   Stream<PlayerEvent> get events => _events.stream;
 
+  /// Has what plays pieces get ready, which takes about 0.2 seconds. Until a channel is tuned in there is time for that.
+  void begin() {
+    if (PieceStream.isPossible && PieceStream.isAt(uri)) {
+      _begun = _openPieces()..ignore();
+    }
+  }
+
+  Future<void> _openPieces() async {
+    await PieceStream.load();
+    // Otherwise the element may be busy with something else by now.
+    if (!_calls.isClosed) {
+      _pieces = PieceStream.open(
+        _video,
+        uri,
+        isGrowing: _wanted.isGrowing,
+        relay: _relay,
+        onPiece: _skipHole,
+        onFailed: _fail,
+      );
+    }
+  }
+
   /// A song that follows another is prepared before anybody opens it.
   @override
   Future<void> prepare({Duration? start}) =>
       _calls.run(() => _prepared ??= _prepare(_toSeconds(start ?? Duration.zero)));
 
   Future<void> _prepare(double start) async {
-    if (PieceStream.isPossible && uri.path.endsWith('.m3u8')) {
-      await PieceStream.load();
-      if (_calls.isClosed) {
-        // The element may be busy with something else by now.
-        return;
-      }
-
-      _pieces = PieceStream.open(
-        _video,
-        uri,
-        start: start,
-        isGrowing: _wanted.isGrowing,
-        onPiece: _skipHole,
-        onFailed: _fail,
-      );
+    if (_begun case final Future<void> begun) {
+      await begun;
+      _pieces?.begin(start);
     } else {
       _video.src = '$uri';
     }

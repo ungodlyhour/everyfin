@@ -222,6 +222,34 @@ void main() {
     ]);
   });
 
+  test('tells a player that knows the first pieces only what is new', () {
+    final sut = newSut([3, 3.2, 4], isComplete: true);
+
+    expect(sut.write(first: 0, known: 2).split('\n').skip(3), [
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      '#EXT-X-PLAYLIST-TYPE:EVENT',
+      '#EXT-X-START:TIME-OFFSET=0,PRECISE=YES',
+      '#EXT-X-SKIP:SKIPPED-SEGMENTS=2',
+      '#EXTINF:4.000000,',
+      'http://server/videos/c1/hls/x/x2.ts',
+      '#EXT-X-ENDLIST',
+      '',
+    ]);
+  });
+
+  test('says what pieces in MP4 need before them, also after only the rest was read', () {
+    const begin = '#EXT-X-MAP:URI="hls/x/x-1.mp4"';
+    final whole = newList([3, 3]).replaceFirst('#EXTINF', '$begin\n#EXTINF');
+    final sut = GrowingList(Uri.parse('http://server/videos/c1/live.m3u8'))..read(whole);
+    final from = sut.rest!.from;
+
+    sut.read(newList([3, 3, 3]).replaceFirst('#EXTINF', '$begin\n#EXTINF').substring(from), from: from);
+
+    expect(sut.count, 3);
+    expect(sut.write(first: 1), contains('#EXT-X-MAP:URI="http://server/videos/c1/hls/x/x-1.mp4"\n'));
+    expect(newSut([3]).write(first: 0), isNot(contains('#EXT-X-MAP')));
+  });
+
   test('says that the video is over only when all of it is listed', () {
     final sut = newSut([3, 3, 3], isComplete: true);
 

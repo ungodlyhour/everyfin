@@ -298,11 +298,27 @@ for (const file of WEB_SERVERS.split(':')) {
       });
     }
 
+    /** The channels by their numbers. Skips the test [t] where there are none. */
+    const findChannels = async (t, { ask }) => {
+      const { Items } = await ask('/LiveTv/Channels?limit=100&addCurrentProgram=true');
+      if (!Items.length) t.skip('no channels, see tool/test_server/live_tv.py');
+      return Items.length && ((number) => Items.find((it) => it.ChannelNumber === number));
+    };
+    /** Has the channel [Id] play in one tab until there are so many [seconds] of it. */
+    const watchChannel = async ({ page, ask, look, press, wait }, { Id }, seconds) => {
+      const server = await ask('/System/Info/Public');
+      await page.run(`location.hash = '#title/${server.Id}/${Id}'`);
+      await press('Watch');
+      return wait('A channel', async () => {
+        const film = await look();
+        return film?.at > seconds && film;
+      });
+    };
+
     test('goes from channel to channel by number, and gives each back', async (t) => {
       const { page, key, ask, look, press, signIn, wait, watch } = await open();
-      const { Items: channels } = await ask('/LiveTv/Channels?limit=100&addCurrentProgram=false');
-      if (!channels.length) return t.skip('no channels, see tool/test_server/live_tv.py');
-      const find = (number) => channels.find((it) => it.ChannelNumber === number);
+      const find = await findChannels(t, ctx);
+      if (!find) return;
       // Others may watch something as well.
       const isHere = ({ DeviceId }) => page.asked.some((url) => url.includes(DeviceId));
       const getPlaying = async () => (await ask('/Sessions')).find((it) => it.NowPlayingItem && isHere(it))?.NowPlayingItem.Name;
@@ -320,6 +336,75 @@ for (const file of WEB_SERVERS.split(':')) {
       await isOn(find('2').Name);
       await page.send('Page.navigate', { url: 'about:blank' });
       await isOn(undefined);
+    });
+
+    test('goes back in a channel, and to live again', async (t) => {
+      const { jumpTo, look, page, point, press, see, signIn, wait } = await open();
+      const find = await findChannels(t, ctx);
+      if (!find) return;
+      await signIn();
+      const { src } = await watchChannel(ctx, find('10.2'), 30);
+
+      await jumpTo(3);
+      await wait('A jump back', async () => (({ at, isJumping }) => !isJumping && at > 3 && at < 10)(await look()));
+      await point();
+      const behind = `[...document.querySelectorAll('flt-semantics-host *')].map((it) => it.getAttribute('aria-label') ?? '').join().match(/-0:([0-9]+)/)?.[1]`;
+      const seconds = await wait('How far behind live that is', () => page.run(behind));
+      assert.ok(seconds >= 20 && seconds < 60, seconds);
+      await press('Go to live');
+      const film = await wait('A jump to live', async () => (({ at, ...film }) => at > 15 && film)(await look()));
+
+      assert.equal(film.src, src);
+      const lists = page.asked.filter((url) => url.includes('.m3u8'));
+      const whole = lists.filter((url) => url.includes('/live.m3u8')).length;
+      assert.ok(whole < 5 && lists.length > whole + 5, `${whole} of ${lists.length} lists were whole`);
+    });
+
+    test('says so when there is no way to the server during a channel, and comes back by itself', async (t) => {
+      const { see, signIn, site, watch } = await open();
+      const find = await findChannels(t, ctx);
+      if (!find) return;
+      await signIn();
+      const { src } = await watchChannel(ctx, find('10.2'), 5);
+
+      site.goAway();
+      await see("Can't reach your server");
+      site.comeBack();
+
+      await watch('The channel once more', src);
+    });
+
+    test('plays from its beginning what is still being recorded, up to its end', async (t) => {
+      const { ask, jumpTo, look, page, point, press, see, signIn, wait, watch } = await open();
+      const find = await findChannels(t, ctx);
+      if (!find) return;
+      // It has films at any hour, and those are long.
+      const { CurrentProgram, Id: channelId } = find('25');
+      const wish = await ask(`/LiveTv/Timers/Defaults?programId=${CurrentProgram.Id}`);
+      await ask('/LiveTv/Timers', { method: 'POST', body: { ...wish, PrePaddingSeconds: 0, PostPaddingSeconds: 0 } });
+      const { Id } = await wait('A recording', async () =>
+        (await ask('/LiveTv/Recordings?isInProgress=true')).Items.find((it) => it.Name === CurrentProgram.Name),
+      );
+      await signIn();
+      await sleep(30000);
+      await page.run(`location.hash = '#title/${(await ask('/System/Info/Public')).Id}/${Id}'`);
+      await press('Play');
+      const { at } = await watch('The recording');
+      assert.ok(at < 5, `It begins at ${at}`);
+
+      await jumpTo(12);
+      await wait('A jump ahead', async () => (({ at, isJumping }) => !isJumping && at > 12 && at < 20)(await look()));
+      await jumpTo(1);
+      await wait('A jump back', async () => (({ at, isJumping }) => !isJumping && at > 1 && at < 9)(await look()));
+      await point();
+      await press('Go to live');
+      await wait('A jump to live', async () => (await look()).at > 15);
+      const { Items } = await ask('/LiveTv/Timers?isActive=true');
+      await ask(`/LiveTv/Timers/${Items.find((it) => it.ChannelId === channelId).Id}`, { method: 'DELETE' });
+
+      await wait('The end of the recording', async () => !(await look())?.src);
+      await see('Favourite');
+      await ask(`/Items/${Id}`, { method: 'DELETE' });
     });
 
     test('goes along with the buttons of the browser, and with media keys', async () => {

@@ -15,14 +15,18 @@ abstract interface class VideoSource {
   /// Falls silent halfway through a film, without ending the connection. What comes before that takes two seconds.
   static const stalled = 'stalled';
 
+  /// The video that is still being made, with its pieces and the file behind the list where a Jellyfin server has them.
+  static const grown = 'grown/live.m3u8';
+  static const grownFile = 'grown/hls/live/live.m3u8';
+
   /// How many pieces there are by now of the video that is still being made.
   abstract int pieces;
 
   /// Whether it has nothing any more for whoever asks from now on.
   abstract bool isEmpty;
 
-  /// How many times it was asked for something.
-  Future<int> countAsked();
+  /// How many times it was asked for something, or for what goes by a [name].
+  Future<int> countAsked([String? name]);
 
   Uri find(String name);
 

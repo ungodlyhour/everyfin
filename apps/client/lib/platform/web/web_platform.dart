@@ -12,6 +12,7 @@ import 'browser_clock.dart';
 import 'browser_controls.dart';
 import 'browser_files.dart';
 import 'browser_name.dart';
+import 'browser_relay.dart';
 import 'browser_small_window.dart';
 import 'browser_store.dart';
 import 'browser_window.dart';
@@ -22,11 +23,16 @@ import 'web_player.dart';
 
 /// Any browser, on a computer or on a phone.
 class WebPlatform implements ClientPlatform {
-  WebPlatform._({required this.store, required this.page, required BrowserAbilities abilities, required Logger logger})
-    : _abilities = abilities,
-      player = WebPlayer(),
-      spare = BrowserFiles(logger, name: nameOfStore(Uri.base)),
-      _light = ScreenLight(logger) {
+  WebPlatform._({
+    required this.store,
+    required this.page,
+    required this.relay,
+    required BrowserAbilities abilities,
+    required Logger logger,
+  }) : _abilities = abilities,
+       player = WebPlayer(relay),
+       spare = BrowserFiles(logger, name: nameOfStore(Uri.base)),
+       _light = ScreenLight(logger) {
     Timer(_restAtStart, () => unawaited(_abilities.tryHdr()));
   }
 
@@ -43,7 +49,7 @@ class WebPlatform implements ClientPlatform {
       ServerPage.open(store, connector: ServerConnector(WebTransport(), logger)),
       BrowserAbilities.ask(),
     ).wait;
-    return WebPlatform._(store: store, page: page, abilities: abilities, logger: logger);
+    return WebPlatform._(store: store, page: page, relay: BrowserRelay(), abilities: abilities, logger: logger);
   }
 
   final BrowserAbilities _abilities;
@@ -172,7 +178,7 @@ class WebPlatform implements ClientPlatform {
   Observable<bool>? get hasSoundOutput => null;
 
   @override
-  PlaylistRelay? get relay => null;
+  final PlaylistRelay relay;
 
   @override
   ServerDiscovery get discovery => const NoDiscovery();

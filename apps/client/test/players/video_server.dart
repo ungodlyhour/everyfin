@@ -56,7 +56,7 @@ class VideoServer implements VideoSource {
   DateTime _free = DateTime(0);
 
   @override
-  Future<int> countAsked() async => asked.length;
+  Future<int> countAsked([String? name]) async => asked.where((it) => name == null || it == name).length;
 
   @override
   Uri find(String name) => Uri(scheme: scheme, host: _server.address.host, port: _server.port, path: name);
@@ -65,8 +65,8 @@ class VideoServer implements VideoSource {
   Future<void> close() => _server.close(force: true);
 
   Future<void> _answer(HttpRequest request) async {
-    final wanted = request.uri.pathSegments.single;
-    asked.add(wanted);
+    final wanted = request.uri.pathSegments.last;
+    asked.add(request.uri.pathSegments.join('/'));
     // A page in a browser comes from another address.
     request.response.headers.set(HttpHeaders.accessControlAllowOriginHeader, '*');
     final [name, ...kind] = wanted.split('.');
@@ -84,7 +84,7 @@ class VideoServer implements VideoSource {
       return _sendList(request, file);
     }
 
-    final range = RegExp(r'bytes=(\d+)-(\d*)').firstMatch(request.headers.value(HttpHeaders.rangeHeader) ?? '');
+    final range = _readRange(request);
     final from = range == null ? 0 : int.parse(range[1]!);
     final (length, half) = (file.lengthSync(), file.lengthSync() ~/ 2);
     final end = min(length, (int.tryParse(range?[2] ?? '') ?? length) + 1);
@@ -124,13 +124,30 @@ class VideoServer implements VideoSource {
     return request.response.close();
   }
 
-  /// As servers do, with every piece so far and without an end until all of them are there.
+  static RegExpMatch? _readRange(HttpRequest request) =>
+      RegExp(r'bytes=(\d+)-(\d*)').firstMatch(request.headers.value(HttpHeaders.rangeHeader) ?? '');
+
+  /// As servers do, with every piece so far and without an end until all of them are there. Only of the file behind a list they
+  /// hand out a part.
   Future<void> _sendList(HttpRequest request, File file) async {
     final lines = await file.readAsLines();
     final last = lines.lastIndexOf('live${pieces - 1}.ts');
-    request.response.headers.contentType = _playlist;
-    request.response.write(lines.take(last < 0 ? lines.length : last + 1).join('\n'));
-    await request.response.close();
+    final isGrown = request.uri.pathSegments.length > 1;
+    final text = [
+      for (final line in lines.take(last < 0 ? lines.length : last + 1))
+        isGrown && line.startsWith('live') ? 'hls/live/$line' : line,
+    ].join('\n');
+    final response = request.response..headers.contentType = _playlist;
+    if (_readRange(request) case final range? when request.uri.path.endsWith(VideoSource.grownFile)) {
+      final from = int.parse(range[1]!);
+      response
+        ..statusCode = HttpStatus.partialContent
+        ..headers.set(HttpHeaders.contentRangeHeader, 'bytes $from-${text.length - 1}/${text.length}')
+        ..write(text.substring(from));
+    } else {
+      response.write(text);
+    }
+    await response.close();
   }
 
   /// Less than was announced. When it [isLast] it comes bit by bit, and the player waits for more.

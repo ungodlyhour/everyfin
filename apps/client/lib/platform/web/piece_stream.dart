@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
+import 'news_loader.dart';
 import 'piece_hole.dart';
 
 /// Hears that a video in pieces does not go on, and whether that is because what decodes it gave up.
@@ -14,11 +15,12 @@ typedef OnPieceFailure = void Function(PlayerException error, {bool isDecoderLos
 /// A video in pieces, which hls.js fetches and hands to a browser. Of itself only Safari knows what a list of them is.
 class PieceStream {
   PieceStream._(
-    this._hls, {
-    required this.isGrowing,
+    this._hls,
+    this._uri, {
+    required NewsLoader? news,
     required void Function() onPiece,
     required OnPieceFailure onFailed,
-  }) {
+  }) : _news = news {
     _on<_FailureNews>('hlsError', (news) {
       if (_judge(news) case (final error, :final isDecoderLost)) {
         onFailed(error, isDecoderLost: isDecoderLost);
@@ -35,7 +37,7 @@ class PieceStream {
     _on<_TrackNews>('hlsBufferCodecs', (news) => _sound = _readSound(news) ?? _sound);
     _on<_ListNews>('hlsLevelUpdated', (news) => _list = news.details);
     _on<_ListNews>('hlsLevelLoaded', (news) => _isCutAsListed = _isMadeAnew(news.details));
-    if (!isGrowing) {
+    if (news == null) {
       _goByThePieces();
     }
   }
@@ -76,33 +78,48 @@ class PieceStream {
     }
   }
 
-  /// Has [video] show what the list at [uri] has, from [start] on. [onPiece] hears of each piece that the browser has taken.
-  /// Only after [load].
+  static const _ending = '.m3u8';
+
+  /// Whether there is a list of pieces at [uri].
+  static bool isAt(Uri uri) => uri.path.endsWith(_ending) || uri.fragment.endsWith(_ending);
+
+  /// The same place as [address], with a name that says that it is a list.
+  static Uri nameList(String address) => Uri.parse('$address#$_ending');
+
+  /// Has [video] show what the list at [uri] has, once it is told to [begin]. [onPiece] hears of each piece that the browser has
+  /// taken. One that [isGrowing] is read by way of [relay]. Only after [load].
   static PieceStream open(
     web.HTMLVideoElement video,
     Uri uri, {
-    required double start,
     required bool isGrowing,
+    required PlaylistRelay relay,
     required void Function() onPiece,
     required OnPieceFailure onFailed,
   }) {
-    final hls = _Hls(
-      _Settings(
-        // Otherwise it keeps all that was shown.
-        backBufferLength: _keptBehind,
-        // It would draw those by itself.
-        enableCEA708Captions: false,
-        fragLoadPolicy: _patience(tries: 3),
-        // Whoever opened this knows other ways than to try again.
-        manifestLoadPolicy: _patience(tries: 0),
-        playlistLoadPolicy: _patience(tries: 3),
-        startPosition: start,
-        testBandwidth: false,
-      ),
+    late final PieceStream stream;
+    final settings = _Settings(
+      // Otherwise it keeps all that was shown.
+      backBufferLength: _keptBehind,
+      // It would draw those by itself.
+      enableCEA708Captions: false,
+      fragLoadPolicy: _patience(tries: 3, isEndless: isGrowing),
+      // Whoever opened this knows other ways than to try again.
+      manifestLoadPolicy: _patience(tries: 0),
+      playlistLoadPolicy: _patience(tries: 3),
+      testBandwidth: false,
     );
-    return PieceStream._(hls, isGrowing: isGrowing, onPiece: onPiece, onFailed: onFailed)
-      .._hls.loadSource('$uri')
+    final news = isGrowing ? NewsLoader(uri, relay, countKnown: () => stream._list?.fragments.length ?? 0) : null;
+    if (news != null) {
+      settings.pLoader = news.maker;
+    }
+    return stream = PieceStream._(_Hls(settings), uri, news: news, onPiece: onPiece, onFailed: onFailed)
       .._hls.attachMedia(video);
+  }
+
+  /// Fetches the list, and then the pieces from [start] on, in seconds.
+  void begin(double start) {
+    _hls.settings.startPosition = start;
+    _hls.loadSource('$_uri');
   }
 
   static const _keptBehind = 30;
@@ -110,16 +127,27 @@ class PieceStream {
   /// A server only answers once it has made what it is asked for.
   static const _longest = Duration(seconds: 60);
 
-  static JSObject _patience({required int tries}) => JSObject()
+  /// One that [isEndless] tries again for as long as there is no way to the server. hls.js itself gives up at once then.
+  static JSObject _patience({required int tries, bool isEndless = false}) => JSObject()
     ..['default'] = _Patience(
-      errorRetry: _Tries(maxNumRetry: tries, maxRetryDelayMs: 4000, retryDelayMs: 1000),
+      errorRetry: _Tries(
+        maxNumRetry: tries,
+        maxRetryDelayMs: 4000,
+        retryDelayMs: 1000,
+        shouldRetry: ((JSAny? _, int _, bool _, _Answer? answer, bool isDue) {
+          return isDue || (isEndless && answer?.code == 0);
+        }).toJS,
+      ),
       maxLoadTimeMs: _longest.inMilliseconds * 2,
       maxTimeToFirstByteMs: _longest.inMilliseconds,
       timeoutRetry: _Tries(maxNumRetry: 0, maxRetryDelayMs: 0, retryDelayMs: 0),
     );
 
   final _Hls _hls;
-  final bool isGrowing;
+  final Uri _uri;
+
+  /// Null for a video that does not grow.
+  final NewsLoader? _news;
   _PieceStats? _coming;
   int _received = 0;
   double _busy = 0;
@@ -128,6 +156,9 @@ class PieceStream {
 
   /// Whether each piece begins where the list says. Its times may count from elsewhere then, as those in MPEG do.
   bool _isCutAsListed = false;
+
+  /// Whether there is no way to the server at the moment, which hls.js is never told of a video that grows.
+  bool get isCutOff => _news?.isCutOff ?? false;
 
   /// How far the list goes, in seconds.
   double get reach => _list?.edge ?? 0;
@@ -259,6 +290,8 @@ extension type _Files._(JSObject _) implements JSObject {
 @JS('Hls')
 extension type _Hls._(JSObject _) implements JSObject {
   external _Hls(_Settings settings);
+  @JS('config')
+  external _Settings get settings;
   external _Reader get streamController;
   external void loadSource(String uri);
   external void attachMedia(web.HTMLMediaElement video);
@@ -273,9 +306,12 @@ extension type _Settings._(JSObject _) implements JSObject {
     JSObject fragLoadPolicy,
     JSObject manifestLoadPolicy,
     JSObject playlistLoadPolicy,
-    double startPosition,
     bool testBandwidth,
   });
+
+  external set startPosition(double start);
+
+  external set pLoader(JSFunction maker);
 }
 
 extension type _Patience._(JSObject _) implements JSObject {
@@ -283,7 +319,7 @@ extension type _Patience._(JSObject _) implements JSObject {
 }
 
 extension type _Tries._(JSObject _) implements JSObject {
-  external factory _Tries({int maxNumRetry, int maxRetryDelayMs, int retryDelayMs});
+  external factory _Tries({int maxNumRetry, int maxRetryDelayMs, int retryDelayMs, JSFunction shouldRetry});
 }
 
 /// The part that reads pieces. These names are its own, so another version of hls.js may have others. The tests of a real

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:client/platform/web/browser_relay.dart';
 import 'package:client/platform/web/web_player.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -19,7 +20,8 @@ void main() =>
 
 Future<void> _try() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final sut = WebPlayer();
+  final relay = BrowserRelay();
+  final sut = WebPlayer(relay);
   runApp(Builder(builder: sut.buildVideo));
 
   final asked = Uri.base.queryParameters;
@@ -124,6 +126,115 @@ Future<void> _try() async {
     await expectLater(session.seek(const Duration(seconds: 40)), throwsA(isA<PlayerException>()));
 
     expect(await news.timeout(const Duration(seconds: 1)), isA<PlayerFailed>());
+  });
+
+  group('A video that is still being made', () {
+    Future<(VideoSource, PlayerSession)> grow() async {
+      final server = await FarVideos.serve();
+      addTearDown(server.close);
+      final session = await sut.open(server.find(VideoSource.grown), isGrowing: true);
+      addTearDown(session.close);
+      await session.prepare();
+      await session.play();
+      return (server, session);
+    }
+
+    test('is read once, and then only what is new', () async {
+      final (server, session) = await grow();
+      final ending = session.events.first;
+      final making = Timer.periodic(const Duration(milliseconds: 900), (_) => server.pieces++);
+      addTearDown(making.cancel);
+
+      expect(await ending.timeout(const Duration(seconds: 25)), isA<PlayerEnded>());
+
+      expect(await server.countAsked(VideoSource.grown), 1);
+      expect(await server.countAsked(VideoSource.grownFile), greaterThan(5));
+      await session.seek(const Duration(seconds: 1));
+      expect((await session.getPosition()).inMilliseconds, inInclusiveRange(900, 1500));
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('says that nothing comes once it has stood still for a while without a way to the server', () async {
+      final (server, session) = await grow();
+      final news = <PlayerEvent>[];
+      session.events.listen(news.add);
+
+      await server.close();
+      await Future<void>.delayed(const Duration(seconds: 7));
+      expect(news, isEmpty);
+
+      await Future<void>.delayed(const Duration(seconds: 10));
+      expect(news, [isA<PlayerFailed>()]);
+    });
+
+    test('says that it is gone when the server no longer has it', () async {
+      final (server, session) = await grow();
+      final news = session.events.first;
+
+      server.isEmpty = true;
+
+      expect(await news.timeout(const Duration(seconds: 10)), isA<PlayerFailed>());
+    });
+  });
+
+  group('What a page reads for the player', () {
+    late VideoSource server;
+    setUp(() async => server = await FarVideos.serve());
+    tearDown(() => server.close());
+
+    test('is all of a text, the rest of one, and how large something is', () async {
+      final whole = await relay.read(server.find(VideoSource.grownFile));
+
+      expect(whole, startsWith('#EXTM3U'));
+      expect(await relay.readFrom(server.find(VideoSource.grownFile), 8), whole.substring(8));
+      expect(await relay.readFrom(server.find(VideoSource.grown), 8), isNull);
+      expect(await relay.getSize(server.find('film.$kind')), greaterThan(10000));
+    });
+
+    test('is nothing where the server has nothing, or where there is none', () async {
+      final missing = server.find('missing.ts');
+      await expectLater(relay.read(missing), throwsA(isA<StreamRefused>()));
+      expect(await relay.readFrom(missing, 0), isNull);
+      expect(await relay.getSize(missing), isNull);
+
+      await server.close();
+      final gone = throwsA(isA<PlayerException>().having((error) => error is StreamRefused, 'is refused', isFalse));
+      await expectLater(relay.read(missing), gone);
+      await expectLater(relay.readFrom(missing, 0), gone);
+    });
+
+    test('is a list of ours with pieces that are here already, which play without the server', () async {
+      final list = WholeList(await relay.read(server.find('far.m3u8')), of: server.find('far.m3u8'));
+      final ahead = [for (final piece in list.pieces.take(3)) await relay.fetch(piece.uri)];
+      await [for (final piece in ahead) piece.whole].wait;
+      expect(ahead.first.received, greaterThan(1000));
+      final before = await server.countAsked('far0.mp4');
+
+      final session = await sut.open(
+        await relay.offer(
+          () async =>
+              list.write(instead: {for (final (index, piece) in ahead.indexed) list.pieces[index].uri: piece.address}),
+        ),
+      );
+      addTearDown(session.close);
+      await session.prepare();
+      await session.play();
+      while (await session.getPosition() < const Duration(seconds: 1)) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+
+      expect(await server.countAsked('far0.mp4'), before);
+      for (final piece in ahead) {
+        piece.drop();
+      }
+      expect(ahead.first.address, list.pieces.first.uri);
+    });
+
+    test('is a piece that breaks off', () async {
+      final piece = await relay.fetch(server.find('missing.ts'));
+
+      await expectLater(piece.whole, throwsA(isA<PlayerException>()));
+      expect(piece.address, server.find('missing.ts'));
+    });
   });
 
   /// Longer than a film that plays may stand still.

@@ -206,6 +206,7 @@ PlaybackCapabilities readBrowser(BrowserAnswers answers) {
     channelPieceSeconds: 2,
     audioContainers: _listFiles(_songs, answers),
     isGapless: true,
+    canSeekGrowing: true,
     opensPieceLists: true,
     goesByPieces: true,
     landsExactly: true,
