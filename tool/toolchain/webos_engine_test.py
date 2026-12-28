@@ -78,7 +78,7 @@ class Engine(unittest.TestCase):
             "OFFICIAL_FLUTTER_ROOT": self.here / "flutter",
             "PATH": f"{self.here / 'bin'}:{os.environ['PATH']}",
         }
-        others = {name: value for name, value in os.environ.items() if name not in {"FROM_SOURCE", "KEEP_SOURCE"}}
+        others = {name: value for name, value in os.environ.items() if name not in {"FOR_WEBOS_4", "FROM_SOURCE", "KEEP_SOURCE"}}
         return subprocess.run([self.recipe / script, *words], capture_output=True, text=True, env={**others, **settings, **environment})
 
     def asked(self):
