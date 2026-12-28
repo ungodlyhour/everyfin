@@ -304,10 +304,15 @@ def check(jellyfin):
 
     # The next episode, while somebody watches the one before it. All of these were seen already, so nothing else would make them ready.
     second, third = later[:2]
+    ask(first, GOOD)
     slow.write_text(str(LENGTH - 30))
-    report("Playing", first, SubtitleStreamIndex=GOOD)
-    time.sleep(4)
-    expect("what is read for whoever has the film from elsewhere", (is_watched(), is_read(), there(second)), (True, False, {}))
+    # It is in there twice, and this is the second time.
+    queue = {"NowPlayingQueue": [{"Id": ids[name], "PlaylistItemId": f"entry{at}"} for at, name in enumerate((first, later[3], first, second))], "PlaylistItemId": "entry2"}
+    report("Playing", first, SubtitleStreamIndex=GOOD, **queue)
+    for _ in range(5):
+        expect("the subtitles for whoever has the film from elsewhere", ask(first, GOOD)[0], 200)
+        time.sleep(1)
+        expect("what is read for them", (is_watched(), is_read(), there(second)), (True, False, {}))
     playing, is_over = [first], threading.Event()
 
     def load():
@@ -317,10 +322,10 @@ def check(jellyfin):
 
     loading = threading.Thread(target=load, daemon=True)
     loading.start()
-    report("Playing/Progress", first, SubtitleStreamIndex=-1)
+    report("Playing/Progress", first, SubtitleStreamIndex=-1, **queue)
     time.sleep(4)
     expect("what is read for whoever has no subtitles on", (is_watched(), is_read(), there(second)), (True, False, {}))
-    report("Playing/Progress", first, SubtitleStreamIndex=GOOD)
+    report("Playing/Progress", first, SubtitleStreamIndex=GOOD, **queue)
     until(lambda: is_read() and there(second), "the next episode is read while they watch")
     seen = [is_standing() for _ in range(20)]
     assert seen.count(True) > seen.count(False) > 0, f"It should stand still most of the time, and go on in between: {seen}"

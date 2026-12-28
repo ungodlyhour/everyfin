@@ -263,6 +263,45 @@ public sealed class WatchingTests : IDisposable
         Assert.Null(_sut.FindLone());
     }
 
+    // Whoever reads the film from a share themselves may still ask here for its subtitles, or take another one along meanwhile.
+    [Theory]
+    [InlineData("Subtitle", "GetSubtitle", true)]
+    [InlineData("Library", "GetDownload", true)]
+    [InlineData("DynamicHls", "GetMasterHlsVideoPlaylist", true)]
+    [InlineData("Videos", "GetVideoStream", false)]
+    public void What_else_goes_to_their_player_says_nothing_of_their_film(string controller, string action, bool isSameTitle)
+    {
+        _jellyfin.Open(Guid.NewGuid(), "tv", title: Title, kind: BaseItemKind.Episode);
+        void LoadElse() => _sut.Look(FilmRequest.New(isSameTitle ? Title : Guid.NewGuid(), controller, action, "?DeviceId=tv"));
+
+        LoadElse();
+        Assert.Null(_sut.FindLone());
+
+        LoadOnTv();
+        Assert.NotNull(_sut.FindLone());
+
+        _jellyfin.Clock.Pass(_sut.Patience - Second);
+        LoadElse();
+        Assert.NotNull(_sut.FindLone());
+
+        _jellyfin.Clock.Pass(Second);
+        Assert.Null(_sut.FindLone());
+    }
+
+    [Theory]
+    [InlineData("GetVideoStream", "GetSubtitle")]
+    [InlineData("GetSubtitle", "GetVideoStream")]
+    public void A_film_and_its_subtitles_begin_once(string first, string then)
+    {
+        void Ask(string action) => _sut.Look(FilmRequest.New(Title, action == "GetSubtitle" ? "Subtitle" : "Videos", action, "?DeviceId=tv"));
+        Ask(first);
+        _jellyfin.Clock.Pass(Second);
+
+        Ask(then);
+
+        Assert.Equal(Second, _sut.SinceBegan);
+    }
+
     [Fact]
     public void It_knows_how_long_nobody_has_pressed_play()
     {

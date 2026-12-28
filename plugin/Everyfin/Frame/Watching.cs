@@ -32,8 +32,7 @@ public sealed class Watching
     private readonly Together _together;
     private readonly TimeProvider _clock;
 
-    /// <summary>What goes out, and when the last bit of it did.</summary>
-    private readonly ConcurrentDictionary<Load, long> _loads = new();
+    private readonly ConcurrentDictionary<Load, Sent> _loads = new();
 
     /// <summary>What goes out to people whose time is counted.</summary>
     private readonly ConcurrentDictionary<(Load Load, string Who), Showing> _showings = new();
@@ -70,7 +69,7 @@ public sealed class Watching
     /// </summary>
     public TimeSpan Waited => _waits.Total;
 
-    public bool IsSomebody => _loads.Values.Any(IsRecent) || _sessions.Sessions.Any(IsWatching);
+    public bool IsSomebody => _loads.Values.Any(sent => IsRecent(sent.At)) || _sessions.Sessions.Any(IsWatching);
 
     /// <summary>
     /// Notes what goes out of a film, from the first bit to the last. It is refused when everybody it could be for may not have it, so that nobody
@@ -91,13 +90,13 @@ public sealed class Watching
         }
 
         var load = new Load(film.Title, film.Device, film.Playback);
-        var isNew = !_loads.TryGetValue(load, out var last) || !IsRecent(last);
-        Note(load);
+        var isNew = !_loads.TryGetValue(load, out var last) || !IsRecent(last.At);
+        Note(load, film);
         var count = who.Count > 0 ? NewCount(load, who, film, request.HttpContext) : null;
         var answer = request.HttpContext.Response;
         var outflow = new Outflow(answer.Body, _waits, bytes =>
         {
-            Note(load);
+            Note(load, film);
             count?.Invoke(bytes);
         });
         answer.Body = outflow;
@@ -115,14 +114,15 @@ public sealed class Watching
 
     /// <summary>
     /// Whoever watches an episode while nobody else watches anything. Null when there is nobody like that, when something goes out that may be for
-    /// somebody else, and when nothing does: some players take their films from the disk themselves, and nobody knows how long those wait.
+    /// somebody else, and when nothing goes out of the episode itself: some players take their films from the disk themselves, and nobody knows how
+    /// long those wait. They may still ask here for the subtitles.
     /// </summary>
     internal LoneViewer? FindLone()
     {
-        var loads = _loads.Where(load => IsRecent(load.Value)).Select(load => load.Key).ToArray();
+        var loads = _loads.Where(load => IsRecent(load.Value.At)).ToArray();
         if (_sessions.Sessions.Where(IsWatching).Take(2).ToArray() is not [{ NowPlayingItem: { Type: BaseItemKind.Episode } playing } session]
-            || loads.Length == 0
-            || !loads.All(load => load.IsFor(session)))
+            || !loads.All(load => load.Key.IsFor(session))
+            || !loads.Any(load => load.Key.Title == playing.Id && load.Value.PictureAt is { } last && IsRecent(last)))
         {
             return null;
         }
@@ -270,7 +270,15 @@ public sealed class Watching
 
     private bool IsRecent(long last) => _clock.GetElapsedTime(last) < Patience;
 
-    private void Note(Load load) => _loads[load] = _clock.GetTimestamp();
+    private void Note(Load load, Film film)
+    {
+        var now = _clock.GetTimestamp();
+        _loads.AddOrUpdate(
+            load,
+            static (_, sent) => sent,
+            static (_, last, sent) => sent with { PictureAt = sent.PictureAt ?? last.PictureAt },
+            new Sent(now, film.IsPicture ? now : null));
+    }
 
     // Who tells of the end watches no more from then on. Somebody else may have the same film, and say nothing.
     private void Forget(PlaybackStopEventArgs stopped)
@@ -283,11 +291,14 @@ public sealed class Watching
 
     private void ForgetOld()
     {
-        foreach (var load in _loads.Where(load => !IsRecent(load.Value)))
+        foreach (var load in _loads.Where(load => !IsRecent(load.Value.At)))
         {
             _loads.TryRemove(load);
         }
     }
+
+    /// <summary>When the last bit of something went out, and the last one of its picture.</summary>
+    private readonly record struct Sent(long At, long? PictureAt);
 
     /// <summary>A film that goes out, and to whom: by the device, and by the number that the server gave the playback. Some apps send neither.</summary>
     private sealed record Load(Guid Title, string? Device, string? Playback)

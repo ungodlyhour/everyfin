@@ -62,6 +62,9 @@ internal sealed class Film
     /// <summary>Whether somebody takes it along, as it is or as a copy that Everyfin has made.</summary>
     public bool IsDownload { get; }
 
+    /// <summary>Whether somebody sees it from here, and not only its subtitles or what there is of it.</summary>
+    public bool IsPicture => !IsSubtitles && !IsList && !IsDownload;
+
     /// <summary>Whether the file goes out as it is, so that a part of it is as long as its share of the whole.</summary>
     public bool IsWhole { get; }
 

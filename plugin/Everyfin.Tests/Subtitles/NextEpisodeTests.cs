@@ -52,10 +52,10 @@ public sealed class NextEpisodeTests : IDisposable
         var session = Watch(_episodes[0]);
         await DoAll();
 
-        session.NowPlayingItem.Id = _episodes[1].Id;
+        GoOn(session, _episodes[1]);
         Assert.True(_sut.IsWaiting);
         await DoAll();
-        session.NowPlayingItem.Id = _episodes[3].Id;
+        GoOn(session, _episodes[3]);
         await DoAll();
 
         Assert.Equal(["Episode 2: 1", "Episode 3: 1"], _jellyfin.Read);
@@ -190,7 +190,7 @@ public sealed class NextEpisodeTests : IDisposable
         var doing = Begin(stop.Token);
         Assert.True(_sut.MayWork(_watching));
 
-        session.NowPlayingItem.Id = _episodes[1].Id;
+        GoOn(session, _episodes[1]);
         Assert.False(_sut.MayWork(_watching));
 
         await stop.CancelAsync();
@@ -256,7 +256,7 @@ public sealed class NextEpisodeTests : IDisposable
         await Assert.ThrowsAsync<InvalidDataException>(DoAll);
         AssertWorks(false, mayWork: true);
 
-        session.NowPlayingItem.Id = _episodes[1].Id;
+        GoOn(session, _episodes[1]);
         Assert.True(_sut.IsWaiting);
     }
 
@@ -266,14 +266,18 @@ public sealed class NextEpisodeTests : IDisposable
     {
         Watch(_episodes[0]);
         var doing = Begin(CancellationToken.None);
-        _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromMinutes(25) - Second);
+        for (var minute = 1; minute < 25; minute++)
+        {
+            _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromMinutes(1));
+            Load(_episodes[0]);
+        }
+
+        _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromMinutes(1) - Second);
         Assert.False(doing.IsCompleted);
 
         _jellyfin.Jellyfin.Clock.Pass(Second);
 
         await Assert.ThrowsAsync<TimeoutException>(() => doing);
-        Load(_episodes[0]);
-        _jellyfin.Jellyfin.Clock.Pass(_sut.Head);
         AssertWorks(false, mayWork: true);
     }
 
@@ -317,6 +321,13 @@ public sealed class NextEpisodeTests : IDisposable
         Load(title);
         _jellyfin.Jellyfin.Clock.Pass(since ?? _sut.Head);
         return session;
+    }
+
+    private void GoOn(SessionInfo session, BaseItem title)
+    {
+        session.NowPlayingItem.Id = title.Id;
+        Load(title);
+        _jellyfin.Jellyfin.Clock.Pass(_sut.Head);
     }
 
     private void Load(BaseItem title) => _watching.Look(FilmRequest.New(title.Id, "Videos", "GetVideoStream", "?DeviceId=tv"));
