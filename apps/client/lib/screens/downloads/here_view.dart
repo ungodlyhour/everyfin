@@ -125,7 +125,8 @@ class _HereViewState extends State<HereView> {
 
   Widget _buildAll(BuildContext context) {
     final groups = groupTitles(_here);
-    final coming = [..._here.wishes.where((wish) => _here.sumUp(wish).phase != FetchPhase.done)];
+    final unfinished = [..._here.wishes.where((wish) => _here.sumUp(wish).phase != FetchPhase.done)];
+    final coming = _listComing(unfinished);
     final watched = _here.watched;
     final (heard, seen) = (<HereGroup>[], <HereGroup>[]);
     for (final group in groups) {
@@ -151,7 +152,7 @@ class _HereViewState extends State<HereView> {
           ],
           if (seen.isNotEmpty) ...[
             _title(t('download_films')),
-            for (final group in seen) ...[_buildGroup(group), ?_buildInsteadOf(group, coming)],
+            for (final group in seen) ...[_buildGroup(group), ?_buildInsteadOf(group, unfinished)],
             if (watched.isNotEmpty)
               linkSection(
                 context,
@@ -172,6 +173,16 @@ class _HereViewState extends State<HereView> {
         ],
       ),
     );
+  }
+
+  /// Those of them that have a line. The next episodes have none of their own while they come with their season anyway.
+  List<DownloadWish> _listComing(List<DownloadWish> unfinished) {
+    final others = {
+      for (final wish in unfinished)
+        if (wish.kind != DownloadKind.next) ...wish.titles.map((title) => title.id),
+    };
+    bool isOwn(BaseItemDto title) => !others.contains(title.id) && _here.reportOf(title).phase != FetchPhase.done;
+    return [...unfinished.where((wish) => wish.kind != DownloadKind.next || wish.titles.any(isOwn))];
   }
 
   Section _title(String title) => Section(
@@ -251,12 +262,12 @@ class _HereViewState extends State<HereView> {
     );
   }
 
-  /// The offer for what is all here. What is still [coming] has its own.
-  Section? _buildInsteadOf(HereGroup group, List<DownloadWish> coming) {
+  /// The offer for what is all here. What is [unfinished] has its own.
+  Section? _buildInsteadOf(HereGroup group, List<DownloadWish> unfinished) {
     final own = {for (final title in group.titles) title.id};
     return _buildInstead('here-${group.item.id}', [
       for (final wish in _here.wishes)
-        if (!coming.contains(wish)) ...wish.titles.where((title) => own.contains(title.id)),
+        if (!unfinished.contains(wish)) ...wish.titles.where((title) => own.contains(title.id)),
     ]);
   }
 
@@ -341,6 +352,8 @@ class _HereViewState extends State<HereView> {
       formatLeft(left),
     if (group.isWatched && !group.isHeard) t('watched'),
     if (group.size > 0) formatSize(group.size),
+    if (_here.findNextOf(group.item) case final DownloadWish wish when wish.isMovingOn)
+      t('download_next_kept', {'count': wish.readyCount}),
     ?describeMade(group.titles),
   ].join(' · ');
 
@@ -448,6 +461,7 @@ class _HereViewState extends State<HereView> {
             onSelect: () => _here.allowCost(wish, isAllowed: !mayCost),
           ),
         ?downloadAsAction(context, wish.item),
+        ...nextEpisodesActions(context, wish.item),
         ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, wish.item)),
         ItemAction(
           label: t('download_remove'),

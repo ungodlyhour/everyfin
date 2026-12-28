@@ -380,8 +380,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   DownloadWish? findNextOf(BaseItemDto item) =>
       wishes.where((wish) => wish.kind == DownloadKind.next && wish.item.id == (item.seriesId ?? item.id)).firstOrNull;
 
-  /// Whether anything of the series that [item] is, or belongs to, is here or on its way.
-  bool hasSeriesOf(BaseItemDto item) => _known.parts.containsKey(item.seriesId ?? item.id);
+  /// What they last wanted of a [series], in whatever way. Null when nothing of it is here or on its way.
+  DownloadWish? findLastOf(BaseItemDto series) =>
+      wishes.where((wish) => wish.titles.any((title) => title.seriesId == series.id)).lastOrNull;
 
   /// Whether somebody pressed for it, and the app does not only fetch it by itself.
   bool isAsked(BaseItemDto title) => _downloads.isAsked(_nameOf(title));

@@ -15,6 +15,9 @@ String nameDownload(BaseItemDto item) => switch (item.episodeCode) {
 
 String nameSeason(BaseItemDto season) => [?season.seriesName, ?season.name].join(' · ');
 
+/// How many of the next episodes are to be ready: `The next 3`, or `Off`.
+String describeReadyCount(int count) => count == 0 ? t('off') : plural('download_next', count);
+
 /// In what quality something is taken along.
 String describeDownloadQuality(Quality quality) =>
     quality == Quality.best ? t('download_original') : describeQuality(quality);

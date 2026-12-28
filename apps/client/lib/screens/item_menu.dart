@@ -18,6 +18,7 @@ import 'action_sheet.dart';
 import 'attempt.dart';
 import 'books/book_screen.dart';
 import 'details/media_info_page.dart';
+import 'downloads/offer_sheet.dart';
 import 'downloads/take_along.dart';
 import 'item_dialogs.dart';
 import 'live_tv/live_tv_actions.dart';
@@ -92,6 +93,7 @@ List<ItemAction> itemActions(
     ?downloadAction(context, item),
   ],
   ?downloadAsAction(context, item),
+  ...nextEpisodesActions(context, item),
   if (canPlayItem(context, item))
     ItemAction(
       label: t('play_on'),
@@ -245,6 +247,59 @@ ItemAction? downloadAsAction(BuildContext context, BaseItemDto item) {
           onSelect: () => takeAlong(context, [item], isAsked: true),
         )
       : null;
+}
+
+/// What somebody can change about the next episodes of the series that [item] is, or belongs to, once any of that is here or on
+/// its way: how many are to be ready, and whether those that were watched make room.
+List<ItemAction> nextEpisodesActions(BuildContext context, BaseItemDto item) {
+  final session = SessionScope.of(context);
+  final series = item.type == BaseItemKind.series ? item : item.seriesCard;
+  if (series.id == null || !mayTakeAlong(session, series)) {
+    return const [];
+  }
+
+  final here = session.here!;
+  final wish = here.findNextOf(series);
+  if (wish == null && here.findLastOf(series) == null) {
+    return const [];
+  }
+
+  final removesWatched = wish?.removesWatched ?? ServicesScope.of(context).preferences.removesWatched.value;
+  return [
+    ItemAction(
+      label: t('download_keep_next'),
+      detail: describeReadyCount(wish?.readyCount ?? 0),
+      icon: AppIcons.series,
+      onSelect: () => _changeReadyCount(context, series),
+    ),
+    if (wish != null && wish.isMovingOn)
+      ItemAction(
+        label: t('download_remove_seen'),
+        detail: t(removesWatched ? 'on' : 'off'),
+        icon: AppIcons.watched,
+        onSelect: () => here.setRemoval(wish, isOn: !removesWatched),
+      ),
+  ];
+}
+
+Future<void> _changeReadyCount(BuildContext context, BaseItemDto series) async {
+  final Session(:here, :preferences) = SessionScope.of(context);
+  final wish = here!.findNextOf(series);
+  final before = wish?.readyCount ?? 0;
+  final count = await chooseReadyCount(context, selected: before, canBeNone: true);
+  if (count == null || count == before || !context.mounted) {
+    return;
+  }
+
+  if (wish == null) {
+    await keepNextReady(context, series, count: count, quality: here.findLastOf(series)?.quality);
+    return;
+  }
+
+  if (count > 0) {
+    preferences.readyCount.value = count;
+  }
+  await here.keepReady(wish, count);
 }
 
 List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {

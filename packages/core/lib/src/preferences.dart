@@ -268,6 +268,7 @@ class PersonPreferences {
       musicDownloadQuality = Setting.qualityOrAsk(store, '$accountId/music_download_quality'),
       customDownloadQuality = Setting.custom(store, '$accountId/custom_download_quality'),
       downloadTime = Setting.wish(store, '$accountId/download_time', DownloadTime.values),
+      readyCount = Setting.number(store, '$accountId/download_next', initial: nextEpisodeCount),
       zoom = Setting.zoom(store, '$accountId/display_size'),
       isOnStartPage = Setting.flag(store, '$accountId/start_page', initial: true),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
@@ -414,6 +415,9 @@ class PersonPreferences {
 
   /// When this person last had videos made that the server has to convert. Null until they have chosen.
   final Setting<DownloadTime?> downloadTime;
+
+  /// How many of the next episodes of a series they last wanted ready, see [DownloadWish.readyCount].
+  final Setting<int> readyCount;
 
   /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
   final Setting<int> zoom;

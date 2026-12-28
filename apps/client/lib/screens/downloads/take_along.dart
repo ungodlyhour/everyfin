@@ -32,6 +32,10 @@ Future<bool> takeAlong(BuildContext context, List<BaseItemDto> items, {bool isAs
   _ => _take(context, items, isAsked: isAsked),
 };
 
+/// Keeps so many of the next episodes of a [series] ready of which something else is here, in the [quality] of that.
+Future<bool> keepNextReady(BuildContext context, BaseItemDto series, {required int count, required Quality? quality}) =>
+    _take(context, [series], isAsked: false, quality: quality, readyCount: count);
+
 /// Takes the files as they are on the server in the place of these [copies], for whoever got something else than they had
 /// chosen.
 Future<bool> takeOriginal(BuildContext context, List<BaseItemDto> copies) => _take(
@@ -72,16 +76,16 @@ Future<void> removeFromHere(BuildContext context, BaseItemDto item, {List<BaseIt
 
 /// Of a series, those that come next, or one season.
 Future<bool> _chooseEpisodes(BuildContext context, BaseItemDto series, {required bool isAsked}) async {
-  final Session(:library, :here) = SessionScope.of(context);
+  final Session(:library, :here, :preferences) = SessionScope.of(context);
   final logger = ServicesScope.of(context).logger;
-  final hasNext = here!.wishes.any((wish) => wish.kind == DownloadKind.next && wish.item.id == series.id);
+  final hasNext = here!.findNextOf(series)?.isMovingOn ?? false;
   final next = [
     // Who has them already may still want them in another quality.
     if (!hasNext || isAsked)
       Option<BaseItemDto?>(
         value: null,
-        label: t('download_next', {'count': nextEpisodeCount}),
-        detail: t('download_next_about'),
+        label: t('download_keep_next'),
+        detail: [describeReadyCount(preferences.readyCount.value), t('download_next_come')].join(' · '),
       ),
   ];
   Future<List<Option<BaseItemDto?>>> findSeasons() async {
@@ -118,6 +122,7 @@ Future<bool> _take(
   List<BaseItemDto> items, {
   required bool isAsked,
   Quality? quality,
+  int? readyCount,
   List<BaseItemDto> replacing = const [],
 }) async {
   final session = SessionScope.of(context);
@@ -127,6 +132,7 @@ Future<bool> _take(
   final music = quality ?? person.musicDownloadQuality.value;
   // Whoever takes the same thing again begins with how it is here.
   final own = isAsked && items.length == 1 ? here!.qualityOf(items.single) : null;
+  final next = items.length == 1 ? here!.findNextOf(items.single) : null;
   final draft = OfferDraft(
     here: here!,
     items: items,
@@ -134,6 +140,8 @@ Future<bool> _take(
     logger: services.logger,
     videos: own ?? videos ?? Quality.best,
     music: own ?? music ?? Quality.best,
+    readyCount: readyCount ?? (next != null && next.isMovingOn ? next.readyCount : person.readyCount.value),
+    removesWatched: next?.removesWatched,
     replacing: replacing,
   );
   final hasToChoose = isAsked || draft.parts.any((part) => (part == OfferPart.music ? music : videos) == null);
@@ -147,7 +155,7 @@ Future<bool> _take(
     if (time == DownloadTime.overnight) {
       await draft.foretellNight().timeout(offerPatience, onTimeout: () {});
     }
-    return _add(services, draft, time: time);
+    return _add(services, person, draft, time: time);
   }
 
   return context.mounted &&
@@ -156,7 +164,8 @@ Future<bool> _take(
               (_) => OfferSheet(
                 draft,
                 isAsked: hasToChoose,
-                onAdd: ({required mayCost, required time}) => _add(services, draft, mayCost: mayCost, time: time),
+                onAdd: ({required mayCost, required time}) =>
+                    _add(services, person, draft, mayCost: mayCost, time: time),
               ),
               from: context,
             ),
@@ -167,13 +176,22 @@ Future<bool> _take(
 /// Whether nothing comes in here before somebody has allowed that.
 bool _isLineHeld(Services services) => isLineCostly(services) && !services.preferences.downloadsMayCost.value;
 
-Future<bool> _add(Services services, OfferDraft draft, {bool? mayCost, required DownloadTime? time}) async {
+Future<bool> _add(
+  Services services,
+  PersonPreferences person,
+  OfferDraft draft, {
+  bool? mayCost,
+  required DownloadTime? time,
+}) async {
   final items = draft.items;
   final name = items.length == 1 ? nameDownload(draft.offer!.holder ?? items.single) : plural('titles', items.length);
   final isLater = draft.canWait && time == DownloadTime.overnight;
   final ready = isLater && draft.nightCount == 1 ? describeReady(draft.night?.readyAt, now: services.now()) : null;
   try {
     await draft.add(mayCost: mayCost, time: draft.isNightRefused ? DownloadTime.now : time ?? DownloadTime.now);
+    if (draft.readyCount > 0) {
+      person.readyCount.value = draft.readyCount;
+    }
     services.toasts.show(
       Toast(
         [

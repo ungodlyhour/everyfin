@@ -248,6 +248,7 @@ void main() {
       'download_quality',
       'music_download_quality',
       'custom_download_quality',
+      'download_next',
       'download_time',
       'hdr_brightness',
       'playback_info',

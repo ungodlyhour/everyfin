@@ -232,7 +232,10 @@ void main() {
     await home.start();
     await open(home, 'series');
     await tap(home, tile('Download'));
-    expect(sheet(home).rows, {'Always the next 3 episodes': 'They move on as you watch', 'Season 1': '2 episodes'});
+    expect(sheet(home).rows, {
+      'Keep the next episodes ready': 'The next 3 · More come as you watch',
+      'Season 1': '2 episodes',
+    });
 
     await tap(home, find.widgetWithText(OptionRow, 'Season 1'));
     await home.ctx.settle(const Duration(seconds: 2));

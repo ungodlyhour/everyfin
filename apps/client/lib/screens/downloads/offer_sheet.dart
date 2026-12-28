@@ -33,6 +33,21 @@ import '../track_options.dart';
 /// Whether every byte costs something where this device is.
 bool isLineCostly(Services services) => services.platform.network?.way.value.kind == NetworkKind.costly;
 
+/// How many of the next episodes of a series somebody wants ready. Null when they have not said it. With [canBeNone] that is
+/// one of the answers.
+Future<int?> chooseReadyCount(BuildContext context, {required int selected, required bool canBeNone}) async {
+  final chosen = await showOptions(
+    context,
+    title: t('download_keep_next'),
+    selected: selected,
+    options: [
+      for (final count in [if (canBeNone) 0, ...nextEpisodeCounts])
+        Option(value: count, label: describeReadyCount(count)),
+    ],
+  );
+  return chosen?.value;
+}
+
 /// What taking something along means, and what there is to choose about it. It closes with whether that is on its way.
 class OfferSheet extends StatefulWidget {
   const OfferSheet(this.draft, {super.key, required this.isAsked, required this.onAdd});
@@ -249,6 +264,16 @@ class _OfferSheetState extends State<OfferSheet> {
     }
   }
 
+  Future<void> _chooseReady() async {
+    _takeBack();
+    final count = await chooseReadyCount(context, selected: _draft.readyCount, canBeNone: _draft.isNextOptional);
+    if (count != null && mounted) {
+      unawaited(_draft.chooseReadyCount(count));
+    }
+  }
+
+  bool get _removesWatched => _draft.removesWatched ?? _services.preferences.removesWatched.value;
+
   bool _onPress(RemotePress press) {
     final next = switch (press.key) {
       RemoteKey.up when _button.hasFocus || _other.hasFocus => _list,
@@ -415,9 +440,10 @@ class _OfferSheetState extends State<OfferSheet> {
               onSelect: () => _chooseVersion(version),
             ),
         ],
+        if (_draft.hasReadyCount) ..._buildNext(),
         for (final part in parts)
           if (_open!.contains(part)) ...[
-            if (hasVersions || parts.length > 1) _buildHeading(_nameQuality(part)),
+            if (hasVersions || parts.length > 1 || _draft.hasReadyCount) _buildHeading(_nameQuality(part)),
             ..._listQualities(part),
           ] else
             optionSection(
@@ -456,6 +482,35 @@ class _OfferSheetState extends State<OfferSheet> {
       ],
     );
   }
+
+  /// How many of the next episodes are to be ready, and what becomes of those once they were watched.
+  List<Section> _buildNext() => [
+    optionSection(
+      Option(
+        value: null,
+        label: t('download_keep_next'),
+        detail: [
+          describeReadyCount(_draft.readyCount),
+          if (_draft.readyCount > 0) t(_canWait ? 'download_next_come_night' : 'download_next_come'),
+        ].join(' · '),
+        icon: AppIcons.series,
+      ),
+      id: 'next',
+      onSelect: () => unawaited(_chooseReady()),
+    ),
+    if (_draft.readyCount > 0)
+      optionSection(
+        Option(
+          value: null,
+          label: t('download_remove_seen'),
+          detail: t(_removesWatched ? 'on' : 'off'),
+          icon: AppIcons.watched,
+        ),
+        id: 'watched',
+        isTicked: _removesWatched,
+        onSelect: () => _draft.chooseRemoval(isOn: !_removesWatched),
+      ),
+  ];
 
   Section _buildHeading(String name) => Section.flowing(
     id: 'heading-$name',
@@ -555,7 +610,7 @@ class _OfferSheetState extends State<OfferSheet> {
       ] else if (offer.titles.isEmpty)
         t('download_nothing_next'),
       if (_draft.isHereAlready) t('download_here_already'),
-      if (_draft.hasNext) t('download_series_next', {'count': nextEpisodeCount}),
+      if (_draft.hasNext) plural('download_series_next', _draft.readyCount),
       if (!_draft.canCome) ..._describeGaps(),
       if (_session.profile.isAdministrator && _draft.gaps.any((it) => it.gap == QualityGap.codecSwitchedOff))
         t('gap_codec_where'),
