@@ -53,7 +53,7 @@
   <section>
     <h2>Other places</h2>
     <div>
-      <p>These are all the others that the app ever has to do with. Those on the internet see your internet address and the time, as every website does. None of them hears from the app who you are or which server you use, except a Chromecast that you choose.</p>
+      <p>These are all the others that the app ever has to do with. Those on the internet see your internet address and the time, as every website does. None of them hears from the app who you are or which server you use, except a Chromecast or an FCast receiver that you choose.</p>
       <h3>GitHub, for new versions</h3>
       <p>About once a day the app fetches one small file from its page at GitHub, to find out whether there is a new version. Every copy asks in the same words. If you press Install, the new version comes from there too. GitHub counts how often each file is fetched, and shows that number to everybody. Everyfin from an app shop does none of this, because the shop brings new versions.</p>
       <h3>TMDB, for some posters</h3>
@@ -67,8 +67,10 @@
       <h3>Google, when you cast from an Android phone or tablet</h3>
       <p>Up to version 0.3.0 the app has no software of Google's in it. After that, the app for Android can have Google's own software for casting, because Google wants that before a phone may open our page on your TV. If yours has it, the setting "Chromecasts and speakers" says so. It sleeps until you press the button for casting, or until the app goes back to something that you have cast. From then on it tells Google what kind of phone or tablet you have, that Everyfin is the app, and when it looks for devices, connects to one or lets go of it. Google says that this is anonymous, is kept only for a short time and is given to nobody else, and has <a href="https://developers.google.com/cast/docs/android_sender/data_disclosure">a page about it</a>. What the app says to your TV, with the address of your server and the sign-in, passes through that software on its way. Google does not name it among what it collects.</p>
       <p><b>To switch it off,</b> open the settings of the app, then Playback, and turn "Chromecasts and speakers" off. From that moment on the app looks for no Chromecasts and tells Google nothing. What it had loaded of Google's software goes when the app ends, and none of it is loaded again while this is off. On a phone or tablet without Google Play services, such as a Fire tablet, that software never runs, and you can cast all the same. It never runs on a TV either. Everyfin for computers, iPhones, iPads, Apple TV, Samsung and LG TVs has none of it.</p>
+      <h3>FCast receivers, when you send something to one</h3>
+      <p>FCast is an open way to play on another screen, without Google. The app gives the receiver that you choose the address of what plays on your server, and a sign-in of its own where your server makes one. Where it makes none, the app asks you before it hands on the one that it has itself. An older receiver gets this without encryption and can pass it on to other devices in the same network, so the app asks you first there as well. A sign-in of its own ends when you stop, or as soon as the app can reach your server again. The app looks for receivers only while the list of devices is open. It sends nothing to the makers of FCast or to us. What a receiver does by itself is up to whoever made it.</p>
       <h3>This site, for codes and links</h3>
-      <p>The code for signing in a TV leads to everyfin.org. What is in it, such as the address of your server, stays in your phone and is never sent to us. When the app is installed, Android also looks here to see that such links belong to it.</p>
+      <p>The code for signing in a TV leads to everyfin.org. What is in it, such as the address of your server, stays in your phone and is never sent to us. When the app is installed, Android and Apple also look here to see that such links belong to it.</p>
     </div>
   </section>
 
@@ -77,7 +79,7 @@
     <div>
       <p>Your phone or computer may ask whether the app is allowed to use these. You can say no, and change your mind in its settings.</p>
       <ul>
-        <li><b>Your network at home</b>, to find servers and Chromecasts. The app asks the devices there, and sends nothing of that out of your home. Google's software does, as above.</li>
+        <li><b>Your network at home</b>, to find servers, Chromecasts and FCast receivers. The app asks the devices there, and sends nothing of that out of your home. Google's software does, as above.</li>
         <li><b>The camera</b>, to read the code on a TV. The pictures stay on the phone, and none is kept.</li>
         <li><b>The microphone</b>, to search by voice, as above.</li>
         <li><b>Notifications</b>, to show how far a download is.</li>
