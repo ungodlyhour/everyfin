@@ -321,6 +321,81 @@ public sealed class AllowanceTests
         Assert.Equal((60 * Minute, TimeSpan.Zero), (_sut.Left, _sut.Extra));
     }
 
+    [Theory]
+    [InlineData(30, 0)]
+    [InlineData(60, 0)]
+    [InlineData(90, 30)]
+    public void What_is_taken_back_leaves_nothing_behind(int minutes, int left)
+    {
+        Play("tv");
+        Pass(60 * Minute);
+        _sut.Rule = new(30);
+
+        _sut.Give(15 * Minute, "a");
+        Assert.Equal((15 * Minute, 15 * Minute), (_sut.Left, _sut.Extra));
+        _sut.Give(-15 * Minute, "b");
+        _sut.Rule = new(minutes);
+
+        Assert.Equal((left * Minute, TimeSpan.Zero), (_sut.Left, _sut.Extra));
+    }
+
+    // What they had watched by then counts as far as there is time for it now, and no further.
+    [Theory]
+    [InlineData(20, 15)]
+    [InlineData(60, 15)]
+    [InlineData(90, 45)]
+    public void What_is_given_stays_the_same_with_another_limit(int minutes, int left)
+    {
+        Play("tv");
+        Pass(60 * Minute);
+        _sut.Rule = new(30);
+        _sut.Give(15 * Minute, "a");
+
+        _sut.Rule = new(minutes);
+        Assert.Equal((left * Minute, 15 * Minute), (_sut.Left, _sut.Extra));
+
+        var again = new Allowance(_sut.Note) { Rule = new(minutes) };
+        Assert.Equal((left * Minute, 15 * Minute), (again.Left, again.Extra));
+    }
+
+    [Fact]
+    public void What_was_given_last_is_taken_back_first()
+    {
+        _sut.Give(15 * Minute, "a");
+        Play("tv");
+        Pass(80 * Minute);
+        _sut.Give(30 * Minute, "b");
+
+        _sut.Give(-15 * Minute, "c");
+        Assert.Equal((15 * Minute, 30 * Minute), (_sut.Left, _sut.Extra));
+        _sut.Give(-20 * Minute, "d");
+        Assert.Equal((TimeSpan.Zero, 10 * Minute, 70 * Minute), (_sut.Left, _sut.Extra, _sut.Whole));
+    }
+
+    // However many came since, on the day after it as well, and after a restart. It was meant for the day on which somebody pressed.
+    [Fact]
+    public void No_order_counts_twice_however_late_it_comes_again()
+    {
+        _sut.Give(15 * Minute, "first");
+        for (var at = 0; at < 30; at++)
+        {
+            _sut.Give((at % 2 == 0 ? -15 : 15) * Minute, $"{at}");
+        }
+
+        _sut.Give(15 * Minute, "first");
+        Assert.Equal(15 * Minute, _sut.Extra);
+
+        _today = Today.AddDays(1);
+        Pass(Second);
+        foreach (var one in new[] { _sut, new Allowance(_sut.Note) { Rule = new(60) } })
+        {
+            one.Give(15 * Minute, "first");
+            Assert.Equal((60 * Minute, TimeSpan.Zero), (one.Left, one.Extra));
+            one.Give(15 * Minute, "today");
+            Assert.Equal(15 * Minute, one.Extra);
+        }
+    }
+
     [Fact]
     public void Each_day_has_its_own_time()
     {

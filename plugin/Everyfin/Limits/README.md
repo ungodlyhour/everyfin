@@ -51,8 +51,9 @@ For administrators alone, with a 403 for everybody else. An API key may, too.
 {"more": 15, "order": "1798333200000-7"}
 ```
 
-- `more` are minutes, and below 0 they are taken back, though never more than what was given. Each new day begins without any.
-- **`order` is one of the app's own for each press**, of letters, digits and `-`. The same one counts once, so an app that got no answer sends it again.
+- `more` are minutes, and below 0 they are taken back, though never more than what was given. The last ones go first. Each new day begins without any.
+- They count from now on. Whoever has watched more than they might by then, such as the end of an episode, does not pay for that with them, and `extra` is still only what was given. With what is taken back that is gone, too.
+- **`order` is one of the app's own for each press**, of letters, digits and `-`. The same one counts once, so an app that got no answer sends it again. It may do so until the end of the next day: what was given yesterday does not count for today then.
 
 Whoever is concerned hears of it at once, as below.
 
@@ -90,6 +91,7 @@ Whose a film is that goes out without a sign-in is found out by `Viewers` in [Fr
 | --- | --- |
 | `Allowance` | The rules for one person: what is left, what may finish, and what they are told. It knows nothing of Jellyfin and is given the time |
 | `LastMinutes` | When they have watched lately, so that no moment costs twice, and what is given back when a player was switched off |
+| `Gifts` | What was given for one day alone, and from when on it counts |
 | `Days` | When a day begins, and which is the next with any time |
 | `LimitsSettings` | How long each of them may watch on which day |
 | `Zones` | A time zone by what a device knows of its own |

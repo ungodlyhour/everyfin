@@ -19,9 +19,6 @@ internal sealed class Allowance(LimitsNote note)
     /// <summary>An episode that has no more left when the time is over may finish.</summary>
     internal static readonly TimeSpan MostToFinish = TimeSpan.FromMinutes(10);
 
-    /// <summary>So many gifts of a day are told apart.</summary>
-    private const int MostOrders = 20;
-
     /// <summary>What a player says of its place may be some seconds old, and it may lose its line to the server for a moment.</summary>
     private static readonly TimeSpan Slack = TimeSpan.FromMinutes(1);
 
@@ -34,8 +31,11 @@ internal sealed class Allowance(LimitsNote note)
     // What the clock says. It is an earlier day than that after it was put back.
     private DateOnly _today = note.Today ?? note.Day;
     private TimeSpan _used = TimeSpan.FromSeconds(note.Seconds);
-    private TimeSpan _extra = TimeSpan.FromSeconds(note.Extra);
+    private Gifts _gifts = new(note.Gifts);
+
+    // Of this day, and of the one before: whoever got no answer in the night sends it once more in the new day.
     private string[] _orders = note.Orders?.Split(' ') ?? [];
+    private string[] _oldOrders = note.OldOrders?.Split(' ') ?? [];
     private Player[] _playing = [];
 
     // What may finish and where, up to when, and for how long nobody has watched it.
@@ -78,7 +78,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return _extra;
+                return _gifts.Sum;
             }
         }
     }
@@ -90,8 +90,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                var orders = _orders.Length > 0 ? string.Join(' ', _orders) : null;
-                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today, _extra.TotalSeconds, orders);
+                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today, _gifts.Note, Join(_orders), Join(_oldOrders));
             }
         }
     }
@@ -146,15 +145,20 @@ internal sealed class Allowance(LimitsNote note)
     {
         lock (_turn)
         {
-            if (_orders.Contains(order))
+            if (_orders.Contains(order) || _oldOrders.Contains(order))
             {
                 return;
             }
 
-            _orders = [.. _orders.TakeLast(MostOrders - 1), order];
-            // An episode that was allowed to finish took more than there was. That is not to cost them what they are given now.
-            var over = more > TimeSpan.Zero && _used > GetWhole() ? _used - GetWhole() : TimeSpan.Zero;
-            _extra = _extra + over + more > TimeSpan.Zero ? _extra + over + more : TimeSpan.Zero;
+            _orders = [.. _orders, order];
+            if (more > TimeSpan.Zero)
+            {
+                _gifts.Add(more, watched: _used > GetWhole() ? _used : TimeSpan.Zero);
+            }
+            else
+            {
+                _gifts.TakeBack(-more);
+            }
         }
     }
 
@@ -171,7 +175,8 @@ internal sealed class Allowance(LimitsNote note)
         {
             if (today > _today && today != _day)
             {
-                (_day, _used, _extra, _last) = (today, TimeSpan.Zero, TimeSpan.Zero, new());
+                (_day, _used, _gifts, _last) = (today, TimeSpan.Zero, new(), new());
+                (_orders, _oldOrders) = ([], _orders);
             }
 
             _today = today;
@@ -199,7 +204,9 @@ internal sealed class Allowance(LimitsNote note)
         }
     }
 
-    private TimeSpan GetWhole() => Rule.On(_day) + _extra;
+    private static string? Join(string[] orders) => orders.Length > 0 ? string.Join(' ', orders) : null;
+
+    private TimeSpan GetWhole() => _gifts.AddTo(Rule.On(_day));
 
     private Word? Warn(bool isWatching)
     {

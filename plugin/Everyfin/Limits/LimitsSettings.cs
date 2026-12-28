@@ -34,6 +34,7 @@ public sealed record Limit(int? Minutes, IReadOnlyDictionary<string, int>? Days 
 
 /// <summary>What is noted of somebody: how much they have watched on that day.</summary>
 /// <param name="Today">What the clock says when that is an earlier day, because it was put back.</param>
-/// <param name="Extra">How many seconds an administrator has given them for that day alone.</param>
-/// <param name="Orders">Which gifts those were, one after another, so that none counts twice.</param>
-public sealed record LimitsNote(DateOnly Day, double Seconds, DateOnly? Today = null, double Extra = 0, string? Orders = null);
+/// <param name="Gifts">What an administrator has given them for that day alone, as <see cref="Limits.Gifts"/> writes it.</param>
+/// <param name="Orders">The names of all that was given and taken back on that day, so that nothing counts twice.</param>
+/// <param name="OldOrders">The same of the day before.</param>
+public sealed record LimitsNote(DateOnly Day, double Seconds, DateOnly? Today = null, string? Gifts = null, string? Orders = null, string? OldOrders = null);
