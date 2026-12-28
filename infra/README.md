@@ -17,6 +17,7 @@ tofu -chdir=infra/domain init
 tofu -chdir=infra/domain plan
 ```
 
+- `domain` wants the app to try out, which git does not have: `tool/setup.sh web`, `tool/build_web.sh` and `tool/build_try.py` make it, see `site/README.md`. Without it, or with one that was made of other code, there is no plan.
 - From nothing it takes `access`, `domain`, and `access` again: Cloudflare ties a domain to a Worker only once that has files.
 - Whoever can read the states has the key for `domain`: `tofu -chdir=infra/access output -raw domain_token`.
 - The states are encrypted with a passphrase of this project, and lie in the folder `everyfin/` of a bucket that other projects use as well.
