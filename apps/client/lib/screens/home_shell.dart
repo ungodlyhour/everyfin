@@ -29,12 +29,14 @@ import '../input/remote.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
+import '../time_words.dart';
 import 'downloads/here_view.dart';
 import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
 import 'home_view.dart';
 import 'libraries_view.dart';
+import 'limits/time_sign.dart';
 import 'music/music_strip.dart';
 import 'new_version/new_version_host.dart';
 import 'open_item.dart';
@@ -229,6 +231,11 @@ class _TabsState extends State<_Tabs> {
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
   late final List<void Function()> _stops;
 
+  /// How much this person may still watch today, below their face.
+  late String? _timeLeft = _findTimeLeft();
+
+  String? _findTimeLeft() => describeTodayShort(_session.time.today.value);
+
   int get _homeIndex => _indexOf(_homeId);
 
   /// What the browser around the app has in its address. Null where there is none.
@@ -387,6 +394,9 @@ class _TabsState extends State<_Tabs> {
     _stops = [
       _session.syncPlay.group.listen((_) => setState(() {})),
       _session.player.isUnnoted.listen((_) => setState(() {})),
+      _session.time.today.listen(
+        (_) => _timeLeft == _findTimeLeft() ? null : setState(() => _timeLeft = _findTimeLeft()),
+      ),
       _session.devices.current.listen((_) => setState(() {})),
       _session.requests.waiting.listen((_) => setState(_renewTabs)),
       ?ServicesScope.of(context).downloads?.revision.listen((_) {
@@ -642,6 +652,14 @@ class _TabsState extends State<_Tabs> {
         )
       : _buildPage(_tabs[_index]);
 
+  /// What changes elsewhere without a word from the server.
+  void _askAgain() {
+    _countWaiting();
+    if (_session.time.isLimited) {
+      unawaited(_session.time.ask());
+    }
+  }
+
   /// What someone has to know of themselves that the bar has no room to say.
   ({IconData icon, String label})? get _sign {
     if (_session.player.isUnnoted.value) {
@@ -671,6 +689,7 @@ class _TabsState extends State<_Tabs> {
         BarPlace(
           label: _session.account.userName,
           picture: const OwnAvatar(size: PlacesBar.iconSize),
+          caption: _timeLeft,
           sign: _sign,
           onSelect: () => unawaited(openPersonMenu(context)),
         ),
@@ -692,7 +711,7 @@ class _TabsState extends State<_Tabs> {
     ),
     child: WhileInFront(
       every: waitingLife,
-      onTurn: _countWaiting,
+      onTurn: _askAgain,
       child: NewVersionHost(
         isFree: !widget.areKept && _index == _homeIndex,
         child: WithMusicStrip(
@@ -764,6 +783,7 @@ class _TabsState extends State<_Tabs> {
           ),
         ),
       ),
+      const TimeSign(padding: EdgeInsetsDirectional.only(start: 20)),
       const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
       Observe(
         _session.preferences.hasClock,

@@ -30,6 +30,7 @@ import '../input/wheel.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'limits/time_over.dart';
 import 'live_tv/live_controls.dart';
 import 'live_tv/live_remote.dart';
 import 'live_tv/on_channel.dart';
@@ -310,6 +311,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
       _playback.subtitleWait.listen((_) => _onSubtitleWait()),
+      _session.time.today.listen((_) => _isCovered ? _refresh() : null),
       if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onHand()).cancel,
       if (_services.platform.screenCare case final ScreenCare care) care.canTurn.listen((_) => _refresh()),
       if (_small case final SmallPicture small) small.isOn.listen((_) => _onSmall()),
@@ -1003,7 +1005,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue) {
     final stage = _stage;
     // Whoever is on a channel that fails still has the others.
-    final hasHandControls = !stage.isBar && (!_isCovered || _live.isOn) && (!_isElsewhere || stage.isBelow);
+    final isLiveInSight = _live.isOn && _waitsForTime == null;
+    final hasHandControls = !stage.isBar && (!_isCovered || isLiveInSight) && (!_isElsewhere || stage.isBelow);
     final cover = _isCovered
         ? _buildCover(state, queue)
         : _isElsewhere
@@ -1031,7 +1034,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (_isCovered) const Positioned.fill(child: ColoredBox(color: Palette.scrim)),
       if (_isElsewhere) _onPicture(const [ColoredBox(color: Palette.black)]),
       // Whoever goes from channel to channel has to see which one it was that failed.
-      if (queue.item case final BaseItemDto item when stage.isBar && (_isCovered ? _live.isOn : _hasControls))
+      if (queue.item case final BaseItemDto item when stage.isBar && (_isCovered ? isLiveInSight : _hasControls))
         _live.isOn
             ? LiveControls(
                 scrubber: _scrubber,
@@ -1060,7 +1063,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       else if (cover != null)
         Positioned.fill(
           child: Padding(
-            padding: EdgeInsets.only(bottom: stage.isBar && _live.isOn ? LiveControls.heightIn(Room.of(context)) : 0),
+            padding: EdgeInsets.only(
+              bottom: stage.isBar && isLiveInSight ? LiveControls.heightIn(Room.of(context)) : 0,
+            ),
             child: cover,
           ),
         ),
@@ -1362,7 +1367,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ];
   }
 
+  /// What waits because the time for today is over. The next episode does, too. Null while nothing does.
+  ({BaseItemDto item, bool isLeftHalfway})? get _waitsForTime {
+    final QueuePlayerState(:phase, :item, :failure) = _player.state.value;
+    final isOver = _player.isTimeOver();
+    final isRefused = phase == QueuePhase.open && _playback.state.value.problem == PlaybackProblem.notAllowed;
+    return switch ((item, _next)) {
+      (final BaseItemDto item, _) when failure is TimeIsOver => (
+        item: item,
+        isLeftHalfway: _player.lastPlayed.value?.item.id == item.id && !_live.isOn,
+      ),
+      (final BaseItemDto item, _) when isOver && isRefused => (item: item, isLeftHalfway: false),
+      (_, final BaseItemDto next) when isOver && phase == QueuePhase.upNext => (item: next, isLeftHalfway: false),
+      _ => null,
+    };
+  }
+
   Widget? _buildCover(PlaybackState state, QueuePlayerState queue) {
+    if (_waitsForTime case (:final item, :final isLeftHalfway)) {
+      return Cover(
+        child: TimeOver(item: item, isLeftHalfway: isLeftHalfway, onGoOn: () => unawaited(_player.unpause())),
+      );
+    }
+
     if (queue.failure case final Exception error) {
       return Cover(child: ErrorPanel.of(error, onRetry: () => unawaited(_player.unpause())));
     }

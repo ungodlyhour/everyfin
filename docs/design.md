@@ -1789,6 +1789,11 @@ A piece of a converted film (68 KB, already made) for somebody without a limit, 
 
 That goes up and down by chance. By itself, looking at a request takes 6 to 10 µs without a limit for anybody, and up to 2 µs more with one. Looking every second at three people with a limit costs a server that does nothing else 0.05 s of a processor in a minute.
 
+**In the app** (`WatchTime`) nothing is asked for anybody without a limit, whom `about` names no minutes for. It takes the message of the server only as a sign to ask how it stands, and has words of its own for that. While a video plays it counts along, for the words on the screen alone.
+
+- **The end is no end of playing.** The order to stop is the same that a phone sends, so the app asks once more how it stands and holds the film back (`QueuePlayer.holdBack`): the player is closed and the place told, but the queue stays, and going on opens it there. A press on play that the server refuses ends up in the same state. So one page is for both.
+- **What the server refuses is taken for the end of the time until it has said so**, as that is nearly always why. Nobody reads for a moment that their account may not play this.
+
 #### Picking for several people
 
 People who sit together get a film or a series that suits all of them ([Pick for us](../plugin/Everyfin/Picks/README.md)). No single account can ask Jellyfin for that, because it answers for one person at a time.

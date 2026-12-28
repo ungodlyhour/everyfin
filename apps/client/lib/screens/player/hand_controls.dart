@@ -22,6 +22,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../limits/time_sign.dart';
 import '../live_tv/live_tv_texts.dart';
 import '../live_tv/on_channel.dart';
 import '../live_tv/programme_rows.dart';
@@ -358,6 +359,8 @@ class _Block extends StatelessWidget {
             children: [
               if (caption.detail.isNotEmpty) SpokenAside(child: DetailText(caption.detail, style: TextStyles.small)),
               if (caption.channel == null && controls.isReady) VideoClock.end(playback: controls.player.playback),
+              if (controls.isReady && SessionScope.of(context).time.isLimited)
+                TimeSign.nearEnd(style: TextStyles.small),
               // The white button for the same is on the picture, and gone after a while.
               Pressable(
                 onPress: () => unawaited(controls.player.catchUp()),
@@ -479,6 +482,8 @@ class _Over extends StatelessWidget {
                         inset: _nameInset,
                       ),
                     ),
+                    if (controls.isReady && SessionScope.of(context).time.isLimited)
+                      TimeSign.nearEnd(padding: const EdgeInsets.only(right: 14), style: TextStyles.small),
                     if (controls.isReady) VideoClock.end(playback: controls.player.playback),
                     for (final tool in lowerTools) HandButton.tool(tool, size: 48),
                   ],

@@ -12,6 +12,7 @@ class BarPlace {
     required this.onSelect,
     this.icon,
     this.picture,
+    this.caption,
     this.sign,
     this.isOpen = false,
     this.onHold,
@@ -22,6 +23,9 @@ class BarPlace {
 
   /// Shown instead of an icon, such as the face of a person.
   final Widget? picture;
+
+  /// What stands below it instead of the [label].
+  final String? caption;
 
   /// Something to know about it, small beside the picture.
   final ({IconData icon, String label})? sign;
@@ -126,7 +130,7 @@ class _PlacesBarState extends State<PlacesBar> {
       child: Semantics(
         button: true,
         selected: place.isOpen,
-        label: [place.label, ?place.sign?.label].join(', '),
+        label: [place.label, ?place.caption, ?place.sign?.label].join(', '),
         excludeSemantics: true,
         child: Container(
           margin: const EdgeInsets.all(2),
@@ -151,7 +155,7 @@ class _PlacesBarState extends State<PlacesBar> {
                 ],
               ),
               Text(
-                place.label,
+                place.caption ?? place.label,
                 style: TextStyles.small.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

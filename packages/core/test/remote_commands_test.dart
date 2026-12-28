@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
+import 'adapters.dart';
 import 'fake_line.dart';
 import 'fakes.dart';
 import 'queue_player_test.dart' as queue;
@@ -32,6 +34,9 @@ class _Screen implements RemoteScreen {
   void tell(RemoteMessage message) => log.add('tell ${message.title}: ${message.text} for ${message.duration}');
 
   @override
+  void tellTime(TimeNews news) => log.add('time ${news.name}');
+
+  @override
   void showVolume(PlaybackVolume volume) => log.add('volume ${volume.level}${volume.isMuted ? ' off' : ''}');
 
   @override
@@ -43,7 +48,7 @@ class _Elsewhere extends Fake implements PlaybackDirector {}
 
 /// Playing goes through the real queue player, with a player that pretends.
 class _Context {
-  _Context({String type = 'Movie'}) : playing = queue.TestContext(type: type) {
+  _Context({String type = 'Movie', bool isLimited = false}) : playing = queue.TestContext(type: type) {
     server.answers['GET /Items'] = () => {
       'Items': [
         // Not in the order asked for, and without one that this person cannot see.
@@ -61,6 +66,14 @@ class _Context {
       events: events.all,
       logger: playing.logger,
     );
+    final plugin = ServerPlugin(
+      client: client,
+      events: events,
+      store: MemoryStore({if (isLimited) 'p/plugin': readFile('../../plugin/examples/about/with-a-limit.json')}),
+      accountId: 'p',
+      isKnown: () => true,
+      logger: playing.logger,
+    );
     sut = RemoteCommands(
       client: client,
       events: events,
@@ -68,6 +81,15 @@ class _Context {
       entrance: Entrance(player: playing.sut, music: music, library: library),
       library: library,
       profile: Profile(client: client, logger: playing.logger),
+      time: WatchTime(
+        client: client,
+        plugin: plugin,
+        events: events,
+        player: playing.sut,
+        isOver: () => false,
+        now: () => playing.now,
+        logger: playing.logger,
+      ),
       logger: playing.logger,
     );
   }
@@ -539,6 +561,55 @@ void main() {
       'tell null: Read me for null',
       'explain noTrailer',
     ]);
+  });
+
+  group('the time that somebody has for today', () {
+    const me = 'GET /everyfin/api/limits/1/me';
+    const news = {'Header': 'Everyfin', 'Text': 'From the server', 'TimeoutMs': '10000', 'Everyfin': 'time'};
+    Object? example(String name) => jsonDecode(readFile('../../plugin/examples/limits/$name.json'));
+
+    test('is told of in words of our own', () async {
+      final ctx = _Context(isLimited: true);
+      await ctx.start();
+      ctx.server.answers[me] = Sequence([
+        for (final name in ['me', 'me-finishing', 'me-finishing', 'me']) example(name),
+      ]);
+      for (var i = 0; i < 4; i++) {
+        await ctx.obey('DisplayMessage', news);
+      }
+
+      expect(ctx.screen.log, ['time little', 'time finishing', 'time more']);
+    });
+
+    test('is told of in those of the server when nobody knows more', () async {
+      final ctx = _Context(isLimited: true);
+      await ctx.start();
+      await ctx.obey('DisplayMessage', news);
+
+      expect(ctx.screen.log, ['tell Everyfin: From the server for 0:00:10.000000']);
+    });
+
+    for (final (what, isLimited, answer, isHeld) in [
+      ('holds back what plays when it is over', true, 'me-over', true),
+      ('ends nothing while there is some left', true, 'me', false),
+      ('is not asked about without a limit', false, 'me-over', false),
+    ]) {
+      test(what, () async {
+        final ctx = _Context(isLimited: isLimited);
+        await ctx.start();
+        await ctx.play({
+          'ItemIds': ['e1'],
+        });
+        ctx.server.answers[me] = example(answer);
+        await ctx.control('Stop');
+
+        expect((ctx.player.isIdle, ctx.player.state.value.failure is TimeIsOver), (!isHeld, isHeld));
+        expect(ctx.server.to('/everyfin/api/limits/1/me').isEmpty, !isLimited);
+
+        await ctx.control('Stop');
+        expect(ctx.player.isIdle, isTrue);
+      });
+    }
   });
 
   test('what is over is not opened again by a change to it', () async {

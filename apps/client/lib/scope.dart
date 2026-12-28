@@ -482,6 +482,17 @@ class Session {
     logger: _services.logger,
   );
 
+  /// How long this person may watch today. Nothing is asked where nobody has set that.
+  late final time = WatchTime(
+    client: client,
+    plugin: plugin,
+    events: events,
+    player: player,
+    isOver: () => isOver,
+    now: _services.clock.steadyNow,
+    logger: _services.logger,
+  );
+
   late final languages = Languages(client);
 
   late final connection = Connection(
@@ -523,7 +534,12 @@ class Session {
     liveTv: liveTv,
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
     keptRows: keptRows,
-  )..isUp.listen((_) => plugin.start());
+  )..isUp.listen((_) => _startAsking());
+
+  void _startAsking() {
+    plugin.start();
+    time.start();
+  }
 
   /// What stood there last time. From the server itself, because only that knows what they may see.
   late final keptRows = KeptRows(
@@ -657,8 +673,9 @@ class Session {
     onAdded: () => changes.add(const LibraryChange.anything()),
   );
 
-  /// Whether this person may have it that nothing they watch is noted. Whoever set an age limit may want to look.
-  bool get canGoUnnoted => profile.hasAgeLimit == false;
+  /// Whether this person may have it that nothing they watch is noted. Whoever set a limit, for their age or their time,
+  /// may want to look. The server counts all the same.
+  bool get canGoUnnoted => profile.hasAgeLimit == false && !time.isLimited;
 
   /// Songs and videos behind the pages of titles, which make way for [player].
   late final theme = ThemePlayer(
@@ -703,6 +720,7 @@ class Session {
     entrance: entrance,
     library: library,
     profile: profile,
+    time: time,
     logger: _services.logger,
   );
 
@@ -838,10 +856,9 @@ class Session {
           ),
         );
       }
-      if (!canGoUnnoted) {
-        player.isUnnoted.value = false;
-      }
+      _noteAgain();
     });
+    plugin.offer(PluginFeature.limits).listen((_) => _noteAgain());
     events.isConnected.listen((isConnected) {
       if (isConnected && profile.user.value == null) {
         unawaited(profile.reload());
@@ -852,6 +869,12 @@ class Session {
     });
     seerr.start();
     await Future.wait([profile.load(), settings.sync()]);
+  }
+
+  void _noteAgain() {
+    if (!canGoUnnoted) {
+      player.isUnnoted.value = false;
+    }
   }
 
   /// Favourite channels can come first, so another favourite moves them. So does having watched one, which only

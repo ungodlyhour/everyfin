@@ -12,9 +12,11 @@ import '../../components/room.dart';
 import '../../components/sight_listener.dart';
 import '../../components/toasts.dart';
 import '../../components/volume.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../../time_words.dart';
 import '../live_tv/live_tv_view.dart';
 import '../music/music_strip.dart';
 import '../open_item.dart';
@@ -271,6 +273,25 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _messages.add(message);
     if (_messages.length == 1) {
       unawaited(_showMessages());
+    }
+  }
+
+  @override
+  void tellTime(TimeNews news) {
+    final QueuePlayer(:state, :hasVideo) = _session.player;
+    final today = _session.time.today.value;
+    final words = switch (news) {
+      TimeNews.little || TimeNews.more when state.value.failure is! TimeIsOver => describeToday(today),
+      TimeNews.finishing => t('time_finishing'),
+      // Where there was a picture, a page of its own says so. Whoever only looks around finds it beside each title.
+      TimeNews.over when !hasVideo && (state.value.item?.isSoundAlone ?? false) => t('time_over_note'),
+      _ => null,
+    };
+    if (news == TimeNews.more) {
+      _services.idle.touch();
+    }
+    if (words != null) {
+      _toasts.show(Toast(words, icon: AppIcons.timer, subject: 'time', duration: timeNoticeDuration));
     }
   }
 

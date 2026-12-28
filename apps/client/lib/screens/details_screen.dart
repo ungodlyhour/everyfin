@@ -22,6 +22,7 @@ import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import '../time_words.dart';
 import 'books/book_screen.dart';
 import 'details/about_page.dart';
 import 'details/details_heading.dart';
@@ -173,6 +174,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
       _session.player.lastPlayed.listen(_onPlayed),
       // A trailer elsewhere is not to be had on the screen of a car.
       ?ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {})),
+      _session.time.today.listen((_) => _timeNote == _findTimeNote() ? null : setState(() {})),
     ];
     unawaited(_loadRelated());
   }
@@ -712,12 +714,23 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     );
   }
 
-  /// What it is on this device, and what the server does not know of it yet.
+  /// Why it does not end today, for somebody with a limit. As it stands on the page.
+  String? _timeNote;
+
+  String? _findTimeNote() => describeTimeFor(
+    _next?.item ?? _item,
+    _session.time.today.value,
+    position: _next?.position ?? Duration.zero,
+    now: ServicesScope.of(context).now(),
+  );
+
+  /// What it is on this device, what the server does not know of it yet, and whether there is time for it today.
   Widget? _buildNote() {
     final notes = [
       ?takenNote,
       // What was done here without the server is there again once somebody has told it.
       if (_session.here?.isUntold(_item.id!) ?? false) t('download_told_later'),
+      ?(_timeNote = _findTimeNote()),
     ];
     return notes.isEmpty
         ? null

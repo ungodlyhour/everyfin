@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../requests/outside_item.dart';
+import '../music/music_facts.dart';
 import 'item_facts.dart';
 
 const _videos = {
@@ -87,6 +88,13 @@ extension ItemAbilities on BaseItemDto {
     BaseItemKind.trailer => false,
     BaseItemKind.recording => !isRecordingNow,
     _ => (_videos.contains(type) && !isMissing) || _songs.contains(type) || type == BaseItemKind.book,
+  };
+
+  /// Whether it costs the time of whoever may only watch for so long each day. What is only heard or read does not.
+  bool get takesTime => switch (type) {
+    BaseItemKind.series || BaseItemKind.season || BaseItemKind.boxSet => true,
+    BaseItemKind.playlist => !isHeard,
+    _ => _videos.contains(type),
   };
 
   /// Whether the server can have it as one of several versions of the same title.

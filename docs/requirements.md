@@ -750,6 +750,21 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 **Check:** switch it on and watch ten minutes of a film that the server has to convert, five of them paused. Look at the dashboard of the server from another device meanwhile. Stop: the film is not under "Continue watching", and its page looks as before. Do the same with a channel, a song and a book. Start an episode that was left halfway, watch a minute, switch it on: the old place is back. Do it again, but hide the app and come back before switching it on. Close the app, start it: the sign is gone. On a phone or a tablet, switch it on, play a single song, leave the app and come back after more than ten minutes, when the song is over: the sign is gone. Do it as someone with an age limit: it is not offered. Do it as someone with a blocked tag: it is.
 
+### PPL-9: how much time is left today
+
+For whoever may only watch for so long each day (SRV-7). Everybody else sees nothing of it, and the client asks the server nothing more for them.
+
+- How much is left stands beside the clock at the top of the first screen, and on phones below their face. It is right again after each video, after a cut of the line, and every five minutes, as they may watch elsewhere.
+- The page of a title says when it does not end today: "This takes 2h 10m. You have 48 min left today." It counts from where somebody goes on, and an episode that may finish is no reason. When the time is over, it says that, and when there is more.
+- When ten minutes are left and when one is, a line stands over the film for ten seconds, in words of the client and not in those that the server sends to other apps. The film goes on. From a quarter of an hour on, the controls say as well how much is left.
+- The last episode that may finish is announced as that. The next one then neither starts by itself nor is offered.
+- **At the end there is a page in the place of the film**, and never "Your account isn't allowed to play this": that it is over for today, when there is more, and which film waits where it was stopped. The same page comes for whoever presses play after that, in any way.
+- As soon as there is more time, that page says so by itself, with the highlight on "Keep watching". One press goes on from the same place. Nothing starts on its own, so that nobody's time runs while they are gone.
+- Downloads of films and episodes are not offered, those of music and books are. Neither is it offered to have nothing noted (PPL-8), and whoever had that on before is noted again.
+- Nothing starts later because of it: the client asks how much is left once everything on the first screen is there.
+
+**Check:** give somebody five minutes on the page of the plugin, and sign in as them. Look at the first screen, at the page of a film and of an episode. Play the film: the line comes with the last minute, and the page at the end. Press play once more, on another title and on a channel: the same page. Raise the limit meanwhile, or wait for the next minute: "Keep watching" has the highlight, and goes on where it was. Do it with the end of an episode, too: it finishes, and then the page comes instead of the next one. Then sign in as somebody without a limit: nothing of it is there.
+
 ## Getting around
 
 ### NAV-1: every library can be reached

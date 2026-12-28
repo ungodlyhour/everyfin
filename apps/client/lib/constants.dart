@@ -234,3 +234,9 @@ const restStep = Duration(seconds: 30);
 /// Lyrics follow the song again when nobody has moved through them for this long.
 const lyricsReturnDelay = Duration(seconds: 8);
 const lyricsScrollDuration = Duration(milliseconds: 450);
+
+/// So little of somebody's time for today is worth a word while they watch.
+const littleTime = Duration(minutes: 15);
+
+/// How long it stands over a film that little time is left. Whoever reads slowly has to get to its end.
+const timeNoticeDuration = Duration(seconds: 10);

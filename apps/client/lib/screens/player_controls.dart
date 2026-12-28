@@ -12,6 +12,7 @@ import '../icons.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'limits/time_sign.dart';
 import 'player/timeline.dart';
 import 'player/video_clock.dart';
 import 'unnoted.dart';
@@ -105,7 +106,7 @@ class PlayerControls extends StatelessWidget {
                   read: () => scrubber.target.value == null,
                   builder: (context, isShown) => Visibility.maintain(
                     visible: isShown,
-                    child: Column(children: [_buildNote(), _buildTitle()]),
+                    child: Column(children: [_buildNote(), _buildTitle(context)]),
                   ),
                 ),
               ),
@@ -153,12 +154,14 @@ class PlayerControls extends StatelessWidget {
     child: note,
   );
 
-  Widget _buildTitle() => Row(
+  Widget _buildTitle(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.end,
     spacing: 24,
     children: [
       Expanded(child: heading ?? _buildName()),
       const UnnotedSign(padding: EdgeInsets.only(bottom: 10)),
+      if (isReady && SessionScope.of(context).time.isLimited)
+        TimeSign.nearEnd(padding: const EdgeInsets.only(bottom: 10), style: TextStyles.label),
       if (isReady)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),

@@ -6,6 +6,7 @@ import '../accounts/profile.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
+import '../limits/watch_time.dart';
 import '../music/media_entry.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
@@ -47,6 +48,9 @@ abstract interface class RemoteScreen {
 
   void tell(RemoteMessage message);
 
+  /// There is news about how long they may watch today.
+  void tellTime(TimeNews news);
+
   /// The sound was changed from afar, where nobody in the room sees why.
   void showVolume(PlaybackVolume volume);
 
@@ -70,11 +74,13 @@ class RemoteCommands {
     required Entrance entrance,
     required Library library,
     required Profile profile,
+    required WatchTime time,
     required Logger logger,
   }) : _client = client,
        _events = events,
        _player = player,
        _entrance = entrance,
+       _time = time,
        _library = library,
        _profile = profile,
        _logger = logger;
@@ -117,6 +123,7 @@ class RemoteCommands {
   final Entrance _entrance;
   final Library _library;
   final Profile _profile;
+  final WatchTime _time;
   final Logger _logger;
 
   /// Null while no page of the app is there. What needs one is then left undone.
@@ -207,6 +214,10 @@ class RemoteCommands {
   }
 
   Future<void> _control(PlaystateRequest request) async {
+    if (request.command == PlaystateCommand.stop && await _time.isWhyToStop()) {
+      return _player.holdBack();
+    }
+
     final wish = switch (request.command) {
       PlaystateCommand.stop => const ControlPress(ControlButton.stop),
       PlaystateCommand.pause => const ControlPress(ControlButton.pause),
@@ -256,6 +267,9 @@ class RemoteCommands {
         screen?.open(Place.settings);
       case GeneralCommandType.displayContent:
         await _show(read('ItemId'));
+      // The text is for apps that have no words of their own for it. Here it is for when nobody knows more.
+      case GeneralCommandType.displayMessage when read('Everyfin') == 'time' && await _hearOfTime():
+        break;
       case GeneralCommandType.displayMessage:
         _tell(title: read('Header'), text: read('Text'), milliseconds: int.tryParse(read('TimeoutMs')) ?? 0);
       case GeneralCommandType.playTrailers:
@@ -308,6 +322,15 @@ class RemoteCommands {
     if (wish == (_pages, _player.asked.value) && !_player.hasVideo) {
       screen?.show(item);
     }
+  }
+
+  /// Returns whether it is known what there is to say.
+  Future<bool> _hearOfTime() async {
+    final news = await _time.hear();
+    if (news != null && news != TimeNews.none) {
+      screen?.tellTime(news);
+    }
+    return news != null;
   }
 
   void _tell({required String title, required String text, required int milliseconds}) {
