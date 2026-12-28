@@ -41,7 +41,7 @@ class WebosPlayer implements VideoPlayer {
     final service = ServiceFilms(services, appId: appId);
     return WebosPlayer(
       films: FilmLibrary(
-        FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
+        FilmsOfTv(library: NativeFilms(), service: service, logger: logger, isServiceWanted: filmsByService),
         logger: logger,
       ),
       window: FilmWindow(logger: logger),

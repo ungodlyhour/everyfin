@@ -10,6 +10,10 @@ const privacyAddress = 'everyfin.org/privacy';
 /// which removes the bridge from the app.
 const devBridgeUrl = String.fromEnvironment('DEV_BRIDGE');
 
+/// Whether an LG TV has its media service play films although its library could, to try that on a TV with webOS 26. Only
+/// `tool/build_webos.sh` sets it, for an app beside the real one.
+const filmsByService = String.fromEnvironment('FILMS_BY_SERVICE') == 'yes';
+
 /// Whether this copy is for a shop, as `FOR_SHOPS=yes` makes it with every script in `tool` that builds the app. A shop brings
 /// new versions itself, and some take no app that looks for them on its own.
 const isForShops = String.fromEnvironment('FOR_SHOPS') == 'yes';
