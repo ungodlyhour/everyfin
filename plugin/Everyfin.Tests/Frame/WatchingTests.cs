@@ -192,6 +192,27 @@ public sealed class WatchingTests : IDisposable
         }
     }
 
+    // Somebody has put the same episode into a list twice. An app that does not say which of them plays is taken to be at the first. What plays under
+    // a name that is not in there is of another list, which the server does not know.
+    [Theory]
+    [InlineData("third", true, 3)]
+    [InlineData("first", true, 1)]
+    [InlineData("", true, 1)]
+    [InlineData(null, true, 1)]
+    [InlineData("third", false, 1)]
+    [InlineData("second", true, null)]
+    [InlineData("other", true, null)]
+    public void What_comes_next_goes_by_the_entry_that_plays(string? entry, bool haveNames, int? next)
+    {
+        var queue = new[] { ("first", Title), ("second", Guid.NewGuid()), ("third", Title), ("fourth", Guid.NewGuid()) };
+        var session = _jellyfin.Open(Guid.NewGuid(), "tv", title: Title, kind: BaseItemKind.Episode);
+        LoadOnTv();
+        session.PlaylistItemId = entry;
+        session.NowPlayingQueue = [.. queue.Select(one => new QueueItem { PlaylistItemId = haveNames ? one.Item1 : null, Id = one.Item2 })];
+
+        Assert.Equal(next is { } at ? queue[at].Item2 : null, _sut.FindLone()!.Next);
+    }
+
     // A film has none after it, and an app that is only open does not matter.
     [Theory]
     [InlineData(BaseItemKind.Movie, null, false)]

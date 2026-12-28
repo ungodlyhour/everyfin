@@ -3,6 +3,7 @@ using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Session;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -126,9 +127,7 @@ public sealed class Watching
             return null;
         }
 
-        var queue = session.NowPlayingQueue?.Select(entry => entry.Id).ToArray() ?? [];
-        var at = Array.IndexOf(queue, playing.Id) + 1;
-        return new(session.UserId, playing.Id, at > 0 && at < queue.Length ? queue[at] : null, session.PlayState?.SubtitleStreamIndex >= 0);
+        return new(session.UserId, playing.Id, FindNext(session, playing.Id), session.PlayState?.SubtitleStreamIndex >= 0);
     }
 
     /// <summary>
@@ -171,6 +170,16 @@ public sealed class Watching
                 _showings.TryRemove(key, out _);
             }
         }
+    }
+
+    // The same title can be in there twice, so entries have names. Without them it is taken to be the first. When theirs is not in there, the server
+    // still has an earlier queue: Jellyfin 12 only hears of one at the end of a title.
+    private static Guid? FindNext(SessionInfo session, Guid title)
+    {
+        bool IsThis(QueueItem entry) => entry.Id == title
+            && (string.IsNullOrEmpty(session.PlaylistItemId) || string.IsNullOrEmpty(entry.PlaylistItemId) || entry.PlaylistItemId == session.PlaylistItemId);
+
+        return session.NowPlayingQueue?.SkipWhile(entry => !IsThis(entry)).Skip(1).FirstOrDefault()?.Id;
     }
 
     // Only one person can be told what it costs them.
