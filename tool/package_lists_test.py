@@ -31,6 +31,12 @@ class PackageLists(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(f'-A: name="{name}"', list_)
 
+    def test_know_what_the_copy_for_old_ones_with_such_a_screen_has(self):
+        manifest = (CLIENT / "android/app/src/formerCar/AndroidManifest.xml").read_text()
+        [name] = re.findall(r'android:name="([^"]+)"', manifest)
+
+        self.assertEqual((ROOT / "tool/toolchain/former_car.txt").read_text().splitlines()[0], f'+A: name="{name}"')
+
     def test_name_no_address_in_a_network_at_home(self):
         self.assertIn(HOME, (ROOT / "tool/release.sh").read_text())
         parts = [CLIENT / "assets", CLIENT / "lib", *(ROOT / "packages").glob("*/lib"), ROOT / "plugin/Everyfin", ROOT / "plugin/package"]

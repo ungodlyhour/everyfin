@@ -127,7 +127,6 @@ void main() {
     final [name] = [...findAll('android:name="([^"]+)"', former)];
 
     expect(read('kotlin/org/everyfin/Sibling.kt'), contains('const val FORMER_CAR = "$name"'));
-    expect(File('../../tool/toolchain/former_car.txt').readAsLinesSync().first, '+A: name="$name"');
   });
 
   group('the app for the screen of a car', () {
