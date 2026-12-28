@@ -442,6 +442,50 @@ public sealed class ConversionTests : IDisposable
         Assert.True(sut.HasRoom(large));
     }
 
+    // What is there of it already is a part of that.
+    [Fact]
+    public async Task A_film_that_only_just_fits_is_made_to_its_end()
+    {
+        var film = _jellyfin.Order(_kim, _jellyfin.AddFilm());
+        var sut = _jellyfin.NewConversion();
+        sut.Setup = sut.Setup! with { Room = 2 * film.Recipe.Bytes };
+
+        foreach (var at in new[] { "1", "2", "sound" })
+        {
+            await BreakOff(sut, at, meanwhile: () => Assert.True(sut.MayWork(_jellyfin.Watching), at));
+        }
+
+        await DoNext(sut);
+        Assert.Equal(["film"], _jellyfin.Files);
+    }
+
+    // Whoever makes it knows it as it was before it got its folder.
+    [Fact]
+    public void A_film_that_becomes_larger_than_it_should_needs_more_room()
+    {
+        const int Piece = 100_000_000;
+        var film = _jellyfin.Order(_kim, _jellyfin.AddFilm());
+        var (folder, sut) = (Directory.CreateDirectory(Folder("folder")).FullName, _jellyfin.NewStock());
+        Assert.InRange(film.Recipe.Bytes, 0, Piece - 1);
+        _jellyfin.Orders.Change(film.Id, film => film with { Folder = "folder" });
+        File.WriteAllLines(Path.Combine(folder, "list-0.m3u8"), ["#EXTINF:60.000000,"]);
+        using (var file = File.OpenWrite(Path.Combine(folder, "0.mp4")))
+        {
+            file.Write([0x05, 0xF5, 0xE1, 0x00, .. "moof"u8]);
+            file.SetLength(Piece);
+        }
+
+        Assert.Equal((false, true), (sut.HasRoom(film, (2 * Piece) - 1), sut.HasRoom(film, 2 * Piece)));
+
+        // With its sound.
+        using (var file = File.OpenWrite(Path.Combine(folder, "whole.mp4")))
+        {
+            file.SetLength(Piece + 1000);
+        }
+
+        Assert.Equal((false, true), (sut.HasRoom(film, sut.Used - 1), sut.HasRoom(film, sut.Used)));
+    }
+
     [Fact]
     public void A_disk_that_is_full_is_noticed()
     {

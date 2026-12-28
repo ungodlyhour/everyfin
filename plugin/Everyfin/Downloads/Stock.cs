@@ -20,9 +20,12 @@ public sealed class Stock(Kept kept, Orders orders)
     /// </summary>
     public bool HasRoom(Film film, long most)
     {
-        var pieces = Read(film, folder => new Pieces(folder, film.Recipe.Seconds).Bytes);
-        var missing = Math.Max((2 * Math.Max(film.Recipe.Bytes, pieces)) - GetBytes(film), 0);
-        return Used + missing <= most && Quiet.GetFree(_place) >= Quiet.LeastRoom + missing;
+        // It gets another folder when it goes on, and whoever makes it only knows the one before.
+        var films = orders.Films;
+        film = films.FirstOrDefault(one => one.Id == film.Id) ?? film;
+        var (there, pieces) = (GetBytes(film), Read(film, folder => new Pieces(folder, film.Recipe.Seconds).Bytes));
+        var whole = Math.Max(2 * Math.Max(film.Recipe.Bytes, pieces), there);
+        return films.Where(one => one.Id != film.Id).Sum(GetBytes) + whole <= most && Quiet.GetFree(_place) >= Quiet.LeastRoom + whole - there;
     }
 
     /// <summary>
