@@ -1,0 +1,86 @@
+/* The film, on its own page and inside of the start page. It is dark around it, by day as well. The rest comes from style.css. */
+:root[data-light] { --ground: #000 }
+html { overscroll-behavior: contain }
+body { --side: max(1.25rem, 4vw); --above: 3.8rem; --below: 5rem; min-height: 100dvh }
+/* As large as the window lets it, with room for one line below, and in the middle of what is left. */
+main {
+  --wide: max(min(34rem, 100vw - 2 * var(--side)), min(100vw - 2 * var(--side), (100dvh - var(--above) - var(--below)) * 16 / 9));
+  --free: calc(100dvh - var(--wide) * 9 / 16);
+  width: var(--wide); margin: 0 auto; padding: max(var(--above), min(var(--free) / 2, var(--free) - var(--below))) 0 1rem;
+}
+.brand { position: absolute; z-index: 2; top: .85rem; left: var(--side) }
+/* Inside of the start page the way back is there. */
+.is-inside .brand { display: none }
+/* In the middle of that page it is a part of it, in a frame that has room for all of this. See .showing in style.css. */
+.is-part { overflow: hidden; overscroll-behavior: auto }
+.is-part main { width: 100vw; padding: 0 }
+
+.screen { position: relative; aspect-ratio: 16 / 9; container-type: inline-size }
+video { display: block; width: 100%; height: 100%; background: #000 }
+video:focus-visible { outline-offset: 2px }
+.screen:focus { outline: 0 }
+.screen:focus-visible { outline: 1px solid #ffffff59; outline-offset: 5px }
+.is-part .screen:focus-visible { outline-offset: -1px }
+/* The words lie where the film has its own: the same place, the same size. */
+.start { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: #000; color: #fff; text-align: left; cursor: pointer; font: 500 max(.95rem, 2.1cqw)/1.3 Figtree, system-ui, sans-serif }
+.start:focus-visible { outline-offset: -3px }
+/* It stays until the film is there, and says that it comes. */
+.start:disabled { cursor: default }
+.start:disabled .long { visibility: hidden }
+.start[hidden] { display: none }
+.start .fins { height: 1.15em }
+.start:not(.is-starting) .fins, .is-starting .play { display: none }
+.last, .last img { position: absolute; inset: 0; width: 100%; height: 100% }
+.last[hidden], .news:empty { display: none }
+.start .button { position: absolute; left: 18.75%; bottom: 9%; display: flex; align-items: center; gap: .5em; padding: .5em 1em .5em .75em; font-size: max(1.05rem, 2.5cqw) }
+/* The light of the TV ends softly, and not where the picture does. */
+.start img { mask: linear-gradient(#0000, #000 5%) }
+.start:enabled:hover .button { scale: 1.03 }
+.start .play { width: 1.15em; height: 1.15em; fill: currentColor }
+.long { position: absolute; right: 9%; bottom: 9%; line-height: calc(max(1.05rem, 2.5cqw) * 2.3); color: #b9b2ac }
+.news { position: absolute; inset: auto 0 18%; width: fit-content; margin: 0 auto; padding: .4rem 1rem; border-radius: .6rem; background: #17161cf0; font-size: .95rem }
+
+/* The words, and beside them where to go on once it has ended. */
+.after { margin-top: .9rem; min-height: 2.8rem }
+.onward { float: right; display: none; align-items: center; gap: .6rem .8rem; transition: opacity .6s }
+.is-over ~ .after .onward { display: flex; @starting-style { opacity: 0 } }
+.onward .button { padding: .5rem 1.1rem }
+.onward .get { background: none; border-color: var(--line); color: inherit }
+.again { padding: .5rem; border: 0; background: none; color: var(--soft); font: inherit; cursor: pointer }
+.again:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .22em }
+.again svg { display: none; width: 1.5rem; height: 1.5rem; fill: currentColor }
+.after details { margin: 0; color: var(--soft) }
+/* Where there is no room beside the buttons it goes below them as a whole. */
+.after summary { overflow: hidden; white-space: nowrap }
+.told { clear: both; max-width: 62rem; columns: 2; column-gap: 3rem; padding: .4rem 0 1rem; font-size: .95rem }
+.told p { break-inside: avoid }
+
+@media (max-width: 699px) {
+  main { --wide: 100vw }
+  .after { margin-inline: var(--side) }
+  .onward { gap: .5em; font-size: min(1rem, 5.3vw); white-space: nowrap }
+  .onward .button { padding-inline: .9em }
+  .again { padding-inline: .2em 0 }
+  .told { columns: 1 }
+  .told p + p { margin-top: .8rem }
+  .start .button { left: 6%; bottom: 3%; font-size: 1rem }
+  .long { right: 6%; bottom: 3%; font-size: .85rem; line-height: 2.7rem }
+}
+/* The buttons at its end take the place of the line below the film, which goes below them. Inside of the start page there is room for
+   both from the beginning, see .showing in style.css. Where that begins depends on how large somebody has set their letters. */
+@media (max-width: 33.7em) {
+  .onward { float: none; height: 2.8rem; margin-bottom: .6rem }
+}
+@media (max-width: 23.7em) {
+  .again svg { display: block }
+  .again span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+}
+@media (max-width: 359px) { .start .button { font-size: .9rem } .long { font-size: .75rem } }
+/* A phone on its side: the film has all of it, and makes room only at its end. */
+@media (max-height: 500px) and (orientation: landscape) {
+  body { --above: 0rem; --below: 0rem }
+  main { --wide: min(100vw, (100dvh - var(--above) - var(--below)) * 16 / 9) }
+  body:has(.is-over) { --below: 4.4rem }
+  :root:not(.is-part) .onward { float: none; justify-content: center }
+  .brand { left: .8rem; font-size: 0 }
+}

@@ -11,6 +11,7 @@
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
 - `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
+- `film`, at `/film/`: the film about Everyfin, 45 seconds, with what it says and shows as text. Nothing of the film itself is fetched before a press. See below.
 - `try`, at `/try/`: the web app to try out, with a server that is only pretended inside of the page. The folder is made and not in git, see below.
 
 `tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so versions that are out need the last two files for good. Android looks for `assetlinks.json` when the app is installed.
@@ -33,6 +34,20 @@ node tool/try_page/site.mjs site/public 8080 0.0.0.0   # Hands out the site as C
 - In the TV the app begins with what is on the picture there. `STARTS` in `live.js` has the addresses for that, which name titles of `library.json`. The pictures `tv-*` are of a window of 1280 by 720, and so is the app, so that it stands exactly where the picture was. A new picture needs the same size.
 - What plays are the first seconds of recordings and parts of films that may be shared. `index.html` says at its end who made them, so another one needs a line there.
 - Every piece of a film lasts three seconds, or a channel would stumble over it.
+
+## The film
+
+`site/public/film/play` has the film in pieces of four seconds, 1080 lines high (10 MB) and 720 lines high (5 MB) for phones and for whoever saves data. Cloudflare hands out only whole files, and without parts of files Safari plays no MP4 and Chrome cannot skip in one.
+
+```sh
+tool/cut_film.sh <film.mp4> <poster.jpg>   # Makes the pieces, their lists, and the pictures before and after the film
+```
+
+- Safari reads the list `film.m3u8` by itself. For all others `pieces.js` does, so nothing like hls.js is needed. It fetches 12 seconds ahead. The first piece is always a small one, so that the film begins in half the time, and on a slow line so are the others.
+- The rules of the start page let in no film at all, and stay that way. `/film/` has rules of its own.
+- Its last picture has nothing on it: the controls go, and below it are the ways into the app, to the downloads and back to its beginning. The first of them leads to `/#try`, which starts the app.
+- Browsers keep the pieces for a week. A film that changes needs another folder than `play`.
+- What it says stands on its page. The credit of the films in it is at the end of the start page.
 
 ## Pictures
 

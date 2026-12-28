@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-light="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everyfin, the film: 45 seconds</title>
+<meta name="description" content="One film goes on from the TV to the phone, the tablet and the desk. That is Everyfin, an app for Jellyfin, in 45 seconds.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://everyfin.org/film/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://everyfin.org/film/">
+<meta property="og:title" content="Everyfin, the film">
+<meta property="og:description" content="One film goes on from the TV to the phone, the tablet and the desk.">
+<meta property="og:image" content="https://everyfin.org/img/card.jpg">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="film.css">
+<script src="film.js" type="module"></script>
+</head>
+<body>
+<a class="brand" href="../"><img src="../icon.svg" width="40" height="40" alt=""> Everyfin</a>
+<main>
+  <h1 class="unseen">The film about Everyfin</h1>
+  <div class="screen" role="group" aria-label="The film about Everyfin" tabindex="-1">
+    <video controls playsinline preload="none" aria-label="The film about Everyfin, 45 seconds"><source src="play/film.m3u8" type="application/vnd.apple.mpegurl"></video>
+    <button class="start" type="button" hidden>
+      <picture><source type="image/avif" srcset="poster-700.avif 700w, poster-1400.avif 1400w" sizes="100vw"><img src="poster-1400.webp" width="1400" height="788" alt="" loading="lazy" decoding="async"></picture>
+      <span class="button"><svg class="fins" viewBox="70 88 380 320" aria-hidden="true"><path d="M78.88 400C117.92 258.48 222.84 141.36 364.36 102.32C396.08 93.78 415.6 116.96 400.96 143.8C357.04 224.32 371.68 317.04 440 400Z"/><path d="M105.6 400C134.4 295.6 211.8 209.2 316.2 180.4C339.6 174.1 354 191.2 343.2 211C310.8 270.4 321.6 338.8 372 400Z"/><path d="M128.32 400C146.88 332.72 196.76 277.04 264.04 258.48C279.12 254.42 288.4 265.44 281.44 278.2C260.56 316.48 267.52 360.56 300 400Z"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.9v14.2c0 .8.9 1.3 1.6.8l10.7-7.1c.6-.4.6-1.2 0-1.6L9.6 4.1C8.9 3.6 8 4.1 8 4.9z"/></svg><span>Play the film</span></span>
+      <span class="long">45 seconds, with sound</span>
+    </button>
+    <picture class="last" hidden><source type="image/avif" srcset="last-700.avif 700w, last-1400.avif 1400w" sizes="100vw"><img src="last-1400.webp" width="1400" height="788" alt="" loading="lazy" decoding="async"></picture>
+    <p class="news" role="status"></p>
+  </div>
+  <div class="after">
+    <p class="onward"><a class="button try" href="../#try">Try it here</a> <a class="button get" href="../#get" target="_top">Get Everyfin</a> <button class="again" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1.6L6.6 6.2 12 10.8V7.2a5.9 5.9 0 1 1-5.9 5.9H3.9A8.1 8.1 0 1 0 12 5z"/></svg><span>Play again</span></button></p>
+    <details>
+      <summary>The film in words</summary>
+      <div class="told">
+        <p>It says: Play a film on the TV, pick it up on the phone, on the tablet, at your desk, and the TV is free for Sam. Sam’s page, Sam’s films. Channel 3? Press 3. Late? Start at the beginning, while it is still being recorded. Who’s watching? Everyone. Everyfin for Jellyfin runs on Samsung TVs from 2021, LG TVs with webOS 26 (version 11.2 or later), Android TV, Google TV, Fire TV, Android, Android Auto, iPhone, iPad and Apple TV with TestFlight, Mac, Windows, Linux, or in a browser. Free and open source.</p>
+        <p id="heard">One film goes on while the device around it changes. Then the TV shows who is watching, Sam’s films, the guide and a recording. At the end all devices play at once, and turn into the fin of Everyfin. Nobody speaks. You hear the film, and then a piano with “Twinkle, Twinkle, Little Star”.</p>
+      </div>
+    </details>
+  </div>
+</main>
+</body>
+</html>

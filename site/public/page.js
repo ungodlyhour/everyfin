@@ -163,13 +163,26 @@
       tv.move(clientX < from ? 1 : -1);
     }
   });
-  // Whoever clicks what they see on the TV means the same. For a finger it is a picture to swipe.
-  tv.list.addEventListener('click', ({ pointerType }) => {
-    if (pointerType === 'mouse' && !invite.hidden && !start.matches('[aria-busy], [hidden]')) {
+  const press = () => {
+    if (!start.matches('[aria-busy], [hidden]')) {
       start.focus({ preventScroll: true });
       start.click();
     }
+  };
+  // Whoever clicks what they see on the TV means the same. For a finger it is a picture to swipe.
+  tv.list.addEventListener('click', ({ pointerType }) => pointerType === 'mouse' && !invite.hidden && press());
+  // So does whoever has seen the film about Everyfin, see film/film.js. The app may be on already. It takes the keys only where
+  // somebody sees it, so the way there is no long one.
+  document.addEventListener('try', () => {
+    glass.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const app = glass.querySelector('.live.is-on iframe');
+    app ? app.focus({ preventScroll: true }) : press();
   });
+  // The page of the film by itself leads here for that. Whoever loads this page again has had it.
+  if (location.hash === '#try') {
+    history.replaceState(history.state, '', location.pathname);
+    addEventListener('load', () => document.dispatchEvent(new Event('try')));
+  }
 
   // The light switch. It starts as the visitor's device has it.
   const root = document.documentElement;

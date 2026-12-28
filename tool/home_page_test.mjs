@@ -11,7 +11,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const findAll = (text, pattern) => [...text.matchAll(pattern)].map(([, found]) => found);
 
 const page = read('site/public/index.html');
-const pages = { '/': page, '/privacy': read('site/public/privacy.html'), '/support': read('site/public/support.html') };
+const pages = { '/': page, '/privacy': read('site/public/privacy.html'), '/support': read('site/public/support.html'), '/film/': read('site/public/film/index.html') };
 const lost = read('site/public/404.html');
 const style = read('site/public/style.css');
 const files = readdirSync(new URL('site/public', root), { recursive: true, withFileTypes: true })
@@ -65,12 +65,14 @@ test('loads what is there, and nothing from anybody else', () => {
 const scripts = Object.fromEntries(['page', 'live', 'light'].map((name) => [name, read(`site/public/${name}.js`)]));
 const later = findAll(Object.values(scripts).join('\n'), /(?:import\('\.\/|from '\.\/|href: ')([\w.]+)'/g);
 
+const filmScripts = findAll(read('site/public/film/film.js'), /from '\.\/([\w.]+)'/g).map((name) => `/film/${name}`);
+
 test('has no file that nobody asks for', () => {
-  const asked = [...later.map((name) => `/${name}`), ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
+  const asked = [...later.map((name) => `/${name}`), ...filmScripts, ...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
   // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs. The films are for the reviewers of the shops. The app
-  // to try out is only there when somebody has built it, see tool/try_test.mjs.
-  const elsewhere = ['/cast/', '/films/', '/try/'];
+  // to try out is only there when somebody has built it, see tool/try_test.mjs. For the pieces of the film there is tool/film_test.mjs.
+  const elsewhere = ['/cast/', '/films/', '/film/play/', '/try/'];
   assert.deepEqual(files.filter((file) => !needed.has(file) && !elsewhere.some((folder) => file.startsWith(folder))), []);
 });
 
@@ -81,6 +83,11 @@ test('loads nothing of the app before somebody wants it', () => {
   assert.deepEqual([...new Set(later)].sort(), ['light.js', 'live.css', 'live.js']);
   assert.doesNotMatch(scripts.page, /^import /m);
   assert.match(page, /<div class="invite" hidden>/, 'without JavaScript nobody is invited');
+});
+
+test('loads nothing of the film before somebody wants it', () => {
+  assert.doesNotMatch(page, /<(?:video|source|img|link)[^>]*film\//);
+  assert.match(pages['/film/'], /<video controls playsinline preload="none"/);
 });
 
 test('has no two animations of the same name, of which only the last one would count', () => {
@@ -120,7 +127,7 @@ test('has links that lead somewhere', () => {
 
   for (const { pathname, hash } of inside) {
     assert.ok(findFile(pathname), pathname);
-    assert.ok(!hash || findIds(pages[pathname]).includes(hash.slice(1)), `${pathname}${hash}`);
+    assert.ok(!hash || findIds(pages[pathname]).includes(hash.slice(1)) || (pathname === '/' && scripts.page.includes(`location.hash === '${hash}'`)), `${pathname}${hash}`);
   }
 
   for (const kind of findAll(read('site/public/page.js'), /\['(\w+)', \//g)) {
@@ -252,6 +259,10 @@ test('comes with headers that let in only our own files, and leave the page for 
   // Its own script stands in it, and would no longer run.
   assert.match(rules['/in'], /! Content-Security-Policy\n/);
   assert.doesNotMatch(rules['/in'], /(default|script|style)-src/);
+
+  // Most browsers get the film out of memory. Only our own pages show it inside of them.
+  assert.match(rules['/film/*'], /! Content-Security-Policy\n.*default-src 'none'; media-src 'self' blob:;.* frame-ancestors 'self'$/m);
+  assert.doesNotMatch(rules['/film/*'], /unsafe|https?:/);
 
   // Without a word about media, Chrome plays none of them.
   assert.match(rules['/films/*'], /! Content-Security-Policy\n.*default-src 'none'; media-src 'self';/);

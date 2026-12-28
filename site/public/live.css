@@ -13,16 +13,9 @@
 .glass:has(> .live:focus-visible)::before { box-shadow: 0 0 0 max(3px, calc(var(--tv) * .006)) #050506, 0 0 0 calc(max(3px, var(--tv) * .006) + 1px) color-mix(in srgb, var(--ring) 40%, #0000) }
 .glass::before { transition: box-shadow .25s }
 
-/* The invitation: the fins of the logo light up in turn while the app comes. */
+/* The invitation. */
 .invite { transition: opacity .5s }
 .invite.is-gone { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s }
-@keyframes small { 18%, 24% { opacity: .16 } 38% { opacity: 1 } }
-@keyframes middle { 18%, 40% { opacity: .16 } 54% { opacity: 1 } }
-@keyframes large { 18%, 56% { opacity: .16 } 70% { opacity: 1 } }
-.is-starting path { animation: 2.1s ease-in-out infinite var(--fin) }
-.is-starting path:nth-child(3) { --fin: small }
-.is-starting path:nth-child(2) { --fin: middle }
-.is-starting path:nth-child(1) { --fin: large }
 
 /* Under the TV, in the place of what is said about the pictures. */
 .is-live .set .screens p, .is-live .numbers { visibility: hidden }
