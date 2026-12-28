@@ -133,7 +133,7 @@ public sealed partial class Cinema : IPlace, IDisposable
 
     internal IPathManager Places { get; }
 
-    internal Extraction NewExtraction() => new(_subtitles, _fonts, Places, Shelf, Kept, _host);
+    internal Extraction NewExtraction(string processes = "/proc") => new(_subtitles, _fonts, Places, Shelf, Kept, _host) { Processes = processes };
 
     internal Titles NewTitles() => new(_library, _series, _users, _data, _sources, new(_users), Jellyfin.Clock);
 

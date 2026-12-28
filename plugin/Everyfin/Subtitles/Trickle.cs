@@ -26,6 +26,9 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
     /// <summary>No other system lets us find the ffmpeg of Jellyfin.</summary>
     public static bool IsPossible => OperatingSystem.IsLinux();
 
+    /// <summary>Where Linux lists what runs.</summary>
+    internal string Processes { get; init; } = "/proc";
+
     /// <summary>Returns once it has ended, or as soon as it is told to stop. Then the ffmpeg may stand still, and has to be ended.</summary>
     /// <param name="reading">Is over when the ffmpeg has ended.</param>
     /// <param name="findReader">The process that Jellyfin has started for it. Null when there is none yet.</param>
@@ -33,6 +36,7 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
     {
         Runner? reader = null;
         var known = new Dictionary<int, Runner>();
+        IReadOnlyList<Runner> standing = [];
         try
         {
             while (!IsOver())
@@ -45,7 +49,8 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
                 }
 
                 var (runners, others) = Look(reader, known);
-                Tell(runners, Stop);
+                standing = runners;
+                Tell(standing, Stop);
                 var (read, waited) = (others.Sum(CountRead), watching.Waited);
                 await Wait(Resting);
                 (runners, others) = Look(reader, known);
@@ -56,9 +61,14 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
                 }
             }
         }
-        catch (Exception) when (reader is not null)
+        catch (Exception)
         {
-            Tell(Look(reader, known).Runners, Continue);
+            // It may be that nothing can be read about them any more. If one has ended since, whoever has its number now does not notice this.
+            foreach (var runner in standing)
+            {
+                _ = Kill(runner.Id, Continue);
+            }
+
             throw;
         }
 
@@ -72,9 +82,9 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
     /// what converts a film.
     /// </summary>
     /// <param name="known">Those from the last time. There can be thousands, so only new ones are looked at.</param>
-    private static (IReadOnlyList<Runner> Runners, IReadOnlyList<Runner> Others) Look(Runner reader, Dictionary<int, Runner> known)
+    private (IReadOnlyList<Runner> Runners, IReadOnlyList<Runner> Others) Look(Runner reader, Dictionary<int, Runner> known)
     {
-        var ids = Directory.EnumerateDirectories("/proc").Select(place => int.TryParse(Path.GetFileName(place), out var id) ? id : 0).Where(id => id > 0).ToHashSet();
+        var ids = Directory.EnumerateDirectories(Processes).Select(place => int.TryParse(Path.GetFileName(place), out var id) ? id : 0).Where(id => id > 0).ToHashSet();
         foreach (var gone in known.Keys.Except(ids).ToArray())
         {
             known.Remove(gone);
@@ -92,35 +102,36 @@ public sealed class Trickle(Watching watching, TimeProvider clock)
         IEnumerable<Runner> FindTree(Runner first) => all[first.Id].SelectMany(FindTree).Prepend(first);
     }
 
-    private static Runner? Find(int id)
+    private Runner? Find(int id)
     {
         try
         {
             // Its name comes before these, and may have anything in it.
-            var said = File.ReadAllText($"/proc/{id}/stat");
+            var said = File.ReadAllText(Path.Combine(Processes, $"{id}", "stat"));
             var facts = said[(said.LastIndexOf(')') + 2)..].Split(' ');
             return new(id, int.Parse(facts[1], CultureInfo.InvariantCulture), facts[19]);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // It has ended.
+            // It has ended, or is somebody else's.
             return null;
         }
     }
 
-    private static long CountRead(Runner runner)
+    private long CountRead(Runner runner)
     {
         try
         {
-            return long.Parse(File.ReadLines($"/proc/{runner.Id}/io").First().Split(' ')[1], CultureInfo.InvariantCulture);
+            return long.Parse(File.ReadLines(Path.Combine(Processes, $"{runner.Id}", "io")).First().Split(' ')[1], CultureInfo.InvariantCulture);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // It has ended, or is about to.
             return 0;
         }
     }
 
-    private static void Tell(IReadOnlyList<Runner> runners, int signal)
+    private void Tell(IReadOnlyList<Runner> runners, int signal)
     {
         // Its number may be that of something else by now.
         foreach (var runner in runners.Where(runner => Find(runner.Id)?.Began == runner.Began))

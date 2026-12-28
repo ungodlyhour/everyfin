@@ -166,6 +166,22 @@ public sealed class TrickleTests : IDisposable
         Assert.False(IsStanding(_reader.Id));
     }
 
+    // As when the server has too many files open. What stands still by then is known.
+    [Fact]
+    public async Task When_nothing_can_be_read_about_them_any_more_nothing_is_left_standing()
+    {
+        var list = _jellyfin.At("processes");
+        Directory.CreateSymbolicLink(list, "/proc");
+        var following = new Trickle(_watching, _jellyfin.Clock) { Processes = list }.Follow(_read.Task, () => _reader.Id, _stop.Token);
+        await Until(() => IsStanding(_reader.Id) && _jellyfin.Clock.IsWaitingFor(Resting));
+
+        File.Delete(list);
+        _jellyfin.Clock.Pass(Resting);
+
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => Soon(following));
+        Assert.False(IsStanding(_reader.Id));
+    }
+
     [Fact]
     public async Task One_that_has_ended_is_no_problem()
     {
@@ -179,14 +195,45 @@ public sealed class TrickleTests : IDisposable
         await Soon(following);
     }
 
-    private sealed class BrokenClock : TimeProvider
+    // As on a server that keeps from everybody what others run. A folder in place of the file is refused in the same way.
+    [Fact]
+    public async Task What_nobody_may_look_at_is_no_problem()
     {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => throw new InvalidOperationException("broken");
+        var list = _jellyfin.At("processes");
+        Directory.CreateDirectory(Path.Combine(list, "1", "stat"));
+        Directory.CreateSymbolicLink(Path.Combine(list, $"{_reader.Id}"), $"/proc/{_reader.Id}");
+        var following = new Trickle(_watching, _jellyfin.Clock) { Processes = list }.Follow(_read.Task, () => _reader.Id, _stop.Token);
+
+        await PassWhile(isStanding: true, Resting);
+        await PassWhile(isStanding: false, Reading);
+
+        _read.SetResult();
+        await Soon(following);
+    }
+
+    // For a moment that is so with each one that ends, and Linux lets nobody see any more how much it has read. This one stays like that, because
+    // the one that has started it does not ask for its end.
+    [Fact]
+    public async Task One_that_is_about_to_end_is_no_problem()
+    {
+        using var other = Open("sh -c 'echo $$' & exec sleep 1000");
+        var ending = int.Parse((await other.StandardOutput.ReadLineAsync(Now))!, System.Globalization.CultureInfo.InvariantCulture);
+        await Until(() => GetState(ending) == 'Z');
+
+        var following = Follow();
+        await PassWhile(isStanding: true, Resting);
+        await PassWhile(isStanding: false, Reading);
+
+        _read.SetResult();
+        await Soon(following);
+        other.Kill();
     }
 
     private static Process Open(string script) => Process.Start(new ProcessStartInfo("sh", ["-c", script]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
 
-    private static bool IsStanding(int id) => File.ReadAllText($"/proc/{id}/stat").Split(") ")[^1][0] == 'T';
+    private static char GetState(int id) => File.ReadAllText($"/proc/{id}/stat").Split(") ")[^1][0];
+
+    private static bool IsStanding(int id) => GetState(id) == 'T';
 
     private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10), Now);
 
@@ -215,4 +262,10 @@ public sealed class TrickleTests : IDisposable
         await Until(() => IsStanding(_reader.Id) == isStanding && _jellyfin.Clock.IsWaitingFor(time));
         _jellyfin.Clock.Pass(time);
     }
+}
+
+/// <summary>With it, whatever waits for a moment fails.</summary>
+internal sealed class BrokenClock : TimeProvider
+{
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => throw new InvalidOperationException("broken");
 }

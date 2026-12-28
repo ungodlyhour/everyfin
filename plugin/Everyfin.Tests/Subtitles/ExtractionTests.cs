@@ -342,6 +342,59 @@ public sealed class ExtractionTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(12)]
+    [InlineData(10)]
+    public async Task Until_somebody_stops_it_nothing_does(int version)
+    {
+        _jellyfin.Version = new(version, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words());
+        _jellyfin.Reading = (_, token) => Task.Delay(TimeSpan.FromMilliseconds(200), token);
+
+        await Take(film);
+
+        Assert.NotEmpty(_jellyfin.ListFiles(film));
+        Assert.Single(_jellyfin.Read);
+    }
+
+    // It would read as fast as it can beside somebody who watches, and before Jellyfin 12 nothing would stop it any more.
+    [Theory]
+    [InlineData(12)]
+    [InlineData(10)]
+    public async Task What_nothing_holds_back_any_more_is_ended(int version)
+    {
+        _jellyfin.Version = new(version, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        var reading = ReadSlowly(film, endsWhenTold: version == 12);
+        var broken = new Trickle(_jellyfin.Jellyfin.NewWatching(), new BrokenClock());
+
+        var taking = _jellyfin.NewExtraction().Take(_jellyfin.GetFile(film), [], _stop.Token, broken);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Soon(taking));
+        Assert.Equal("broken", error.Message);
+        Assert.True(reading.Ended.IsCompleted);
+    }
+
+    // As when the server has too many files open.
+    [Fact]
+    public async Task While_no_process_can_be_listed_it_looks_again()
+    {
+        _jellyfin.Version = new(10, 11, 0);
+        var film = _jellyfin.AddFilm("Film", Words(), Words());
+        var list = _jellyfin.Jellyfin.At("processes");
+        var reading = ReadSlowly(film);
+        var taking = _jellyfin.NewExtraction(list).Take(_jellyfin.GetFile(film), [], _stop.Token);
+        await Soon(reading.Opened);
+        await _stop.CancelAsync();
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Now);
+        Assert.False(taking.IsCompleted || reading.Ended.IsCompleted);
+
+        Directory.CreateSymbolicLink(list, "/proc");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Soon(taking));
+        Assert.True(reading.Ended.IsCompleted);
+    }
+
     [Fact]
     public async Task Fonts_that_fail_leave_the_subtitles_alone()
     {
@@ -379,14 +432,15 @@ public sealed class ExtractionTests : IDisposable
     /// Has the second track taken out by an ffmpeg that writes half of it and does not come to an end by itself, as with a slow disk. It is
     /// started by a script, as on servers that have something of their own around ffmpeg.
     /// </summary>
-    private (Task Opened, Task Ended) ReadSlowly(BaseItem film)
+    private (Task Opened, Task Ended) ReadSlowly(BaseItem film, bool endsWhenTold = false)
     {
         var (opened, ended) = (new TaskCompletionSource(), new TaskCompletionSource());
-        _jellyfin.Reading = async (places, _) =>
+        _jellyfin.Reading = async (places, token) =>
         {
             var place = NewFolder(film, "2.srt");
             Assert.Contains(place, places);
             using var script = Open($"sh -c 'echo half > \"$1\"; echo $$; {Wait}' ffmpeg \"$1\"; exit 1", place);
+            await using var _ = endsWhenTold ? token.Register(() => script.Kill(entireProcessTree: true)) : default;
             using var ffmpeg = Process.GetProcessById(int.Parse((await script.StandardOutput.ReadLineAsync(Now))!, CultureInfo.InvariantCulture));
             opened.SetResult();
             await script.WaitForExitAsync(Now);

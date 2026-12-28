@@ -45,6 +45,9 @@ public sealed class Extraction
         _stopsWhenTold = StopsWhenTold(jellyfin.ApplicationVersion, OperatingSystem.IsLinux());
     }
 
+    /// <summary>Where Linux lists what runs.</summary>
+    internal string Processes { get; init; } = "/proc";
+
     /// <summary>The subtitles inside of a file that Jellyfin can take out.</summary>
     public static MediaStream[] GetTracks(MediaSourceInfo file) => [.. file.MediaStreams.Where(track =>
         track is { Type: MediaStreamType.Subtitle, IsExtractableSubtitleStream: true, SupportsExternalStream: true }
@@ -154,24 +157,26 @@ public sealed class Extraction
         Array.ForEach([.. empty.Select(film.FindPlace).Where(File.Exists)], File.Delete);
         var times = film.WasThere.Select(File.GetLastWriteTimeUtc).ToArray();
         Offer(film.Tracks, these);
-        var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, stop));
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var taking = _report.Follow(() => _subtitles.ExtractAllExtractableSubtitles(film.File, end.Token));
+        var places = these.Select(film.FindPlace).ToArray();
         try
         {
             if (film.Trickle is { } trickle)
             {
-                await trickle.Follow(taking, () => FindWriter([.. these.Select(film.FindPlace)])?.Id, stop);
+                await trickle.Follow(taking, () => FindWriter(places)?.Id, stop);
             }
 
-            if (!_stopsWhenTold)
-            {
-                await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
-                await End(taking, [.. these.Select(film.FindPlace).Except(film.WasThere)]);
-            }
+            await Task.WhenAny(taking, Task.Delay(Timeout.Infinite, stop));
         }
         finally
         {
-            await taking;
+            // Also when nothing holds it back any more, because then somebody watches.
+            await end.CancelAsync();
+            await (_stopsWhenTold ? Task.WhenAny(taking) : End(taking, [.. places.Except(film.WasThere)]));
         }
+
+        await taking;
 
         // By now somebody else who has waited for them may have half of them there.
         stop.ThrowIfCancellationRequested();
@@ -187,7 +192,7 @@ public sealed class Extraction
     /// Ends what Jellyfin 10.11 has begun, as that goes on to the end of the film otherwise. It keeps every file that is there when its ffmpeg
     /// has ended, and hands it out for good, half or not. So they go first, and then ffmpeg. Whoever waits for them has Jellyfin begin anew.
     /// </summary>
-    private static async Task End(Task taking, string[] places)
+    private async Task End(Task taking, string[] places)
     {
         var clock = Stopwatch.StartNew();
 
@@ -204,6 +209,7 @@ public sealed class Extraction
                 finally
                 {
                     End(writer.Id);
+                    await Task.WhenAny(taking);
                 }
 
                 return;
@@ -215,14 +221,21 @@ public sealed class Extraction
     /// The ffmpeg that writes to one of these places, and to which. Only Linux says what a process was started with. Nobody but this Jellyfin
     /// starts one for them, and never two at a time. Whoever only reads what is there has other parents, or has it elsewhere in the line.
     /// </summary>
-    private static (int Id, string[] Files)? FindWriter(string[] places)
+    private (int Id, string[] Files)? FindWriter(string[] places)
     {
-        foreach (var process in Directory.GetDirectories("/proc"))
+        try
         {
-            if (int.TryParse(Path.GetFileName(process), out var id) && FindFiles(process, places) is { Length: > 0 } files)
+            foreach (var process in Directory.GetDirectories(Processes))
             {
-                return (id, files);
+                if (int.TryParse(Path.GetFileName(process), out var id) && FindFiles(process, places) is { Length: > 0 } files)
+                {
+                    return (id, files);
+                }
             }
+        }
+        catch (IOException)
+        {
+            // As when the server has too many files open. Whoever looks for it looks again.
         }
 
         return null;
