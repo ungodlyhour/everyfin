@@ -1621,7 +1621,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - From the press on that icon until the first page, the icon stands on the black background of the app (ENV-9). Nothing flashes in between.
 - Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
 - Started again while it runs, the app is as it was left. It never begins anew because of that.
-- Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, and after a newer version was put over the older one. That holds however the app came onto the TV.
+- Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, after a newer version was put over the older one, and while the TV has no room left. That holds however the app came onto the TV.
 
 **Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew. Put a newer version over it: whoever was signed in still is.
 

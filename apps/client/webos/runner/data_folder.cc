@@ -1,6 +1,5 @@
 #include "data_folder.h"
 
-#include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -9,27 +8,15 @@
 
 namespace {
 
+/// Who is signed in, and what they have chosen (`FileStore`). Whatever else is in a folder can be fetched again.
+constexpr char kSettings[] = "/settings.json";
+
 /// With everything above it. Whoever else is on the TV has no business in there.
 void Make(const std::string& folder) {
   for (size_t end = folder.find('/', 1); end != std::string::npos; end = folder.find('/', end + 1)) {
     mkdir(folder.substr(0, end).c_str(), S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH);
   }
   mkdir(folder.c_str(), S_IRWXU);
-}
-
-bool HasSomething(const std::string& folder) {
-  DIR* open = opendir(folder.c_str());
-  if (!open) {
-    return false;
-  }
-
-  int count = 0;
-  // Every folder has itself and the one above in it.
-  while (count <= 2 && readdir(open)) {
-    count++;
-  }
-  closedir(open);
-  return count > 2;
 }
 
 /// By trying it: some places say yes and are full or only for reading.
@@ -50,9 +37,15 @@ bool TakesFiles(const std::string& folder) {
 
 std::string FindDataFolder(const std::vector<std::string>& places) {
   for (const auto& place : places) {
-    if (HasSomething(place) && TakesFiles(place)) {
-      return place;
+    if (access((place + kSettings).c_str(), R_OK) != 0) {
+      continue;
     }
+
+    // Also with no room for more: anywhere else nobody would be signed in, on a TV that is only full.
+    if (!TakesFiles(place)) {
+      fprintf(stderr, "Nothing new can be kept for now\n");
+    }
+    return place;
   }
   for (const auto& place : places) {
     Make(place);

@@ -2,9 +2,11 @@
 // tool/test_webos_program.sh compiles it for this computer and runs it. The rest is for tool/test_webos.sh, on a
 // pretended TV.
 #include <poll.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -140,15 +142,46 @@ void TestDataStaysWhereItIs() {
   const std::string home = MakeHome(), first = home + "/app/appdata/.data", second = home + "/second";
   // As after an update: what was there is found, wherever another place would be.
   mkdir(second.c_str(), S_IRWXU);
-  Write(second + "/settings");
+  Write(second + "/settings.json");
   EXPECT(FindDataFolder({first, second}) == second);
 
   mkdir((home + "/app").c_str(), S_IRWXU);
   mkdir((home + "/app/appdata").c_str(), S_IRWXU);
   mkdir(first.c_str(), S_IRWXU);
-  Write(first + "/settings");
+  // Pictures, and settings that nobody has finished writing, say nothing about who is signed in.
+  mkdir((first + "/pictures").c_str(), S_IRWXU);
+  Write(first + "/settings.json.new");
+  EXPECT(FindDataFolder({first, second}) == second);
+
+  Write(first + "/settings.json");
   EXPECT(FindDataFolder({first, second}) == first);
   EXPECT(FindDataFolder({second, first}) == second);
+}
+
+void TestDataIsFoundOnAFullTv() {
+  const std::string home = MakeHome(), first = home + "/first", second = home + "/second";
+  mkdir(first.c_str(), S_IRWXU);
+  Write(first + "/settings.json");
+
+  // From here on a file can be made and nothing be written into it, also by root.
+  rlimit before;
+  getrlimit(RLIMIT_FSIZE, &before);
+  const rlimit full = {0, before.rlim_max};
+  std::signal(SIGXFSZ, SIG_IGN);
+  setrlimit(RLIMIT_FSIZE, &full);
+  const std::string found = FindDataFolder({second, first});
+  setrlimit(RLIMIT_FSIZE, &before);
+  EXPECT(found == first);
+}
+
+void TestSettingsOfSomebodyElseAreNotOurs() {
+  const std::string home = MakeHome(), locked = home + "/locked", open = home + "/open";
+  mkdir(locked.c_str(), S_IRWXU);
+  Write(locked + "/settings.json");
+  chmod(locked.c_str(), 0);
+  // Nothing is closed to root.
+  EXPECT(FindDataFolder({locked, open}) == (geteuid() == 0 ? locked : open));
+  chmod(locked.c_str(), S_IRWXU);
 }
 
 void TestDataGetsTheFirstPlaceThatTakesIt() {
@@ -182,6 +215,8 @@ int main(int, char** arguments) {
   TestLanguages();
   TestWake();
   TestDataStaysWhereItIs();
+  TestDataIsFoundOnAFullTv();
+  TestSettingsOfSomebodyElseAreNotOurs();
   TestDataGetsTheFirstPlaceThatTakesIt();
   TestPlacesOfAnInstalledCopy();
   if (failures == 0) {
