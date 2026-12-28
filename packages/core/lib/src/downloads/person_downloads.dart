@@ -621,9 +621,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       choices: _findChoices(),
       policy: (await client.user.getCurrentUser()).policy,
       logger: _logger,
-      nightCodecs: readNightCodecs(ServerPlugin.recall(_store, _account.id)),
+      nightCodecs: _nightCodecs,
     );
   }
+
+  Set<String> get _nightCodecs => readNightCodecs(ServerPlugin.recall(_store, _account.id));
+
+  /// Whether the server makes anything for them while nobody watches.
+  bool get isNightOffered => _nightCodecs.isNotEmpty;
 
   /// What would come of a [wish] for the night, and when. Null when the server makes nothing then any more. Throws
   /// [ApiException].
@@ -774,17 +779,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         continue;
       }
 
-      bool canCome(TitleFile file) => file.canCome || file.sounds.contains(audioIndex);
-      final file =
-          files.where((file) => canCome(file) && wanted != null && file.source.id == wanted.id).firstOrNull ??
-          chooseFile(files) ??
-          files.where(canCome).firstOrNull;
+      final file = _findFile(files, wanted: wanted, audioIndex: audioIndex);
       if (file == null) {
         continue;
       }
 
       final TitleFile(:source, :canPlay) = file;
-      final copy = await _findCopyWith(item, file, audioIndex: audioIndex);
+      final copy = await findCopyWith(item, file, audioIndex: audioIndex);
       if (canPlay || copy != null) {
         final timed = time == DownloadTime.now ? copy?.withoutNight() : copy;
         chosen.add(await _keep(item, timed?.describe(source) ?? source));
@@ -792,6 +793,20 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
     return chosen;
   }
+
+  static TitleFile? _findFile(List<TitleFile> files, {required MediaSourceInfo? wanted, required int? audioIndex}) {
+    bool canCome(TitleFile file) => file.canCome || file.sounds.contains(audioIndex);
+    return files.where((file) => canCome(file) && wanted != null && file.source.id == wanted.id).firstOrNull ??
+        chooseFile(files) ??
+        files.where(canCome).firstOrNull;
+  }
+
+  /// The file of [title] that [add] brings here for somebody who has chosen a [version] or the sound of a track. Null when
+  /// that is here already, and when nothing can come.
+  TitleFile? findMissing(OfferedTitle title, {MediaSourceInfo? version, int? audioIndex}) =>
+      _findSame(title.item, title.files, wanted: version, audioIndex: audioIndex) == null
+      ? _findFile(title.files, wanted: version, audioIndex: audioIndex)
+      : null;
 
   /// [item] as it is here, made of one of the [files] that the server has by now. The server may well make another copy of
   /// that today, such as a smaller one for someone who is not at home. That is no reason to have it again. Null when
@@ -819,8 +834,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<BaseItemDto> _keep(BaseItemDto item, MediaSourceInfo source) async =>
       keepFile(item, source, version: await _findVersion(item, source));
 
-  /// Another copy is made for the sound of another track.
-  Future<TitleCopy?> _findCopyWith(BaseItemDto item, TitleFile file, {required int? audioIndex}) async {
+  /// The copy that comes of [file]. Another one is made for the sound of another track. Throws [ApiException].
+  Future<TitleCopy?> findCopyWith(BaseItemDto item, TitleFile file, {required int? audioIndex}) async {
     final TitleFile(:source, :copy, :canPlay, :quality) = file;
     final isOther = (!canPlay || copy != null) && audioIndex != null && audioIndex != copy?.audioIndex;
     if (!isOther) {

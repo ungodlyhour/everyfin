@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -11,6 +12,7 @@ import '../playback/night_wish.dart';
 import '../playback/quality.dart';
 import '../playback/quality_forecast.dart';
 import '../playback/stream_facts.dart';
+import '../playback/title_copy.dart';
 import '../portions.dart';
 import '../ports.dart';
 import 'download_wish.dart';
@@ -71,6 +73,10 @@ class OfferDraft {
 
   /// What it is asked about that, or was.
   final _foretelling = <String>{};
+
+  /// The copies of files with the sound that somebody chose, as far as the server has said what comes of them.
+  final _heard = <(TitleFile, int), TitleCopy?>{};
+  final _hearing = <(TitleFile, int), Future<void>>{};
 
   /// Whether it does nothing of the kind any more.
   bool _isNightOver = false;
@@ -401,8 +407,42 @@ class OfferDraft {
     if (_isAnswered)
       for (final offer in _offers)
         for (final title in offer.titles)
-          if (!title.isHere) ?_fileOf(title)?.copy?.night,
+          if (_here.findMissing(title, version: _versionOf(title), audioIndex: audioIndex) case final TitleFile file)
+            ?_nightOf(file),
   ];
+
+  /// The one that [add] asks for. Whatever takes the place of a copy is made of the same.
+  MediaSourceInfo? _versionOf(OfferedTitle title) => _own?.source ?? _replaced[title.item.id];
+
+  late final _replaced = {for (final copy in replacing) copy.id: copy.mediaSources.first};
+
+  /// What it would be told of [file]. Before it has said what comes with the sound that somebody chose, that is the same as
+  /// for the other one.
+  NightWish? _nightOf(TitleFile file) => switch (audioIndex) {
+    final int index when index != file.copy?.audioIndex =>
+      _heard.containsKey((file, index)) ? _heard[(file, index)]?.night : file.copy?.night?.withSound(index),
+    _ => file.copy?.night,
+  };
+
+  /// Asks what comes with the sound that somebody chose, as [add] does.
+  Future<void> _hearSound() async {
+    final (file, index) = (this.file, audioIndex);
+    if (file == null || index == null || index == file.copy?.audioIndex || !_here.isNightOffered) {
+      return;
+    }
+
+    await (_hearing[(file, index)] ??= _askSound(file, index));
+  }
+
+  Future<void> _askSound(TitleFile file, int index) async {
+    try {
+      _heard[(file, index)] = await _here.findCopyWith(_offers.single.titles.single.item, file, audioIndex: index);
+      revision.value++;
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows what comes with that sound: $error');
+      unawaited(_hearing.remove((file, index)));
+    }
+  }
 
   /// Whether some of it can be made while nobody watches, before it is loaded.
   bool get canWait => canCome && !isNightRefused && _nights.isNotEmpty;
@@ -423,6 +463,7 @@ class OfferDraft {
 
   /// Asks when the first of them would be ready. What nobody says is left out, and nothing waits for it.
   Future<void> foretellNight() async {
+    await _hearSound();
     final (wish, key) = (_nights.firstOrNull, _keyOfNight);
     if (wish == null || !_foretelling.add(key!)) {
       return;

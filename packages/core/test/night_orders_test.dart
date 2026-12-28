@@ -898,6 +898,111 @@ void main() {
       expect(((await begin(['film'])).canWait, ends), (false, 1));
     });
 
+    group('and the film is here already', () {
+      setUp(() => take('film', time: DownloadTime.now));
+
+      test('there is nothing to wait for, as it is', () async {
+        final draft = await begin(['film']);
+        expect((draft.canWait, draft.nightCount), (false, 0));
+        await ctx.run(() async => draft.chooseSound(1));
+        await ctx.run(draft.foretellNight);
+        expect((draft.canWait, nights.foretold.length), (false, 0));
+      });
+
+      test('another sound can be made while nobody watches', () async {
+        final draft = await begin(['film']);
+        await ctx.run(() async => draft.chooseSound(2));
+        // Nobody waits for the server to say so.
+        expect(draft.canWait, isTrue);
+        await ctx.run(draft.foretellNight);
+        expect((draft.canWait, draft.nightCount, draft.night?.state), (true, 1, NightState.waiting));
+        await ctx.run(() => draft.add(time: _night));
+        expect(nights.wishes.single['sound'], 2);
+        expect(nights.foretold, nights.wishes);
+      });
+
+      test('another version can be, too', () async {
+        home.items['film']!['MediaSources'] = [fileOf('film'), fileOf('other', bytes: 1800000)];
+        final draft = await begin(['film']);
+        draft.chooseVersion(draft.files.last);
+        await ctx.run(draft.foretellNight);
+        expect((draft.canWait, draft.nightCount), (true, 1));
+        await ctx.run(() => draft.add(time: _night));
+        expect(nights.wishes.single['source'], 'other');
+        expect(nights.foretold, nights.wishes);
+      });
+    });
+
+    test('of several that take the place of copies, it is asked about the version of the first', () async {
+      addFilm('second');
+      for (final id in ['film', 'second']) {
+        home.items[id]!['MediaSources'] = [fileOf(id), fileOf('$id-large', bytes: 1800000)];
+        home.addFile('/Items/$id-large/Download', 1800000);
+        await ctx.run(() async {
+          final person = ctx.of();
+          final offer = await person.look(BaseItemDto(home.items[id]!), DownloadKind.title);
+          await person.add(offer, file: offer.titles.single.files.last.source);
+        });
+        await settle();
+      }
+      final draft = OfferDraft(
+        here: ctx.of(),
+        items: [
+          for (final id in ['film', 'second']) BaseItemDto(home.items[id]!),
+        ],
+        canShrink: (_) => true,
+        logger: ctx.logger,
+        videos: _small,
+        replacing: ctx.of().titles,
+      );
+      await ctx.run(draft.ask);
+      await ctx.run(draft.foretellNight);
+      await ctx.run(() => draft.add(time: _night));
+      await settle();
+      expect([for (final wish in nights.wishes) wish['source']], ['film-large', 'second-large']);
+      expect(nights.foretold.single, nights.wishes.first);
+    });
+
+    group('and only one of the sounds needs no right that they lack', () {
+      setUp(() {
+        final [picture, first, second] = (fileOf('film')['MediaStreams']! as List<Object?>)
+            .cast<Map<String, Object?>>();
+        home.items['film']!['MediaSources'] = [
+          {
+            ...fileOf('film'),
+            'Container': 'avi',
+            'MediaStreams': [
+              picture,
+              {...first, 'Codec': 'dts'},
+              second,
+            ],
+          },
+        ];
+        home.policy = {'EnableAudioPlaybackTranscoding': false};
+        ctx.findSound = (_, _, _) => 1;
+      });
+
+      test('that one can be made while nobody watches', () async {
+        final draft = await begin(['film']);
+        expect((draft.canCome, draft.canWait, draft.file?.sounds.join()), (false, false, '2'));
+        await ctx.run(() async => draft.chooseSound(2));
+        await ctx.run(draft.foretellNight);
+        expect((draft.canCome, draft.canWait, draft.night?.state), (true, true, NightState.waiting));
+        await ctx.run(() => draft.add(time: _night));
+        expect(nights.wishes.single['sound'], 2);
+        expect(nights.foretold, nights.wishes);
+      });
+
+      test('nobody asks about that where the server makes nothing then', () async {
+        ctx.store.values.remove('srv/ann/plugin');
+        final draft = await begin(['film']);
+        final asked = home.requests.length;
+        await ctx.run(() async => draft.chooseSound(2));
+        await ctx.run(draft.foretellNight);
+        expect((draft.canCome, draft.canWait, home.requests.length), (true, false, asked));
+      });
+    });
+
     test('it can be ordered all the same when nobody says when it is ready', () async {
       final draft = draftOf(['film']);
       await ctx.run(draft.ask);

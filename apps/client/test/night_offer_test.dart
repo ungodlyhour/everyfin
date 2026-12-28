@@ -122,6 +122,29 @@ void main() {
     await home.finish();
   });
 
+  testWidgets('chooses again when a film that is here is to have another sound', (tester) async {
+    final home = await NightHome.start(tester, time: DownloadTime.now);
+    final file = (home.items['film']!['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
+    file['MediaStreams'] = [
+      ...file['MediaStreams']! as List<Object?>,
+      {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'BitRate': 8000, 'Language': 'deu'},
+    ];
+    await home.take('film');
+    await home.tap(home.button('Now'));
+    expect(home.here.titles, hasLength(1));
+
+    await home.take('film', isAsked: true);
+    expect(home.button('Overnight'), findsNothing);
+    await tester.ensureVisible(find.text('Audio'));
+    await home.tap(find.text('Audio'));
+    await home.tap(find.text('Deutsch'));
+    expect(home.buttons, ['Overnight', 'Now']);
+    await home.tap(home.button('Overnight'));
+    expect(home.nights.wishes.single['sound'], 2);
+    expect(home.nights.foretold.last, home.nights.wishes.single);
+    await home.finish();
+  });
+
   testWidgets('is offered nothing that the server says no to', (tester) async {
     final home = await NightHome.start(tester);
     home.nights.refusal = 'impossible';

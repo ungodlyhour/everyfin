@@ -43,6 +43,9 @@ class FakeNights {
 
   List<Map<String, Object?>> get wishes => [for (final order in orders.values) order['wish']! as Map<String, Object?>];
 
+  /// What somebody wanted to hear about before they ordered anything.
+  final foretold = <Map<String, Object?>>[];
+
   Iterable<Map<String, Object?>> _of(String token) => orders.values.where((order) => order['by'] == token);
 
   /// Nothing else is ever about to be ready.
@@ -70,10 +73,15 @@ class FakeNights {
     return switch ((method, path)) {
       ('GET', '/orders') => _list(token),
       ('POST', '/orders') => _take(body! as Map<String, Object?>, token),
-      ('POST', '/forecast') => _refuse(refusal) ?? ApiResponse(200, _describe(body! as Map<String, Object?>)),
+      ('POST', '/forecast') => _foretell(body! as Map<String, Object?>),
       ('DELETE', final path) => _drop(path.split('/').last, token),
       _ => const ApiResponse(404),
     };
+  }
+
+  ApiResponse _foretell(Map<String, Object?> wish) {
+    foretold.add(wish);
+    return _refuse(refusal) ?? ApiResponse(200, _describe(wish));
   }
 
   ApiResponse _list(String token) => ApiResponse(200, {
