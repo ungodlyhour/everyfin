@@ -153,7 +153,9 @@ How to install it, and what a browser cannot do, is in [plugin/README.md](plugin
 
 This is for whoever runs the server. On Samsung and LG TVs, iPhones, iPads, Apple TVs and Chromecasts, the server has to get subtitles out of a film before they can be shown. The first time that somebody turns them on, it reads the whole file for that. On Android and on computers Everyfin finds them in the film by itself.
 
-Jellyfin's own plugin [Subtitle Extract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract) has the server do that beforehand. It has run here on Jellyfin 12.4 and 10.11 with a film of 20 GB, and got out plain subtitles, styled ones, and the pictures of Blu-ray discs (PGS). These are the times for plain ones, with the server and Everyfin on the same PC:
+With the [Everyfin plugin](plugin/README.md#subtitles-always-ready) the server does that beforehand, while it has nothing else to do, and there is nothing to set for it.
+
+Jellyfin's own plugin [Subtitle Extract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract) does it as well, if you would rather have that one. It has run here on Jellyfin 12.4 and 10.11 with a film of 20 GB, and got out plain subtitles, styled ones, and the pictures of Blu-ray discs (PGS). These are the times for plain ones, with the server and Everyfin on the same PC:
 
 | From turning plain subtitles on until they were there | Without | With |
 | --- | --- | --- |

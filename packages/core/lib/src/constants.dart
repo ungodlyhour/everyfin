@@ -1336,7 +1336,7 @@ const newsLimit = 280;
 /// Whether our plugin for Jellyfin can be had, so that whoever would gain by it hears of it. Its first release turns this on,
 /// and has the plugin only then: tool/release.sh goes by this too. Servers look for a new version of it in the newest release,
 /// so it stays on after that.
-const isPluginPublished = false;
+const isPluginPublished = true;
 
 /// How often what was watched is taken off what is left of somebody's time. It is shown in minutes.
 const watchTimeTick = Duration(seconds: 10);
