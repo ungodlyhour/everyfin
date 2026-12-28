@@ -4,6 +4,7 @@
 //   canFill      Whether it can give the app more room, by filling the screen or the window
 //   isFull       Whether it does so now
 //   fill(isFull) Does so, or ends that
+//   isSeen       Whether anybody sees the app. What plays waits for that
 //   isMeant      Whether somebody uses the app, and not the page around it. Then the wheel is for the app, and it may take the keys
 //   leave(step)  Takes the keys back: 0 for the page itself, 1 for what comes after the frame, -1 for what comes before it
 //   asksWho      Whether the app begins with asking who is there
@@ -19,21 +20,28 @@ export function shareFrame(page, host) {
   shareScreen(page, host);
   shareKeys(page, host);
 
-  let held = [];
+  const { document } = page;
+  const held = new Set();
+  const hold = (film) => {
+    // One in a window of its own is seen wherever somebody goes.
+    if (film.paused || film.ended || film === document.pictureInPictureElement) return;
+    film.pause();
+    held.add(film);
+  };
+  document.addEventListener('play', ({ target }) => host.isSeen || hold(target), true);
   return {
     press: (key) => press(page, key),
     /** Whoever comes in with the keys of a keyboard is where the highlight is. The first stop of Flutter is one for screen readers, which find it anyway. */
     enter() {
-      if (!isTyping(page)) page.document.querySelector('flutter-view')?.focus({ preventScroll: true });
+      if (!isTyping(page)) document.querySelector('flutter-view')?.focus({ preventScroll: true });
     },
     /** What plays stands still until [goOn], as if the browser had done so. */
     hold() {
-      held = [...page.document.querySelectorAll('video')].filter((film) => !film.paused && !film.ended);
-      held.forEach((film) => film.pause());
+      document.querySelectorAll('video').forEach(hold);
     },
     goOn() {
       held.forEach((film) => film.play().catch(() => {}));
-      held = [];
+      held.clear();
     },
     /** Whether a film is on. */
     get isPlaying() {

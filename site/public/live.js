@@ -88,9 +88,11 @@ class Live extends EventTarget {
   /** Whether somebody uses the app now, and whether anybody ever has. Only now the wheel is for it. */
   isMeant = false;
   isUsed = false;
+  /** Whether it is in sight, and whether anybody sees it: not from another tab. */
+  isInSight = true;
+  isSeen = true;
   #ends = new AbortController();
   #around = [];
-  #isInSight = true;
   /** Whether what the app begins with has to play. Its button is the one that is highlighted. */
   #plays;
   #light;
@@ -113,6 +115,7 @@ class Live extends EventTarget {
       // On a phone the app fills the window already, and only has to turn its films.
       canFill: !this.isAlone,
       get isFull() { return live.isFilled && !live.isAlone; },
+      get isSeen() { return live.isSeen; },
       get isMeant() { return live.isMeant || live.isFilled; },
       fill: (isFull) => live.fill(isFull),
       leave: (step) => live.leave(step),
@@ -142,6 +145,7 @@ class Live extends EventTarget {
     if (this.isAlone) {
       this.#beAlone();
     }
+    this.#watchSight();
     let hasLoaded = false;
     this.frame.addEventListener('load', () => (hasLoaded = true), { signal });
     let [came, last] = [0, performance.now()];
@@ -350,6 +354,28 @@ class Live extends EventTarget {
     this.#ends.signal.addEventListener('abort', () => watch.disconnect());
   }
 
+  /** A film that nobody sees waits for them. Sound from nowhere is not what somebody expects who reads on, or is in another tab. */
+  #watchSight() {
+    const { signal } = this.#ends;
+    const look = () => {
+      const isSeen = this.isInSight && !document.hidden;
+      if (isSeen === this.isSeen) {
+        return;
+      }
+
+      this.isSeen = isSeen;
+      isSeen ? this.app?.frame.goOn() : this.app?.frame.hold();
+      this.#light?.wake();
+    };
+    const watch = new IntersectionObserver((all) => {
+      this.isInSight = all.at(-1).intersectionRatio >= IN_SIGHT;
+      look();
+    }, { threshold: [0, IN_SIGHT] });
+    watch.observe(this.stage);
+    signal.addEventListener('abort', () => watch.disconnect());
+    document.addEventListener('visibilitychange', look, { signal });
+  }
+
   #listen() {
     const { signal } = this.#ends;
     const page = this.frame.contentWindow;
@@ -377,17 +403,6 @@ class Live extends EventTarget {
         it.addEventListener(type, () => this.#wake(), { signal, capture: true });
       }
     }
-    // A film that nobody sees any more waits for them. Sound from nowhere is not what somebody expects who reads on.
-    const watch = new IntersectionObserver(([{ intersectionRatio }]) => {
-      const isInSight = intersectionRatio >= IN_SIGHT;
-      if (isInSight !== this.#isInSight) {
-        this.#isInSight = isInSight;
-        isInSight ? this.app.frame.goOn() : this.app.frame.hold();
-        this.#light?.wake();
-      }
-    }, { threshold: [0, IN_SIGHT] });
-    watch.observe(this.stage);
-    signal.addEventListener('abort', () => watch.disconnect());
   }
 
   /** By night the screen is the only light. A lamp without a colour of its own takes on that of what is there. */
@@ -397,7 +412,7 @@ class Live extends EventTarget {
     const lamp = make('div', { className: 'lamp glow' }, make('img', { src: lamps.querySelector('img').currentSrc, alt: '' }), paper);
     // Day has the sun, and the whole screen no room around it. Without movement the light does not follow a film either.
     const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches && this.app.frame.isPlaying;
-    this.#light = new Light(paper.getContext('2d'), () => (!this.app || this.isFilled || !this.#isInSight || !lamps.clientWidth || isStill() ? undefined : this.app.frame.look()));
+    this.#light = new Light(paper.getContext('2d'), () => (!this.app || this.isFilled || !this.isSeen || !lamps.clientWidth || isStill() ? undefined : this.app.frame.look()));
     lamps.append(lamp);
     this.app.frame.watch(() => this.#light?.wake());
     // It changes its size when it gets dark.
@@ -474,7 +489,7 @@ function tellKeys(live) {
       return say('Go ahead', 'Tap and swipe, as in any app.');
     }
     if (!live.hasKeys) {
-      return live.isUsed ? say('Your keys work the page again', 'Click the TV to go on, or press ', 'Enter', '.') : say('Go ahead', 'Point and click, or press ', 'Arrows', ' and ', 'Enter', '.');
+      return live.isUsed ? say('Your keys work the page again', 'Click the TV to go on, or press ', 'Enter', '.') : say('Go ahead', 'Click the TV, and your keys work it.');
     }
     // Who has moved, chosen and gone back knows how. The way out stays.
     learned.size < 3 ? say('Your keys work the TV', 'Arrows', ' and ', 'Enter', '. ', 'Backspace', ' goes back, ', 'Esc', ' gives them back.') : say('Your keys work the TV', 'Esc', ' gives them back.');
@@ -573,8 +588,8 @@ export async function begin(screen = 0) {
     glass.after(panel);
   }
   mine.show();
-  // Somebody who has gone on to something else meanwhile keeps the keys.
-  if (mine.isAlone || document.activeElement === start || document.activeElement === document.body) {
+  // Somebody who has gone on to something else meanwhile keeps the keys, and their place on the page.
+  if (mine.isAlone || (mine.isInSight && [start, document.body].includes(document.activeElement))) {
     mine.take();
   }
 }

@@ -337,14 +337,39 @@ suite('The start page', () => {
     assert.equal((await look()).scroll, 0);
   });
 
+  /** For whoever reads on below the TV, and for whoever comes back to it. */
+  const scroll = (top) => page.run(`scrollTo({ top: ${top}, behavior: 'instant' })`);
+
   test('has a film wait while nobody sees it', async () => {
     const { start, play, until } = await open();
     await start();
     await play();
-    await page.run(`scrollTo({ top: 1500, behavior: 'instant' })`);
+    await scroll(1500);
     await until('Standing still', ({ film }) => film.isPaused);
-    await page.run(`scrollTo({ top: 0, behavior: 'instant' })`);
+    await scroll(0);
     await until('Going on', ({ film }) => !film.isPaused);
+    const other = await page.openTab(`${site.origin}/privacy`);
+    await until('Standing still behind another tab', ({ film }) => film?.isPaused);
+    await other.close();
+    await page.send('Page.bringToFront');
+    await until('Going on', ({ film }) => !film.isPaused);
+  });
+
+  test('has a channel wait, and leaves the page where it is, when somebody reads on before the app is there', async () => {
+    const { press, until, look } = await open();
+    await press('a[href="#tv-2"]');
+    await page.run(`document.querySelector('.invite button').addEventListener('click', () => setTimeout(() => scrollTo({ top: 1500, behavior: 'instant' })))`);
+    await press('.invite button');
+    await until('The app', ({ isLive }) => isLive);
+    await sleep(1500);
+    const { scroll: place, has, film } = await look();
+    assert.deepEqual([place, has, film?.isPaused], [1500, 'body', true]);
+    assert.ok(film.at < 0.1, `${film.at}`);
+    await scroll(0);
+    await until('The channel', ({ film }) => !film.isPaused && film.at > 0.5);
+    assert.equal((await look()).has, 'body', 'nobody has asked for the keys');
+    await press('.live iframe', { y: 0.5 });
+    await until('The app has them', ({ has }) => has === 'app');
   });
 
   test('leaves nothing of the app when it is switched off, and starts once more', async () => {

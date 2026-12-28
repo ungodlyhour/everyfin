@@ -660,7 +660,7 @@ suite('The page around the app', () => {
       get devicePixelRatio() { return 2; },
       requestAnimationFrame: (draw) => draws.push(draw),
     };
-    const around = { canFill: true, isFull: false, isMeant: true, fill: (isFull) => ran.push(['fill', isFull]), leave: (step) => ran.push(['leave', step]), ...host };
+    const around = { canFill: true, isFull: false, isMeant: true, isSeen: true, fill: (isFull) => ran.push(['fill', isFull]), leave: (step) => ran.push(['leave', step]), ...host };
     const shared = shareFrame(page, around);
     page.addEventListener('keydown', ({ key }) => heard.push(key));
     page.addEventListener('wheel', () => heard.push('wheel'));
@@ -765,8 +765,35 @@ suite('The page around the app', () => {
     assert.deepEqual([drawn, count, films.map(({ shown }) => shown.length)], [20, 4, [1, 1]], 'the app has drawn, and there is another film');
   });
 
+  const film = (paused) => ({ paused, ended: false, pause() { this.paused = true; }, async play() { this.paused = false; } });
+
+  test('has a film wait that begins while nobody sees it', () => {
+    const films = [film(false), film(false)];
+    const { page: { document }, around, shared } = openFrame({ films });
+    const begin = (target) => document.dispatchEvent({ type: 'play', target });
+    begin(films[0]);
+    assert.equal(films[0].paused, false);
+    around.isSeen = false;
+    shared.hold();
+    films[1].paused = false;
+    begin(films[1]);
+    assert.deepEqual(films.map(({ paused }) => paused), [true, true]);
+    around.isSeen = true;
+    shared.goOn();
+    assert.deepEqual(films.map(({ paused }) => paused), [false, false]);
+  });
+
+  test('leaves a film alone that somebody has taken to the small window', () => {
+    const films = [film(false)];
+    const { page: { document }, around, shared } = openFrame({ films });
+    document.pictureInPictureElement = films[0];
+    around.isSeen = false;
+    shared.hold();
+    document.dispatchEvent({ type: 'play', target: films[0] });
+    assert.equal(films[0].paused, false);
+  });
+
   test('has only those films go on that were playing', () => {
-    const film = (paused) => ({ paused, ended: false, pause() { this.paused = true; }, async play() { this.paused = false; } });
     const films = [film(false), film(true)];
     const { shared } = openFrame({ films });
     shared.hold();
