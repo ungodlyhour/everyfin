@@ -66,7 +66,7 @@ expect "out of sight and back" "heard: state paused" "heard: state resumed"
 expect "a button counts as let go once somebody else has the buttons" "heard: button down left" "heard: button up left" "heard: button down left"
 expect "and once another app is in front, which hears the end of it" "heard: button down right" "heard: button up right" "heard: button down right"
 expect_none "and is not held for ever" "heard: button again"
-expect "it stays the same one when somebody opens it again" "\"event\":\"relaunch\""
+expect "it stays the same one when somebody opens it again" "The TV says of the app: relaunch"
 expect_none "and is not started anew" "starts it anew"
 expect "it ends by itself when the TV closes it" "The app ended with 0"
 looked=$(sed -nE 's/.* the app looked ([0-9]+) times .*/\1/p' "$out/both.log")
@@ -80,6 +80,7 @@ both
 expect "an address, and others from before the app was ready" "heard: address $address" "heard: address everyfin://title/s1/m2" \
   "heard: address everyfin://title/s1/m3"
 expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller"
+expect_none "the codes in an address stay out of the log" "The TV says of the app: .*title/s1"
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"
 

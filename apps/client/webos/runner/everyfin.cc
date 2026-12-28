@@ -55,10 +55,14 @@ std::string GetText(const rapidjson::Document& json, const char* where) {
 /// Tells the TV that the app is there. Otherwise it would end the app and start it anew when somebody opens it again.
 void Register(Bus& bus, Channels& channels) {
   const auto hear = [&channels](const char* answer) {
-    fprintf(stderr, "The TV says of the app: %s\n", answer);
     rapidjson::Document said;
     said.Parse(answer);
-    const std::string event = GetText(said, "/event");
+    const std::string event = GetText(said, "/event"), error = GetText(said, "/errorText");
+    // Nothing else of it: an address that the app is to open can have the codes in it that let somebody in.
+    fprintf(stderr, "The TV says of the app: %s\n",
+            !event.empty()   ? event.c_str()
+            : !error.empty() ? error.c_str()
+                             : "neither an event nor an error");
     if (event == "relaunch") {
       channels.OnStart(answer);
     } else if (event == "close") {
