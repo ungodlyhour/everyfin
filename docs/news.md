@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.6.0
+
+The next episodes of a series stay ready on your phone or tablet. A title can leave Continue watching and keeps its place. Films and live TV on the screen of a parked car have an app of their own now, Everyfin video, which signs in with one press.
+
 ## 0.5.0
 
 Everyfin runs on LG TVs with webOS 26 now. With our plugin on your server, films that it makes overnight load by themselves onto an Android phone or tablet that charges on Wi-Fi, so they are there in the morning.
