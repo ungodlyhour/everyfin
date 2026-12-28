@@ -221,6 +221,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Whether to ask once more after that, and for what the server has refused as well.
   bool _isNightDue = false;
   bool _isAskedAgain = false;
+
+  /// When the server was last asked for that in this run of the app, and whether it answered.
+  ({DateTime at, bool isHeard})? _lastNight;
   final _changes = StreamController<LibraryChange>.broadcast(sync: true);
   Future<bool>? _telling;
   Future<bool>? _comparing;
@@ -424,6 +427,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final (:received, :total, here: _, count: _, phase: _, problem: _) = sumUp(part);
     return _downloads.getTimeLeft(part.titles.map(_nameOf), missing: total - received);
   }
+
+  /// Whether the server has made [title] beforehand and nobody has looked at the app since, see [Downloads.unseen].
+  bool isUnseen(BaseItemDto title) => _downloads.unseen.isNotEmpty && _downloads.unseen.contains(_nameOf(title));
+
+  /// Those of them that are here as a whole.
+  Iterable<BaseItemDto> get unseenHere =>
+      wishes.expand((wish) => wish.titles).where((title) => isUnseen(title) && _isHere(title));
 
   /// Whether the server has to make [title] before any of it can be loaded.
   bool isMadeLater(BaseItemDto title) => _findLater(title) != null;
@@ -1036,7 +1046,32 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         _isNightDue = false;
         await _askNights();
       }
-    }).whenComplete(() => _askingNights = null);
+    }).then((isHeard) => _lastNight = (at: _now(), isHeard: isHeard)).whenComplete(() => _askingNights = null);
+  }
+
+  /// When it is worth asking next while nobody looks at the app. Null while there is nothing to wait for.
+  DateTime? findNextNight() {
+    final orders = [
+      for (final wish in wishes)
+        if (!wish.isPaused)
+          for (final title in wish.titles)
+            if (_findLater(title) case final NightOrder order when !order.state.isStuck) order,
+    ];
+    if (orders.isEmpty || _newClient()?.token == null) {
+      return null;
+    }
+
+    final (:at, :isHeard) = _lastNight ?? (at: _now(), isHeard: true);
+    final ready = orders
+        .map((order) => order.readyAt)
+        .nonNulls
+        .fold<DateTime?>(null, (first, time) => first == null || time.isBefore(first) ? time : first);
+    if (!isHeard || ready == null) {
+      return at.add(nightAskLongPause);
+    }
+
+    final (guess, soonest) = (ready.add(nightAskDelay), at.add(nightAskPause));
+    return guess.isAfter(soonest) ? guess : soonest;
   }
 
   /// By the names of their files.
@@ -1080,6 +1115,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         if (now[_nameOf(title)] case final NightOrder order when order.state == NightState.made)
           _nameOf(title): order.facts.withBitrate(findRate(order.size ?? 0, (title.runTimeTicks ?? 0).ticks)),
     };
+    await _downloads.noteUnseen({...made.keys.where((name) => before[name]?.state != NightState.made)});
     if (now.keys.any((name) => now[name]!.file != before[name]?.file) || now.length != before.length) {
       await _downloads.settleNights(made);
     } else if (now.keys.any((name) => !identical(now[name], before[name]))) {

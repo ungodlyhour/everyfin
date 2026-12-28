@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:core/core.dart';
@@ -843,6 +844,128 @@ void main() {
       await ctx.run(ctx.of('ben').removeAll);
       await settle();
       expect((ctx.files.length, stateOf()), (0, NightState.notForYou));
+    });
+  });
+
+  group('while nobody looks at the app', () {
+    late DateTime start;
+
+    setUp(() {
+      ctx.downloads.isSeen = () => false;
+      start = ctx.now();
+      nights.readyAt = start.add(const Duration(hours: 3));
+    });
+
+    /// In how many minutes.
+    int? next() => ctx.downloads.findNextNight()?.difference(start).inMinutes;
+
+    test('nobody asks again when nothing is to come', () async {
+      expect(next(), isNull);
+      await take('film', time: DownloadTime.now);
+      expect(next(), isNull);
+    });
+
+    test('the server is asked again a little after the film should be ready', () async {
+      await take('film');
+      expect(next(), inInclusiveRange(185, 195));
+    });
+
+    test('the time goes by whole steps, so that the device hears of few of them', () async {
+      await take('film');
+      expect(ctx.downloads.findNextNight()!.millisecondsSinceEpoch % nightAskStep.inMilliseconds, 0);
+    });
+
+    test('of several the first one counts, and nobody asks twice within half an hour', () async {
+      addFilm('other');
+      await take('film');
+      nights.readyAt = start.add(const Duration(minutes: 1));
+      await take('other');
+      expect(next(), inInclusiveRange(30, 40));
+    });
+
+    for (final (name, change) in [
+      ('does not answer', () => home.isAway = true),
+      ('cannot say when', () => nights.say('order1', 'no_room')),
+    ]) {
+      test('a server that $name is asked again after a longer while', () async {
+        await take('film');
+        change();
+        await ask();
+        expect(next(), inInclusiveRange(120, 130));
+      });
+    }
+
+    test('nobody asks for what comes to nothing, or for what somebody has wait', () async {
+      await take('film');
+      await ctx.run(() => ctx.of().pause(wish(), isPaused: true));
+      expect(next(), isNull);
+      await ctx.run(() => ctx.of().pause(wish(), isPaused: false));
+      expect(next(), isNotNull);
+      nights.say('order1', 'failed');
+      await ask();
+      expect(next(), isNull);
+    });
+
+    test('what is made counts as unseen until somebody looks, also when the app was ended meanwhile', () async {
+      await take('film');
+      expect(ctx.downloads.unseen, isEmpty);
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.downloads.unseen, ctx.files);
+
+      await ctx.restart();
+      final title = wish().titles.single;
+      expect(ctx.downloads.unseen, ctx.files);
+      expect(ctx.of().isUnseen(title), isTrue);
+      await ctx.run(ctx.downloads.see);
+      expect(ctx.downloads.unseen, isEmpty);
+      expect(ctx.of().isUnseen(title), isFalse);
+      await ctx.restart();
+      expect(ctx.downloads.unseen, isEmpty);
+    });
+
+    test('nor is what somebody else has come already, because they did not want to wait', () async {
+      final held = Completer<void>();
+      home.source.hold = () => held.isCompleted ? null : held.future;
+      await take('film', by: 'ben', time: DownloadTime.now);
+      await take('film');
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.downloads.unseen, isEmpty);
+      held.complete();
+      await settle();
+    });
+
+    test('nothing is unseen that is made while somebody looks, or taken away again', () async {
+      addFilm('other');
+      await take('film');
+      await take('other');
+      ctx.downloads.isSeen = () => true;
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.downloads.unseen, isEmpty);
+
+      ctx.downloads.isSeen = () => false;
+      nights.make('order2', _bytes);
+      await ask();
+      expect(ctx.downloads.unseen, hasLength(1));
+      await ctx.run(() => ctx.of().remove(ctx.of().wishes.last));
+      expect(ctx.downloads.unseen, isEmpty);
+    });
+
+    test('an episode that the app has found by itself does not wait for a moment of its own', () async {
+      final fetcher = ctx.newFetcher()..holdUnasked(isHeld: true);
+      ctx.fetcher = fetcher;
+      ctx.downloads = ctx.newDownloads()..isSeen = () => false;
+      await ctx.open();
+      addEpisodes(3);
+      await take('series', kind: DownloadKind.next);
+      await ctx.run(
+        () => ctx.downloads.change('srv/ann', wish().key, (wish) => wish.copyWith(unasked: {wish.titles.last.id!})),
+      );
+      nights.makeAll(3000);
+      await ask();
+      expect(ctx.files, hasLength(3));
     });
   });
 

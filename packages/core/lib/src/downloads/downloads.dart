@@ -62,6 +62,7 @@ class Downloads {
 
   /// The server ends what it converts for a device when that begins to play something else. So copies are for another one.
   static const _ofCopies = '-copies';
+  static const _unseenKey = 'downloads_unseen';
 
   final AccountStore _accounts;
   final ClientFactory _newClient;
@@ -96,6 +97,9 @@ class Downloads {
   /// See [mayFileCost].
   var _costly = const <String>{};
 
+  /// All that whoever fetches files was last asked for.
+  var _onTheirWay = const <String>{};
+
   /// What came of each copy, see [TitleCopy.made].
   final _made = <String, StreamFacts>{};
 
@@ -110,6 +114,16 @@ class Downloads {
 
   /// Whether somebody here did something that their server has not heard of yet, see [PersonDownloads.note].
   final hasUntold = Observable(false);
+
+  /// Whether somebody looks at the app right now.
+  bool Function() isSeen = () => true;
+
+  /// The files that a server has made beforehand while nobody looked at the app, whole by now or on their way. The device knows
+  /// that somebody ordered them for the night, and does without a word about them until they [see] for themselves. This lasts
+  /// longer than the app runs, which the device may end and begin several times in one night.
+  Set<String> get unseen => _unseen;
+  late var _unseen = {...?_store.read(_unseenKey)?.split(_unseenGap)}..remove('');
+  static const _unseenGap = '\n';
 
   /// The servers whose address is watched.
   final _servers = <String>{};
@@ -349,6 +363,45 @@ class Downloads {
     await _settle();
   });
 
+  /// Files that a server has [made] just now. They are [unseen] unless somebody looks, or the same one comes already for
+  /// somebody who did not want to wait.
+  Future<void> noteUnseen(Set<String> made) async {
+    if (!isSeen()) {
+      await _writeUnseen(unseen.union(made.difference(_onTheirWay)));
+    }
+  }
+
+  /// Somebody looks at the app. What is still on its way comes like everything else from then on.
+  Future<void> see() async {
+    if (unseen.isEmpty) {
+      return;
+    }
+
+    await _writeUnseen(const {});
+    if (_isOpen) {
+      await settle();
+    }
+  }
+
+  Future<void> _writeUnseen(Set<String> names) async {
+    if (names.length != _unseen.length || !_unseen.containsAll(names)) {
+      _unseen = names;
+      await _store.write(_unseenKey, names.isEmpty ? null : names.join(_unseenGap));
+    }
+  }
+
+  /// When it is worth asking next what servers have made beforehand, while nobody looks at the app. Null while nothing of the
+  /// kind is to come.
+  DateTime? findNextNight() {
+    final next = _listPeople().map((person) => person.findNextNight()?.millisecondsSinceEpoch).nonNulls;
+    if (next.isEmpty) {
+      return null;
+    }
+
+    final step = nightAskStep.inMilliseconds;
+    return DateTime.fromMillisecondsSinceEpoch((next.reduce(min) / step).ceil() * step);
+  }
+
   /// Whether servers make anything for people here while nobody watches.
   bool get hasNights => _listPeople().any((person) => person.hasNights);
 
@@ -378,15 +431,16 @@ class Downloads {
         for (final wish in wishes) ...[_nameOfWish(accountId, wish), ..._listReplaced(accountId, wish)],
       ...orders.keys,
     };
+    await _writeUnseen(unseen.intersection(named));
     // Nothing plays from a file that is about to go.
     final unnamed = _forgetOthers(named);
     revision.value++;
     // What is not wanted any more makes room for the rest.
     await _deleteAll(unnamed);
     bool isMissing(String name) => !isHere(name) && !_away.contains(name);
-    await _fetcher.want([
-      ...orders.entries.where((entry) => isMissing(entry.key)).map((entry) => entry.value).nonNulls,
-    ]);
+    final wanted = [...orders.entries.where((entry) => isMissing(entry.key)).map((entry) => entry.value).nonNulls];
+    _onTheirWay = {for (final order in wanted) order.name};
+    await _fetcher.want(wanted);
     // Some may have become whole before they were stopped.
     await _deleteAll(_forgetOthers(named));
     // How much there is of those whose turn comes later nobody would hear otherwise.
@@ -499,7 +553,7 @@ class Downloads {
         final file = title.mediaSources.first;
         final copy = TitleCopy.of(file);
         final name = nameOfFile(title, serverId: serverId);
-        final isAsked = _asked.contains(name);
+        final isAsked = _asked.contains(name) || unseen.contains(name);
         final night = copy?.night == null ? null : of(account).findNight(name);
         if (copy?.night == null) {
           add(

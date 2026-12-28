@@ -1227,6 +1227,15 @@ const fetchPaceLeast = Duration(seconds: 3);
 const fetchFirstPause = Duration(seconds: 30);
 const fetchLongestPause = Duration(hours: 1);
 
+/// When a server is asked for what it makes beforehand while nobody looks at the app: a little after that should be ready, as it is
+/// a guess, and not again soon. Later still when it does not answer, or cannot say when. Each question begins the app anew.
+const nightAskDelay = Duration(minutes: 5);
+const nightAskPause = Duration(minutes: 30);
+const nightAskLongPause = Duration(hours: 2);
+
+/// To which times that is rounded up. Its guess moves all the time, and the device need not hear of each minute.
+const nightAskStep = Duration(minutes: 10);
+
 /// How much of a video has to be there already in the first piece after a break, to find the place to go on from: of the
 /// pictures and of the sound. The first bits of sound that a server converts are silent.
 const pictureOverlap = Duration(seconds: 1);
