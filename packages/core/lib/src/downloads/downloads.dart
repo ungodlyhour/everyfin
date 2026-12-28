@@ -42,6 +42,7 @@ class Downloads {
     required DevicePreferences device,
     required Logger logger,
     required DateTime Function() now,
+    required DeviceClock clock,
     FindSound? findSound,
     bool Function(Account account)? isTimeLimited,
   }) : _accounts = accounts,
@@ -55,6 +56,7 @@ class Downloads {
        _device = device,
        _logger = logger,
        _now = now,
+       _clock = clock,
        _findSound = findSound,
        _isTimeLimited = isTimeLimited;
 
@@ -74,6 +76,7 @@ class Downloads {
   final DevicePreferences _device;
   final Logger _logger;
   final DateTime Function() _now;
+  final DeviceClock _clock;
   final FindSound? _findSound;
 
   /// Whether someone may only watch for so long each day, see [PersonDownloads.isHeld].
@@ -179,8 +182,10 @@ class Downloads {
     isTimeLimited: () => _isTimeLimited?.call(account) ?? false,
     store: _store,
     isKnown: () => _accounts.find(account.id) != null,
+    isSignedIn: () => !(_accounts.find(account.id)?.isSignedOut ?? true),
     logger: _logger,
     now: _now,
+    clock: _clock,
   );
 
   /// Looks again at what people did without their server. Those whom it has signed out it would not listen to.

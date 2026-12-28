@@ -99,6 +99,8 @@
   "autoplay": "Play the next episode by itself",
   "away_detail": "What is here still plays",
   "away_needs": "{place} needs your server. What is on this {device} still plays.",
+  "away_off": "Films can no longer be downloaded on this {device}",
+  "away_on": "You can download films on this {device} now",
   "away_title": "No connection to {server}",
   "back": "Back",
   "backdrops": "Pictures behind the pages",

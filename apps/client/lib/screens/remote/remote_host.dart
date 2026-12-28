@@ -295,6 +295,16 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     }
   }
 
+  @override
+  void tellDevice({required bool isAllowed}) => _toasts.show(
+    Toast(
+      isAllowed ? t('away_on') : t('away_off'),
+      icon: AppIcons.download,
+      subject: 'away',
+      duration: timeNoticeDuration,
+    ),
+  );
+
   /// One after another. The message on screen stays in the list until it was read.
   Future<void> _showMessages() async {
     while (_messages.isNotEmpty && mounted) {

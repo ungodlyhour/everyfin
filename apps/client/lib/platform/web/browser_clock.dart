@@ -30,6 +30,9 @@ class BrowserClock implements DeviceClock {
   }
 
   @override
+  String? get start => null;
+
+  @override
   bool get hasTimeZone => true;
 
   @override

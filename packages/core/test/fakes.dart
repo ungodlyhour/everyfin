@@ -77,8 +77,9 @@ class FakeFiles implements FileReader {
   bool isWhole;
   final reads = <(int, int)>[];
 
-  /// The paths of all that was read.
+  /// The paths of all that was read, and what each was read with.
   final asked = <String>[];
+  final queries = <Map<String, String>>[];
 
   /// What a file waits for before it comes.
   Future<void>? Function(String path)? hold;
@@ -102,6 +103,7 @@ class FakeFiles implements FileReader {
     }
 
     asked.add(uri.path);
+    queries.add(uri.queryParameters);
     await hold?.call(uri.path);
     reads.add((start, end));
     final bytes = files.entries.where((file) => uri.path.contains(file.key)).firstOrNull?.value;

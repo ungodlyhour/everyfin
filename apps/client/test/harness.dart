@@ -296,6 +296,9 @@ class FakeDeviceClock implements DeviceClock {
   Duration get uptime => _now().difference(_start);
 
   @override
+  String? start = 'first';
+
+  @override
   void setTimeZone(String? rule) => timeZone = rule;
 }
 

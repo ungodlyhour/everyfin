@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../accounts/profile.dart';
 import '../beforehand.dart';
 import '../constants.dart';
+import '../library/item_abilities.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../music/loudness.dart';
@@ -258,6 +259,9 @@ class QueuePlayer {
 
   /// Whether nothing else may begin today, because the time of whoever watches is over.
   bool Function() isTimeOver = () => false;
+
+  /// Asks once more whether it is, before that keeps somebody from a film that is on this device.
+  Future<void> Function() renewTime = () async {};
 
   /// Whether there is a [director], for whoever has to know when that changes.
   final isDirected = Observable(false);
@@ -1303,6 +1307,19 @@ class QueuePlayer {
       // The server itself does not check this.
       state.value = QueuePlayerState(phase: QueuePhase.failed, item: chosen, failure: const PlaybackNotAllowed());
       return;
+    }
+
+    // The server is asked for anything else, and says it by itself.
+    if (isTimeOver() && chosen.takesTime && playback.isHere(chosen.id!)) {
+      await renewTime();
+      if (attempt != _attempt) {
+        return;
+      }
+
+      if (isTimeOver()) {
+        state.value = QueuePlayerState(phase: QueuePhase.failed, item: chosen, failure: const TimeIsOver());
+        return;
+      }
     }
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(chosen) : null;

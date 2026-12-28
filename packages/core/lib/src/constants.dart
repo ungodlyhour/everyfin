@@ -1359,5 +1359,16 @@ const watchTimeTick = Duration(seconds: 10);
 /// An episode that has no more left than that when the time is over may finish, as the plugin has it.
 const finishLimit = Duration(minutes: 10);
 
+/// How long the plugin goes on counting for a player that says nothing, before it takes that for one that was switched off and
+/// gives the time since its last word back.
+const serverPatience = Duration(minutes: 5);
+
+/// When little of the time is left, as the plugin says it: each of these is said once.
+const timeWarnings = [Duration(minutes: 1), Duration(minutes: 10)];
+
+/// How often it is written down how long somebody has watched without the server. So much is lost at most when the app is
+/// ended.
+const awaySaveInterval = progressReportInterval;
+
 /// How many titles are proposed at once to people who look for something together.
 const handfulOfPicks = 5;

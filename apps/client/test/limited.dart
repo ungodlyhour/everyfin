@@ -5,14 +5,16 @@ import 'harness.dart';
 
 const meAddress = 'GET /everyfin/api/limits/1/me';
 
-/// What a server says of the limits of a person who may watch [minutes] a day. Null is for somebody without one.
-Map<String, Object?> newAbout({int? minutes = 120, bool isOn = true}) => {
+/// What a server says of the limits of a person who may watch [minutes] a day. Null is for somebody without one. [isAway]
+/// is for the one device on which they may take films along.
+Map<String, Object?> newAbout({int? minutes = 120, bool isOn = true, bool? isAway}) => {
   'plugin': '0.5.0',
   'features': {
     'limits': {
       'v': [1],
       'on': isOn,
       'minutes': minutes,
+      'away': ?isAway,
     },
   },
 };

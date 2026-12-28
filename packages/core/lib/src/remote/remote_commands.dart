@@ -51,6 +51,9 @@ abstract interface class RemoteScreen {
   /// There is news about how long they may watch today.
   void tellTime(TimeNews news);
 
+  /// An administrator has let somebody take films along on this device, or has ended that.
+  void tellDevice({required bool isAllowed});
+
   /// The sound was changed from afar, where nobody in the room sees why.
   void showVolume(PlaybackVolume volume);
 
@@ -148,6 +151,7 @@ class RemoteCommands {
         (SessionMessageType.generalCommand, (ServerEvent event) => _obey(GeneralCommand(event.fields))),
       ])
         _listen(type, handle),
+      _time.news.listen((news) => screen?.tellTime(news)).cancel,
     ];
     _announce();
   }
@@ -226,7 +230,7 @@ class RemoteCommands {
       }
 
       if (isTimeOver) {
-        return _player.holdBack();
+        return _time.obey();
       }
     }
 
@@ -282,6 +286,10 @@ class RemoteCommands {
       // The text is for apps that have no words of their own for it. Here it is for when nobody knows more.
       case GeneralCommandType.displayMessage when read('Everyfin') == 'time' && await _hearOfTime():
         break;
+      case GeneralCommandType.displayMessage when read('Everyfin') == 'away':
+        if (await _time.hearOfDevice() case final bool isAllowed) {
+          screen?.tellDevice(isAllowed: isAllowed);
+        }
       case GeneralCommandType.displayMessage:
         _tell(title: read('Header'), text: read('Text'), milliseconds: int.tryParse(read('TimeoutMs')) ?? 0);
       case GeneralCommandType.playTrailers:

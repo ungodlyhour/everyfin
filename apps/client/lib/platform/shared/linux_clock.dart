@@ -14,6 +14,20 @@ class LinuxClock extends PosixClock {
   static final _ticks = Platform.isAndroid ? 6 : 2;
   static final _ask = cLibrary.lookupFunction<Long Function(Int), int Function(int)>('sysconf');
 
+  static final _startFile = File('/proc/sys/kernel/random/boot_id');
+
+  /// Android lets every app read it.
+  @override
+  late final String? start = _readStart();
+
+  static String? _readStart() {
+    try {
+      return _startFile.readAsStringSync().trim();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   /// What the kernel counts the starts of programs in. A Samsung TV has 250 where most devices have 100.
   int get ticksPerSecond => _ask(_ticks);
 }

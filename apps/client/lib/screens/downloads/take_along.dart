@@ -16,12 +16,12 @@ import '../../scope.dart';
 import 'offer_sheet.dart';
 
 /// Whether the person in [session] may have [item] on this device. The server says it of titles alone, and of an album or
-/// a season always no. Whoever may only watch for so long each day gets no videos, as nobody would count them.
+/// a season always no. Whoever may only watch for so long each day gets no videos, except on the one device that counts them.
 bool mayTakeAlong(Session session, BaseItemDto item) =>
     session.here != null &&
     session.profile.canDownload &&
     item.canTakeAlong &&
-    !(session.time.isLimited && item.takesTime) &&
+    !session.here!.isHeld(item) &&
     (item.isHolder || (item.canDownload ?? true));
 
 /// Takes [items] along on this device, several where people chose them in a list. Whoever has something to choose or to

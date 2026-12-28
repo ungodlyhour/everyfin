@@ -279,14 +279,16 @@ class Services {
       device: preferences,
       logger: logger,
       now: now,
+      clock: platform.clock,
       findSound: (account, item, file) => switch (findSession()) {
         Session(account: Account(:final id), :final player) when id == account.id =>
           player.recallTracks(item, file).audioIndex ?? player.findSound(item, file),
         _ => null,
       },
+      // Films come and go for everybody on the device, whoever is using it.
       isTimeLimited: (account) => switch (findSession()) {
         Session(account: Account(:final id), :final time) when id == account.id => time.isLimited,
-        _ => false,
+        _ => WatchTime.wasLimited(ServerPlugin.recall(platform.store, account.id)),
       },
     );
   }
@@ -511,6 +513,7 @@ class Session {
     isOver: () => isOver,
     now: _services.clock.steadyNow,
     logger: _services.logger,
+    away: here?.away,
   );
 
   /// Something to watch for them and others here together.

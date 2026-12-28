@@ -16,6 +16,7 @@ import 'package:test/test.dart';
 import 'adapters.dart';
 import 'fake_folder.dart';
 import 'fakes.dart';
+import 'fake_device.dart';
 import 'io_downloads.dart';
 import 'live.dart';
 import 'phones.dart';
@@ -116,6 +117,7 @@ void main() => withServer('downloads', (find) {
       device: DevicePreferences(MemoryStore()),
       logger: find().logger,
       now: DateTime.now,
+      clock: FakeDevice(DateTime.now()),
     );
   }
 

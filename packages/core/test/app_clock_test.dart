@@ -1,38 +1,15 @@
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
-class _Device implements DeviceClock {
-  DateTime time = DateTime.utc(1970, 1, 1, 0, 3);
-  String? timeZone;
-
-  @override
-  Duration uptime = const Duration(minutes: 3);
-
-  @override
-  bool hasTimeZone = true;
-
-  @override
-  bool canSetTimeZone = true;
-
-  @override
-  DateTime now() => time;
-
-  @override
-  void setTimeZone(String? rule) => timeZone = rule;
-
-  void pass(Duration duration) {
-    uptime += duration;
-    time = time.add(duration);
-  }
-}
+import 'fake_device.dart';
 
 void main() {
   final evening = DateTime.utc(2026, 12, 22, 20);
-  late _Device device;
+  late FakeDevice device;
   late AppClock sut;
   late int leaps;
   setUp(() {
-    device = _Device();
+    device = FakeDevice(DateTime.utc(1970, 1, 1, 0, 3), uptime: const Duration(minutes: 3));
     sut = AppClock(device);
     leaps = 0;
     sut.leaps.listen((_) => leaps++);

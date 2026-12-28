@@ -34,7 +34,8 @@ typedef CopyAnswer = ({TitleCopy? copy, List<int> sounds, CopyRefusal? refusal, 
 /// decides as it does for playing: the picture is taken over whenever this device can show it, and sound that it plays
 /// stays as it is.
 class CopyMaker {
-  /// [nightCodecs] are those in which the server makes films while nobody watches.
+  /// [nightCodecs] are those in which the server makes films while nobody watches. For somebody whose time [isLimited] the
+  /// plugin has to know that they do not watch now what they ask about, or it would refuse that once their time is over.
   const CopyMaker({
     required JellyfinClient client,
     required FileReader files,
@@ -43,12 +44,14 @@ class CopyMaker {
     required UserPolicy? policy,
     required Logger logger,
     Set<String> nightCodecs = const {},
+    bool isLimited = false,
   }) : _client = client,
        _files = files,
        _capabilities = capabilities,
        _choices = choices,
        _policy = policy,
        _nightCodecs = nightCodecs,
+       _sign = isLimited ? const {'everyfinCopy': true} : const {},
        _logger = logger;
 
   final JellyfinClient _client;
@@ -59,6 +62,7 @@ class CopyMaker {
   /// What the server lets this person do. Without it, everything.
   final UserPolicy? _policy;
   final Set<String> _nightCodecs;
+  final Map<String, Object?> _sign;
   final Logger _logger;
 
   /// [audioIndex] is the track whose sound is wanted, and [quality] is one that [fitQuality] has made fit. The server
@@ -200,7 +204,7 @@ class CopyMaker {
   /// Null when the server does not say.
   Future<StreamFacts?> _readVersions(String recipe) async {
     try {
-      final uri = _client.resolve(recipe, {'DeviceId': _client.identity.deviceId});
+      final uri = _client.resolve(recipe, {'DeviceId': _client.identity.deviceId, ..._sign});
       return await readVersions(uri, files: _files, authorization: _client.authorization);
     } on RequestRejected catch (error) {
       _logger.debug('The server does not say what it would make: $error');
@@ -231,8 +235,10 @@ class CopyMaker {
   }) async {
     final PlaybackInfoResponse answer;
     try {
-      answer = await _client.mediaInfo.getPostedPlaybackInfo(
-        itemId: item.id!,
+      final said = await _client.send(
+        'POST',
+        '/Items/${Uri.encodeComponent(item.id!)}/PlaybackInfo',
+        query: _sign,
         body: PlaybackInfoDto.of(
           deviceProfile: DeviceProfile({
             ...mapDeviceProfile(
@@ -253,8 +259,9 @@ class CopyMaker {
           enableTranscoding: true,
           allowVideoStreamCopy: isCopyAllowed,
           allowAudioStreamCopy: true,
-        ),
+        ).json,
       );
+      answer = PlaybackInfoResponse(said! as Map<String, Object?>);
     } on RequestRejected catch (error) {
       _logger.debug('Nothing can be made of a file: $error');
       return null;

@@ -37,6 +37,9 @@ class _Screen implements RemoteScreen {
   void tellTime(TimeNews news) => log.add('time ${news.name}');
 
   @override
+  void tellDevice({required bool isAllowed}) => log.add('device $isAllowed');
+
+  @override
   void showVolume(PlaybackVolume volume) => log.add('volume ${volume.level}${volume.isMuted ? ' off' : ''}');
 
   @override
@@ -610,6 +613,20 @@ void main() {
         expect(ctx.player.isIdle, isTrue);
       });
     }
+
+    test('says on which device films may be taken along', () async {
+      final ctx = _Context(isLimited: true);
+      await ctx.start();
+      ctx.server.answers[me] = example('me');
+      const away = {'Header': 'Everyfin', 'Text': 'Films can be downloaded on this device now.', 'Everyfin': 'away'};
+      await ctx.obey('DisplayMessage', away);
+      expect(ctx.screen.log, ['device false']);
+
+      // Nobody knows what has changed then, and it is asked again with everything else.
+      ctx.server.answers[me] = const ServerUnreachable('away');
+      await ctx.obey('DisplayMessage', away);
+      expect(ctx.screen.log, ['device false']);
+    });
 
     for (final (what, begin) in [
       ('music', (_Context ctx) => ctx.player.playAll([BaseItemDto(queue.newItem('e2', type: 'Audio'))])),

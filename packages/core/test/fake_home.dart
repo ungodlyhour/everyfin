@@ -380,6 +380,9 @@ class DownloadsContext {
 
   DateTime now() => time.now().add(off);
 
+  /// Of the device, for whoever counts by itself.
+  late DeviceClock clock = _TimedDevice(this);
+
   PlainFetcher newFetcher() =>
       PlainFetcher(background: testBackground, folder: _lease, source: home.source, logger: logger, now: now);
 
@@ -395,6 +398,7 @@ class DownloadsContext {
     device: device,
     logger: logger,
     now: now,
+    clock: clock,
     findSound: (account, item, file) => findSound?.call(account, item, file),
     isTimeLimited: (_) => isTimeLimited,
   );
@@ -461,4 +465,29 @@ class DownloadsContext {
           as Map<String, Object?>;
 
   Uint8List? file(String name) => folder.files[name];
+}
+
+/// Goes on with the time of a test.
+class _TimedDevice implements DeviceClock {
+  _TimedDevice(this._ctx);
+
+  final DownloadsContext _ctx;
+
+  @override
+  DateTime now() => _ctx.now();
+
+  @override
+  Duration get uptime => _ctx.time.now().difference(DateTime.utc(2026));
+
+  @override
+  String get start => 'only one';
+
+  @override
+  bool get hasTimeZone => true;
+
+  @override
+  bool get canSetTimeZone => false;
+
+  @override
+  void setTimeZone(String? rule) {}
 }

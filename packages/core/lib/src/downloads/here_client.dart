@@ -141,7 +141,14 @@ class HereClient extends JellyfinClient {
     var isTold = false;
     // How often this counts as begun, for as long as the server has not heard of it.
     var plays = 0;
+    void noteTime({required bool isHeard}) {
+      if (note.isPlaying case final bool isPlaying) {
+        _here.away.note(isHeard: isHeard, isPlaying: isPlaying);
+      }
+    }
+
     void onHeard() {
+      noteTime(isHeard: true);
       if (plays > 0) {
         unawaited(_here.note(note.id, (known) => known.countLess(plays), isTold: true));
       }
@@ -163,6 +170,9 @@ class HereClient extends JellyfinClient {
         }
         // Gone there, or a proxy says so while the server starts. Which of them it is turns out when it is told later.
       }
+    }
+    if (!isTold) {
+      noteTime(isHeard: false);
     }
     final item = _here.find(note.id);
     if (item == null) {

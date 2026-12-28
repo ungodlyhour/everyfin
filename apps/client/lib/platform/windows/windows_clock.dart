@@ -21,6 +21,9 @@ class WindowsClock implements DeviceClock {
     return Duration(microseconds: count.value ~/ 10);
   });
 
+  @override
+  String? get start => null;
+
   /// A computer is asked for its time zone when it is set up.
   @override
   bool get hasTimeZone => true;

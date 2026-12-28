@@ -46,6 +46,9 @@ abstract interface class DeviceClock {
   /// How long the device has been on, asleep or not.
   Duration get uptime;
 
+  /// Another one each time that the device is started. Null where nothing says that.
+  String? get start;
+
   /// Whether it knows how far it is from UTC.
   bool get hasTimeZone;
 

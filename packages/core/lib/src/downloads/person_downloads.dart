@@ -12,6 +12,7 @@ import '../library/item_facts.dart';
 import '../library/item_source.dart';
 import '../library/library.dart';
 import '../library/library_change.dart';
+import '../limits/away_time.dart';
 import '../music/media_tree.dart';
 import '../music/music_facts.dart';
 import '../playback/capabilities.dart';
@@ -202,8 +203,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     required bool Function() isTimeLimited,
     required KeyValueStore store,
     required bool Function() isKnown,
+    required bool Function() isSignedIn,
     required Logger logger,
     required DateTime Function() now,
+    required DeviceClock clock,
   }) : _account = account,
        _downloads = downloads,
        _newClient = newClient,
@@ -214,10 +217,20 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _isTimeLimited = isTimeLimited,
        _store = store,
        _isKnown = isKnown,
+       _isSignedIn = isSignedIn,
        _logger = logger,
        _now = now,
+       away = AwayTime(store: store, accountId: account.id, clock: clock, isKnown: isKnown, logger: logger),
        _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now),
-       _nights = NightOrders(store: store, accountId: account.id, isKnown: isKnown, newClient: newClient);
+       _nights = NightOrders(store: store, accountId: account.id, isKnown: isKnown, newClient: newClient) {
+    away.onTold = ({required isOther}) {
+      _downloads.recountUntold();
+      if (isOther) {
+        // What is here plays from here now, or no more.
+        _downloads.revision.value++;
+      }
+    };
+  }
 
   final Account _account;
   final Downloads _downloads;
@@ -231,9 +244,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final bool Function() _isTimeLimited;
   final KeyValueStore _store;
   final bool Function() _isKnown;
+  final bool Function() _isSignedIn;
   final Logger _logger;
   final DateTime Function() _now;
   final WatchNotes _notes;
+
+  /// What they watch without the server, if their time is limited and this is the device for that.
+  final AwayTime away;
 
   /// What the server is to make for them while nobody watches.
   final NightOrders _nights;
@@ -329,9 +346,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     null => title,
   };
 
-  /// Whether [title] does not play from here although it is here. Nobody would count that for whoever may only watch for so
-  /// long each day, so it comes from the server like everything else, until there is no limit any more.
-  bool isHeld(BaseItemDto title) => title.takesTime && _isTimeLimited();
+  /// Whether [title] does not play from here although it is here, and may not be taken along either. Whoever may only watch for
+  /// so long each day has films on the one device that counts by itself, and only for as long as the server lets it. Anywhere
+  /// else they come from the server, until there is no limit any more.
+  bool isHeld(BaseItemDto title) => title.takesTime && _isHeld;
+
+  bool get _isHeld => _isTimeLimited() && !(away.isAllowed && _isSignedIn());
 
   /// Everything that is here, with what has happened to it here.
   List<BaseItemDto> get titles => [..._known.titles.values.where(_isHere).map(_withNote)];
@@ -693,6 +713,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       policy: (await client.user.getCurrentUser()).policy,
       logger: _logger,
       nightCodecs: _nightCodecs,
+      isLimited: _isTimeLimited(),
     );
   }
 
@@ -1058,7 +1079,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// Whether the server still has to hear of something that this person did.
-  bool get hasUntold => _notes.hasUntold;
+  bool get hasUntold => _notes.hasUntold || away.hasUntold;
 
   /// Whether that is about the title with this [id].
   bool isUntold(String id) => !(_notes[id]?.isTold ?? true);
@@ -1227,7 +1248,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   DateTime? _findNextWatched() {
-    if (!wishes.any((wish) => wish.isMovingOn && !wish.isPaused) || _isTimeLimited()) {
+    if (!wishes.any((wish) => wish.isMovingOn && !wish.isPaused) || _isHeld) {
       return null;
     }
 
@@ -1361,6 +1382,21 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       }
     }
     await _forgetTold(told, untold);
+    await _tellTime();
+  }
+
+  /// How long they have watched goes the same way at the same moment.
+  Future<void> _tellTime() async {
+    if (!away.isPlanned) {
+      return;
+    }
+
+    try {
+      await away.tell(_newClient()!);
+    } on RequestRejected catch (error) {
+      // What they have watched is told all the same.
+      _logger.debug('The server does not count by itself what was watched: $error');
+    }
   }
 
   Future<void> _forgetTold(Map<String, UserItemDataDto?> told, Map<String, WatchNote> untold) async {
@@ -1626,10 +1662,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     return canCome ? _keep(item, timed?.describe(file) ?? file) : null;
   }
 
-  /// Nobody waits for those that were found like that, so a server that makes films while nobody watches does so. For
-  /// somebody who may only watch for so long each day none come.
+  /// Nobody waits for those that were found like that, so a server that makes films while nobody watches does so. None come
+  /// where they would not play, see [isHeld].
   Future<void> _findNext() async {
-    for (final wish in wishes.where((wish) => wish.isMovingOn && !_isTimeLimited())) {
+    for (final wish in wishes.where((wish) => wish.isMovingOn && !_isHeld)) {
       final finder = _newFinder();
       final next = await finder.getTitles(
         wish.holder!,

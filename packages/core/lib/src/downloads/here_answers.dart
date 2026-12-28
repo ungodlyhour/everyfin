@@ -181,10 +181,12 @@ int _comparePlaces(List<int> a, List<int> b) {
   return 0;
 }
 
-/// What the server is told about a title, as something to write down here.
+/// What the server is told about a title, as something to write down here. [isPlaying] is null unless it is the player who says
+/// it.
 typedef HereNote = ({
   String id,
   bool isMoving,
+  bool? isPlaying,
   WatchNote Function(WatchNote note, {required BaseItemDto item, required DateTime now, required bool isTold}) change,
 });
 
@@ -194,37 +196,44 @@ HereNote? readNote(String method, String path, Object? body) {
   final playing = facts['ItemId'];
   final ticks = facts['PositionTicks'] as int?;
   final isOn = method == 'POST';
+  final isPlaying = facts['IsPaused'] != true;
   return switch (Uri.parse(path).pathSegments) {
     ['Sessions', 'Playing'] when isOn && playing is String => (
       id: playing,
       isMoving: false,
+      isPlaying: isPlaying,
       change: (note, {required item, required now, required isTold}) =>
           note.begin(item: item, now: now, isTold: isTold),
     ),
     ['Sessions', 'Playing', 'Progress'] when isOn && playing is String && ticks != null => (
       id: playing,
       isMoving: true,
+      isPlaying: isPlaying,
       change: (note, {required item, required now, required isTold}) => note.moveTo(ticks, item: item, now: now),
     ),
     ['Sessions', 'Playing', 'Stopped'] when isOn && playing is String && facts['Failed'] != true => (
       id: playing,
       isMoving: false,
+      isPlaying: false,
       change: (note, {required item, required now, required isTold}) =>
           note.moveTo(ticks ?? item.runTimeTicks ?? 0, item: item, now: now),
     ),
     ['UserPlayedItems', final id] => (
       id: id,
       isMoving: false,
+      isPlaying: null,
       change: (note, {required item, required now, required isTold}) => note.mark(isPlayed: isOn, now: now),
     ),
     ['UserFavoriteItems', final id] => (
       id: id,
       isMoving: false,
+      isPlaying: null,
       change: (note, {required item, required now, required isTold}) => note.like(isFavorite: isOn),
     ),
     ['UserItems', final id, 'UserData'] when isOn => (
       id: id,
       isMoving: false,
+      isPlaying: null,
       change: (note, {required item, required now, required isTold}) =>
           note.save(UpdateUserItemDataDto(facts), now: now),
     ),

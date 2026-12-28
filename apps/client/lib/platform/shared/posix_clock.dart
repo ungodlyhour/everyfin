@@ -58,6 +58,10 @@ class PosixClock implements DeviceClock {
     return Duration(seconds: _time.ref.seconds, microseconds: _time.ref.nanoseconds ~/ 1000);
   }
 
+  /// No two systems have it in the same place.
+  @override
+  String? get start => null;
+
   @override
   bool get canSetTimeZone => true;
 

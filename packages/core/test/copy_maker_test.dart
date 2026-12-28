@@ -93,6 +93,7 @@ void main() {
     Map<String, Object?>? policy,
     int? audioIndex,
     Quality quality = Quality.best,
+    bool isLimited = false,
   }) {
     server.answers.putIfAbsent(
       question,
@@ -109,10 +110,24 @@ void main() {
       choices: choices,
       policy: policy == null ? null : UserPolicy(policy),
       logger: MemoryLogger(),
+      isLimited: isLimited,
     ).ask(const BaseItemDto({'Id': 'film', 'Type': 'Movie'}), file, audioIndex: audioIndex, quality: quality);
   }
 
   group('the server is asked', () {
+    // The plugin refuses whoever has no time left, unless they want to watch it later.
+    test('with a sign for somebody whose time is limited, and as always for everybody else', () async {
+      final film = _file([_video('hevc'), _sound(1, 'aac')]);
+      const quality = Quality.custom(CustomQuality(codec: 'h264'));
+      await ask(film, quality: quality);
+      expect(server.requests.single.uri.query, isEmpty);
+      expect(files.queries.single.keys, isNot(contains('everyfinCopy')));
+
+      await ask(film, quality: quality, isLimited: true);
+      expect(server.requests.last.uri.queryParameters, {'everyfinCopy': 'true'});
+      expect(files.queries.last, containsPair('everyfinCopy', 'true'));
+    });
+
     test('for pieces of an MP4, and not for the file', () async {
       await ask(_file([_video('hevc', range: 'HDR10'), _sound(1, 'dts')]));
       expect(body(), containsPair('EnableDirectPlay', false));
