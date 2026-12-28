@@ -16,9 +16,10 @@ PACKED = {".woff2", ".png"}
 # Flutter takes these as soon as it runs, one after the other.
 EARLY = ["FontManifest.json", "assets/i18n/languages.json", "assets/i18n/en.json"]
 
-# Flutter fetches this from Google at every start, for texts that name no typeface, unless there is one of that name. All of ours
-# name one, so what stands in for it is already there.
+# Flutter fetches this at every start, for texts that name no typeface: from Google, or a copy that it has put into the build. All
+# of ours name one, so what stands in for it is already there.
 SPARE = "Roboto"
+SPARE_FOLDER = "fonts/fallback/"
 
 
 def sign(files):
@@ -46,7 +47,7 @@ def strip_map(script):
 
 
 def spare_typeface(manifest):
-    families = json.loads(manifest)
+    families = [family for family in json.loads(manifest) if family["family"] != SPARE]
     figtree = next(family for family in families if family["family"] == "Figtree")
     return json.dumps([*families, {**figtree, "family": SPARE}]).encode()
 
@@ -69,6 +70,7 @@ def make(built, letters, hls, revision):
         sys.exit(f"Flutter has built other parts than this knows: {', '.join(sorted(more))}")
 
     engine, content, spare = read_folder(built / "canvaskit", ENGINE), read_folder(built / "assets"), read_folder(letters)
+    content = {name: file for name, file in content.items() if not name.startswith(SPARE_FOLDER)}
     content["FontManifest.json"] = spare_typeface(content["FontManifest.json"])
     # Only browsers need it, so no other copy of the app has its licence.
     content["assets/licences/hls.txt"] = (hls / "LICENSE").read_bytes()

@@ -8,7 +8,10 @@ import pack_web
 
 # The plugin has a browser keep a file for ever when this fits its address, see WebFolder.cs.
 KEPT = re.compile(r"(^|[/._-])[0-9a-f]{8,}([/._-]|$)")
-FONTS = [{"family": "Figtree", "fonts": [{"asset": "assets/fonts/Figtree.ttf"}]}]
+FONTS = [
+    {"family": "Figtree", "fonts": [{"asset": "assets/fonts/Figtree.ttf"}]},
+    {"family": "Roboto", "fonts": [{"asset": "fonts/fallback/Roboto-Regular.ttf"}]},
+]
 
 
 class PackWebTest(unittest.TestCase):
@@ -25,6 +28,7 @@ class PackWebTest(unittest.TestCase):
         self.write("assets/FontManifest.json", json.dumps(FONTS))
         self.write("assets/AssetManifest.bin.json", "")
         self.write("assets/assets/fonts/Figtree.ttf", "Figtree")
+        self.write("assets/fonts/fallback/Roboto-Regular.ttf", "Roboto")
         for name in ("languages", "en"):
             self.write(f"assets/assets/i18n/{name}.json", name)
         self.hls = self.folder / "hls"
@@ -88,7 +92,7 @@ class PackWebTest(unittest.TestCase):
         manifest = json.loads(next(content for name, content in made.items() if name.endswith("/FontManifest.json")))
         self.assertEqual([family["family"] for family in manifest], ["Figtree", "Roboto"])
         self.assertEqual(manifest[1]["fonts"], manifest[0]["fonts"])
-        self.assertEqual([name for name in made if "roboto" in name], [])
+        self.assertEqual([name for name in made if "roboto" in name.lower()], [])
         self.assertEqual(made["index.html"].count(b"Figtree.ttf"), 1)
 
     def test_the_start_knows_the_names(self):
