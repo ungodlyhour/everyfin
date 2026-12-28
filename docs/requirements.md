@@ -2890,6 +2890,8 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-5: requests through the server
 
 - An administrator connects Seerr once, with its address and its key, on the page in the dashboard. An address or key that does not work is not saved, and the page says in one sentence what is wrong. The key is never shown again, stays on the server, and goes to nobody but the Seerr at the address it was entered for.
+- Until an address is saved the page says "Not connected." Below the key, "Test the connection" tries what is in the fields without saving. A blank key uses the saved one only at the saved address. The button waits for the answer. Beside it stand Seerr's version and how many people it knows, with "Press Save to use it." for a change, or the same sentence as when saving fails. A change clears the answer.
+- If any part cannot be saved, an alert just above Save names it and says why, and says whether the other settings were saved. The next change or save clears it. A refused connection puts one warning in the log when saving, without the address or key.
 - Everybody asks as themselves. Their rights, limits and requests are those they have in Seerr, however they were changed there a moment ago. Nobody can ask as somebody else, and when it is not certain who somebody is in Seerr, nothing is asked at all.
 - Whoever is new to Seerr is added to it, once, if Seerr lets new people in by themselves.
 - Somebody with an age limit in Jellyfin does not get it, and neither does whoever an administrator leaves out. Tags are no limit. Seerr knows nothing of them: it says of a title that is kept from somebody that it is there, and they do not hear who asked for it (REQ-14).
@@ -2899,7 +2901,7 @@ What someone has taken along to where the server cannot be reached.
 - Without Seerr on that page the plugin asks nobody for anything.
 - What the client does with it is in REQ-15.
 
-**Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which sets up a new Seerr beside each Jellyfin and asks as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turns Seerr off in between. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
+**Check:** `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Try a change before saving, change a field while the answer is on its way, then save with a wrong key and read the alert and the log. The tests use the page in a browser, set up a new Seerr beside each Jellyfin and ask as an administrator, as somebody with tags, as two people with age limits and as somebody new to Seerr, also about a film that a tag keeps from one of them, and turn Seerr off in between. The addresses are in [plugin/Everyfin/Requests/README.md](../plugin/Everyfin/Requests/README.md).
 
 ### SRV-6: subtitles always ready
 

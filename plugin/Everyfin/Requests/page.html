@@ -9,15 +9,44 @@
     <input is="emby-input" type="password" name="key" label="Key" autocomplete="new-password">
     <div class="fieldDescription">Seerr shows it under Settings, General, as API Key. It stays on this server.</div>
   </div>
+  <div style="display: flex; align-items: center; flex-wrap: wrap; gap: .5em">
+    <button is="emby-button" type="button" class="everyfin-test raised"><span>Test the connection</span></button>
+    <span class="everyfin-answer" role="status" style="overflow-wrap: anywhere"></span>
+  </div>
   <h3 class="checkboxListLabel">Not for</h3>
   <div class="checkboxList everyfin-without"></div>
   <div class="fieldDescription">Whoever has an age limit never gets requests.</div>
   <script>
     {
-      const part = everyfinPage.querySelector('[data-feature=requests]');
+      const page = everyfinPage;
+      const part = page.querySelector('[data-feature=requests]');
       const [address, key, list] = ['[name=address]', '[name=key]', '.everyfin-without'].map((what) => part.querySelector(what));
+      const button = part.querySelector('.everyfin-test');
+      const line = part.querySelector('.everyfin-answer');
+      let change = 0;
+      const clear = () => {
+        change++;
+        line.textContent = '';
+      };
+      part.addEventListener('input', clear);
+      part.addEventListener('change', clear);
+      page.addEventListener('submit', clear);
+      button.addEventListener('click', async () => {
+        const before = change;
+        button.disabled = true;
+        line.textContent = 'Testing…';
+        try {
+          const { problem, answer } = await page.ask('POST', 'settings/requests/test', part.read());
+          if (before === change) line.textContent = problem ?? answer;
+        } catch {
+          if (before === change) line.textContent = 'That did not work. Try it again.';
+        } finally {
+          button.disabled = false;
+        }
+      });
 
       part.show = (settings) => {
+        clear();
         address.value = settings.address ?? '';
         key.value = '';
         key.placeholder = settings.hasKey ? 'Saved. Enter another one to change it.' : '';

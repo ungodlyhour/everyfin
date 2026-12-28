@@ -44,15 +44,31 @@
           line.textContent = words ?? '';
         };
 
+        const refused = new Map();
+        const clear = () => {
+          if (!find('failed').textContent) return;
+          find('failed').textContent = '';
+          for (const part of refused.keys()) say(part, part.state);
+          refused.clear();
+        };
+
+        const report = (last) => {
+          const lines = [...refused].map(([part, problem]) => part.querySelector('h2').textContent + ': ' + problem);
+          if (lines.length) lines.unshift('Not saved');
+          if (last) lines.push(last);
+          find('failed').textContent = lines.join('\n');
+        };
+
         const load = async () => {
           const { features } = await page.ask('GET', 'settings');
           for (const part of parts()) {
             const { problem, settings, state } = features[part.dataset.feature] ?? { problem: 'Not there.' };
             // What is off says why, in place of its fields.
             for (const element of part.children) element.classList.toggle('hide', Boolean(problem) && !element.matches('h2, .everyfin-state'));
-            say(part, problem ?? state);
+            part.state = problem ?? state;
+            say(part, refused.get(part) ?? part.state);
             part.isOn = !problem;
-            if (part.isOn) show(part, settings ?? {});
+            if (part.isOn && !refused.has(part)) show(part, settings ?? {});
           }
           const without = Object.entries(features).filter(([name, { problem }]) => problem && !parts().some((part) => part.dataset.feature === name));
           find('problems').textContent = without.map(([name, { problem }]) => name[0].toUpperCase() + name.slice(1) + ': ' + problem).join('\n');
@@ -60,15 +76,14 @@
         };
 
         const save = async () => {
-          let isSaved = true;
-          for (const part of parts().filter((part) => part.isOn)) {
+          const enabled = parts().filter((part) => part.isOn);
+          for (const part of enabled) {
             const { problem } = await page.ask('POST', 'settings/' + part.dataset.feature, read(part));
-            if (problem) say(part, problem);
-            isSaved &&= !problem;
+            if (problem) refused.set(part, problem);
           }
-          if (!isSaved) return;
           await load();
-          Dashboard.processPluginConfigurationUpdateResult();
+          if (!refused.size) return Dashboard.processPluginConfigurationUpdateResult();
+          report(refused.size < enabled.length ? 'The other settings were saved.' : '');
         };
 
         const deleteEverything = async () => {
@@ -80,18 +95,19 @@
         // Whatever goes wrong is on the page.
         const attempt = (work) => async () => {
           Dashboard.showLoadingMsg();
-          find('failed').textContent = '';
+          clear();
           try {
             await work();
-          } catch (error) {
-            console.error(error);
-            find('failed').textContent = 'The server does not answer as it should. Load this page again.';
+          } catch {
+            report('The server does not answer as it should. Load this page again.');
           } finally {
             Dashboard.hideLoadingMsg();
           }
         };
 
         page.addEventListener('viewshow', attempt(load));
+        page.addEventListener('input', clear);
+        page.addEventListener('change', clear);
         find('open').href = ApiClient.getUrl('everyfin/');
         find('settings').addEventListener('submit', (event) => {
           event.preventDefault();
@@ -115,8 +131,8 @@
 {parts}
           </div>
           <p class="everyfin-problems" style="white-space: pre-line"></p>
+          <p class="everyfin-failed" role="alert" style="white-space: pre-line; overflow-wrap: anywhere; font-weight: bold; background: #8b1a1a; color: white; line-height: 1.6; padding-inline: .7em"></p>
           <button is="emby-button" type="submit" class="everyfin-save raised button-submit block hide"><span>Save</span></button>
-          <p class="everyfin-failed" role="alert"></p>
           <button is="emby-button" type="button" class="everyfin-delete raised"><span>Delete everything</span></button>
           <p class="everyfin-deleted" role="status"></p>
         </form>

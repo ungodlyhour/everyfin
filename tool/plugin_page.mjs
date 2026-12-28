@@ -60,20 +60,53 @@ async function useSubtitles() {
 async function useRequests() {
   const requests = '[data-feature=requests]';
   const person = `[...${$(`${requests} .everyfin-without`)}.querySelectorAll('label')].find((label) => label.textContent.trim() === 'tester')?.querySelector('input')`;
-  const save = async (address, key) => {
-    await page.run(`${$('[name=address]')}.value = ${JSON.stringify(address)}; ${$('[name=key]')}.value = ${JSON.stringify(key)}; ${$('.everyfin-save')}.click()`);
-  };
+  const [button, answer, state] = ['.everyfin-test', '.everyfin-answer', '.everyfin-state'].map((what) => requests + ' ' + what);
+  const [address, key, failed, save] = ['[name=address]', '[name=key]', '.everyfin-failed', '.everyfin-save'].map($);
+  const type = (field, value) => page.run(`${field}.value = ${JSON.stringify(value)}; ${field}.dispatchEvent(new Event('input', { bubbles: true }))`);
   await until(person, 'the names of everybody');
   assert.deepEqual([await isSeen('.everyfin-save'), await isSeen('.everyfin-delete'), await text('.everyfin-problems'), await text('.everyfin-failed')], [true, true, '', '']);
-  await save('file:///etc/passwd', 'a-key');
-  await until(`${$(`${requests} .everyfin-state`)}.textContent.startsWith('This is no address.')`, 'what is wrong with the address');
-  await save('http://127.0.0.1:8096', 'a-key');
-  await until(`${$(`${requests} .everyfin-state`)}.textContent === 'There is no Seerr at http://127.0.0.1:8096.'`, 'what is wrong with whoever answers there');
+  assert.equal(await text(state), 'Not connected.');
+  assert.equal(await text(button), 'Test the connection');
+  assert.equal(await page.run(`${$(answer)}.getAttribute('role')`), 'status');
+
+  // Keep an answer on its way until somebody has changed a field.
+  const works = 'It works. This is Seerr 3.5.2, and it knows 12 people. Press Save to use it.';
+  await page.run(`everyfinPage.askBefore = everyfinPage.ask;
+    everyfinPage.ask = () => new Promise((done) => { everyfinPage.finish = () => done({ answer: '${works}' }); });
+    ${$(button)}.click()`);
+  assert.equal(await page.run(`${$(button)}.disabled`), true);
+  await type(address, 'file:///etc/passwd');
+  await page.run('everyfinPage.finish()');
+  await until(`!${$(button)}.disabled`, 'the end of the first test');
+  assert.equal(await text(answer), '');
+  await page.run(`${$(button)}.click(); everyfinPage.finish(); everyfinPage.ask = everyfinPage.askBefore; delete everyfinPage.finish; delete everyfinPage.askBefore`);
+  await until(`${$(answer)}.textContent === '${works}'`, 'what worked');
+  await type(key, 'a-key');
+  assert.equal(await text(answer), '');
+
+  await page.run(`${$(button)}.click()`);
+  await until(`${$(answer)}.textContent.startsWith('This is no address.')`, 'what is wrong with the address');
+  const problem = await text(answer);
+  assert.equal(await text(state), 'Not connected.');
+  assert.equal(await text('.everyfin-failed'), '');
+  await page.run(`${save}.click()`);
+  await until(`${failed}.textContent.includes('Requests with Seerr')`, 'the refusal beside Save');
+  assert.equal(await page.run(`${failed}.nextElementSibling === ${save} && ${failed}.getAttribute('role') === 'alert' && ${failed}.checkVisibility()`), true);
+  assert.equal(await text(state), problem);
+  assert.equal(await text('.everyfin-failed'), 'Not saved\nRequests with Seerr: ' + problem + '\nThe other settings were saved.');
+  assert.equal(await page.run(`${key}.value`), 'a-key');
+  await type(address, 'http://127.0.0.1:8096');
+  assert.equal(await text('.everyfin-failed'), '');
+  assert.equal(await text(state), 'Not connected.');
+  const downloads = $('[data-feature=downloads] [name=isOn]');
+  await page.run(`${downloads}.click(); ${save}.click()`);
+  await until(`${$(state)}.textContent === 'There is no Seerr at http://127.0.0.1:8096.'`, 'what is wrong with whoever answers there');
+  assert.match(await text('.everyfin-failed'), /Downloads made overnight: Say how much room they may take, in GB\./);
+  assert.match(await text('.everyfin-failed'), /Requests with Seerr: There is no Seerr/);
   await shoot('requests');
-  await page.run(`${person}.click()`);
-  await save('', '');
+  await page.run(`${downloads}.click(); ${person}.click(); ${address}.value = ''; ${key}.value = ''; ${save}.click()`);
   await untilSaved();
-  assert.deepEqual([await page.run(`${person}.checked`), await text(`${requests} .everyfin-state`)], [true, '']);
+  assert.deepEqual([await page.run(`${person}.checked`), await text(state), await text('.everyfin-failed')], [true, 'Not connected.', '']);
 }
 
 async function useLimits() {
@@ -101,8 +134,10 @@ async function useLimits() {
 
   await save(45, 'Berlin');
   await until(`${line} === 'This is no time zone. One looks like this: Europe/Berlin'`, 'what is wrong with the zone');
+  assert.match(await text('.everyfin-failed'), /Time for children: This is no time zone/);
   await save(45, 'Europe/Berlin');
   await untilSaved();
+  assert.equal(await text('.everyfin-failed'), '');
   await until(`${line} === 'Watched today: Kim 0 of 45 minutes.'`, 'how much was watched');
   const child = `everyfinPage.querySelector('${limits} .everyfin-child')`;
   const untilTold = (words, isGiven, what) => until(`${child}?.querySelector('[role=status]')?.textContent.trim() === '${words}' && ${child}.querySelector('.everyfin-less').checkVisibility() === ${isGiven}`, what);

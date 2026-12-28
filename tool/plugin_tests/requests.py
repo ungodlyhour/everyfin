@@ -122,6 +122,11 @@ def check_with(jellyfin, seerr):
     def save(**settings):
         return jellyfin.call("POST", "/everyfin/api/settings/requests", {"address": seerr.inside, "key": seerr.key, "without": []} | settings)["problem"]
 
+    def test(**settings):
+        result = jellyfin.call("POST", "/everyfin/api/settings/requests/test", {"address": seerr.inside, "key": seerr.key, "without": []} | settings)
+        assert seerr.key not in json.dumps(result), "The test shows the key"
+        return result
+
     def on_page():
         return jellyfin.call("GET", "/everyfin/api/settings")["features"]["requests"]
 
@@ -134,12 +139,23 @@ def check_with(jellyfin, seerr):
     expect("before it is set up", (about("anna"), say("anna", ""), say("anna", "/api/v1/auth/me")), ((False, "off"), (200, {"state": "off"}), (404, {"state": "off"})))
 
     # What the page says when something is wrong.
+    path = f"{jellyfin.base}/everyfin/api/settings/requests/test"
+    expect("testing without signing in", ask(jellyfin.address, "POST", path, {})[0], 401)
+    expect("testing as anna", ask(jellyfin.address, "POST", path, {}, Authorization=f'MediaBrowser Token="{tokens["anna"]}"')[0], 403)
+    works = "It works. This is Seerr 3.5.2, and it knows 1 person."
+    before = on_page()
+    expect("not connected yet", before["state"], "Not connected.")
+    expect("testing before saving", test(), {"answer": works + " Press Save to use it.", "problem": None})
+    expect("a wrong key when testing", test(key="nonsense"), {"answer": None, "problem": "Seerr does not take this key."})
+    expect("nothing has changed", on_page(), before)
     expect("a wrong key", save(key="nonsense"), "Seerr does not take this key.")
     expect("this Jellyfin in place of Seerr", save(address="http://127.0.0.1:8096"), "There is no Seerr at http://127.0.0.1:8096.")
     expect("an address where nobody is", save(address="http://127.0.0.1:1"), "Nobody answers at http://127.0.0.1:1.")
     expect("the address of one of its pages", save(address=f"{seerr.inside}/settings/main"), None)
     expect("the address and the line on the page", (on_page()["settings"]["address"], on_page()["state"]), (seerr.inside, "Connected."))
     assert seerr.key not in json.dumps(on_page()), "The page shows the key"
+    expect("testing with the saved key", test(key=""), {"answer": works, "problem": None})
+    expect("another address", test(address="http://127.0.0.1:8096", key="")["problem"], "It needs the key of the Seerr at this address.")
 
     # Who asks.
     expect("whom Seerr knows", seerr.people(), ["keeper"])
@@ -157,6 +173,7 @@ def check_with(jellyfin, seerr):
     # That he is unknown counts for 15 seconds.
     time.sleep(16)
     expect("ben, once it does", say("ben", ""), (200, {"state": "on"}))
+    expect("how many Seerr knows now", test(key="")["answer"], "It works. This is Seerr 3.5.2, and it knows 3 people.")
 
     # Seerr asks Jellyfin about whoever is new, with a key that somebody may delete there.
     add("nora")

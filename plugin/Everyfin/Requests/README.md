@@ -2,6 +2,13 @@
 
 People request films and series with [Seerr](https://seerr.dev), which an administrator connects once on the page of the plugin. An app asks the server what it would ask Seerr, and gets Seerr's own answer without what is nobody's business. It holds no address, no key and no sign-in of Seerr. Seerr has to be 3.3 or newer, because older ones cannot say who somebody from Jellyfin is.
 
+## On the page in the dashboard
+
+Until an address is saved the line says "Not connected." Only administrators can use these two addresses. Both take `address`, `key` and `without` (the IDs of people left out). An empty key uses the saved one only at the saved address. The plugin follows no redirects.
+
+- **Test the connection** sends `POST /everyfin/api/settings/requests/test`. It tries the fields without saving or disturbing the connection in use. Beside the button stands the [answer](../../examples/settings/test-requests.json) with the version and how many people Seerr knows, or the same `problem` as when saving. Only the test asks for the version and the count. If Seerr cannot give them, the connection can still work.
+- **Save** sends `POST /everyfin/api/settings/requests`. Leaving both fields empty turns requests off. Who is left out can change even while the saved Seerr is away. If a new connection is refused, the old settings stay, the page repeats the reason just above Save and the log gets one warning without the key or address.
+
 ## For whom
 
 In [`about`](../../examples/about/with-requests.json), without asking Seerr:

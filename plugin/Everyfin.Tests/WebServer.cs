@@ -444,6 +444,8 @@ public sealed class ServerLog : ILoggerProvider, ILogger
     private readonly Lock _turn = new();
     private readonly List<string> _lines = [];
 
+    public int Warnings { get; private set; }
+
     public string[] Lines
     {
         get
@@ -468,6 +470,11 @@ public sealed class ServerLog : ILoggerProvider, ILogger
     {
         lock (_turn)
         {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings++;
+            }
+
             _lines.Add($"{formatter(state, exception)}: {exception?.Message}");
         }
     }

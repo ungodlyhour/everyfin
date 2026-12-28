@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Everyfin.Requests;
 
@@ -42,14 +43,16 @@ internal sealed class RequestsFeature : Feature
     private readonly Pictures _pictures;
     private readonly TimeProvider _clock;
     private readonly Guid _server;
+    private readonly ILogger<RequestsFeature> _logger;
 
     private volatile Setup _setup;
     private CancellationToken _serverStops;
     private Task<string?> _lastSave = Task.FromResult<string?>(null);
 
-    public RequestsFeature(Kept kept, Readers readers, Pictures pictures, IServerApplicationHost host, TimeProvider clock)
+    public RequestsFeature(Kept kept, Readers readers, Pictures pictures, IServerApplicationHost host, TimeProvider clock, ILogger<RequestsFeature> logger)
     {
         (_kept, _readers, _pictures, _clock, _server) = (kept, readers, pictures, clock, Guid.Parse(host.SystemId));
+        _logger = logger;
         var settings = kept.GetSettings<RequestsSettings>(Name) ?? new(null, null);
         _setup = new(settings, settings is { Address: { } address, Key: { } key } ? NewSeerr(address, key) : null);
     }
@@ -94,6 +97,22 @@ internal sealed class RequestsFeature : Feature
         return new { settings.Address, HasKey = settings.Key is not null, settings.Without, People = _readers.GetAll() };
     }
 
+    public override async Task<SettingsTest?> TestSettings(JsonElement settings)
+    {
+        var sent = settings.Deserialize<RequestsSettings>(JsonSerializerOptions.Web)!;
+        var (found, problem) = await Check(sent, saving: false);
+        if (found is null)
+        {
+            return new(problem);
+        }
+
+        var answer = await found.Seerr!.Describe(_serverStops);
+        var saved = _setup.Settings;
+        var isSaved = (found.Settings.Address, found.Settings.Key) == (saved.Address, saved.Key)
+            && saved.Without.ToHashSet().SetEquals(sent.Without ?? []);
+        return new(null, isSaved ? answer : answer + " Press Save to use it.");
+    }
+
     /// <summary>One after the other, so that what was sent last counts, however long Seerr takes to answer for what was sent before.</summary>
     public override Task<string?> SaveSettings(JsonElement settings)
     {
@@ -104,7 +123,7 @@ internal sealed class RequestsFeature : Feature
         }
     }
 
-    public override string? GetState() => _setup.Seerr?.State;
+    public override string? GetState() => _setup.Seerr is { } seerr ? seerr.State : "Not connected.";
 
     private static string? ReadAddress(string typed)
     {
@@ -123,26 +142,39 @@ internal sealed class RequestsFeature : Feature
     private async Task<string?> Save(RequestsSettings sent, Task last)
     {
         await last.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        var (typed, key) = (sent.Address?.Trim() ?? "", sent.Key?.Trim() ?? "");
         var without = _readers.GetAll().Select(reader => reader.Id).Intersect(sent.Without ?? []).ToArray();
-        if (typed.Length == 0 && key.Length == 0)
+        if (string.IsNullOrWhiteSpace(sent.Address) && string.IsNullOrWhiteSpace(sent.Key))
         {
             Keep(new(null, null) { Without = without }, null);
             return null;
         }
 
+        var (found, problem) = await Check(sent, saving: true);
+        if (found is null)
+        {
+            _logger.LogWarning("Everyfin did not save the Seerr connection");
+            return problem;
+        }
+
+        Keep(found.Settings with { Without = without }, found.Seerr);
+        return null;
+    }
+
+    private async Task<(Setup? Found, string? Problem)> Check(RequestsSettings sent, bool saving)
+    {
+        var (typed, key) = (sent.Address?.Trim() ?? "", sent.Key?.Trim() ?? "");
         if (ReadAddress(typed) is not { } address)
         {
-            return "This is no address. One looks like this: http://10.0.0.20:5055";
+            return (null, "This is no address. One looks like this: http://10.0.0.20:5055");
         }
 
         var (before, current) = _setup;
-        if (key.Length == 0)
+        var useSavedKey = key.Length == 0;
+        if (useSavedKey)
         {
-            // The one that is there goes to no other address.
             if (before.Key is null || before.Address != address)
             {
-                return "It needs the key of the Seerr at this address.";
+                return (null, "It needs the key of the Seerr at this address.");
             }
 
             key = before.Key;
@@ -150,31 +182,30 @@ internal sealed class RequestsFeature : Feature
 
         if (!key.All(sign => sign is > ' ' and <= '~'))
         {
-            return "This is no key.";
+            return (null, "This is no key.");
         }
 
-        if (current is not null && (before.Address, before.Key) == (address, key))
+        if (saving && current is not null && (before.Address, before.Key) == (address, key))
         {
-            // It stays the same one, because it may be adding somebody.
+            // It stays the same one, because it may be adding somebody. A test always asks one of its own.
             await current.Check(_serverStops);
-            Keep(before with { Without = without }, current);
-            return null;
+            return (new(before, current), null);
         }
 
+        // A page may have been copied. Only a freshly entered key can be tried at the root as well.
+        var root = useSavedKey ? address : new Uri(address).GetLeftPart(UriPartial.Authority);
         string? problem = null;
-        // It may have been copied from one of its pages.
-        foreach (var candidate in new[] { address, new Uri(address).GetLeftPart(UriPartial.Authority) }.Distinct())
+        foreach (var candidate in new[] { address, root }.Distinct())
         {
             var seerr = NewSeerr(candidate, key);
             problem = await seerr.Check(_serverStops);
             if (problem is null)
             {
-                Keep(new(candidate, key) { Without = without }, seerr);
-                return null;
+                return (new(new(candidate, key), seerr), null);
             }
         }
 
-        return problem;
+        return (null, problem);
     }
 
     private void Keep(RequestsSettings settings, Seerr? seerr)

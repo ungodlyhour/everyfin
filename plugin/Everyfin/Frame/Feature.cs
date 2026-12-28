@@ -34,12 +34,18 @@ public abstract class Feature
     /// <summary>What its part of the page shows, by the names of the fields. Nothing secret, only that there is something.</summary>
     public virtual object? GetSettings() => null;
 
+    /// <summary>Tries what the page sends without keeping it. Null when there is nothing to try.</summary>
+    public virtual Task<SettingsTest?> TestSettings(JsonElement settings) => Task.FromResult<SettingsTest?>(null);
+
     /// <summary>Takes what the page sends, and returns a sentence about what is wrong with it, or null.</summary>
     public virtual Task<string?> SaveSettings(JsonElement settings) => Task.FromResult<string?>(null);
 
     /// <summary>One line for the page on how it stands, such as "3 waiting. 12 GB used."</summary>
     public virtual string? GetState() => null;
 }
+
+/// <summary>What is wrong, or what the page says when it works.</summary>
+public sealed record SettingsTest(string? Problem, string? Answer = null);
 
 /// <summary>Names a feature as in its addresses, so that it can also be told of one that could not be made.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]

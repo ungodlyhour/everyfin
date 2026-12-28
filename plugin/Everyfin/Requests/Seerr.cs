@@ -70,6 +70,28 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
         }
     }
 
+    /// <summary>Only for the button. What Seerr can tell us about itself does not decide whether it works.</summary>
+    public async Task<string> Describe(CancellationToken stop)
+    {
+        try
+        {
+            var (status, facts) = await Send(HttpMethod.Get, "status?checkUpdateAvailable=false", null, Patience, stop);
+            var (listed, users) = await SendAsAdministrator(HttpMethod.Get, "user?take=1", null, Patience, stop);
+            if (status == (int)HttpStatusCode.OK && listed == (int)HttpStatusCode.OK
+                && Read<string>(facts, "version") is { Length: > 0 } version && !version.Contains(key, StringComparison.Ordinal)
+                && users is JsonObject list && Read<int?>(list["pageInfo"], "results") is >= 0 and var count)
+            {
+                return $"It works. This is Seerr {version}, and it knows {count} {(count == 1 ? "person" : "people")}.";
+            }
+        }
+        catch (SeerrIsAwayException)
+        {
+            // The connection itself has already been checked.
+        }
+
+        return "It works. Seerr did not give its version and the number of people it knows.";
+    }
+
     /// <summary>
     /// Asks for somebody. Which number they have there is asked along with it, and when it is another one than last time, nobody gets what was
     /// answered to the old one. Null for somebody whom Seerr does not know.
@@ -264,6 +286,11 @@ internal sealed class Seerr(HttpClient http, string address, string key, Guid se
 
             if (answer.Headers.Location is { } elsewhere)
             {
+                if (identity.Length > 0 || elsewhere.ToString().Contains(key, StringComparison.Ordinal))
+                {
+                    throw IsAway($"{address} leads on to another address. Enter the address that is meant.");
+                }
+
                 throw IsAway($"{address} leads on to {elsewhere}. Enter the address that is meant.");
             }
 

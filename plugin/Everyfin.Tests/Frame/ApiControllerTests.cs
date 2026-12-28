@@ -27,6 +27,7 @@ public sealed class ApiControllerTests : IAsyncLifetime
     [InlineData("GET", "about")]
     [InlineData("GET", "settings")]
     [InlineData("POST", "settings/echo")]
+    [InlineData("POST", "settings/echo/test")]
     [InlineData("DELETE", "settings")]
     [InlineData("GET", "echo/1/word")]
     [InlineData("GET", "nothing")]
@@ -40,6 +41,7 @@ public sealed class ApiControllerTests : IAsyncLifetime
     [Theory]
     [InlineData("GET", "settings")]
     [InlineData("POST", "settings/echo")]
+    [InlineData("POST", "settings/echo/test")]
     [InlineData("DELETE", "settings")]
     [InlineData("GET", "echo/1/people/7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d")]
     public async Task Only_an_administrator_may(string method, string address)
@@ -76,6 +78,7 @@ public sealed class ApiControllerTests : IAsyncLifetime
     [InlineData("GET", "echo/1/people/nobody")]
     [InlineData("POST", "echo/1/said")]
     [InlineData("POST", "settings/echo")]
+    [InlineData("POST", "settings/echo/test")]
     public async Task What_makes_no_sense_is_refused(string method, string address)
     {
         using var answer = await _sut.Ask($"/everyfin/api/{address}", ["X-Who: administrator"], new(method));

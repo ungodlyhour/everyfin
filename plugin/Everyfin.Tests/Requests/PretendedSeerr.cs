@@ -138,6 +138,11 @@ public sealed class PretendedSeerr : IAsyncLifetime
             return answer;
         }
 
+        if (path == "status")
+        {
+            return (200, """{"version":"3.5.2"}""");
+        }
+
         if (path == "settings/public")
         {
             return (200, Facts.ToJsonString());
@@ -162,6 +167,7 @@ public sealed class PretendedSeerr : IAsyncLifetime
 
         return (method, path) switch
         {
+            ("GET", "user") => (200, $$"""{"pageInfo":{"results":{{People.Count}} },"results":[]}"""),
             ("GET", "settings/jellyfin") => (200, $$"""{"serverId":"{{Jellyfin}}","apiKey":"secret"}"""),
             ("GET", _) when path.StartsWith("user/jellyfin/", StringComparison.Ordinal) => Look(path["user/jellyfin/".Length..]),
             ("POST", "user/import-from-jellyfin") => Import(asked.Content),

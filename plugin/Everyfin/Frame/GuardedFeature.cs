@@ -160,6 +160,19 @@ internal sealed class GuardedFeature(Type type, ILogger logger, CancellationToke
         }
     }
 
+    public async Task<SettingsTest?> TestSettings(JsonElement settings)
+    {
+        try
+        {
+            return _feature is { } feature ? await feature.TestSettings(settings) : null;
+        }
+        catch (Exception e)
+        {
+            Say(e);
+            return new("Could not test these settings. The log says why.");
+        }
+    }
+
     /// <summary>Returns what is wrong with them. False when the feature is off.</summary>
     public async Task<(bool IsOn, string? Problem)> SaveSettings(JsonElement settings)
     {

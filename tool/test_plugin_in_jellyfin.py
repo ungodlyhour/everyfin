@@ -236,10 +236,12 @@ def use_page(jellyfin, version, *more):
     line = subprocess.check_output(["node", "-e", "globalThis.WebSocket || console.log('--experimental-websocket')"], text=True).split()
     user = jellyfin.call("GET", "/Users/Me")["Id"]
     subprocess.run(["node", *line, ROOT / "tool/plugin_page.mjs", browser, jellyfin.server.url, jellyfin.server.token, user, version, *more], check=True)
+    if not more:
+        expect("only the two refused saves", jellyfin.complaints(), ["Everyfin did not save the Seerr connection"] * 2)
     print(f"ok   {jellyfin.version}: the page in the dashboard, {'with' if more else 'without'} features")
 
 
-def check_features(jellyfin):
+def check_features(jellyfin, before):
     """Most of them miss a part of Jellyfin. The server, the web app and the rest go on."""
     # Not in 10.11.0, and in every later one.
     is_first = jellyfin.call("GET", "/System/Info/Public")["Version"] == "10.11.0"
@@ -258,7 +260,7 @@ def check_features(jellyfin):
         expect("Jellyfin's own answer", jellyfin.ask("System/Info/Public", **headers)[0], 200)
     status, content = [jellyfin.ask("everyfin/api/clumsy/1/fails", Authorization=jellyfin.identity())[at] for at in (0, 2)]
     expect("an answer that fails", (status, content), (424, b'{"state":"failed"}'))
-    said = {line.split(" of Everyfin has failed")[0] for line in jellyfin.complaints()}
+    said = {line.split(" of Everyfin has failed")[0] for line in jellyfin.complaints()[before:]}
     expect("who is in the log", said, {name for name, problem in failing.items() if problem})
 
 
@@ -281,11 +283,12 @@ def try_with(server, folder, older, tested, newer):
         print(f"ok   {server}: installed")
         use_page(jellyfin, older["version"].removesuffix(".0"))
 
+        before = len(jellyfin.complaints())
         jellyfin.offer(tested["folder"])
         jellyfin.update()
         expect("the plugins", jellyfin.installed(), [(tested["version"], "Active")])
         check_page(jellyfin, tested["web"], tested["version"])
-        check_features(jellyfin)
+        check_features(jellyfin, before)
         print(f"ok   {server}: what misses a part of Jellyfin is off, and the rest goes on")
         # It deletes everything in the end.
         use_page(jellyfin, tested["version"], "--features")

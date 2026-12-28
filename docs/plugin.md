@@ -92,7 +92,7 @@ The constructor gets what Jellyfin has, and the classes of the plugin. Each of t
 | `Run` | Work in the background, until it is told to stop |
 | `Look` | Every request to Jellyfin, before Jellyfin answers it. It can refuse one, and hear how one ended |
 | `BeforeSending` | A successful answer before Jellyfin writes it. Return a new one or null. Leave the original alone so that it can go out if the feature fails |
-| `GetSettings`, `SaveSettings`, `GetState` | Its part of the page |
+| `GetSettings`, `TestSettings`, `SaveSettings`, `GetState` | Its part of the page |
 
 ### What a feature keeps
 
@@ -158,7 +158,9 @@ Several people can watch what one of them plays, and Jellyfin hears nothing of t
 </div>
 ```
 
-The page fills every field with the setting of its name and sends them all when somebody presses Save: a box to tick as `true` or `false`, a number as a number, everything else as text. Below them it shows the line from `GetState`, or what is wrong. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders.
+The page fills every field with the setting of its name and sends them all when somebody presses Save: a box to tick as `true` or `false`, a number as a number, everything else as text. Below them it shows the line from `GetState`, or what is wrong. A refusal also stands above Save with the name from the heading. A feature that is off shows only why. `order` says where the part stands, because the build joins them by the names of their folders.
+
+An administrator can try settings without saving at `POST settings/<feature>/test` where a feature has a `TestSettings`. It returns a `SettingsTest` with either an `answer` or a `problem`. Else the address gives a 404.
 
 What needs more has a `<script>` that gives its part a `show(settings)` and a `read()`. `everyfinPage` is the page in there, and `everyfinPage.ask('GET', 'echo/1/word')` asks the plugin. Jellyfin replaces every dollar with braces in a page by a translation, so template strings do not work.
 

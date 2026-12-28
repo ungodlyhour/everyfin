@@ -55,6 +55,9 @@ public sealed class EchoFeature(Kept kept, IUserManager users) : Feature
 
     public override object GetSettings() => _settings;
 
+    public override Task<SettingsTest?> TestSettings(JsonElement settings) =>
+        Task.FromResult<SettingsTest?>(new(null, settings.GetProperty("word").GetString()));
+
     public override Task<string?> SaveSettings(JsonElement settings)
     {
         var changed = settings.Deserialize<EchoSettings>(JsonSerializerOptions.Web)!;

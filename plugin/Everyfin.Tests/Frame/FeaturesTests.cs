@@ -223,6 +223,19 @@ public sealed class FeaturesTests : IAsyncLifetime
     {
         Assert.Equal((HttpStatusCode.NotFound, null), await _sut.AskAs("administrator", "/everyfin/api/settings/lost-method", HttpMethod.Post, new { }));
         Assert.Equal((HttpStatusCode.NotFound, null), await _sut.AskAs("administrator", "/everyfin/api/settings/nobody", HttpMethod.Post, new { }));
+        Assert.Equal((HttpStatusCode.NotFound, null), await _sut.AskAs("administrator", "/everyfin/api/settings/lost-method/test", HttpMethod.Post, new { }));
+        Assert.Equal((HttpStatusCode.NotFound, null), await _sut.AskAs("administrator", "/everyfin/api/settings/nobody/test", HttpMethod.Post, new { }));
+    }
+
+    [Fact]
+    public async Task A_test_that_fails_does_not_stop_the_next_one()
+    {
+        const string path = "/everyfin/api/settings/echo/test";
+        var failed = await _sut.AskAs("administrator", path, HttpMethod.Post, new { });
+        Assert.Equal("Could not test these settings. The log says why.", (string?)failed.Says!["problem"]);
+        var next = await _sut.AskAs("administrator", path, HttpMethod.Post, new { word = "Ahoy" });
+        Assert.Equal("Ahoy", (string?)next.Says!["answer"]);
+        Assert.False(File.Exists(_sut.At("config/everyfin.json")));
     }
 
     [Theory]

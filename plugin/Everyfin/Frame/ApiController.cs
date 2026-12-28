@@ -23,6 +23,18 @@ public sealed class ApiController(Features features, IAuthorizationService right
     [Authorize(Policy = Administrators)]
     public async Task<IActionResult> GetSettings() => Say(await features.GetSettings());
 
+    [HttpPost("settings/{feature}/test")]
+    [Authorize(Policy = Administrators)]
+    public async Task<IActionResult> TestSettings(string feature, [FromBody] JsonElement settings)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        return await features.Find(feature) is { } found && await found.TestSettings(settings) is { } answer ? Say(answer) : NotFound();
+    }
+
     [HttpPost("settings/{feature}")]
     [Authorize(Policy = Administrators)]
     public async Task<IActionResult> SaveSettings(string feature, [FromBody] JsonElement settings)

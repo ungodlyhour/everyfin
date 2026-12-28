@@ -59,6 +59,91 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Testing_the_fields_says_what_would_work_without_connecting_anybody()
+    {
+        Assert.Equal("Not connected.", await GetLine());
+        _seerr.Answers["GET user"] = (200, """{"pageInfo":{"results":12},"results":[{"email":"private"}]}""");
+
+        var tested = await Test(_seerr.Address + "/settings/main");
+
+        var example = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "examples", "settings", "test-requests.json"));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(example), tested));
+        Assert.Contains(_seerr.All, one => one.What == "GET user?take=1" && one.Key == PretendedSeerr.Key);
+        Assert.False(File.Exists(_sut.At("config/everyfin.json")));
+        Assert.Equal("Not connected.", await GetLine());
+        Assert.Equal("off", (await GetState(_anna)).State);
+        Assert.Empty(_sut.Log.Lines);
+    }
+
+    [Fact]
+    public async Task Testing_the_saved_address_asks_afresh_but_does_not_change_what_the_server_knows()
+    {
+        await Save();
+        var before = await GetPage();
+        const string works = "It works. This is Seerr 3.5.2, and it knows 1 person.";
+        Assert.Equal(works, (string?)(await Test(key: ""))["answer"]);
+        Assert.Equal(works + " Press Save to use it.", (string?)(await Test(key: "", without: [_anna]))["answer"]);
+        _seerr.Answers["GET settings/public"] = (502, "");
+        Assert.Equal($"Nobody answers at {_seerr.Address}.", (string?)(await Test(key: ""))["problem"]);
+        Assert.True(JsonNode.DeepEquals(before, await GetPage()));
+        _seerr.Answers.Clear();
+        Assert.Equal("on", (await GetState(_anna)).State);
+        Assert.Empty(_sut.Log.Lines);
+    }
+
+    [Theory]
+    [InlineData("file:///etc/passwd", "another")]
+    [InlineData(null, "another")]
+    [InlineData(null, "two words")]
+    [InlineData(null, "")]
+    public async Task A_refusal_is_the_same_both_ways_and_only_saving_warns(string? address, string key)
+    {
+        var tested = await Test(address, key);
+        Assert.Empty(_sut.Log.Lines);
+
+        var problem = await Save(address, key);
+        Assert.NotNull(problem);
+        Assert.Equal(problem, (string?)tested["problem"]);
+        Assert.Null(tested["answer"]);
+        Assert.Equal(1, _sut.Log.Warnings);
+        Assert.Equal("Everyfin did not save the Seerr connection: ", Assert.Single(_sut.Log.Lines));
+    }
+
+    [Theory]
+    [InlineData(200, "{}")]
+    [InlineData(502, "")]
+    public async Task Missing_numbers_do_not_turn_a_working_connection_into_a_refusal(int status, string says)
+    {
+        _seerr.Answers["GET user"] = (status, says);
+
+        var tested = await Test();
+
+        Assert.Null(tested["problem"]);
+        Assert.Equal("It works. Seerr did not give its version and the number of people it knows. Press Save to use it.", (string?)tested["answer"]);
+    }
+
+    [Fact]
+    public async Task A_version_that_repeats_the_key_never_reaches_the_page()
+    {
+        _seerr.Answers["GET status"] = (200, $$"""{"version":"build-{{PretendedSeerr.Key}}"}""");
+
+        Assert.Null((await Test())["problem"]);
+        Assert.Empty(_sut.Log.Lines);
+    }
+
+    [Fact]
+    public async Task A_test_never_sends_the_saved_key_elsewhere_even_on_a_redirect()
+    {
+        await Save();
+        await using var other = new PretendedSeerr();
+        await other.InitializeAsync();
+        Assert.Equal("It needs the key of the Seerr at this address.", (string?)(await Test(other.Address, ""))["problem"]);
+        _seerr.Answers["GET settings/jellyfin"] = (307, other.Address + "/api/v1/settings/jellyfin?secret=" + PretendedSeerr.Key);
+        Assert.Contains("leads on", (string?)(await Test(key: ""))["problem"]);
+        Assert.Empty(other.All);
+    }
+
+    [Fact]
     public async Task What_was_set_is_there_after_a_restart()
     {
         await Save(without: [_anna]);
@@ -181,6 +266,7 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         Assert.Null(await Save("", "", without: [_anna]));
 
         Assert.Equal("off", (await GetState(_anna)).State);
+        Assert.Equal("Not connected.", await GetLine());
         Assert.DoesNotContain(PretendedSeerr.Key, await File.ReadAllTextAsync(_sut.At("config/everyfin.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Equal($"[\"{Guid.Parse(_anna)}\"]", (await GetSettings())["without"]!.ToJsonString());
     }
@@ -872,12 +958,19 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         return id;
     }
 
-    private async Task<string?> Save(string? address = null, string? key = null, string[]? without = null)
+    private Task<JsonNode> Test(string? address = null, string? key = null, string[]? without = null) =>
+        SendSettings("/test", address, key, without);
+
+    private async Task<string?> Save(string? address = null, string? key = null, string[]? without = null) =>
+        (string?)(await SendSettings("", address, key, without))["problem"];
+
+    private async Task<JsonNode> SendSettings(string path, string? address, string? key, string[]? without)
     {
         var settings = new { address = address ?? _seerr.Address, key = key ?? PretendedSeerr.Key, without = (without ?? []).Select(Guid.Parse) };
-        var (status, says) = await _sut.AskAs("administrator", "/everyfin/api/settings/requests", HttpMethod.Post, settings);
+        var (status, says) = await _sut.AskAs("administrator", "/everyfin/api/settings/requests" + path, HttpMethod.Post, settings);
         Assert.Equal(HttpStatusCode.OK, status);
-        return (string?)says!["problem"];
+        Assert.DoesNotContain(PretendedSeerr.Key, says!.ToJsonString(), StringComparison.Ordinal);
+        return says;
     }
 
     private async Task<JsonNode> GetSettings() => (await GetPage())["settings"]!;
