@@ -419,6 +419,14 @@ void main() {
       expect(nights.orders, isEmpty);
     });
 
+    test('goes with them also when nobody has heard that the server took it', () async {
+      nights.isUnheard = true;
+      await take('film');
+      expect((stateOf(), nights.orders.length), (NightState.untold, 1));
+      await ctx.run(ctx.of().takeBackNights);
+      expect(nights.orders, isEmpty);
+    });
+
     test('goes with them also before the server has said anything in this run of the app', () async {
       await take('film');
       await ctx.restart();

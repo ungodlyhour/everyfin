@@ -189,6 +189,14 @@ class NightOrders {
     await _write({for (final name in wanted.keys) name: ?_orders[name]});
   }
 
+  /// Has the server forget all of them, those as well that it took without anybody hearing of it. Throws as [hear] does.
+  Future<void> takeBack() async {
+    if (_orders.values.any((order) => order.state == NightState.untold)) {
+      await hear();
+    }
+    await order(const {});
+  }
+
   static bool _isToTell(NightOrder order, {required bool again}) => switch (order) {
     NightOrder(state: NightState.untold || NightState.changed) => true,
     NightOrder(:final id) => id == null && again,

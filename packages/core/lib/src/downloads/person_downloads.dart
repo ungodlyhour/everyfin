@@ -1084,7 +1084,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<void> takeBackNights() async {
     await _askingNights;
     if (!_nights.isEmpty) {
-      await _ask(() => _nights.order(const {}));
+      await _ask(_nights.takeBack);
     }
   }
 

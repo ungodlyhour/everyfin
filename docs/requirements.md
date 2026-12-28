@@ -674,7 +674,7 @@ With the plugin (SRV-8), the server can make a smaller film while nobody watches
 | Somebody may not download or convert any more | It says so. It goes on when they may again |
 
 - The server is asked how it stands while somebody looks at the app: at every start after the first page, once a minute, and every ten seconds on On this phone. That is one question for everything together. Nobody who has ordered nothing asks anything.
-- Signing out takes the orders back. Two people on one phone who want the same film in the same quality have one file, and each has an order.
+- Signing out takes the orders back, also one that the server took while the line broke. Two people on one phone who want the same film in the same quality have one file, and each has an order.
 - Without the plugin, with the feature off, or for somebody who may not have films converted, everything is as in OFF-6.
 
 **Check:** with the plugin and its hours set to all day, take a film along with no more than 3 Mbit/s: the sheet comes, and says when. Choose Overnight, look at the list while it is made, and leave it open: the film comes by itself, and is gone from the server's cache. Do it again, end the app while it loads, and open it: it goes on where it was. Set the hours to an hour of tomorrow, take a season along overnight, and press "Download now" for it. Do that with a film, and take it away instead. Order one each and then turn the feature off, take the right to download away, and the right to convert, delete the film, and replace it. Do it on mobile data: what is made waits for Wi-Fi. Look at the sheet and the list on a small phone, on its side, on a tablet and in large texts, and with a keyboard.
