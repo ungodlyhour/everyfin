@@ -301,6 +301,10 @@ class Services {
   JellyfinClient clientOf(Account account) =>
       createClient(accounts.addressesOf(account.serverId)!, token: account.token);
 
+  /// Those whose time [account] sets, on their server.
+  Children childrenOf(Account account) =>
+      Children(client: clientOf(account), now: now, knowsPlace: () => !clock.isDeviceLost);
+
   /// How large everything is drawn while [session] is on screen, in percent. Where people are near that goes with the
   /// device.
   Observable<int> zoomOf(Session? session) =>
@@ -492,6 +496,9 @@ class Session {
     now: _services.clock.steadyNow,
     logger: _services.logger,
   );
+
+  /// How long others on this server may watch, for whoever may set that.
+  late final children = _services.childrenOf(account);
 
   late final languages = Languages(client);
 

@@ -47,6 +47,12 @@ class PluginAnswer {
     _ => null,
   };
 
+  /// For how many people an administrator has turned it on. Null where that is for everybody, and for whoever is none.
+  int? countOf(PluginFeature feature) => switch (_features[feature.name]) {
+    {'people': final int people} => people,
+    _ => null,
+  };
+
   /// Null for a feature that is not there for this person, or only in versions that this app does not know.
   FeatureOffer? offer(PluginFeature feature) {
     if (_features[feature.name]

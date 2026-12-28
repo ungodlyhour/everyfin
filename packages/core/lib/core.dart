@@ -84,6 +84,8 @@ export 'src/library/playlists.dart';
 export 'src/library/search.dart';
 export 'src/library/shelf.dart';
 export 'src/library/suggestions.dart';
+export 'src/limits/children.dart';
+export 'src/limits/parents.dart';
 export 'src/limits/time_today.dart';
 export 'src/limits/watch_time.dart';
 export 'src/live_tv/channel_dial.dart';

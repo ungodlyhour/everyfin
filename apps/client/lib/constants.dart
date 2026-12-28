@@ -238,5 +238,8 @@ const lyricsScrollDuration = Duration(milliseconds: 450);
 /// So little of somebody's time for today is worth a word while they watch.
 const littleTime = Duration(minutes: 15);
 
+/// So many minutes more for today are given with one press.
+const timeGift = 15;
+
 /// How long it stands over a film that little time is left. Whoever reads slowly has to get to its end.
 const timeNoticeDuration = Duration(seconds: 10);

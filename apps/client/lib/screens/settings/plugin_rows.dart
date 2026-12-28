@@ -7,6 +7,7 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../limits/children_page.dart';
 import '../open_page.dart';
 import '../web_pages.dart';
 
@@ -20,18 +21,24 @@ List<SettingRow> pluginRows(Session session) => switch (session.plugin.answer.va
 /// Those that this app has a name for, and the plugin has. Whatever else it can do is of a later time than this app.
 List<SettingRow> _listFeatures(PluginAnswer answer) {
   final features = [
-    for (final (feature, label, icon) in [
-      (PluginFeature.subtitles, t('plugin_subtitles'), AppIcons.subtitles),
-      (PluginFeature.downloads, t('plugin_downloads'), AppIcons.download),
-      (PluginFeature.requests, t('discover'), AppIcons.requests),
-      (PluginFeature.limits, t('plugin_limits'), AppIcons.timer),
+    for (final (feature, label, icon, onSelect) in [
+      (PluginFeature.subtitles, t('plugin_subtitles'), AppIcons.subtitles, _change),
+      (PluginFeature.downloads, t('plugin_downloads'), AppIcons.download, _change),
+      (PluginFeature.requests, t('discover'), AppIcons.requests, _change),
+      (
+        PluginFeature.limits,
+        t('plugin_limits'),
+        AppIcons.timer,
+        // Whoever is told of how many may set it from here.
+        answer.countOf(PluginFeature.limits) == null ? _change : openChildren,
+      ),
     ])
       if (answer.isOn(feature) case final bool isOn)
         SettingRow(
           label: label,
-          detail: () => SettingRow.describeFlag(isOn: isOn),
+          detail: () => _describe(isOn: isOn, people: answer.countOf(feature)),
           icon: icon,
-          onSelect: _change,
+          onSelect: onSelect,
         ),
   ];
   return [
@@ -44,6 +51,10 @@ List<SettingRow> _listFeatures(PluginAnswer answer) {
     ...features,
   ];
 }
+
+/// Some are only on for those whom an administrator has chosen.
+String _describe({required bool isOn, required int? people}) =>
+    isOn && people != null ? plural('plugin_on_for', people) : SettingRow.describeFlag(isOn: isOn);
 
 String _describeChange() => t('plugin_change', {'app': appName});
 

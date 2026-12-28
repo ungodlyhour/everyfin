@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -35,5 +36,6 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change, {Stri
 /// Why the server did not do something.
 String explainFailure(Exception error) => switch (error) {
   RequestRejected(statusCode: 401 || 403) => t('error_not_allowed'),
+  ChangedMeanwhile() => t('error_changed'),
   _ => describeError(error),
 };

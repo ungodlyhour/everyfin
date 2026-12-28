@@ -22,6 +22,7 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'limits/children_page.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/device_panel.dart';
@@ -38,7 +39,7 @@ Future<void> openPersonMenu(BuildContext context) async {
   // for as long as this person does.
   final pages = Navigator.of(context).context;
   if (!ServicesScope.of(context).platform.isNear) {
-    return choosePerson(pages, more: [..._together(pages), ?_unnoted(pages)]);
+    return choosePerson(pages, more: [..._together(pages), ?_children(pages), ?_unnoted(pages)]);
   }
 
   final next = await Navigator.of(
@@ -67,6 +68,19 @@ List<Option<VoidCallback>> _together(BuildContext context) {
         icon: AppIcons.cast,
       ),
   ];
+}
+
+/// The way to what somebody may ask for in the middle of a film.
+Option<VoidCallback>? _children(BuildContext context) {
+  final session = SessionScope.of(context);
+  return looksAfterChildren(session)
+      ? Option(
+          value: () => unawaited(openChildren(context)),
+          label: t('plugin_limits'),
+          detail: t('children_detail'),
+          icon: AppIcons.timer,
+        )
+      : null;
 }
 
 Option<VoidCallback>? _unnoted(BuildContext context) {
@@ -221,6 +235,7 @@ class _PersonSheetState extends State<_PersonSheet> {
       detail: t(_canScan ? 'sign_in_tv_detail_camera' : 'sign_in_tv_detail'),
       icon: AppIcons.devices,
     ),
+    ?_children(widget.pages),
     ?_unnoted(widget.pages),
     if (people.length == 1) Option(value: () => addPerson(widget.pages), label: t('add_person'), icon: AppIcons.add),
   ];

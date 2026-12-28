@@ -765,6 +765,20 @@ For whoever may only watch for so long each day (SRV-7). Everybody else sees not
 
 **Check:** give somebody five minutes on the page of the plugin, and sign in as them. Look at the first screen, at the page of a film and of an episode. Play the film: the line comes with the last minute, and the page at the end. Press play once more, on another title and on a channel: the same page. Raise the limit meanwhile, or wait for the next minute: "Keep watching" has the highlight, and goes on where it was. Do it with the end of an episode, too: it finishes, and then the page comes instead of the next one. Then sign in as somebody without a limit: nothing of it is there.
 
+### PPL-10: time for children
+
+Whoever looks after a server sets here how long the others may watch (SRV-7), without a computer. Only administrators see it, and only on a server with the plugin.
+
+- It is "Time for children" on the page of the server in the settings. Once somebody has a limit it is behind one's own face as well, on every device.
+- Everybody who can have a limit is there, with how much they have watched today and how much is left. It goes on by itself.
+- "15 more minutes" is the first thing on the page of a child, and one press does it. It is for today alone. What was given can be taken back there.
+- Below that is the time for every day, and for each day of the week that has another: from nothing up to six hours, or no limit. What is chosen counts at once, and nothing on the way there does.
+- A child who waits in front of the TV sees within a second that there is more, and goes on with one press (PPL-9).
+- **At their TV:** an administrator who has signed in there and has a PIN gives 15 minutes more on the page that says it is over. The child stays signed in, and nothing else opens with that PIN. Without a PIN nobody is offered.
+- When somebody else has changed the same meanwhile, it says so and shows what is there now. When the server does not take something, what was there before comes back.
+
+**Check:** as an administrator, give somebody one minute for today's day of the week, on a phone. Have them watch a film on a TV until it is over. Press "15 more minutes" on the phone: the TV offers to keep watching. Take it back, wait for the end once more, and give them more at the TV with a PIN. Set another day, no time at all and no limit. Do it all with a remote, a finger and a mouse. Sign in as somebody who is no administrator, and take the plugin away: nothing of it is there. Without a limit for anybody it is in the settings alone.
+
 ## Getting around
 
 ### NAV-1: every library can be reached
@@ -2723,7 +2737,7 @@ What someone has taken along to where the server cannot be reached.
 
 ### SRV-7: time for children
 
-- An administrator says on the page of the plugin how many minutes somebody may watch in a day, and if they like, which days have others. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
+- An administrator says on the page of the plugin or in the client (PPL-10) how many minutes somebody may watch in a day, and if they like, which days have others. It counts as soon as it is saved. Nobody else can set, change or see it, except that a person's own client can say how much they have left. Administrators have no limit.
 - They can give 15 minutes more for today, as often as they like, and take them back. The same press never counts twice. It works while a film runs and when the time is over, and is gone with the next day.
 - When two administrators change the time of the same person, the second one is told and nothing of the first is lost.
 - It holds in every app for Jellyfin, on every device together: films, series, recordings and live TV, as they are and converted, also in private and as a copy. Music, audiobooks and books do not count and go on.

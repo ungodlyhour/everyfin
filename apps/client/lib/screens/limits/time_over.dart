@@ -17,22 +17,53 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../../time_words.dart';
+import 'more_time.dart';
 
 /// In the place of a video when the time for today is over: that it is, when there is more, and what waits until then. It
 /// goes on from here as soon as somebody has given more.
-class TimeOver extends StatelessWidget {
+class TimeOver extends StatefulWidget {
   const TimeOver({super.key, required this.item, required this.isLeftHalfway, required this.onGoOn});
-
-  static const _picture = Size(368, 207);
-
-  /// Above and below, in a small window.
-  static const _least = 12.0;
 
   final BaseItemDto item;
 
   /// Whether it was stopped in the middle, and goes on from there.
   final bool isLeftHalfway;
   final VoidCallback onGoOn;
+
+  @override
+  State<TimeOver> createState() => _TimeOverState();
+}
+
+class _TimeOverState extends State<TimeOver> {
+  static const _picture = Size(368, 207);
+
+  /// Above and below, in a small window.
+  static const _least = 12.0;
+
+  /// How much of the picture shows until then.
+  static const _asleep = 0.45;
+
+  /// Who can give more right here. Nobody until the server has said so.
+  List<Account> _parents = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_findParents());
+  }
+
+  Future<void> _findParents() async {
+    final services = ServicesScope.of(context);
+    final parents = await findParents(
+      SessionScope.of(context).account,
+      services.accounts.all.value,
+      clientOf: services.clientOf,
+      logger: services.logger,
+    );
+    if (mounted && parents.isNotEmpty) {
+      setState(() => _parents = parents);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +79,8 @@ class TimeOver extends StatelessWidget {
 
   Widget _build(BuildContext context, TimeToday? today, {required String name}) {
     final isOver = today?.isOver ?? false;
+    final TimeOver(:item, :isLeftHalfway, :onGoOn) = widget;
+    final canGiveMore = isOver && _parents.isNotEmpty;
     final (:title, :detail) = captionAnywhere(item);
     final next = isOver ? describeNextTime(today!, now: ServicesScope.of(context).now()) : null;
     return Container(
@@ -97,11 +130,17 @@ class TimeOver extends StatelessWidget {
           const SizedBox(height: 6),
           ButtonRow(
             // Whoever waits for more finds the highlight on what it is for.
-            key: ValueKey(isOver),
+            key: ValueKey((isOver, canGiveMore)),
             kind: RowKind.choices,
             isAutofocused: true,
             actions: [
               if (!isOver) RowAction(label: t('keep_watching'), icon: AppIcons.play, onSelect: onGoOn),
+              if (canGiveMore)
+                RowAction(
+                  label: t('child_more', {'minutes': timeGift}),
+                  icon: AppIcons.timer,
+                  onSelect: () => unawaited(askForMore(context, _parents)),
+                ),
               RowAction(label: t('back'), onSelect: () => Navigator.of(context).pop()),
             ],
           ),
@@ -109,7 +148,4 @@ class TimeOver extends StatelessWidget {
       ),
     );
   }
-
-  /// How much of the picture shows until then.
-  static const _asleep = 0.45;
 }

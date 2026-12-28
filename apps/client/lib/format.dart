@@ -40,6 +40,11 @@ String formatRuntime(Duration duration) {
       : t('runtime_hours', {'hours': minutes ~/ 60, 'minutes': minutes % 60});
 }
 
+/// The same without the minutes that say nothing: `2h`.
+String formatLength(Duration duration) => duration > Duration.zero && duration.inMinutes % 60 == 0
+    ? t('runtime_whole_hours', {'hours': duration.inHours})
+    : formatMinutes(duration);
+
 /// `42 min left`, or `1h 12m left` from an hour on.
 String formatLeft(Duration duration) => duration.inMinutes < 60
     ? t('minutes_left', {'minutes': duration.inMinutes < 1 ? 1 : duration.inMinutes})

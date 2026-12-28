@@ -17,6 +17,17 @@ String? describeTodayShort(TimeToday? today) =>
 /// when somebody reads that.
 Duration _roundUp(Duration left) => Duration(minutes: (left.inSeconds / Duration.secondsPerMinute).ceil());
 
+/// `1h 12m watched today · 48 min left`, for whoever looks after them.
+String describeChild(ChildTime child) => switch (child.today) {
+  final TimeToday today when !today.isWholeDay => [
+    t('child_watched', {
+      'time': child.used.inMinutes < 1 ? t('minutes_short', {'minutes': 0}) : formatMinutes(child.used),
+    }),
+    describeTodayShort(today)!,
+  ].join('  ·  '),
+  _ => t(child.limit.days.isEmpty ? 'child_no_limit' : 'child_no_limit_today'),
+};
+
 bool _isWorthSaying(TimeToday? today) => today != null && !today.isWholeDay;
 
 /// `There's more tomorrow.` Null when nobody knows.
