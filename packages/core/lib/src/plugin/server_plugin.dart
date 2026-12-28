@@ -21,7 +21,7 @@ class ServerPlugin {
     required Logger logger,
   }) : _client = client,
        _store = store,
-       _key = '$accountId/plugin',
+       _accountId = accountId,
        _isKnown = isKnown,
        _logger = logger {
     events.isConnected.listen(_onLine);
@@ -29,16 +29,27 @@ class ServerPlugin {
 
   static const _address = '/everyfin/api/about';
 
+  /// What somebody on this device was told last. Null when that was nothing, or is not known.
+  static PluginAnswer? recall(KeyValueStore store, String accountId) {
+    try {
+      return PluginAnswer.read(jsonDecode(store.read(_keyOf(accountId)) ?? 'null'));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static String _keyOf(String accountId) => '$accountId/plugin';
+
   final JellyfinClient _client;
   final KeyValueStore _store;
-  final String _key;
+  final String _accountId;
 
   /// Whether the person is still on this device. If not, nothing of theirs may come back to it.
   final bool Function() _isKnown;
   final Logger _logger;
 
   /// Null on a server without the plugin, or with one from before it had features.
-  late final answer = Observable(PluginAnswer.read(_recall()));
+  late final answer = Observable(recall(_store, _accountId));
   final _offers = <PluginFeature, Observable<FeatureOffer?>>{};
   int _attempt = 0;
   bool _hasStarted = false;
@@ -98,7 +109,7 @@ class ServerPlugin {
     }
 
     if (_isKnown()) {
-      unawaited(_store.write(_key, next == null ? null : jsonEncode(next.json)));
+      unawaited(_store.write(_keyOf(_accountId), next == null ? null : jsonEncode(next.json)));
     }
     answer.value = next;
     for (final MapEntry(key: feature, value: offer) in [..._offers.entries]) {
@@ -106,14 +117,6 @@ class ServerPlugin {
       if (!isSameJson(now?.values, offer.value?.values)) {
         offer.value = now;
       }
-    }
-  }
-
-  Object? _recall() {
-    try {
-      return jsonDecode(_store.read(_key) ?? 'null');
-    } on FormatException {
-      return null;
     }
   }
 }

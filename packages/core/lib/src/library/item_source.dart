@@ -14,6 +14,9 @@ const cardImages = [ImageType.primary, ImageType.backdrop, ImageType.thumb, Imag
 /// What cards show beyond what the server always sends, and what decides how high the title is on the page of an item.
 const cardFields = [ItemFields.mediaSourceCount, ItemFields.taglines];
 
+/// The same for cards of which the highlighted one is described above them.
+const describedFields = [...cardFields, ItemFields.overview];
+
 const _statusFilters = {
   FilterChoice.played: ItemFilter.isPlayed,
   FilterChoice.unplayed: ItemFilter.isUnplayed,

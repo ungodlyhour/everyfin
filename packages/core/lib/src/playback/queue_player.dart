@@ -238,6 +238,9 @@ class QueuePlayer {
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
+  /// Whether what plays only leads up to the film that somebody chose.
+  bool get isLeadingUp => _isIntro(queue.state.value.current);
+
   bool get hasVideo => !isIdle && !(state.value.item?.isHeard ?? false);
 
   /// Nothing is open any more to pause or to move around in.

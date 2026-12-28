@@ -65,9 +65,6 @@ const _withoutNews = {CollectionType.playlists, CollectionType.livetv, Collectio
 bool hasNews(BaseItemDto library) =>
     library.type != BaseItemKind.channel && !_withoutNews.contains(library.collectionType);
 
-/// The highlighted item is described above the rows.
-const _fields = [...cardFields, ItemFields.overview];
-
 /// The home screen as its owner arranged it. Shares the arrangement with the official apps.
 ///
 /// Lives as long as the session, so that going back to it shows at once what was there. What is on TV loads
@@ -115,7 +112,7 @@ class Home {
   final KeptViews _kept;
   final KeptRows _keptRows;
   final shelves = Shelves();
-  late final _source = ItemSource(_client, fields: _fields);
+  late final _source = ItemSource(_client, fields: describedFields);
 
   late final _suggestions = HomeSuggestions(
     client: _client,
@@ -407,7 +404,7 @@ class Home {
   Future<List<BaseItemDto>> _getContents(String collectionId) async => (await _client.library.getItems(
     parentId: collectionId,
     limit: shelfLimit,
-    fields: _fields,
+    fields: describedFields,
     enableImageTypes: cardImages,
     imageTypeLimit: 1,
     enableTotalRecordCount: false,
@@ -416,7 +413,7 @@ class Home {
   Future<List<BaseItemDto>> _getEntries(String playlistId) async => (await _client.playlist.getPlaylistItems(
     playlistId: playlistId,
     limit: shelfLimit,
-    fields: _fields,
+    fields: describedFields,
     enableImageTypes: cardImages,
     imageTypeLimit: 1,
   )).items;
@@ -429,7 +426,7 @@ class Home {
     load: () => _client.library.getLatestMedia(
       parentId: view.id,
       limit: view.collectionType == CollectionType.music ? musicShelfLimit : shelfLimit,
-      fields: _fields,
+      fields: describedFields,
       enableImageTypes: cardImages,
       imageTypeLimit: 1,
     ),
@@ -439,7 +436,7 @@ class Home {
   Future<List<BaseItemDto>> getResume(MediaType media) async => (await _client.library.getResumeItems(
     mediaTypes: [media],
     limit: shelfLimit,
-    fields: _fields,
+    fields: describedFields,
     enableImageTypes: cardImages,
     imageTypeLimit: 1,
     enableTotalRecordCount: false,
@@ -465,7 +462,7 @@ class Home {
       nextUpDateCutoff: days == 0 ? null : _liveTv.now().subtract(Duration(days: days)),
       enableRewatching: _preferences.isRewatching.value,
       enableResumable: false,
-      fields: _fields,
+      fields: describedFields,
       enableImageTypes: cardImages,
       imageTypeLimit: 1,
       enableTotalRecordCount: false,

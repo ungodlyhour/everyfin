@@ -1308,3 +1308,6 @@ const watchTimeTick = Duration(seconds: 10);
 
 /// An episode that has no more left than that when the time is over may finish, as the plugin has it.
 const finishLimit = Duration(minutes: 10);
+
+/// How many titles are proposed at once to people who look for something together.
+const handfulOfPicks = 5;

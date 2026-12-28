@@ -8,6 +8,7 @@ class PluginFeature {
   static const downloads = PluginFeature('downloads');
   static const requests = PluginFeature('requests');
   static const limits = PluginFeature('limits');
+  static const picks = PluginFeature('picks');
 
   final String name;
 
