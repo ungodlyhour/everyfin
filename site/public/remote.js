@@ -1,8 +1,6 @@
-// The other way into the app (?way=b): a remote lies below the TV. Whoever points at the TV wakes it up, and the remote does what
-// the keys of a keyboard do. Everything about the app itself is in live.js, which comes only once somebody wants it.
+// The other way into the app (?way=b): a remote lies below the TV. A click on the TV or a key of the remote wakes it up, and then the
+// remote does what the keys of a keyboard do. Everything about the app itself is in live.js, which comes only with that press.
 
-/** In milliseconds: how long a pointer rests on the TV until that is meant, and not only on its way. */
-const REST = 250;
 const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'remote.css' });
 const glass = document.querySelector('.glass');
 const set = document.querySelector('.set');
@@ -29,12 +27,6 @@ function draw(path) {
   return picture;
 }
 
-/** Only a mouse can point. On a line that somebody may pay for by the MB, nothing comes without a press. */
-function canWakeItself() {
-  const { saveData, effectiveType, type } = navigator.connection ?? {};
-  return matchMedia('(hover: hover)').matches && !saveData && !/2g|3g/.test(effectiveType) && type !== 'cellular';
-}
-
 /** Puts the remote there. [now] says which picture is on the TV. */
 export function layOut(now) {
   const remote = Object.assign(document.createElement('div'), { className: 'remote' });
@@ -54,9 +46,10 @@ export function layOut(now) {
   remote.append(keys.power, ring, keys.BrowserBack, keys.full, lamp);
   const words = Object.assign(document.createElement('p'), { className: 'label' });
   words.setAttribute('role', 'status');
-  const about = [Object.assign(document.createElement('b'), { textContent: 'This TV works' }), ' ', `${canWakeItself() ? 'Point at it, or take' : 'Take'} the remote. The real app, with parts of free films and an invented server. About 4 MB.`];
+  const title = matchMedia('(hover: hover)').matches ? 'This TV works: click it' : 'This TV works: press a key';
+  const about = [Object.assign(document.createElement('b'), { textContent: title }), ' The real app, with parts of free films and an invented server. About 4 MB.'];
   words.append(...about);
-  // The fins of the logo, in the corner of the TV, while the app is on its way.
+  // The fins of the logo, on the TV, while the app is on its way.
   const fins = document.querySelector('.invite .fins').cloneNode(true);
   fins.classList.add('wakes');
   glass.append(fins);
@@ -65,9 +58,7 @@ export function layOut(now) {
   document.head.append(link);
   link.onload = () => set.append(table);
 
-  // Somebody pressed for it, the page got the keys back, and it was switched off, after which only a press starts it again.
-  let [isWanted, hasLetGo, isOff] = [false, false, false];
-  let [live, panel, waking, waiting, rests] = [];
+  let [live, panel, waking, waiting] = [];
 
   const name = (label) => {
     keys.power.title = label;
@@ -77,9 +68,9 @@ export function layOut(now) {
     clearTimeout(waiting);
     panel?.remove();
     live = panel = waking = null;
-    isWanted = false;
     table.className = 'table';
     fins.classList.remove('is-starting');
+    about[0].textContent = title;
     words.replaceChildren(...(text.length ? text : about));
     name('Switch on');
   };
@@ -87,6 +78,7 @@ export function layOut(now) {
   async function start() {
     table.classList.add('is-waking');
     fins.classList.add('is-starting');
+    words.firstChild.textContent = 'Starting';
     let kit;
     try {
       kit = await import('./live.js');
@@ -94,7 +86,7 @@ export function layOut(now) {
       return rest('It did not come. The pictures stay.');
     }
     if (!kit.isAble()) {
-      remote.hidden = isOff = true;
+      remote.hidden = true;
       return rest(kit.WORDS.old);
     }
 
@@ -106,10 +98,7 @@ export function layOut(now) {
         keys.power.focus({ preventScroll: true });
       }
     });
-    mine.addEventListener('change', () => {
-      table.classList.toggle('has-keys', mine.hasKeys);
-      hasLetGo ||= mine.isUsed && !mine.hasKeys;
-    });
+    mine.addEventListener('change', () => table.classList.toggle('has-keys', mine.hasKeys));
     mine.addEventListener('press', ({ detail }) => {
       const key = keys[detail];
       key?.classList.add('is-down');
@@ -126,61 +115,34 @@ export function layOut(now) {
     }
 
     clearTimeout(waiting);
-    words.replaceChildren(...about);
+    words.textContent = kit.HONEST;
     table.className = 'table is-on';
     fins.classList.remove('is-starting');
     name('Switch off');
     if (!mine.isAlone) {
-      panel = kit.makePanel(mine, []);
+      panel = Object.assign(document.createElement('div'), { className: 'under' });
+      panel.append(kit.tellKeys(mine));
       glass.after(panel);
     }
     mine.show();
-    if (isWanted || mine.isAlone) {
+    // Somebody who has gone on to something else meanwhile keeps the keys.
+    if (mine.isAlone || document.activeElement === document.body || set.contains(document.activeElement)) {
       mine.take();
     }
-    // Who never touched it has only come by.
-    const watch = new IntersectionObserver(([{ isIntersecting }]) => isIntersecting || mine.isUsed || mine.end());
-    watch.observe(glass);
-    mine.addEventListener('end', () => watch.disconnect());
   }
 
-  /** Done once the app is there, or does not come. [isPressed] says that somebody has pressed for it, and did not only point at the TV. */
-  const wake = ({ isPressed }) => {
-    isWanted ||= isPressed;
-    return (waking ??= start());
-  };
+  /** Done once the app is there, or does not come. */
+  const wake = () => (waking ??= start());
 
-  glass.addEventListener('pointerenter', ({ pointerType }) => {
-    hasLetGo = false;
-    if (pointerType === 'mouse' && !isOff && canWakeItself()) {
-      rests = setTimeout(() => wake({ isPressed: false }), REST);
-    }
-  });
-  glass.addEventListener('pointerleave', () => clearTimeout(rests));
-
-  // Whoever points at the TV and presses an arrow means the TV.
-  addEventListener('keydown', (event) => {
-    const isFree = document.activeElement === document.body || glass.contains(document.activeElement);
-    const isMeant = live?.isOn && !live.hasKeys && !hasLetGo && glass.matches(':hover') && isFree;
-    if (isMeant && (event.key === 'Enter' || event.key.startsWith('Arrow')) && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      live.take();
-      live.app.frame.press(event.key);
-    }
-  }, true);
+  // For a finger the TV is a picture to swipe, so there only the remote does it.
+  glass.querySelector('.screens').addEventListener('click', ({ pointerType }) => pointerType === 'mouse' && !remote.hidden && wake());
 
   // The remote. A long press on OK is a long press in the app.
   keys.power.addEventListener('click', () => {
-    if (live && (live.isOn || isWanted)) {
-      isOff = true;
-      return live.end();
-    }
-
-    wake({ isPressed: true });
+    live ? live.end() : wake();
   });
   keys.full.addEventListener('click', async () => {
-    await wake({ isPressed: true });
+    await wake();
     live?.fill(true);
   });
   for (const [name, key] of Object.entries(keys)) {
@@ -205,7 +167,7 @@ export function layOut(now) {
     key.addEventListener('mousedown', (event) => event.preventDefault());
     key.addEventListener('click', ({ detail }) => {
       if (!live?.isOn) {
-        wake({ isPressed: true });
+        wake();
       } else if (!detail) {
         live.take();
         live.app.frame.press(name);

@@ -30,9 +30,9 @@ suite('The start page', () => {
   });
 
   /** [blocked] are addresses that never come, and [early] runs before anything of a page does. */
-  const open = async ({ way = '', width = 1440, height = 900, isPhone = false, blocked = [], early } = {}) => {
-    page = await openBrowser(browser, 'about:blank', { width, height, early, more: [...swift, isPhone ? finger : mouse] });
-    if (isPhone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const open = async ({ way = '', width = 1440, height = 900, hasFinger = false, blocked = [], early } = {}) => {
+    page = await openBrowser(browser, 'about:blank', { width, height, early, more: [...swift, hasFinger ? finger : mouse] });
+    if (hasFinger) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     if (blocked.length) await page.send('Network.setBlockedURLs', { urls: blocked });
     await page.send('Page.navigate', { url: `${site.origin}/${way}` });
 
@@ -132,6 +132,34 @@ suite('The start page', () => {
     assert.equal((await look()).steps, steps, 'the way back of the page is its own');
   });
 
+  test('has a channel play when one was on the picture', async () => {
+    const { press, start, look } = await open();
+    await press('a[href="#tv-2"]');
+    await start();
+    const { film } = await look();
+    assert.ok(film && !film.isPaused, JSON.stringify(film));
+  });
+
+  test('begins for whoever clicks the picture, and not for a finger that only swipes it', async () => {
+    const { start } = await open();
+    await start('.screens');
+    await page.close();
+    const { tap, look } = await open({ hasFinger: true, width: 1180, height: 820 });
+    await tap('.screens', { y: 0.2 });
+    await sleep(1000);
+    assert.equal((await look()).address, undefined);
+  });
+
+  test('stands exactly where the picture was, also on a tablet', async () => {
+    for (const [width, height] of [[1180, 820], [820, 1180]]) {
+      const { start } = await open({ hasFinger: true, width, height });
+      await start();
+      const [app, picture] = await page.run(`['.live iframe', '.screens img'].map((name) => document.querySelector(name).getBoundingClientRect()).map(({ x, y, width, height }) => [x, y, width, height])`);
+      app.forEach((side, at) => assert.ok(Math.abs(side - picture[at]) < 2, `${app} and ${picture}`));
+      if (width === 1180) await page.close();
+    }
+  });
+
   test('gives the keys and the wheel back, and takes them again', async () => {
     const { start, key, press, wheel, until, look } = await open();
     await start();
@@ -155,7 +183,7 @@ suite('The start page', () => {
   });
 
   test('fills the screen and goes back while a film goes on, without loading anything anew', async () => {
-    const { start, play, press, key, until, look } = await open();
+    const { start, play, press, key, until, wait, look } = await open();
     await start();
     const before = await play();
     await press('.under .fill');
@@ -168,8 +196,15 @@ suite('The start page', () => {
     // The key of the app is about the same screen.
     await key('f');
     await until('The whole screen', ({ isFull, isFilled, has }) => isFull && isFilled && has === 'app');
+    // The bar is long gone by then, and what nobody sees gets no keys.
+    await wait('The end of the bar', () => page.run(`getComputedStyle(document.querySelector('.bar')).visibility === 'hidden'`));
     await key('Tab');
     await until('The way back', ({ has }) => has === 'button.press.leave');
+    await key('Tab', { withShift: true });
+    await until('The app', ({ has }) => has === 'app');
+    await wait('The end of the bar', () => page.run(`getComputedStyle(document.querySelector('.bar')).visibility === 'hidden'`));
+    await key('Tab', { withShift: true });
+    await until('The last button', ({ has }) => has === 'button.press.off');
     await press('.bar .leave');
     await until('The TV', ({ isFilled }) => !isFilled);
     const { mark, address } = await look();
@@ -231,8 +266,17 @@ suite('The start page', () => {
     });
   }
 
+  test('begins beside a channel that this browser cannot play', async () => {
+    const { start, press, until, look } = await open({ early: 'delete self.MediaSource; delete self.ManagedMediaSource;' });
+    await press('a[href="#tv-2"]');
+    await start();
+    await until('Its page', ({ address }) => address.startsWith('#title/'));
+    await sleep(1000);
+    assert.equal((await look()).film, undefined);
+  });
+
   test('fills the window of a phone at once, and has its button go back in the app', async () => {
-    const { start, tap, until, look } = await open({ isPhone: true, width: 390, height: 844 });
+    const { start, tap, until, look } = await open({ hasFinger: true, width: 390, height: 844 });
     const { steps } = await look();
     await start();
     const { size, isFilled } = await look();
@@ -248,26 +292,29 @@ suite('The start page', () => {
   });
 
   suite('with the remote', () => {
-    test('loads nothing before somebody points at the TV', async () => {
-      const { point } = await open({ way: '?way=b' });
-      await point('.words h1');
-      await sleep(1000);
+    test('loads nothing of the app for whoever only points, however wide the window is', async () => {
+      const { point, wheel, look } = await open({ way: '?way=b' });
+      for (const width of [1440, 600]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+        await point('.words h1');
+        await point('.glass');
+        await point('.glass', { y: 0.6 });
+        await sleep(1000);
+      }
+      const { isLive, address } = await look();
+      assert.deepEqual([isLive, address], [false, undefined]);
+      await wheel('.glass');
+      assert.ok((await look()).scroll > 0, 'the page is still there to read');
       assert.deepEqual([...new Set(page.asked.filter(ofApp).map((url) => new URL(url).pathname))].sort(), ['/remote.css', '/remote.js']);
     });
 
-    test('wakes the TV for whoever points at it, and leaves them their keys and the wheel', async () => {
-      const { point, wheel, until, look } = await open({ way: '?way=b' });
-      await point('.glass');
-      const { has } = await until('The app', ({ isLive }) => isLive);
-      assert.equal(has, 'body');
-      await wheel('.glass');
-      assert.ok((await look()).scroll > 0);
-      await page.run(`scrollTo({ top: 3000, behavior: 'instant' })`);
-      await until('Nobody has used it', ({ isLive, address }) => !isLive && address === undefined);
+    test('wakes the TV for whoever clicks it', async () => {
+      const { start } = await open({ way: '?way=b' });
+      await start('.glass');
     });
 
     test('does what a keyboard does, and is off when it is switched off', async () => {
-      const { start, press, point, until, look } = await open({ way: '?way=b' });
+      const { start, press, until } = await open({ way: '?way=b' });
       await start('.key.power');
       await press('.key.ArrowRight');
       await press('.key.Enter');
@@ -275,10 +322,7 @@ suite('The start page', () => {
       await press('.key.BrowserBack');
       await until('Home', ({ address }) => address === '');
       await press('.key.power');
-      await until('The picture', ({ isLive }) => !isLive);
-      await point('.glass');
-      await sleep(1000);
-      assert.equal((await look()).address, undefined);
+      await until('The picture', ({ isLive, address }) => !isLive && address === undefined);
     });
   });
 });

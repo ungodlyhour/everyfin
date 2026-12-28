@@ -7,19 +7,22 @@ const WINDOW = { width: 1280, height: 720 };
 /** In points. On a smaller TV, or a phone on its side, nobody finds anything, so there the app has all of the window from the beginning. */
 const [SMALLEST_TV, SMALLEST_TABLET] = [640, 600];
 /** In milliseconds: how long nothing may come until the line counts as gone, how long the pictures of the first page are waited
-    for, when to say that it takes long, how long a word on the whole screen stays, and how often the room looks at the screen. */
-const [PATIENCE, PICTURES, LONG, WORD, LOOK] = [45_000, 2500, 4000, 6000, 1500];
+    for, how long a press may take, when to say that it takes long, how long a word on the whole screen stays, and how often the
+    room looks at the screen. */
+const [PATIENCE, PICTURES, PRESS, LONG, WORD, LOOK] = [45_000, 2500, 400, 4000, 6000, 1500];
 /** So often in a row the browser may be late with drawing until the light in the room stands still. */
 const LATE = 2;
 /** Below this part of the TV in sight, nobody watches. */
 const IN_SIGHT = .3;
 
+/** Whether a script can hand the browser what plays. The channels need that, see site/try/server/page.js. */
+const takesPieces = 'MediaSource' in self || 'ManagedMediaSource' in self;
 /** What stands in site/try/library.json. */
 const SERVER = '2ed38546dbde52ff298784813d92d6f2';
 /** Where the app begins, by the picture that was on the TV. */
 export const STARTS = [
   { shows: 'Home' },
-  { shows: 'Matinee', address: `title/${SERVER}/8fb130951c8e11a50ad2679830443c16`, plays: true },
+  { shows: 'Matinee', address: `title/${SERVER}/8fb130951c8e11a50ad2679830443c16`, plays: takesPieces },
   { shows: 'Live TV', address: 'place/54c4e8dbdc43511d9b3a452c48adf58a' },
   { shows: 'Films', address: 'place/db4c1708cbb5dd1676284a40f2950aba' },
   { shows: 'Spring', address: `title/${SERVER}/87ca7dbacb2cc764f206a5a74caa4616` },
@@ -109,7 +112,7 @@ export class Live extends EventTarget {
     this.frame = make('iframe', { title: 'Everyfin, the app itself, to try out', src: `try/${address && `#${address}`}`, allow: 'autoplay; fullscreen; picture-in-picture' });
     this.note = make('p', { className: 'note' });
     this.bar = make('div', { className: 'bar' }, this.note, button('leave', 'Leave full screen', () => this.fill(false)), button('fill', 'Full screen', () => this.fill(true)), this.isAlone ? button('close', 'Close', () => this.end()) : button('off', 'Switch off', () => this.end()));
-    this.stage = make('div', { className: `live${matchMedia('(hover: hover)').matches ? '' : ' small'}`, tabIndex: -1 }, this.frame, this.bar);
+    this.stage = make('div', { className: `live${matchMedia('(hover: hover)').matches ? '' : ' for-fingers'}`, tabIndex: -1 }, this.frame, this.bar);
     if (this.isAlone && !document.fullscreenEnabled) {
       this.bar.querySelector('.fill').remove();
     }
@@ -172,16 +175,25 @@ export class Live extends EventTarget {
     await this.#until(() => !this.app.waiting);
     signal.throwIfAborted();
     if (this.#plays) {
-      this.app.frame.press('Enter');
-      await this.#until(() => this.app.frame.isPlaying);
+      await this.#play();
       signal.throwIfAborted();
     }
     this.#listen();
   }
 
+  /** Presses what is highlighted. While its page still moves in, the app takes no press and says nothing of that, so this goes on until it does. */
+  async #play() {
+    const { server, frame } = this.app;
+    for (const end = performance.now() + PICTURES; !server.opened && performance.now() < end && !this.#ends.signal.aborted; ) {
+      frame.press('Enter');
+      await this.#until(() => server.opened, PRESS);
+    }
+    await this.#until(() => frame.isPlaying);
+  }
+
   /** Waits for something that is nice to have, and not for long. */
-  async #until(isThere) {
-    for (const end = performance.now() + PICTURES; performance.now() < end && !this.#ends.signal.aborted; ) {
+  async #until(isThere, time = PICTURES) {
+    for (const end = performance.now() + time; performance.now() < end && !this.#ends.signal.aborted; ) {
       await pause(120);
       if (isThere()) {
         return;
@@ -222,6 +234,10 @@ export class Live extends EventTarget {
     this.isMeant = false;
     let next = this.stage;
     if (step !== 0) {
+      // Otherwise the way out of the whole screen is out of sight, and what is out of sight gets no keys.
+      if (this.isFilled) {
+        this.#wake();
+      }
       const all = [...document.querySelectorAll('a[href], button, summary, [tabindex="0"], iframe')].filter((it) => !it.closest('[inert]') && it.getClientRects().length && getComputedStyle(it).visibility === 'visible');
       next = all[(all.indexOf(this.frame) + step + all.length) % all.length];
     }
@@ -458,22 +474,23 @@ export class Live extends EventTarget {
 }
 
 /** What a TV gives even where it shows black. */
-const DARK = [14, 15, 18];
+const DARK = [5, 5, 6];
 
 /** A colour of the screen as the light that it gives, for a picture of the room with hardly any colour. */
 export function toLight(colour = [26, 28, 34]) {
   const all = colour.map((part, at) => part + DARK[at]);
   const most = Math.max(...all);
-  const strength = Math.min(1, .3 + most / 150);
-  return `rgb(${all.map((part) => Math.round(255 * strength * (part / most) ** 1.2)).join(' ')})`;
+  const strength = Math.min(1, .4 + most / 130);
+  return `rgb(${all.map((part) => Math.round(255 * strength * (part / most) ** 1.6)).join(' ')})`;
 }
 
-/** What stands under the TV while the app is on: who has the keys, and what this is. With [buttons] below the TV as well. */
-export function makePanel(live, buttons = [button('fill', 'Full screen', () => live.fill(true)), button('off', 'Switch off', () => live.end())]) {
+/** What this is, for as long as it is on. */
+export const HONEST = 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.';
+
+/** Who has the keys, for the place under the TV while the app is on. */
+export function tellKeys(live) {
   const words = make('p', { className: 'keys' });
   words.setAttribute('role', 'status');
-  const honest = make('p', { className: 'honest', textContent: 'The real app, with parts of free films and an invented server. Nothing you do in it leaves your browser.' });
-  const panel = make('div', { className: 'under' }, words, make('div', { className: 'ends' }, ...buttons), honest);
   const learned = new Set();
   let said;
   const say = (name, ...text) => {
@@ -490,12 +507,18 @@ export function makePanel(live, buttons = [button('fill', 'Full screen', () => l
       return live.isUsed ? say('Your keys work the page again', 'Click the TV to go on, or press ', 'Enter', '.') : say('Go ahead', 'Point and click, or press ', 'Arrows', ' and ', 'Enter', '.');
     }
     // Who has moved, chosen and gone back knows how. The way out stays.
-    learned.size < 3 ? say('Your keys work the TV', 'Arrows', ' and ', 'Enter', '. ', 'Backspace', ' goes back, ', 'Esc', ' lets go.') : say('Your keys work the TV', 'Esc', ' lets go.');
+    learned.size < 3 ? say('Your keys work the TV', 'Arrows', ' and ', 'Enter', '. ', 'Backspace', ' goes back, ', 'Esc', ' gives them back.') : say('Your keys work the TV', 'Esc', ' gives them back.');
   };
   const steps = { ArrowLeft: 'move', ArrowRight: 'move', ArrowUp: 'move', ArrowDown: 'move', Enter: 'choose', BrowserBack: 'back' };
   live.addEventListener('press', ({ detail }) => steps[detail] && learned.add(steps[detail]) && tell());
   live.addEventListener('change', tell);
-  return panel;
+  return words;
+}
+
+/** All that stands there, with buttons and what this is. */
+function makePanel(live) {
+  const buttons = [button('fill', 'Full screen', () => live.fill(true)), button('off', 'Switch off', () => live.end())];
+  return make('div', { className: 'under' }, tellKeys(live), make('div', { className: 'ends' }, ...buttons), make('p', { className: 'honest', textContent: HONEST }));
 }
 
 /** Whether this browser can run the app at all. */

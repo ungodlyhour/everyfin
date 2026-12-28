@@ -105,7 +105,7 @@
   });
 
   const hint = document.querySelector('.hint');
-  hint.textContent = matchMedia('(hover: hover)').matches ? 'Try the arrow keys, then a number.' : 'Swipe the picture, or press a number.';
+  hint.textContent = matchMedia('(hover: hover)').matches ? 'Arrow keys and numbers change the picture.' : 'Swipe the picture, or press a number.';
   hint.hidden = false;
 
   // The app itself, in the TV. Nothing of it is fetched before somebody asks for it.
@@ -123,6 +123,13 @@
   start.addEventListener('click', () => {
     words.replaceChildren(...about);
     ask().then(({ begin }) => begin(tv.now()), () => { words.textContent = 'It did not come. The pictures stay.' });
+  });
+  // Whoever clicks what they see on the TV means the same. For a finger it is a picture to swipe.
+  tv.list.addEventListener('click', ({ pointerType }) => {
+    if (pointerType === 'mouse' && !invite.hidden && !start.matches('[aria-busy], [hidden]')) {
+      start.focus({ preventScroll: true });
+      start.click();
+    }
   });
 
   // The light switch. It starts as the visitor's device has it.
