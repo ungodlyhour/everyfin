@@ -24,8 +24,8 @@ class Bus {
   std::string Ask(const std::string& address, const std::string& question, bool is_followed, Listener on_answer,
                   int number = 0);
 
-  /// Nobody wants to hear more of what was followed with that number. The service hears of it.
-  void Forget(int number);
+  /// Nobody wants to hear more of what was followed with that number. The service hears of it. False when nothing was.
+  bool Forget(int number);
 
   /// What has been said since the last time, on this and all others, goes to who asked.
   static void HandOn();

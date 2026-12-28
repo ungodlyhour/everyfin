@@ -54,7 +54,7 @@ typedef struct {
   const char* method;
   bool is_once;
   bool is_refused;
-  bool is_of_media;
+  bool has_film;  // which ends once nobody listens
 } Call;
 static Call calls[MOST_CALLS];
 static unsigned long count;
@@ -297,7 +297,7 @@ static bool ask(Call asked, const char* address, const char* payload, unsigned l
   }
 
   if (!strncmp(address, media_service, strlen(media_service))) {
-    calls[call].is_of_media = true;
+    calls[call].has_film = !asked.is_once;
     void (*ask_media)(const char*, const char*, const char*, unsigned long, void (*)(unsigned long, char*)) =
         find_media("media_service_ask");
     ask_media(asked.handle->name, asked.method, payload, call, on_media);
@@ -354,7 +354,7 @@ bool LSCallCancel(LSHandle* handle, unsigned long call, LSError* error) {
   pthread_mutex_lock(&lock);
   if (call < MOST_CALLS) {
     calls[call].listener = NULL;
-    if (calls[call].is_of_media) {
+    if (calls[call].has_film) {
       void (*leave)(const char*) = find_media("media_service_leave");
       leave(handle->name);
     }

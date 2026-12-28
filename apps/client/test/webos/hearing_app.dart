@@ -10,7 +10,6 @@ import 'package:client/platform/webos/player_window.dart';
 import 'package:client/platform/webos/service_films.dart';
 import 'package:client/platform/webos/tv_services.dart';
 import 'package:client/platform/webos/webos_links.dart';
-import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -41,8 +40,10 @@ final _names = {
   LogicalKeyboardKey.mediaFastForward: 'forward',
 };
 
-/// Told to open this, it plays a film. Nobody has to fetch one: the pretended library takes any name.
+/// Told to open the first, it plays a film, and with the second that has to go. Nobody has to fetch one: the pretended library takes any
+/// name.
 const _film = 'everyfin://film';
+const _noFilm = 'everyfin://nofilm';
 
 final _id = Platform.environment['FLUTTER_APP_ID']!;
 
@@ -83,26 +84,31 @@ Future<void> _hear() async {
   await window.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));
   // The real app has much to do before it gets there, and somebody may open it again meanwhile.
   await Future<void>.delayed(const Duration(seconds: 12));
-  await WebosLinks().begin((address) {
-    _say('address $address');
-    if (address == _film) {
-      unawaited(_play(window, plane, services, logger));
-    }
-  });
-}
-
-/// It never ends: whoever ends the app does so in the middle of it.
-Future<void> _play(FilmWindow window, FilmPlane plane, TvServices services, Logger logger) async {
   final service = ServiceFilms(services, appId: _id, plane: plane);
   final films = FilmLibrary(
     FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
     logger: logger,
   );
+  late int place;
+  await WebosLinks().begin((address) async {
+    _say('address $address');
+    if (address == _film) {
+      place = await _play(films, window);
+    } else if (address == _noFilm) {
+      await films.release(place);
+      _say('film let go');
+    }
+  });
+}
+
+/// It has two hours, and whoever ends the app does so in the middle of it.
+Future<int> _play(FilmLibrary films, FilmWindow window) async {
   final name = await window.open(isFree: true);
   final place = await films.take(name, (_) {});
   await films.ask(FilmCall.load, place: place, text: _film, options: '{"option":{"windowId":"$name"}}');
   await films.ask(FilmCall.play, place: place);
   _say('film plays');
+  return place;
 }
 
 /// The arrow goes with a button and comes with the pointer, as in `hands.dart`.

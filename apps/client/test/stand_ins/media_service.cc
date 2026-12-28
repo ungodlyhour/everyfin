@@ -18,6 +18,9 @@
 #include <thread>
 #include <vector>
 
+/// What a rule of ndl_media.cc says. The other library has none.
+extern "C" __attribute__((weak)) int stand_in_find(const char* rule, int otherwise);
+
 namespace {
 
 /// Hears an answer to the question with that number, which it has to free. A question that follows a film gets many.
@@ -211,6 +214,9 @@ std::string Answer(const Question& question) {
   }
   if (place < 0) {
     return Describe(false, id, "there is no such media");
+  }
+  if (question.method == "unload" && stand_in_find && stand_in_find("unload.answer", 0) != 0) {
+    return "";
   }
 
   NDL_MediaSetPlayer(place);

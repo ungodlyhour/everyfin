@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/service_films.dart';
 import 'package:client/platform/webos/tv_services.dart';
@@ -305,15 +306,38 @@ void main() {
     expect(sut.isEmpty, isTrue);
   });
 
-  test('keeps the place of a film that the bus did not let it end, until the TV says that it is gone', () async {
-    final sut = await load();
-    bus.answers.remove('$_service/unload');
+  group('no longer listens to a film that stays, which ends it too, and has its place for the next one', () {
+    Future<void> check(WidgetTester tester, {required Duration answersAfter}) async {
+      final sut = make();
+      Future<int> open() async {
+        final place = await sut.take('window', (_) {});
+        await sut.ask(FilmCall.load, place: place, options: '{}');
+        return place;
+      }
 
-    await sut.release(0);
-    expect(sut.isEmpty, isFalse);
+      await open();
+      unawaited(sut.release(0));
+      await tester.pump(answersAfter);
+      expect(bus.isFollowed(_events), isFalse);
+      expect(sut.isEmpty, isFalse, reason: 'it may still be there for a moment');
 
-    await bus.say(_events, {'unloadCompleted': <String, Object?>{}});
-    expect(sut.isEmpty, isTrue);
+      await tester.pump(const Duration(seconds: 3));
+      expect(sut.isEmpty, isTrue);
+      expect(await open(), 0);
+      expect(bus.isFollowed(_events), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      expect(sut.isEmpty, isFalse);
+    }
+
+    testWidgets('when the service does not answer', (tester) async {
+      bus.silent.add('$_service/unload');
+      await check(tester, answersAfter: filmCallLimit);
+    });
+
+    testWidgets('when the bus says no', (tester) async {
+      bus.answers.remove('$_service/unload');
+      await check(tester, answersAfter: Duration.zero);
+    });
   });
 
   test('counts a film as gone although the TV never says so', () async {

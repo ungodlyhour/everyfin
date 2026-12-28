@@ -110,7 +110,8 @@ for old in "${kinds[@]}"; do
     film:"unload.after=800" wait:8 end wait:3
   both
   if [ "$old" ]; then
-    expect "its media service has the film" "Films go to the media service of the TV: .* has no NDL_MediaSetPlayer" "\[bus\] <- luna://com.webos.media/load"
+    expect "its media service has the film, and ends it" "Films go to the media service of the TV: .* has no NDL_MediaSetPlayer" \
+      "\[bus\] <- luna://com.webos.media/load" "\[bus\] <- luna://com.webos.media/unload" "\[bus\] -> subscribe .*unloadCompleted"
   else
     expect_none "its library has the film" "luna://com.webos.media"
   fi
@@ -120,6 +121,17 @@ for old in "${kinds[@]}"; do
   expect "its window goes" "$gone"
   expect_none "and no film outlives that" "the TV freezes"
 done
+
+OLD_TV=yes PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended while the next film comes, after one that did not go" \
+  film:"unload.answer=never" wait:8 bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://nofilm"}}' wait:16 \
+  film:"load.takes=2000" bus:'registerNativeApp {"event":"relaunch","parameters":{"contentTarget":"everyfin://film"}}' wait:1 end wait:4
+both
+expect "the app gives it up, and it goes" "heard: film plays" "\[bus\] <- luna://com.webos.media/unload .*_1Film" "unload got no answer" \
+  "heard: film let go" "\[bus\] <- luna://com.webos.media/load" "\[bus\] <- luna://com.webos.media/unload .*_1Film" \
+  "\[bus\] -> unload .*there is no such media.*_1Film" "The program ends by itself"
+expect "the next one goes as well, though it was only coming" "\[bus\] <- luna://com.webos.media/unload .*_2Film" \
+  "\[bus\] -> unload .*true.*_2Film" "The program ends by itself"
+expect_none "and before what they are shown in" "the TV freezes"
 
 NO_WINDOW=yes try "A TV without a window for it"
 both

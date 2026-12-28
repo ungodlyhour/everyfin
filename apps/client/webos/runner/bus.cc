@@ -101,15 +101,16 @@ std::string Bus::Ask(const std::string& address, const std::string& question, bo
   return "";
 }
 
-void Bus::Forget(int number) {
+bool Bus::Forget(int number) {
   const auto found = followed_.find(number);
   if (found == followed_.end()) {
-    return;
+    return false;
   }
 
   Cancel(*found->second);
   delete found->second;
   followed_.erase(found);
+  return true;
 }
 
 void Bus::HandOn() {

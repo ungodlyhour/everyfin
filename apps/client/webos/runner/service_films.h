@@ -17,6 +17,9 @@ class ServiceFilms {
   /// What a service answers to that, or says of what it follows.
   void OnAnswer(Bus& bus, const std::string& address, const rapidjson::Value& answer);
 
+  /// Nobody hears any more what the service says of the film under that name.
+  void OnForgotten(Bus& bus);
+
   /// Before the window goes away: a TV may freeze when a film outlives the window that shows it. Tells every film to go
   /// that nobody has told before, and waits until they are gone, but not for long.
   void End();

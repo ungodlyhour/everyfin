@@ -126,7 +126,9 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
   if (call.method_name() == "forget") {
     bus_.Forget(number);
     for (auto& [name, bus] : named_buses_) {
-      bus.Forget(number);
+      if (bus.Forget(number)) {
+        service_films_.OnForgotten(bus);
+      }
     }
     return result->Success();
   }

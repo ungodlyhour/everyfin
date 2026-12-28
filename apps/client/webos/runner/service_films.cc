@@ -37,22 +37,30 @@ void ServiceFilms::OnAnswer(Bus& bus, const std::string& address, const rapidjso
     }
   } else if (is_known && answer.HasMember("unloadCompleted")) {
     there_.erase(&bus);
-  } else if (address == kUnload && !is_yes) {
-    if (is_from_service) {
-      // It only says no to that where it has no such film.
-      there_.erase(&bus);
-    } else if (const auto film = there_.find(&bus); film != there_.end()) {
+  } else if (const auto film = there_.find(&bus); address == kUnload && !is_yes && film != there_.end()) {
+    if (!is_from_service) {
       film->second.is_leaving = false;
+    } else if (film->second.id == answer["mediaId"].GetString()) {
+      // It only says no to that where it has no such film. A late answer can be about the one before.
+      there_.erase(film);
     }
+  }
+}
+
+void ServiceFilms::OnForgotten(Bus& bus) {
+  // The service ends such a film, and nobody hears when. So whether it has gone is asked at the end.
+  if (const auto film = there_.find(&bus); film != there_.end()) {
+    film->second.is_leaving = false;
   }
 }
 
 void ServiceFilms::End() {
   const auto limit = std::chrono::steady_clock::now() + kEndLimit;
-  std::set<Bus*> told;
+  // By their names: another one may still take the place of a film that was told.
+  std::set<std::string> told;
   while ((coming_ > 0 || !there_.empty()) && std::chrono::steady_clock::now() < limit) {
     for (auto& [bus, film] : there_) {
-      if (!film.is_leaving && told.insert(bus).second) {
+      if (!film.is_leaving && told.insert(film.id).second) {
         film.is_leaving = true;
         bus->Ask(kUnload, "{\"mediaId\":\"" + film.id + "\"}", false, [this, bus = bus](const char* said) {
           rapidjson::Document answer;

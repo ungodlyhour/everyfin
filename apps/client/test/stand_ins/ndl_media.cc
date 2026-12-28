@@ -17,6 +17,8 @@
 // After a jump it stands still for as many milliseconds as "buffering" says. Its library goes on naming the old place until it
 // has said a time from the new one, as a TV with webOS 11.2.0 did.
 //
+// With unload.answer=never, the media service neither ends a film nor says so. It ends all the same once nobody listens to it.
+//
 // With unload.waits=1, closing waits until whoever the film comes from has answered.
 //
 // While a film is there, so is a file named as the one with the rules and ".there" behind it. By that the pretended TV sees whether a
@@ -355,6 +357,10 @@ __attribute__((visibility("default"))) void stand_in_rule(const char* text) {
   Lock lock(mutex);
   rules.clear();
   Rule(text);
+}
+/// For media_service.cc.
+__attribute__((visibility("default"))) int stand_in_find(const char* rule, int otherwise) {
+  return Find(rule, otherwise);
 }
 /// All that was asked so far, a line for each call after the number of its place, and how many calls there were at a
 /// time.

@@ -21,7 +21,7 @@ class ServiceFilms implements Films {
 
   static const _service = 'com.webos.media';
 
-  /// A film that is told to go, and gets a yes for that, counts as gone after this, also where the TV never says so.
+  /// A film that is told to go counts as gone this long after the answer, also where the TV never says so.
   static const _lastWord = Duration(seconds: 3);
 
   /// The program around the app waits no longer than this for any answer (`bus.cc`).
@@ -115,7 +115,7 @@ class ServiceFilms implements Films {
     }
 
     final film = _films[place] = _Film(id);
-    film.hangUp = _services.hear(
+    film.onHangUp = _services.hear(
       '$_service/subscribe',
       {'mediaId': id},
       name: _name(place),
@@ -166,14 +166,16 @@ class ServiceFilms implements Films {
     film.isLeaving = true;
     _plane?.leave(film.id);
     final answer = await _put(place, 'unload', {'mediaId': film.id});
-    if (answer?['returnValue'] == false && answer!.containsKey('mediaId')) {
+    final isRefused = answer == null || answer['returnValue'] == false;
+    if (isRefused && (answer?.containsKey('mediaId') ?? false)) {
       // It comes from the service itself, whose one reason in the open version is that it knows no such film.
       _forget(place, film);
       return FilmAnswer.nothingThere;
     }
 
-    if (answer == null || answer['returnValue'] == false) {
-      throw _No(_readReason(answer));
+    if (isRefused) {
+      // Otherwise it would play on, and nobody could stop it. The service also ends the film of who no longer listens.
+      film.hangUp();
     }
 
     // It may have said so already.
@@ -185,6 +187,10 @@ class ServiceFilms implements Films {
         }),
       );
     }
+    if (isRefused) {
+      throw _No(_readReason(answer));
+    }
+
     return 0;
   }
 
@@ -261,8 +267,7 @@ class _Film {
 
   final String id;
 
-  /// Ends what the service says of it.
-  late final VoidCallback hangUp;
+  VoidCallback? onHangUp;
   Timer? farewell;
 
   /// It was told to go. What it says until then is no longer for the plane, which may have another one.
@@ -289,6 +294,12 @@ class _Film {
   set speed(double speed) {
     _settle(position);
     _speed = speed;
+  }
+
+  /// Ends what the service says of it, once.
+  void hangUp() {
+    onHangUp?.call();
+    onHangUp = null;
   }
 
   /// It was told to, and will not go any further.
