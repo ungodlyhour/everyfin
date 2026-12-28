@@ -6,7 +6,7 @@ A native Jellyfin client: one app for every platform, starting with Samsung TVs 
 
 It plays films, series, live TV, recordings, music, photos and books, for everyone in the house. What it does and does not do yet, next to the official app, is in [docs/parity.md](docs/parity.md).
 
-**Everyfin is mostly written by AI.** One person decides what it does, uses it at home, and answers for it. Changes by others are welcome, however they are written.
+**Everyfin's code is mostly written by AI.** A person sets the direction, makes the design decisions, and tests it on real TVs, phones and computers. Every version has to pass thousands of automated tests before it goes out. Changes by others are welcome, however they are written.
 
 ## Trying it on a Samsung TV
 
