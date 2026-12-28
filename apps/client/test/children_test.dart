@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -225,6 +226,28 @@ void main() {
     await family.ctx.choose('Every day');
     await family.ctx.choose('45 min');
 
+    expect(family.ctx.detailOf('Every day'), '1h');
+    expect(find.text('Somebody else has changed this just now. Look at it again.'), findsOneWidget);
+    await family.ctx.finish();
+  });
+
+  testWidgets('it stays as well when that is heard of while the choices are open', (tester) async {
+    final family = _Family(tester);
+    await family.openOnTv();
+    await family.ctx.press([select]);
+    final gift = Completer<Object?>();
+    family.ctx.server.answers['POST $_people/$_kim/today'] = gift;
+    await family.ctx.press([select]);
+
+    await family.ctx.choose('Every day');
+    family.kim
+      ..['minutes'] = 60
+      ..['rev'] = '60';
+    gift.complete({...family.kim});
+    await family.ctx.settle();
+    await family.ctx.choose('45 min');
+
+    expect(family.ctx.server.requests.where((request) => request.method == 'PUT'), isEmpty);
     expect(family.ctx.detailOf('Every day'), '1h');
     expect(find.text('Somebody else has changed this just now. Look at it again.'), findsOneWidget);
     await family.ctx.finish();

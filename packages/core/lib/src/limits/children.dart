@@ -54,7 +54,9 @@ class ChildTime {
     required this.used,
     required this.extra,
     required String rev,
-  }) : _rev = rev;
+    int origin = 0,
+  }) : _rev = rev,
+       _origin = origin;
 
   /// Null for anything that the plugin would not say.
   static ChildTime? _read(Object? json) => switch (json) {
@@ -94,8 +96,20 @@ class ChildTime {
   /// Which limit this is. Whoever changes it says so, and is refused when somebody else was quicker.
   final String _rev;
 
-  ChildTime _with(DayLimit limit) =>
-      ChildTime(id: id, name: name, limit: limit, today: today, used: used, extra: extra, rev: _rev);
+  /// Another one whenever somebody else has set the limit, as far as this app has heard. What it sets itself changes nothing
+  /// about it.
+  final int _origin;
+
+  ChildTime _with({DayLimit? limit, int? origin}) => ChildTime(
+    id: id,
+    name: name,
+    limit: limit ?? this.limit,
+    today: today,
+    used: used,
+    extra: extra,
+    rev: _rev,
+    origin: origin ?? _origin,
+  );
 }
 
 /// Somebody else has changed the same meanwhile. What they have set is there now.
@@ -134,23 +148,47 @@ class Children {
   /// Counts them. What was asked before one of them may say how it was then.
   int _changes = 0;
 
-  ChildTime? find(String id) => all.value?.where((child) => child.id == id).firstOrNull;
+  /// How many of them the server has not answered yet.
+  int _open = 0;
+
+  /// Counts what others have set, see [ChildTime._origin].
+  int _origins = 0;
+
+  ChildTime? find(String id) => _find(all.value ?? const [], id);
+
+  static ChildTime? _find(List<ChildTime> children, String id) => children.where((child) => child.id == id).firstOrNull;
 
   Future<void> load() async {
     final changes = _changes;
-    final said = await _client.send('GET', _address);
-    if (changes == _changes) {
-      _known = switch (said) {
-        {'people': final List<Object?> people} => [...people.map(ChildTime._read).nonNulls],
-        _ => throw const FormatException('Nobody is in there'),
-      };
-      _show();
+    final children = await _fetch();
+    // What it says while one of them is on its way may be of that one already, and look like that of somebody else.
+    if (changes == _changes && _open == 0) {
+      _replace(children);
     }
   }
 
-  /// Sets how long somebody may watch from now on. It shows at once, and goes back when the server does not take it.
-  /// Throws [ChangedMeanwhile] when somebody else was quicker.
-  Future<void> set(String id, DayLimit limit) {
+  Future<List<ChildTime>> _fetch() async => switch (await _client.send('GET', _address)) {
+    {'people': final List<Object?> people} => [...people.map(ChildTime._read).nonNulls],
+    _ => throw const FormatException('Nobody is in there'),
+  };
+
+  void _replace(List<ChildTime> children) {
+    _known = [for (final child in children) _follow(child, isOwn: false)];
+    _show();
+  }
+
+  /// [child] with whether that is still the limit that is known here, or what this app has made of it.
+  ChildTime _follow(ChildTime child, {required bool isOwn}) => child._with(
+    origin: switch (_find(_known, child.id)) {
+      final ChildTime before when isOwn || before._rev == child._rev => before._origin,
+      _ => ++_origins,
+    },
+  );
+
+  /// Sets how long somebody may watch from now on, for whoever has [seen] how it was. It shows at once, and goes back when
+  /// the server does not take it. Throws [ChangedMeanwhile] when somebody else has set it since.
+  Future<void> set(ChildTime seen, DayLimit limit) {
+    final ChildTime(:id) = seen;
     _wanted[id] = limit;
     _show();
     return _take(() async {
@@ -160,15 +198,20 @@ class Children {
       }
 
       try {
-        final rev = _known.firstWhere((child) => child.id == id)._rev;
-        _receive(await _ask('PUT', '/$id', {...limit._json, 'rev': rev, 'offsets': ?_offsets}));
+        final known = _find(_known, id);
+        if (known?._origin != seen._origin) {
+          throw const ChangedMeanwhile();
+        }
+
+        final wish = {...limit._json, 'rev': known!._rev, 'offsets': ?_offsets};
+        _receive(await _ask('PUT', '/$id', wish), isOwn: true);
       } on RequestRejected catch (error) {
         _wanted.remove(id);
         if (error.statusCode != 409) {
           rethrow;
         }
 
-        await load();
+        _replace(await _fetch());
         throw const ChangedMeanwhile();
       } finally {
         if (_wanted[id] == limit) {
@@ -183,7 +226,9 @@ class Children {
   Future<void> give(String id, int minutes) {
     // A line that breaks has it sent again, and it counts once.
     final order = '${_now().microsecondsSinceEpoch}-${_random.nextInt(1 << 30)}';
-    return _take(() async => _receive(await _ask('POST', '/$id/today', {'more': minutes, 'order': order})));
+    return _take(() async {
+      _receive(await _ask('POST', '/$id/today', {'more': minutes, 'order': order}), isOwn: false);
+    });
   }
 
   Future<ChildTime> _ask(String method, String path, Map<String, Object?> body) async =>
@@ -192,21 +237,22 @@ class Children {
 
   Future<void> _take(Future<void> Function() change) {
     _changes++;
-    final turn = _last.then((_) => change());
+    _open++;
+    final turn = _last.then((_) => change()).whenComplete(() => _open--);
     _last = turn.onError<Exception>((_, _) {});
     return turn;
   }
 
-  void _receive(ChildTime child) {
+  void _receive(ChildTime child, {required bool isOwn}) {
     _changes++;
-    _known = [for (final other in _known) other.id == child.id ? child : other];
+    _known = [for (final other in _known) other.id == child.id ? _follow(child, isOwn: isOwn) : other];
     _show();
   }
 
   void _show() => all.value = [
     for (final child in _known)
       switch (_wanted[child.id]) {
-        final DayLimit limit => child._with(limit),
+        final DayLimit limit => child._with(limit: limit),
         null => child,
       },
   ];

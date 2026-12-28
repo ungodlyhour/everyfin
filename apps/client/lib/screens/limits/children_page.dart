@@ -149,6 +149,7 @@ class ChildPage extends StatelessWidget {
         onSelect: (context) => _choose(
           context,
           title: t('child_every'),
+          child: child,
           selected: limit.every ?? DayLimit.wholeDay,
           change: (minutes) => limit.withEvery(minutes == DayLimit.wholeDay ? null : minutes),
         ),
@@ -160,6 +161,7 @@ class ChildPage extends StatelessWidget {
           onSelect: (context) => _choose(
             context,
             title: t('weekday_$day'),
+            child: child,
             selected: limit.days[day],
             hasNone: true,
             change: (minutes) => limit.withDay(day, minutes),
@@ -174,10 +176,11 @@ class ChildPage extends StatelessWidget {
     _ => formatLength(Duration(minutes: minutes)),
   };
 
-  /// Of a day that [hasNone] of its own, null is one of the choices.
+  /// Changes the limit of [child] as it was when the choices opened. Of a day that [hasNone] of its own, null is one of them.
   Future<void> _choose(
     BuildContext context, {
     required String title,
+    required ChildTime child,
     required int? selected,
     required DayLimit Function(int? minutes) change,
     bool hasNone = false,
@@ -198,7 +201,7 @@ class ChildPage extends StatelessWidget {
     }
 
     // For how many people it is on stands beside the way to this page.
-    if (await attempt(context, () => children.set(id, change(chosen.value.$1)))) {
+    if (await attempt(context, () => children.set(child, change(chosen.value.$1)))) {
       unawaited(plugin.ask());
     }
   }

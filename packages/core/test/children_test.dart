@@ -55,6 +55,14 @@ class _Context {
   ];
 
   ChildTime get shown => sut.find(_kim)!;
+
+  /// Changes what shows now.
+  Future<void> set(DayLimit limit) => sut.set(shown, limit);
+
+  /// Somebody else does it, on another device.
+  void setElsewhere(int minutes) => kim
+    ..['minutes'] = minutes
+    ..['rev'] = '$minutes';
 }
 
 void main() {
@@ -92,7 +100,7 @@ void main() {
       final ctx = _Context();
       await ctx.sut.load();
 
-      final done = ctx.sut.set(_kim, ctx.shown.limit.withDay(1, 0));
+      final done = ctx.set(ctx.shown.limit.withDay(1, 0));
       expect(ctx.shown.limit.days, {1: 0, 6: 180, 7: 180});
       await done;
 
@@ -109,7 +117,7 @@ void main() {
     test('says nothing of the place when this device does not know it', () async {
       final ctx = _Context()..knowsPlace = false;
       await ctx.sut.load();
-      await ctx.sut.set(_kim, const DayLimit());
+      await ctx.set(const DayLimit());
 
       expect((ctx.sent.single! as Map).containsKey('offsets'), isFalse);
     });
@@ -121,7 +129,7 @@ void main() {
       ctx.sut.all.listen((_) => seen.add(ctx.shown.limit.every));
 
       await [
-        for (final minutes in [30, 45, 60]) ctx.sut.set(_kim, DayLimit(every: minutes)),
+        for (final minutes in [30, 45, 60]) ctx.set(DayLimit(every: minutes)),
       ].wait;
 
       expect([for (final wish in ctx.sent) (wish! as Map)['minutes']], [60]);
@@ -132,18 +140,93 @@ void main() {
     test('that somebody else has changed meanwhile stays, and shows', () async {
       final ctx = _Context();
       await ctx.sut.load();
-      ctx.kim
-        ..['minutes'] = 15
-        ..['rev'] = '15';
+      ctx.setElsewhere(15);
 
-      final first = ctx.sut.set(_kim, const DayLimit(every: 60));
-      final second = ctx.sut.set(_kim, const DayLimit(every: 90));
+      final first = ctx.set(const DayLimit(every: 60));
+      final second = ctx.set(const DayLimit(every: 90));
       await expectLater(second, throwsA(isA<ChangedMeanwhile>()));
       await first;
       expect((ctx.shown.limit.every, ctx.kim['minutes']), (15, 15));
 
-      await ctx.sut.set(_kim, const DayLimit(every: 60));
+      await ctx.set(const DayLimit(every: 60));
       expect(ctx.kim['minutes'], 60);
+    });
+
+    for (final (how, learn) in [
+      ('a list', (_Context ctx) => ctx.sut.load()),
+      ('a gift', (_Context ctx) => ctx.sut.give(_kim, 15)),
+    ]) {
+      test('that somebody else has changed since it was opened stays as well, when $how has brought it', () async {
+        final ctx = _Context();
+        await ctx.sut.load();
+        final opened = ctx.shown;
+        ctx.setElsewhere(15);
+        await learn(ctx);
+
+        await expectLater(ctx.sut.set(opened, opened.limit.withDay(1, 0)), throwsA(isA<ChangedMeanwhile>()));
+        expect((ctx.kim['minutes'], ctx.shown.limit.every, ctx.shown.limit.days[1]), (15, 15, null));
+
+        await ctx.set(ctx.shown.limit.withDay(1, 0));
+        expect((ctx.kim['minutes'], ctx.shown.limit.days[1]), (15, 0));
+      });
+    }
+
+    test('that somebody else has changed while it waits for a gift stays, too', () async {
+      final ctx = _Context();
+      await ctx.sut.load();
+      final gift = Completer<Object?>();
+      ctx.server.answers['POST $_address/$_kim/today'] = gift;
+      final giving = ctx.sut.give(_kim, 15);
+      final setting = ctx.set(const DayLimit(every: 60));
+      ctx.setElsewhere(15);
+      gift.complete({...ctx.kim});
+      await giving;
+
+      await expectLater(setting, throwsA(isA<ChangedMeanwhile>()));
+      expect((ctx.kim['minutes'], ctx.shown.limit.every), (15, 15));
+    });
+
+    test('takes what was changed here before along, on the way or not', () async {
+      final ctx = _Context();
+      await ctx.sut.load();
+      final opened = ctx.shown;
+      final first = Completer<Object?>();
+      final set = ctx.server.answers['PUT $_address/$_kim'];
+      ctx.server.answers['PUT $_address/$_kim'] = first;
+      final changing = ctx.set(opened.limit.withDay(1, 0));
+      await pumpEventQueue();
+      final next = ctx.set(ctx.shown.limit.withDay(2, 30));
+      ctx.server.answers['PUT $_address/$_kim'] = set;
+      ctx.kim.addAll({
+        'days': {'mon': 0, 'sat': 180, 'sun': 180},
+        'rev': 'first',
+      });
+      first.complete({...ctx.kim});
+      await changing;
+      await next;
+
+      expect(ctx.kim['days'], {'mon': 0, 'tue': 30, 'sat': 180, 'sun': 180});
+    });
+
+    test('that was set here is not taken for that of somebody else when a list has it first', () async {
+      final ctx = _Context();
+      await ctx.sut.load();
+      final set = ctx.server.answers['PUT $_address/$_kim']! as Object Function(ApiRequest);
+      final answer = Completer<Object?>();
+      ctx.server.answers['PUT $_address/$_kim'] = (ApiRequest request) {
+        ctx.server.answers['PUT $_address/$_kim'] = set;
+        set(request);
+        return answer.future;
+      };
+      final first = ctx.set(ctx.shown.limit.withDay(1, 0));
+      await pumpEventQueue();
+      final second = ctx.set(ctx.shown.limit.withDay(2, 30));
+      await ctx.sut.load();
+      answer.complete({...ctx.kim});
+      await first;
+      await second;
+
+      expect(ctx.kim['days'], {'mon': 0, 'tue': 30, 'sat': 180, 'sun': 180});
     });
 
     test('goes back when the server does not take it', () async {
@@ -152,7 +235,7 @@ void main() {
         await ctx.sut.load();
         ctx.server.answers['PUT $_address/$_kim'] = answer;
 
-        await expectLater(ctx.sut.set(_kim, const DayLimit()), throwsA(isA<ApiException>()));
+        await expectLater(ctx.set(const DayLimit()), throwsA(isA<ApiException>()));
         expect(ctx.shown.limit.every, 120);
       }
     });
