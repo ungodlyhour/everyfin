@@ -1783,6 +1783,14 @@ A smaller film for a phone is made by the server while the phone loads it, and n
 - **Orders belong to a person and a device**, films to nobody. So two people can share one without hearing of each other, and a phone can say that it has it while the tablet has not.
 - **There has to be room for twice the film**, because the pieces and the whole file are there together at the end.
 
+In the app it is no second way to download, but another place that a copy comes from:
+
+- **A title for the night is the same copy** (`TitleCopy`), with what the server is asked for beside it (`NightWish`). Its file has the same name as if it came now. So "Now" and "Overnight" are two ways to one file, two people share it, and everything that asks what is here knows nothing of nights.
+- **What is wanted says what is ordered** (`NightOrders`). The app asks for the list and compares it with what is wanted and not here. What is missing it orders, what is there and not wanted it takes back. So there is no list of things still to be told: what broke off, a title that was taken away without the server, and a film that has arrived all end in the same comparison.
+- **The server's last word is kept** for each file, or the part of a film that is here would be thrown away at the next start, before the server has said again that it is made.
+- **Only a 404 ends it.** Then all of it becomes a copy that comes now, and says so. Every other fault may be over in a minute, and nothing changes.
+- **Nothing runs for an order that waits.** The phone keeps no job for it, as nothing could come of that before the server is done.
+
 Tried on Jellyfin 12.4 with five films of 200 seconds, in which the picture flashes whenever there is a beep: 23.976 and 59.94 pictures a second, pictures of uneven length, sound that begins before the picture, and a recording with half pictures. All of them were made without graphics, four with Quick Sync and two with VA-API, in two or three of the codecs. A film that was broken off twice had as many pictures at the same times as one that was made in one go, and picture and sound were as far apart as in the original, or half a picture more.
 
 An hour of 1080p (H.264, 4 Mbit/s) in 3 Mbit/s, on Jellyfin 12.4 and a PC that had other work as well (Core Ultra 9 285HX, 24 processors):

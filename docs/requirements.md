@@ -568,7 +568,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - When the server is away or the line breaks, it tries again after half a minute, then after twice as long each time, up to an hour, and at once when someone asks for it, when there is another network, or when the app sees that the server is back. When the server refuses or no longer has the file, it says so and stops trying. A file that is missing is asked for once more whenever the app comes into view, as long as the server lists the title.
 - Two people on one device who want the same title share the file. Each sees only their own, and the file goes with the last of them. Whoever signs out takes theirs along. When the server ends a sign-in, everything stays until that person is back.
 - One title can be taken away, a season, everything, or all that was watched. An episode that someone took away does not come back with the next three. Nothing is left behind that belongs to nobody.
-- A title that is gone on the server stays here, with the place someone is at. One that this person may not see or download any more goes as soon as the server has said so, also when a whole library was taken from them.
+- A title that is gone on the server stays here, with the place someone is at. One that this person may not see or download any more goes as soon as the server has said so, also when a whole library was taken from them. What was only ordered for the night stays in the list, and says so (OFF-7).
 
 **Check:** take a film along and pull the network out in the middle, then end the app in the middle, then restart the device: each time it goes on where it was, and the film plays to its end. Take a season, an album of several hundred songs, a playlist and a book. Fill the device up to 2 GB and take a long film. Take the same film as two people and remove it as one of them. Choose the next three episodes of a series, watch one here and one on a TV: two more come. Take the right to download away from someone in the dashboard and open the app as them. Do the same with the library a film is from. On an iPhone take an MKV film with HDR and DTS along, and a season of MKV episodes: each plays without the server in full length, with jumps, subtitles and the right sound, and HDR is still HDR. Do the same with a recording in TS, pull the network out in the middle, and look at its last minute. Take a film in its second language, put a subtitle file beside it on the server, and play it again: it is still in that language, and the menu says so.
 
@@ -650,6 +650,31 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - What was taken along before there was a choice stays as it is, and counts as the file as it is.
 
 **Check:** take a film of 8 Mbit/s along with no more than 2 Mbit/s, and one in AV1, 720p. Read before what comes, and compare it with what is here afterwards. Pull the network out in the middle of each, and end the app. Take the film as it is, and then smaller: it plays all the time, and in the end there is one file. Do that with a season and an album in the middle of playing them. Take the same film as two people in two qualities and in one. Take the next three episodes with 2 Mbit/s, watch one, and look at the one that comes. Do it all as somebody for whom the server converts nothing. Switch HEVC off in the dashboard while a film in HEVC waits for its turn: what comes is H.264, and the app says so. Take the original from there. Do the same with a playlist that has episodes of two series, one of them in HEVC already, after taking one episode away: only what came as H.264 is offered, and nothing else comes. Open "Download as…" for a film, a season, an album, a book and two films that were chosen, on a phone and a tablet, also in large texts. Choose something before the server has answered, and press "Download" at once. Do it again and open Custom, and once more and go back: nothing comes. Open "Download as…" with a keyboard for a film that is here, and choose another quality. Choose Custom there with a codec that is switched off, as an administrator and as somebody else, go back once and use it once, and look for it the next time. Set the quality to be asked every time, and tap "Download" on a film and on a book.
+
+### OFF-7: made overnight
+
+With the plugin (SRV-8), the server can make a smaller film while nobody watches. In the morning it is a file like any other: it comes as fast as the line is, goes on where it was after a break, and on an iPhone or iPad while that sleeps.
+
+- Whoever takes a film or episodes along whose picture the server has to convert chooses between **Overnight** and **Now**. The sheet says by when it is about ready, and what that is good for. Of a season it says so of the first one, and what comes as it is comes at once. The first time the sheet comes by itself. After that one tap does what somebody chose last, where nothing else is to be chosen. It says "Comes overnight", and the sheet is in "Download as…".
+- Of a series whose next three episodes are taken along, those that come later are made as the first ones were.
+- What waits stands in On this phone among everything else that is on its way: "Overnight" and by when it is about ready, or how much of it is made. Its page and the menu say that it comes overnight. Beside it is "Download now", which takes it out of the night and has it come at once. Whoever takes it away takes the order back as well.
+- What is made is loaded by itself while the app is open, by the same rules as every download: Wi-Fi and mobile data, room, its turn. The server is told once it is here, and deletes its own. What the server has not made yet costs the phone nothing while the app is closed. Whoever opens the app has it come then.
+- **It never ends without a word.** Each of these is a line below the title, or what stands there instead of the time:
+
+| What has happened | What becomes of it |
+| --- | --- |
+| The feature was turned off, or the plugin is gone | It comes now, by itself, and says why |
+| The server could not make it, cannot, or takes no more of theirs | It says so, with "Download now" |
+| There is no room for it on the server | It waits, and goes on once there is |
+| The film is another file by now | It is ordered anew |
+| The film is gone | It says so. It goes on if the film is back |
+| Somebody may not download or convert any more | It says so. It goes on when they may again |
+
+- The server is asked how it stands while somebody looks at the app: at every start after the first page, once a minute, and every ten seconds on On this phone. That is one question for everything together. Nobody who has ordered nothing asks anything.
+- Signing out takes the orders back. Two people on one phone who want the same film in the same quality have one file, and each has an order.
+- Without the plugin, with the feature off, or for somebody who may not have films converted, everything is as in OFF-6.
+
+**Check:** with the plugin and its hours set to all day, take a film along with no more than 3 Mbit/s: the sheet comes, and says when. Choose Overnight, look at the list while it is made, and leave it open: the film comes by itself, and is gone from the server's cache. Do it again, end the app while it loads, and open it: it goes on where it was. Set the hours to an hour of tomorrow, take a season along overnight, and press "Download now" for it. Do that with a film, and take it away instead. Order one each and then turn the feature off, take the right to download away, and the right to convert, delete the film, and replace it. Do it on mobile data: what is made waits for Wi-Fi. Look at the sheet and the list on a small phone, on its side, on a tablet and in large texts, and with a keyboard.
 
 ## People
 
@@ -2784,8 +2809,8 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-8: smaller films ready for the journey
 
 - With the plugin, the server makes a smaller film before a phone or a tablet loads it. Then that is a file like any other: it comes as fast as the line is, and goes on where it was after a break. Without the plugin the server makes it while the phone waits.
-- An app says what the film is to become: the version, the codec, how large the picture is, the bits a second and the sound, with a quality of one's own as well. What comes of that is what Jellyfin makes of it at once. An app never says how it is made.
-- It is off until an administrator says how many GB there are for it, and in which hours the server may work. No app orders anything so far, and the page says so.
+- An app says what the film is to become: the version, the codec, how large the picture is, the bits a second and the sound, with a quality of one's own as well. What comes of that is what Jellyfin makes of it at once, with as many lines. An app never says how it is made.
+- It is off until an administrator says how many GB there are for it, and in which hours the server may work. What the app makes of it is in OFF-7.
 - It needs the rights that a smaller download needs today: to download, to have files repackaged, to have video converted, and that for sound when the sound changes. Whoever has a limit of time has no downloads (SRV-7). The server looks at them, and at the film, when it is ordered, when it is made and when it is loaded. Whoever may not see a title hears that there is none.
 - Two people share a film only when they want the same version with the same sound in the same quality, and neither hears of the other. Otherwise they take turns, with a film each.
 - The server works only while nobody watches, nothing is scanned or recorded, and there is room. Whoever presses play has it for themselves within three seconds. What it had done by then it does not do again, also after it was killed: a minute of the film is lost at most.
