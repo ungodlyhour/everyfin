@@ -62,7 +62,6 @@ class Downloads {
 
   /// The server ends what it converts for a device when that begins to play something else. So copies are for another one.
   static const _ofCopies = '-copies';
-  static const _unseenKey = 'downloads_unseen';
 
   final AccountStore _accounts;
   final ClientFactory _newClient;
@@ -121,9 +120,17 @@ class Downloads {
   /// The files that a server has made beforehand while nobody looked at the app, whole by now or on their way. The device knows
   /// that somebody ordered them for the night, and does without a word about them until they [see] for themselves. This lasts
   /// longer than the app runs, which the device may end and begin several times in one night.
-  Set<String> get unseen => _unseen;
-  late var _unseen = {...?_store.read(_unseenKey)?.split(_unseenGap)}..remove('');
-  static const _unseenGap = '\n';
+  Set<String> get unseen => _unseen.names;
+  late final _unseen = _KeptNames(_store, 'downloads_unseen');
+
+  /// Those of them that people were told of already, or will be.
+  late final _announced = _KeptNames(_store, 'downloads_announced');
+
+  /// The [unseen] files that are here, and that nobody was told of.
+  Set<String> get arrivals => {...unseen.where((name) => isHere(name) && !_announced.names.contains(name))};
+
+  /// People are told of these [arrivals], once.
+  Future<void> noteAnnounced(Set<String> names) => _announced.write({..._announced.names, ...names});
 
   /// The servers whose address is watched.
   final _servers = <String>{};
@@ -367,7 +374,7 @@ class Downloads {
   /// somebody who did not want to wait.
   Future<void> noteUnseen(Set<String> made) async {
     if (!isSeen()) {
-      await _writeUnseen(unseen.union(made.difference(_onTheirWay)));
+      await _unseen.write(unseen.union(made.difference(_onTheirWay)));
     }
   }
 
@@ -377,17 +384,16 @@ class Downloads {
       return;
     }
 
-    await _writeUnseen(const {});
+    await _keepUnseen(const {});
     if (_isOpen) {
       await settle();
     }
   }
 
-  Future<void> _writeUnseen(Set<String> names) async {
-    if (names.length != _unseen.length || !_unseen.containsAll(names)) {
-      _unseen = names;
-      await _store.write(_unseenKey, names.isEmpty ? null : names.join(_unseenGap));
-    }
+  /// Only what is among these [names] is still unseen.
+  Future<void> _keepUnseen(Set<String> names) async {
+    await _unseen.write(unseen.intersection(names));
+    await _announced.write(_announced.names.intersection(unseen));
   }
 
   /// When it is worth asking next what servers have made beforehand, while nobody looks at the app. Null while nothing of the
@@ -431,7 +437,7 @@ class Downloads {
         for (final wish in wishes) ...[_nameOfWish(accountId, wish), ..._listReplaced(accountId, wish)],
       ...orders.keys,
     };
-    await _writeUnseen(unseen.intersection(named));
+    await _keepUnseen(named);
     // Nothing plays from a file that is about to go.
     final unnamed = _forgetOthers(named);
     revision.value++;
@@ -756,5 +762,23 @@ class Downloads {
     });
     _work = done.onError((error, stack) => _logger.error('The folder failed', error, stack));
     return done;
+  }
+}
+
+/// The names of files, for longer than the app runs.
+class _KeptNames {
+  _KeptNames(this._store, this._key);
+
+  static const _gap = '\n';
+
+  final KeyValueStore _store;
+  final String _key;
+  late var names = {...?_store.read(_key)?.split(_gap)}..remove('');
+
+  Future<void> write(Set<String> names) async {
+    if (names.length != this.names.length || !this.names.containsAll(names)) {
+      this.names = names;
+      await _store.write(_key, names.isEmpty ? null : names.join(_gap));
+    }
   }
 }

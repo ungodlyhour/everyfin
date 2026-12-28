@@ -86,9 +86,6 @@ class DownloadKeeper {
   NightNews? _toldNight;
   bool _hasToldNight = false;
 
-  /// How many titles have come while nobody looked. Null until what is here was read.
-  int? _arrived;
-
   void close() {
     for (final stop in [..._stops, ..._ofSession]) {
       stop();
@@ -328,6 +325,8 @@ class DownloadKeeper {
   Future<void> _tellNow() async {
     _telling?.cancel();
     _telling = null;
+    // The system may end the program as soon as it hears that nothing else is to come.
+    await _tellArrived();
     await _tellNight();
     final news = _findAllNews();
     if (news != _told || !_hasTold) {
@@ -335,7 +334,6 @@ class DownloadKeeper {
       _hasTold = true;
       await _keeping.tell(asked: news.asked, unasked: news.unasked);
     }
-    await _tellArrived();
   }
 
   /// The system may let the app go as soon as it hears when to begin it next. Until servers were asked nobody knows that.
@@ -349,28 +347,32 @@ class DownloadKeeper {
     }
   }
 
-  /// Once for each that has come while nobody looked, together with the others.
+  /// Once for each that has come while nobody looked, together with the others. Also when the program that had it come was ended
+  /// before it could say so.
   Future<void> _tellArrived() async {
-    final arrived = [
-      for (final account in _services.accounts.all.value)
-        for (final title in _downloads.of(account).unseenHere) (account: account, title: title),
+    final arrivals = _downloads.arrivals;
+    final here = [
+      if (arrivals.isNotEmpty)
+        for (final account in _services.accounts.all.value)
+          for (final title in _downloads.of(account).unseenHere) (account: account, title: title),
     ];
-    final before = _arrived;
-    final count = {for (final (account: _, :title) in arrived) title.id}.length;
-    _arrived = count;
-    if (before == null || count <= before) {
+    if (here.isEmpty) {
       return;
     }
 
+    final count = {for (final (account: _, :title) in here) title.id}.length;
     _services.logger.debug('Here since nobody looks: $count');
-    final (:account, :title) = arrived.first;
+    final (:account, :title) = here.first;
     final now = _services.now().toLocal();
-    await _keeping.tellArrived((
+    final told = _keeping.tellArrived((
       title: count == 1 && account.pin == null ? nameDownload(title) : plural('downloads', count),
       detail: t('ready_here'),
       kind: t('downloads'),
       at: DateTime(now.year, now.month, now.day + (now.hour < arrivalHour ? 0 : 1), arrivalHour),
     ));
+    // At once, as something else may come before the device has answered.
+    await _downloads.noteAnnounced(arrivals);
+    await told;
   }
 
   NightNews? _findNightNews() {

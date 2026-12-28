@@ -141,20 +141,29 @@ void main() {
     await finish(home);
   });
 
-  testWidgets('a program that the device begins without a page says nothing a second time', (tester) async {
+  testWidgets('what the device begins the app for is told of however quickly it comes, and only once', (tester) async {
     final home = DownloadsHome(tester)..have(['film1']);
     final store = home.ctx.platform.store.values;
-    store['downloads_unseen'] = home.titles.folder.files.keys.singleWhere((name) => !name.startsWith('wish-'));
+    final film = home.titles.folder.files.keys.singleWhere((name) => !name.startsWith('wish-'));
+    home.titles.folder.files.remove(film);
+    store['downloads_unseen'] = film;
+    // It is here before the server has said how it stands with it.
+    home.ctx.server.answers['GET /Users/Me'] = (ApiRequest request) =>
+        Future<Object>.delayed(const Duration(milliseconds: 800), () => const {'Id': 'u1', 'Name': 'Zed'});
     hideApp(tester);
     await home.ctx.begin(phone: DownloadsHome.phone);
     await home.ctx.settle(const Duration(seconds: 3));
     expect(home.here.titles, hasLength(1));
-    expect(home.titles.toldArrived, isEmpty);
+    expect(home.titles.toldArrived.single!.title, 'The Film1');
+
+    home.titles.wake();
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.titles.toldArrived, hasLength(1));
 
     showApp(tester);
     await home.ctx.settle(const Duration(seconds: 2));
-    expect(home.titles.toldArrived, [null]);
-    expect(store, isNot(contains('downloads_unseen')));
+    expect((home.titles.toldArrived.length, home.titles.toldArrived.last), (2, null));
+    expect(store.keys, isNot(contains(startsWith('downloads_'))));
     await home.finish();
   });
 

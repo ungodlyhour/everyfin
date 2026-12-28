@@ -942,6 +942,32 @@ void main() {
       expect(ctx.downloads.unseen, isEmpty);
     });
 
+    test('people are told once of what has come, also by an app that begins anew', () async {
+      addFilm('other');
+      await take('film');
+      await take('other');
+      nights.make('order1', _bytes);
+      await ask();
+      expect(ctx.downloads.arrivals, ctx.files);
+      await ctx.restart();
+      expect(ctx.downloads.arrivals, ctx.files);
+      await ctx.downloads.noteAnnounced(ctx.downloads.arrivals);
+      expect(ctx.downloads.arrivals, isEmpty);
+
+      await ctx.restart();
+      ctx.downloads.isSeen = () => false;
+      expect(ctx.downloads.arrivals, isEmpty);
+      nights.make('order2', _bytes);
+      await ask();
+      expect((ctx.downloads.arrivals.length, ctx.downloads.unseen.length), (1, 2));
+      await ctx.downloads.noteAnnounced(ctx.downloads.arrivals);
+      expect(ctx.downloads.arrivals, isEmpty);
+
+      await ctx.run(ctx.downloads.see);
+      expect(ctx.downloads.arrivals, isEmpty);
+      expect(ctx.store.values.keys.where((key) => key.startsWith('downloads_')), isEmpty);
+    });
+
     test('nor is what somebody else has come already, because they did not want to wait', () async {
       final held = Completer<void>();
       home.source.hold = () => held.isCompleted ? null : held.future;
