@@ -18,6 +18,7 @@ Everyfin.app/flutter_assets/assets/fonts/Figtree.ttf
 Everyfin.app/flutter_assets/assets/i18n/en.json
 Everyfin.app/flutter_assets/assets/i18n/languages.json
 Everyfin.app/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
+Everyfin.app/flutter_assets/assets/licences/chromium.txt
 Everyfin.app/flutter_assets/assets/licences/figtree.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_embedded_linux.txt
 Everyfin.app/flutter_assets/assets/licences/flutter_tizen.txt

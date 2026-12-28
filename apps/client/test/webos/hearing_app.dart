@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:client/logger.dart';
 import 'package:client/platform/webos/development_log.dart';
+import 'package:client/platform/webos/film_plane.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_window.dart';
 import 'package:client/platform/webos/service_films.dart';
@@ -43,6 +44,8 @@ final _names = {
 /// Told to open this, it plays a film. Nobody has to fetch one: the pretended library takes any name.
 const _film = 'everyfin://film';
 
+final _id = Platform.environment['FLUTTER_APP_ID']!;
+
 void _say(String what) => debugPrint('heard: $what');
 
 Future<void> _hear() async {
@@ -74,7 +77,8 @@ Future<void> _hear() async {
   const power = 'com.webos.service.tvpower/power2/getPowerState';
   _say('power, asked once: ${(await services.ask(power))?['state']}');
   services.follow(power, const {}, onAnswer: (answer) => _say('power ${answer['state']}'));
-  final window = FilmWindow(logger: logger);
+  final plane = FilmPlane(NativePlane(), appId: _id, logger: logger);
+  final window = FilmWindow(logger: logger, plane: plane);
   _say('film window ${await window.open(isFree: true)}');
   await window.show(const Rect.fromLTWH(0, 0, 720, 576), place: const Rect.fromLTWH(320, 180, 1280, 720));
   // The real app has much to do before it gets there, and somebody may open it again meanwhile.
@@ -82,14 +86,14 @@ Future<void> _hear() async {
   await WebosLinks().begin((address) {
     _say('address $address');
     if (address == _film) {
-      unawaited(_play(window, services, logger));
+      unawaited(_play(window, plane, services, logger));
     }
   });
 }
 
 /// It never ends: whoever ends the app does so in the middle of it.
-Future<void> _play(FilmWindow window, TvServices services, Logger logger) async {
-  final service = ServiceFilms(services, appId: Platform.environment['FLUTTER_APP_ID']!);
+Future<void> _play(FilmWindow window, FilmPlane plane, TvServices services, Logger logger) async {
+  final service = ServiceFilms(services, appId: _id, plane: plane);
   final films = FilmLibrary(
     FilmsOfTv(library: NativeFilms(), service: service, logger: logger),
     logger: logger,

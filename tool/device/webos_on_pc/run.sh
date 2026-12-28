@@ -26,9 +26,11 @@ touch "$STAND_IN"
 mkdir -p /out/lib
 compiler=(arm-linux-gnueabi-g++) libraries=/tv:/out/lib tv=(qemu-arm-static)
 if [[ ${WEBOS:-} == 4 ]]; then
-  # Everything of that time, see the Dockerfile. What is in C++ comes from the compiler of the app, which brings its own library for that.
-  compiler=(/made/kit/bin/arm-webos-linux-gnueabi-g++ -static-libstdc++ -static-libgcc)
+  # Everything of that time, see the Dockerfile. The compiler of the app makes what runs with that as well.
+  kit=/made/kit/bin/arm-webos-linux-gnueabi OLD_TV=yes
+  compiler=("$kit-g++" -static-libstdc++ -static-libgcc)
   tv=(/tv4/old_kernel qemu-arm-static -L /old) libraries=/tv4:/old/lib/arm-linux-gnueabi:/old/usr/lib/arm-linux-gnueabi:/out/lib
+  "$kit-gcc" -O1 -fPIC -shared -Wl,-soname,libAcbAPI.so.1 /stand_ins/acb.c -lpthread -o /out/lib/libAcbAPI.so.1
 fi
 make_library() { "${compiler[@]}" -std=c++17 -O1 -fPIC -shared -Wl,-Bsymbolic -Wl,-soname,"$1" -I/ndl "${@:2}" -o "/out/lib/$1"; }
 make_library libNDL_media.so.1 ${OLD_TV:+-DOLD_TV} "/stand_ins/$source"

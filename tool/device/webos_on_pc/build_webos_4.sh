@@ -14,9 +14,6 @@ library() {
 library libwayland-webos-client.so.1 webos-shell.c webos-input-manager.c text.c "$old/libwayland-client.so.0"
 library libPmLogLib.so.3 /code/pmlog.c
 library libluna-service2.so.3 /code/luna-service2.c "/old/lib/$arm/libglib-2.0.so.0"
-# Theirs lacks what the app needs for films, and says so by not having it.
-echo 'int NDL_MediaInit(int unused) { return -1; } int NDL_MediaLoadWithOption(const char* address, const char* options) { return -1; }' >ndl.c
-library libNDL_media.so.1 ndl.c
 gcc -O1 -Wall -Werror -o /tv4/old_kernel /code/old_kernel.c
 [ -e "$old/libwayland-egl.so.1" ] || ln -s "$(basename "$(find "$old" -name 'libwayland-egl.so.*' | head -1)")" "$old/libwayland-egl.so.1"
 ln -sf libwayland-egl.so.1 "$old/libwayland-egl.so"

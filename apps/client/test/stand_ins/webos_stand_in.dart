@@ -131,6 +131,23 @@ class _MediaService {
   }
 }
 
+/// The way to the plane of a TV with webOS 4, compiled in the same way.
+Future<DynamicLibrary> openPlane(Directory folder) =>
+    _compile('c++', 'webos/runner/plane.cc', '${folder.path}/libplane.so');
+
+/// And what stands in for the library of that TV. From then on [openPlane] finds it.
+Future<DynamicLibrary> openPlaneOfTv(Directory folder) =>
+    _compile('cc', 'test/stand_ins/acb.c', '${folder.path}/libAcbAPI.so.1');
+
+Future<DynamicLibrary> _compile(String compiler, String source, String library) async {
+  final result = await Process.run(compiler, [
+    ...['-O1', '-fPIC', '-shared', '-pthread', source],
+    ...['-Wl,-soname,${library.split('/').last}', '-o', library, '-ldl'],
+  ]);
+  expect(result.exitCode, 0, reason: '${result.stderr}');
+  return DynamicLibrary.open(library);
+}
+
 /// A TV that has a window for every film.
 void giveWindows(TestDefaultBinaryMessenger messenger) => messenger.setMockMethodCallHandler(
   const MethodChannel('everyfin/film_windows'),

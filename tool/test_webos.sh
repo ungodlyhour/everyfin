@@ -2,6 +2,7 @@
 # Tries the program around the app for LG TVs on a pretended TV, with an app that writes down what it hears
 # (apps/client/test/webos/hearing_app.dart). It takes some minutes, and needs what tool/build_webos.sh needs. PACKAGE=<file> tries one
 # that was built before. Nothing of this proves what a real TV does.
+# FOR_WEBOS_4=yes WEBOS=4 tries the package for TVs of 2018 and 2019 on one of those, where films lie on a plane and not in windows.
 set -uo pipefail
 source "$(dirname "$0")/env.sh"
 [ -d "$webos_engine_root/engine" ] || { echo "the program for LG TVs on a pretended TV, because tool/setup.sh webos was not run"; exit 77; }
@@ -40,8 +41,15 @@ expect_once() {
 }
 both() { cat "$out/app.log" "$out/tv.log" >"$out/both.log"; }
 
+answers=$root/tool/device/webos_on_pc/answers.txt patience=0.6 kinds=("" yes)
+window="heard: film window _Window_Id_1" place="shows 0,0 720x576 of 0,0 720x576 at 320,180 1280x720" gone="_Window_Id_1 is gone"
+if [ "${WEBOS:-}" = 4 ]; then
+  answers=$root/tool/device/webos_on_pc/answers_webos_4.txt patience=1.2 kinds=(yes)
+  window="heard: film window plane" place=$window gone="\[plane\] given back"
+fi
+
 buttons=(red green yellow blue channelup channeldown guide play pause stop rewind forward up down left right ok back)
-PATIENCE=0.6 try "The remote" "${buttons[@]}" 1 9 0 293 294 289 290 291 292 303 614 614 hold:down move:"500 300" up move:"600 300" click wheel:1
+PATIENCE=$patience try "The remote" "${buttons[@]}" 1 9 0 293 294 289 290 291 292 303 614 614 hold:down move:"500 300" up move:"600 300" click wheel:1
 both
 for button in "${buttons[@]}" 1 9 0; do expected+=("heard: button down $button\$" "heard: button up $button\$"); done
 expect "every button of Linux" "${expected[@]}"
@@ -63,8 +71,8 @@ expect "its language, and another one" "heard: language de-DE" "heard: language 
 expect "its services answer, once and again and again" "heard: answer {returnValue: true, utc" "heard: no answer null" "heard: power, asked once: Active\$" \
   "heard: power Active\$" "heard: power Active Standby"
 expect_once "and not whoever has asked for one answer and has it" "\[bus\] -> getPowerState .*Active Standby"
-expect "a window for films" "heard: film window _Window_Id_1"
-expect "a film has its place" "shows 0,0 720x576 of 0,0 720x576 at 320,180 1280x720"
+expect "a window for films" "$window"
+expect "a film has its place" "$place"
 expect "out of sight and back" "heard: state paused" "heard: state resumed"
 expect "a button counts as let go once somebody else has the buttons" "heard: button down left" "heard: button up left" "heard: button down left"
 expect "and once another app is in front, which hears the end of it" "heard: button down right" "heard: button up right" "heard: button down right"
@@ -97,8 +105,8 @@ expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"
 
-for old in "" yes; do
-  OLD_TV=$old PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film${old:+, on a TV with webOS 5}" \
+for old in "${kinds[@]}"; do
+  OLD_TV=$old PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film${old:+, on a TV before webOS 26}" \
     film:"unload.after=800" wait:8 end wait:3
   both
   if [ "$old" ]; then
@@ -109,7 +117,7 @@ for old in "" yes; do
   expect "a film plays" "heard: film plays"
   expect "the app ends by itself, as after a word" "The app ended with 0\$"
   expect "and with all that belongs to an end" "The program ends by itself"
-  expect "its window goes" "_Window_Id_1 is gone"
+  expect "its window goes" "$gone"
   expect_none "and no film outlives that" "the TV freezes"
 done
 
@@ -119,9 +127,9 @@ expect "it says so and ends" "The app ended with 1\$" "The app got no window"
 expect_none "and does not crash" "ended by signal"
 
 # A TV that does not know the app.
-answers=$root/.toolchain/webos_answers.txt
-sed '/registerNativeApp/d' "$root/tool/device/webos_on_pc/answers.txt" >"$answers"
-ANSWERS=$answers OLD_TV=yes try "A TV that refuses" again wait:12
+ignorant=$root/.toolchain/webos_answers.txt
+sed '/registerNativeApp/d' "$answers" >"$ignorant"
+ANSWERS=$ignorant OLD_TV=yes try "A TV that refuses" again wait:12
 both
 expect "a refusal is written down" "The TV says of the app: .*Service does not exist"
 expect "what follows from it" "starts it anew" "heard: size"

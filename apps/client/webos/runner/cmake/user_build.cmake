@@ -9,6 +9,7 @@ set(USER_APP_SRCS
   everyfin/ending.cc
   everyfin/everyfin.cc
   everyfin/films.cc
+  everyfin/plane.cc
   everyfin/service_films.cc
   everyfin/start.cc
   everyfin/waiting.cc
@@ -30,5 +31,5 @@ set(USER_APP_INCLUDE_DIRS
 set(USER_APP_LIBRARIES glib-2.0 luna-service2 PmLogLib dl pthread)
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++ -static-libgcc -Wl,-rpath,'$ORIGIN/lib' \
 -Wl,-z,origin -Wl,--gc-sections -Wl,--as-needed -Wl,--allow-shlib-undefined")
-# Dart finds the functions of films.cc by their names.
+# Dart finds the functions of films.cc and plane.cc by their names.
 set(CMAKE_ENABLE_EXPORTS ON)

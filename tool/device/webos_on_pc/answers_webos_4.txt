@@ -2,7 +2,6 @@ com.palm.systemservice/time/getSystemTime {"returnValue":true,"utc":1798250000,"
 com.webos.applicationManager/getAppLifeEvents
 com.webos.applicationManager/launch {"returnValue":true,"appId":"com.webos.app.browser","instanceId":"1"}
 com.webos.applicationManager/registerNativeApp {"returnValue":true,"subscribed":true,"message":"registered"}
-com.webos.media/setVolume {"returnValue":true}
 com.webos.service.arccontroller/getARCState
 com.webos.service.bus/signal/registerServerStatus
 com.webos.service.config/getConfigs {"returnValue":true,"configs":{"tv.config.supportDolbyTVATMOS":true,"tv.model.soundModeType":"Dolby Atmos","tv.config.supportDolbyHDRContents":true,"tv.hw.ddrSize":"2.5G","tv.hw.displayType":"OLED","tv.hw.panelResolution":"UD","tv.model.modelname":"OLED55C9PLA","tv.model.supportHDR":true,"tv.model.TVBrandName":"LG","tv.model.TVManufacturer":"LG Electronics","tv.nyx.firmwareVersion":"05.50.00","tv.nyx.platformVersion":"4.10.2"},"missingConfigs":[]}
@@ -11,4 +10,5 @@ com.webos.service.tv.systemproperty/getSystemInfo {"returnValue":true,"ddrSize":
 com.webos.service.tvpower/power/getPowerState
 com.webos.service.tvpower/power/registerScreenSaverRequest {"returnValue":true,"subscribed":true}
 com.webos.service.tvpower/power/responseScreenSaverRequest {"returnValue":true}
+com.webos.service.tvpower/power2/getPowerState {"returnValue":true,"subscribed":true,"state":"Active"}
 com.webos.settingsservice/getSystemSettings {"returnValue":true,"settings":{"localeInfo":{"locales":{"UI":"de-DE","TV":"de-DE","FMT":"de-DE","STT":"de-DE"},"clock":"locale","timezone":""},"audioGuidance":"off"}}

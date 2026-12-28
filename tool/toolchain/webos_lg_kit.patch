@@ -1,42 +1,44 @@
 diff --git a/apps/client/lib/platform/webos/player_window.dart b/apps/client/lib/platform/webos/player_window.dart
 --- a/apps/client/lib/platform/webos/player_window.dart
 +++ b/apps/client/lib/platform/webos/player_window.dart
-@@ -5,12 +5,13 @@ import 'package:flutter/services.dart';
- 
+@@ -6,13 +6,13 @@ import 'package:flutter/services.dart';
  import '../../constants.dart';
+ import 'film_plane.dart';
  
 -/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the program around the app does that
--/// (`webos_window.cc`). It stays for as long as somebody can see the app: a TV can freeze when it goes before the film in it.
+-/// (`webos_window.cc`). It stays for as long as somebody can see the app: a TV can freeze when it goes before the film in it. A TV with
+-/// webOS 4 makes none, and has a [FilmPlane] instead.
 +/// The window behind the app that an LG TV shows films in. It makes one when it is asked to, and the engine of LG does that
 +/// (`webos/exported_windows`, as LG's video_player uses it). It stays for as long as somebody can see the app: a TV can freeze
 +/// when it goes before the film in it.
  class FilmWindow {
-   FilmWindow({required Logger logger}) : _logger = logger;
+   FilmWindow({required Logger logger, FilmPlane? plane}) : _logger = logger, _plane = plane;
  
 -  static const _channel = MethodChannel('everyfin/film_windows');
 +  static const _channel = MethodChannel('webos/exported_windows');
  
    final Logger _logger;
-   String? _name;
-@@ -34,16 +35,16 @@ class FilmWindow {
+   final FilmPlane? _plane;
+@@ -44,9 +44,9 @@ class FilmWindow {
+       return FilmPlane.window;
+     }
  
-   Future<String> _make(String? last, {required bool isFree}) async {
-     _isStale = false;
 -    final name = await _ask<String>('open', const <String, Object?>{});
 +    final name = await _ask<String>('create', const <String, Object?>{});
-     if (last != null && isFree) {
+     if (last != null && last != FilmPlane.window && isFree) {
 -      await _ask<void>('close', {'name': last});
 +      await _ask<void>('dispose', {'windowId': last});
      }
-     return (_name = name) ?? '';
+     _name = name ?? ((_plane?.open() ?? false) ? FilmPlane.window : null);
+     return _name ?? '';
+@@ -56,7 +56,7 @@ class FilmWindow {
+   Future<void> show(Rect part, {required Rect place}) async {
+     // The plane shows all of it, on the whole screen.
+     if (_name != FilmPlane.window) {
+-      await _ask<void>('place', {'name': _name, 'part': _toList(part), 'place': _toList(place)});
++      await _ask<void>('resize', {'windowId': _name, 'srcRect': _toList(part), 'dstRect': _toList(place)});
+     }
    }
- 
-   /// Shows the [part] of the picture in that [place] of the app, both in pixels.
-   Future<void> show(Rect part, {required Rect place}) =>
--      _ask('place', {'name': _name, 'part': _toList(part), 'place': _toList(place)});
-+      _ask('resize', {'windowId': _name, 'srcRect': _toList(part), 'dstRect': _toList(place)});
- 
-   static List<int> _toList(Rect rect) => [rect.left.round(), rect.top.round(), rect.width.round(), rect.height.round()];
  
 diff --git a/apps/client/lib/platform/webos/tv_services.dart b/apps/client/lib/platform/webos/tv_services.dart
 --- a/apps/client/lib/platform/webos/tv_services.dart
@@ -186,11 +188,13 @@ diff --git a/apps/client/lib/platform/webos/webos_platform.dart b/apps/client/li
  class WebosPlatform implements ClientPlatform {
    WebosPlatform._({
      required WebosFacts facts,
-@@ -49,15 +49,7 @@ class WebosPlatform implements ClientPlatform {
+@@ -49,17 +49,7 @@ class WebosPlatform implements ClientPlatform {
         _http = http;
  
    /// What only the TV's package holds, by its name, and the file with its licence.
 -  static const licences = {
+-    // How a film gets onto the plane of a TV with webOS 4 is after LG's browser, which is made of theirs.
+-    'Chromium': 'chromium',
 -    'GCC': 'gcc_libraries',
 -    'RapidJSON': 'rapidjson',
 -    'Wayland': 'wayland_protocols',

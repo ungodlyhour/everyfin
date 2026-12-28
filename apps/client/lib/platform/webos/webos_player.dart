@@ -12,6 +12,7 @@ import '../../dev/timing.dart';
 import '../../picture_area.dart';
 import '../shared/network_tables.dart';
 import '../shared/player_calls.dart';
+import 'film_plane.dart';
 import 'player_events.dart';
 import 'player_library.dart';
 import 'player_services.dart';
@@ -38,13 +39,14 @@ class WebosPlayer implements VideoPlayer {
   /// With all that a TV has for it. The [appId] is the name that the TV knows the app by.
   factory WebosPlayer.onTv(TvServices services, {required Logger logger, required String appId}) {
     final others = PlayerServices(services, logger: logger, appId: appId);
-    final service = ServiceFilms(services, appId: appId);
+    final plane = FilmPlane(NativePlane(), appId: appId, logger: logger);
+    final service = ServiceFilms(services, appId: appId, plane: plane);
     return WebosPlayer(
       films: FilmLibrary(
         FilmsOfTv(library: NativeFilms(), service: service, logger: logger, isServiceWanted: filmsByService),
         logger: logger,
       ),
-      window: FilmWindow(logger: logger),
+      window: FilmWindow(logger: logger, plane: plane),
       appId: appId,
       askShownRange: others.askShownRange,
       changeVolume: (film, volume) async =>

@@ -124,6 +124,7 @@ typedef struct {
   struct weston_curtain* picture;
 } FilmWindow;
 static struct weston_layer films;
+static const float GREEN = 0.6;
 
 static const char* describe(const struct weston_region* region, char* text, size_t size) {
   const pixman_box32_t* box = pixman_region32_extents((pixman_region32_t*)&region->region);
@@ -131,6 +132,29 @@ static const char* describe(const struct weston_region* region, char* text, size
   return text;
 }
 static int name_film(struct weston_surface* surface, char* text, size_t size) { return snprintf(text, size, "film"); }
+static struct weston_curtain* add_picture(int left, int top, int width, int height, float green) {
+  struct weston_curtain_params look = {
+      .get_label = name_film,
+      .g = green,
+      .a = 1,
+      .pos = {.c = weston_coord(left, top)},
+      .width = width,
+      .height = height,
+  };
+  struct weston_curtain* picture = weston_shell_utils_curtain_create(compositor, &look);
+  weston_surface_map(picture->view->surface);
+  weston_view_move_to_layer(picture->view, &films.view_list);
+  return picture;
+}
+// On a TV with webOS 4 films lie on one plane, see acb.c among the stand-ins of the app.
+static void change_plane(bool has_picture) {
+  enum { WIDTH = 1920, HEIGHT = 1080 };
+  static struct weston_curtain* plane;
+  if (plane) {
+    weston_shell_utils_curtain_destroy(plane);
+  }
+  plane = add_picture(0, 0, WIDTH, HEIGHT, has_picture ? GREEN : 0);
+}
 static void crop_film(struct wl_client* client, struct wl_resource* resource, struct wl_resource* whole,
                       struct wl_resource* part, struct wl_resource* place) {
   FilmWindow* film = wl_resource_get_user_data(resource);
@@ -143,17 +167,7 @@ static void crop_film(struct wl_client* client, struct wl_resource* resource, st
   }
   const pixman_box32_t* box =
       pixman_region32_extents(&((struct weston_region*)wl_resource_get_user_data(place))->region);
-  struct weston_curtain_params green = {
-      .get_label = name_film,
-      .g = 0.6,
-      .a = 1,
-      .pos = {.c = weston_coord(box->x1, box->y1)},
-      .width = box->x2 - box->x1,
-      .height = box->y2 - box->y1,
-  };
-  film->picture = weston_shell_utils_curtain_create(compositor, &green);
-  weston_surface_map(film->picture->view->surface);
-  weston_view_move_to_layer(film->picture->view, &films.view_list);
+  film->picture = add_picture(box->x1, box->y1, box->x2 - box->x1, box->y2 - box->y1, GREEN);
 }
 static void place_film(struct wl_client* client, struct wl_resource* resource, struct wl_resource* part,
                        struct wl_resource* place) {
@@ -338,6 +352,9 @@ static void obey(const char* line) {
   }
   if (IS("state") && window) {
     change_state(first);
+  }
+  if (IS("plane")) {
+    change_plane(first);
   }
   if (IS("close") && window) {
     wl_webos_shell_surface_send_close(window);

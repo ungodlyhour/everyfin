@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../constants.dart';
+import 'film_plane.dart';
 import 'player_library.dart';
 import 'tv_services.dart';
 
@@ -12,7 +13,11 @@ import 'tv_services.dart';
 /// bus, and events come out. What it takes and says is in its open version (https://github.com/webosose/umediaserver), and in what LG's
 /// open browser does with it (`media/neva/webos` in https://github.com/webosose/chromium120).
 class ServiceFilms implements Films {
-  ServiceFilms(this._services, {required String appId}) : _client = 'com.webos.media.client.$appId';
+  ServiceFilms(this._services, {required String appId, FilmPlane? plane})
+    : _client = 'com.webos.media.client.$appId',
+      _plane = plane {
+    plane?.onRefused = _onRefused;
+  }
 
   static const _service = 'com.webos.media';
 
@@ -23,6 +28,9 @@ class ServiceFilms implements Films {
   static const _longestLoad = Duration(minutes: 1);
 
   final TvServices _services;
+
+  /// Where a TV with webOS 4 shows them. All others do that by themselves.
+  final FilmPlane? _plane;
 
   /// Only who is called like this may ask for a film. The service has one for each name, and ends it when that begins another or no
   /// longer listens. So each place has a name of its own.
@@ -87,10 +95,15 @@ class ServiceFilms implements Films {
   _Film _find(int place) => _films[place] ?? (throw const _No('There is no film'));
 
   Future<int> _load(int place, {required String address, required String options}) async {
+    final how = jsonDecode(options) as TvAnswer;
+    if (_plane?.isOpen ?? false) {
+      // Somebody's TV with webOS 4 took a film that came with this, and never fetched it.
+      how.remove('mediaTransportType');
+    }
     final answer = await _put(
       place,
       'load',
-      {'uri': address, 'type': 'media', 'payload': jsonDecode(options)},
+      {'uri': address, 'type': 'media', 'payload': how},
       // Whoever asked gives up sooner. But a film that comes late has to go as well, and nobody can name it before this answer.
       limit: _longestLoad,
     );
@@ -147,6 +160,8 @@ class ServiceFilms implements Films {
       return FilmAnswer.nothingThere;
     }
 
+    film.isLeaving = true;
+    _plane?.leave(film.id);
     final answer = await _put(place, 'unload', {'mediaId': film.id});
     if (answer?['returnValue'] == false && answer!.containsKey('mediaId')) {
       // It comes from the service itself, whose one reason in the open version is that it knows no such film.
@@ -193,6 +208,9 @@ class ServiceFilms implements Films {
     }
 
     film.hear(event);
+    if (!film.isLeaving) {
+      _plane?.hear(film.id, event);
+    }
     if (event.containsKey('unloadCompleted')) {
       _forget(place, film);
     } else if (event.containsKey('loadCompleted')) {
@@ -216,6 +234,14 @@ class ServiceFilms implements Films {
     );
   }
 
+  void _onRefused(String name) {
+    for (final MapEntry(key: place, value: film) in _films.entries.where((entry) => entry.value.id == name).toList()) {
+      _onEvent(place, film, {
+        'error': {'errorCode': 0, 'errorText': 'It has no plane for the film'},
+      });
+    }
+  }
+
   void _forget(int place, _Film film) {
     _films.remove(place);
     film.farewell?.cancel();
@@ -235,6 +261,9 @@ class _Film {
   /// Ends what the service says of it.
   late final VoidCallback hangUp;
   Timer? farewell;
+
+  /// It was told to go. What it says until then is no longer for the plane, which may have another one.
+  bool isLeaving = false;
 
   /// Which kind each sound is, in the order of the TV, and the number of the one that plays.
   List<Object?> sounds = const [];

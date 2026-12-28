@@ -18,6 +18,7 @@ res/flutter_assets/assets/fonts/Figtree.ttf
 res/flutter_assets/assets/i18n/en.json
 res/flutter_assets/assets/i18n/languages.json
 res/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
+res/flutter_assets/assets/licences/chromium.txt
 res/flutter_assets/assets/licences/figtree.txt
 res/flutter_assets/assets/licences/flutter_embedded_linux.txt
 res/flutter_assets/assets/licences/flutter_tizen.txt

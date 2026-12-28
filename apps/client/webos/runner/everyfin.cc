@@ -17,6 +17,7 @@
 #include "ending.h"
 #include "films.h"
 #include "flutter/shell/platform/linux_embedded/window/webos_window.h"
+#include "plane.h"
 #include "rapidjson/document.h"
 #include "rapidjson/pointer.h"
 #include "start.h"
@@ -156,5 +157,6 @@ int main(int count, char** arguments) {
   // Before the window goes away: a TV may freeze when a film outlives the window that shows it.
   EndFilms();
   channels.EndFilms();
+  EndPlane();
   return EXIT_SUCCESS;
 }

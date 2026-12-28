@@ -50,6 +50,8 @@ class WebosPlatform implements ClientPlatform {
 
   /// What only the TV's package holds, by its name, and the file with its licence.
   static const licences = {
+    // How a film gets onto the plane of a TV with webOS 4 is after LG's browser, which is made of theirs.
+    'Chromium': 'chromium',
     'GCC': 'gcc_libraries',
     'RapidJSON': 'rapidjson',
     'Wayland': 'wayland_protocols',
