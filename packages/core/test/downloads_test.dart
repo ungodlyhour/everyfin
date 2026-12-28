@@ -1360,6 +1360,27 @@ void main() {
       expect([for (final title in ctx.of().wishes.single.titles) title.id], ['s1e1', 's1e3', 's1e4']);
     });
 
+    for (final (name, readyCount, quality) in [
+      ('more of them', 4, Quality.best),
+      ('another quality', nextEpisodeCount, const Quality.upTo(1000)),
+    ]) {
+      test('that were taken away do not come back with $name', () async {
+        await ctx.run(() => ctx.of().removeTitles({'s1e2'}));
+        await ctx.take('series', kind: DownloadKind.next, readyCount: readyCount, quality: quality);
+        await ctx.run(ctx.of().refresh);
+        expect(listWanted(), ['s1e1', 's1e3', 's1e4', if (readyCount > nextEpisodeCount) 's1e5']);
+        await ctx.restart();
+        expect(ctx.of().wishes.single.refused, {'s1e2'});
+      });
+    }
+
+    test('that were taken away come again once nothing of the series was wanted any more', () async {
+      await ctx.run(() => ctx.of().removeTitles({'s1e2'}));
+      await ctx.run(ctx.of().removeAll);
+      await ctx.take('series', kind: DownloadKind.next);
+      expect(listWanted(), ['s1e1', 's1e2', 's1e3']);
+    });
+
     test('that were watched make room, and come again for whoever begins anew', () async {
       home.mark('s1e1', {'Played': true});
       await ctx.run(ctx.of().refresh);

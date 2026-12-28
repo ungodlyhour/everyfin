@@ -538,7 +538,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }) async {
     final round = _round;
     final finder = _newFinder();
-    final titles = await finder.getTitles(item, kind, readyCount: readyCount);
+    final titles = await finder.getTitles(
+      item,
+      kind,
+      readyCount: readyCount,
+      refused: findNextOf(item)?.refused ?? const {},
+    );
     final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
     return DownloadOffer(
       kind: kind,
@@ -714,23 +719,25 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
 
     // What is just being written down is known then, and has this wish as well.
-    await _inTurn(
-      () => _downloads.put(
+    await _inTurn(() {
+      final before = wishes.where((wish) => wish.key == offer.key).firstOrNull;
+      return _downloads.put(
         _account.id,
         DownloadWish(
           kind: offer.kind,
-          titles: offer.kind == DownloadKind.next ? _withHere(offer.key!, titles) : titles,
+          titles: offer.kind == DownloadKind.next ? _withHere(before, titles) : titles,
           addedAt: _now(),
           holder: offer.holder,
           parents: offer.parents,
+          refused: before?.refused ?? const {},
           mayCost: mayCost,
           quality: offer.quality,
           readyCount: offer.readyCount,
-          removesWatched: removesWatched ?? wishes.where((wish) => wish.key == offer.key).firstOrNull?.removesWatched,
+          removesWatched: removesWatched ?? before?.removesWatched,
         ).map(_bringUpToDate),
         outdated: _listOutdated(titles),
-      ),
-    );
+      );
+    });
     if (!isAll) {
       unawaited(refreshAgain());
     }
@@ -743,14 +750,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         for (final title in wish.titles) title.id!: title,
   };
 
-  /// The next episodes with those that are here of the wish with this [key]. Nobody has said that these are to go.
-  List<BaseItemDto> _withHere(String key, List<BaseItemDto> next) {
+  /// The next episodes with those that are here of what was wanted [before]. Nobody has said that these are to go.
+  List<BaseItemDto> _withHere(DownloadWish? before, List<BaseItemDto> next) {
     final ids = {for (final title in next) title.id};
-    return [
-      ...next,
-      for (final wish in wishes)
-        if (wish.key == key) ...listHere(wish).where((title) => !ids.contains(title.id)),
-    ]..sort(byNumber);
+    return [...next, if (before != null) ...listHere(before).where((title) => !ids.contains(title.id))]..sort(byNumber);
   }
 
   /// [item] from an offer with what is known of it by now. Someone may have taken a while to choose.
