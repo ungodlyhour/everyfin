@@ -64,6 +64,7 @@ void main() {
       final DownloadWish(:readyCount, :removesWatched) = home.here.wishes.last;
       expect((readyCount, removesWatched), (2, true));
       expect([for (final wish in home.nights.wishes) wish['source']], ['e1', 'e2']);
+      expect(home.ctx.session.preferences.readyCount.value, 2);
       await home.finish();
     });
 
@@ -179,16 +180,17 @@ void main() {
   });
 
   group('on the page of the device', () {
-    Future<Map<String, String?>> openPage(DownloadsHome home) async {
+    Future<List<(String, String?)>> openPage(DownloadsHome home) async {
       openHere(aroundOf(home.ctx.tester));
       await home.ctx.settle();
-      return {for (final row in home.ctx.tester.widgetList<PictureRow>(find.byType(PictureRow))) row.title: row.detail};
+      final rows = home.ctx.tester.widgetList<PictureRow>(find.byType(PictureRow));
+      return [for (final row in rows) (row.title, row.detail)];
     }
 
     testWidgets('it says of a series that they are kept ready', (tester) async {
       final home = DownloadsHome(tester)..have(['series']);
       await home.start();
-      expect((await openPage(home))['Harbour Lights'], '2 episodes · 8 MB · keeps 3 ready · H.264 · 1080p');
+      expect(await openPage(home), contains(('Harbour Lights', '2 episodes · 8 MB · keeps 3 ready · H.264 · 1080p')));
       await home.finish();
     });
 
@@ -196,7 +198,7 @@ void main() {
       final home = DownloadsHome(tester)..have(['season', 'series'], missing: {'e2'}, isPaused: true);
       await home.start();
       final rows = await openPage(home);
-      expect(rows.keys, ['Harbour Lights · Season 1', 'Harbour Lights']);
+      expect([for (final (title, _) in rows) title], ['Harbour Lights · Season 1', 'Harbour Lights']);
       await home.here.remove(home.here.wishes.first);
       await home.ctx.settle();
       expect(find.text('1 of 2 · Paused'), findsOneWidget);
