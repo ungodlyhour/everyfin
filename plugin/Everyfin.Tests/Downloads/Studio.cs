@@ -97,6 +97,7 @@ internal sealed class Studio : IPlace, IDisposable
         Kept = new(Jellyfin.Paths);
         Orders = NewOrders();
         Watching = Jellyfin.NewWatching();
+        Taking = new(Jellyfin.DeviceManager);
     }
 
     public Inside Jellyfin { get; } = new();
@@ -117,6 +118,8 @@ internal sealed class Studio : IPlace, IDisposable
     public Kept Kept { get; }
 
     public Watching Watching { get; }
+
+    public TakingAlong Taking { get; }
 
     public Orders Orders { get; private set; }
 
@@ -221,7 +224,7 @@ internal sealed class Studio : IPlace, IDisposable
 
     public Film Find(Film film) => Orders.Films.Single(one => one.Id == film.Id);
 
-    public Versions NewVersions() => new(_library, _users, _sources, Watching);
+    public Versions NewVersions() => new(_library, _users, _sources, Taking);
 
     public Lines NewLines() => new(_helper, _encoder, _configuration);
 
@@ -241,7 +244,7 @@ internal sealed class Studio : IPlace, IDisposable
     /// <summary>Everything of Jellyfin that the feature needs, and in the last line what subtitles do, which the tests hurry as well.</summary>
     public void AddTo(IServiceCollection services) => services
         .AddSingleton(_users).AddSingleton(_library).AddSingleton(_sources).AddSingleton(_encoder).AddSingleton(_configuration).AddSingleton(_helper)
-        .AddSingleton<ISessionManager>(Jellyfin.SessionManager).AddSingleton<ITaskManager>(Jellyfin.TaskManager).AddSingleton<ILiveTvManager>(Jellyfin.Tv)
+        .AddSingleton<ISessionManager>(Jellyfin.SessionManager).AddSingleton<ITaskManager>(Jellyfin.TaskManager).AddSingleton(Jellyfin.DeviceManager).AddSingleton<ILiveTvManager>(Jellyfin.Tv)
         .AddSingleton(_subtitles).AddSingleton(_places).AddSingleton(JellyfinStub.Create<IAttachmentExtractor>()).AddSingleton(JellyfinStub.Create<ITVSeriesManager>())
         .AddSingleton(JellyfinStub.Create<IUserDataManager>(("add_UserDataSaved", _ => null))).AddSingleton(JellyfinStub.Create<IApplicationHost>(("get_ApplicationVersion", _ => new Version(12, 4, 0))));
 

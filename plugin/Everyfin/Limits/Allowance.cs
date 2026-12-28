@@ -32,6 +32,7 @@ internal sealed class Allowance(LimitsNote note)
     private DateOnly _today = note.Today ?? note.Day;
     private TimeSpan _used = TimeSpan.FromSeconds(note.Seconds);
     private Gifts _gifts = new(note.Gifts);
+    private readonly Away _away = new(note.Away);
 
     // Of this day, and of the one before: whoever got no answer in the night sends it once more in the new day.
     private string[] _orders = note.Orders?.Split(' ') ?? [];
@@ -90,7 +91,7 @@ internal sealed class Allowance(LimitsNote note)
         {
             lock (_turn)
             {
-                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today, _gifts.Note, Join(_orders), Join(_oldOrders));
+                return new(_day, (_used - _last.Unconfirmed).TotalSeconds, _today == _day ? null : _today, _gifts.Note, Join(_orders), Join(_oldOrders), _away.Note);
             }
         }
     }
@@ -162,6 +163,42 @@ internal sealed class Allowance(LimitsNote note)
         }
     }
 
+    /// <summary>
+    /// Counts what a device has watched on a day without the server, all of that day each time. A day that is over is over, and one that is still
+    /// to come has so much less.
+    /// </summary>
+    /// <param name="name">Of what that device counts.</param>
+    public void Report(string name, DateOnly day, TimeSpan watched)
+    {
+        lock (_turn)
+        {
+            if (day < _day)
+            {
+                return;
+            }
+
+            var added = _away.Add(day, name, watched);
+            _used += day == _day ? added : TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>How it stands with so many days from this one on, for a device that counts by itself.</summary>
+    /// <param name="name">Of what that device counts.</param>
+    public IReadOnlyList<AwayDay> Plan(string name, int days)
+    {
+        lock (_turn)
+        {
+            return
+            [
+                .. Enumerable.Range(0, days).Select(_day.AddDays).Select(day =>
+                {
+                    var (whole, used) = day == _day ? (GetWhole(), _used) : (Rule.On(day), _away.On(day));
+                    return new AwayDay(day, whole, used < whole ? whole - used : TimeSpan.Zero, _away.On(day, name));
+                }),
+            ];
+        }
+    }
+
     /// <summary>Counts what was watched since the last time, and returns what the person has to be told now.</summary>
     /// <param name="today">What the clock says. It may have been put back, or have been years ahead: a new day is one that comes after another.</param>
     /// <param name="now">By the clock that only runs, as what is unreported has it.</param>
@@ -175,7 +212,8 @@ internal sealed class Allowance(LimitsNote note)
         {
             if (today > _today && today != _day)
             {
-                (_day, _used, _gifts, _last) = (today, TimeSpan.Zero, new(), new());
+                _away.ForgetBefore(today);
+                (_day, _used, _gifts, _last) = (today, _away.On(today), new(), new());
                 (_orders, _oldOrders) = ([], _orders);
             }
 
@@ -255,3 +293,9 @@ internal sealed class Allowance(LimitsNote note)
         return _used < _end ? null : Word.Over;
     }
 }
+
+/// <summary>A day as a device needs it that counts by itself.</summary>
+/// <param name="Whole">For all of it, with what was given.</param>
+/// <param name="Left">Of that, as far as the server knows.</param>
+/// <param name="Counted">What it knows from that very device.</param>
+internal sealed record AwayDay(DateOnly Day, TimeSpan Whole, TimeSpan Left, TimeSpan Counted);

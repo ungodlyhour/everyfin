@@ -1,6 +1,10 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
+using Jellyfin.Data.Dtos;
+using Jellyfin.Data.Queries;
+using Jellyfin.Database.Implementations.Entities.Security;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Devices;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
@@ -41,6 +45,9 @@ public sealed class Inside : IDisposable
             ("remove_PlaybackStopped", given => _stopped -= (EventHandler<PlaybackStopEventArgs>)given[0]!));
         TaskManager = JellyfinStub.Create<ITaskManager>(("get_ScheduledTasks", _ => Tasks.Select(NewTask).ToArray()));
         Library = JellyfinStub.Create<ILibraryManager>(("GetItemById", asked => FindTitle((Guid)asked[0]!)));
+        DeviceManager = JellyfinStub.Create<IDeviceManager>(
+            ("GetDevices", asked => new QueryResult<Device>([.. Devices.Where(device => Fits(device, (DeviceQuery)asked[0]!))])),
+            ("GetDeviceOptions", asked => DeviceNames.TryGetValue((string)asked[0]!, out var name) ? new DeviceOptionsDto { CustomName = name } : null));
         Tv = JellyfinStub.Create<ILiveTvManager>(("GetTimers", given => FindTimers((TimerQuery)given[0]!, (CancellationToken)given[1]!)));
     }
 
@@ -55,6 +62,14 @@ public sealed class Inside : IDisposable
     public ILibraryManager Library { get; }
 
     public ILiveTvManager Tv { get; }
+
+    public IDeviceManager DeviceManager { get; }
+
+    /// <summary>Where people are signed in.</summary>
+    public List<Device> Devices { get; } = [];
+
+    /// <summary>What an administrator calls some of them.</summary>
+    public Dictionary<string, string> DeviceNames { get; } = [];
 
     public List<SessionInfo> Sessions { get; } = [];
 
@@ -77,6 +92,14 @@ public sealed class Inside : IDisposable
     public Func<CancellationToken, Task>? AskingForRecordings { get; set; }
 
     public string At(string path) => Path.Combine(_folder.FullName, path);
+
+    /// <summary>Somebody signs in on a device, and gets a token for it.</summary>
+    public string SignIn(Guid person, string device, string name = "Tablet", string app = "Everyfin")
+    {
+        var signedIn = new Device(person, app, "1.0", name, device) { DateLastActivity = Clock.GetUtcNow().UtcDateTime };
+        Devices.Add(signedIn);
+        return signedIn.AccessToken;
+    }
 
     public Watching NewWatching(Together? together = null) => new(SessionManager, Library, new(SessionManager, Clock), together ?? new(SessionManager, Clock), Clock);
 
@@ -138,6 +161,9 @@ public sealed class Inside : IDisposable
         });
 
     public void Dispose() => _folder.Delete(recursive: true);
+
+    private static bool Fits(Device device, DeviceQuery query) =>
+        (query.UserId is null || device.UserId == query.UserId) && (query.DeviceId is null || device.DeviceId == query.DeviceId) && (query.AccessToken is null || device.AccessToken == query.AccessToken);
 
     private static string Write(BaseItem version) => $"{version.Id:N}";
 

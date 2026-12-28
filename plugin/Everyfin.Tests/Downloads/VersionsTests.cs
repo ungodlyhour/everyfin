@@ -10,6 +10,8 @@ namespace Jellyfin.Plugin.Everyfin.Tests.Downloads;
 
 public sealed class VersionsTests : IDisposable
 {
+    private const string Phone = "phone";
+
     private readonly Studio _jellyfin = new();
 
     public static TheoryData<string, MediaSourceInfo> WhatIsLeftToJellyfin
@@ -44,23 +46,26 @@ public sealed class VersionsTests : IDisposable
     public void Somebody_needs_each_right_that_an_app_asks_for(PermissionKind right)
     {
         var (sut, person, recipe) = (_jellyfin.NewVersions(), _jellyfin.AddPerson(), _jellyfin.Plan(_jellyfin.AddFilm()));
-        Assert.Equal((true, null), (sut.MayConvert(person.Id), sut.Refuse(person.Id, recipe)));
+        Assert.Equal((true, null), (sut.MayConvert(person.Id, Phone), sut.Refuse(person.Id, Phone, recipe)));
 
         _jellyfin.Allow(person, false, right);
 
-        Assert.Equal((false, State.NotForYou), (sut.MayConvert(person.Id), sut.Refuse(person.Id, recipe)));
+        Assert.Equal((false, State.NotForYou), (sut.MayConvert(person.Id, Phone), sut.Refuse(person.Id, Phone, recipe)));
     }
 
     // What is on a phone is watched without the server.
-    [Fact]
-    public void Whoever_has_a_limit_of_time_has_no_downloads()
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("tablet", false)]
+    [InlineData(Phone, true)]
+    public void Whoever_has_a_limit_of_time_has_downloads_on_one_device_alone(string only, bool expected)
     {
         var (sut, person, recipe) = (_jellyfin.NewVersions(), _jellyfin.AddPerson(), _jellyfin.Plan(_jellyfin.AddFilm()));
 
-        _jellyfin.Watching.Counted = new HashSet<Guid> { person.Id };
+        _jellyfin.Taking.OnlyOn = one => one == person.Id ? only : null;
 
-        Assert.Equal((false, State.NotForYou), (sut.MayConvert(person.Id), sut.Refuse(person.Id, recipe)));
-        Assert.Null(sut.Refuse(_jellyfin.AddPerson().Id, recipe));
+        Assert.Equal((expected, expected ? null : State.NotForYou), (sut.MayConvert(person.Id, Phone), sut.Refuse(person.Id, Phone, recipe)));
+        Assert.Null(sut.Refuse(_jellyfin.AddPerson().Id, Phone, recipe));
     }
 
     [Fact]
@@ -69,7 +74,7 @@ public sealed class VersionsTests : IDisposable
         var (sut, person, recipe) = (_jellyfin.NewVersions(), _jellyfin.AddPerson(), _jellyfin.Plan(_jellyfin.AddFilm()));
         _jellyfin.Allow(person, true, PermissionKind.IsDisabled);
 
-        Assert.Equal((State.NotForYou, State.NotForYou), (sut.Refuse(person.Id, recipe), sut.Refuse(Guid.NewGuid(), recipe)));
+        Assert.Equal((State.NotForYou, State.NotForYou), (sut.Refuse(person.Id, Phone, recipe), sut.Refuse(Guid.NewGuid(), Phone, recipe)));
     }
 
     [Theory]
@@ -79,7 +84,7 @@ public sealed class VersionsTests : IDisposable
     {
         var (person, film) = (_jellyfin.AddPerson(PermissionKind.EnableAudioPlaybackTranscoding), _jellyfin.AddFilm());
 
-        Assert.Equal(expected, _jellyfin.NewVersions().Refuse(person.Id, _jellyfin.Plan(film, wish => wish with { SoundCodecs = [plays] })));
+        Assert.Equal(expected, _jellyfin.NewVersions().Refuse(person.Id, Phone, _jellyfin.Plan(film, wish => wish with { SoundCodecs = [plays] })));
     }
 
     [Fact]
@@ -88,13 +93,13 @@ public sealed class VersionsTests : IDisposable
         var (sut, person, film) = (_jellyfin.NewVersions(), _jellyfin.AddPerson(), _jellyfin.AddFilm());
         var recipe = _jellyfin.Plan(film);
         film.HiddenFrom.Add(person.Id);
-        Assert.Equal((State.Gone, State.Gone), (sut.Refuse(person.Id, recipe), sut.RefuseSource(person.Id, film.Id)));
-        Assert.Equal(State.Gone, sut.RefuseSource(person.Id, Guid.Empty));
+        Assert.Equal((State.Gone, State.Gone), (sut.Refuse(person.Id, Phone, recipe), sut.RefuseSource(person.Id, Phone, film.Id)));
+        Assert.Equal(State.Gone, sut.RefuseSource(person.Id, Phone, Guid.Empty));
 
         film.HiddenFrom.Clear();
         _jellyfin.Films.Clear();
 
-        Assert.Equal(State.Gone, sut.Refuse(person.Id, recipe));
+        Assert.Equal(State.Gone, sut.Refuse(person.Id, Phone, recipe));
         Assert.Null(sut.Find(film.Id));
     }
 
@@ -109,7 +114,7 @@ public sealed class VersionsTests : IDisposable
         Assert.Equal((true, true), (sut.IsThere(recipe), sut.IsUnseen(film.Id)));
         film.Scan();
 
-        Assert.Equal((false, false, State.Changed), (sut.IsThere(recipe), sut.IsUnseen(film.Id), sut.Refuse(person.Id, recipe)));
+        Assert.Equal((false, false, State.Changed), (sut.IsThere(recipe), sut.IsUnseen(film.Id), sut.Refuse(person.Id, Phone, recipe)));
     }
 
     [Theory]

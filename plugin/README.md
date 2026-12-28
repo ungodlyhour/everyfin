@@ -102,9 +102,10 @@ In Everyfin itself you find the same as "Time for children" in the settings, und
 - An app that does not obey gets nothing more of the film after ten seconds. It may show for a while what it has loaded already.
 - A new day begins at 4:00 in the morning, so a late evening still belongs to the day before.
 - Whoever has a limit cannot download films or episodes. An app that plays films by the address for downloads cannot play them either.
+- **On one phone or tablet they can**, once you choose it for them under "Downloads". Open Everyfin there once with their account, and it is among the choices. Films there also play without your server. Everyfin counts that time by itself, stops when it is over, and tells your server as soon as it is back. At worst they use the time of a day twice: once there without your server, and once at home. A device that has not heard of your server for 30 days waits until it does. You can choose another one at any time, or none.
 - The page says how much each of them has watched today. The server keeps no list of what that was.
 
-**It cannot help** when a child knows another account or finds one without a password, uses your phone while it is open, or has films on a device already. Administrators have no limit.
+**It cannot help** when a child knows another account or finds one without a password, uses your phone while it is open, or has films on a device already in another app. Administrators have no limit.
 
 If you turn the plugin off or take it off, the limits end.
 

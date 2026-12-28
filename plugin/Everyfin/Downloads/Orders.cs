@@ -110,12 +110,12 @@ public sealed class Orders
         }
     }
 
-    /// <summary>Who has ordered it.</summary>
-    public IReadOnlyList<Guid> GetPeople(Film film)
+    /// <summary>Who has ordered it, and on which device.</summary>
+    public IReadOnlyList<(Guid Person, string Device)> GetDevices(Film film)
     {
         lock (_turn)
         {
-            return [.. _persons.Where(person => person.Value.Orders.Exists(order => order.Film == film.Id)).Select(person => person.Key)];
+            return [.. _persons.SelectMany(person => person.Value.Orders.Where(order => order.Film == film.Id).Select(order => (person.Key, order.Device)))];
         }
     }
 
@@ -156,7 +156,7 @@ public sealed class Orders
         {
             var now = _clock.GetUtcNow();
             Change(film.Id, film => film with { MadeAt = now, Size = size, Folder = null, FailedAt = null });
-            foreach (var person in GetPeople(film))
+            foreach (var person in GetDevices(film).Select(one => one.Person).Distinct())
             {
                 Note(person, _persons[person] with { Served = now });
             }

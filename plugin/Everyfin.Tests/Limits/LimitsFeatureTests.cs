@@ -65,15 +65,15 @@ public sealed class LimitsFeatureTests : IDisposable
     [Fact]
     public async Task It_is_off_until_an_administrator_sets_a_time()
     {
-        Assert.Equal(("""{"on":false,"minutes":null,"people":null}""", """{"on":false,"minutes":null,"people":0}""", null), (Describe(_kim), Describe(_dad), _sut.GetState()));
+        Assert.Equal(("""{"on":false,"minutes":null,"people":null,"away":null}""", """{"on":false,"minutes":null,"people":0,"away":null}""", null), (Describe(_kim), Describe(_dad), _sut.GetState()));
         Assert.Empty(_watching.Counted);
         Assert.Null(Ask(_kim).After);
 
         Assert.Null(await Save((_kim, 120)));
 
-        Assert.Equal("""{"on":true,"minutes":120,"people":null}""", Describe(_kim));
-        Assert.Equal("""{"on":true,"minutes":null,"people":1}""", Describe(_dad));
-        Assert.Equal("""{"on":false,"minutes":null,"people":null}""", Describe(_tom));
+        Assert.Equal("""{"on":true,"minutes":120,"people":null,"away":false}""", Describe(_kim));
+        Assert.Equal("""{"on":true,"minutes":null,"people":1,"away":null}""", Describe(_dad));
+        Assert.Equal("""{"on":false,"minutes":null,"people":null,"away":null}""", Describe(_tom));
         Assert.Equal([_kim], _watching.Counted);
     }
 
@@ -98,9 +98,9 @@ public sealed class LimitsFeatureTests : IDisposable
 
         _sut = NewSut();
 
-        Assert.Equal("""{"on":true,"minutes":120,"people":null}""", Describe(_kim));
+        Assert.Equal("""{"on":true,"minutes":120,"people":null,"away":false}""", Describe(_kim));
         Assert.Equal(
-            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120","extra":0},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":"","extra":0}]}""",
+            $$"""{"zone":"Europe/Berlin","people":[{"id":"{{_kim}}","name":"Kim","minutes":120,"days":null,"rev":"120","extra":0,"device":null,"devices":[]},{"id":"{{_tom}}","name":"tom","minutes":null,"days":null,"rev":"","extra":0,"device":null,"devices":[]}]}""",
             JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
@@ -114,7 +114,7 @@ public sealed class LimitsFeatureTests : IDisposable
         _accounts[_kim].SetPermission(PermissionKind.IsAdministrator, true);
         Look(Minute);
 
-        Assert.Equal(("""{"on":true,"minutes":null,"people":1}""", """{"on":true,"minutes":60,"people":null}"""), (Describe(_kim), Describe(_tom)));
+        Assert.Equal(("""{"on":true,"minutes":null,"people":1,"away":null}""", """{"on":true,"minutes":60,"people":null,"away":false}"""), (Describe(_kim), Describe(_tom)));
     }
 
     [Fact]
@@ -355,6 +355,64 @@ public sealed class LimitsFeatureTests : IDisposable
         Assert.Null(Load(_dad, "GetDownload", Title));
     }
 
+    [Theory]
+    [InlineData("Library", "GetDownload", "")]
+    [InlineData("Library", "GetFile", "")]
+    [InlineData("DynamicHls", "GetHlsVideoSegment", "?DeviceId=tablet-copies&PlaySessionId=tablet-copies-1-1&ActualSegmentLengthTicks=600000000")]
+    [InlineData("DynamicHls", "GetMasterHlsVideoPlaylist", "?DeviceId=tablet&everyfinCopy=true")]
+    public async Task They_take_films_along_on_one_device_alone_at_any_hour(string controller, string action, string query)
+    {
+        var (tablet, phone, tom) = (_jellyfin.SignIn(_kim, "tablet"), _jellyfin.SignIn(_kim, "phone"), _jellyfin.SignIn(_tom, "tablet"));
+        await Save((_kim, 1), (_tom, 1));
+        Watch(_kim, Minute);
+        Assert.Equal(403, Load(_kim, "tablet", tablet));
+
+        Choose(_kim, "tablet");
+
+        Assert.Null(Load(_kim, "tablet", tablet));
+        Assert.Equal(403, Load(_kim, "phone", phone));
+        // One that says that it is the tablet, and one that does not say who it is.
+        Assert.Equal(403, Load(_kim, "tablet", phone));
+        Assert.Equal(403, Load(_kim, "tablet", null));
+        // Somebody else on the same tablet.
+        Assert.Equal(403, Load(_tom, "tablet", tom));
+
+        // They watch it later, and the server hears then how long.
+        Look(Minute);
+        Assert.Equal(Minute, _keeper.Find(_kim)!.Used);
+
+        int? Load(Guid person, string device, string? token)
+        {
+            var request = FilmRequest.New(Title, controller, action, query, person, device, token: token);
+            _watching.Look(request);
+            request.Send(1000).GetAwaiter().GetResult();
+            return (request.Result as StatusCodeResult)?.StatusCode;
+        }
+    }
+
+    // The app asks how the server would convert it, as it does before it plays one.
+    [Fact]
+    public async Task What_is_asked_for_a_copy_is_answered_at_any_hour()
+    {
+        var token = _jellyfin.SignIn(_kim, "tablet");
+        await Save((_kim, 1));
+        Choose(_kim, "tablet");
+        Watch(_kim, Minute);
+
+        Assert.True(IsRefused("tablet", token, ""));
+        Assert.True(IsRefused("tablet", token, "?everyfinCopy=false"));
+        Assert.False(IsRefused("tablet", token, "?everyfinCopy=true"));
+        Assert.True(IsRefused("phone", _jellyfin.SignIn(_kim, "phone"), "?everyfinCopy=true"));
+        Assert.True(IsRefused("tablet", "made up", "?everyfinCopy=true"));
+
+        bool IsRefused(string device, string token, string query)
+        {
+            var request = FilmRequest.New(Title, "MediaInfo", "GetPostedPlaybackInfo", query, _kim, device, token: token);
+            _sut.Look(request);
+            return request.Result is not null;
+        }
+    }
+
     // What goes out has no sign-in, and only who asked for it says whose it is.
     [Fact]
     public async Task Who_asked_how_to_play_it_is_known_later()
@@ -523,7 +581,7 @@ public sealed class LimitsFeatureTests : IDisposable
         _sut = NewSut();
         Assert.Equal(15 * Minute, _keeper.Find(_kim)!.Left);
         // The page offers to take it back.
-        Assert.Contains("""rev":"1","extra":15}""", JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
+        Assert.Contains("""rev":"1","extra":15,""", JsonSerializer.Serialize(_sut.GetSettings(), JsonSerializerOptions.Web));
     }
 
     [Theory]
@@ -651,9 +709,17 @@ public sealed class LimitsFeatureTests : IDisposable
         _together = new(_jellyfin.SessionManager, _jellyfin.Clock);
         _watching = new(_jellyfin.SessionManager, _jellyfin.Library, viewers, _together, _jellyfin.Clock);
         var logger = LoggerFactory.Create(logs => logs.AddProvider(_log)).CreateLogger<Keeper>();
-        _keeper = new(new(_jellyfin.Paths), _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _left, _jellyfin.Clock, logger);
-        return new(_keeper, children, viewers, _jellyfin.Clock);
+        var kept = new Kept(_jellyfin.Paths);
+        var taking = new TakingAlong(_jellyfin.DeviceManager);
+        _keeper = new(kept, _watching, children, _jellyfin.SessionManager, _jellyfin.Library, _left, taking, _jellyfin.Clock, logger);
+        return new(_keeper, children, new(kept, _jellyfin.DeviceManager), taking, viewers, _jellyfin.Clock);
     }
+
+    /// <summary>An administrator chooses the one device on which they take films along.</summary>
+    private void Choose(Guid person, string device) => _keeper.Change(now => now with
+    {
+        People = now.People!.ToDictionary(one => one.Key, one => one.Key == person ? one.Value with { Device = new(device, "Tablet") } : one.Value),
+    });
 
     private Task<string?> Save(params (Guid Person, int? Minutes)[] people) => Save(Berlin, people);
 

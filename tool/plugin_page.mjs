@@ -122,9 +122,25 @@ async function useLimits() {
   await load();
   // What was not saved is gone.
   await until(`${child}?.querySelector('details').open === false && ${child}.querySelector('input').value === '45'`, 'the minutes that were saved');
+  // Kim can take films along on one device, once the app there has said that it counts.
+  const devices = `${child}?.querySelector('select')`;
+  await until(devices, 'the choice of a device');
+  assert.deepEqual(await page.run(`[...${devices}.options].map((option) => option.textContent)`), ['On no device']);
+  assert.equal(await page.run(`${devices}.labels[0].textContent`), 'Downloads');
+  assert.match(await page.run(`${child}.textContent`), /Open Everyfin on their phone or tablet once/);
+  await countOn("Kim's tablet");
+  await load();
+  await until(`${devices}?.options.length === 2`, 'the device');
+  await page.run(`${child}.querySelector('select').value = 'tablet-of-kim'`);
+  await page.run(`${child}.scrollIntoView()`);
+  await shoot('limits-device');
+  await page.run(`everyfinPage.querySelector('.everyfin-save').click()`);
+  await until(`everyfinPage.ask('GET', 'limits/1/people').then(({ people }) => { window.everyfinKim = people[0]; }) && window.everyfinKim?.device?.id === 'tablet-of-kim'`, 'the device that was saved');
+  await load();
+  await until(`${devices}?.value === 'tablet-of-kim'`, 'the device that was chosen');
   // Somebody changes it in an app while this page is open.
-  const { rev } = await ask('PUT', `everyfin/api/limits/1/people/${kim}`, { minutes: 45, days: { sat: 90 }, rev: '45' });
-  assert.equal(rev, '45.sat90');
+  const { rev } = await ask('PUT', `everyfin/api/limits/1/people/${kim}`, { minutes: 45, days: { sat: 90 }, rev: '45@tablet-of-kim' });
+  assert.equal(rev, '45.sat90@tablet-of-kim');
   await save(50, 'Europe/Berlin');
   await until(`${line} === 'Somebody else has changed the time of Kim meanwhile. Load this page again.'`, 'that somebody else was quicker');
   await load();
@@ -134,6 +150,17 @@ async function useLimits() {
   await save('', 'Europe/Berlin');
   await until(`${line} === ''`, 'the end of the limit');
   await page.run(`ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('Users/${kim}') })`);
+}
+
+/** What the app does by itself on a phone or tablet of somebody with a limit. */
+async function countOn(device) {
+  const send = async (path, content, token = '') => (await fetch(`${server}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `MediaBrowser Client="page-test", Device="${device}", DeviceId="tablet-of-kim", Version="1"${token}` },
+    body: JSON.stringify(content),
+  })).json();
+  const { AccessToken } = await send('Users/AuthenticateByName', { Username: 'Kim', Pw: 'only-for-this-test' });
+  await send('everyfin/api/limits/1/me/away', { name: 'count', days: {} }, `, Token="${AccessToken}"`);
 }
 
 async function useDownloads() {

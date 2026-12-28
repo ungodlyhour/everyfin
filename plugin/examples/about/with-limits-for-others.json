@@ -1,1 +1,1 @@
-{"plugin": "0.5.0", "features": {"limits": {"on": true, "minutes": null, "people": 1, "v": [1]}}}
+{"plugin": "0.5.0", "features": {"limits": {"on": true, "minutes": null, "people": 1, "away": null, "v": [1]}}}

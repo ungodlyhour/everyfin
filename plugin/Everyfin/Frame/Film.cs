@@ -23,10 +23,11 @@ internal sealed class Film
         Channel = route["streamId"] as string ?? Ask("LiveStreamId");
         NamedDevice = Ask("DeviceId");
         Device = NamedDevice ?? (http.User.FindFirstValue("Jellyfin-DeviceId") is { Length: > 0 } signedIn ? signedIn : null);
+        SignIn = http.User;
         Playback = Ask("PlaySessionId");
         IsSubtitles = controller == "Subtitle";
         IsList = action == "GetLiveHlsStream" || action.Contains("Playlist", StringComparison.Ordinal);
-        IsDownload = controller == "Library" || IsCopyOfOurs(Device, Playback);
+        IsDownload = controller == "Library" || IsCopyOfOurs(Device, Playback) || (IsList && IsAskedForCopy(http.Request));
         IsWhole = controller == "Videos" && Channel is null && bool.TryParse(Ask("Static"), out var isStatic) && isStatic;
         IsForTheServer = controller == "LiveTv" && http.Connection is { RemoteIpAddress: { } from, LocalIpAddress: var to }
             && (IPAddress.IsLoopback(from) || from.Equals(to));
@@ -49,6 +50,9 @@ internal sealed class Film
 
     /// <summary>The device that its address names, for which it certainly is. The sign-in may be that of a phone when a Chromecast plays it.</summary>
     public string? NamedDevice { get; }
+
+    /// <summary>Who has asked, with what Jellyfin knows of that. Nobody has signed in for some of them.</summary>
+    public ClaimsPrincipal SignIn { get; }
 
     /// <summary>The number that the server gave the playback, or that an app has made up.</summary>
     public string? Playback { get; }
@@ -82,6 +86,9 @@ internal sealed class Film
         request.ActionDescriptor is ControllerActionDescriptor action && IsFilm(action.ControllerName, action.ActionName)
             ? new(request.HttpContext, request.RouteData.Values, action.ControllerName, action.ActionName)
             : null;
+
+    /// <summary>Whether Everyfin only wants to know what the server would make of a film that somebody takes along.</summary>
+    public static bool IsAskedForCopy(HttpRequest request) => request.Query["everyfinCopy"] == "true";
 
     private static bool IsFilm(string controller, string action) => controller switch
     {

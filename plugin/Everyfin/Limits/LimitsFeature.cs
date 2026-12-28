@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -16,8 +17,9 @@ namespace Jellyfin.Plugin.Everyfin.Limits;
 /// and that says no. README.md has the addresses.
 /// </summary>
 [Feature("limits", 1)]
-internal sealed partial class LimitsFeature(Keeper keeper, Children children, Viewers viewers, TimeProvider clock) : Feature
+internal sealed partial class LimitsFeature(Keeper keeper, Children children, AwayDevices devices, TakingAlong taking, Viewers viewers, TimeProvider clock) : Feature
 {
+    private const string NoDevice = "Somebody was signed out of the device that was chosen for them. Load this page again.";
     private const string NoSense = "A day has between 0 and 1440 minutes. Leave it empty for no limit.";
 
     // How it stands for somebody, as apps read it.
@@ -31,14 +33,17 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
     {
         var minutes = GetMinutes(keeper.Find(person.Id));
         int? people = children.IsAdministrator(person.Id) ? keeper.All.Count() : null;
-        return new() { ["on"] = minutes is not null || people > 0, ["minutes"] = minutes, ["people"] = people };
+        bool? isAway = minutes is null ? null : taking.IsAllowed(person.Id, person.Device);
+        return new() { ["on"] = minutes is not null || people > 0, ["minutes"] = minutes, ["people"] = people, ["away"] = isAway };
     }
 
     public override void Map(Addresses addresses)
     {
         addresses.Get("1/me", GetStanding);
+        addresses.Post("1/me/away", Report);
         addresses.Get("1/people", () => Say(new { people = children.GetAll().Select(Show) }), Who.Administrators);
         addresses.Put("1/people/{person}", SetPerson, Who.Administrators);
+        addresses.Put("1/people/{person}/device", SetDevice, Who.Administrators);
         addresses.Post("1/people/{person}/today", Give, Who.Administrators);
     }
 
@@ -57,6 +62,12 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
 
         var isOpening = action.ActionName == "OpenLiveStream";
         if ((!isOpening && action.ActionName is not ("GetPlaybackInfo" or "GetPostedPlaybackInfo")) || Person.Find(request.HttpContext.User) is not { } person)
+        {
+            return null;
+        }
+
+        // What somebody takes along they watch later. Nothing goes out here yet, and the server counts nothing of it.
+        if (Film.IsAskedForCopy(request.HttpContext.Request) && taking.IsAllowed(person.Id, taking.FindDevice(request.HttpContext.User)))
         {
             return null;
         }
@@ -92,13 +103,18 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
             return Task.FromResult<string?>(NoSense);
         }
 
+        if (wishes.Any(wish => !MayBe(wish.Key, wish.Value.Device, GetLimit(keeper.Settings, wish.Key))))
+        {
+            return Task.FromResult<string?>(NoDevice);
+        }
+
         var zone = sent.Zone?.Trim();
         string? problem = null;
         keeper.Change(now =>
         {
             // The page knows nothing of whoever came after it was loaded.
             var others = GetPeople(now).Where(one => !wishes.ContainsKey(one.Key) && children.IsThere(one.Key));
-            var people = Tidy([.. others, .. wishes.Select(one => KeyValuePair.Create(one.Key, one.Value.Limit))]);
+            var people = Tidy([.. others, .. wishes.Select(one => KeyValuePair.Create(one.Key, one.Value.Limit with { Device = FindDevice(one.Key, one.Value.Device, GetLimit(now, one.Key)) }))]);
             var quicker = wishes.FirstOrDefault(one => one.Value.Rev is { } rev && rev != GetLimit(now, one.Key).Rev);
             problem = quicker.Value is not null ? $"Somebody else has changed the time of {names[quicker.Key]} meanwhile. Load this page again."
                 : people.Count > 0 && !IsZone(zone) ? "This is no time zone. One looks like this: Europe/Berlin"
@@ -136,7 +152,7 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
 
     /// <summary>With how many minutes they were given for today.</summary>
     private object ShowForPage(Child child, Limit limit) =>
-        new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev, Extra = (int)(keeper.Find(child.Id)?.Extra.TotalMinutes ?? 0) };
+        new { child.Id, child.Name, limit.Minutes, limit.Days, limit.Rev, Extra = (int)(keeper.Find(child.Id)?.Extra.TotalMinutes ?? 0), limit.Device, Devices = devices.GetAll(child.Id) };
 
     private Child? FindChild(Guid person) => children.GetAll().FirstOrDefault(child => child.Id == person);
 
@@ -153,6 +169,8 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
             minutes = limit.Minutes,
             days = limit.Days ?? new Dictionary<string, int>(),
             rev = limit.Rev,
+            device = limit.Device,
+            devices = devices.GetAll(child.Id),
             today = new { state, minutes, left, next, used = (int?)allowance?.Used.TotalSeconds, extra = (int?)allowance?.Extra.TotalSeconds },
         };
     }
@@ -179,9 +197,67 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
             var others = GetPeople(now).Where(one => one.Key != person);
 
             // Whoever changes something on a journey does not take the days of these people along.
-            return new(IsZone(now.Zone) ? now.Zone : FindZone(wish.Offsets), Tidy([.. others, KeyValuePair.Create(person, wish.Limit)]));
+            return new(IsZone(now.Zone) ? now.Zone : FindZone(wish.Offsets), Tidy([.. others, KeyValuePair.Create(person, wish.Limit with { Device = GetLimit(now, person).Device })]));
         });
         return isSet ? Say(Show(child)) : Results.Conflict();
+    }
+
+    /// <summary>Whether somebody can have this device: one of those that count by themselves, the one that they have, "" for none, or null for no change.</summary>
+    private bool MayBe(Guid person, string? device, Limit limit) =>
+        string.IsNullOrEmpty(device) || device == limit.Device?.Id || devices.Find(person, device) is not null;
+
+    private AwayDevice? FindDevice(Guid person, string? device, Limit limit) => device switch
+    {
+        null => limit.Device,
+        "" => null,
+        _ => devices.Find(person, device) is { } found ? new(device, found.Name) : limit.Device,
+    };
+
+    /// <summary>Names the one device on which somebody may take films along, or none.</summary>
+    private IResult SetDevice(Guid person, DeviceWish wish)
+    {
+        var before = GetLimit(keeper.Settings, person);
+        if (FindChild(person) is not { } child || before.Tidy() is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (wish.Rev is null || !MayBe(person, wish.Device ?? "", before))
+        {
+            return Results.BadRequest();
+        }
+
+        var isSet = keeper.Change(now =>
+        {
+            var limit = GetLimit(now, person);
+            return limit.Rev != wish.Rev
+                ? null
+                : now with { People = GetPeople(now).ToDictionary(one => one.Key, one => one.Key == person ? limit with { Device = FindDevice(person, wish.Device ?? "", limit) } : one.Value) };
+        });
+        return isSet ? Say(Show(child)) : Results.Conflict();
+    }
+
+    /// <summary>
+    /// A device that can count by itself says what it has counted, and hears by what it goes on. What was watched counts from every one of them,
+    /// also when somebody has chosen another one meanwhile.
+    /// </summary>
+    private IResult Report(Person person, ClaimsPrincipal who, AwayReport report)
+    {
+        if (!OrderName().IsMatch(report.Name ?? ""))
+        {
+            return Results.BadRequest();
+        }
+
+        var device = taking.FindDevice(who);
+        keeper.Report(person.Id, report.Name!, report.Days ?? new Dictionary<string, double>());
+        if (keeper.Find(person.Id) is { } allowance)
+        {
+            devices.Note(person.Id, device);
+            var (state, minutes, left, next) = GetStanding(person);
+            return Say(new { state, minutes, left, next, away = taking.IsAllowed(person.Id, device) ? keeper.Plan(allowance, report.Name!) : null });
+        }
+
+        return Say(new { state = Off, minutes = (int?)null, left = (int?)null, next = (DateTime?)null, away = (AwayPlan?)null });
     }
 
     /// <summary>Without a zone the days turn as the server has it.</summary>
@@ -227,10 +303,20 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
 /// <summary>How long somebody shall be able to watch from now on.</summary>
 /// <param name="Rev">Of the limit that whoever changes it has seen.</param>
 /// <param name="Offsets">Where they are, see <see cref="Zones"/>. It counts only while nobody has set a time zone.</param>
-public sealed record Wish(int? Minutes, IReadOnlyDictionary<string, int>? Days, string? Rev, IReadOnlyList<int>? Offsets)
+/// <param name="Device">Only the page says it here. "" is for none, and null for the one that there is.</param>
+public sealed record Wish(int? Minutes, IReadOnlyDictionary<string, int>? Days, string? Rev, IReadOnlyList<int>? Offsets, string? Device)
 {
     internal Limit Limit => new(Minutes, Days);
 }
+
+/// <summary>On which device somebody shall be able to take films along from now on. Null is for none.</summary>
+/// <param name="Rev">Of the limit that whoever changes it has seen.</param>
+public sealed record DeviceWish(string? Device, string? Rev);
+
+/// <summary>What a device has counted without the server.</summary>
+/// <param name="Name">Any name for that, which the device keeps for as long as it counts on from there.</param>
+/// <param name="Days">How many seconds on each day, by their dates.</param>
+public sealed record AwayReport(string? Name, IReadOnlyDictionary<string, double>? Days);
 
 /// <summary>More time for today, or less when it is below 0.</summary>
 /// <param name="Order">Any name for it that is not used twice. The same one counts once.</param>

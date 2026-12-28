@@ -319,14 +319,14 @@ def check(jellyfin):
     # Nobody has a limit.
     parent = App(jellyfin, "parent")
     keeper = {"Authorization": jellyfin.identity()}
-    expect("an app, before anybody has a limit", (about(parent), stand(parent)), ({"on": False, "minutes": None, "people": None, "v": [1]}, {"state": "off", "minutes": None, "left": None, "next": None}))
+    expect("an app, before anybody has a limit", (about(parent), stand(parent)), ({"on": False, "minutes": None, "people": None, "away": None, "v": [1]}, {"state": "off", "minutes": None, "left": None, "next": None}))
     expect("a stranger", jellyfin.ask("everyfin/api/limits/1/me")[0], 401)
 
     limited = [name for name in names if name != "parent"]
     set_limits(**{name.replace(" ", ""): 100 for name in limited if name != "warned"}, warned=2)
     apps = {name: App(jellyfin, name, obeys=name not in defying) for name in limited}
-    expect("an app of somebody with a limit", about(apps["tv"]), {"on": True, "minutes": 100, "people": None, "v": [1]})
-    expect("an administrator", json.loads(jellyfin.ask("everyfin/api/about", **keeper)[2])["features"]["limits"], {"on": True, "minutes": None, "people": len(limited), "v": [1]})
+    expect("an app of somebody with a limit", about(apps["tv"]), {"on": True, "minutes": 100, "people": None, "away": False, "v": [1]})
+    expect("an administrator", json.loads(jellyfin.ask("everyfin/api/about", **keeper)[2])["features"]["limits"], {"on": True, "minutes": None, "people": len(limited), "away": None, "v": [1]})
     expect("somebody without one", about(parent)["on"], False)
 
     # All at once: the time of six people ends while a parent watches the same in every way, and three watch without a word.
@@ -420,7 +420,7 @@ def check(jellyfin):
     until(lambda: tuner.watching == 0, "the tuner is free")
 
     # More time counts at once. What was watched stays after a restart, and after another one that nobody was told of.
-    set_limits(**{"tv": 200, "file-obeys": 100})
+    set_limits(**{"tv": 200, "file-obeys": 100, "both": 100})
     app = apps["tv"]
     expect("a film after more time", (stand(app)["state"], len(app.find(film, AS_IT_IS)["MediaSources"])), ("on", 1))
 
@@ -446,6 +446,8 @@ def check(jellyfin):
         until(lambda: len(parent.messages) == (1 if rev == "" else 2), "the word about their limit", 10)
         expect("what they hear of it", parent.messages[-1][1]["Text"], words)
 
+    check_on_the_way(jellyfin, film, ids["both"])
+
     # Each day can have a time of its own, and whoever has not seen the last change does not overwrite it.
     seen = next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["name"] == "file-obeys")
     today = (datetime.datetime.now(zoneinfo.ZoneInfo(ZONE)) - datetime.timedelta(hours=4)).strftime("%a").lower()
@@ -469,6 +471,64 @@ def check(jellyfin):
 
     expect("what went wrong meanwhile", [line for line in jellyfin.complaints() if "counting" in line or "who watches" in line], [])
     clear(jellyfin, ids.values(), tuner)
+
+
+def check_on_the_way(jellyfin, film, person):
+    """Somebody with a limit may take films along on one device, which counts by itself."""
+    phone, tablet = (App(jellyfin, "both", device=f"{kind}-of-both") for kind in ("phone", "tablet"))
+    count = lambda app, **days: app.ask("POST", f"{API}/me/away", {"name": "count", "days": days})[1]
+    plan = lambda app, sign: app.ask("POST", f"/Items/{film}/PlaybackInfo{sign}", {"DeviceProfile": AS_IT_IS})[1].get("ErrorCode")
+    find = lambda: next(one for one in jellyfin.call("GET", f"{API}/people")["people"] if one["id"].replace("-", "") == person.replace("-", ""))
+
+    def load(app):
+        with app.open("GET", f"/Items/{film}/Download") as answer:
+            answer.read(1000)
+            return answer.status
+
+    def choose(device):
+        for app in phone, tablet:
+            app.messages.clear()
+        return jellyfin.call("PUT", f"{API}/people/{person}/device", {"device": device, "rev": find()["rev"]})["device"]
+
+    expect("the devices before any app has said that it counts", find()["devices"], [])
+    expect("what a device hears that nobody has chosen", [count(app)["away"] for app in (phone, tablet)], [None, None])
+    expect("the devices", sorted(one["id"] for one in find()["devices"]), ["phone-of-both", "tablet-of-both"])
+    expect("a film before one is chosen", [load(app) for app in (phone, tablet)], [403, 403])
+
+    expect("the one that was chosen", choose("tablet-of-both"), {"id": "tablet-of-both", "name": "tablet-of-both"})
+    until(lambda: tablet.messages, "the device hears of it", 10)
+    expect("what it hears", [(said["Text"], said["Everyfin"]) for _, said in tablet.messages], [("Films can be downloaded on this device now.", "away")])
+    expect("what the others hear", phone.messages, [])
+    # One that only says that it is the tablet, with the sign-in of the phone.
+    liar = App(jellyfin, "both", device="liar-of-both")
+    liar.identity = liar.identity.replace("liar-of-both", "tablet-of-both")
+    expect("a film on the one device, and on others", [load(app) for app in (tablet, phone, liar)], [200, 403, 403])
+    expect("what apps are told", [app.ask("GET", "/everyfin/api/about")[1]["features"]["limits"]["away"] for app in (tablet, phone)], [True, False])
+
+    expect("by what whoever lies counts", count(liar)["away"], None)
+
+    # It says all of a day each time, and once more after the answer got lost.
+    days = count(tablet)["away"]["days"]
+    today, tomorrow, before = days[0]["day"], days[1]["day"], days[0]["left"]
+    yesterday = str(datetime.date.fromisoformat(today) - datetime.timedelta(days=1))
+    expect("for how many days it may count", len(days), 30)
+    for _ in range(2):
+        days = count(tablet, **{yesterday: 4000, today: 600, tomorrow: 60})["away"]["days"]
+    assert before - 601 <= days[0]["left"] <= before - 600, f"600 seconds on the way cost {before - days[0]['left']}"
+    expect("tomorrow", (days[1]["minutes"] * 60 - days[1]["left"], days[1]["counted"]), (60, 60))
+
+    # When the time is over nothing plays. How a film would be converted to take it along is told on the one device alone.
+    expect("how they stand after all of it", count(tablet, **{today: 86400})["state"], "over")
+    expect("a film to play", [plan(app, "") for app in (tablet, phone)], ["NotAllowed", "NotAllowed"])
+    expect("a film to take along", [plan(app, "?everyfinCopy=true") for app in (tablet, phone, liar)], [None, "NotAllowed", "NotAllowed"])
+    expect("the film itself", load(tablet), 200)
+
+    # Whoever signs out there leaves it to nobody.
+    tablet.ask("POST", "/Sessions/Logout")
+    expect("the devices after that", (sorted(one["id"] for one in find()["devices"]), find()["device"]["id"]), (["phone-of-both"], "tablet-of-both"))
+    expect("no device", choose(None), None)
+    for app in phone, liar:
+        app.is_stopped.set()
 
 
 def clear(jellyfin, people, tuner):

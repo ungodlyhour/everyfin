@@ -29,14 +29,16 @@ public sealed class DownloadsFeature : Feature
     private readonly Conversion _conversion;
     private readonly Workshop _workshop;
     private readonly Quiet _quiet;
+    private readonly TakingAlong _taking;
     private readonly TimeProvider _clock;
     private volatile DownloadsSettings _settings;
 
     public DownloadsFeature(
-        Kept kept, Orders orders, Versions versions, Lines lines, Stock stock, Conversion conversion, Workshop workshop, Quiet quiet, TimeProvider clock)
+        Kept kept, Orders orders, Versions versions, Lines lines, Stock stock, Conversion conversion, Workshop workshop, Quiet quiet,
+        TakingAlong taking, TimeProvider clock)
     {
-        (_kept, _orders, _versions, _lines, _stock, _conversion, _workshop, _quiet, _clock) =
-            (kept, orders, versions, lines, stock, conversion, workshop, quiet, clock);
+        (_kept, _orders, _versions, _lines, _stock, _conversion, _workshop, _quiet, _taking, _clock) =
+            (kept, orders, versions, lines, stock, conversion, workshop, quiet, taking, clock);
         _settings = kept.GetSettings<DownloadsSettings>(Name) ?? DownloadsSettings.AtFirst;
         if (_settings.FindProblem() is { } problem)
         {
@@ -50,7 +52,7 @@ public sealed class DownloadsFeature : Feature
     public override JsonObject Describe(Person person)
     {
         var settings = _settings;
-        var state = !settings.IsOn ? State.Off : _versions.MayConvert(person.Id) ? State.On : State.NotForYou;
+        var state = !settings.IsOn ? State.Off : _versions.MayConvert(person.Id, person.Device) ? State.On : State.NotForYou;
         var described = new JsonObject { ["on"] = state == State.On || (state == State.NotForYou && _versions.IsAdministrator(person.Id)), ["state"] = state };
         if (settings.IsOn)
         {
@@ -64,9 +66,9 @@ public sealed class DownloadsFeature : Feature
     public override void Map(Addresses addresses)
     {
         addresses.Get("1/orders", (Person person, ClaimsPrincipal who) => _settings.IsOn ? SayAll(person, who) : Say(State.Off, StatusCodes.Status404NotFound));
-        addresses.Post("1/orders", (Wish wish, Person person, ClaimsPrincipal who) => Plan(person, wish, recipe =>
-            _orders.Add(person, GetDevice(who), recipe) is { } ordered ? Say(Describe(person, ordered)) : Say(State.TooMany, StatusCodes.Status403Forbidden)));
-        addresses.Post("1/forecast", (Wish wish, Person person) => Plan(person, wish, recipe => Say(Foretell(recipe))));
+        addresses.Post("1/orders", (Wish wish, Person person, ClaimsPrincipal who) => Plan(person, who, wish, recipe =>
+            _orders.Add(person, _taking.FindDevice(who), recipe) is { } ordered ? Say(Describe(person, ordered)) : Say(State.TooMany, StatusCodes.Status403Forbidden)));
+        addresses.Post("1/forecast", (Wish wish, Person person, ClaimsPrincipal who) => Plan(person, who, wish, recipe => Say(Foretell(recipe))));
         addresses.Delete("1/orders/{order}", Remove);
         addresses.Get("1/orders/{order}/file", GetFile);
     }
@@ -119,25 +121,24 @@ public sealed class DownloadsFeature : Feature
 
     private static Setup? GetSetup(DownloadsSettings settings) => settings is { IsOn: true, Room: { } room } ? new(settings.GetHours(), room * Gigabyte) : null;
 
-    private static string GetDevice(ClaimsPrincipal who) => who.FindFirstValue("Jellyfin-DeviceId") ?? "";
-
     private static IResult Say(string state, int status = StatusCodes.Status200OK) => Results.Json(new { state }, JsonSerializerOptions.Web, statusCode: status);
 
     private static IResult Say(JsonObject content) => Results.Json(content, JsonSerializerOptions.Web);
 
     private IResult SayAll(Person person, ClaimsPrincipal who) =>
-        Say(new JsonObject { ["orders"] = new JsonArray([.. _orders.GetOf(person, GetDevice(who)).Select(ordered => Describe(person, ordered))]) });
+        Say(new JsonObject { ["orders"] = new JsonArray([.. _orders.GetOf(person, _taking.FindDevice(who)).Select(ordered => Describe(person, ordered))]) });
 
     /// <summary>Works out what comes of a wish, for whoever may have it.</summary>
-    private IResult Plan(Person person, Wish wish, Func<Recipe, IResult> answer)
+    private IResult Plan(Person person, ClaimsPrincipal who, Wish wish, Func<Recipe, IResult> answer)
     {
         if (!_settings.IsOn)
         {
             return Say(State.Off, StatusCodes.Status404NotFound);
         }
 
+        var device = _taking.FindDevice(who);
         _ = Guid.TryParse(wish.Source, out var source);
-        if (_versions.RefuseSource(person.Id, source) is { } refusal)
+        if (_versions.RefuseSource(person.Id, device, source) is { } refusal)
         {
             return Say(refusal, StatusCodes.Status403Forbidden);
         }
@@ -148,12 +149,12 @@ public sealed class DownloadsFeature : Feature
         }
 
         // Whether the sound changes is known only now.
-        return _versions.Refuse(person.Id, recipe) is { } later ? Say(later, StatusCodes.Status403Forbidden) : answer(recipe);
+        return _versions.Refuse(person.Id, device, recipe) is { } later ? Say(later, StatusCodes.Status403Forbidden) : answer(recipe);
     }
 
     private IResult Remove(string order, Person person, ClaimsPrincipal who)
     {
-        _orders.Remove(person, GetDevice(who), order);
+        _orders.Remove(person, _taking.FindDevice(who), order);
         _conversion.Tidy();
         return _settings.IsOn ? SayAll(person, who) : Say(State.Off, StatusCodes.Status404NotFound);
     }
@@ -167,12 +168,13 @@ public sealed class DownloadsFeature : Feature
             return Say(State.Off, StatusCodes.Status404NotFound);
         }
 
-        if (_orders.GetOf(person, GetDevice(who)).FirstOrDefault(ordered => ordered.Order.Id == order) is not { Film: var film })
+        if (_orders.GetOf(person, _taking.FindDevice(who)).FirstOrDefault(ordered => ordered.Order.Id == order) is not { } ordered)
         {
             return Say(State.Unknown, StatusCodes.Status404NotFound);
         }
 
-        return GetStateOf(person, film) switch
+        var film = ordered.Film;
+        return GetStateOf(person, ordered) switch
         {
             State.Made when edition is not null && edition != GetEdition(film) => Say(State.Made, StatusCodes.Status409Conflict),
             State.Made => Results.File(
@@ -185,9 +187,10 @@ public sealed class DownloadsFeature : Feature
     /// <summary>What was lost is made anew under the same order, and may be as long as before.</summary>
     private static string GetEdition(Film film) => film.MadeAt!.Value.Ticks.ToString("x", CultureInfo.InvariantCulture);
 
-    private string GetStateOf(Person person, Film film)
+    private string GetStateOf(Person person, Ordered ordered)
     {
-        if (_versions.Refuse(person.Id, film.Recipe) is { } refusal)
+        var film = ordered.Film;
+        if (_versions.Refuse(person.Id, ordered.Order.Device, film.Recipe) is { } refusal)
         {
             return refusal;
         }
@@ -204,7 +207,7 @@ public sealed class DownloadsFeature : Feature
     private JsonObject Describe(Person person, Ordered ordered)
     {
         var (order, film) = ordered;
-        var state = GetStateOf(person, film);
+        var state = GetStateOf(person, ordered);
         var described = Describe(film.Recipe);
         (described["id"], described["state"]) = (order.Id, state);
         if (state == State.Made)

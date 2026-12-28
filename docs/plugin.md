@@ -54,7 +54,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [requests](../plugin/Everyfin/Requests/README.md): people request films and series from Seerr through the server, which an administrator connects once.
 
-- [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets, also from an app. It holds in every app, and one that asks can say how much is left.
+- [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets, also from an app. It holds in every app, and one that asks can say how much is left. On one device an app can count by itself, so that films play there without the server.
 
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. An app needs the sign-in of each of them.
 
@@ -134,9 +134,11 @@ For the people in `Watching.Counted`, whom only [limits](../plugin/Everyfin/Limi
 - **No more:** `MayHave` says who may have which film. It is asked for every request, and once a second for what still goes out.
 - A channel that the server reads from its own address, to convert it, is nobody's.
 
-Whoever hands out films by an address of their own asks `Watching.Counted` whether somebody has a limit. They have no downloads.
-
 What goes wrong in `Watching` lets the film through, and the next request is looked at as usual.
+
+### Whoever takes films along
+
+What is on a device plays without the server. So whoever hands out films by an address of their own, or makes something to take along, asks `TakingAlong` first: `IsAllowed(person, device)`, with the device that `FindDevice` gets out of the sign-in. For most people that is every device. Those with a limit have one at most, which an administrator chooses in [limits](../plugin/Everyfin/Limits/README.md#films-on-the-way), and only our app counts by itself there.
 
 ### Whoever watches together
 

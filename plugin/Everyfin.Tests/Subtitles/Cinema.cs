@@ -156,7 +156,7 @@ public sealed partial class Cinema : IPlace, IDisposable
     public void AddTo(IServiceCollection services) => services
         .AddSingleton(_users).AddSingleton(_library).AddSingleton(_series).AddSingleton(_data).AddSingleton(_sources).AddSingleton(_subtitles).AddSingleton(_fonts)
         .AddSingleton(Places).AddSingleton<IApplicationHost>(_host).AddSingleton<ISessionManager>(Jellyfin.SessionManager)
-        .AddSingleton<ITaskManager>(Jellyfin.TaskManager).AddSingleton<ILiveTvManager>(Jellyfin.Tv);
+        .AddSingleton<ITaskManager>(Jellyfin.TaskManager).AddSingleton(Jellyfin.DeviceManager).AddSingleton<ILiveTvManager>(Jellyfin.Tv);
 
     public User AddPerson()
     {

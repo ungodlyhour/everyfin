@@ -12,7 +12,7 @@ In [`about`](../../examples/about/with-downloads.json):
 | --- | --- | --- |
 | `true` | `on` | It is there for this person |
 | `false` | `off` | It is turned off. Nothing else is there then |
-| `false` | `not_for_you` | They lack one of the rights to download, to repackage and to convert video in Jellyfin, or they have a [limit of time](../Limits/README.md) |
+| `false` | `not_for_you` | They lack one of the rights to download, to repackage and to convert video in Jellyfin, or they have a [limit of time](../Limits/README.md#films-on-the-way) and this is not the one device on which they can |
 | `true` | `not_for_you` | The same for an administrator, who is told what is turned on |
 
 - `from`, `to` and `zone` are the hours in which films are made, such as `01:00`, `07:00` and `Europe/Berlin`. When both times are the same, that is always.
@@ -56,7 +56,7 @@ What is [made](../../examples/downloads/made.json) has an `edition`. When the se
 | `failed` | | 409 | Twice. The log of the server says why. The same order again has it tried again |
 | `changed` | | 409 | The file is another one than when it was ordered. An app orders it anew, as the tracks may have other numbers |
 | `gone` | 403 | 403 | The title is not there, or not for this person |
-| `not_for_you` | 403 | 403 | They lack a right, or with sound that changes the one to convert that, or they have a limit of time |
+| `not_for_you` | 403 | 403 | They lack a right, or with sound that changes the one to convert that, or they have a limit of time and this is not their one device |
 | `impossible` | 400 | | The server does not make that codec, cannot make it of this file, or not in so few bits. 192,000 a second are always enough |
 | `too_many` | 403 | | Somebody has 500 orders |
 | `unknown` | | 404 | There is no such order, or none of this device |

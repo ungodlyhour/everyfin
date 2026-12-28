@@ -638,7 +638,7 @@ public sealed class ConversionTests : IDisposable
         });
 
         Assert.Empty(_jellyfin.Files);
-        Assert.Equal(how == "replaced" ? State.Changed : State.Gone, _jellyfin.NewVersions().Refuse(_kim.Id, _jellyfin.Find(ordered).Recipe));
+        Assert.Equal(how == "replaced" ? State.Changed : State.Gone, _jellyfin.NewVersions().Refuse(_kim.Id, "phone", _jellyfin.Find(ordered).Recipe));
     }
 
     [Fact]

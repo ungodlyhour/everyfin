@@ -84,7 +84,7 @@ public sealed class WebServer : IAsyncLifetime
 
     public static Guid Kim { get; } = new("7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d");
 
-    /// <summary>On which everybody is signed in, unless the header X-Device names another.</summary>
+    /// <summary>On which everybody is signed in, unless the header X-Device names another. X-Token is by which one.</summary>
     public const string Device = "tv";
 
     /// <summary>By which Jellyfin itself is known.</summary>
@@ -178,9 +178,9 @@ public sealed class WebServer : IAsyncLifetime
         _client!.GetAsync("/jellyfin/film", HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
 
     /// <summary>Asks as somebody who is signed in, and returns the status with what the answer says.</summary>
-    internal async Task<(HttpStatusCode Status, JsonNode? Says)> AskAs(string who, string address, HttpMethod? method = null, object? content = null)
+    internal async Task<(HttpStatusCode Status, JsonNode? Says)> AskAs(string who, string address, HttpMethod? method = null, object? content = null, string[]? headers = null)
     {
-        using var answer = await Ask(address, [$"X-Who: {who}"], method, content);
+        using var answer = await Ask(address, [$"X-Who: {who}", .. headers ?? []], method, content);
         var text = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         return (answer.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
     }
@@ -216,6 +216,7 @@ public sealed class WebServer : IAsyncLifetime
                 [
                     new("Jellyfin-UserId", id.ToString("N")),
                     new("Jellyfin-DeviceId", Request.Headers["X-Device"].FirstOrDefault() ?? Device),
+                    new("Jellyfin-Token", Request.Headers["X-Token"].FirstOrDefault() ?? ""),
                     new(ClaimTypes.Role, who is "administrator" or "key" ? "Administrator" : "User"),
                 ],
                 "test");

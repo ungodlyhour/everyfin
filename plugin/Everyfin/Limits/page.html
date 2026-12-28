@@ -2,7 +2,7 @@
   <h2>Time for children</h2>
   <p>How long somebody may watch in a day, in every app for Jellyfin. Films, series and live TV count. Music and audiobooks do not.</p>
   <div class="everyfin-children"></div>
-  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Whoever has one cannot download films and episodes. Administrators find the same in Everyfin, in the settings under Server.</div>
+  <div class="fieldDescription">Minutes a day. Leave it empty for no limit. Administrators find the same in Everyfin, in the settings under Server.</div>
   <div class="inputContainer" style="margin-top: 1.5em">
     <input is="emby-input" type="text" name="zone" label="Time zone" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="fieldDescription">Where they live, such as Europe/Berlin. A day begins there at 4:00 in the morning.</div>
@@ -32,7 +32,24 @@
       const readMinutes = (input) => input.value === '' ? null : Number(input.value);
       const newOrder = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 
-      const addPerson = ({ id, name, minutes, days, rev, extra }) => {
+      const addDevice = (parent, device, devices) => {
+        const field = addTo(parent, 'div', { className: 'selectContainer' });
+        field.style.cssText = 'max-width: 30em; margin-top: 1em';
+        field.innerHTML = '<select is="emby-select" label="Downloads"></select>';
+        const select = field.querySelector('select');
+        addTo(select, 'option', { value: '', textContent: 'On no device' });
+        const isThere = devices.some(({ id }) => id === device?.id);
+        if (device && !isThere) addTo(select, 'option', { value: device.id, textContent: device.name + ', not signed in' });
+        for (const { id, name, seen } of devices) addTo(select, 'option', { value: id, textContent: name + ', last used ' + new Date(seen).toLocaleDateString() });
+        select.value = device?.id ?? '';
+        const about = devices.length === 0 && !device
+          ? 'Open Everyfin on their phone or tablet once. Then you can choose it here, so that they can download films on it.'
+          : 'On this one device they can download films and episodes, which play there without your server, too. The device counts the time by itself and tells your server later. So at worst they use the time of a day twice: once there, and once at home.';
+        addTo(field, 'div', { className: 'fieldDescription', textContent: about });
+        return select;
+      };
+
+      const addPerson = ({ id, name, minutes, days, rev, extra, device, devices }) => {
         const person = addTo(list, 'div', { className: 'everyfin-child' });
         person.dataset.person = id;
         person.style.marginBottom = '1em';
@@ -44,7 +61,9 @@
         row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 0 1em; margin-top: 1em';
         const own = Object.entries(week).map(([day, label]) => [day, addMinutes(row, label, days?.[day])]);
         addTo(others, 'div', { className: 'fieldDescription', textContent: 'A day that stays empty has as much as every day. With 0 there is nothing on it.' });
-        person.read = () => ({ rev, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
+        // It is about whoever has a limit.
+        const taken = rev ? addDevice(person, device, devices) : null;
+        person.read = () => ({ rev, device: taken?.value ?? null, minutes: readMinutes(every), days: Object.fromEntries(own.map(([day, input]) => [day, readMinutes(input)]).filter(([, value]) => value !== null)) });
 
         if (!rev) return;
         const [more, less] = [[15, 'everyfin-more', '15 more minutes today'], [-15, 'everyfin-less', 'Take 15 minutes back']].map(([minutes, className, textContent]) => {

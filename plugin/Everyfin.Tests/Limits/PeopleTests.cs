@@ -46,6 +46,9 @@ public sealed class PeopleTests : IAsyncLifetime
         await Set(_kim, new { minutes = 120, days = new { sat = 180, sun = 180, mon = 120 }, rev = "", offsets = InBerlin });
         await Ask(HttpMethod.Post, $"/{_kim}/today", new { more = 15, order = "a" });
         await LeaveWith(_kim, 7380);
+        var token = _jellyfin.Jellyfin.SignIn(Guid.Parse(_kim), "tablet-1", "Kim's tablet");
+        await _sut.AskAs(_kim, "/everyfin/api/limits/1/me/away", HttpMethod.Post, new { name = "a" }, ["X-Device: tablet-1", $"X-Token: {token}"]);
+        await Ask(HttpMethod.Put, $"/{_kim}/device", new { device = "tablet-1", rev = "120.sun180.sat180" });
 
         var said = (await Ask(HttpMethod.Get, "")).Says!;
 
@@ -57,11 +60,13 @@ public sealed class PeopleTests : IAsyncLifetime
     [Theory]
     [InlineData("GET", "")]
     [InlineData("PUT", "/{0}")]
+    [InlineData("PUT", "/{0}/device")]
     [InlineData("POST", "/{0}/today")]
     public async Task Nobody_else_gets_there(string method, string path)
     {
         var address = People + path.Replace("{0}", _kim, StringComparison.Ordinal);
-        object? content = method == "GET" ? null : new { minutes = 60, rev = "", more = 15, order = "a" };
+        object? content = method == "GET" ? null : new { minutes = 60, rev = "60", more = 15, order = "a" };
+        await Set(_kim, new { minutes = 60, rev = "" });
 
         Assert.Equal(HttpStatusCode.Forbidden, (await _sut.AskAs(_kim, address, new(method), content)).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await _sut.Ask(address, method: new(method), content: content)).StatusCode);
@@ -120,7 +125,7 @@ public sealed class PeopleTests : IAsyncLifetime
 
         await SavePage(new Dictionary<Guid, object> { [Guid.Parse(_tom)] = new { minutes = 60, rev = "" } });
 
-        Assert.Equal("""{"on":true,"minutes":null,"people":1,"v":[1]}""", await Describe(_dad));
+        Assert.Equal("""{"on":true,"minutes":null,"people":1,"away":null,"v":[1]}""", await Describe(_dad));
     }
 
     [Fact]
@@ -132,7 +137,7 @@ public sealed class PeopleTests : IAsyncLifetime
         var said = (await Set(_kim, new { rev = "120.sun0" })).Says!;
 
         Assert.Equal(("", "off"), ((string)said["rev"]!, (string)said["today"]!["state"]!));
-        Assert.Equal("""{"on":false,"minutes":null,"people":0,"v":[1]}""", await Describe(_dad));
+        Assert.Equal("""{"on":false,"minutes":null,"people":0,"away":null,"v":[1]}""", await Describe(_dad));
     }
 
     [Theory]

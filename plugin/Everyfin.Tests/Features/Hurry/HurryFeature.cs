@@ -31,6 +31,7 @@ internal sealed class HurryFeature : Feature
         addresses.Get("1/watching", () => new { isSomebody = _watching.IsSomebody }, Who.Administrators);
         addresses.Post("1/most", SetMost, Who.Administrators);
         addresses.Post("1/left", SetLeft, Who.Administrators);
+        addresses.Post("1/look", LookNow, Who.Administrators);
     }
 
     /// <summary>Jellyfin looks for its ffmpeg only once the features run. Nobody notices that who waits for minutes.</summary>
@@ -48,6 +49,13 @@ internal sealed class HurryFeature : Feature
     private object SetMost(HurryRoom room)
     {
         _shelf.Most = room.Bytes;
+        return new { state = "set" };
+    }
+
+    /// <summary>Time has passed, and nobody waits for the next second.</summary>
+    private object LookNow()
+    {
+        _keeper.Look();
         return new { state = "set" };
     }
 

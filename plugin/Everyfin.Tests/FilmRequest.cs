@@ -14,7 +14,7 @@ namespace Jellyfin.Plugin.Everyfin.Tests;
 internal static class FilmRequest
 {
     public static ResourceExecutingContext New(
-        Guid title, string controller, string action, string query = "", Guid? person = null, string? device = null, string address = "192.168.1.20", string? channel = null)
+        Guid title, string controller, string action, string query = "", Guid? person = null, string? device = null, string address = "192.168.1.20", string? channel = null, string? token = null)
     {
         var route = new RouteData();
         route.Values["itemId"] = title.ToString("N");
@@ -28,7 +28,7 @@ internal static class FilmRequest
         http.Request.QueryString = new(query);
         if (person is not null || device is not null)
         {
-            Claim[] claims = [new("Jellyfin-UserId", $"{person:N}"), new("Jellyfin-DeviceId", device ?? "")];
+            Claim[] claims = [new("Jellyfin-UserId", $"{person:N}"), new("Jellyfin-DeviceId", device ?? ""), new("Jellyfin-Token", token ?? "")];
             http.User = new(new ClaimsIdentity(claims, "test"));
         }
 

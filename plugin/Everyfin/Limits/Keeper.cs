@@ -20,6 +20,8 @@ internal sealed class Keeper
     /// <summary>Under which the settings and what was watched are kept, too.</summary>
     public const string Name = "limits";
 
+    private const string DayForm = "yyyy-MM-dd";
+
     /// <summary>So many different ones are in the log until the next start.</summary>
     private const int MostFaults = 50;
 
@@ -34,6 +36,12 @@ internal sealed class Keeper
     /// <summary>Apps ask how to play a title also when somebody only looks at it, so its refusal says why only now and then.</summary>
     private static readonly TimeSpan BetweenReasons = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// For so many days a device counts by itself that has not heard of the server: a long holiday, and not a year with a limit that nobody
+    /// remembers.
+    /// </summary>
+    private const int DaysAway = 30;
+
     /// <summary>After a pause of the whole computer nobody has watched for all of it.</summary>
     private static readonly TimeSpan LongestTick = TimeSpan.FromSeconds(30);
 
@@ -42,6 +50,7 @@ internal sealed class Keeper
     private readonly Children _children;
     private readonly ISessionManager _sessions;
     private readonly ILibraryManager _library;
+    private readonly TakingAlong _taking;
     private readonly TimeProvider _clock;
     private readonly ILogger<Keeper> _logger;
 
@@ -62,14 +71,16 @@ internal sealed class Keeper
         ISessionManager sessions,
         ILibraryManager library,
         TimeLeft time,
+        TakingAlong taking,
         TimeProvider clock,
         ILogger<Keeper> logger)
     {
-        (_kept, _watching, _children, _sessions, _library, _clock, _logger) = (kept, watching, children, sessions, library, clock, logger);
+        (_kept, _watching, _children, _sessions, _library, _taking, _clock, _logger) = (kept, watching, children, sessions, library, taking, clock, logger);
         _lastLook = _lastNote = clock.GetElapsedTime(0);
         Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
         watching.MayHave = MayHave;
         time.Of = person => Find(person)?.Left;
+        taking.OnlyOn = person => Find(person) is { } allowance ? allowance.Rule.Device?.Id ?? "" : null;
         Guard(Refresh);
     }
 
@@ -86,7 +97,7 @@ internal sealed class Keeper
     public Allowance? Find(Guid person) => _allowances.GetValueOrDefault(person);
 
     /// <summary>When there is more: at the beginning of the next day with any time. Null when there is no such day.</summary>
-    public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? _days.GetEnd(day.AddDays(-1)) : null;
+    public DateTimeOffset? FindNext(Allowance allowance) => Days.FindNext(allowance.LastDay, allowance.Rule) is { } day ? _days.GetStart(day) : null;
 
     /// <summary>
     /// Changes what is set, which nobody else does meanwhile. Whoever has a limit or time now and did not have it before hears of that, and so
@@ -96,7 +107,7 @@ internal sealed class Keeper
     /// <returns>Whether anything has changed.</returns>
     public bool Change(Func<LimitsSettings, LimitsSettings?> change)
     {
-        Dictionary<Guid, TimeSpan?> before;
+        Dictionary<Guid, (TimeSpan? Left, string? Device)> before;
         lock (_turn)
         {
             if (change(Settings) is not { } settings)
@@ -104,7 +115,7 @@ internal sealed class Keeper
                 return false;
             }
 
-            before = _allowances.ToDictionary(one => one.Key, one => (TimeSpan?)one.Value.Left);
+            before = _allowances.ToDictionary(one => one.Key, one => ((TimeSpan?)one.Value.Left, one.Value.Rule.Device?.Id));
             _kept.SetSettings(Name, settings);
             Settings = settings;
             Refresh();
@@ -113,10 +124,17 @@ internal sealed class Keeper
         foreach (var person in before.Keys.Union(_allowances.Keys))
         {
             var allowance = Find(person);
-            var (had, has) = (before.GetValueOrDefault(person), allowance?.Left);
+            var ((had, old), has, device) = (before.GetValueOrDefault(person), allowance?.Left, allowance?.Rule.Device?.Id);
             if (had.HasValue != has.HasValue || had > TimeSpan.Zero != has > TimeSpan.Zero)
             {
                 TellAll(person, allowance);
+            }
+
+            // Without a limit it is like every other, and has just heard of that.
+            if (old != device && has.HasValue)
+            {
+                TellOne(person, old, "Films can no longer be downloaded on this device.");
+                TellOne(person, device, "Films can be downloaded on this device now.");
             }
         }
 
@@ -138,6 +156,41 @@ internal sealed class Keeper
         {
             TellAll(person, allowance, minutes > 0 ? minutes == 1 ? "1 more minute today." : string.Create(CultureInfo.InvariantCulture, $"{minutes} more minutes today.") : null);
         }
+    }
+
+    /// <summary>Takes what a device has counted without the server, by the days in it. What makes no sense is left out, so that the rest still counts.</summary>
+    /// <param name="name">Of what it counts. Another one begins at nothing.</param>
+    public void Report(Guid person, string name, IReadOnlyDictionary<string, double> days)
+    {
+        if (Find(person) is not { } allowance)
+        {
+            return;
+        }
+
+        foreach (var (text, seconds) in days)
+        {
+            if (DateOnly.TryParseExact(text, DayForm, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day <= allowance.LastDay.AddDays(DaysAway) && seconds > 0)
+            {
+                allowance.Report(name, day, TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.SecondsPerDay)));
+            }
+        }
+
+        // The device forgets it once it has the answer.
+        Note(person, allowance);
+    }
+
+    /// <summary>What somebody's device needs to count by itself: the days that it may do that for, with what is left of each.</summary>
+    /// <param name="name">Of what it counts.</param>
+    public AwayPlan Plan(Allowance allowance, string name)
+    {
+        var days = allowance.Plan(name, DaysAway);
+        return new(
+            _clock.GetUtcNow().UtcDateTime,
+            _days.GetEnd(days[^1].Day).UtcDateTime,
+            [
+                .. days.Select(one => new AwayPlan.PlannedDay(
+                    one.Day.ToString(DayForm, CultureInfo.InvariantCulture), _days.GetStart(one.Day).UtcDateTime, (int)one.Whole.TotalMinutes, (int)one.Left.TotalSeconds, one.Counted.TotalSeconds)),
+            ]);
     }
 
     public async Task Run(CancellationToken stop)
@@ -227,7 +280,7 @@ internal sealed class Keeper
         }
 
         return film.IsDownload
-            ? _library.GetItemById<BaseItem>(film.Title) is not { MediaType: MediaType.Video }
+            ? _taking.IsAllowed(person, _taking.FindDevice(film.SignIn)) || _library.GetItemById<BaseItem>(film.Title) is not { MediaType: MediaType.Video }
             : allowance.MayHave(film.Title, film.NamedDevice) || allowance.MayHave(film.Version, film.NamedDevice);
     }
 
@@ -321,10 +374,19 @@ internal sealed class Keeper
         }
     });
 
-    private void Tell(Player player, string text)
+    /// <summary>Tells one device that it may take films along, or may no more.</summary>
+    private void TellOne(Guid person, string? device, string text) => Guard(() =>
+    {
+        foreach (var player in _watching.FindPlayers(person).Where(player => player.IsTheirs && device is not null && player.Device == device))
+        {
+            Tell(player, text, "away");
+        }
+    });
+
+    private void Tell(Player player, string text, string about = "time")
     {
         // By the last one, an app with words of its own knows what it is.
-        var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = "time" }) { Name = GeneralCommandType.DisplayMessage };
+        var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = about }) { Name = GeneralCommandType.DisplayMessage };
         _ = Send(stop => _sessions.SendGeneralCommand(null, player.Id, message, stop));
     }
 
@@ -419,4 +481,16 @@ internal sealed class Keeper
             _logger.LogWarning(e, "Everyfin goes on counting, but this has failed");
         }
     }
+}
+
+/// <summary>By what a device goes that counts by itself. It needs no time zone and no days of the week for that.</summary>
+/// <param name="Now">What the server's clock says, as that of the device may be wrong.</param>
+/// <param name="Until">When this is over. The device has to hear of the server before.</param>
+internal sealed record AwayPlan(DateTime Now, DateTime Until, IReadOnlyList<AwayPlan.PlannedDay> Days)
+{
+    /// <param name="Day">Its date, by which the device says what was watched on it.</param>
+    /// <param name="From">When it begins. It ends when the next one does.</param>
+    /// <param name="Left">In seconds, without what the server has not heard of.</param>
+    /// <param name="Counted">How many of the seconds that are gone it knows from this device.</param>
+    internal sealed record PlannedDay(string Day, DateTime From, int Minutes, int Left, double Counted);
 }

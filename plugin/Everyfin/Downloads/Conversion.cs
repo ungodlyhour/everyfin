@@ -163,7 +163,7 @@ public sealed class Conversion : Work
     private bool IsLost(Film film) =>
         (film.MadeAt is not null && !_stock.GetFile(film).Exists) || ((film.MadeAt is not null || film.Folder is not null) && !_versions.IsThere(film.Recipe));
 
-    private bool IsWanted(Film film) => _orders.GetPeople(film).Any(person => _versions.Refuse(person, film.Recipe) is null);
+    private bool IsWanted(Film film) => _orders.GetDevices(film).Any(one => _versions.Refuse(one.Person, one.Device, film.Recipe) is null);
 
     /// <summary>Returns null when a film cannot be made now, or not any more. What cannot even be found out holds up nobody else.</summary>
     private Job? FindJob(Film film, Func<Job, bool> isLeftAlone)

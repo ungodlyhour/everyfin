@@ -108,7 +108,7 @@ void main() {
       expect(sent, {
         'minutes': 120,
         'days': {'mon': 0, 'sat': 180, 'sun': 180},
-        'rev': '120.sun180.sat180',
+        'rev': '120.sun180.sat180@tablet-1',
         'offsets': hasLength(12),
       });
       expect((sent['offsets']! as List).first, DateTime.utc(2026, 1, 1, 12).toLocal().timeZoneOffset.inMinutes);

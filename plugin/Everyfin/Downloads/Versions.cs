@@ -11,17 +11,17 @@ using MediaBrowser.Model.MediaInfo;
 namespace Jellyfin.Plugin.Everyfin.Downloads;
 
 /// <summary>What Jellyfin says about a file, and about who may have it converted. It is asked each time.</summary>
-public sealed class Versions(ILibraryManager library, IUserManager users, IMediaSourceManager sources, Watching watching)
+public sealed class Versions(ILibraryManager library, IUserManager users, IMediaSourceManager sources, TakingAlong taking)
 {
     public bool IsAdministrator(Guid person) => users.GetUserById(person)?.HasPermission(PermissionKind.IsAdministrator) ?? false;
 
-    /// <summary>Whether somebody has every right that an app needs today to have a smaller film.</summary>
-    public bool MayConvert(Guid person) => FindWhoMay(person) is not null;
+    /// <summary>Whether somebody has every right that an app needs today to have a smaller film on this device.</summary>
+    public bool MayConvert(Guid person, string? device) => FindWhoMay(person, device) is not null;
 
     /// <summary>Why somebody may not have this, as an app reads it. Null when they may.</summary>
-    public string? Refuse(Guid person, Recipe recipe)
+    public string? Refuse(Guid person, string? device, Recipe recipe)
     {
-        if (RefuseSource(person, recipe.Source) is { } refusal)
+        if (RefuseSource(person, device, recipe.Source) is { } refusal)
         {
             return refusal;
         }
@@ -35,9 +35,9 @@ public sealed class Versions(ILibraryManager library, IUserManager users, IMedia
     }
 
     /// <summary>The same for a file of which nobody knows yet what it is to become.</summary>
-    public string? RefuseSource(Guid person, Guid source)
+    public string? RefuseSource(Guid person, string? device, Guid source)
     {
-        if (FindWhoMay(person) is not { } user)
+        if (FindWhoMay(person, device) is not { } user)
         {
             return State.NotForYou;
         }
@@ -73,8 +73,8 @@ public sealed class Versions(ILibraryManager library, IUserManager users, IMedia
 
     private static string Describe(Video version) => $"{version.Size}-{version.DateModified.Ticks}";
 
-    private User? FindWhoMay(Guid person) => users.GetUserById(person) is { } user
-        && !watching.Counted.Contains(user.Id)
+    private User? FindWhoMay(Guid person, string? device) => users.GetUserById(person) is { } user
+        && taking.IsAllowed(user.Id, device)
         && !user.HasPermission(PermissionKind.IsDisabled)
         && user.HasPermission(PermissionKind.EnableContentDownloading)
         && user.HasPermission(PermissionKind.EnablePlaybackRemuxing)
