@@ -72,7 +72,7 @@ public sealed class Lines(EncodingHelper helper, IMediaEncoder encoder, IServerC
 
         // With few bits, Jellyfin makes a picture smaller than somebody has asked for.
         var most = ResolutionNormalizer.Normalize(
-            picture.BitRate, bitrate, EncodingHelper.ScaleBitrate(bitrate, codec, "h264"), wish.Width ?? picture.Width, wish.Height ?? picture.Height, job.TargetFramerate);
+            picture.BitRate, bitrate, EncodingHelper.ScaleBitrate(bitrate, codec, "h264"), wish.Width ?? picture.Width, wish.Height ?? picture.Height, picture.ReferenceFrameRate);
         var isTurned = Math.Abs(picture.Rotation ?? 0) == 90;
         var (wide, high) = isTurned ? (picture.Height, picture.Width) : (picture.Width, picture.Height);
         var (width, height) = EncodingHelper.GetFixedOutputSize(wide, high, null, null, most.MaxWidth, most.MaxHeight);

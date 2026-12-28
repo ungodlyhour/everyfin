@@ -22,12 +22,14 @@ public sealed class LinesTests : IDisposable
         Assert.Equal(["h264"], _jellyfin.NewLines().GetCodecs());
     }
 
-    // With few bits, Jellyfin makes the picture smaller than it was asked for.
+    // With few bits, Jellyfin makes the picture smaller than it was asked for. This film has 25 pictures a second, which need fewer than 30.
     [Theory]
+    [InlineData("h264", 3_000_000, null, null, 1920, 800)]
+    [InlineData("h264", 2_500_000, null, null, 1280, 532)]
     [InlineData("av1", 8_000_000, null, null, 1920, 800)]
     [InlineData("av1", 8_000_000, 1280, 720, 1280, 532)]
     [InlineData("av1", 8_000_000, 3840, 2160, 1920, 800)]
-    [InlineData("h264", 1_000_000, 1920, 1080, 960, 400)]
+    [InlineData("h264", 900_000, 1920, 1080, 960, 400)]
     public void The_picture_becomes_as_large_as_it_may(string codec, int bitrate, int? width, int? height, int expectedWidth, int expectedHeight)
     {
         var recipe = _jellyfin.Plan(_jellyfin.AddFilm(), wish => wish with { Codec = codec, Bitrate = bitrate, Width = width, Height = height });
