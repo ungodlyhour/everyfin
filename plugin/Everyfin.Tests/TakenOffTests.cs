@@ -7,9 +7,14 @@ using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests;
 
-/// <summary>What Jellyfin does with a plugin that is taken off while it runs. It goes on asking it until the next start.</summary>
+/// <summary>
+/// What Jellyfin does with a plugin that is taken off while it runs, which it goes on asking until the next start, and with one that lacks a
+/// part of its web app.
+/// </summary>
 public sealed class TakenOffTests : IDisposable
 {
+    private const string Start = "start.3f2a9c41d07be5a8.js";
+
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("everyfin-");
     private readonly string _web;
     private readonly Assembly _plugin;
@@ -21,7 +26,8 @@ public sealed class TakenOffTests : IDisposable
         var copy = Path.Combine(_folder.FullName, Path.GetFileName(built));
         File.Copy(built, copy);
         _web = _folder.CreateSubdirectory("web").FullName;
-        File.WriteAllText(Path.Combine(_web, "index.html"), "Everyfin");
+        File.WriteAllText(Path.Combine(_web, "index.html"), $"<title>Everyfin</title><script src=\"{Start}\" async></script>");
+        File.WriteAllText(Path.Combine(_web, Start), "start");
         _plugin = new AssemblyLoadContext(_folder.Name).LoadFromAssemblyPath(copy);
     }
 
@@ -40,11 +46,43 @@ public sealed class TakenOffTests : IDisposable
     public Task The_page_is_gone_when_somebody_deletes_its_files_by_hand() =>
         CheckThatThePageGoes(_ => Directory.Delete(_web, recursive: true));
 
+    // It comes last in the package, so it is missing whenever Jellyfin could not unpack all of that, as onto a full disk.
+    [Fact]
+    public Task Nobody_is_led_to_a_page_whose_script_is_not_there() =>
+        CheckThatNobodyIsLedThere(() => File.Delete(Path.Combine(_web, Start)));
+
+    [Fact]
+    public Task Nobody_is_led_to_half_a_page() =>
+        CheckThatNobodyIsLedThere(() => File.WriteAllText(Path.Combine(_web, "index.html"), "<title>Everyfin"));
+
+    [Fact]
+    public async Task Nobody_is_led_to_a_page_that_cannot_be_read()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Whoever may read everything is never kept from it");
+        await CheckThatNobodyIsLedThere(() => File.SetUnixFileMode(Path.Combine(_web, "index.html"), UnixFileMode.None));
+    }
+
+    private async Task CheckThatNobodyIsLedThere(Action breakPage)
+    {
+        await using var sut = await OpenWithFrontDoor();
+        Assert.Equal("everyfin/", await OpenServer(sut));
+
+        breakPage();
+
+        Assert.Equal("web/", await OpenServer(sut));
+    }
+
+    private async Task<WebServer> OpenWithFrontDoor()
+    {
+        var server = new WebServer(null, _plugin);
+        await server.InitializeAsync();
+        await server.AskAs("administrator", "/everyfin/api/settings/front", HttpMethod.Post, new { isOn = true });
+        return server;
+    }
+
     private async Task CheckThatThePageGoes(Action<WebServer> takeOff)
     {
-        await using var sut = new WebServer(null, _plugin);
-        await sut.InitializeAsync();
-        await sut.AskAs("administrator", "/everyfin/api/settings/front", HttpMethod.Post, new { isOn = true });
+        await using var sut = await OpenWithFrontDoor();
         using var before = await sut.Ask("/everyfin/");
         Assert.Equal("everyfin/", await OpenServer(sut));
 

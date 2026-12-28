@@ -73,6 +73,10 @@ class PackWebTest(unittest.TestCase):
         self.assertIn(self.find(made, "content.") .split("/")[0] + "/assets/assets/fonts/Figtree.ttf", asked)
         self.assertEqual([word for word in ("BACKGROUND", "PRELOADS", "ICON -->") if word in page], [])
 
+    def test_the_script_of_the_page_comes_last_in_a_package(self):
+        """By which the plugin sees that all of it was unpacked. tool/toolchain/plugin.sh packs in the order of the names."""
+        self.assertRegex(max(self.make()), r"^start\.")
+
     def test_the_page_works_in_any_folder_and_with_the_rules_of_the_plugin(self):
         page = self.make()["index.html"].decode()
         self.assertNotRegex(page, r'(?:src|href)="(/|https?:)')

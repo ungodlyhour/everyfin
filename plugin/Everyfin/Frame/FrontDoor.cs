@@ -36,7 +36,7 @@ public sealed class FrontDoor(Features features, IConfiguration configuration) :
     {
         var (path, answer) = (context.Request.Path.ToUriComponent(), context.Response);
         await next(context);
-        if (!answer.HasStarted && Find(path, answer.Headers.Location.ToString()) is { } here && WebFolder.IsThere)
+        if (!answer.HasStarted && Find(path, answer.Headers.Location.ToString()) is { } here && WebFolder.IsWhole)
         {
             answer.Headers.Location = here;
             // Tomorrow this may lead elsewhere again.

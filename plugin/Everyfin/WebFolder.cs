@@ -19,8 +19,24 @@ public static partial class WebFolder
     /// <summary>Hands out nothing more until Jellyfin starts again, also when it cannot delete the files.</summary>
     public static void Close() => _isClosed = true;
 
-    /// <summary>Whether there is a page to lead somebody to.</summary>
-    public static bool IsThere => Find(null, []) is not null;
+    /// <summary>
+    /// Whether there is a page to lead somebody to, with the script that it begins with. A package has nothing after that one, so it is missing
+    /// when Jellyfin could not unpack all of it, as onto a full disk.
+    /// </summary>
+    public static bool IsWhole
+    {
+        get
+        {
+            try
+            {
+                return Find(null, []) is { } page && FindScript(page.File) is { Length: > 0 } script && Find(script, []) is not null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
 
     /// <summary>Finds a file, and of what lies there packed the smallest that the browser can unpack.</summary>
     public static WebFile? Find(string? path, IList<StringWithQualityHeaderValue> accepted)
@@ -52,12 +68,21 @@ public static partial class WebFolder
         return new(file, type, null, NameOfContent().IsMatch(name));
     }
 
+    private static string FindScript(IFileInfo page)
+    {
+        using var text = new StreamReader(page.CreateReadStream());
+        return Script().Match(text.ReadToEnd()).Groups[1].Value;
+    }
+
     private static bool Accepts(IList<StringWithQualityHeaderValue> accepted, string encoding)
     {
         var said = accepted.FirstOrDefault(one => one.Value.Equals(encoding, StringComparison.OrdinalIgnoreCase))
             ?? accepted.FirstOrDefault(one => one.Value == "*");
         return said is not null && said.Quality != 0;
     }
+
+    [GeneratedRegex("<script src=\"([^\"]+)\"")]
+    private static partial Regex Script();
 
     // A file or a folder whose name has the checksum of what is in it.
     [GeneratedRegex("(^|[/._-])[0-9a-f]{8,}([/._-]|$)")]

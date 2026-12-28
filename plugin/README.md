@@ -43,7 +43,7 @@ Whoever opens the address of your server in a browser, such as `http://192.168.1
 - Bookmarks and links into Jellyfin's page go on, and so do its own apps, other plugins, and signing in through another service.
 - A page that shows Jellyfin inside of itself, such as a start page for everything at home, needs the address with `/web/`. No other site can show Everyfin inside its own.
 - In Everyfin itself, Settings, Server leads to Jellyfin's page, and an administrator to the Dashboard. Both open in a new tab. That page has a sign-in of its own, so you may have to sign in there once more.
-- When the plugin is turned off or taken off, the address leads to Jellyfin's page again.
+- When the plugin is turned off or taken off, the address leads to Jellyfin's page again. It also does when an update did not fit onto the disk.
 
 ## Subtitles always ready
 

@@ -2,6 +2,7 @@
 # Puts the plugin for Jellyfin into a package, inside the container of plugin.Dockerfile: plugin.sh <version> <package>
 # With /features there, those are built into it too.
 # The same code makes the same package on every computer: with the files in order, all with one date and the same rights.
+# The script that the page begins with is the last of them, by which the plugin sees that all were unpacked, see WebFolder.cs.
 set -eu
 dotnet build /plugin/Everyfin --configuration Release --verbosity quiet --output /tmp/built \
   -p:ArtifactsPath=/tmp/work -p:Version="$1" -p:InformationalVersion="$1" -p:CustomAfterMicrosoftCommonTargets=/features/tests.targets

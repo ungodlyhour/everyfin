@@ -1689,7 +1689,8 @@ Whoever opens the bare address of a Jellyfin server is led to `web/` by Jellyfin
 - **Another way would have been Jellyfin's own setting for it** (`DefaultRedirectPath`). It changes all of these together, and for apps as well.
 - **Jellyfin's own apps open the bare address.** The ones for Android and iPhones show whatever is there, in a window of their own, and hand it their player. Those for computers and the Xbox ask with `HEAD` where it leads, and find the server by the `/web` in there. All four would be broken. So only a `GET` of something that calls itself a browser is led to Everyfin: with `Safari/` or `Firefox/` in its name, and without what apps have in there when they show a page (`; wv)` on Android, `WebView2` on an Xbox, nothing of either on an iPhone). Whatever is not known gets Jellyfin's page, as without the plugin.
 - **Nothing is kept.** The answer is a 302 with `no-store`, so the browser asks each time, and the box counts from the next visit on.
-- **Turned off it costs one look at a field for each request**, and turned on a look at the name of the browser.
+- **Only to a page that can start.** Jellyfin runs a plugin as well that it could unpack only in part: on 12.4 and 10.11 with a disk that was too small, the program and `index.html` were there and the rest was not. So `FrontDoor` looks each time whether the script is there that the page begins with (`WebFolder.IsWhole`). That is the last file of the package.
+- **Turned off it costs one look at a field for each request**, and turned on a look at the name of the browser. Whoever opens the bare address waits 0.25 ms longer for the look at the page (1.2 ms in all, over 2,000 requests with 12.4).
 
 #### Its features
 
