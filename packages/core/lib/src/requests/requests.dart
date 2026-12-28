@@ -570,7 +570,7 @@ class Requests {
     }
 
     _numbers[seriesId] = number;
-    return (await _getTitle((kind: OutsideKind.series, number: number))).normal.download;
+    return (await _getTitle((kind: OutsideKind.series, number: number))).coming;
   }
 
   /// Without an answer as many as they like, because the service itself refuses what is too much.

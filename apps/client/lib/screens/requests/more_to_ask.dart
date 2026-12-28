@@ -30,7 +30,7 @@ class MoreToAsk extends StatelessWidget {
       load: () => loadOwn(context, item),
       isReady: isReady,
       about: (about, acts),
-      keepsUp: (facts) => facts.title.normal.download != null,
+      keepsUp: (facts) => facts.title.coming != null,
       builder: (context, facts) {
         if (facts == null) {
           return builder(context, actions: const []);
@@ -43,7 +43,7 @@ class MoreToAsk extends StatelessWidget {
               ? null
               : RowAction(label: more.label, icon: more.icon, isNameKept: true, onSelect: more.onSelect),
           actions: ownPageActions(context, facts),
-          coming: facts.title.normal.download,
+          coming: facts.title.coming,
         );
       },
     ),

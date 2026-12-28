@@ -149,6 +149,17 @@ class Download {
     return some.isEmpty ? null : Download(some, isCut: isCut);
   }
 
+  /// The episodes in all of [downloads], each as the first of them has it. Null when there are none, as for a film.
+  static Download? joinEpisodes(List<Download> downloads) {
+    final known = <(int, int)>{};
+    final files = <ComingFile>[];
+    for (final download in downloads) {
+      files.addAll([...?download._where((episode) => !known.contains((episode.season, episode.number)))?.files]);
+      known.addAll([for (final episode in download.episodes) (episode.season, episode.number)]);
+    }
+    return files.isEmpty ? null : Download(files, isCut: downloads.any((download) => download.isCut));
+  }
+
   /// All that there is of one episode is known.
   Download get _complete => Download(files);
 

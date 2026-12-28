@@ -54,9 +54,9 @@ void main() {
     });
 
     test('a season of ours is there, whatever the service knows, unless some of it is missing', () {
-      const sut = OutsideTitle(
-        item: BaseItemDto({}),
-        normal: Report(seasons: {1: Standing.partlyThere, 2: Standing.waiting, 3: Standing.waiting}),
+      final sut = OutsideTitle(
+        item: const BaseItemDto({}),
+        normal: const Report(seasons: {1: Standing.partlyThere, 2: Standing.waiting, 3: Standing.waiting}),
       );
 
       final found = sut.foundAs(const BaseItemDto({'Id': 'a'}), ownSeasons: [1, 2, 4]);
@@ -69,6 +69,77 @@ void main() {
         4: Standing.there,
       });
     });
+  });
+
+  group('what is on its way of a title', () {
+    Report report(Standing standing, List<int> episodes, {DownloadStage stage = DownloadStage.loading}) => Report(
+      standing: standing,
+      download: Download([
+        for (final number in episodes)
+          ComingFile(id: '$number', stage: stage, episodes: [(season: 1, number: number, name: null)]),
+      ]),
+    );
+    OutsideTitle titleOf(Report normal, [Report in4k = const Report()]) =>
+        OutsideTitle(item: const BaseItemDto({}), normal: normal, in4k: in4k);
+
+    test('is each episode once, the ordinary version of it first', () {
+      final coming = titleOf(
+        report(Standing.loading, [1, 2], stage: DownloadStage.paused),
+        report(Standing.loading, [2, 3]),
+      ).coming!;
+
+      expect(coming.episodes.map((episode) => episode.number), [1, 2, 3]);
+      expect(coming.ofEpisode(1, 2)!.stage, DownloadStage.paused);
+      expect(coming.ofEpisode(1, 3)!.stage, DownloadStage.loading);
+    });
+
+    test('is only what somebody still wants', () {
+      expect(titleOf(report(Standing.free, [1])).coming, isNull);
+      expect(titleOf(report(Standing.free, [1]), report(Standing.partlyThere, [2])).coming!.episodes.single.number, 2);
+    });
+
+    test('is no episode of a film', () {
+      const film = Report(
+        standing: Standing.loading,
+        download: Download([ComingFile(id: 'a', stage: DownloadStage.loading)]),
+      );
+
+      expect(titleOf(film).coming, isNull);
+    });
+
+    test('may be more when either list of it was full', () {
+      const full = Report(
+        standing: Standing.loading,
+        download: Download([
+          ComingFile(id: 'a', stage: DownloadStage.loading, episodes: [(season: 1, number: 1, name: null)]),
+        ], isCut: true),
+      );
+
+      expect(titleOf(report(Standing.loading, [1]), full).coming!.isCut, isTrue);
+      expect(titleOf(report(Standing.loading, [1])).coming!.isCut, isFalse);
+    });
+
+    for (final (name, title, isUnderWay) in [
+      ('nobody wants', titleOf(const Report()), false),
+      ('waits for a yes', titleOf(const Report(standing: Standing.waiting)), true),
+      ('waits for a yes in 4K', titleOf(const Report(), const Report(standing: Standing.waiting)), true),
+      ('is there in part', titleOf(const Report(standing: Standing.partlyThere)), false),
+      ('is there in part, with an episode on its way', titleOf(report(Standing.partlyThere, [2])), true),
+      (
+        'is there in part, with a season that was approved',
+        titleOf(const Report(standing: Standing.partlyThere, seasons: {2: Standing.approved})),
+        true,
+      ),
+      (
+        'is in the library by now',
+        titleOf(const Report(standing: Standing.approved)).foundAs(const BaseItemDto({'Id': 'a'})),
+        false,
+      ),
+    ]) {
+      test('can${isUnderWay ? '' : 'not'} stand otherwise any moment for one that $name', () {
+        expect(title.isUnderWay, isUnderWay);
+      });
+    }
   });
 
   group('RequestEntry', () {

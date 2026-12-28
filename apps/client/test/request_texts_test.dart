@@ -285,9 +285,9 @@ void main() {
     });
 
     test('names the seasons that load also when nobody knows how far they are', () {
-      const title = OutsideTitle(
-        item: BaseItemDto({'Type': 'Series'}),
-        normal: Report(standing: loads, seasons: {3: loads}),
+      final title = OutsideTitle(
+        item: const BaseItemDto({'Type': 'Series'}),
+        normal: const Report(standing: loads, seasons: {3: loads}),
       );
 
       expect(

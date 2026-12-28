@@ -119,6 +119,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('follows them also when some of it is there already', (tester) async {
+      final server = OutsideServer(series: newMedia(4, downloads: [_coming(1, 2)]));
+      final ctx = await openOutside(tester, server, item: newOutsideSeries());
+      expect(find.text('On its way · 40% · about 00:15'), findsOneWidget);
+
+      server.series = newMedia(4, downloads: [_coming(1, 2, status: 'paused')]);
+      await ctx.settle(titleRefresh);
+
+      expect(find.text('Paused · 40%'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('has none of what nobody wants any more', (tester) async {
       final server = OutsideServer(series: newMedia(1, downloads: [_coming(1, 1)]));
       final ctx = await openOutside(tester, server, item: newOutsideSeries());
@@ -224,6 +236,52 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has those that come only in 4K, and follows them', (tester) async {
+      final server = OutsideServer(series: newMedia(4, status4k: 4, downloads4k: [_coming(1, 2), _coming(1, 3)]));
+      final ctx = await openOutside(
+        tester,
+        server,
+        item: const BaseItemDto(_series),
+        answers: ownSeries([_episode(1), _episode(3)]),
+      );
+      expect(find.text('S1 E2 · On its way · about 00:15'), findsOneWidget);
+      expect(cards(tester), ['Night 1', 'Night 2', 'Night 3']);
+
+      server.series = newMedia(4, status4k: 4, downloads4k: [_coming(1, 2, status: 'paused')]);
+      await ctx.settle(titleRefresh);
+
+      expect(find.text('S1 E2 · Paused'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has none any more once nobody wants them', (tester) async {
+      final server = OutsideServer(
+        series: newMedia(
+          3,
+          requests: [
+            newRequestAnswer(2, seasons: [1]),
+          ],
+          downloads: [_coming(1, 2)],
+        ),
+      );
+      final ctx = await openOutside(
+        tester,
+        server,
+        item: const BaseItemDto(_series),
+        answers: ownSeries([_episode(1)]),
+      );
+      expect(cards(tester), ['Night 1', 'Night 2']);
+
+      server.series = newMedia(1, downloads: [_coming(1, 2)]);
+      await ctx.settle(titleRefresh);
+      expect(cards(tester), ['Night 1']);
+
+      final after = asked(ctx);
+      await ctx.settle(titleRefresh * 2);
+      expect(asked(ctx), after);
+      await ctx.finish();
+    });
+
     testWidgets('asks once when nothing is on its way', (tester) async {
       final ctx = await openOutside(
         tester,
@@ -260,6 +318,23 @@ void main() {
       expect(find.byType(OutsideScreen), findsNothing);
       await ctx.finish();
     });
+
+    for (final (name, media, episodes) in [
+      ('has those that come only in 4K', newMedia(4, status4k: 4, downloads4k: [_coming(1, 2)]), findsOneWidget),
+      ('has none that nobody wants any more', newMedia(1, downloads: [_coming(1, 2)]), findsNothing),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ctx = await openOutside(
+          tester,
+          OutsideServer(series: media),
+          item: const BaseItemDto(_season),
+          answers: ownSeries([_episode(1)]),
+        );
+
+        expect(find.text('2. Night 2'), episodes);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('asks nobody without the service', (tester) async {
       final ctx = TestContext(tester, ownSeries([_episode(1)]));

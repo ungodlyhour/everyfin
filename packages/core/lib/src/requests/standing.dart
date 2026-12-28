@@ -178,7 +178,7 @@ class Outlook {
 
 /// Everything the page of a title shows.
 class OutsideTitle {
-  const OutsideTitle({
+  OutsideTitle({
     required this.item,
     this.normal = const Report(),
     this.in4k = const Report(),
@@ -223,6 +223,20 @@ class OutsideTitle {
       isKept && report(is4k: is4k).seasons[number] == Standing.there;
 
   Report report({required bool is4k}) => is4k ? in4k : normal;
+
+  /// The episodes that are on their way, each in the ordinary version or else in 4K. What nobody wants any more can still
+  /// be loading.
+  late final Download? coming = Download.joinEpisodes([
+    for (final Report(:standing, :isThere, :download) in [normal, in4k])
+      if (standing.isUnderWay || isThere) ?download,
+  ]);
+
+  /// Whether any of it can stand otherwise any moment without anybody here doing something. Once it is in the library, that
+  /// is up to our own page.
+  bool get isUnderWay =>
+      inLibrary == null &&
+      (coming != null ||
+          [normal, in4k].any((report) => [report.standing, ...report.seasons.values].any((one) => one.isUnderWay)));
 
   /// The same with what is known of both downloads by now.
   OutsideTitle withDownloads({required Download? normal, required Download? in4k}) => OutsideTitle(

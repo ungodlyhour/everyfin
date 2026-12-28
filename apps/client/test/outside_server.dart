@@ -23,6 +23,7 @@ Map<String, Object?> newMedia(
   int status4k = 1,
   List<Map<String, Object?>> requests = const [],
   List<Map<String, Object?>> downloads = const [],
+  List<Map<String, Object?>> downloads4k = const [],
   Map<int, int> seasons = const {},
   String? serverId,
 }) => {
@@ -30,6 +31,7 @@ Map<String, Object?> newMedia(
   'status4k': status4k,
   'requests': requests,
   'downloadStatus': downloads,
+  'downloadStatus4k': downloads4k,
   'jellyfinMediaId': serverId,
   'jellyfinMediaId4k': serverId,
   'seasons': [

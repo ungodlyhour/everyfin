@@ -87,7 +87,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
   }
 
   void _keepUp() {
-    if (_facts case final facts? when _isUnderWay(facts.title)) {
+    if (_facts case final facts? when facts.title.isUnderWay) {
       _askAgain();
     }
   }
@@ -112,11 +112,9 @@ class _OutsideScreenState extends State<OutsideScreen> {
     _ => null,
   };
 
-  static bool _isUnderWay(OutsideTitle title) => title.normal.standing.isUnderWay || title.in4k.standing.isUnderWay;
-
   Future<OutsideFacts> _loadTitle() async {
     final shown = _facts;
-    if (shown != null && !_isOld && !_isUnderWay(shown.title)) {
+    if (shown != null && !_isOld && !shown.title.isUnderWay) {
       return shown;
     }
 
@@ -204,7 +202,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
         onPlay: () => _onPlay(facts.title),
         actions: _actions(facts),
         sections: [
-          ...comingSections(context, _findComing(facts.title)),
+          if (facts.title.inLibrary == null) ...comingSections(context, facts.title.coming),
           if (facts.title.seasons.isNotEmpty) _seasonSection(facts),
           if (item.castAndCrew.isNotEmpty)
             creditSection(context, id: 'cast', title: t('cast_and_crew'), credits: item.castAndCrew),
@@ -219,14 +217,6 @@ class _OutsideScreenState extends State<OutsideScreen> {
       ? [
           for (final Report(:standing, :download) in [title.normal, title.in4k])
             if (standing == Standing.loading) download,
-        ].firstOrNull
-      : null;
-
-  /// The same with what is new of a title that is there in part. What nobody wants any more can still be loading.
-  static Download? _findComing(OutsideTitle title) => title.inLibrary == null
-      ? [
-          for (final Report(:standing, :isThere, :download) in [title.normal, title.in4k])
-            if (standing.isUnderWay || isThere) ?download,
         ].firstOrNull
       : null;
 
