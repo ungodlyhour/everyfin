@@ -113,7 +113,12 @@
   const [start, words] = invite.children;
   const about = [...words.childNodes];
   const ask = () => import('./live.js');
-  invite.hidden = false;
+  // The owner chooses between two ways in. The other one is a remote below the TV.
+  if (new URLSearchParams(location.search).get('way') === 'b') {
+    import('./remote.js').then(({ layOut }) => layOut(tv.now));
+  } else {
+    invite.hidden = false;
+  }
   start.addEventListener('pointerdown', () => ask().catch(() => {}), { once: true });
   start.addEventListener('click', () => {
     words.replaceChildren(...about);

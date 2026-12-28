@@ -246,4 +246,39 @@ suite('The start page', () => {
     await until('The page', ({ isLive, isFilled, address }) => !isLive && !isFilled && address === undefined);
     assert.equal((await look()).steps, steps + 1, 'the step of the app is ahead, where it harms nobody');
   });
+
+  suite('with the remote', () => {
+    test('loads nothing before somebody points at the TV', async () => {
+      const { point } = await open({ way: '?way=b' });
+      await point('.words h1');
+      await sleep(1000);
+      assert.deepEqual([...new Set(page.asked.filter(ofApp).map((url) => new URL(url).pathname))].sort(), ['/remote.css', '/remote.js']);
+    });
+
+    test('wakes the TV for whoever points at it, and leaves them their keys and the wheel', async () => {
+      const { point, wheel, until, look } = await open({ way: '?way=b' });
+      await point('.glass');
+      const { has } = await until('The app', ({ isLive }) => isLive);
+      assert.equal(has, 'body');
+      await wheel('.glass');
+      assert.ok((await look()).scroll > 0);
+      await page.run(`scrollTo({ top: 3000, behavior: 'instant' })`);
+      await until('Nobody has used it', ({ isLive, address }) => !isLive && address === undefined);
+    });
+
+    test('does what a keyboard does, and is off when it is switched off', async () => {
+      const { start, press, point, until, look } = await open({ way: '?way=b' });
+      await start('.key.power');
+      await press('.key.ArrowRight');
+      await press('.key.Enter');
+      await until('Another film', ({ address, has }) => address.startsWith('#title/') && has === 'app');
+      await press('.key.BrowserBack');
+      await until('Home', ({ address }) => address === '');
+      await press('.key.power');
+      await until('The picture', ({ isLive }) => !isLive);
+      await point('.glass');
+      await sleep(1000);
+      assert.equal((await look()).address, undefined);
+    });
+  });
 });
