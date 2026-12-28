@@ -167,6 +167,10 @@ int AcbAPI_setDisplayWindow(long plane, long left, long top, long width, long he
 
 int AcbAPI_finalize(long plane) {
   note("given back", "");
+  // On the pretended TV this is there for as long as a film, see ndl_media.cc.
+  if (access("/run/film.there", F_OK) == 0) {
+    note("the TV freezes: a film is there without its plane", "");
+  }
   say_later(0, 0, owner);
   return 1;
 }

@@ -15,6 +15,7 @@
 #   again             the app is started while it runs. The TV only tells it so: behind another app it has to show itself
 #   close, start      the TV closes the app, somebody starts it again
 #   end               the TV ends the app by a signal, without a word before. It says that it freezes when a film outlives its window
+#                     or its plane
 #   film:"<rules>"    what is in the next film and how the TV behaves, as described in apps/client/test/stand_ins/ndl_media.cc
 #   bus:"<method> <json>"   an answer of the TV to what the app asked on its bus
 #   wait:<seconds>, shot:<name>             it takes about 8 seconds until the first page is there
