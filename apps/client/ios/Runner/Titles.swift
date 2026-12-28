@@ -56,6 +56,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
 
   /// iOS has nothing left to load for one of the sessions, and says so with the next words of that.
   func wake(for session: String, _ ending: @escaping () -> Void) {
+    noteForNight("nothing left to load of \(session)")
     endings[session] = ending
     _ = sessions
     goOutOfSight()

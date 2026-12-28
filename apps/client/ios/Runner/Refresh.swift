@@ -31,13 +31,18 @@ final class Refresh {
   /// iOS wants to hear of it before the app has started.
   func begin() {
     BGTaskScheduler.shared.register(forTaskWithIdentifier: name, using: .main) { [self] task in
+      noteForNight("half a minute to tell servers")
       task.expirationHandler = { [self] in end() }
       // For what is still left after this one.
       ask()
       wake(task.setTaskCompleted)
     }
     BGTaskScheduler.shared.register(forTaskWithIdentifier: nightName, using: .main) { [self] task in
-      task.expirationHandler = { [self] in end() }
+      noteForNight("some minutes to ask what servers have made")
+      task.expirationHandler = { [self] in
+        noteForNight("the minutes are over")
+        end()
+      }
       // In case that all of this ends before the program has said when to ask next.
       note(night: 0)
       wake(within: nil, task.setTaskCompleted)

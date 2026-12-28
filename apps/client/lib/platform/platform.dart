@@ -460,6 +460,13 @@ class NightNews {
 
   @override
   int get hashCode => _facts.hashCode;
+
+  /// For the log.
+  @override
+  String toString() => [
+    if (next case final DateTime next) 'to be asked at ${next.toLocal()}',
+    if (isLoading) 'some on its way, ${isRunning ? 'running' : 'waiting'}',
+  ].join(', ');
 }
 
 /// What has come to this device while nobody looked, in words that the system can show.

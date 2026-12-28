@@ -24,6 +24,7 @@ import '../screens/open_item.dart';
 import 'app_launch.dart';
 import 'busy.dart';
 import 'heard_keys.dart';
+import 'night_notes.dart';
 import 'screen_reader.dart';
 import 'this_device.dart';
 import 'timing.dart';
@@ -85,7 +86,7 @@ class DevBridge {
   /// With the run that began with the app. Without [launch], the device is asked when that was.
   void start(Run opening, {Map<LaunchPoint, int>? launch}) {
     _last = opening;
-    _logger.sink = (line) => unawaited(_post('/log', 'text/plain; charset=utf-8', utf8.encode(line)));
+    _logger.sinks.add((line) => unawaited(_post('/log', 'text/plain; charset=utf-8', utf8.encode(line))));
     SchedulerBinding.instance.addTimingsCallback(_onFrames);
     HardwareKeyboard.instance.addHandler(_heard.onKey);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_heard.onPointer);
@@ -212,6 +213,8 @@ class DevBridge {
         return {'texts': readTexts(rootBoundary.currentContext!)};
       case 'read':
         return {'text': File(value).readAsStringSync()};
+      case 'night':
+        return {'text': NightNotes.read()};
       case 'signin':
         await _signIn(jsonDecode(value) as Map<String, Object?>);
       case 'info':

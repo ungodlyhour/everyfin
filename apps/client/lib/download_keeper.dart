@@ -344,6 +344,7 @@ class DownloadKeeper {
     if (_refreshing == null && (news != _toldNight || !_hasToldNight)) {
       _toldNight = news;
       _hasToldNight = true;
+      _services.logger.debug('Made by servers for later: ${news ?? 'nothing'}');
       await _keeping.tellNight(news);
     }
   }
@@ -361,6 +362,7 @@ class DownloadKeeper {
       return;
     }
 
+    _services.logger.debug('Here since nobody looks: $count');
     final (:account, :title) = arrived.first;
     final now = _services.now().toLocal();
     await _keeping.tellArrived((

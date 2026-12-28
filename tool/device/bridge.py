@@ -12,6 +12,8 @@
   bridge.py texts                    every text in sight
   bridge.py heard                    the keys of a remote that reached the app since this was last asked. None that came from here
   bridge.py read /proc/loadavg       a file of the TV that the app may read
+  bridge.py night                    all that a phone has logged since it was installed, also while nobody looked and this PC was off:
+                                     when the system began the app, what that asked servers, and what came of it
   bridge.py info                     memory, pictures kept in it, focus, whether the app is on screen, where it is, what plays, and
                                      whether somebody may be busy with it without touching it
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
@@ -51,7 +53,7 @@ ANSWER_SECONDS = 40
 KEY_PAUSE = 0.12
 COMMANDS = {
     "hold", "type", "shot", "frames", "texts", "heard", "read", "info", "open", "go", "times", "opening", "leave",
-    "drag", "jump", "subtitle", "picture", "device", "awake", "hide",
+    "drag", "jump", "subtitle", "picture", "device", "awake", "hide", "night",
 }
 
 

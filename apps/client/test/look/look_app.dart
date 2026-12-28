@@ -165,7 +165,9 @@ class _PrintLogger extends ClientLogger {
   @override
   void debug(String message) {
     journal.add(message);
-    sink?.call(message);
+    for (final sink in sinks) {
+      sink(message);
+    }
   }
 
   @override

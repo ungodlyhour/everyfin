@@ -7,8 +7,8 @@ import 'constants.dart';
 class ClientLogger implements Logger {
   final journal = Journal();
 
-  /// Receives everything logged. Set by the development bridge.
-  void Function(String line)? sink;
+  /// Receive everything logged. Only builds for development have any.
+  final sinks = <void Function(String line)>[];
 
   @override
   void debug(String message) => _write(message);
@@ -37,6 +37,8 @@ class ClientLogger implements Logger {
   void _write(String line) {
     debugPrint(line);
     journal.add(line);
-    sink?.call(line);
+    for (final sink in sinks) {
+      sink(line);
+    }
   }
 }

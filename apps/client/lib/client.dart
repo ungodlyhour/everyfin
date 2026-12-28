@@ -10,6 +10,7 @@ import 'package:jellyfin_api/io.dart';
 
 import 'constants.dart';
 import 'dev/dev_bridge.dart';
+import 'dev/night_notes.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'launch.dart';
@@ -49,6 +50,9 @@ Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
   // One for answers and pictures, so that pictures come over the lines that answers have opened.
   final http = HttpClient();
   final platform = await loadPlatform(logger, http: http);
+  if (devBridgeUrl.isNotEmpty) {
+    await NightNotes.begin(platform, logger);
+  }
   return openServices(
     platform,
     logger,
