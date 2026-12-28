@@ -37,6 +37,7 @@ private val PARTS_OF_A_PHONE = listOf(
     TitlesJob::class.java,
     TitlesService::class.java,
     TitlesPause::class.java,
+    TitlesClock::class.java,
 )
 
 /**

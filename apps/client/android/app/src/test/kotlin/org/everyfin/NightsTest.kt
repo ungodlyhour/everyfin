@@ -44,6 +44,56 @@ class NightsTest {
         assertEquals(null, nextNight(NightOrder(at = 1_800_000, mayCost = false), loading.copy(mayCost = true), isRunning = true))
     }
 
+    @Test
+    fun `waits for the time of a job, and for nothing once it has come`() {
+        assertEquals(1_800_000L, findWait(at = 3_600_000, now = 1_800_000))
+        assertEquals(0L, findWait(at = 3_600_000, now = 3_600_000))
+        // Its clock may ring some minutes late.
+        assertEquals(0L, findWait(at = 3_600_000, now = 3_900_000))
+        assertEquals(0L, findWait(at = 0, now = 3_600_000))
+    }
+
+    @Test
+    fun `a new time replaces the old one and loading now takes the clock away`() {
+        val times = mutableMapOf<Int, Long?>()
+        val clocks = NightClocks { id, at -> times[id] = at }
+        clocks.set(1, at = 100, now = 10)
+        clocks.set(2, at = 300, now = 10)
+        clocks.set(1, at = 200, now = 20)
+
+        assertEquals(200L, times[1])
+        assertEquals(false, clocks.take(1, at = 100, kept = 200, now = 210))
+        clocks.set(1, at = 0, now = 30)
+        assertEquals(null, times[1])
+        assertEquals(300L, times[2])
+    }
+
+    @Test
+    fun `a late clock leaves alone what was withdrawn, began or waits for another try`() {
+        val clocks = NightClocks { _, _ -> }
+        clocks.set(1, at = 100, now = 10)
+        clocks.stop(1)
+        assertEquals(false, clocks.take(1, at = 100, kept = 100, now = 110))
+        clocks.set(1, at = 200, now = 120)
+        assertEquals(true, clocks.take(1, at = 200, kept = 200, now = 210))
+        assertEquals(false, clocks.take(1, at = 200, kept = 200, now = 220))
+    }
+
+    @Test
+    fun `after a restart only a job for later gets a clock and it rings without the old program`() {
+        val times = mutableMapOf<Int, Long?>()
+        val clocks = NightClocks { id, at -> times[id] = at }
+        clocks.set(1, at = 100, now = 110)
+        clocks.set(2, at = 200, now = 110)
+        assertEquals(null, times[1])
+        assertEquals(200L, times[2])
+
+        val fresh = NightClocks { _, _ -> }
+        assertEquals(false, fresh.take(2, at = 200, kept = 200, now = 190))
+        assertEquals(true, fresh.take(2, at = 200, kept = 200, now = 210))
+        assertEquals(false, fresh.take(1, at = 0, kept = 0, now = 210))
+    }
+
     private fun at(zone: String, day: Int, hour: Int, minute: Int = 0) = Calendar.getInstance(TimeZone.getTimeZone(zone)).apply {
         clear()
         set(2026, Calendar.DECEMBER, day, hour, minute)

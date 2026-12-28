@@ -420,6 +420,10 @@ class Titles private constructor(private val app: Context) {
         }
     }
 
+    fun restoreClocks() = nights.restoreClocks()
+
+    fun onTime(id: Int, at: Long) = nights.onTime(id, at)
+
     /** Android has a network for it. Returns whether it goes on after this. */
     fun onJob(job: TitlesJob, params: JobParameters): Boolean {
         if (nights.owns(params)) {

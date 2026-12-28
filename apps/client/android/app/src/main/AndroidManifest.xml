@@ -228,6 +228,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
         <receiver android:name=".TitlesPause" android:enabled="false" android:exported="false"/>
+        <receiver android:name=".TitlesClock" android:enabled="false" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- What somebody goes on watching, on the start page of a TV, see StartPage.kt. -->
         <service
             android:name=".StartPageJob"
