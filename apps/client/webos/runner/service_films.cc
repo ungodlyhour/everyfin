@@ -54,7 +54,7 @@ void ServiceFilms::End() {
     for (auto& [bus, film] : there_) {
       if (!film.is_leaving && told.insert(bus).second) {
         film.is_leaving = true;
-        bus->Ask(kUnload, "{\"mediaId\":\"" + film.id + "\"}", false, [this, bus = bus](const char* said) {
+        bus->Ask(kUnload, "{\"mediaId\":\"" + film.id + "\"}", Answers::kOne, [this, bus = bus](const char* said) {
           rapidjson::Document answer;
           OnAnswer(*bus, kUnload, answer.Parse(said));
         });

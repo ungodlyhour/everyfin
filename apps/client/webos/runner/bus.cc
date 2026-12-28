@@ -6,21 +6,25 @@
 #include <cstdio>
 #include <memory>
 
-struct BusQuestion {
+namespace {
+
+/// In seconds. A service that is silent for longer has nothing more to say, and the app has given up long before.
+constexpr guint kPatience = 60;
+constexpr char kSilence[] = R"({"returnValue":false,"errorText":"No answer"})";
+
+struct Question {
   Bus::Listener on_answer;
-  bool is_followed;
-  LSHandle* handle = nullptr;
+  Answers wanted;
+  LSHandle* handle;
   LSMessageToken token = LSMESSAGE_TOKEN_INVALID;
-  /// Runs out when nobody answers. There is none for a question whose answers are followed.
+  /// Runs out when nobody answers, for who wants one answer.
   guint clock = 0;
 };
 
-namespace {
-
-/// In seconds. A service that is silent for longer has nothing more to say. The app itself has given up long before,
-/// but still wants to hear of a film that comes late.
-constexpr guint kPatience = 60;
-constexpr char kSilence[] = R"({"returnValue":false,"errorText":"No answer"})";
+/// All that somebody still wants to hear of. The bus is given nothing but the number: where it does not let go of a
+/// question, it may still have an answer to one that is no longer here.
+std::map<uintptr_t, std::shared_ptr<Question>> questions;
+uintptr_t count = 0;
 
 /// What went wrong, and is forgotten afterwards.
 std::string Take(LSError& error) {
@@ -29,29 +33,38 @@ std::string Take(LSError& error) {
   return reason;
 }
 
-bool OnAnswer(LSHandle*, LSMessage* message, void* data) {
-  auto* question = static_cast<BusQuestion*>(data);
-  question->on_answer(LSMessageGetPayload(message));
-  if (!question->is_followed) {
-    g_source_remove(question->clock);
-    delete question;
+bool OnAnswer(LSHandle*, LSMessage* message, void* number) {
+  const auto found = questions.find(reinterpret_cast<uintptr_t>(number));
+  if (found == questions.end()) {
+    return true;
   }
+
+  // Whoever hears it may forget it meanwhile.
+  const auto question = found->second;
+  if (question->wanted != Answers::kAll) {
+    questions.erase(found);
+  }
+  if (question->clock) {
+    g_source_remove(question->clock);
+  }
+  question->on_answer(LSMessageGetPayload(message));
   return true;
 }
 
-void Cancel(const BusQuestion& question) {
+/// Nobody hears any more of it. Gives what it was.
+std::shared_ptr<Question> End(uintptr_t number) {
+  const auto question = questions.at(number);
+  questions.erase(number);
   LSError error;
   LSErrorInit(&error);
-  if (!LSCallCancel(question.handle, question.token, &error)) {
-    LSErrorFree(&error);
+  if (!LSCallCancel(question->handle, question->token, &error)) {
+    fprintf(stderr, "The bus of the TV does not let go of a question: %s\n", Take(error).c_str());
   }
+  return question;
 }
 
-gboolean OnSilence(void* data) {
-  auto* question = static_cast<BusQuestion*>(data);
-  Cancel(*question);
-  question->on_answer(kSilence);
-  delete question;
+gboolean OnSilence(void* number) {
+  End(reinterpret_cast<uintptr_t>(number))->on_answer(kSilence);
   return G_SOURCE_REMOVE;
 }
 
@@ -76,28 +89,29 @@ void Bus::Join(const std::vector<std::string>& names) {
   }
 }
 
-std::string Bus::Ask(const std::string& address, const std::string& question, bool is_followed, Listener on_answer,
+std::string Bus::Ask(const std::string& address, const std::string& question, Answers wanted, Listener on_answer,
                      int number) {
   if (!handle_) {
     return "The app is not on the bus of the TV";
   }
 
-  auto asked = std::make_unique<BusQuestion>(BusQuestion{std::move(on_answer), is_followed, handle_});
+  const uintptr_t place = ++count;
+  auto* data = reinterpret_cast<void*>(place);
+  const auto asked = std::make_shared<Question>(Question{std::move(on_answer), wanted, handle_});
   LSError error;
   LSErrorInit(&error);
-  const auto ask = is_followed ? LSCall : LSCallOneReply;
-  if (!ask(handle_, address.c_str(), question.c_str(), OnAnswer, asked.get(), &asked->token, &error)) {
+  const auto ask = wanted == Answers::kAll ? LSCall : LSCallOneReply;
+  if (!ask(handle_, address.c_str(), question.c_str(), OnAnswer, data, &asked->token, &error)) {
     return Take(error);
   }
 
-  // It lives until the answer, or for as long as the app does. Both come on this thread, so not before the clock is
-  // there.
-  if (!is_followed) {
-    asked->clock = g_timeout_add_seconds(kPatience, OnSilence, asked.get());
+  // Answers come on this thread, so not before it is there.
+  questions[place] = asked;
+  if (wanted == Answers::kOne) {
+    asked->clock = g_timeout_add_seconds(kPatience, OnSilence, data);
   } else if (number) {
-    followed_[number] = asked.get();
+    followed_[number] = place;
   }
-  asked.release();
   return "";
 }
 
@@ -107,8 +121,7 @@ void Bus::Forget(int number) {
     return;
   }
 
-  Cancel(*found->second);
-  delete found->second;
+  End(found->second);
   followed_.erase(found);
 }
 

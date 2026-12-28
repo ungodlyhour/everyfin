@@ -74,7 +74,7 @@ void Register(Bus& bus, Channels& channels) {
     }
   };
   const std::string refusal =
-      bus.Ask("luna://com.webos.service.applicationmanager/registerNativeApp", R"({"subscribe":true})", true, hear);
+      bus.Ask("luna://com.webos.service.applicationmanager/registerNativeApp", R"({"subscribe":true})", Answers::kAll, hear);
   if (!refusal.empty()) {
     fprintf(stderr, "The TV does not hear that the app is there: %s\n", refusal.c_str());
   }
@@ -82,7 +82,7 @@ void Register(Bus& bus, Channels& channels) {
 
 /// Now, and whenever somebody chooses another one.
 void FollowLanguage(Bus& bus, flutter::FlutterEngine& engine) {
-  bus.Ask("luna://com.webos.settingsservice/getSystemSettings", R"({"keys":["localeInfo"],"subscribe":true})", true,
+  bus.Ask("luna://com.webos.settingsservice/getSystemSettings", R"({"keys":["localeInfo"],"subscribe":true})", Answers::kAll,
           [&engine, last = std::string()](const char* answer) mutable {
             rapidjson::Document said;
             said.Parse(answer);

@@ -146,7 +146,7 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
   // The bus wants to keep a copy of who listens, and there is one result.
   std::shared_ptr<flutter::MethodResult<Json>> waiting = std::move(result);
   const std::string refusal = bus.Ask(
-      address, question, is_followed,
+      address, question, is_followed ? Answers::kAll : Answers::kOne,
       [this, &bus, address, is_followed, number, waiting](const char* answer) {
         const Json read = Read(answer);
         service_films_.OnAnswer(bus, address, read);

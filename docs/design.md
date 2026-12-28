@@ -640,7 +640,7 @@ Beside the package made with LG's kit for webOS 26, on the pretended TV: 11.8 MB
 
 The program around the app is tried without a TV, too:
 
-- `tool/test_webos_program.sh` has its parts on a PC: the names of the buttons, the languages, the waiting, and where the data goes.
+- `tool/test_webos_program.sh` has its parts on a PC: the names of the buttons, the languages, the waiting, where the data goes, and what it makes of late answers from the bus and of missing ones.
 - `tool/test_webos.sh` packs an app that writes down everything it hears, and puts it through every button, the pointer, hiding, opening again and closing on the pretended TV. That one is strict: it ends an app that asks for no arrow in a way that a real one is said to break at, refuses a service that no TV has, and has no window protocol of a desktop.
 
 The player is tried in four ways. All but the last take a stand-in for the TV's library, and prove what the app does and not what a TV does:
