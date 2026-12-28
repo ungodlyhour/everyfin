@@ -64,6 +64,7 @@ The official app has none of this. It needs Seerr beside the server, which each 
 | Discover, with the rows set up in Seerr | Yes | Yes |
 | Approving and declining requests | Yes | Yes |
 | All requests in a list, with what became of them | Yes | Yes |
+| About when a request can be watched, also for the episodes of a series | Yes | Yes |
 | Reporting problems, choosing server and quality | No, in the browser | No, in the browser |
 
 ## Music
