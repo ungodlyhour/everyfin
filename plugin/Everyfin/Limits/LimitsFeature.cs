@@ -93,17 +93,16 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
         }
 
         var zone = sent.Zone?.Trim();
-        var people = Tidy(wishes.Select(one => KeyValuePair.Create(one.Key, one.Value.Limit)));
-        if (people.Count > 0 && !IsZone(zone))
-        {
-            return Task.FromResult<string?>("This is no time zone. One looks like this: Europe/Berlin");
-        }
-
         string? problem = null;
         keeper.Change(now =>
         {
-            var other = wishes.FirstOrDefault(one => one.Value.Rev is { } rev && rev != GetLimit(now, one.Key).Rev);
-            problem = other.Value is null ? null : $"Somebody else has changed the time of {names[other.Key]} meanwhile. Load this page again.";
+            // The page knows nothing of whoever came after it was loaded.
+            var others = GetPeople(now).Where(one => !wishes.ContainsKey(one.Key) && children.IsThere(one.Key));
+            var people = Tidy([.. others, .. wishes.Select(one => KeyValuePair.Create(one.Key, one.Value.Limit))]);
+            var quicker = wishes.FirstOrDefault(one => one.Value.Rev is { } rev && rev != GetLimit(now, one.Key).Rev);
+            problem = quicker.Value is not null ? $"Somebody else has changed the time of {names[quicker.Key]} meanwhile. Load this page again."
+                : people.Count > 0 && !IsZone(zone) ? "This is no time zone. One looks like this: Europe/Berlin"
+                : null;
             return problem is null ? new(zone, people) : null;
         });
         return Task.FromResult(problem);
@@ -120,7 +119,9 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
 
     private static int? GetMinutes(Allowance? allowance) => allowance is null ? null : (int)allowance.Whole.TotalMinutes;
 
-    private static Limit GetLimit(LimitsSettings settings, Guid person) => settings.People?.GetValueOrDefault(person) ?? new(null);
+    private static IReadOnlyDictionary<Guid, Limit> GetPeople(LimitsSettings settings) => settings.People ?? new Dictionary<Guid, Limit>();
+
+    private static Limit GetLimit(LimitsSettings settings, Guid person) => GetPeople(settings).GetValueOrDefault(person) ?? new(null);
 
     private static Dictionary<Guid, Limit> Tidy(IEnumerable<KeyValuePair<Guid, Limit>> people) =>
         people.Select(one => (one.Key, Limit: one.Value.Tidy())).Where(one => one.Limit is not null).ToDictionary(one => one.Key, one => one.Limit!);
@@ -173,7 +174,7 @@ internal sealed partial class LimitsFeature(Keeper keeper, Children children, Vi
                 return null;
             }
 
-            var others = (now.People ?? new Dictionary<Guid, Limit>()).Where(one => one.Key != person);
+            var others = GetPeople(now).Where(one => one.Key != person);
 
             // Whoever changes something on a journey does not take the days of these people along.
             return new(IsZone(now.Zone) ? now.Zone : FindZone(wish.Offsets), Tidy([.. others, KeyValuePair.Create(person, wish.Limit)]));

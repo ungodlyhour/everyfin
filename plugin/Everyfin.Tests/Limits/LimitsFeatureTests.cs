@@ -609,8 +609,13 @@ public sealed class LimitsFeatureTests : IDisposable
 
     private Task<string?> Save(params (Guid Person, int? Minutes)[] people) => Save(Berlin, people);
 
-    private Task<string?> Save(string zone, params (Guid Person, int? Minutes)[] people) =>
-        _sut.SaveSettings(JsonSerializer.SerializeToElement(new { zone, people = people.ToDictionary(one => one.Person, one => new { minutes = one.Minutes }) }));
+    /// <summary>As the page does it, which has everybody. Whoever is not named here has no limit.</summary>
+    private Task<string?> Save(string zone, params (Guid Person, int? Minutes)[] people) => _sut.SaveSettings(JsonSerializer.SerializeToElement(new
+    {
+        zone,
+        people = _accounts.Keys.Union(people.Select(one => one.Person))
+            .ToDictionary(id => id, id => new { minutes = people.FirstOrDefault(one => one.Person == id).Minutes }),
+    }));
 
     private string Describe(Guid person) => _sut.Describe(new(person)).ToJsonString();
 

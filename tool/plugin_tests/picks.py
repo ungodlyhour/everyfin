@@ -218,13 +218,13 @@ def check(jellyfin):
     expect("the next episode", [has_seen(name, find["Fresh 2"][0]) for name in ("anna", "ben", "kim")], [False, True, False])
 
     # Kim may watch for half an hour today, and what Anna plays for both of them takes from it.
-    def set_limits(zone="", **minutes):
-        limits = {str(uuid.UUID(people[name][0])): {"minutes": much} for name, much in minutes.items()}
-        expect("setting limits", jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": zone, "people": limits}), {"problem": None})
+    def limit_kim(minutes):
+        limits = {str(uuid.UUID(people["kim"][0])): {"minutes": minutes}}
+        expect("setting limits", jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "Europe/Berlin", "people": limits}), {"problem": None})
 
     evening = gather("anna", "kim")
     expect("what nobody has begun", sorted(choose(evening)), ["Brief", "Cut", "Elsewhere", "Long", "Merged"])
-    set_limits("Europe/Berlin", kim=30)
+    limit_kim(30)
     fits = choose(evening)
     expect("what is short enough for Kim's day", sorted(fits), ["Brief", "Cut", "Elsewhere", "Merged"])
     facts = {"ItemId": pick("anna", f"/{evening}/play", "POST", {"title": fits["Elsewhere"]["id"]})["start"], "PlaySessionId": "test"}
@@ -234,7 +234,7 @@ def check(jellyfin):
     time.sleep(2)
     expect("whether it takes some of Kim's time", 1780 < ask("kim", "/everyfin/api/limits/1/me")["left"] < 1800, True)
     ask("anna", "/Sessions/Playing/Stopped", "POST", facts | {"PositionTicks": MINUTE})
-    set_limits()
+    limit_kim(None)
 
     # Jellyfin says of what is shorter than five minutes that it was seen, wherever somebody stops.
     brief = found["Brief"]["id"]

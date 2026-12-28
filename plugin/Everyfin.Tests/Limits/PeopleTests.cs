@@ -98,6 +98,31 @@ public sealed class PeopleTests : IAsyncLifetime
         Assert.Equal((30, "off"), ((int)(await Find(_kim))["minutes"]!, (string)(await Find(_tom))["today"]!["state"]!));
     }
 
+    // Kim got an account and a limit while this page was open. Dad could have one when it was loaded.
+    [Fact]
+    public async Task The_page_leaves_alone_whom_it_does_not_name()
+    {
+        await Set(_kim, new { minutes = 120, rev = "" });
+
+        Assert.Equal("""{"problem":null}""", await SavePage(new Dictionary<Guid, object> { [Guid.Parse(_tom)] = new { minutes = 60, rev = "" }, [Guid.Parse(_dad)] = new { minutes = 60, rev = "" } }));
+        Assert.Equal((120, 60), ((int)(await Find(_kim))["minutes"]!, (int)(await Find(_tom))["minutes"]!));
+
+        // It still needs to know where they live.
+        Assert.Equal("""{"problem":"This is no time zone. One looks like this: Europe/Berlin"}""", await SavePage(new Dictionary<Guid, object> { [Guid.Parse(_tom)] = new { rev = "60" } }, zone: ""));
+        Assert.Equal((120, 60), ((int)(await Find(_kim))["minutes"]!, (int)(await Find(_tom))["minutes"]!));
+    }
+
+    [Fact]
+    public async Task The_page_forgets_whoever_is_gone()
+    {
+        await Set(_kim, new { minutes = 120, rev = "" });
+        _jellyfin.People.Remove(Guid.Parse(_kim));
+
+        await SavePage(new Dictionary<Guid, object> { [Guid.Parse(_tom)] = new { minutes = 60, rev = "" } });
+
+        Assert.Equal("""{"on":true,"minutes":null,"people":1,"v":[1]}""", await Describe(_dad));
+    }
+
     [Fact]
     public async Task A_limit_is_taken_away_with_nothing_in_it()
     {
@@ -191,8 +216,8 @@ public sealed class PeopleTests : IAsyncLifetime
         return $"{person.Id:N}";
     }
 
-    private async Task<string> SavePage(object people) =>
-        (await _sut.AskAs(Administrator, "/everyfin/api/settings/limits", HttpMethod.Post, new { zone = "Europe/Berlin", people })).Says!.ToJsonString();
+    private async Task<string> SavePage(object people, string zone = "Europe/Berlin") =>
+        (await _sut.AskAs(Administrator, "/everyfin/api/settings/limits", HttpMethod.Post, new { zone, people })).Says!.ToJsonString();
 
     private async Task<string> Describe(string who) => (await _sut.AskAs(who, "/everyfin/api/about")).Says!["features"]!["limits"]!.ToJsonString();
 

@@ -18,6 +18,8 @@ internal sealed class Children(People people, IUserManager users)
             .OrderBy(child => child.Name, StringComparer.OrdinalIgnoreCase),
     ];
 
+    public bool IsThere(Guid person) => users.GetUserById(person) is not null;
+
     public bool IsAdministrator(Guid person) => users.GetUserById(person) is { } user && IsAdministrator(user);
 
     private static bool IsAdministrator(User user) => user.HasPermission(PermissionKind.IsAdministrator);

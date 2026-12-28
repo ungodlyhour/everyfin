@@ -295,7 +295,8 @@ def check(jellyfin):
     ids = {name: str(uuid.UUID(jellyfin.call("POST", "/Users/New", {"Name": name, "Password": PASSWORD})["Id"])) for name in names}
 
     def set_limits(**minutes):
-        said = jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "Europe/Berlin", "people": {ids[name]: {"minutes": much} for name, much in minutes.items()}})
+        """As the page does it, which has everybody. Whoever is not named here has no limit."""
+        said = jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "Europe/Berlin", "people": {person: {"minutes": minutes.get(name)} for name, person in ids.items()}})
         expect("setting limits", said, {"problem": None})
 
     def leave(name, seconds):
@@ -460,7 +461,7 @@ def check(jellyfin):
 
 def clear(jellyfin, people, tuner):
     """The tests after this one have films and people of their own."""
-    jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "", "people": {}})
+    jellyfin.call("POST", "/everyfin/api/settings/limits", {"zone": "", "people": {person: {} for person in people}})
     for person in people:
         jellyfin.call("DELETE", f"/Users/{person}")
     for folder in LIBRARIES.values():
