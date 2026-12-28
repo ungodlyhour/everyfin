@@ -5,8 +5,13 @@ import android.content.Context
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.view.Display
+import android.view.Window
 import android.view.WindowManager.LayoutParams
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -38,12 +43,39 @@ fun seenOf(light: Float) = sqrt(light.toDouble()).coerceIn(0.0, 1.0)
 /** Whether Android turns the app when it asks. From 16 on it does not on what it takes for a tablet, and in a window never. */
 fun canTurn(isInWindow: Boolean, width: Int, android: Int) = !isInWindow && (android < 36 || width < TABLET_WIDTH)
 
+/** How long a bar takes at the most to go once nobody wants it. */
+private const val BAR_LEAVES_MS = 500L
+
+/** Whether to ask once more for a bar to go: some systems keep theirs, and are left alone until it was away or the page was. */
+class Insistence {
+    private var hasAsked = false
+
+    /** Whether the page has come to the front since the last look. */
+    var isNew = false
+
+    fun asksAgain(hasBar: Boolean): Boolean {
+        val asks = hasBar && (isNew || !hasAsked)
+        hasAsked = hasBar
+        isNew = false
+        return asks
+    }
+}
+
+private val allBars = WindowInsetsCompat.Type.systemBars()
+
+/** Whether that is another screen than that of the phone. In the app that is made for it, it is taken for that of a car. */
+@Suppress("DEPRECATION")
+private val Activity.isOnCarScreen get() = isCarApp && windowManager.defaultDisplay.displayId != Display.DEFAULT_DISPLAY
+
 /** The screen of a device that somebody holds. The names are those of `host_screen_care.dart`. */
 class ScreenCare(private val app: Context, private val front: Front, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/screen").also { it.setMethodCallHandler(this) }
     private val audio = app.getSystemService(AudioManager::class.java)
     private val turn = Turn(app, front)
+    private val insistence = Insistence()
+    private val main = Handler(Looper.getMainLooper())
+    private val look = Runnable(::lookAtEdges)
 
     init {
         front.want("room") { it.fillScreen() }
@@ -68,7 +100,10 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
         result.success(null)
     }
 
-    fun close() = turn.close()
+    fun close() {
+        main.removeCallbacks(look)
+        turn.close()
+    }
 
     fun tell() = channel.invokeMethod("change", describe())
 
@@ -78,14 +113,39 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
         "hasVolume" to !audio.isVolumeFixed,
     )
 
-    /** The app is always dark, so what stands in the bars is light, whatever the phone is set to. */
+    /**
+     * The app is always dark, so what stands in the bars is light, whatever the phone is set to. In a car it has the whole screen on
+     * every page. It says so before its window is there, because Android Auto may only look at that when a window comes to the front.
+     */
     private fun showBars(isOn: Boolean) = front.want("bars") {
-        val bars = WindowCompat.getInsetsController(it.window, it.window.decorView)
+        val bars = it.window.bars
         bars.isAppearanceLightStatusBars = false
         bars.isAppearanceLightNavigationBars = false
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        val all = WindowInsetsCompat.Type.systemBars()
-        if (isOn) bars.show(all) else bars.hide(all)
+        if (isOn && !it.isOnCarScreen) bars.show(allBars) else bars.hide(allBars)
+    }
+
+    private val Window.bars get() = WindowCompat.getInsetsController(this, decorView)
+
+    /**
+     * The page of a car app has come to the front if that [isNew], or something has changed at the edges of its screen. A bar that is
+     * still there after that against our will is asked away once more, see [Insistence]. Android passes nothing on that it has heard
+     * already, so for a moment the window wants the bars.
+     */
+    fun watchEdges(isNew: Boolean) {
+        insistence.isNew = insistence.isNew || isNew
+        main.removeCallbacks(look)
+        main.postDelayed(look, BAR_LEAVES_MS)
+    }
+
+    private fun lookAtEdges() {
+        val page = front.page ?: return
+        val insets = page.window.decorView.rootWindowInsets?.let(WindowInsetsCompat::toWindowInsetsCompat) ?: return
+        val hasBar = page.isOnCarScreen && insets.getInsets(allBars) != Insets.NONE
+        if (insistence.asksAgain(hasBar)) {
+            page.window.bars.show(allBars)
+            page.window.bars.hide(allBars)
+        }
     }
 
     /**

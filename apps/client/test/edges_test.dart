@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:client/app.dart';
 import 'package:client/components/edges.dart';
 import 'package:client/components/option_menu.dart';
@@ -180,6 +182,39 @@ void main() {
     expect(top(), before);
     await ctx.finish();
   });
+
+  for (final (screen, bar) in const [(Size(1920, 1080), 150.0), (Size(2400, 900), 120.0), (Size(1280, 720), 100.0)]) {
+    testWidgets('a bar at the side of the screen of a car lies over nothing, and leaves its room when it goes, '
+        '$screen', (tester) async {
+      final ctx = TestContext(tester, {'/Items/f4': newFilm(4)});
+      await ctx.start(
+        phone: screen,
+        edges: EdgeInsets.only(left: bar),
+      );
+      double left() => find
+          .byWidgetPredicate((widget) => widget is Text || widget is Icon)
+          .evaluate()
+          .map((element) => tester.getRect(find.byElementPredicate((other) => other == element)).left)
+          .reduce(min);
+      Future<void> check() async {
+        for (final edge in [bar, 0.0, bar]) {
+          setDevice(tester, edges: EdgeInsets.only(left: edge));
+          await ctx.settle();
+          expect(left(), inExclusiveRange(edge, edge + 100));
+        }
+      }
+
+      await check();
+      push(ctx, DetailsScreen(card: BaseItemDto(newFilm(4))));
+      await ctx.settle();
+      await check();
+      await ctx.play(newFilm(1));
+      await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.pause)));
+      await ctx.settle();
+      await check();
+      await ctx.finish();
+    });
+  }
 
   testWidgets('a page on a TV fills it', (tester) async {
     final ctx = TestContext(tester, const {});

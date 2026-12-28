@@ -34,6 +34,23 @@ class ScreenCareTest {
         assertEquals(LayoutParams.BRIGHTNESS_OVERRIDE_NONE, lightFor(0.1, isSmall = true))
 
     @Test
+    fun `a bar that stays is asked away once, and again once it was away or the page was`() {
+        val sut = Insistence()
+        fun look(hasBar: Boolean, isNew: Boolean = false): Boolean {
+            sut.isNew = isNew
+            return sut.asksAgain(hasBar)
+        }
+
+        assertFalse(look(hasBar = false, isNew = true))
+        assertTrue("it has come", look(hasBar = true))
+        assertFalse("it stays", look(hasBar = true))
+        assertTrue("the page is back", look(hasBar = true, isNew = true))
+        assertFalse(look(hasBar = true))
+        assertFalse(look(hasBar = false))
+        assertTrue("it is back", look(hasBar = true))
+    }
+
+    @Test
     fun `phones turn when they are told to`() {
         assertTrue(canTurn(isInWindow = false, width = 411, android = 25))
         assertTrue(canTurn(isInWindow = false, width = 411, android = 36))

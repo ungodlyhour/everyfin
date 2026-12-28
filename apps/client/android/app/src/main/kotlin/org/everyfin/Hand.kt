@@ -35,6 +35,9 @@ class Hand(
     /** Below Android 11, Flutter has just put the bars back to how it knows them. */
     fun onResume() = front.renew()
 
+    /** The page has come to the front if that [isNew], or something has changed at the edges of its screen. */
+    fun onEdges(isNew: Boolean) = screen.watchEdges(isNew)
+
     fun onAnswer(page: Activity, question: Int) = codeReader?.onAnswer(page, question)
 
     /** Another app is done with what the page has asked it for. */

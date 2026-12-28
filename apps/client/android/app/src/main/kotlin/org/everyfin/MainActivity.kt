@@ -57,6 +57,12 @@ class MainActivity : FlutterActivity() {
             program.open(intent)
         }
         setFrameworkHandlesBack(handlesBack)
+        if (isCarApp) {
+            window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+                program.hand?.onEdges(isNew = false)
+                view.onApplyWindowInsets(insets)
+            }
+        }
         // Under a finger Android gives that to nothing by itself, and then keeps the keys at the side of a phone to itself.
         findViewById<View>(FLUTTER_VIEW_ID).requestFocus()
     }
@@ -83,6 +89,13 @@ class MainActivity : FlutterActivity() {
     override fun onConfigurationChanged(now: Configuration) {
         super.onConfigurationChanged(now)
         program.onChange()
+    }
+
+    override fun onWindowFocusChanged(isInFront: Boolean) {
+        super.onWindowFocusChanged(isInFront)
+        if (isInFront && isCarApp) {
+            program.hand?.onEdges(isNew = true)
+        }
     }
 
     override fun onUserLeaveHint() {
