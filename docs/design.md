@@ -2348,7 +2348,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
   - A build of an older commit does not go over one of a newer commit, whatever their versions say. So a release is made from the newest commit there is. Commits on two branches can have the same number, so what goes to a shop always comes from the same branch.
   - What a shop has turned down needs a new commit, or `BUILD_NUMBER` with a higher number for that one time.
   - Copies for trying on Android, which are apps of their own, all have 1000: any of them goes over any other.
-- **What goes to Google's shop is a bundle**, which `FOR_SHOPS=yes tool/build_android.sh` makes, and which is not part of a release on GitHub. Google makes a file for each kind of device out of it, so everybody fetches only what their processor and their screen need. The build has Google's own tool say what the bundle asks for, and stops when that is anything but what the file on GitHub asks for without the right to install (see [New versions](#new-versions)). The file for the screen of a car is never a bundle, because no shop takes an app that says it is a game and is none.
+- **What goes to [Google's shop](#google-play) is a bundle**, which `FOR_SHOPS=yes tool/build_android.sh` makes, and which is not part of a release on GitHub. Google makes a file for each kind of device out of it, so everybody fetches only what their processor and their screen need. The build has Google's own tool say what the bundle asks for, and stops when that is anything but what the file on GitHub asks for without the right to install (see [New versions](#new-versions)). The file for the screen of a car is never a bundle, because no shop takes an app that says it is a game and is none.
 - **What loads films while nobody looks needs no declaration of its own at Google.** Its form wants to know about [services in front](https://support.google.com/googleplay/android-developer/answer/13392821), of which the bundle names two kinds: `mediaPlayback` for music, and `dataSync` for downloads before Android 14, without the permission that goes with it from then on. A job for what somebody has pressed (`RUN_USER_INITIATED_JOBS`) is for that and nothing else. What was ordered for the night comes with an ordinary job, which needs no permission. `RECEIVE_BOOT_COMPLETED` is there for all of them, or they would be gone after a restart, and `POST_NOTIFICATIONS` for the line about what comes and the one in the morning.
 - **To try a bundle**, have Google's tool make the files that one device would get, and put them there. An emulator on a PC needs `TARGETS=android-arm,android-arm64,android-x64` for the build. Then, in the folder of the repository, with the device at `adb`, and its name in `ANDROID_SERIAL` when there are several:
 
@@ -2362,7 +2362,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
     --ks /everyfin/.toolchain/android-home/android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android
   bundletool install-apks --apks everyfin.apks
   ```
-- **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
+- **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it. A bundle for Google's shop has [another one](#google-play).
 
 ### New versions
 
@@ -2444,6 +2444,69 @@ macOS opens a download without a warning when a "Developer ID Application" of Ap
   | `fetch` | `org.everyfin.tell-servers` | To tell a server what somebody watched without it (OFF-5) |
   | `processing` | `org.everyfin.overnight` | To load what a server has made at night (OFF-7) |
 - **That the app collects nothing,** which is in the same file and in the form of the shop. For Apple [only what we or somebody working with us could read](https://developer.apple.com/app-store/app-privacy-details/) counts, for longer than an answer takes. What goes to somebody's own server does not.
+
+### Google Play
+
+One bundle serves phones, tablets, Android TV and Android Auto. `.github/workflows/play.yml` builds it and puts it into a test at Google Play, and only when the owner of the repository starts it. `tool/google_app.py` is what talks to Google.
+
+**Three keys, and none stands in for another:**
+
+| Key | What it is for | Secrets |
+| --- | --- | --- |
+| Of the app | It signs what people install: the file on GitHub, and what Google makes out of the bundle, because Google has a copy of it. So either goes over the other, and everybody stays signed in | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD` |
+| The upload key | It signs the bundle on its way, and only tells Google who sends it. Google takes the signature off. Lost, it costs a click: "Request upload key reset" | `ANDROID_UPLOAD_KEYSTORE`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD` |
+| Of a service account | With it `google_app.py` gets in. It is the whole file that Google gave out | `GOOGLE_PLAY_KEY` |
+
+- **No bundle is ever signed with the key of the app.** Google [advises](https://support.google.com/googleplay/android-developer/answer/9842756) two different ones. `tool/build_android.sh` begins no bundle with `ANDROID_KEYS`, and nothing else with `ANDROID_UPLOAD_KEYS`. In the end it reads who signed the bundle, and stops when that is the certificate in `site/public/.well-known/assetlinks.json`. So it also stops when somebody put the wrong key into the right folder. A file for GitHub is not begun with the folder of the upload key either, whatever the name it is given by, because nobody could install that one over the app they have. Any other key goes there: people [make files for themselves](car.md#making-the-file-yourself).
+- **It never puts anything into the shop for everybody.** `google_app.py` takes only the internal test and closed ones, and turns down production, the open test and the tracks for one kind of device before it asks Google anything. So it does not matter whether the service account may. The last step is the owner's, in the Play Console.
+- **All of it or nothing.** What changes at Google is collected in [an edit](https://developers.google.com/android-publisher/edits): bundles, what is in each test, texts and pictures, as many as one likes. It counts from the moment it is handed in. When anything goes wrong before that, the tool throws the edit away, and says so. When somebody presses something in the Play Console meanwhile, Google throws it away itself. Only when the line breaks at the very last step does nobody know, and then the tool says that, and `look` tells.
+- **A line that breaks off costs 8 MB at most.** Files go in pieces, and Google says [how much has arrived](https://developers.google.com/android-publisher/upload#resumable).
+- **It takes nothing back that Google is looking through.** Google's own way is to stop a review when something new comes, and to begin again. We ask it to [refuse instead](https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit).
+- **It throws away nothing that somebody has written.** Google does not say what becomes of a draft when the next release comes into the same test. One that says word for word what `docs/news.md` says is from the tool itself, and nobody misses it. At any other the tool stops and names it: a person publishes or discards it in the Play Console.
+- **The number is that of the file on GitHub** from the same commit, see [Releases](#releases). Google takes no number twice, also not in another test. So what was tested in one test is moved to the next with `move`, and not built again.
+- **What is new** comes from `docs/news.md`, as everywhere. Google takes 500 letters, and there are never more than 280.
+
+**What Google wants, by its pages and by what it did on 28 December 2026:**
+
+- A person makes the app in the Play Console, with its package name. Its pages want the [first bundle by hand](https://developers.google.com/android-publisher/edits) as well, but ours went through the interface, straight to the people of the internal test. The workflow keeps every bundle it builds (`bundle-for-google-play`), should one ever have to go there by hand.
+- [Others](https://docs.codemagic.io/troubleshooting/common-google-play-errors/) with an app that Google had never looked through were told "Only releases with status draft may be created on draft app". The internal test did not say that to us. Should the closed one, the tool hands in a draft, and says what to press.
+- [No project at Google Cloud has to be linked](https://developers.google.com/android-publisher/getting_started) to the Play Console any more. The service account is made in any project that has the Google Play Android Developer API switched on. Then it is invited in the Play Console like a person, under "Users and permissions", for Everyfin alone.
+- [These rights](https://support.google.com/googleplay/android-developer/answer/9844686) are the fewest that do:
+
+  | Right | For |
+  | --- | --- |
+  | View app information (read-only) | Seeing what is there |
+  | Release apps to testing tracks | `send` and `move` |
+  | Manage store presence | `listing` |
+  | Manage policy declarations | `safety` |
+
+  It needs no "Release to production, exclude devices, and use Play App Signing", and is never an admin.
+- [Texts](https://support.google.com/googleplay/android-developer/answer/9859152) of 30, 80 and 4,000 letters, and [pictures](https://support.google.com/googleplay/android-developer/answer/9866151) of certain sizes. The tool looks at all of them before it asks Google anything.
+
+**The page in the shop** is in `docs/google_play`: `title.txt`, `short.txt` and `full.txt`. `tool/google_app.py listing <folder>` sends them with the pictures, and only what differs. The pictures are 35 MB and so not in here. The folder has `icon.png`, `feature-graphic.png`, `tv-banner.png` and the folders `phone`, `tablet-7`, `tablet-10` and `android-tv`, whose pictures go in the order of their names. What they show for people who cannot see them (`alt_texts.txt`) has no place in the interface, so somebody types it in by hand.
+
+**What Google asks about data** is answered in `data_safety.csv`. For Google an app collects whatever leaves the device, so names, searches and what is played count, although they go to people's own servers. [The page about privacy](https://everyfin.org/privacy) says the same in words, and both change together. `tool/google_app.py safety <form>` fills in the form that the Play Console exports ("Export to CSV"), and stops when that has a question less than we answer, or a new one that needs an answer. The day Google's code for casting is switched on, the answers have more to say, and `tool/google_app_test.py` fails until they do.
+
+**Making the upload key**, once, into a folder outside of this repository. It is shown nowhere, and `upload_certificate.pem` beside it is no secret:
+
+```sh
+tool/toolchain/make_upload_key.py <folder>
+base64 -w0 <folder>/upload.jks | gh secret set ANDROID_UPLOAD_KEYSTORE --env release
+sed -n 's/^storePassword=//p' <folder>/key.properties | gh secret set ANDROID_UPLOAD_KEYSTORE_PASSWORD --env release
+```
+
+The file of the service account goes there whole, with `gh secret set GOOGLE_PLAY_KEY --env release <file`. Neither goes through a chat.
+
+**Sending:** on GitHub **Actions**, **play**, **Run workflow**, from `main` or a version tag, and the test. Without the keys it stops at once and says which it needs. From a computer, with `GOOGLE_PLAY_KEY` in the environment, where `infisical run` puts it:
+
+```sh
+FOR_SHOPS=yes ANDROID_UPLOAD_KEYS=<folder> tool/build_android.sh
+tool/google_app.py look
+tool/google_app.py send apps/client/build/android/everyfin.aab internal
+tool/google_app.py move <number> alpha
+```
+
+**What has been tried:** a bundle built and signed with an upload key made for that alone, and everything that goes to Google with a pretended one, which keeps to its documents: lines that break off at every step, an edit that somebody else ended, numbers that are taken, a review that is under way, and an app that was never looked through. The real Google has taken 0.4.0 into the internal test with `send`. `move`, `listing` and `safety` have only been tried with the pretended one.
 
 ## Getting it on the TV
 
