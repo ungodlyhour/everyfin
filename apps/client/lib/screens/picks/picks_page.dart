@@ -179,6 +179,12 @@ class _PicksPageState extends State<PicksPage> {
   }
 
   Future<void> _play(Pick pick) async {
+    if (!mounted) {
+      // Another device took so long that nobody is here any more, and plays it all the same.
+      await _picks.play(_round, pick);
+      return;
+    }
+
     await attempt(context, () async {
       final start = await _picks.play(_round, pick);
       if (!mounted) {
@@ -206,7 +212,8 @@ class _PicksPageState extends State<PicksPage> {
     }
   }
 
-  void _showMore(Pick pick) => unawaited(showItemMenu(context, pick.item));
+  /// What plays from there is what is offered here, which may be another version of it.
+  void _showMore(Pick pick) => unawaited(showItemMenu(context, pick.item, onPlay: () => _play(pick)));
 
   Future<void> _chooseLength() async {
     final PickWish(:kind, :longest) = _round.wish.value;

@@ -58,7 +58,7 @@ Future<void> openDevices(BuildContext context) async {
 
 /// Plays one item on a device to be chosen, as does everything after it. What plays here already moves there with its
 /// queue, from where it is.
-Future<void> playOnDevice(BuildContext context, BaseItemDto item) async {
+Future<void> playOnDevice(BuildContext context, BaseItemDto item, {Future<void> Function()? onPlay}) async {
   final Session(:player) = SessionScope.of(context);
   if (player.state.value.item?.id == item.id) {
     return openDevices(context);
@@ -67,7 +67,7 @@ Future<void> playOnDevice(BuildContext context, BaseItemDto item) async {
   final navigator = Navigator.of(context);
   await _choose(
     context,
-    instead: Instead(item, () async => navigator.mounted ? await playItem(navigator.context, item) : null),
+    instead: Instead(item, onPlay ?? () async => navigator.mounted ? await playItem(navigator.context, item) : null),
   );
 }
 

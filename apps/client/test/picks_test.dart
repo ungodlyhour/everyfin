@@ -20,6 +20,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../../packages/core/test/picks_server.dart';
 import 'fingers.dart';
 import 'harness.dart';
+import 'other_device.dart';
 
 const _phone = Size(390, 844);
 const _tablet = Size(1180, 820);
@@ -87,7 +88,7 @@ class _Home {
       ]),
       null => list(request),
     };
-    for (final id in ['f1', 'f2', 'f11', 'e1']) {
+    for (final id in ['f1', 'f1-short', 'f2', 'f11', 'e1']) {
       final title = newTitle(id);
       ctx.server.answers['GET /Items/$id'] = title;
       ctx.server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': title['MediaSources']};
@@ -481,7 +482,46 @@ void main() {
       expect(ctx.choices, contains('Play'));
       await ctx.choose('Play');
       expect((home.playing, fake.played.single.title), ('f1', 'f1'));
-      expect(find.text(_counts), findsOneWidget);
+      await ctx.finish();
+    });
+
+    for (final phone in const [null, _phone]) {
+      testWidgets('plays from there in the version it is offered in ${phone == null ? 'with keys' : 'in a hand'}', (
+        tester,
+      ) async {
+        final fake = PicksServer();
+        fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];
+        final home = await _Home.open(tester, fake: fake, phone: phone);
+        final _Home(:ctx) = home;
+        await home.openPage();
+        if (phone == null) {
+          await ctx.hold(select);
+          await ctx.choose('Play');
+        } else {
+          await tester.longPress(find.text('Crime, which all of you watch').first);
+          await ctx.settle();
+          await home.tap(find.text('Play').last);
+        }
+        expect((home.playing, fake.played.single.title), ('f1-short', 'f1'));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('plays from there on another device in the same version', (tester) async {
+      final fake = PicksServer();
+      fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];
+      final home = await _Home.open(tester, fake: fake);
+      final _Home(:ctx) = home;
+      ctx.server.answers.addAll({
+        'GET /Sessions': [newDevice()],
+        'POST /Sessions/s2/Playing': 204,
+      });
+      await home.openPage();
+      await ctx.hold(select);
+      await ctx.choose('Play on another device');
+      await ctx.press([down, select]);
+      final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
+      expect((sent['itemIds']?.first, fake.played.length), ('f1-short', 0));
       await ctx.finish();
     });
   });

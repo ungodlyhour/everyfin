@@ -812,7 +812,7 @@ People who sit together in front of one device, each signed in on it, get films 
 - **From the button to the first films is one press.** Whoever was there the last time is ticked already, and it looks at once. Only somebody with a PIN is not: they press their face and enter it, once each time.
 - As long as nobody has chosen anything together, somebody is ticked only if there is just one other person, without a PIN.
 - Whoever is signed in is always there, because it plays in their name. Pressing their face says so.
-- With a remote or a mouse there are five films next to each other. OK plays the one with the highlight, and its name, facts and picture are above and behind it. "Others" brings the next five at once, and from the end it goes on with the first ones. Holding OK opens the menu of the film.
+- With a remote or a mouse there are five films next to each other. OK plays the one with the highlight, and its name, facts and picture are above and behind it. "Others" brings the next five at once, and from the end it goes on with the first ones. Holding OK opens the menu of the film, which plays the same version as OK does, also on another device.
 - With a finger they are pulled past one by one, without an end. The picture opens the page of the film, and the button below it plays. When no more of them come, a card behind the last one says why and tries again.
 - Films or series, and how long it may be, have one button each. A film stands there with the length of the version that will play, and a series with the length of its first episode.
 - It says why something is there only when it is a genre that all of them watch.

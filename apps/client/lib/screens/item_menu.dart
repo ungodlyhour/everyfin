@@ -68,14 +68,16 @@ class ItemAction {
 /// What can be done with an item wherever it is shown, for when select is held down on it.
 ///
 /// [special] is what only the list it is in can do, such as moving it within a playlist. [pageId] is what
-/// the page around it is about: nothing leads there again, and its own menu leaves out what has a button there.
+/// the page around it is about: nothing leads there again, and its own menu leaves out what has a button there. [onPlay]
+/// is how it plays from a list that has a way of its own for that, also on another device.
 List<ItemAction> itemActions(
   BuildContext context,
   BaseItemDto item, {
   List<ItemAction> special = const [],
   String? pageId,
+  Future<void> Function()? onPlay,
 }) => [
-  if (item.id != pageId) ..._playActions(context, item),
+  if (item.id != pageId) ..._playActions(context, item, onPlay: onPlay),
   ...special,
   if (item.id != pageId) ...[
     // Songs have no page.
@@ -91,7 +93,11 @@ List<ItemAction> itemActions(
   ],
   ?downloadAsAction(context, item),
   if (canPlayItem(context, item))
-    ItemAction(label: t('play_on'), icon: AppIcons.cast, onSelect: () => playOnDevice(context, item)),
+    ItemAction(
+      label: t('play_on'),
+      icon: AppIcons.cast,
+      onSelect: () => playOnDevice(context, item, onPlay: onPlay),
+    ),
   ..._listActions(context, item),
   ..._linkActions(context, item, pageId: pageId),
   ?sitesAction(context, item),
@@ -101,7 +107,7 @@ List<ItemAction> itemActions(
     ItemAction(label: t('home'), icon: AppIcons.home, onSelect: () => goHome(context)),
 ];
 
-List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
+List<ItemAction> _playActions(BuildContext context, BaseItemDto item, {Future<void> Function()? onPlay}) {
   if (canReadItem(context, item)) {
     return [
       ItemAction(
@@ -125,7 +131,7 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
   }
 
   return [
-    ...startActions(context, item),
+    ...startActions(context, item, onPlay: onPlay),
     if (item.isHolder)
       ItemAction(
         label: t('shuffle'),
@@ -143,15 +149,16 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
   ];
 }
 
-/// The ways to start something that can be played: first from where it was left, and then from its start.
-List<ItemAction> startActions(BuildContext context, BaseItemDto item) {
-  final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
+/// The ways to start something that can be played: first from where it was left, and then from its start. See [itemActions]
+/// for [onPlay], which is the only one then.
+List<ItemAction> startActions(BuildContext context, BaseItemDto item, {Future<void> Function()? onPlay}) {
+  final isResumable = onPlay == null && !item.isHolder && item.resumePosition > Duration.zero;
   return [
     ItemAction(
       label: isResumable ? t('resume_now') : t('play'),
       icon: AppIcons.play,
       isMain: true,
-      onSelect: () => playItem(context, item),
+      onSelect: onPlay ?? () => playItem(context, item),
     ),
     if (isResumable)
       ItemAction(
@@ -438,6 +445,7 @@ Future<void> showItemMenu(
   BaseItemDto item, {
   List<ItemAction> special = const [],
   String? pageId,
+  Future<void> Function()? onPlay,
 }) async {
   if (item.isOutside) {
     return showOutsideMenu(context, item);
@@ -448,10 +456,11 @@ Future<void> showItemMenu(
   }
 
   final library = SessionScope.of(context).library;
-  final known = itemActions(context, item, special: special, pageId: pageId);
+  List<ItemAction> list(BaseItemDto item) =>
+      itemActions(context, item, special: special, pageId: pageId, onPlay: onPlay);
+  final known = list(item);
   // What asked may be gone by the time that more is known, such as a card in a list that has changed.
-  List<ItemAction> find(BaseItemDto item) =>
-      context.mounted ? itemActions(context, item, special: special, pageId: pageId) : known;
+  List<ItemAction> find(BaseItemDto item) => context.mounted ? list(item) : known;
   if (Room.of(context).isNarrow && item.id != pageId) {
     final choice = await showTitleSheet(context, item, find: find);
     return context.mounted ? _run(context, choice) : null;
