@@ -41,6 +41,9 @@ class PicksServer {
   /// Holds back the titles.
   Completer<void>? held;
 
+  /// Whose coming or going is heard once without an answer, by their token.
+  final unanswered = <String>{};
+
   /// What every question fails with.
   Object? fault;
   int _opened = 0;
@@ -66,8 +69,8 @@ class PicksServer {
       return _say(id);
     }),
     for (final id in ['r1', 'r2', 'r3']) ...{
-      'POST $_address/$id/people': _of((who, _) => _change(id, (people) => people.add(who))),
-      'DELETE $_address/$id/people': _of((who, _) => _change(id, (people) => people.remove(who))),
+      'POST $_address/$id/people': _of((who, _) => _change(id, who, (people) => people.add(who))),
+      'DELETE $_address/$id/people': _of((who, _) => _change(id, who, (people) => people.remove(who))),
       'GET $_address/$id/titles': _of((who, request) => _choose(id, who, request.uri.queryParameters)),
       'POST $_address/$id/play': _of((who, request) => _play(id, who, (request.body! as Map)['title'] as String)),
     },
@@ -98,10 +101,10 @@ class PicksServer {
 
   static const _gone = {'state': 'gone'};
 
-  Object _change(String id, void Function(Set<String> people) change) {
+  Object _change(String id, String who, void Function(Set<String> people) change) {
     if (rounds[id] case final Set<String> people) {
       change(people);
-      return _say(id);
+      return unanswered.remove(who) ? throw const ServerUnreachable('away') : _say(id);
     }
     return _gone;
   }

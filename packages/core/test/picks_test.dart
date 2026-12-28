@@ -110,6 +110,20 @@ class _Context {
   }
 
   String get lastAsked => fake.asked.last.people;
+
+  /// The film has another version, which is not one of those that suit all of them.
+  void addLongVersion() => server.answers['GET /Items/f1'] = {
+    ...queue.newItem('f1', type: 'Movie'),
+    'MediaSources': [
+      for (final id in ['f1', 'f1-long']) ...queue.newItem(id)['MediaSources']! as List,
+    ],
+  };
+
+  /// As from its own page.
+  Future<void> playFilm() async {
+    await player.play(BaseItemDto(queue.newItem('f1', type: 'Movie')));
+    await pumpEventQueue();
+  }
 }
 
 String _namesOf(Iterable<Pick> picks) => picks.map((pick) => pick.item.id).join(' ');
@@ -303,6 +317,50 @@ void main() {
       expect(round.state.value.phase, PickPhase.ready);
     });
 
+    test('is without somebody who came unheard and has left since', () async {
+      final ctx = _Context(others: [_person('ben'), _person('kim')]);
+      final round = await ctx.open();
+      final (ben, kim) = (ctx.accounts.find('home/ben')!, ctx.accounts.find('home/kim')!);
+      ctx.fake.unanswered.add('ben');
+      round.add(ben);
+      await pumpEventQueue();
+      expect(round.state.value.phase, PickPhase.failed);
+
+      round
+        ..leave(ben)
+        ..add(kim);
+      await pumpEventQueue();
+      expect((round.state.value.phase, ctx.lastAsked), (PickPhase.ready, 'anna kim'));
+    });
+
+    test('is with somebody who left unheard and is back', () async {
+      final ctx = _Context();
+      final round = await ctx.open();
+      final ben = ctx.accounts.find('home/ben')!;
+      ctx.fake.unanswered.add('ben');
+      round.leave(ben);
+      await pumpEventQueue();
+
+      round.add(ben);
+      await pumpEventQueue();
+      expect((round.state.value.phase, ctx.lastAsked), (PickPhase.ready, 'anna ben'));
+    });
+
+    test('begins anew when somebody came unheard and has no sign-in any more', () async {
+      final ctx = _Context(others: [_person('ben'), _person('kim')]);
+      final round = await ctx.open();
+      final (ben, kim) = (ctx.accounts.find('home/ben')!, ctx.accounts.find('home/kim')!);
+      ctx.fake.unanswered.add('ben');
+      round.add(ben);
+      await pumpEventQueue();
+      ctx.fake.refused.add('ben');
+      round.add(kim);
+      await pumpEventQueue();
+
+      expect((round.id, _peopleOf(round), ctx.lastAsked), ('r2', 'anna kim', 'anna kim'));
+      expect(round.state.value.phase, PickPhase.ready);
+    });
+
     test('begins anew when the server has forgotten it', () async {
       final ctx = _Context();
       final round = await ctx.open();
@@ -312,6 +370,18 @@ void main() {
 
       expect((round.id, ctx.lastAsked), ('r2', 'anna ben'));
       expect(_namesOf(round.state.value.handful), 's1 s2 s3');
+    });
+
+    test('begins anew without a word of whoever has left', () async {
+      final ctx = _Context(others: [_person('ben'), _person('kim')]);
+      ctx.store.values['home/anna/picks'] = '["ben","kim"]';
+      final round = await ctx.open();
+      ctx.fake.rounds.clear();
+      round.leave(ctx.accounts.find('home/kim')!);
+      await pumpEventQueue();
+
+      expect((round.id, ctx.lastAsked), ('r2', 'anna ben'));
+      expect([for (final said in ctx.server.to('/everyfin/api/picks/1/r2/people')) said.method], ['POST']);
     });
 
     test('that does not last is a failure', () async {
@@ -559,13 +629,7 @@ void main() {
     });
 
     test('counts for one alone in another version, which is said once', () async {
-      final ctx = _Context();
-      ctx.server.answers['GET /Items/f1'] = {
-        ...queue.newItem('f1', type: 'Movie'),
-        'MediaSources': [
-          for (final id in ['f1', 'f1-long']) ...queue.newItem(id)['MediaSources']! as List,
-        ],
-      };
+      final ctx = _Context()..addLongVersion();
       final round = await ctx.open();
       await ctx.sut.play(round, round.state.value.handful.first);
       await pumpEventQueue();
@@ -581,15 +645,13 @@ void main() {
     test('counts for all of them wherever they begin it, for as long as they choose', () async {
       final ctx = _Context();
       final round = await ctx.open();
-      await ctx.player.play(BaseItemDto(queue.newItem('f1', type: 'Movie')));
-      await pumpEventQueue();
+      await ctx.playFilm();
       expect(ctx.fake.played.single.title, 'f1');
       expect(ctx.news, [PickNews.together]);
 
       await ctx.player.stop();
       round.close();
-      await ctx.player.play(BaseItemDto(queue.newItem('f1', type: 'Movie')));
-      await pumpEventQueue();
+      await ctx.playFilm();
       expect(ctx.fake.played, hasLength(1));
     });
 
@@ -597,8 +659,7 @@ void main() {
       final ctx = _Context();
       ctx.fake.titles['film'] = [PicksServer.newTitle('f1', start: 'f1-short')];
       await ctx.open();
-      await ctx.player.play(BaseItemDto(queue.newItem('f1', type: 'Movie')));
-      await pumpEventQueue();
+      await ctx.playFilm();
       expect(ctx.news, [PickNews.alone]);
     });
 

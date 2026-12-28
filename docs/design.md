@@ -1885,6 +1885,7 @@ In the app:
 - **With keys a press plays, and with a finger it opens.** On this page playing is what one came for, and a remote has one button to do it. A finger has room for two, and looks at one film at a time.
 - **The server is told a second time when a trailer or an intro has ended** (`Picks`). It takes anything longer than five minutes for another film, and the round with it for over.
 - **Whoever opens the page of a film from here and plays it there means it for all of them.** The app tells the server then, and says so.
+- **An answer that got lost leaves it open who is in the round.** So whoever has asked to come in may be there until the server has said that they are out, and comes or goes once more the next time. Doing either twice changes nothing there.
 - **It says that somebody has a limit, but not who.** The app knows, as it asks with the sign-in of each. Read out in front of everybody that is another matter.
 - **On "Who's watching?" the button has to know more than it can ask**, as nobody is signed in yet. It goes by what the server of that person has said the last time (`ServerPlugin.recall`).
 

@@ -98,8 +98,11 @@ class PickRound {
   /// How it stands with the time of whoever has the least left today. Null while nobody has a limit.
   final time = Observable<TimeToday?>(null);
 
-  /// Those that are in the round on the server, which has this [_id].
-  final _arrived = <Account>[];
+  /// Whoever the server has said is in the round, which has this [_id] there.
+  final _arrived = <String>{};
+
+  /// Whoever has asked to be let in, until the server has said that they are out. An answer can get lost.
+  final _admitted = <String, Account>{};
   String? _id;
 
   /// Whoever comes and goes does so one after another, or somebody who has just left could be back.
@@ -299,6 +302,7 @@ class PickRound {
   void _forget() {
     _id = null;
     _arrived.clear();
+    _admitted.clear();
   }
 
   /// Null when there is no such round any more.
@@ -339,14 +343,14 @@ class PickRound {
   Future<String?> _gatherNow() async {
     if (_id == null) {
       _id = _readId(await _clientOf(host).send('POST', _address));
-      _arrived.add(host);
+      _arrived.add(host.id);
     }
 
     final id = _id!;
-    final (here, there) = ({for (final account in people.value) account.id}, {for (final one in _arrived) one.id});
     final answers = await Future.wait([
-      for (final account in [..._arrived.where((account) => !here.contains(account.id))]) _tell('DELETE', id, account),
-      for (final account in people.value.where((account) => !there.contains(account.id))) _tell('POST', id, account),
+      for (final account in [..._admitted.values.where((account) => !has(account))]) _tell('DELETE', id, account),
+      for (final account in [...people.value.where((account) => !_arrived.contains(account.id))])
+        _tell('POST', id, account),
     ]);
     return answers.every((isThere) => isThere) ? id : null;
   }
@@ -356,8 +360,12 @@ class PickRound {
     _ => throw FormatException('No round of the plugin: $said'),
   };
 
-  /// Somebody comes or goes by themselves. Returns whether the round is there.
+  /// Somebody comes or goes by themselves. Returns whether the round is there. Without an answer they may be in it or not,
+  /// so the next time they come or go once more.
   Future<bool> _tell(String method, String id, Account account) async {
+    final mayBeIn = _admitted.containsKey(account.id);
+    _admitted[account.id] = account;
+    _arrived.remove(account.id);
     try {
       final said = await _clientOf(account).send(method, '$_address/$id/people');
       if (said case {'state': 'gone'}) {
@@ -365,7 +373,7 @@ class PickRound {
       }
 
       _readId(said);
-      method == 'POST' ? _arrived.add(account) : _arrived.removeWhere((other) => other.id == account.id);
+      method == 'POST' ? _arrived.add(account.id) : _admitted.remove(account.id);
       return true;
     } on RequestRejected catch (error) {
       if (!error.isUnauthorized) {
@@ -373,13 +381,14 @@ class PickRound {
       }
 
       // Nobody can come in for them, and nobody can take them out either: that needs another round.
+      _admitted.remove(account.id);
       _logger.debug('Somebody has no sign-in any more: $error');
       people.value = List.unmodifiable(people.value.where((other) => other.id != account.id));
       _onRefused(account);
       if (people.value.length < 2 && state.value.phase == PickPhase.looking) {
         state.value = const PickState(PickPhase.alone);
       }
-      return method == 'POST';
+      return !mayBeIn;
     }
   }
 
