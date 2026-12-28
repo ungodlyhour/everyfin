@@ -1,6 +1,17 @@
 """What the feature of the tests does in a real server: plugin/Everyfin.Tests/Features/Echo. Its settings and notes go through
 everything that can happen to those of any feature, and are there again at the end."""
-import io, json, stat, urllib.error, zipfile
+import io, json, stat, time, urllib.error, zipfile
+
+
+def make_backup(jellyfin, tries=5):
+    """Jellyfin gives up on it when one of its tasks writes down how it went just then."""
+    for left in reversed(range(tries)):
+        try:
+            return jellyfin.call("POST", "/Backup/Create", {"Metadata": False, "Trickplay": False, "Subtitles": False, "Database": False})["Path"]
+        except urllib.error.HTTPError as error:
+            if not left:
+                raise AssertionError(f"No backup: {error.read()}") from error
+        time.sleep(2)
 
 
 def check(jellyfin):
@@ -34,10 +45,7 @@ def check(jellyfin):
     of_kim.write_text('{"times": 7}')
     jellyfin.call("POST", "/everyfin/api/echo/1/said", {"times": 3})
     jellyfin.call("DELETE", f"/Users/{person}")
-    try:
-        backup = jellyfin.call("POST", "/Backup/Create", {"Metadata": False, "Trickplay": False, "Subtitles": False, "Database": False})["Path"]
-    except urllib.error.HTTPError as error:
-        raise AssertionError(f"No backup: {error.read()}") from error
+    backup = make_backup(jellyfin)
     with zipfile.ZipFile(jellyfin.config / backup.removeprefix("/config/")) as inside:
         ours = [name for name in inside.namelist() if "everyfin" in name.lower()]
         expect("the backup", (ours, json.load(io.TextIOWrapper(inside.open(ours[0])))["echo"]["word"]), (["Config/everyfin.json"], "Ahoy"))
