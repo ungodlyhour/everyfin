@@ -106,8 +106,31 @@ void Channels::OnStart(const std::string& said) {
   on_start_->Success(EncodableValue(said));
 }
 
+Bus& Channels::FindBus(const Json& asked) {
+  if (!asked.HasMember("name")) {
+    return bus_;
+  }
+
+  const std::string name = asked["name"].GetString();
+  const auto [found, is_new] = named_buses_.try_emplace(name);
+  if (is_new) {
+    // A TV that does not know the name may still answer somebody without one.
+    found->second.Join({name, ""});
+  }
+  return found->second;
+}
+
 void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr<flutter::MethodResult<Json>> result) {
   const Json* asked = call.arguments();
+  const int number = asked && asked->IsObject() && asked->HasMember("number") ? (*asked)["number"].GetInt() : 0;
+  if (call.method_name() == "forget") {
+    bus_.Forget(number);
+    for (auto& [name, bus] : named_buses_) {
+      bus.Forget(number);
+    }
+    return result->Success();
+  }
+
   const bool is_followed = call.method_name() == "follow";
   if (!is_followed && call.method_name() != "ask") {
     return result->NotImplemented();
@@ -116,30 +139,37 @@ void Channels::OnQuestion(const flutter::MethodCall<Json>& call, std::unique_ptr
     return result->Error("no_question", "Without an address and a question there is nothing to ask");
   }
 
+  Bus& bus = FindBus(*asked);
   const std::string address = (*asked)["address"].GetString();
   const std::string question = Write((*asked)["question"]);
-  if (!is_followed) {
-    // The bus wants to keep a copy of who listens, and there is one result.
-    std::shared_ptr<flutter::MethodResult<Json>> waiting = std::move(result);
-    const std::string refusal =
-        bus_.Ask(address, question, false, [waiting](const char* answer) { waiting->Success(Read(answer)); });
-    if (!refusal.empty()) {
-      waiting->Error("refused", refusal);
-    }
+  service_films_.OnQuestion(bus, address);
+  // The bus wants to keep a copy of who listens, and there is one result.
+  std::shared_ptr<flutter::MethodResult<Json>> waiting = std::move(result);
+  const std::string refusal = bus.Ask(
+      address, question, is_followed,
+      [this, &bus, address, is_followed, number, waiting](const char* answer) {
+        const Json read = Read(answer);
+        service_films_.OnAnswer(bus, address, read);
+        is_followed ? Tell(number, read) : waiting->Success(read);
+      },
+      number);
+  if (!refusal.empty()) {
+    service_films_.OnAnswer(bus, address, Json());
+    waiting->Error("refused", refusal);
+  } else if (is_followed) {
+    waiting->Success();
+  }
+}
+
+void Channels::Tell(int number, const Json& answer) {
+  if (!on_answer_) {
     return;
   }
 
-  const int number = asked->HasMember("number") ? (*asked)["number"].GetInt() : 0;
-  const std::string refusal = bus_.Ask(address, question, true, [this, number](const char* answer) {
-    if (on_answer_) {
-      Json told(rapidjson::kObjectType);
-      const Json read = Read(answer);
-      told.AddMember("number", number, told.GetAllocator());
-      told.AddMember("answer", rapidjson::Value(read, told.GetAllocator()), told.GetAllocator());
-      on_answer_->Success(told);
-    }
-  });
-  refusal.empty() ? result->Success() : result->Error("refused", refusal);
+  Json told(rapidjson::kObjectType);
+  told.AddMember("number", number, told.GetAllocator());
+  told.AddMember("answer", rapidjson::Value(answer, told.GetAllocator()), told.GetAllocator());
+  on_answer_->Success(told);
 }
 
 void Channels::OnFilmWindow(const flutter::MethodCall<EncodableValue>& call,

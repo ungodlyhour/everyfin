@@ -75,13 +75,13 @@ expect "it ends by itself when the TV closes it" "The app ended with 0"
 looked=$(sed -nE 's/.* the app looked ([0-9]+) times .*/\1/p' "$out/both.log")
 if ((${looked:-1000} < 60)); then echo "  ok   it sleeps while nothing happens"; else echo "  FAIL it woke up ${looked:-?} times in 5 s without a reason"; failed=1; fi
 
-try "Opened again behind another app" hide again wait:2 right hide bus:'registerNativeApp {"returnValue":true,"event":"relaunch"}' wait:2 left
+try "Opened again behind another app" hide wait:1 again wait:2 right hide wait:1 bus:'registerNativeApp {"returnValue":true,"event":"relaunch"}' wait:2 left
 both
 expect "it comes to the front by itself, whichever word the TV has for that" "heard: state paused" "The TV says of the app: relaunch" \
   "heard: state resumed" "heard: button down right" "heard: state paused" "The TV says of the app: relaunch" "heard: state resumed" "heard: button down left"
 expect_none "and is not started anew" "starts it anew"
 
-try "Closed behind another app" hide close wait:3 start wait:12 right
+try "Closed behind another app" hide wait:1 close wait:3 start wait:12 right
 both
 expect "the next one has the buttons" "heard: state paused" "heard: size" "heard: button down right"
 
@@ -97,13 +97,21 @@ expect "a switch of the engine" "Started with enable-impeller=true" "[Ii]mpeller
 expect "the log of the window" "-> wl_compositor.*create_surface"
 expect "no other switch" "Nobody may set dart-flags"
 
-PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film" film:"unload.after=800" wait:8 end wait:3
-both
-expect "a film plays" "heard: film plays"
-expect "the app ends by itself, as after a word" "The app ended with 0\$"
-expect "and with all that belongs to an end" "The program ends by itself"
-expect "its window goes" "_Window_Id_1 is gone"
-expect_none "and no film outlives that" "the TV freezes"
+for old in "" yes; do
+  OLD_TV=$old PARAMETERS='{"parameters":{"contentTarget":"everyfin://film"}}' try "Ended in the middle of a film${old:+, on a TV with webOS 5}" \
+    film:"unload.after=800" wait:8 end wait:3
+  both
+  if [ "$old" ]; then
+    expect "its media service has the film" "Films go to the media service of the TV: .* has no NDL_MediaSetPlayer" "\[bus\] <- luna://com.webos.media/load"
+  else
+    expect_none "its library has the film" "luna://com.webos.media"
+  fi
+  expect "a film plays" "heard: film plays"
+  expect "the app ends by itself, as after a word" "The app ended with 0\$"
+  expect "and with all that belongs to an end" "The program ends by itself"
+  expect "its window goes" "_Window_Id_1 is gone"
+  expect_none "and no film outlives that" "the TV freezes"
+done
 
 NO_WINDOW=yes try "A TV without a window for it"
 both

@@ -119,6 +119,10 @@ void Describe(Film& film) {
   }
 }
 
+void SayTime(Film& film) {
+  Say(film.place, "currentTime", "\"currentTime\":" + std::to_string(film.ReadTime("time-pos")));
+}
+
 void OnEnd(Film& film, const EndFile& end) {
   if (end.reason == kEndedByError) {
     SayError(film.place, end.error == kUnknownFormat ? 204 : end.error == kNothingToPlay ? 200 : 202);
@@ -137,6 +141,7 @@ void OnEvent(Film& film, const Event& event) {
   } else if (event.id == kPlaybackRestart && !film.is_loaded) {
     film.is_loaded = true;
     Describe(film);
+    SayTime(film);
     Say(film.place, "loadCompleted");
   } else if (event.id == kPlaybackRestart && film.is_jumping.exchange(false)) {
     Say(film.place, "seekDone");
@@ -149,7 +154,7 @@ void Follow(const std::shared_ptr<Film>& film) {
     film->received = std::max({film->received, film->ReadTime("demuxer-cache-time"), film->ReadTime("time-pos")});
     OnEvent(*film, *wait_event(film->player, kWait));
     if (film->is_loaded && !film->is_over) {
-      Say(film->place, "currentTime", "\"currentTime\":" + std::to_string(film->ReadTime("time-pos")));
+      SayTime(*film);
       Say(film->place, "bufferRange",
           "\"remainingTime\":" + std::to_string(film->ReadTime("demuxer-cache-duration")) + ",\"percent\":100");
     }
@@ -163,15 +168,26 @@ int Set(const char* name, const std::string& value) {
   return film ? set_property(film->player, name, value.c_str()) : -1;
 }
 
+int Move(const char* name, const char* is_paused) {
+  const int result = Set("pause", is_paused);
+  if (result == 0) {
+    Say(chosen, name);
+  }
+  return result;
+}
+
 }  // namespace
 
+int NDL_MediaInit(int) { return 0; }
+#ifndef OLD_TV
+// webOS 5 has neither of these, and webOS 6 to 25 lack the second.
 int NDL_MediaSetPlayer(int place) {
   std::lock_guard<std::mutex> lock(mutex);
   chosen = place;
   return 0;
 }
-int NDL_MediaInit(int) { return 0; }
 int NDL_MediaInitWithWindowId(int, const char*) { return 0; }
+#endif
 int NDL_MediaSubscribeEvents(void (*hear)(char*)) {
   listeners[chosen] = hear;
   return 0;
@@ -229,8 +245,8 @@ int NDL_MediaUnload() {
   return 0;
 }
 
-int NDL_MediaPlay() { return Set("pause", "no"); }
-int NDL_MediaPause() { return Set("pause", "yes"); }
+int NDL_MediaPlay() { return Move("playing", "no"); }
+int NDL_MediaPause() { return Move("paused", "yes"); }
 int NDL_MediaSetPlaybackRate(double speed) { return Set("speed", std::to_string(speed)); }
 int NDL_MediaSelectTrack(const char*, int number) { return Set("aid", std::to_string(number + 1)); }
 

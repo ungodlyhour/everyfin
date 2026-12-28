@@ -1,6 +1,5 @@
 com.palm.systemservice/time/getSystemTime {"returnValue":true,"utc":1798250000,"localtime":{"year":2026,"month":12,"day":26,"hour":3,"minute":33,"second":20},"offset":60,"timezone":"Europe/Berlin","TZ":"CET","timeZoneFile":"/var/luna/preferences/localtime"}
 com.webos.applicationManager/launch {"returnValue":true,"appId":"com.webos.app.browser","instanceId":"1"}
-com.webos.media/setVolume {"returnValue":true}
 com.webos.service.applicationmanager/getAppLifeEvents
 com.webos.service.applicationmanager/registerNativeApp {"returnValue":true,"subscribed":true,"message":"registered"}
 com.webos.service.arccontroller/getARCState

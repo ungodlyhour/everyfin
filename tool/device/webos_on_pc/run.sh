@@ -24,8 +24,11 @@ fi
 export STAND_IN=/run/film
 touch "$STAND_IN"
 mkdir -p /out/lib
-arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 ${OLD_TV:+-DOLD_TV} -I/ndl "/stand_ins/$source" \
-  -o /out/lib/libNDL_media.so.1
+make_library() { arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-Bsymbolic -Wl,-soname,"$1" -I/ndl "${@:2}" -o "/out/lib/$1"; }
+make_library libNDL_media.so.1 ${OLD_TV:+-DOLD_TV} "/stand_ins/$source"
+make_library libmedia_service.so "/stand_ins/$source" /stand_ins/media_service.cc
+# An older one says so.
+sed "${OLD_TV:+s/11\.2\.0/5.4.2/g}" /code/answers.txt >/run/answers.txt
 
 cd /app/usr/palm/applications/*
 id=$(sed -nE 's/.*"id": *"([^"]+)".*/\1/p' appinfo.json)

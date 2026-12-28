@@ -4,9 +4,6 @@ import 'package:client/constants.dart';
 import 'package:client/logger.dart';
 import 'package:client/platform/shared/video_hole.dart';
 import 'package:client/platform/webos/development_log.dart';
-import 'package:client/platform/webos/player_library.dart';
-import 'package:client/platform/webos/player_services.dart';
-import 'package:client/platform/webos/player_window.dart';
 import 'package:client/platform/webos/tv_services.dart';
 import 'package:client/platform/webos/webos_player.dart';
 import 'package:flutter/widgets.dart';
@@ -23,14 +20,7 @@ void _try() {
   WidgetsFlutterBinding.ensureInitialized();
   final logger = ClientLogger();
   final appId = Platform.environment['FLUTTER_APP_ID'] ?? 'org.everyfin.players';
-  final services = PlayerServices(TvServices(logger), logger: logger, appId: appId);
-  final sut = WebosPlayer(
-    films: FilmLibrary(NativeFilms(), logger: logger),
-    window: FilmWindow(logger: logger),
-    appId: appId,
-    askShownRange: services.askShownRange,
-    changeVolume: services.changeVolume,
-  );
+  final sut = WebosPlayer.onTv(TvServices(logger), logger: logger, appId: appId);
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape));
   final videos = File(Platform.resolvedExecutable).parent;
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the app for LG TVs, in a container, with nothing of LG's in it: Flutter's own engine and Sony's window code, both made from
-# source by tool/setup.sh webos. It opens from webOS 5 on, and plays from webOS 26 on. It lands in apps/client/build/webos.
+# source by tool/setup.sh webos. It opens from webOS 5 on. It lands in apps/client/build/webos.
 #   tool/build_webos.sh [--target <file in apps/client>] [--dart-define=<name>=<value>]...
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one, with settings of its own,
 # that reports to tool/device/bridge.py and writes into a log on the TV. APP_SUFFIX=rig names another one, also without that.

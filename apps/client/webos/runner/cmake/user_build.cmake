@@ -9,6 +9,7 @@ set(USER_APP_SRCS
   everyfin/ending.cc
   everyfin/everyfin.cc
   everyfin/films.cc
+  everyfin/service_films.cc
   everyfin/start.cc
   everyfin/waiting.cc
 )
