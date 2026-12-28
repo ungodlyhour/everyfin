@@ -143,3 +143,11 @@ copy_code() {
   # What the plugin answers, which tests of the app read.
   rsync -a --delete "$root/plugin/examples" "$1/plugin/"
 }
+
+# Brings the same to a folder on the Mac, with the tools that build it there.
+send_code() {
+  # shellcheck disable=SC2029
+  ssh "$MAC" "mkdir -p $(printf %q "$1")/plugin"
+  rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$1/"
+  rsync -a --delete "$root/plugin/examples" "$MAC:$1/plugin/"
+}

@@ -18,7 +18,7 @@ if [[ -n ${MAC:-} ]]; then
   there=${MAC_FOLDER:-everyfin-build}
   # shellcheck disable=SC2029
   ssh "$MAC" "mkdir -p $(printf %q "$there")/{ios,home,tmp}"
-  rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$there/ios/"
+  send_code "$there/ios"
   # Every tool writes into this folder only, and leaves the rest of the Mac to whoever uses it.
   ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "${FOR_SHOPS:-}" "$number" "$@")" <<'THERE'
 cd "$1" && there=$PWD
