@@ -1247,6 +1247,19 @@ void main() {
         expect(ctx.of().wishes, isEmpty);
       });
 
+      test('stay away when somebody says so while the server is asked for them', () async {
+        home.mark('s1e1', {'Played': true});
+        final answer = Completer<void>();
+        home.hold = (request) =>
+            request.uri.path.contains('Items') && home.to('GET /Shows/NextUp').length > 1 ? answer.future : null;
+        unawaited(ctx.run(ctx.of().refresh));
+        await pumpEventQueue();
+        await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
+        answer.complete();
+        await ctx.run(() async {});
+        expect(listWanted(), ['s1e1', 's1e2', 's1e3']);
+      });
+
       test('move on again once somebody wants that, with what is here', () async {
         await ctx.run(() => ctx.of().keepReady(ctx.of().wishes.single, 0));
         await watch(['s1e1']);
