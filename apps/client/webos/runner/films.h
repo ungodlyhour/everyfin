@@ -11,7 +11,7 @@ extern "C" {
 
 /// Hears the answer to the question with that `number`, and what it took in microseconds. The number is 0 for what the
 /// library says by itself about a film, as JSON. After a refusal, `text` says why, and `value` is one of `Refusal`. The
-/// `text` is a copy that whoever hears it has to free. Nothing is told after `EndFilms`.
+/// `text` is a copy that whoever hears it has to free. Nothing is told after `EndFilms`, and nothing asked.
 using FilmsTell = void (*)(int32_t place, int32_t number, int64_t value, int64_t took, char* text);
 
 EVERYFIN_ASKED_BY_NAME void everyfin_films_listen(FilmsTell tell);

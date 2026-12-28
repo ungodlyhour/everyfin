@@ -317,6 +317,16 @@ void main() {
     expect(events, isEmpty);
   });
 
+  test('begins no film once the app ends', () async {
+    await open('film.mkv');
+    end();
+    expect(findCalls().last, 'unload');
+
+    NativeFilms(native).ask(1, FilmCall.load, place: 0, text: 'http://127.0.0.1/next.mkv', options: '{}');
+    await wait(100);
+    expect(findCalls(), isEmpty);
+  });
+
   test('waits with the window for a film that was going already, and does not end it twice', () async {
     final session = await open('film.mkv');
     rule('unload.after=600');

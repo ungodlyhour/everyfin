@@ -256,6 +256,11 @@ void everyfin_films_listen(FilmsTell tell) {
 void everyfin_films_ask(int32_t number, int32_t call, int32_t place, const char* text, const char* options,
                         int64_t value) {
   std::lock_guard<std::mutex> lock(films.mutex);
+  if (!films.tell) {
+    // The app ends. A film that began now would outlive its window.
+    return;
+  }
+
   films.questions.push_back({number, static_cast<Call>(call), place, text, options, value});
   if (!films.is_served) {
     films.is_served = true;
