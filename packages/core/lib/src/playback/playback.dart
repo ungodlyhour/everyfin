@@ -3051,6 +3051,8 @@ class Playback {
         _earlyFailure = event;
       case PlayerEnded() when !_isStarted:
         break;
+      case PlayerFailed() when !state.value.isGrowing && event.isEnd(at: position.value, length: state.value.duration):
+        unawaited(_finish());
       case PlayerFailed(:final reason, :final isRefusal, :final isDecoderLost):
         unawaited(_recover(reason, isRefusal: isRefusal, isDecoderLost: isDecoderLost));
       case PlayerEnded() when _isCutShort || state.value.isLive:

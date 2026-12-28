@@ -515,12 +515,17 @@ class GrowingSession implements PlayerSession {
       // A jump that opens another player must not start it.
       _isPlaying = false;
     }
-    if (event is! PlayerEnded) {
+    if (event is! PlayerEnded && !(event is PlayerFailed && event.isDecoderLost)) {
       return _emit(event);
     }
 
     await _readQuietly();
-    _emit(_list?.isComplete ?? false ? event : const PlayerFailed('The video stopped before its end'));
+    final length = isComplete ? _list!.length : null;
+    _emit(switch (event) {
+      PlayerEnded() when length == null => const PlayerFailed('The video stopped before its end'),
+      PlayerFailed() when length != null && event.isEnd(at: position, length: length) => const PlayerEnded(),
+      _ => event,
+    });
   }
 
   void _emit(PlayerEvent event) {

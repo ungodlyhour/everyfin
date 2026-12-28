@@ -883,6 +883,20 @@ void main() {
       });
     }
 
+    test('counts as seen to its end when only the last picture of it is broken', () async {
+      final ctx = newContext();
+      ctx.server.answers['GET /Items/item1'] = _newItem(BaseItemKind.recording, isPlayed: true).json;
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(119));
+
+      (ctx.relay! as FakeRelay).isComplete = true;
+      ctx.player.current.emit(const PlayerFailed('The decoder is gone', isDecoderLost: true));
+      await ctx.settle();
+
+      expect((ctx.phase, ctx.player.sessions.length), (PlaybackPhase.ended, 1));
+      expect(ctx.server.to('/UserPlayedItems/item1'), isEmpty);
+    });
+
     test('is not what happens when something else follows its end at once', () async {
       final ctx = newContext();
       ctx.server.answers['GET /Items/item1'] = _newItem(BaseItemKind.recording, isPlayed: true).json;

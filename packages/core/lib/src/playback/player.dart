@@ -22,6 +22,11 @@ class PlayerFailed extends PlayerEvent {
 
   /// Whether what decodes the video gave up on it in the middle.
   final bool isDecoderLost;
+
+  /// Whether nothing is wrong [at] this place of a video that is as long as [length]: it is over. A recording ends in the middle
+  /// of a picture when the server cuts it off, and some players take what is there of that for a broken video.
+  bool isEnd({required Duration at, required Duration length}) =>
+      isDecoderLost && length > Duration.zero && (length - at).abs() <= brokenEndLimit;
 }
 
 /// The device paused it by itself, because someone calls, another app plays or the headphones were pulled out. Said

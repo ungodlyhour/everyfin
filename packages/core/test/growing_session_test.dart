@@ -845,6 +845,43 @@ void main() {
         expect(events.single, matcher);
       });
     }
+
+    const lost = PlayerFailed('The decoder is gone', isDecoderLost: true);
+    for (final (name, event, seconds, isComplete, matcher) in [
+      (
+        'is over when the last picture is broken, as recordings end in the middle of one',
+        lost,
+        119,
+        true,
+        isA<PlayerEnded>(),
+      ),
+      ('has failed when a picture before that is broken', lost, 100, true, lost),
+      ('has failed when more is still to come after a broken picture', lost, 119, false, lost),
+      (
+        'has failed when it is not a picture that is broken',
+        const PlayerFailed('gone'),
+        119,
+        true,
+        isA<PlayerFailed>(),
+      ),
+    ]) {
+      test(name, () async {
+        final ctx = _Context();
+        final sut = ctx.session(canPlayerSeek: true);
+        final events = <PlayerEvent>[];
+        sut.events.listen(events.add);
+        await sut.prepare();
+        await sut.play();
+        ctx.player.current.position = at(seconds);
+        await sut.getPosition();
+
+        ctx.relay.isComplete = isComplete;
+        ctx.player.current.emit(event);
+        await pumpEventQueue();
+
+        expect(events.single, matcher);
+      });
+    }
   });
 
   test('says that the picture is gone when a jump fails', () async {

@@ -583,6 +583,10 @@ const provenAfter = Duration(seconds: 20);
 /// So often the decoder of a device gives up on a video before it is taken for the fault of the video.
 const decoderLossLimit = 2;
 
+/// A picture that is broken so close to the end is the last one. Players look at it a moment before they show it, and only say
+/// twice a second where they are.
+const brokenEndLimit = Duration(seconds: 3);
+
 const musicQualitySteps = [2000000, 1500000, 1000000, 320000, 256000, 192000, 128000, 96000, 64000];
 
 /// How long the server has to be quiet about recordings before they are looked at again.

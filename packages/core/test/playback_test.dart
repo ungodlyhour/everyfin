@@ -806,6 +806,35 @@ void main() {
         expect(ctx.streamCopies.last, isFalse);
       });
 
+      for (final (name, isBefore) in [('just before', true), ('just after', false)]) {
+        test('is the end $name where that should be, as recordings end in the middle of a picture', () async {
+          final ctx = TestContext(length: const Duration(seconds: 32));
+          await ctx.sut.start(ctx.item);
+
+          await lose(ctx, seconds: isBefore ? 30 : 34);
+
+          expect((ctx.phase, ctx.player.sessions.length), (PlaybackPhase.ended, 1));
+        });
+      }
+
+      test('is not the end of a video whose length nobody knows', () async {
+        final ctx = TestContext(length: null);
+        await ctx.sut.start(ctx.item);
+
+        await lose(ctx, seconds: 1);
+
+        expect((ctx.phase, ctx.player.sessions.length), (PlaybackPhase.playing, 2));
+      });
+
+      test('is not the end of a video that goes on far beyond where that should be', () async {
+        final ctx = TestContext(length: const Duration(seconds: 10));
+        await ctx.sut.start(ctx.item);
+
+        await lose(ctx, seconds: 30);
+
+        expect((ctx.phase, ctx.player.sessions.length), (PlaybackPhase.playing, 2));
+      });
+
       test('says nothing about any other failure, nor about the next video', () async {
         final ctx = TestContext();
         await ctx.sut.start(ctx.item);
