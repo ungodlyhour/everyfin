@@ -356,6 +356,9 @@ class DownloadsContext {
     segmentAudioCodecs: ['aac'],
   );
   FindSound? findSound;
+
+  /// Whether those here may only watch for so long each day.
+  bool isTimeLimited = false;
   late var _lease = FolderLease(folder);
   late AccountStore accounts = AccountStore(store);
   late Fetcher fetcher = newFetcher();
@@ -379,6 +382,7 @@ class DownloadsContext {
     logger: logger,
     now: now,
     findSound: (account, item, file) => findSound?.call(account, item, file),
+    isTimeLimited: (_) => isTimeLimited,
   );
 
   JellyfinClient newClient(ServerRoute route, {String? token}) => JellyfinClient(

@@ -7,6 +7,7 @@ import '../accounts/account.dart';
 import '../accounts/profile.dart';
 import '../books/reading_facts.dart';
 import '../constants.dart';
+import '../library/item_abilities.dart';
 import '../library/item_facts.dart';
 import '../library/item_source.dart';
 import '../library/library.dart';
@@ -168,6 +169,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     required PlaybackCapabilities Function() findCapabilities,
     required ConversionChoices Function() findChoices,
     required int? Function(BaseItemDto item, MediaSourceInfo file) findSound,
+    required bool Function() isTimeLimited,
     required KeyValueStore store,
     required bool Function() isKnown,
     required Logger logger,
@@ -179,6 +181,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _findCapabilities = findCapabilities,
        _findChoices = findChoices,
        _findSound = findSound,
+       _isTimeLimited = isTimeLimited,
        _store = store,
        _isKnown = isKnown,
        _logger = logger,
@@ -194,6 +197,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// The track that the player would begin with. Null for what the server decides.
   final int? Function(BaseItemDto item, MediaSourceInfo file) _findSound;
+  final bool Function() _isTimeLimited;
   final KeyValueStore _store;
   final bool Function() _isKnown;
   final Logger _logger;
@@ -272,7 +276,11 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     null => title,
   };
 
-  /// Everything that plays from here, with what has happened to it here.
+  /// Whether [title] does not play from here although it is here. Nobody would count that for whoever may only watch for so
+  /// long each day, so it comes from the server like everything else, until there is no limit any more.
+  bool isHeld(BaseItemDto title) => title.takesTime && _isTimeLimited();
+
+  /// Everything that is here, with what has happened to it here.
   List<BaseItemDto> get titles => [..._known.titles.values.where(_isHere).map(_withNote)];
 
   /// All that is known of a title, or of what one belongs to. Null when that is nothing.
@@ -306,7 +314,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// [title] with what has happened to it here, or null when its file is not here.
   BaseItemDto? findHere(BaseItemDto title) => _isHere(title) ? _withNote(title) : null;
 
-  /// What plays of [wish], in its order. A title that is not here as it is wanted now does so as it was before.
+  /// What is here of [wish], in its order. A title that is not here as it is wanted now is so as it was before.
   List<BaseItemDto> listHere(DownloadWish wish) {
     final replaced = {for (final title in wish.replaced) title.id: title};
     return [for (final title in wish.titles) ?(findHere(title) ?? findHere(replaced[title.id] ?? title))];
@@ -1189,7 +1197,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     };
     // The one that somebody wanted last goes first, as in what is known of the title.
     final titles = [
-      ...?_known.here[itemId]?.reversed.where((title) => version == null || title.mediaSources.first.id == version),
+      ...?_known.here[itemId]?.reversed.where(
+        (title) => !isHeld(title) && (version == null || title.mediaSources.first.id == version),
+      ),
     ];
     final title = titles.where((title) => isHeard(title.mediaSources.first)).firstOrNull ?? titles.firstOrNull;
     final uri = title == null ? null : _downloads.locate(_nameOf(title));

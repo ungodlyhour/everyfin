@@ -111,6 +111,7 @@ class _HereViewState extends State<HereView> {
       _services.downloads!.progress,
       _session.isWithoutServer,
       _session.library.revision,
+      _session.plugin.answer,
     ], builder: _buildAll),
   );
 
@@ -291,6 +292,7 @@ class _HereViewState extends State<HereView> {
   }
 
   String _describe(HereGroup group) => [
+    if (group.titles.any(_here.isHeld)) t('download_held'),
     if (group.isHolder)
       plural(switch (group.titles.first.type) {
         BaseItemKind.episode => 'episode_count',

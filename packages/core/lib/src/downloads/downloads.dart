@@ -42,6 +42,7 @@ class Downloads {
     required Logger logger,
     required DateTime Function() now,
     FindSound? findSound,
+    bool Function(Account account)? isTimeLimited,
   }) : _accounts = accounts,
        _newClient = newClient,
        _folder = folder,
@@ -53,7 +54,8 @@ class Downloads {
        _device = device,
        _logger = logger,
        _now = now,
-       _findSound = findSound;
+       _findSound = findSound,
+       _isTimeLimited = isTimeLimited;
 
   static const _wishPrefix = 'wish-';
 
@@ -72,6 +74,9 @@ class Downloads {
   final Logger _logger;
   final DateTime Function() _now;
   final FindSound? _findSound;
+
+  /// Whether someone may only watch for so long each day, see [PersonDownloads.isHeld].
+  final bool Function(Account account)? _isTimeLimited;
 
   /// By the ID of their account.
   final _wishes = <String, List<DownloadWish>>{};
@@ -144,6 +149,7 @@ class Downloads {
     findCapabilities: _findCapabilities,
     findChoices: () => ConversionChoices.of(_device),
     findSound: (item, file) => _findSound?.call(account, item, file),
+    isTimeLimited: () => _isTimeLimited?.call(account) ?? false,
     store: _store,
     isKnown: () => _accounts.find(account.id) != null,
     logger: _logger,

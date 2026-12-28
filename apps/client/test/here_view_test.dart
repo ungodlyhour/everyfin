@@ -19,6 +19,7 @@ import 'detail_text_test.dart' show linesOf;
 import 'downloads_home.dart';
 import 'fingers.dart';
 import 'harness.dart';
+import 'limited.dart';
 
 /// The page On this phone, and the ways to it.
 void main() {
@@ -131,6 +132,45 @@ void main() {
     await tap(home, find.byType(PlayPicture));
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect(home.ctx.server.to('/Items/film1/PlaybackInfo'), isEmpty);
+    await home.ctx.back();
+    await home.finish();
+  });
+
+  testWidgets('says which need the server while somebody may only watch for so long each day', (tester) async {
+    final home = DownloadsHome(
+      tester,
+      answers: {
+        'GET /everyfin/api/about': newAbout(),
+        meAddress: {'state': 'on', 'minutes': 120, 'left': 2880, 'next': null},
+        'POST /Items/film1/PlaybackInfo': Limited.refusal,
+      },
+    )..have(['film1', 'season', 'album']);
+    await home.start();
+    await openPage(home);
+    expect(rows(home), {
+      'Harbour Lights': 'Needs your server · 2 episodes · 8 MB · H.264 · 1080p',
+      'The Film1': 'Needs your server · 4 MB · H.264 · 1080p',
+      'Small Rooms': '2 songs · 8 MB · AAC',
+    });
+    await home.ctx.shoot('here-held');
+
+    await tap(
+      home,
+      find.descendant(of: find.widgetWithText(PictureRow, 'The Film1'), matching: find.byType(PlayPicture)),
+    );
+    expect(home.ctx.server.to('/Items/film1/PlaybackInfo'), isNotEmpty);
+    expect(home.ctx.platform.player.sessions, isEmpty);
+    await home.ctx.back();
+
+    home.ctx.server.answers['GET /everyfin/api/about'] = newAbout(minutes: null, isOn: false);
+    await home.ctx.session.plugin.ask();
+    await home.ctx.settle();
+    expect(rows(home)['The Film1'], '4 MB · H.264 · 1080p');
+    await tap(
+      home,
+      find.descendant(of: find.widgetWithText(PictureRow, 'The Film1'), matching: find.byType(PlayPicture)),
+    );
+    expect(home.ctx.platform.player.sessions, hasLength(1));
     await home.ctx.back();
     await home.finish();
   });

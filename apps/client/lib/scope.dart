@@ -274,6 +274,10 @@ class Services {
           player.recallTracks(item, file).audioIndex ?? player.findSound(item, file),
         _ => null,
       },
+      isTimeLimited: (account) => switch (findSession()) {
+        Session(account: Account(:final id), :final time) when id == account.id => time.isLimited,
+        _ => false,
+      },
     );
   }
 

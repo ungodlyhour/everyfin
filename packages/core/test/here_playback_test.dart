@@ -88,6 +88,28 @@ void main() {
     expect(sut.player.playback.isHere('other'), isFalse);
   });
 
+  group('for somebody who may only watch for so long each day', () {
+    setUp(() => ctx.isTimeLimited = true);
+
+    test('a film from before that comes from the server, which counts it', () async {
+      await sut.play('film');
+      expect(sut.uri.host, 'home');
+      expect(home.requests, contains('POST /Items/film/PlaybackInfo'));
+    });
+
+    test('and does not play without it, until there is no limit any more', () async {
+      home.isAway = true;
+      await ctx.run(sut.client.look);
+      await sut.play('film');
+      expect(sut.device.sessions, isEmpty);
+      expect(sut.player.hasFailed, isTrue);
+
+      ctx.isTimeLimited = false;
+      await sut.play('film');
+      expect(sut.uri, fileUri);
+    });
+  });
+
   test('nobody measures the line for a film that is here', () async {
     home.isAtHome = false;
     await sut.play('film');

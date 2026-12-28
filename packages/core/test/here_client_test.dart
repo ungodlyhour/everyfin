@@ -345,6 +345,46 @@ void main() {
     });
   });
 
+  group('without the server, for somebody who may only watch for so long each day,', () {
+    setUp(() async {
+      home
+        ..addAlbum(2)
+        ..add({'Id': 'book', 'Type': 'Book'}, bytes: 100);
+      await ctx.take('album', kind: DownloadKind.whole);
+      await ctx.take('book');
+      ctx.isTimeLimited = true;
+      home.isAway = true;
+      await ctx.run(sut.look);
+    });
+
+    test('there are no films and series to choose from', () async {
+      for (final ask in [
+        () => library().getSeasons('series'),
+        () => library().getEpisodes(seriesId: 'series', seasonId: 'season2'),
+        () => library().getSeriesNextUp('series'),
+      ]) {
+        await expectLater(ctx.run(ask), throwsA(isA<ServerUnreachable>()));
+      }
+      expect(ctx.of().findFile('s1e1'), isNull);
+    });
+
+    test('there are music and books', () async {
+      expect(ctx.of().findFile('song1'), isNotNull);
+      expect(ctx.of().findFile('book'), isNotNull);
+      expect(ids(await ctx.of().getSongs('album')), ['song1', 'song2']);
+    });
+
+    test('everything still takes its room, and can be taken away', () async {
+      final here = ctx.of();
+      expect(ids([for (final group in groupTitles(here)) group.item]), containsAll(['series', 'album', 'book']));
+      expect([
+        for (final title in here.titles.where(here.isHeld)) title.id,
+      ], unorderedEquals(['s1e1', 's1e2', for (var i = 1; i <= 4; i++) 's2e$i']));
+      await ctx.run(() => here.removeTitles({'s1e1'}));
+      expect(ids(here.titles), isNot(contains('s1e1')));
+    });
+  });
+
   group('what belongs to a title', () {
     setUp(() async {
       home

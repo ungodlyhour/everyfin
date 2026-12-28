@@ -105,7 +105,7 @@ HereAnswer? _listSeasons(PersonDownloads here, String seriesId, Map<String, Obje
 }
 
 List<BaseItemDto> _getEpisodes(PersonDownloads here, String seriesId) =>
-    [...here.titles.where((title) => title.seriesId == seriesId)]..sort(byNumber);
+    [...here.titles.where((title) => title.seriesId == seriesId && !here.isHeld(title))]..sort(byNumber);
 
 HereAnswer? _listEpisodes(PersonDownloads here, String seriesId, Map<String, Object?> query) {
   final all = _getEpisodes(here, seriesId);
