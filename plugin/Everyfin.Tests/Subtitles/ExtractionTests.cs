@@ -423,11 +423,21 @@ public sealed class ExtractionTests : IDisposable
         var film = _jellyfin.AddFilm("Film", Words());
         var turn = new TaskCompletionSource();
         _jellyfin.OnTurn = turn.Task.WaitAsync;
+        var clock = _jellyfin.Jellyfin.Clock;
         var taking = TakeSlowly(film);
-        await TrickleTests.Until(() => _jellyfin.Jellyfin.Clock.IsWaitingFor(Glance));
+        await TrickleTests.Until(() => clock.IsWaitingFor(Glance));
         using var theirs = Open(Wait, NewFolder(film, "1.srt"));
-        _jellyfin.Jellyfin.Clock.Pass(Glance);
-        await TrickleTests.Until(() => TrickleTests.IsStanding(theirs.Id));
+
+        // Linux says a moment later than that it runs what it was started with, so it may take a second glance.
+        await TrickleTests.Until(() =>
+        {
+            if (clock.IsWaitingFor(Glance))
+            {
+                clock.Pass(Glance);
+            }
+
+            return TrickleTests.IsStanding(theirs.Id);
+        });
 
         await _stop.CancelAsync();
 
@@ -559,10 +569,23 @@ public sealed class ExtractionTests : IDisposable
             Assert.Contains(place, places);
             using var script = Open($"sh -c 'echo half > \"$1\"; echo $$; {Wait}' ffmpeg \"$1\"; exit 1", place);
             await using var _ = endsWhenTold ? token.Register(() => script.Kill(entireProcessTree: true)) : default;
-            using var ffmpeg = Process.GetProcessById(int.Parse((await script.StandardOutput.ReadLineAsync(Now))!, CultureInfo.InvariantCulture));
-            opened.SetResult();
+
+            // Whoever ends it at once may be there before it has begun, or has said so.
+            if (await script.StandardOutput.ReadLineAsync(Now) is { } id)
+            {
+                opened.SetResult();
+                try
+                {
+                    using var ffmpeg = Process.GetProcessById(int.Parse(id, CultureInfo.InvariantCulture));
+                    await ffmpeg.WaitForExitAsync(Now);
+                }
+                catch (ArgumentException)
+                {
+                    // It has ended already.
+                }
+            }
+
             await script.WaitForExitAsync(Now);
-            await ffmpeg.WaitForExitAsync(Now);
             ended.SetResult();
             throw new InvalidOperationException("ffmpeg has failed");
         };
