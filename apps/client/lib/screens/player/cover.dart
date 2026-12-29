@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/facts_line.dart';
+import '../../components/fold_page.dart';
 import '../../components/room.dart';
 import '../../components/sheet.dart';
 import '../../format.dart';
@@ -56,51 +57,59 @@ class UpNext extends StatelessWidget {
   final QueuePlayerState state;
   final VoidCallback onPlay;
 
+  Widget picture(double width) => ArtworkImage(artwork: next.wide, width: width, icon: AppIcons.movie);
+
   @override
-  Widget build(BuildContext context) => Container(
-    alignment: Alignment.center,
-    padding: Room.of(context).isAmple ? null : Room.marginsOf(context, top: _least, bottom: _least),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 14,
-      children: [
-        Text(_heading, style: TextStyles.heading.copyWith(color: state.isAskingToGoOn ? null : Palette.textMuted)),
-        // In a low window it gives way to the words and the buttons.
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Sizes.radius),
-              child: SizedBox.fromSize(
-                size: _picture,
-                child: ArtworkImage(artwork: next.wide, width: _picture.width, icon: AppIcons.movie),
+  Widget build(BuildContext context) {
+    final compact = FoldPage.acrossOf(context) != null;
+    final body = Container(
+      alignment: Alignment.center,
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12)
+          : Room.of(context).isAmple
+          ? null
+          : Room.marginsOf(context, top: _least, bottom: _least),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: compact ? 5 : 14,
+        children: [
+          Text(_heading, style: TextStyles.heading.copyWith(color: state.isAskingToGoOn ? null : Palette.textMuted)),
+          // In a low window it gives way to the words and the buttons.
+          if (!compact)
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Sizes.radius),
+                  child: SizedBox.fromSize(size: _picture, child: picture(_picture.width)),
+                ),
               ),
             ),
+          Text(
+            next.name ?? '',
+            style: compact ? TextStyles.heading : TextStyles.display,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        Text(
-          next.name ?? '',
-          style: TextStyles.display,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        FactsLine(facts: formatFacts(next), style: TextStyles.small),
-        const SizedBox(height: 10),
-        ButtonRow(
-          isAutofocused: true,
-          actions: [
-            RowAction(
-              label: state.isAskingToGoOn ? t('keep_watching') : t('play'),
-              icon: AppIcons.play,
-              onSelect: onPlay,
-            ),
-            RowAction(label: t('back'), onSelect: () => Navigator.of(context).pop()),
-          ],
-        ),
-      ],
-    ),
-  );
+          if (!compact) ...[FactsLine(facts: formatFacts(next), style: TextStyles.small), const SizedBox(height: 10)],
+          ButtonRow(
+            isAutofocused: true,
+            actions: [
+              RowAction(
+                label: state.isAskingToGoOn ? t('keep_watching') : t('play'),
+                icon: AppIcons.play,
+                onSelect: onPlay,
+              ),
+              RowAction(label: t('back'), onSelect: () => Navigator.of(context).pop()),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    return compact ? InMiddle.scrolling(child: body) : body;
+  }
 
   String get _heading {
     if (state.isAskingToGoOn) {

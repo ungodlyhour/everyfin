@@ -33,7 +33,9 @@ Future<void> showProgrammeSheet(BuildContext context, Programme programme) async
 }
 
 class ProgrammeSheet extends StatefulWidget {
-  const ProgrammeSheet({super.key, required this.programme, required this.page});
+  const ProgrammeSheet({super.key, required this.programme, required this.page, this.isBeside = false});
+
+  final bool isBeside;
 
   final Programme programme;
 
@@ -94,16 +96,27 @@ class _ProgrammeSheetState extends State<ProgrammeSheet> {
 
   @override
   Widget build(BuildContext context) => EveryMinute(
-    builder: (context, _) => ActionSheet(
-      heading: _Heading(programme: _programme, item: _item, now: _liveTv.now()),
-      actions: programmeActions(widget.page, _programme, watch: t('watch_it_live'), recordedSince: _recordedSince),
-    ),
+    builder: (context, _) => widget.isBeside
+        ? SingleChildScrollView(
+            child: _Heading(programme: _programme, item: _item, now: _liveTv.now(), showAll: true),
+          )
+        : ActionSheet(
+            heading: _Heading(programme: _programme, item: _item, now: _liveTv.now()),
+            actions: programmeActions(
+              widget.page,
+              _programme,
+              watch: t('watch_it_live'),
+              recordedSince: _recordedSince,
+            ),
+          ),
   );
 }
 
 /// What it is, on which channel and when.
 class _Heading extends StatelessWidget {
-  const _Heading({required this.programme, required this.item, required this.now});
+  const _Heading({required this.programme, required this.item, required this.now, this.showAll = false});
+
+  final bool showAll;
 
   static const _picture = Size(128, 72);
   static const _logo = Size(32, 20);
@@ -163,7 +176,7 @@ class _Heading extends StatelessWidget {
             TextSpan(children: _facts(liveTv.settings)),
             style: TextStyles.small.copyWith(color: Palette.text),
           ),
-          if (hasRoom)
+          if (hasRoom || showAll)
             // What is below stays where a finger may already be.
             AnimatedSize(
               duration: routeDuration,
@@ -173,7 +186,12 @@ class _Heading extends StatelessWidget {
                   ? const SizedBox(width: double.infinity)
                   : Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text(overview, style: TextStyles.body, maxLines: _lines, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        overview,
+                        style: TextStyles.body,
+                        maxLines: showAll ? null : _lines,
+                        overflow: showAll ? TextOverflow.clip : TextOverflow.ellipsis,
+                      ),
                     ),
             ),
         ],

@@ -17,33 +17,52 @@ import '../../theme.dart';
 Future<void> chooseChapter(BuildContext context) async {
   final Session(:player) = SessionScope.of(context);
   final chapters = player.chapters.value;
-  final hasPictures = chapters.any((chapter) => chapter.picture != null);
-  const picture = Size(120, 68);
-  final choice = await showOptions(
+  final start = await showPanel<Duration>(
     context,
     title: t('chapters'),
-    rowHeight: hasPictures ? 84 : OptionList.defaultRowHeight,
-    selected: chapters.indexAt(player.playback.place),
-    options: [
-      for (final (index, chapter) in chapters.indexed)
-        Option(
-          value: index,
-          label: chapter.name,
-          detail: formatClock(chapter.start),
-          picture: hasPictures
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(Sizes.radius / 2),
-                  child: SizedBox.fromSize(
-                    size: picture,
-                    child: ArtworkImage(artwork: chapter.picture, width: picture.width, icon: AppIcons.movie),
-                  ),
-                )
-              : null,
-        ),
-    ],
+    builder: (context) => ChapterList(
+      chapters: chapters,
+      place: player.playback.place,
+      onSelect: (start) => Navigator.of(context).pop(start),
+    ),
   );
-  if (choice != null) {
-    await player.seekTo(chapters[choice.value].start);
+  if (start != null) await player.seekTo(start);
+}
+
+class ChapterList extends StatelessWidget {
+  const ChapterList({super.key, required this.chapters, required this.place, required this.onSelect});
+
+  final List<Chapter> chapters;
+  final Duration place;
+  final ValueChanged<Duration> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPictures = chapters.any((chapter) => chapter.picture != null);
+    const picture = Size(120, 68);
+    return OptionList<int>(
+      isAutofocused: true,
+      rowHeight: hasPictures ? 84 : OptionList.defaultRowHeight,
+      selected: chapters.indexAt(place),
+      onSelect: (option) => onSelect(chapters[option.value].start),
+      options: [
+        for (final (index, chapter) in chapters.indexed)
+          Option(
+            value: index,
+            label: chapter.name,
+            detail: formatClock(chapter.start),
+            picture: hasPictures
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(Sizes.radius / 2),
+                    child: SizedBox.fromSize(
+                      size: picture,
+                      child: ArtworkImage(artwork: chapter.picture, width: picture.width, icon: AppIcons.movie),
+                    ),
+                  )
+                : null,
+          ),
+      ],
+    );
   }
 }
 

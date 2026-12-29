@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import 'components/edges.dart';
+import 'components/fold_page.dart';
 import 'components/hdr_shade.dart';
 import 'components/keyboard_room.dart';
 import 'components/observe.dart';
@@ -308,6 +309,7 @@ Route<T> screenRoute<T>(
   bool? hasCast,
   bool hasStrip = true,
   bool hasArrow = true,
+  FoldUse fold = FoldUse.one,
   PageWay? way,
   TextDirection? direction,
   String? itemId,
@@ -320,7 +322,10 @@ Route<T> screenRoute<T>(
   return PageChange(
     settings: RouteSettings(name: itemId),
     way: way ?? (hasCorner ? PageWay.side : PageWay.none),
-    page: direction == null ? whole : Directionality(textDirection: direction, child: whole),
+    page: FoldPage(
+      use: fold,
+      child: direction == null ? whole : Directionality(textDirection: direction, child: whole),
+    ),
   );
 }
 

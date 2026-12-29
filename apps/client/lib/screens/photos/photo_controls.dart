@@ -19,6 +19,7 @@ class PhotoControls extends StatelessWidget {
     required this.focusNode,
     required this.onPress,
     this.actions,
+    this.transport,
   });
 
   /// Null while pictures pass by too fast to know what they are.
@@ -34,23 +35,29 @@ class PhotoControls extends StatelessWidget {
 
   /// Null for the text alone.
   final List<RowAction>? actions;
+  final Widget? transport;
 
   @override
   Widget build(BuildContext context) {
     final taken = item?.takenAt;
     final detail = [if (taken != null) formatDateTime(taken), ?item?.album].join('  ·  ');
+    final standing = transport != null;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        padding: Room.marginsOf(context, bottom: 30).copyWith(top: 70),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Palette.clear, Palette.scrim],
-            stops: [0, 0.6],
-          ),
-        ),
+        padding: standing
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+            : Room.marginsOf(context, bottom: 30).copyWith(top: 70),
+        decoration: standing
+            ? null
+            : const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Palette.clear, Palette.scrim],
+                  stops: [0, 0.6],
+                ),
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,9 +87,11 @@ class PhotoControls extends StatelessWidget {
                   ),
               ],
             ),
+            if (transport != null) ...[const SizedBox(height: 12), transport!],
             if (actions case final List<RowAction> actions) ...[
               const SizedBox(height: 14),
               ButtonRow(
+                kind: standing ? RowKind.tiles : RowKind.tools,
                 focusNode: focusNode,
                 actions: actions,
                 // Tab goes along them without a press for the row.

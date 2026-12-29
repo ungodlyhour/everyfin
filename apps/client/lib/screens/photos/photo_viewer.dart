@@ -8,12 +8,15 @@ import '../../app.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
+import '../../components/fold_page.dart';
+import '../../components/hand_button.dart';
 import '../../components/option_menu.dart';
 import '../../components/page_change.dart';
 import '../../components/page_clicks.dart';
 import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
+import '../../components/room.dart';
 import '../../components/sight_listener.dart';
 import '../../components/spinner.dart';
 import '../../components/stay_awake.dart';
@@ -29,6 +32,7 @@ import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/screen_hold.dart';
+import '../player/stand.dart';
 import 'photo_controls.dart';
 import 'photo_info.dart';
 import 'photo_loader.dart';
@@ -49,8 +53,14 @@ Future<void> openPhotos(
 
 /// Fills the screen, and a finger pulls it down again. The way back is only there with everything else that lies over a
 /// picture, so the viewer has it.
-Route<void> photoRoute(PhotoViewer viewer) =>
-    screenRoute(viewer, hasCorner: false, hasArrow: false, way: PageWay.over, itemId: viewer.first?.id);
+Route<void> photoRoute(PhotoViewer viewer) => screenRoute(
+  viewer,
+  fold: FoldUse.table,
+  hasCorner: false,
+  hasArrow: false,
+  way: PageWay.over,
+  itemId: viewer.first?.id,
+);
 
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({super.key, required this.load, this.first, this.isRunning = false, this.onMove});
@@ -156,13 +166,18 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final screen = MediaQuery.sizeOf(context);
+    final screen = _pictureSize;
     _zoom = _zoom?.turned(screenWidth: screen.width, screenHeight: screen.height);
     // A video of a slideshow plays, or has just ended, and to arrive there would start it again.
     final isPlaying = _isRunning && _isShownVideo;
     if (_isInHand && _loader.fit(_measureScreen()) && _reel != null && !isPlaying) {
       unawaited(_arrive());
     }
+  }
+
+  Size get _pictureSize {
+    final size = MediaQuery.sizeOf(context);
+    return Size(size.width, Fold.of(context).across?.top ?? size.height);
   }
 
   PhotoBox _measureScreen() {
@@ -505,7 +520,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 
   PictureZoom _newZoom(Size picture) {
-    final screen = MediaQuery.sizeOf(context);
+    final screen = _pictureSize;
     return PictureZoom(
       pictureWidth: picture.width,
       pictureHeight: picture.height,
@@ -544,7 +559,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
       return;
     }
 
-    final isOnMark = (place - context.size!.center(Offset.zero)).distance <= PlayMark.reach;
+    final isOnMark = (place - _pictureSize.center(Offset.zero)).distance <= PlayMark.reach;
     if (_canPlay && isOnMark) {
       return _play();
     }
@@ -593,9 +608,53 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
   }
 
-  List<RowAction> _actions(BaseItemDto item) => [
+  Widget _onStand(BaseItemDto item) {
+    final total = _reel?.total ?? 0;
+    return Stand(
+      kind: 'photo',
+      panels: {'details': PhotoInfo(key: ValueKey(item.id), item: item)},
+      controls: PhotoControls(
+        item: item,
+        position: _reel?.position.value,
+        total: total,
+        focusNode: _buttons,
+        onPress: _hideSoon,
+        actions: _actions(item, standing: true),
+        transport: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            if (total > 1)
+              HandButton.tool(
+                HandTool(icon: AppIcons.previous, label: t('previous'), onPress: () => _turnBy(-1)),
+                size: 70,
+                iconSize: 34,
+              ),
+            if (total > 1)
+              HandButton.tool(
+                HandTool(
+                  icon: _isRunning ? AppIcons.pause : AppIcons.slideshow,
+                  label: t(_isRunning ? 'pause' : 'slideshow'),
+                  onPress: () => _setRunning(isRunning: !_isRunning),
+                ),
+                size: 88,
+                iconSize: 40,
+                ground: Palette.surfaceRaised,
+              ),
+            if (total > 1)
+              HandButton.tool(
+                HandTool(icon: AppIcons.next, label: t('next'), onPress: () => _turnBy(1)),
+                size: 70,
+                iconSize: 34,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<RowAction> _actions(BaseItemDto item, {bool standing = false}) => [
     if (_canPlay) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
-    if ((_reel?.total ?? 0) > 1)
+    if (!standing && (_reel?.total ?? 0) > 1)
       RowAction(
         label: t(_isRunning ? 'pause' : 'slideshow'),
         icon: _isRunning ? AppIcons.pause : AppIcons.slideshow,
@@ -621,7 +680,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
       icon: AppIcons.timer,
       onSelect: () => unawaited(_chooseTime()),
     ),
-    RowAction(label: t('details'), icon: AppIcons.info, onSelect: () => unawaited(showPhotoInfo(context, item))),
+    if (!standing)
+      RowAction(label: t('details'), icon: AppIcons.info, onSelect: () => unawaited(showPhotoInfo(context, item))),
   ];
 
   bool _onPress(RemotePress press) {
@@ -693,7 +753,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   Widget build(BuildContext context) {
     final item = _item;
     final isClose = _zoom?.isClose ?? false;
-    _hold.showBars(isOn: _overlay == _Overlay.buttons || item == null);
+    final hinge = Fold.of(context).across;
+    final buttons = hinge != null || _overlay == _Overlay.buttons;
+    _hold.showBars(isOn: hinge == null && (buttons || item == null));
     return StayAwake(
       isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1,
       child: BackForKeys(
@@ -713,31 +775,51 @@ class _PhotoViewerState extends State<PhotoViewer> {
               fit: StackFit.expand,
               children: [
                 if (item != null)
-                  PageClicks(
-                    onPress: _onClick,
-                    onTurn: _turnBy,
-                    onHold: _isInHand ? null : _zoomCloser,
-                    isBusy: _overlay == _Overlay.buttons,
-                    child: _isInHand ? _buildInHand(item) : _buildPages(item),
+                  Pane(
+                    padding: EdgeInsets.only(bottom: hinge == null ? 0 : MediaQuery.heightOf(context) - hinge.top),
+                    child: PageClicks(
+                      onPress: _onClick,
+                      onTurn: _turnBy,
+                      onHold: _isInHand ? null : _zoomCloser,
+                      isBusy: _overlay == _Overlay.buttons,
+                      child: _isInHand ? _buildInHand(item) : _buildPages(item),
+                    ),
                   ),
                 if (item == null && _failure != null)
-                  ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _retry)
+                  FoldPage(
+                    use: FoldUse.menu,
+                    child: ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _retry),
+                  )
                 else if (_reel != null && _reel!.items.total == 0)
-                  Center(child: Text(t('library_empty'), style: TextStyles.heading))
+                  FoldPage(
+                    use: FoldUse.menu,
+                    child: Center(child: Text(t('library_empty'), style: TextStyles.heading)),
+                  )
                 else if (item == null && !_isRushing)
-                  const Center(child: Spinner(size: 64)),
-                if (isClose && !_isInHand)
-                  const ZoomHint()
-                else if (item != null && _overlay != _Overlay.none || _isRushing)
-                  PhotoControls(
-                    item: item,
-                    position: _reel?.position.value,
-                    total: _reel?.total ?? 0,
-                    focusNode: _buttons,
-                    onPress: _hideSoon,
-                    actions: item != null && _overlay == _Overlay.buttons ? _actions(item) : null,
+                  const FoldPage(
+                    use: FoldUse.menu,
+                    child: Center(child: Spinner(size: 64)),
                   ),
-                PassingArrow(isNeeded: _overlay == _Overlay.buttons || item == null),
+                if (hinge == null && isClose && !_isInHand)
+                  const ZoomHint()
+                else if (item != null && (buttons || _overlay != _Overlay.none) || _isRushing)
+                  Pane(
+                    padding: EdgeInsets.only(top: hinge?.bottom ?? 0),
+                    child: hinge != null && item != null
+                        ? _onStand(item)
+                        : PhotoControls(
+                            item: item,
+                            position: _reel?.position.value,
+                            total: _reel?.total ?? 0,
+                            focusNode: _buttons,
+                            onPress: _hideSoon,
+                            actions: item != null && buttons ? _actions(item) : null,
+                          ),
+                  ),
+                if (hinge == null)
+                  PassingArrow(isNeeded: buttons || item == null)
+                else if (item == null)
+                  Positioned(top: hinge.bottom, left: 6, child: const BackArrow(isBare: true)),
               ],
             ),
           ),

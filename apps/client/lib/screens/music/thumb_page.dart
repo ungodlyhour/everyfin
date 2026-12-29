@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/channel_logo.dart';
+import '../../components/fold_page.dart';
 import '../../components/edges.dart';
 import '../../components/hand_button.dart';
 import '../../components/room.dart';
@@ -16,6 +18,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../player/stand.dart';
 import '../unnoted.dart';
 import 'cover.dart';
 import 'transport.dart';
@@ -37,6 +40,9 @@ enum PlayingForm {
   static PlayingForm of(BuildContext context) {
     final room = Room.of(context);
     final Size(:width, :height) = MediaQuery.sizeOf(context);
+    if (Fold.of(context).across != null) {
+      return upright;
+    }
     return switch (null) {
       _ when room.isLow && width >= _leastHalves => halves,
       _ when room.isNarrow || height > width => upright,
@@ -64,6 +70,8 @@ class ThumbPage extends StatelessWidget {
     required this.tilesNode,
     required this.tools,
     required this.onFavorite,
+    this.panels = const {},
+    this.offer,
   });
 
   static const _side = 8.0;
@@ -115,8 +123,65 @@ class ThumbPage extends StatelessWidget {
   final List<Widget> tools;
   final VoidCallback onFavorite;
 
+  final Map<String, Widget> panels;
+  final Widget? offer;
+
   @override
-  Widget build(BuildContext context) => form == PlayingForm.halves ? _buildHalves(context) : _buildUpright(context);
+  Widget build(BuildContext context) {
+    if (Fold.of(context).across case final hinge?) {
+      final radio = song.channelType == ChannelType.radio;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: hinge.top,
+            child: Center(
+              child: radio
+                  ? ChannelLogo(
+                      logo: song.channelLogo,
+                      name: song.name ?? '',
+                      size: Size(MediaQuery.widthOf(context) * .8, hinge.top * .8),
+                      style: TextStyles.title,
+                    )
+                  : Cover(item: song, size: min(MediaQuery.widthOf(context), hinge.top) * .86),
+            ),
+          ),
+          Pane(
+            padding: EdgeInsets.only(top: hinge.bottom),
+            child: Stand(
+              kind: radio ? 'radio' : 'music',
+              tools: tools,
+              panels: panels,
+              controls: Builder(
+                builder: (context) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildWords(context, onStand: true),
+                      SizedBox(height: _lineHeight, child: timeline),
+                      buttons,
+                      SizedBox(height: MediaQuery.heightOf(context) < 310 ? 6 : 12),
+                      ButtonRow(
+                        kind: MediaQuery.heightOf(context) < 320 ? RowKind.tools : RowKind.tiles,
+                        focusNode: tilesNode,
+                        actions: tiles(isIconOnly: false),
+                      ),
+                      ?offer,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return form == PlayingForm.halves ? _buildHalves(context) : _buildUpright(context);
+  }
 
   Widget _buildUpright(BuildContext context) {
     final edges = WithinEdges.of(context);
@@ -125,6 +190,14 @@ class ThumbPage extends StatelessWidget {
     double gap(double least, double most) => lerpDouble(least, most, air)!;
     final (atTop, aboveWords, aboveLine) = (gap(4, 12), gap(12, 24), gap(2, 12));
     final (aboveButtons, aboveTiles) = (gap(0, 6), gap(12, 26));
+    final controls = _controlsHeight + aboveLine + aboveButtons + aboveTiles;
+    double forTiles(double heightLeft) {
+      if (RoomText.isLarge(context) && height <= _leastForLarge) {
+        return 0;
+      }
+      return heightLeft - controls - atTop - aboveWords - (lyrics == null ? 0 : _leastCover);
+    }
+
     return Padding(
       padding: EdgeInsets.only(top: edges.top + Room.lineTop, bottom: edges.bottom + gap(6, 20)),
       child: Column(
@@ -146,16 +219,7 @@ class ThumbPage extends StatelessWidget {
                         SizedBox(height: aboveButtons),
                         buttons,
                         SizedBox(height: aboveTiles),
-                        _buildTiles(
-                          context,
-                          wide: space.maxWidth,
-                          room: RoomText.isLarge(context) && height <= _leastForLarge
-                              ? 0
-                              : space.maxHeight -
-                                    _controlsHeight -
-                                    (atTop + aboveWords + aboveLine + aboveButtons + aboveTiles) -
-                                    (lyrics == null ? 0 : _leastCover),
-                        ),
+                        _buildTiles(context, wide: space.maxWidth, room: forTiles(space.maxHeight)),
                       ],
                     ),
                   ),
@@ -171,8 +235,8 @@ class ThumbPage extends StatelessWidget {
   /// With words where there is [room] for them below those of the song. That goes by the longest name a song can have, so
   /// that they stay as they are with the next one.
   Widget _buildTiles(BuildContext context, {required double wide, required double room}) {
-    final needed =
-        _measureWords(context) + ButtonRow.measureTiles(tiles(isIconOnly: false), wide: wide, around: context);
+    final words = _measureWords(context);
+    final needed = words + ButtonRow.measureTiles(tiles(isIconOnly: false), wide: wide, around: context);
     final hasWords = needed <= room;
     return ButtonRow(
       kind: hasWords ? RowKind.tiles : RowKind.tools,
@@ -265,23 +329,30 @@ class ThumbPage extends StatelessWidget {
   );
 
   Widget _buildStage(BuildContext context, {required double gap}) => switch (lyrics) {
-    null => Column(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, space) => space.maxHeight < _leastCover
-                ? const SizedBox()
-                : Center(
-                    child: Cover(
-                      item: song,
-                      size: min(space.maxWidth - (Room.of(context).isNarrow ? 2 * _side : 0), space.maxHeight),
-                    ),
-                  ),
-          ),
-        ),
-        SizedBox(height: gap),
-        _buildWords(context),
-      ],
+    null => LayoutBuilder(
+      builder: (context, space) {
+        if (Room.of(context).isLow && space.maxHeight < _leastCover + gap + _measureWords(context)) {
+          return Center(child: _buildWords(context));
+        }
+        return Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, space) => space.maxHeight < _leastCover
+                    ? const SizedBox()
+                    : Center(
+                        child: Cover(
+                          item: song,
+                          size: min(space.maxWidth - (Room.of(context).isNarrow ? 2 * _side : 0), space.maxHeight),
+                        ),
+                      ),
+              ),
+            ),
+            SizedBox(height: gap),
+            _buildWords(context),
+          ],
+        );
+      },
     ),
     final lyrics => Column(
       children: [
@@ -321,7 +392,7 @@ class ThumbPage extends StatelessWidget {
 
   static double _spaceOfWords(bool isSmall) => isSmall ? 1 : 4;
 
-  Widget _buildWords(BuildContext context, {bool isSmall = false}) {
+  Widget _buildWords(BuildContext context, {bool isSmall = false, bool onStand = false}) {
     final isScarce = isSmall || _isScarce(context);
     return Row(
       spacing: 12,
@@ -332,11 +403,11 @@ class ThumbPage extends StatelessWidget {
             child: SpokenHeading(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: _spaceOfWords(isSmall),
+                spacing: onStand ? 0 : _spaceOfWords(isSmall),
                 children: [
                   _text(song.name ?? '', _styleOfName(context, isSmall: isSmall), lines: isScarce ? 1 : 2),
                   if (song.playedLine.isNotEmpty && !(isScarce && note != null))
-                    _text(song.playedLine, isSmall ? TextStyles.small : TextStyles.heading),
+                    _text(song.playedLine, isSmall || onStand ? TextStyles.small : TextStyles.heading),
                   if (note case final PlayingNote note)
                     Row(
                       spacing: 8,

@@ -16,19 +16,21 @@ import '../../theme.dart';
 Future<void> showPhotoInfo(BuildContext context, BaseItemDto item) => showPanel(
   context,
   title: item.name ?? '',
-  builder: (_) => _PhotoInfo(item: item),
+  builder: (context) => PhotoInfo(item: item, onClose: () => Navigator.of(context).pop()),
 );
 
-class _PhotoInfo extends StatefulWidget {
-  const _PhotoInfo({required this.item});
+class PhotoInfo extends StatefulWidget {
+  const PhotoInfo({super.key, required this.item, this.onClose});
+
+  final VoidCallback? onClose;
 
   final BaseItemDto item;
 
   @override
-  State<_PhotoInfo> createState() => _PhotoInfoState();
+  State<PhotoInfo> createState() => _PhotoInfoState();
 }
 
-class _PhotoInfoState extends State<_PhotoInfo> {
+class _PhotoInfoState extends State<PhotoInfo> {
   static const _step = 160.0;
 
   final _scroll = ListScroll();
@@ -41,8 +43,8 @@ class _PhotoInfoState extends State<_PhotoInfo> {
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
-      case RemoteKey.select when !press.isRepeat:
-        Navigator.of(context).pop();
+      case RemoteKey.select when !press.isRepeat && widget.onClose != null:
+        widget.onClose!();
       case RemoteKey.up:
         _move(-_step);
       case RemoteKey.down:
@@ -58,7 +60,7 @@ class _PhotoInfoState extends State<_PhotoInfo> {
 
   @override
   Widget build(BuildContext context) => RemoteArea(
-    isAutofocused: true,
+    isAutofocused: widget.onClose != null,
     onPress: _onPress,
     child: LoadView(
       load: () => SessionScope.of(context).library.getItem(widget.item.id!),

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../app.dart';
 import '../../components/detail_text.dart';
 import '../../components/edges.dart';
+import '../../components/fold_page.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
 import '../../components/option_menu.dart';
@@ -16,10 +17,43 @@ import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
 import '../../theme.dart';
 import '../screen_corner.dart';
+import 'settings_view.dart';
 
 /// Opens a page of settings about one subject.
 void openSettings(BuildContext context, {required String title, required List<SettingRow> rows, String? text}) =>
-    unawaited(Navigator.of(context).push(settingsRoute<void>(SettingsPage(title: title, rows: rows, text: text))));
+    unawaited(openSubject(context, SettingsPage(title: title, rows: rows, text: text)));
+
+/// Only a subject reached from the list brings the list along. The same page may open from a film or a menu.
+Future<void> openSubject(BuildContext context, Widget page) async {
+  final from = context.findAncestorWidgetOfExactType<SettingsView>();
+  if (from == null) {
+    await Navigator.of(context).push(settingsRoute<void>(page));
+    return;
+  }
+  if (from.onSubject case final select?) {
+    select(page, SettingsView.choiceOf(context));
+    return;
+  }
+  var selected = SettingsView.choiceOf(context);
+  await Navigator.of(context).push(
+    screenRoute<void>(
+      BesideList<Widget>(
+        initial: page,
+        list: (node, select) => SettingsView(
+          focusNode: node,
+          selected: selected,
+          onSubject: (next, title) {
+            selected = title;
+            select(next);
+          },
+        ),
+        page: (subject) => subject,
+      ),
+      fold: FoldUse.book,
+      hasCast: false,
+    ),
+  );
+}
 
 /// A page of settings, or of anything else that is set from a list. On a small page all of it scrolls as one.
 class SettingsPage extends StatefulWidget {

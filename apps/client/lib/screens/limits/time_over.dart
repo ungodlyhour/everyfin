@@ -7,9 +7,11 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/detail_text.dart';
+import '../../components/fold_page.dart';
 import '../../components/item_card.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
+import '../../components/sheet.dart';
 import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -85,12 +87,13 @@ class _TimeOverState extends State<TimeOver> {
     final canGiveMore = isOver && _parents.isNotEmpty;
     final (:title, :detail) = captionAnywhere(item);
     final next = isOver ? describeNextTime(today!, now: ServicesScope.of(context).now()) : null;
-    return Container(
+    final compact = FoldPage.acrossOf(context) != null;
+    final body = Container(
       alignment: Alignment.center,
       padding: Room.marginsOf(context, top: _least, bottom: _least),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: 14,
+        spacing: compact ? 5 : 14,
         children: [
           Semantics(
             liveRegion: true,
@@ -100,7 +103,7 @@ class _TimeOverState extends State<TimeOver> {
                   : needsServer
                   ? t('download_held')
                   : t('time_more', {'name': name}),
-              style: TextStyles.display,
+              style: compact ? TextStyles.heading : TextStyles.display,
               textAlign: TextAlign.center,
             ),
           ),
@@ -111,21 +114,22 @@ class _TimeOverState extends State<TimeOver> {
           ),
           const SizedBox(height: 4),
           // In a low window it gives way to the words and the buttons.
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Opacity(
-                opacity: isOver ? _asleep : 1,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Sizes.radius),
-                  child: SizedBox.fromSize(
-                    size: _picture,
-                    child: ArtworkImage(artwork: item.wide, width: _picture.width, icon: AppIcons.movie),
+          if (!compact)
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Opacity(
+                  opacity: isOver ? _asleep : 1,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Sizes.radius),
+                    child: SizedBox.fromSize(
+                      size: _picture,
+                      child: ArtworkImage(artwork: item.wide, width: _picture.width, icon: AppIcons.movie),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
           Column(
             children: [
               Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -153,5 +157,6 @@ class _TimeOverState extends State<TimeOver> {
         ],
       ),
     );
+    return compact ? InMiddle.scrolling(child: body) : body;
   }
 }

@@ -8,7 +8,9 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/channel_logo.dart';
 import '../components/edges.dart';
+import '../components/fold_page.dart';
 import '../components/hand_button.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
@@ -31,9 +33,11 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'limits/time_over.dart';
+import 'live_tv/channel_list.dart';
 import 'live_tv/live_controls.dart';
 import 'live_tv/live_remote.dart';
 import 'live_tv/on_channel.dart';
+import 'live_tv/programme_sheet.dart';
 import 'player/below_lists.dart';
 import 'player/cover.dart';
 import 'player/hand_buttons.dart';
@@ -41,10 +45,12 @@ import 'player/hand_controls.dart';
 import 'player/offer_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
+import 'player/playing_choices.dart';
 import 'player/preview_sheets.dart';
 import 'player/screen_hold.dart';
 import 'player/seek_bubble.dart';
 import 'player/small_picture.dart';
+import 'player/stand.dart';
 import 'player/subtitle_wait.dart';
 import 'player/video_clicks.dart';
 import 'player/video_hand.dart';
@@ -253,7 +259,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles, except in a
   /// window that is narrower than a TV.
   EdgeInsets get _subtitleInsets {
-    if (_isSmall) {
+    if (_isSmall || _stage.onStand) {
       return EdgeInsets.zero;
     }
 
@@ -264,7 +270,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       SkipOffer() => isNarrow ? OfferView.skipHeight : 0.0,
       _ => OfferView.cardHeight,
     };
-    final hasSheet = _hasPanel && _stage.form == ControlsForm.over && Room.of(context).isNarrow;
+    // Even with a picture across both pages, subtitles stay on the first and menus on the second.
+    final overlaps = _hasPanel && FoldPage.foldOf(context).hinge == null;
+    final hasSheet = overlaps && _stage.form == ControlsForm.over && Room.of(context).isNarrow;
     final bottom = switch (offerHeight) {
       _ when hasSheet => _stage.picture.height - _headOfSheets,
       > 0 => _offerInset + offerHeight,
@@ -273,7 +281,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
-      end: _hasPanel ? panelWidthIn(context) : 0,
+      end: overlaps ? panelWidthIn(context) : 0,
     ).resolve(reading.value.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr);
   }
 
@@ -706,7 +714,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     if (_isScrubbing) {
       _scrubber.cancel();
-    } else if (_isWhole) {
+    } else if (_isWhole && !_stage.onStand) {
       _leaveFilledScreen();
     } else if (_hasControls && _phase == PlaybackPhase.playing) {
       _hideControls();
@@ -951,15 +959,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  VideoStage _findStage(BuildContext context) {
+  VideoStage _findStage(BuildContext context, {double? width, bool extend = false}) {
     final platform = _services.platform;
+    _hold.followFold(FoldPage.foldOf(context).posture);
     return !platform.isNear
         ? VideoStage.whole(context)
         : VideoStage.of(
             context,
+            width: width,
             // The controls stay where they are from channel to channel.
             aspect: _live.isOn ? null : _playback.state.value.source?.aspectRatio,
-            isFilled: _isFilled || _isSmall || (platform.fullScreen?.isOn.value ?? false),
+            isFilled:
+                extend || _isFilled || _hold.keepFullScreen || _isSmall || (platform.fullScreen?.isOn.value ?? false),
             isTouched: platform.fullScreen == null && platform.atHand.value.touch,
           );
   }
@@ -969,13 +980,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _followStage() {
     if (_settledForm != _stage.form) {
       _settledForm = _stage.form;
-      if (_stage.isBelow) {
+      if (_stage.isBelow && !_hold.isBent) {
         _hold.isLaid = false;
       }
       _settleFocus();
     }
     final hasPicture = TickerMode.valuesOf(context).enabled;
-    final isWhole = _stage.form == ControlsForm.over;
+    final isWhole = _stage.form == ControlsForm.over || _stage.onStand;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         // In the small window they are those of another app.
@@ -994,16 +1005,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ControlsForm.bar => 0,
   };
 
+  Rect? get _book {
+    final fold = Fold.of(context);
+    return fold.posture == Posture.book && !_isSmall ? fold.hinge : null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final spine = _book;
+    if (spine == null) return _buildPlayer();
+    final item = _player.state.value.item;
+    Widget pages(String kind, Map<String, Widget> panels) => PlayerPanels(
+      kind: kind,
+      panels: panels,
+      beside: true,
+      builder: (tabs, page) => _buildPlayer(spine: spine, tabs: tabs, page: page),
+    );
+    if (_live.isOn) {
+      return OnChannel(scrubber: _scrubber, builder: (_, moment) => pages('live', _livePanels(moment)));
+    }
+    return pages(item?.type == BaseItemKind.episode ? 'episode' : 'film', _titlePanels(item));
+  }
+
+  Widget _buildPlayer({Rect? spine, Widget? tabs, Widget? page}) {
     final state = _playback.state.value;
     final queue = _player.state.value;
-    final stage = _stage = _findStage(context);
+    final extend = spine != null && page == null;
+    final stage = _stage = _findStage(context, width: extend ? null : spine?.left, extend: extend);
     _followStage();
     _followSurface();
     return BackForKeys(
       isKept: !_canLeave,
-      isBegun: _isScrubbing || _isLocked || _isWhole,
+      isBegun: _isScrubbing || _isLocked || _isWhole && !stage.onStand,
       onBack: _onBack,
       child: InSight(
         height: _inSight,
@@ -1029,8 +1062,52 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   rect: stage.picture,
                   child: _services.platform.buildVideo(context),
                 ),
-                if (_isSmall) _buildSmall(state) else ..._buildFront(state, queue),
+                if (extend && _hands != null) _buildHand(),
+                if (spine != null) ...[
+                  Pane(
+                    padding: EdgeInsets.only(right: MediaQuery.widthOf(context) - spine.left),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: _buildFront(state, queue, hasHand: !extend),
+                    ),
+                  ),
+                  Pane(
+                    padding: EdgeInsets.only(left: spine.right),
+                    child: ExcludeFocus(
+                      excluding: _isLocked,
+                      child: Container(
+                        color: page == null ? null : Palette.background,
+                        child: WithinEdges(
+                          child: Column(
+                            children: [
+                              if (page != null || _hasControls)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                                  child: Align(alignment: Alignment.centerLeft, child: tabs),
+                                ),
+                              if (page != null) Expanded(child: page),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else if (_isSmall)
+                  _buildSmall(state)
+                else
+                  ..._buildFront(state, queue),
                 if (_isWaitNew) _buildSpokenWait(),
+                if (_isLocked && !_isSmall)
+                  BlockSemantics(
+                    child: VideoLock(
+                      key: _lock,
+                      hintInsets: EdgeInsets.only(
+                        top: stage.onStand ? stage.rest.top : 0,
+                        right: spine == null ? 0 : MediaQuery.widthOf(context) - spine.left,
+                      ),
+                      onUnlock: () => _setLock(isOn: false),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1040,7 +1117,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Everything before the picture.
-  List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue) {
+  List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue, {bool hasHand = true}) {
     final stage = _stage;
     // Whoever is on a channel that fails still has the others.
     final isLiveInSight = _live.isOn && _waitsForTime == null;
@@ -1055,10 +1132,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           )
         : null;
+    if (stage.onStand) {
+      final item = queue.item;
+      final isRadio = item?.channelType == ChannelType.radio;
+      return [
+        _onPicture([
+          if (cover case Cover(child: final UpNext prompt))
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: const BoxDecoration(color: Color(0x80000000 | Palette.ground)),
+              child: prompt.picture(stage.picture.width),
+            )
+          else if (isRadio && item != null)
+            ColoredBox(
+              color: Palette.black,
+              child: Center(
+                child: ChannelLogo(
+                  name: item.name ?? '',
+                  logo: item.channelLogo,
+                  size: stage.picture.size * .7,
+                  style: TextStyles.title,
+                ),
+              ),
+            ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (!_refuse() && _isReady && !_isCovered) unawaited(_player.togglePause());
+            },
+          ),
+          if (_isReady && !_isCovered && !_isElsewhere) _buildSubtitles(),
+        ]),
+        Pane(
+          padding: EdgeInsets.only(top: stage.rest.top),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildHandControls(item, cover: cover),
+              if (_isWaiting(state) && !_isElsewhere) const _Waiting(),
+            ],
+          ),
+        ),
+      ];
+    }
     final goSmall = _small == null ? null : () => unawaited(_goSmall());
     return [
       _onPicture([
-        if (_hands != null) _buildHand(),
+        if (hasHand && _hands != null) _buildHand(),
         if (_isWaiting(state) && !_isElsewhere) const _Waiting(),
         if (_isInfoShown.value && _isReady && !_isCovered && !stage.isBelow)
           PlaybackInfo(playback: _playback, hasControls: _hasControls, head: stage.isBar ? 0 : HandControls.headHeight)
@@ -1112,7 +1232,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) _buildSubtitles(),
         if (_isOfferShown || stage.form == ControlsForm.over) _buildFoot(),
       ]),
-      if (_isLocked) VideoLock(key: _lock, onUnlock: () => _setLock(isOn: false)),
     ];
   }
 
@@ -1231,16 +1350,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// What belongs to the picture goes by the room that has, and not by that of the page.
   Widget _onPicture(List<Widget> children) {
     final stack = Stack(fit: StackFit.expand, children: children);
+    if (!_stage.isBelow) return Positioned.fill(child: stack);
     return Positioned.fromRect(
       rect: _stage.picture,
-      child: _stage.isBelow
-          ? MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(size: _stage.picture.size, padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero),
-              child: stack,
-            )
-          : stack,
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(size: _stage.picture.size, padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero),
+        child: stack,
+      ),
     );
   }
 
@@ -1281,6 +1399,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ];
   }
 
+  Widget _queueBelow() => QueueBelow(player: _player, focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu)));
+
+  Map<String, Widget> _titlePanels(BaseItemDto? item) => {
+    if (item != null) ...{
+      if (item.type == BaseItemKind.episode && item.seriesId != null)
+        'episodes': SeasonBelow(key: ValueKey(item.id), item: item, focusNode: _list)
+      else ...{
+        'about': _menu.about(_playback.state.value.item ?? item),
+        if (_player.chapters.value.length > 1)
+          'chapters': ChapterList(
+            chapters: _player.chapters.value,
+            place: _playback.place,
+            onSelect: (start) => unawaited(_player.seekTo(start)),
+          ),
+      },
+      if (_player.queue.state.value.after != null) 'queue': _queueBelow(),
+    },
+  };
+
+  Map<String, Widget> _livePanels(ChannelMoment moment) => {
+    'channels': ChannelList(
+      inPanel: true,
+      focusNode: _list,
+      isNarrow: true,
+      startId: moment.channel.id,
+      onSelect: (channel) => unawaited(_session.watch.goTo(channel)),
+    ),
+    if (moment.programme case final programme?)
+      'about': ProgrammeSheet(key: ValueKey(programme.id), programme: programme, page: context, isBeside: true),
+  };
+
   Widget _buildHandControls(BaseItemDto? item, {Widget? cover}) {
     if (!_live.isOn) {
       return _handControls(
@@ -1289,7 +1438,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         actions: _menu.actionsForFingers(isBelow: _stage.isBelow),
         before: _toolOf(AppIcons.previous, t('previous'), _player.queue.state.value.before, _player.previous),
         after: _toolOf(AppIcons.next, t('next'), _next, _player.next),
-        list: QueueBelow(player: _player, focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu))),
+        panels: _stage.onStand ? _titlePanels(item) : const {},
+        list: _book == null ? _queueBelow() : null,
       );
     }
 
@@ -1297,7 +1447,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       scrubber: _scrubber,
       builder: (context, moment) {
         final ChannelMoment(:programme, :times, :time) = moment;
-        final (special, lesser) = _live.actionsForFingers(programme);
+        final (special, lesser) = _live.actionsForFingers(programme, hasChannels: _stage.onStand || _book != null);
         return _handControls(
           cover: cover,
           caption: VideoCaption.on(moment, _session.liveTv.settings),
@@ -1314,7 +1464,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
           programme: times,
           line: programme == null ? null : ProgrammeLine(programme: programme, time: time),
-          list: OnNowBelow(focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu))),
+          panels: _stage.onStand ? _livePanels(moment) : const {},
+          list: _book == null ? OnNowBelow(focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu))) : null,
         );
       },
     );
@@ -1332,7 +1483,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     required List<RowAction> actions,
     required HandTool? before,
     required HandTool? after,
-    required Widget list,
+    required Widget? list,
+    required Map<String, Widget> panels,
     ProgrammeTimes? programme,
     Widget? line,
   }) {
@@ -1346,6 +1498,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         isDim: _isDim,
         cover: cover,
         caption: caption,
+        canChangeChannel:
+            _live.isOn && _waitsForTime == null && (_queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed),
         player: _player,
         scrubber: _scrubber,
         timelineNode: _timeline,
@@ -1362,6 +1516,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         after: after,
         info: _isInfoShown.value && _isReady ? PlaybackInfo.within(playback: _playback) : null,
         list: list,
+        panels: panels,
+        offer: _stage.onStand && _isOfferShown ? _buildOffer(_player.offer.value) : null,
       ),
     );
   }
@@ -1379,7 +1535,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         label: t('small_window'),
         onPress: _isReady ? () => unawaited(_goSmall()) : null,
       ),
-    if (_stage.isBelow)
+    if (_stage.onStand && _isWhole)
+      HandTool(icon: AppIcons.leaveFullScreen, label: t('full_screen_leave'), onPress: _leaveFilledScreen)
+    else if (_stage.isBelow)
       HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen)
     else
       HandTool(icon: AppIcons.lockOpen, label: t('lock_controls'), onPress: () => _setLock(isOn: true)),
@@ -1400,7 +1558,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           label: t(shape == PictureShape.zoom ? 'picture_fit' : 'picture_zoom'),
           onPress: () => _player.setPictureShape(shape == PictureShape.zoom ? PictureShape.fit : PictureShape.zoom),
         ),
-      if (_isFilled)
+      if (_isFilled || _hold.keepFullScreen && !isLying)
         HandTool(icon: AppIcons.leaveFullScreen, label: t('full_screen_leave'), onPress: _leaveFilledScreen)
       else if (_hold.canTurn)
         isLying

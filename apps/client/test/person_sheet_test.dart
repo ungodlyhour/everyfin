@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
@@ -376,6 +377,26 @@ void main() {
   });
 
   group('a PIN', () {
+    testWidgets('switching people keeps the first digits when the panel becomes a sheet', (tester) async {
+      final ctx = await open(tester, others: [_tom], phone: _tablet);
+      await tap(ctx, find.byType(OwnAvatar));
+      await tap(ctx, face('Tom'));
+      await type(ctx, '12');
+      tester.view
+        ..physicalSize = const Size(680, 920)
+        ..displayFeatures = const [
+          ui.DisplayFeature(
+            bounds: Rect.fromLTWH(340, 0, 0, 920),
+            type: ui.DisplayFeatureType.fold,
+            state: ui.DisplayFeatureState.postureHalfOpened,
+          ),
+        ];
+      await tester.pump();
+      await type(ctx, '34');
+      expect(ctx.session.account.userName, 'Tom');
+      await ctx.finish();
+    });
+
     testWidgets('is asked for on the same sheet until it is right', (tester) async {
       final ctx = await open(tester, others: [_tom]);
       await openSheet(ctx);

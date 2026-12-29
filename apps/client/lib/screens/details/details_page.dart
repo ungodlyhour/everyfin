@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
+import '../../components/fold_page.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
@@ -178,15 +179,52 @@ class DetailsPage extends StatelessWidget {
       children: [
         Positioned.fill(child: Backdrop(artwork: backdrop)),
         if (theme case final BaseItemDto theme) Positioned.fill(child: ThemeMedia(item: theme)),
-        Positioned.fill(
-          child: SectionColumn(
-            isLazy: true,
-            peek: _peek,
-            startId: 'actions',
-            sections: [..._tops(context), ...sections],
-          ),
-        ),
+        Positioned.fill(child: _columns(context)),
       ],
     ),
   );
+
+  Widget _columns(BuildContext context) {
+    final spine = Fold.spineOf(context);
+    final head = _tops(context);
+    // Keep the rows in the same column, with their place, highlight and page storage. Only the heading moves.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Pane(
+          padding: EdgeInsets.only(left: spine?.right ?? 0),
+          child: SectionColumn(
+            isLazy: true,
+            peek: _peek,
+            isFacing: spine != null,
+            isAutofocused: spine == null,
+            startId: spine == null ? 'actions' : null,
+            sections: [
+              if (spine == null)
+                ...head
+              else
+                Section(
+                  id: 'top_space',
+                  height: Room.of(context).titleTop,
+                  canFocus: false,
+                  builder: (_, {required isAutofocused}) => const SizedBox(),
+                ),
+              for (final section in sections)
+                if (spine == null || section.id != 'seasons') section,
+            ],
+          ),
+        ),
+        if (spine != null)
+          Pane(
+            padding: EdgeInsets.only(right: MediaQuery.widthOf(context) - spine.left),
+            child: SectionColumn(
+              isLazy: true,
+              peek: _peek,
+              startId: 'actions',
+              sections: [...head, ...sections.where((s) => s.id == 'seasons')],
+            ),
+          ),
+      ],
+    );
+  }
 }

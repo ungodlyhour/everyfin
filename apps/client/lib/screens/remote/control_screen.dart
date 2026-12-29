@@ -11,6 +11,7 @@ import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/item_heading.dart';
+import '../../components/fold_page.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
@@ -47,7 +48,12 @@ void openControls(NavigatorState navigator) {
   }
 
   // As in the player, left is back in every language.
-  final route = _shown = screenRoute<void>(const ControlScreen(), hasStrip: false, direction: TextDirection.ltr);
+  final route = _shown = screenRoute<void>(
+    const ControlScreen(),
+    fold: FoldUse.table,
+    hasStrip: false,
+    direction: TextDirection.ltr,
+  );
   unawaited(navigator.push(route));
 }
 

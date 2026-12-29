@@ -46,17 +46,24 @@ class TvCanvas extends StatelessWidget {
   final Widget child;
 
   /// See [DisplayZoom.textScale].
-  static DisplayZoom roomOn(Size screen, {required bool isNear, double textScale = 1}) => DisplayZoom(
-    smallest: isNear ? _smallestNearZoom : _smallestZoom,
-    largest:
-        100 *
-        _fit(isNear ? Sizes.smallestNearCanvas : Sizes.smallestCanvas, screen) /
-        _usualScale(screen, isNear: isNear),
-    fitting: isNear
-        ? DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth))
-        : null,
-    textScale: textScale,
-  );
+  static DisplayZoom roomOn(
+    Size screen, {
+    required bool isNear,
+    double textScale = 1,
+    List<DisplayFeature> features = const [],
+  }) {
+    final fit = isNear
+        ? min(_fit(Sizes.smallestNearCanvas, screen), Fold.on(screen, features).fit(screen))
+        : _fit(Sizes.smallestCanvas, screen);
+    return DisplayZoom(
+      smallest: isNear ? _smallestNearZoom : _smallestZoom,
+      largest: 100 * fit / _usualScale(screen, isNear: isNear),
+      fitting: isNear
+          ? DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth))
+          : null,
+      textScale: textScale,
+    );
+  }
 
   /// How many points of the screen a unit usually takes.
   static double _usualScale(Size screen, {required bool isNear}) => isNear ? 1 : _fit(Sizes.canvas, screen);
@@ -79,7 +86,12 @@ class TvCanvas extends StatelessWidget {
       // A window that is put away can have no size at all.
       final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final media = MediaQuery.of(context);
-      final zooms = roomOn(screen, isNear: isNear, textScale: media.textScaler.scale(1));
+      final zooms = roomOn(
+        screen,
+        isNear: isNear,
+        textScale: media.textScaler.scale(1),
+        features: media.displayFeatures,
+      );
       final scale = _usualScale(screen, isNear: isNear) * zooms.shown(zoom) / 100;
       final size = screen / scale;
       final room = Room.on(size);

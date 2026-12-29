@@ -360,6 +360,11 @@ class PlayerMenu {
     }
   }
 
+  Widget about(BaseItemDto item) => Builder(
+    builder: (context) =>
+        AboutTitle(key: ValueKey(item.id), item: item, onPerson: (person) => unawaited(_showPerson(context, person))),
+  );
+
   Future<void> _showAbout(BuildContext context) =>
       showAboutTitle(context, _state.item!, onPerson: (person) => unawaited(_showPerson(context, person)));
 

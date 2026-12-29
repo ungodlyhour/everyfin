@@ -15,7 +15,7 @@ import 'season_episodes.dart';
 
 /// One episode under the others of its season, with what it is about. For a mouse and fingers its picture plays it.
 class EpisodeRow extends StatelessWidget {
-  const EpisodeRow({super.key, required this.episode, required this.isFocused});
+  const EpisodeRow({super.key, required this.episode, required this.isFocused, this.isPlaying = false});
 
   static Size pictureIn(BuildContext context) =>
       PictureRow.fitPicture(context, Room.of(context).isNarrow ? const Size(136, 77) : const Size(178, 100));
@@ -25,6 +25,7 @@ class EpisodeRow extends StatelessWidget {
 
   final BaseItemDto episode;
   final bool isFocused;
+  final bool isPlaying;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +43,7 @@ class EpisodeRow extends StatelessWidget {
       text: episode.overview,
       onPlay: pressToPlay(context, episode),
       isFocused: isFocused,
+      isPlaying: isPlaying,
     );
   }
 

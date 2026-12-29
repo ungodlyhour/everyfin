@@ -4,7 +4,9 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../app.dart';
 import '../../components/button_row.dart';
+import '../../components/fold_page.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/kept_page.dart';
@@ -27,6 +29,7 @@ import '../filter_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import '../under_title.dart';
+import 'album_screen.dart';
 import 'music_sort.dart';
 import 'song_list.dart';
 
@@ -74,9 +77,50 @@ class _MusicListScreenState extends State<MusicListScreen> {
   }
 }
 
+/// Shared by the library and the column beside an album. Repeating a random query would give another order.
+class _MusicPage extends ChangeNotifier {
+  _MusicPage(this._session, this._start);
+
+  final Session _session;
+  final MusicQuery _start;
+
+  // Each setting remembers its last value. Both views must read and write through the same one.
+  late final sort = _session.musicLibrary.sortOf(_start.parentId, _start.kind);
+  late final isReversed = _session.musicLibrary.isReversed(_start.parentId, _start.kind);
+  late final Setting<FilterChoices>? choices = switch (_start.parentId) {
+    final String id => _session.preferences.listChoices('$id-${_start.kind.name}'),
+    null => null,
+  };
+  late MusicQuery query = _start.kind.sorts.isEmpty
+      ? _start.copyWith(choices: choices?.value)
+      : _start.copyWith(sort: sort.value, isReversed: isReversed.value, choices: choices?.value);
+  late PagedList<BaseItemDto> items = _session.musicLibrary.list(query);
+  int place = 0;
+
+  void show(MusicQuery next) {
+    if (next.sort != query.sort) sort.value = next.sort;
+    if (next.isReversed != query.isReversed) isReversed.value = next.isReversed;
+    if (next.choices != query.choices) choices?.value = next.choices;
+    query = next;
+    items = _session.musicLibrary.list(query);
+    place = 0;
+    notifyListeners();
+  }
+}
+
 /// Albums, artists, songs, playlists or genres, with ways to order and narrow them down above.
 class MusicListView extends StatefulWidget {
-  const MusicListView({super.key, required this.query, this.title, this.whole, this.focusNode});
+  const MusicListView({super.key, required this.query, this.title, this.whole, this.focusNode, this.onAlbum})
+    : _shared = null;
+
+  MusicListView._beside(_MusicPage page, {required this.whole, required this.focusNode, required this.onAlbum})
+    : query = page.query,
+      title = null,
+      _shared = page;
+
+  final _MusicPage? _shared;
+
+  final ValueChanged<String>? onAlbum;
 
   /// Where the list starts. The viewer can change its order and filters.
   final MusicQuery query;
@@ -97,14 +141,6 @@ class _MusicListViewState extends State<MusicListView> {
   static const _lettersFrom = 40;
 
   late final Session _session = SessionScope.of(context);
-  late final _sort = _session.musicLibrary.sortOf(widget.query.parentId, _kind);
-  late final _isReversed = _session.musicLibrary.isReversed(widget.query.parentId, _kind);
-
-  /// Kept for the lists of a library, as with those of films.
-  late final Setting<FilterChoices>? _choices = switch (widget.query.parentId) {
-    final String id => _session.preferences.listChoices('$id-${_kind.name}'),
-    null => null,
-  };
   late final FilterOptions _options = _session.musicLibrary.filterOptions(widget.query);
   final _ownListNode = FocusNode();
   final _toolsNode = FocusNode();
@@ -115,11 +151,12 @@ class _MusicListViewState extends State<MusicListView> {
 
   /// The letter that the names in sight begin with.
   final _here = ValueNotifier<String?>(null);
-  late MusicQuery _query = _kind.sorts.isEmpty
-      ? widget.query.copyWith(choices: _choices?.value)
-      : widget.query.copyWith(sort: _sort.value, isReversed: _isReversed.value, choices: _choices?.value);
-  late PagedList<BaseItemDto> _items = _session.musicLibrary.list(_query);
-  late final void Function() _stopLibrary;
+  late final _page = (widget._shared ?? _MusicPage(_session, widget.query))..addListener(_changed);
+  MusicQuery get _query => _page.query;
+  PagedList<BaseItemDto> get _items => _page.items;
+  bool _isVisible = false;
+  int _place = 0;
+  void Function()? _stopLibrary;
 
   MusicKind get _kind => widget.query.kind;
 
@@ -135,12 +172,41 @@ class _MusicListViewState extends State<MusicListView> {
   @override
   void initState() {
     super.initState();
-    _stopLibrary = _session.library.revision.listen((_) => KeptPage.whenShown(context, _refresh));
+    if (widget._shared == null) {
+      _stopLibrary = _session.library.revision.listen((_) => KeptPage.whenShown(context, _refresh));
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_kind != MusicKind.albums) return;
+    final visible = TickerMode.valuesOf(context).enabled && ModalRoute.isCurrentOf(context) == true;
+    if (visible && !_isVisible && _page.place != _place) {
+      final index = _page.place;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isVisible) unawaited(_grid.currentState?.goTo(Future.value(index)));
+      });
+    }
+    _isVisible = visible;
+  }
+
+  void _changed() => setState(() {
+    _here.value = null;
+    _place = 0;
+  });
+
+  void _onPlace(BaseItemDto item) {
+    _here.value = letterOf(item.name ?? '');
+    if (_isVisible) {
+      _place = _page.place = _grid.currentState?.firstInSight ?? 0;
+    }
   }
 
   @override
   void dispose() {
-    _stopLibrary();
+    _page.removeListener(_changed);
+    _stopLibrary?.call();
     _ownListNode.dispose();
     _toolsNode.dispose();
     _letterNode.dispose();
@@ -159,18 +225,12 @@ class _MusicListViewState extends State<MusicListView> {
     if (query.choices != _query.choices || query.startsWith != _query.startsWith) {
       _choosing.currentState?.beginAnew();
     }
-    setState(() {
-      _query = query;
-      _items = _session.musicLibrary.list(query);
-      _here.value = null;
-    });
+    _page.show(query);
   }
 
   Future<void> _chooseSort() async {
     final chosen = await chooseMusicSort(context, _query);
     if (chosen != null && mounted) {
-      _sort.value = chosen.sort;
-      _isReversed.value = chosen.isReversed;
       // In the order of names, letters are places in the whole list.
       _show(chosen.isInNameOrder ? chosen.copyWith(startsWith: () => null) : chosen);
     }
@@ -191,18 +251,10 @@ class _MusicListViewState extends State<MusicListView> {
     choices: _query.choices,
     options: _options,
     count: _session.musicLibrary.choiceCount(_query, known: _items.total),
-    onChanged: _filter,
+    onChanged: (choices) => _show(_query.copyWith(choices: choices)),
   );
 
-  void _filter(FilterChoices choices) {
-    _show(_query.copyWith(choices: choices));
-    _choices?.value = choices;
-  }
-
-  void _reset() {
-    _show(_query.copyWith(choices: const FilterChoices(), startsWith: () => null));
-    _choices?.value = const FilterChoices();
-  }
+  void _reset() => _show(_query.copyWith(choices: const FilterChoices(), startsWith: () => null));
 
   /// A list of songs plays as it is on screen, also when it is narrowed down.
   void _play() {
@@ -261,6 +313,29 @@ class _MusicListViewState extends State<MusicListView> {
           onSelect: () => unawaited(_chooseFilters()),
         ),
     ];
+  }
+
+  void _open(BaseItemDto item) {
+    if (item.type != BaseItemKind.musicAlbum) {
+      return openItem(context, item);
+    }
+    if (widget.onAlbum case final select?) {
+      return select(item.id!);
+    }
+    final page = _page;
+    unawaited(
+      Navigator.of(context).push(
+        screenRoute<void>(
+          BesideList<String>(
+            initial: item.id!,
+            list: (node, select) => MusicListView._beside(page, whole: widget.whole, focusNode: node, onAlbum: select),
+            page: (id) => AlbumScreen(albumId: id),
+          ),
+          itemId: item.id,
+          fold: FoldUse.book,
+        ),
+      ),
+    );
   }
 
   bool _onPress(RemotePress press) {
@@ -410,10 +485,10 @@ class _MusicListViewState extends State<MusicListView> {
       isAutofocused: true,
       emptyMessage: emptyMessage,
       emptyAction: emptyAction,
-      onSelect: (item) => _choosing.currentState!.select(item, (item) => openItem(context, item)),
+      onSelect: (item) => _choosing.currentState!.select(item, _open),
       onHold: (item) => unawaited(_choosing.currentState!.hold(item)),
       onPlay: (item) => playWithKey(context, item),
-      onPlace: Hands.canTouch(context) ? (item) => _here.value = letterOf(item.name ?? '') : null,
+      onPlace: Hands.canTouch(context) ? _onPlace : null,
       head: _head(),
       chosen: _chosen,
     );

@@ -1,6 +1,8 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/fold_page.dart';
+import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_box.dart';
 import '../../constants.dart';
@@ -43,39 +45,48 @@ class ComicSpread extends StatelessWidget {
   final bool isHeld;
 
   @override
-  Widget build(BuildContext context) => ZoomBox(
-    zoom: zoom,
-    isHeld: isHeld,
-    child: Row(
-      textDirection: direction,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, page) in pages.indexed)
-          Expanded(
-            child: _Loaded(
-              page: page,
-              // Two pages meet in the middle, as in print, and neither may reach over the other.
-              builder: (_) => ClipRect(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (final picture in [page.picture, ?page.closer])
-                      BookImage(
-                        picture: picture,
-                        paints: _paints,
-                        isGapless: true,
-                        alignment: pages.length == 1
-                            ? Alignment.center
-                            : AlignmentDirectional(index == 0 ? 1 : -1, 0).resolve(direction),
-                      ),
-                  ],
-                ),
+  Widget build(BuildContext context) {
+    final hinge = Room.hingeOf(context);
+    if (hinge != null && pages.length == 2) {
+      final left = direction == TextDirection.ltr ? 0 : 1;
+      return FacingPages(spine: hinge, first: _zoom(_page(left)), second: _zoom(_page(1 - left)));
+    }
+    return FoldPage(
+      child: _zoom(
+        Row(
+          textDirection: direction,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (var index = 0; index < pages.length; index++) Expanded(child: _page(index))],
+        ),
+      ),
+    );
+  }
+
+  Widget _zoom(Widget child) => ZoomBox(zoom: zoom, isHeld: isHeld, child: child);
+
+  Widget _page(int index) {
+    final page = pages[index];
+    return _Loaded(
+      page: page,
+      // Two pages meet in the middle, as in print, and neither may reach over the other.
+      builder: (_) => ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final picture in [page.picture, ?page.closer])
+              BookImage(
+                picture: picture,
+                paints: _paints,
+                isGapless: true,
+                alignment: pages.length == 1
+                    ? Alignment.center
+                    : AlignmentDirectional(index == 0 ? 1 : -1, 0).resolve(direction),
               ),
-            ),
-          ),
-      ],
-    ),
-  );
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// One page that is higher than the screen, of which a part is seen.

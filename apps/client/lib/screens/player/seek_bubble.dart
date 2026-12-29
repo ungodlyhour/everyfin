@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/fold_page.dart';
 import '../../components/line_mouse.dart';
 import '../../components/mark_label.dart';
 import '../../format.dart';
@@ -62,15 +63,29 @@ class SeekBubble extends StatelessWidget {
     final picture = previews == null
         ? _pictureOf(_chapterAt(player, place))
         : SeekPreviewImage(previews: previews, position: place, rest: rest, isRunning: isRunning, width: _width);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        if (picture != null) isForFingers ? _frameSoftly(picture) : _frame(picture),
-        isForFingers ? _buildTime(context) : _buildWords(context),
-      ],
-    );
+    if (isForFingers && FoldPage.acrossOf(context) != null) {
+      return LayoutBuilder(
+        builder: (context, space) {
+          final height = _width / (previews?.aspectRatio ?? (16 / 9));
+          final words = MediaQuery.textScalerOf(context).scale(TextStyles.heading.fontSize!) * 1.6 + 16;
+          if (picture == null || height + words > space.maxHeight) {
+            return FittedBox(fit: BoxFit.scaleDown, child: _buildTime(context, onlyTime: true));
+          }
+          return _content(context, picture);
+        },
+      );
+    }
+    return _content(context, picture);
   }
+
+  Widget _content(BuildContext context, Widget? picture) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      if (picture != null) isForFingers ? _frameSoftly(picture) : _frame(picture),
+      isForFingers ? _buildTime(context) : _buildWords(context),
+    ],
+  );
 
   Widget _frame(Widget picture) => DecoratedBox(
     position: DecorationPosition.foreground,
@@ -111,32 +126,34 @@ class SeekBubble extends StatelessWidget {
 
   String _told(BuildContext context) => isLive ? t('live') : _timeAt(context, player, place, programme);
 
-  Widget _buildTime(BuildContext context) => Container(
+  Widget _buildTime(BuildContext context, {bool onlyTime = false}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
-    child: switch (sign) {
-      final String sign => SignedTime(
-        _told(context),
-        sign: sign,
-        name: isRunning ? null : _describeWhere(context),
-        style: TextStyles.heading,
-        nameStyle: TextStyles.small.copyWith(color: Palette.text),
-      ),
-      null => Text.rich(
-        TextSpan(
-          style: TextStyles.small.copyWith(color: Palette.text),
-          children: [
-            TextSpan(
-              text: _told(context),
-              style: TextStyles.heading.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+    child: onlyTime
+        ? Text(_told(context), style: TextStyles.heading)
+        : switch (sign) {
+            final String sign => SignedTime(
+              _told(context),
+              sign: sign,
+              name: isRunning ? null : _describeWhere(context),
+              style: TextStyles.heading,
+              nameStyle: TextStyles.small.copyWith(color: Palette.text),
             ),
-            if (_describeWhere(context) case final String where) TextSpan(text: '   $where'),
-          ],
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    },
+            null => Text.rich(
+              TextSpan(
+                style: TextStyles.small.copyWith(color: Palette.text),
+                children: [
+                  TextSpan(
+                    text: _told(context),
+                    style: TextStyles.heading.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                  if (_describeWhere(context) case final String where) TextSpan(text: '   $where'),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          },
   );
 
   /// Of a broadcast people want to know how old it is, and of anything else what comes there.

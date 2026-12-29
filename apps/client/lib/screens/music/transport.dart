@@ -301,7 +301,13 @@ class TransportButton {
 
 /// Round buttons side by side, as one stop for the remote.
 class TransportRow extends StatefulWidget {
-  const TransportRow({super.key, required this.buttons, required this.focusNode, this.isSpread = false});
+  const TransportRow({
+    super.key,
+    required this.buttons,
+    required this.focusNode,
+    this.isSpread = false,
+    this.onStand = false,
+  });
 
   /// How high it is with [isSpread].
   static const spreadHeight = _RoundButton.largestSize;
@@ -311,6 +317,7 @@ class TransportRow extends StatefulWidget {
 
   /// Whether they take the whole width, larger and with their names closer below them, as under a thumb.
   final bool isSpread;
+  final bool onStand;
 
   @override
   State<TransportRow> createState() => _TransportRowState();
@@ -364,8 +371,10 @@ class _TransportRowState extends State<TransportRow> {
   void _highlight(int index) => setState(() => _index = index.clamp(0, widget.buttons.length - 1));
 
   /// As large as a finger wants it, where there is room for that.
+  double get _middle => widget.onStand ? 88 : _RoundButton.largestSize;
+
   double _spreadSize(double width) =>
-      min(_RoundButton.usualSize, (width - _RoundButton.largestSize) / (widget.buttons.length - 1));
+      min(widget.onStand ? 72 : _RoundButton.usualSize, (width - _middle) / (widget.buttons.length - 1));
 
   Widget _pressable(int index, {required Widget child}) => Pressable(
     onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
@@ -393,11 +402,12 @@ class _TransportRowState extends State<TransportRow> {
                   index,
                   child: _RoundButton(
                     button: button,
-                    size: button.isMain ? _RoundButton.largestSize : _spreadSize(constraints.maxWidth),
+                    size: button.isMain ? _middle : _spreadSize(constraints.maxWidth),
                     iconSize: button.isMain ? 40 : ((index - main).abs() == 1 ? 36 : 26),
                     isFocused: _hasFocus && index == _index,
                     isWhite: button.isMain && isTouched,
                     hasLabelBeyond: true,
+                    hideLabel: widget.onStand,
                     labelAlign: switch (index) {
                       0 => TextAlign.left,
                       _ when index == widget.buttons.length - 1 => TextAlign.right,
@@ -444,6 +454,7 @@ class _RoundButton extends StatelessWidget {
     required this.isFocused,
     required this.isWhite,
     this.hasLabelBeyond = false,
+    this.hideLabel = false,
     required this.labelAlign,
   });
 
@@ -457,6 +468,7 @@ class _RoundButton extends StatelessWidget {
 
   /// Whether its label is outside of what it takes, in the gap below it.
   final bool hasLabelBeyond;
+  final bool hideLabel;
   final TextAlign labelAlign;
 
   static const mainSize = 72.0;
@@ -479,10 +491,11 @@ class _RoundButton extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               SizedBox(
-                height: largestSize,
+                height: max(size, largestSize),
                 child: Center(child: _buildCircle()),
               ),
-              Positioned(left: 0, right: 0, bottom: -_labelHeight + 2, height: _labelHeight, child: _buildLabel()),
+              if (!hideLabel)
+                Positioned(left: 0, right: 0, bottom: -_labelHeight + 2, height: _labelHeight, child: _buildLabel()),
             ],
           )
         : Column(

@@ -102,6 +102,7 @@ class SectionColumn extends StatefulWidget {
     this.isAutofocused = true,
     this.peek = 0,
     this.isLazy = false,
+    this.isFacing = false,
     this.isOpenEnded = false,
     this.isUnderWords = false,
   });
@@ -121,6 +122,9 @@ class SectionColumn extends StatefulWidget {
   /// Builds only the sections near the screen, for when there can be many. Those without a height of their own are always
   /// there.
   final bool isLazy;
+
+  /// A heading moving to another page changes the place even when both columns have the same room.
+  final bool isFacing;
 
   /// Whether down at its end is left to whatever is around it.
   final bool isOpenEnded;
@@ -159,7 +163,7 @@ class _SectionColumnState extends State<SectionColumn> {
   late FocusNode _node = widget.firstNode ?? _ownNode;
 
   /// The section in use.
-  late int _index = _startIndex;
+  late int _index;
   late Room _room = Room.of(context);
 
   /// Kept until someone goes on from there, so that turning a device back leads back.
@@ -174,6 +178,7 @@ class _SectionColumnState extends State<SectionColumn> {
   @override
   void initState() {
     super.initState();
+    _index = _startIndex;
     _node.addListener(_forward);
     _addNodes();
     // What takes the place of something with focus has it from the start, and is not told.
@@ -191,7 +196,7 @@ class _SectionColumnState extends State<SectionColumn> {
   @override
   void didUpdateWidget(SectionColumn old) {
     super.didUpdateWidget(old);
-    _noteRoom(old.sections);
+    _noteRoom(old.sections, moved: old.isFacing != widget.isFacing);
     final newest = widget.firstNode ?? _ownNode;
     if (newest != _node) {
       _node.removeListener(_forward);
@@ -278,9 +283,9 @@ class _SectionColumnState extends State<SectionColumn> {
   int _indexOf(Object id) => [for (final (index, _) in widget.sections.indexed) _id(index)].indexOf(id);
 
   /// Notes where someone is when the page gets another room, with the sections that it had until now.
-  void _noteRoom(List<Section> sections) {
+  void _noteRoom(List<Section> sections, {bool moved = false}) {
     final room = Room.of(context);
-    if (room == _room) {
+    if (room == _room && !moved) {
       return;
     }
 

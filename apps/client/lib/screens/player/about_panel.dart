@@ -26,21 +26,21 @@ Future<void> showAboutTitle(BuildContext context, BaseItemDto item, {required Va
     showPanel<void>(
       context,
       title: item.name ?? '',
-      builder: (_) => _AboutTitle(item: item, onPerson: onPerson),
+      builder: (_) => AboutTitle(item: item, onPerson: onPerson),
     );
 
 /// The text comes first and scrolls when it is long. After it each press goes on to the next person.
-class _AboutTitle extends StatefulWidget {
-  const _AboutTitle({required this.item, required this.onPerson});
+class AboutTitle extends StatefulWidget {
+  const AboutTitle({super.key, required this.item, required this.onPerson});
 
   final BaseItemDto item;
   final ValueChanged<BaseItemDto> onPerson;
 
   @override
-  State<_AboutTitle> createState() => _AboutTitleState();
+  State<AboutTitle> createState() => _AboutTitleState();
 }
 
-class _AboutTitleState extends State<_AboutTitle> {
+class _AboutTitleState extends State<AboutTitle> {
   static const _rowHeight = 80.0;
   static const _picture = Size(48, 64);
   static const _step = 200.0;

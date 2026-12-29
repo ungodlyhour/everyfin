@@ -5,7 +5,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/fold_page.dart';
 import '../../components/item_card.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -211,6 +213,12 @@ class _VideoHandState extends State<VideoHand> {
   }
 
   void _clearSign() => _sign.value = null;
+
+  /// Only the sign needs a single page. A finger still has the whole picture.
+  Widget _buildSign(BuildContext context, Widget sign) {
+    final aligned = Align(key: ValueKey(_signPlace), alignment: _signPlace, child: sign);
+    return _signPlace.x == 0 && Room.hingeOf(context) != null ? FoldPage(child: aligned) : aligned;
+  }
 
   void _onDown(PointerDownEvent event) {
     _hadControls = widget.hasControls;
@@ -520,10 +528,8 @@ class _VideoHandState extends State<VideoHand> {
             IgnorePointer(
               child: ValueListenableBuilder(
                 valueListenable: _sign,
-                builder: (context, sign, _) => AnimatedSwitcher(
-                  duration: focusDuration,
-                  child: sign == null ? null : Align(key: ValueKey(_signPlace), alignment: _signPlace, child: sign),
-                ),
+                builder: (context, sign, _) =>
+                    AnimatedSwitcher(duration: focusDuration, child: sign == null ? null : _buildSign(context, sign)),
               ),
             ),
           ],

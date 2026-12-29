@@ -87,6 +87,14 @@ class ToastHost extends StatelessWidget {
   Widget build(BuildContext context) {
     final sides = Room.marginsOf(context);
     final edges = WithinEdges.of(context);
+    final fold = Fold.of(context);
+    final hinge = fold.hinge;
+    final start = hinge == null || fold.across != null
+        ? sides.start
+        : sides.start +
+              (Directionality.of(context) == TextDirection.ltr
+                  ? hinge.right
+                  : MediaQuery.widthOf(context) - hinge.left);
     final isAtFoot = Room.of(context).isTight;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
@@ -95,22 +103,38 @@ class ToastHost extends StatelessWidget {
         Observe(
           toasts.foot,
           builder: (context, foot) => PositionedDirectional(
-            top: isAtFoot ? null : 32 + edges.top,
-            bottom: isAtFoot ? 12 + max(foot ?? edges.bottom, keyboard) : null,
-            start: sides.start,
+            top: fold.across?.bottom ?? (isAtFoot ? null : 32 + edges.top),
+            bottom: fold.across != null
+                ? edges.bottom
+                : isAtFoot
+                ? 12 + max(foot ?? edges.bottom, keyboard)
+                : null,
+            start: start,
             end: sides.end,
             child: IgnorePointer(
               child: Observe(
                 toasts.shown,
-                builder: (context, shown) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: 12,
-                  children: [
-                    for (final toast in shown)
-                      _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
-                  ],
-                ),
+                builder: (context, shown) {
+                  final messages = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: 12,
+                    children: [
+                      for (final toast in shown)
+                        _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
+                    ],
+                  );
+                  return fold.across == null
+                      ? messages
+                      : Align(
+                          alignment: AlignmentDirectional.bottomEnd,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: messages,
+                          ),
+                        );
+                },
               ),
             ),
           ),

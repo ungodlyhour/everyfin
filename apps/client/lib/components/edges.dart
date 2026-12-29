@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show DisplayFeature;
 
 import 'package:flutter/widgets.dart';
 
@@ -75,6 +76,14 @@ class WithinEdges extends StatelessWidget {
         child: MediaQuery(
           data: media.copyWith(
             size: edges.deflateSize(media.size),
+            displayFeatures: [
+              for (final DisplayFeature(:bounds, :type, :state) in media.displayFeatures)
+                DisplayFeature(
+                  bounds: bounds.translate(-edges.resolve(Directionality.of(context)).left, -edges.top),
+                  type: type,
+                  state: state,
+                ),
+            ],
             padding: left,
             viewPadding: left,
             viewInsets: media.viewInsets.copyWith(bottom: max(0, media.viewInsets.bottom - edges.bottom)),

@@ -9,16 +9,26 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../theme.dart';
 import 'edges.dart';
+import 'fold_page.dart';
 import 'motion.dart';
+import 'room.dart';
 import 'way_back.dart';
 
 /// How much at the top of a page the sheets over it leave in sight, such as the picture of a video that goes on. It is
 /// the same for those that open from them.
 class InSight extends InheritedNotifier<ValueListenable<double>> {
-  const InSight({super.key, required ValueListenable<double> height, required super.child}) : super(notifier: height);
+  const InSight({super.key, required ValueListenable<double> height, this.isBeside = false, required super.child})
+    : super(notifier: height);
 
-  static double _heightOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<InSight>()?.notifier!.value ?? 0;
+  final bool isBeside;
+
+  @override
+  bool updateShouldNotify(InSight oldWidget) => oldWidget.isBeside != isBeside || super.updateShouldNotify(oldWidget);
+
+  static double _heightOf(BuildContext context) => switch (context.dependOnInheritedWidgetOfExactType<InSight>()) {
+    InSight(isBeside: false, :final notifier) => notifier!.value,
+    _ => 0,
+  };
 }
 
 /// A menu or a question, with the page it is about still in sight behind it. What is in it comes and goes by itself. On a
@@ -77,14 +87,17 @@ class OverRoute<T> extends PageRoute<T> {
   }
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      switch (_inSight) {
-        final ValueListenable<double> height => InSight(
-          height: height,
-          child: Builder(builder: builder),
-        ),
-        null => builder(context),
-      };
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => FoldPage(
+    use: FoldUse.menu,
+    child: switch (_inSight) {
+      final ValueListenable<double> height => InSight(
+        isBeside: Room.hingeOf(context) != null,
+        height: height,
+        child: Builder(builder: builder),
+      ),
+      _ => Builder(builder: builder),
+    },
+  );
 }
 
 /// How an [OverRoute] looks on a narrow page, where a panel at the side would hide all of it: it comes up from below. It
@@ -152,7 +165,7 @@ class InMiddle extends StatelessWidget {
       );
     }
 
-    return Center(
+    final middle = Center(
       child: _isScrolling
           ? SingleChildScrollView(
               primary: false,
@@ -162,6 +175,7 @@ class InMiddle extends StatelessWidget {
             )
           : child,
     );
+    return Room.hingeOf(context) == null ? middle : FoldPage(child: middle);
   }
 }
 

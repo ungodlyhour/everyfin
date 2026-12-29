@@ -20,6 +20,7 @@ import '../theme.dart';
 /// way back to it, and else it has a page.
 Future<String?> enterPin(BuildContext context, {required String title, bool Function(String pin)? accepts}) {
   bool isRight(String pin) => accepts?.call(pin) ?? true;
+  final input = GlobalKey();
   return ModalRoute.of(context) is OverRoute
       ? showPanel(
           context,
@@ -29,6 +30,7 @@ Future<String?> enterPin(BuildContext context, {required String title, bool Func
             builder: (context, room) => SingleChildScrollView(
               child: InMiddle(
                 child: _PinInput(
+                  key: input,
                   title: title,
                   accepts: isRight,
                   keysHeight: room.maxHeight - WithinEdges.lowerOf(context) - _PinInput.aroundKeysIn(Room.of(context)),
@@ -122,7 +124,7 @@ class PinScreen extends StatelessWidget {
 }
 
 class _PinInput extends StatefulWidget {
-  const _PinInput({required this.title, required this.accepts, this.above = const [], this.keysHeight});
+  const _PinInput({super.key, required this.title, required this.accepts, this.above = const [], this.keysHeight});
 
   final String title;
   final bool Function(String pin) accepts;

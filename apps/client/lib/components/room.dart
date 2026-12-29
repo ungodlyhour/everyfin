@@ -137,13 +137,7 @@ class Room {
 
   /// Where the screen is folded or has a gap, in units of the canvas, so that nothing should lie across it. Null on almost
   /// every one.
-  static Rect? hingeOf(BuildContext context) =>
-      MediaQuery.displayFeaturesOf(context).where(_dividesPages).firstOrNull?.bounds;
-
-  /// A fold that lies flat cannot be seen.
-  static bool _dividesPages(DisplayFeature feature) =>
-      feature.type == DisplayFeatureType.hinge ||
-      feature.type == DisplayFeatureType.fold && feature.state == DisplayFeatureState.postureHalfOpened;
+  static Rect? hingeOf(BuildContext context) => Fold.of(context).hinge;
 
   @override
   bool operator ==(Object other) =>
@@ -198,10 +192,88 @@ class WholeColumn extends StatelessWidget {
 }
 
 class RoomScope extends InheritedWidget {
-  const RoomScope({super.key, required this.room, required super.child});
+  const RoomScope({super.key, required this.room, this.spine, required super.child});
 
   final Room room;
+  final Rect? spine;
 
   @override
-  bool updateShouldNotify(RoomScope old) => room != old.room;
+  bool updateShouldNotify(RoomScope old) => room != old.room || spine != old.spine;
+}
+
+enum Posture { closed, flat, book, table }
+
+/// The crease in canvas units. A flat screen may have room for facing pages without having a gap.
+@immutable
+class Fold {
+  const Fold._(this.posture, this.hinge);
+
+  static const closed = Fold._(Posture.closed, null);
+
+  static Fold of(BuildContext context) {
+    final features = MediaQuery.displayFeaturesOf(context);
+    return features.isEmpty ? closed : Fold.on(MediaQuery.sizeOf(context), features);
+  }
+
+  static Fold on(Size size, List<DisplayFeature> features) {
+    for (final feature in features) {
+      final DisplayFeature(:type, :state, :bounds) = feature;
+      if (type != DisplayFeatureType.hinge && type != DisplayFeatureType.fold) {
+        continue;
+      }
+      final across = bounds.width > bounds.height;
+      final divides = across
+          ? bounds.top > 0 &&
+                bounds.bottom < size.height &&
+                bounds.left <= 0 &&
+                bounds.right.round() >= size.width.round()
+          : bounds.left > 0 &&
+                bounds.right < size.width &&
+                bounds.top <= 0 &&
+                bounds.bottom.round() >= size.height.round();
+      if (!divides) {
+        continue;
+      }
+      if (state == DisplayFeatureState.postureHalfOpened) {
+        return Fold._(across ? Posture.table : Posture.book, bounds);
+      }
+      if (type == DisplayFeatureType.hinge && !bounds.isEmpty) {
+        return Fold._(Posture.flat, bounds);
+      }
+      if (state == DisplayFeatureState.postureFlat) {
+        return const Fold._(Posture.flat, null);
+      }
+    }
+    return closed;
+  }
+
+  final Posture posture;
+  final Rect? hinge;
+
+  Rect? get across => hinge != null && hinge!.width > hinge!.height ? hinge : null;
+
+  /// The controls of the player fit below a picture at this height.
+  static const leastBelow = 300.0;
+
+  /// Leave each side the width of a phone, or enough height for the controls on a table.
+  double fit(Size size) => switch (hinge) {
+    final Rect gap when across != null => min(gap.top, size.height - gap.bottom) / leastBelow,
+    final Rect gap => min(gap.left, size.width - gap.right) / Sizes.smallestNearCanvas.width,
+    null => double.infinity,
+  };
+
+  /// Where two columns can meet. A flat fold with no gap leaves the whole page free.
+  Rect? spine(Size size) {
+    if (across != null || posture == Posture.closed) {
+      return null;
+    }
+    if (hinge != null) {
+      return hinge;
+    }
+    return size.width >= 2 * Sizes.smallestNearCanvas.width && size.height >= Room._lowBelow
+        ? Rect.fromLTWH(size.width / 2, 0, 0, size.height)
+        : null;
+  }
+
+  static Rect? spineOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RoomScope>()?.spine;
 }

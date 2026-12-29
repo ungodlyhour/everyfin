@@ -409,6 +409,11 @@ class PersonPreferences {
   /// Whether songs that have lyrics show them.
   final Setting<bool> isShowingLyrics;
 
+  /// What this person last wanted beside the controls, separately for films, music and the other kinds of media.
+  final _standPanels = <String, Setting<String?>>{};
+  Setting<String?> standPanel(String kind) =>
+      _standPanels.putIfAbsent(kind, () => Setting.code(_store, '$_accountId/stand/$kind'));
+
   /// Whether the player shows how a video is played. It stays on for whoever looks into a trouble that comes and goes.
   final Setting<bool> isInfoShown;
 

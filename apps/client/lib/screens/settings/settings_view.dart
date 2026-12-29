@@ -1,7 +1,6 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../app.dart';
 import '../../components/desk_field.dart';
 import '../../components/edges.dart';
 import '../../components/keyboard_room.dart';
@@ -41,7 +40,12 @@ typedef _Subject = ({
 
 /// The settings, as pages about one subject each. In a hand there is a field to search all of them.
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key, required this.focusNode});
+  const SettingsView({super.key, required this.focusNode, this.onSubject, this.selected});
+
+  final String? selected;
+  static String? choiceOf(BuildContext context) => context.findAncestorStateOfType<_SettingsViewState>()?._choice;
+
+  final void Function(Widget page, String? title)? onSubject;
 
   final FocusNode focusNode;
 
@@ -53,6 +57,7 @@ class _SettingsViewState extends State<SettingsView> {
   /// All ten are on a TV at once, with room below the last one.
   static const _rowHeight = 60.0;
 
+  String? _choice;
   final _typed = TextEditingController();
   final _field = FocusNode();
   late final void Function() _stop;
@@ -157,7 +162,7 @@ class _SettingsViewState extends State<SettingsView> {
       SettingRow(label: t(key), detail: () => t('${key}_detail'), icon: icon, onSelect: _opens(page));
 
   static void Function(BuildContext context) _opens(Widget page) =>
-      (context) => Navigator.of(context).push(settingsRoute<void>(page));
+      (context) => openSubject(context, page);
 
   static SettingRow _requestsRow(Session session) {
     final SeerrConnection(:state, :isUpToServer) = session.seerr;
@@ -230,6 +235,8 @@ class _SettingsViewState extends State<SettingsView> {
           child: SettingList(
             focusNode: widget.focusNode,
             rowHeight: _rowHeight,
+            selected: widget.selected,
+            onOpen: (label) => _choice = label,
             rows: [for (final subject in _listSubjects()) subject.page],
           ),
         );
@@ -253,7 +260,7 @@ class _SettingsViewState extends State<SettingsView> {
         onNotification: _onScroll,
         child: _buildFrame(
           context,
-          top: Room.of(context).headTop,
+          top: widget.onSubject == null ? Room.of(context).headTop : 0,
           inset: Room.of(context).isTight ? OptionRow.inset : 0,
           child: LanguageNames(
             isShown: _typed.text.isNotEmpty,
@@ -272,7 +279,13 @@ class _SettingsViewState extends State<SettingsView> {
                   : _find(context, names);
               return ListHead(
                 head: _buildHead(isEmpty: rows.isEmpty),
-                child: SettingList(focusNode: widget.focusNode, rows: rows, search: _typed.text),
+                child: SettingList(
+                  focusNode: widget.focusNode,
+                  rows: rows,
+                  search: _typed.text,
+                  selected: widget.selected,
+                  onOpen: (label) => _choice = label,
+                ),
               );
             },
           ),

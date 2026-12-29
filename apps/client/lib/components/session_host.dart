@@ -14,6 +14,7 @@ import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player/preview_sheets.dart';
 import '../screens/player_screen.dart';
+import 'fold_page.dart';
 import 'page_change.dart';
 import 'toasts.dart';
 import 'volume.dart';
@@ -124,6 +125,7 @@ class _SessionHostState extends State<SessionHost> {
     // Time runs from left to right in every language.
     final route = _video = screenRoute<void>(
       const PreviewSheets(child: PlayerScreen()),
+      fold: FoldUse.player,
       hasCorner: false,
       hasArrow: false,
       direction: TextDirection.ltr,
@@ -166,6 +168,7 @@ class _SessionHostState extends State<SessionHost> {
     // Time runs from left to right in every language.
     final route = _listening = screenRoute<void>(
       NowPlayingScreen(song: _music.song.value!),
+      fold: FoldUse.table,
       hasCorner: false,
       way: PageWay.below,
       direction: TextDirection.ltr,

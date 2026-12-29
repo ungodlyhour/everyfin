@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/dialog.dart';
+import '../../components/fold_page.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
@@ -23,8 +24,15 @@ import 'programme_sheet.dart';
 import 'recording_options.dart';
 import 'series_rule_screen.dart';
 
-void openChannel(BuildContext context, String channelId) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(ChannelScreen(channelId: channelId), itemId: channelId)));
+void openChannel(BuildContext context, String channelId) => unawaited(
+  Navigator.of(context).push(
+    screenRoute<void>(
+      ChannelScreen(channelId: channelId),
+      fold: FoldUse.book,
+      itemId: channelId,
+    ),
+  ),
+);
 
 void openProgramme(BuildContext context, String programmeId) => unawaited(
   Navigator.of(context).push(screenRoute<void>(ProgrammeScreen(programmeId: programmeId), itemId: programmeId)),

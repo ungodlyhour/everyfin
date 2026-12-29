@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/edges.dart';
+import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../input/hands.dart';
 import '../../theme.dart';
@@ -23,6 +24,7 @@ class PageLook {
   /// Across the room, and in a window.
   PageLook(BookPreferences preferences, {required this.screen, required this.around})
     : fontSize = _fontSizes[preferences.textSize.value]!,
+      spine = null,
       columns = preferences.columns,
       paints = paintsOf(preferences.colours.value),
       footer = _footer,
@@ -36,14 +38,15 @@ class PageLook {
     required this.around,
     required EdgeInsets edges,
     required double growth,
+    this.spine,
   }) : fontSize = _handFontSizes[preferences.textSize.value]! * (_isSmall(screen) ? 1 : _largerPage) * growth,
-       columns = canHaveColumnsOn(screen) ? preferences.columns : 1,
+       columns = spine != null || canHaveColumnsOn(screen) ? preferences.columns : 1,
        paints = paintsOf(preferences.colours.value),
        footer = max(_least, edges.bottom),
        _margins = EdgeInsets.fromLTRB(
-         edges.left + (_isSmall(screen) ? _smallSide : _largeSide),
+         edges.left + (spine != null || _isSmall(screen) ? _smallSide : _largeSide),
          max(_least, edges.top) + _handGap,
-         edges.right + (_isSmall(screen) ? _smallSide : _largeSide),
+         edges.right + (spine != null || _isSmall(screen) ? _smallSide : _largeSide),
          max(_least, edges.bottom) + _handFooter,
        );
 
@@ -61,8 +64,12 @@ class PageLook {
       around: around,
       edges: WithinEdges.of(context).resolve(Directionality.of(context)),
       growth: RoomText.growthOf(context),
+      spine: spineFor(context, preferences),
     );
   }
+
+  static Rect? spineFor(BuildContext context, BookPreferences preferences) =>
+      preferences.columns == 1 ? Room.hingeOf(context) : Fold.spineOf(context);
 
   /// Whether two pages of text have room beside each other on something held in a hand.
   static bool canHaveColumnsOn(Size screen) => screen.width >= _leastForColumns && screen.width > screen.height;
@@ -116,6 +123,7 @@ class PageLook {
   static const _pictureFontSize = 16;
 
   final Size screen;
+  final Rect? spine;
 
   /// The style of what is around the pages, which has the typeface.
   final TextStyle around;
@@ -139,8 +147,16 @@ class PageLook {
   /// Everything between the edges of the page.
   Rect get pageArea => _margins.deflateRect(Offset.zero & screen);
 
+  /// A plate and the heading at the foot of a page never straddle the spine either.
+  Rect get singlePage =>
+      spine == null ? pageArea : Rect.fromLTRB(pageArea.left, pageArea.top, spine!.left - _smallSide, pageArea.bottom);
+
   Size get columnSize {
-    final room = (pageArea.width - _middle * (columns - 1)) / columns;
+    final room = switch (spine) {
+      final Rect gap when columns == 2 => min(singlePage.width, pageArea.right - gap.right - _smallSide),
+      final Rect _ => singlePage.width,
+      null => (pageArea.width - _middle * (columns - 1)) / columns,
+    };
     return Size(min(room, fontSize * _longestLine), pageArea.height);
   }
 
@@ -148,7 +164,11 @@ class PageLook {
     final size = columnSize;
     final taken = size.width * columns + _middle * (columns - 1);
     final place = isRightToLeft ? columns - 1 - index : index;
-    final left = pageArea.center.dx - taken / 2 + place * (size.width + _middle);
+    final left = switch (spine) {
+      final Rect gap when place == 1 => gap.right + _smallSide,
+      final Rect _ => singlePage.right - size.width,
+      null => pageArea.center.dx - taken / 2 + place * (size.width + _middle),
+    };
     return Offset(left, pageArea.top) & size;
   }
 

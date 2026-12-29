@@ -9,6 +9,7 @@ import '../screens/screen_corner.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'detail_text.dart';
+import 'fold_page.dart';
 import 'option_menu.dart';
 import 'room.dart';
 import 'row_list.dart';
@@ -99,7 +100,9 @@ class _SplitPageState extends State<SplitPage> {
 
   bool get _isBeside {
     final Size(:width, :height) = MediaQuery.sizeOf(context);
-    return width - _side >= _leastList || Room.of(context).isAmple && height < _leastHeight;
+    return Fold.spineOf(context) != null ||
+        width - _side >= _leastList ||
+        Room.of(context).isAmple && height < _leastHeight;
   }
 
   @override
@@ -142,7 +145,26 @@ class _SplitPageState extends State<SplitPage> {
     ],
   );
 
-  Widget _buildBeside() => Row(
+  Widget _buildBeside() {
+    if (Fold.spineOf(context) case final Rect spine) {
+      return FacingPages(
+        spine: spine,
+        first: SingleChildScrollView(
+          padding: Room.marginsOf(context, inset: _rowInset),
+          child: _buildHead(),
+        ),
+        second: Builder(
+          builder: (context) => Padding(
+            padding: Room.marginsOf(context, inset: _rowInset),
+            child: widget.instead ?? _buildRows(onScroll: (_) => _offset = null),
+          ),
+        ),
+      );
+    }
+    return _buildWide();
+  }
+
+  Widget _buildWide() => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Container(

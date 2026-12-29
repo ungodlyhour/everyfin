@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
 import '../theme.dart';
+import 'fold_page.dart';
 import 'question.dart';
 import 'room.dart';
 import 'spinner.dart';
@@ -35,20 +36,25 @@ Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text, T Fu
     opaque: false,
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (context, _, _) => PopScope(
-      canPop: onBack != null,
-      child: ColoredBox(
-        color: text == null ? Palette.clear : Palette.scrim,
-        child: Center(
-          child: Padding(
-            padding: Room.marginsOf(context),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 26,
-              children: [
-                const Spinner(),
-                if (text != null) Text(text, style: TextStyles.heading, textAlign: TextAlign.center),
-              ],
+    pageBuilder: (context, _, _) => FoldPage(
+      use: FoldUse.menu,
+      child: Builder(
+        builder: (context) => PopScope(
+          canPop: onBack != null,
+          child: ColoredBox(
+            color: text == null ? Palette.clear : Palette.scrim,
+            child: Center(
+              child: Padding(
+                padding: Room.marginsOf(context),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 26,
+                  children: [
+                    const Spinner(),
+                    if (text != null) Text(text, style: TextStyles.heading, textAlign: TextAlign.center),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

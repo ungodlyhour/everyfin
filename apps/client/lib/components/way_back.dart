@@ -152,17 +152,18 @@ class _WithWayBackState extends State<WithWayBack> {
             widget.isPassing ? widget.child : _buildPage(room),
             if (room.hasLine && !widget.isPassing)
               FadeUnderTop(isShown: _isOver, height: _lineHeight + _fade, length: _fade),
-            PositionedDirectional(
-              top: top + edges.top,
-              start: start + edges.start,
-              child: switch (hands) {
-                final Hands hands when widget.isPassing => Observe(
-                  hands.inUse,
-                  builder: (context, hand) => hand == Hand.keys ? const SizedBox.shrink() : arrow,
-                ),
-                _ => arrow,
-              },
-            ),
+            if (!widget.isPassing || Fold.of(context).across == null)
+              PositionedDirectional(
+                top: top + edges.top,
+                start: start + edges.start,
+                child: switch (hands) {
+                  final Hands hands when widget.isPassing => Observe(
+                    hands.inUse,
+                    builder: (context, hand) => hand == Hand.keys ? const SizedBox.shrink() : arrow,
+                  ),
+                  _ => arrow,
+                },
+              ),
           ],
         );
       },

@@ -64,8 +64,12 @@ class _ZoomHostState extends State<ZoomHost> {
 
   bool get _isNear => _services.platform.isNear;
 
-  DisplayZoom get _room =>
-      TvCanvas.roomOn(context.size!, isNear: _isNear, textScale: MediaQuery.textScalerOf(context).scale(1));
+  DisplayZoom get _room => TvCanvas.roomOn(
+    context.size!,
+    isNear: _isNear,
+    textScale: MediaQuery.textScalerOf(context).scale(1),
+    features: MediaQuery.displayFeaturesOf(context),
+  );
 
   @override
   void initState() {

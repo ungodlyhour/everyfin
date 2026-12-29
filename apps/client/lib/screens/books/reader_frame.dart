@@ -7,6 +7,7 @@ import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/page_clicks.dart';
 import '../../components/question.dart';
+import '../../components/fold_page.dart';
 import '../../components/room.dart';
 import '../../components/spoken_heading.dart';
 import '../../components/stay_awake.dart';
@@ -262,13 +263,17 @@ class _ReaderFrameState extends State<ReaderFrame> {
             onPress: _onControlsPress,
             onTab: _onControlsTab,
             canFocus: false,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _isInHand ? _buildHandTitle() : _buildTitle(),
-                _isInHand ? _buildHandControls() : _buildControls(),
-              ],
+            child: FoldPage(
+              child: Builder(
+                builder: (context) => Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _isInHand ? _buildHandTitle(context) : _buildTitle(),
+                    _isInHand ? _buildHandControls(context) : _buildControls(),
+                  ],
+                ),
+              ),
             ),
           ),
         PassingArrow(isNeeded: _hasControls),
@@ -279,7 +284,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
   bool get _isInHand => Hands.canTouch(context);
 
   /// Beside the way back.
-  Widget _buildHandTitle() => Container(
+  Widget _buildHandTitle(BuildContext context) => Container(
     padding: Room.marginsOf(context, top: 0).copyWith(bottom: 40),
     decoration: const BoxDecoration(gradient: _fromTop),
     child: Padding(
@@ -310,7 +315,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
     ),
   );
 
-  Widget _buildHandControls() {
+  Widget _buildHandControls(BuildContext context) {
     final style = TextStyles.small.copyWith(color: Palette.text, fontFeatures: const [FontFeature.tabularFigures()]);
     final (start, end) = widget.ends;
     return Container(

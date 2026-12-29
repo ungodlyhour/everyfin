@@ -224,6 +224,13 @@ class ItemGridState extends State<ItemGrid> {
     }
   }
 
+  /// Anchor another view of this grid by the first card, since the number of columns may change.
+  int get firstInSight {
+    if (!_scroll.hasClients || !_scroll.position.hasPixels) return 0;
+    if (_isAtGoal) return _index;
+    return max(0, ((_scroll.offset - _firstRow) / _rowExtent).floor()) * _columns;
+  }
+
   /// Once the cards there have come as well, because a list can be scrolled to where it has none yet.
   void _tellPlace() {
     if (widget.onPlace == null || !_scroll.hasClients || !_scroll.position.hasPixels) {

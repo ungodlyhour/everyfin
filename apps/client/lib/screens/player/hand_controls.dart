@@ -29,6 +29,7 @@ import '../live_tv/programme_rows.dart';
 import '../unnoted.dart';
 import 'hand_buttons.dart';
 import 'seek_bubble.dart';
+import 'stand.dart';
 import 'subtitle_wait.dart';
 import 'timeline.dart';
 import 'video_clock.dart';
@@ -70,6 +71,7 @@ class HandControls extends StatelessWidget {
     required this.isArriving,
     this.isDim = false,
     this.cover,
+    this.canChangeChannel = false,
     required this.caption,
     required this.player,
     required this.scrubber,
@@ -87,6 +89,8 @@ class HandControls extends StatelessWidget {
     this.after,
     this.info,
     this.list,
+    this.panels = const {},
+    this.offer,
   });
 
   /// What those at the head of a picture take.
@@ -125,6 +129,7 @@ class HandControls extends StatelessWidget {
 
   /// Stands on the picture and needs an answer first.
   final Widget? cover;
+  final bool canChangeChannel;
   final VideoCaption caption;
   final QueuePlayer player;
   final Scrubber scrubber;
@@ -162,9 +167,28 @@ class HandControls extends StatelessWidget {
 
   /// Rows below everything else, see [ListHead].
   final Widget? list;
+  final Map<String, Widget> panels;
+  final Widget? offer;
 
   @override
   Widget build(BuildContext context) => switch (stage.form) {
+    ControlsForm.below when stage.onStand => Stand(
+      kind: caption.channel != null
+          ? 'live'
+          : player.state.value.item?.type == BaseItemKind.episode
+          ? 'episode'
+          : 'film',
+      panels: cover == null || canChangeChannel ? panels : const {},
+      tools: [
+        if (canChangeChannel && cover != null) ...[
+          if (before != null) HandButton.tool(before!, size: 56),
+          if (after != null) HandButton.tool(after!, size: 56),
+        ] else
+          for (final tool in tools) HandButton.tool(tool, size: 48),
+      ],
+      cover: cover,
+      controls: _StandControls(controls: this),
+    ),
     ControlsForm.below => Column(
       children: [
         SizedBox(height: stage.picture.top),
@@ -235,10 +259,12 @@ class HandControls extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _widest),
-        child: ListHead(
-          head: _Block(controls: this),
-          child: list!,
-        ),
+        child: list == null
+            ? SingleChildScrollView(child: _Block(controls: this))
+            : ListHead(
+                head: _Block(controls: this),
+                child: list!,
+              ),
       ),
     ),
   );
@@ -290,6 +316,52 @@ class HandControls extends StatelessWidget {
       ),
       skip(1, profile.skipForwardLength),
     ];
+  }
+}
+
+/// On a stand the title, line and main buttons stay together even when the list beside them scrolls.
+class _StandControls extends StatelessWidget {
+  const _StandControls({required this.controls});
+
+  final HandControls controls;
+
+  @override
+  Widget build(BuildContext context) {
+    final HandControls(:caption, :before, :after, :info, :note, :offer) = controls;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(caption.title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (caption.channel case final channel?)
+            Text(describeChannel(channel), style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis)
+          else if (caption.detail.isNotEmpty)
+            Text(caption.detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ?note,
+          controls._buildLine(),
+          LayoutBuilder(
+            builder: (context, space) {
+              final middle = MediaQuery.heightOf(context) < 310 ? 80.0 : 88.0;
+              final count = 2 + (before == null ? 0 : 1) + (after == null ? 0 : 1);
+              final size = min(72.0, (space.maxWidth - middle) / count);
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  if (before != null) HandButton.tool(before, size: size, iconSize: 34),
+                  ...controls._buildSteps(context, middle: middle, size: size),
+                  if (after != null) HandButton.tool(after, size: size, iconSize: 34),
+                ],
+              );
+            },
+          ),
+          SizedBox(height: MediaQuery.heightOf(context) >= 360 ? 12 : 6),
+          ButtonRow(kind: RowKind.tiles, focusNode: controls.buttonsNode, actions: controls.actions),
+          ?offer,
+          ?info,
+        ],
+      ),
+    );
   }
 }
 

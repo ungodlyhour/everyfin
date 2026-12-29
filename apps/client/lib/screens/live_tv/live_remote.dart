@@ -84,8 +84,8 @@ class LiveRemote {
   ];
 
   /// The few that fingers want most, and then the others.
-  (List<RowAction>, List<RowAction>) actionsForFingers(Programme? programme) => (
-    [_channels, _number, ?_recordingOf(programme, isRed: true), _guide],
+  (List<RowAction>, List<RowAction>) actionsForFingers(Programme? programme, {bool hasChannels = false}) => (
+    [if (!hasChannels) _channels, _number, ?_recordingOf(programme, isRed: true), _guide],
     [?_lastChannel(detail: t('last_channel')), ?_fromStartOf(programme)],
   );
 

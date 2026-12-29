@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
+import '../components/fold_page.dart';
 import '../components/item_card.dart';
 import '../components/room.dart';
 import '../components/tabbed_view.dart';
@@ -56,7 +57,15 @@ void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}
 /// The page about an item, for someone who only wants to look at it. Never plays anything.
 Route<void> pageOf(BuildContext context, BaseItemDto item) => switch (_screenFor(context, item)) {
   final PhotoViewer viewer => photoRoute(viewer),
-  final screen => screenRoute(screen, itemId: item.isOutside ? null : item.id),
+  final screen => screenRoute(
+    screen,
+    itemId: item.isOutside ? null : item.id,
+    fold: switch (screen) {
+      AlbumScreen() || SeasonScreen() || PersonScreen() || ChannelScreen() => FoldUse.book,
+      DetailsScreen() when item.type == BaseItemKind.series => FoldUse.book,
+      _ => FoldUse.one,
+    },
+  ),
 };
 
 /// Opens any list as a page of its own, such as everything with one tag.

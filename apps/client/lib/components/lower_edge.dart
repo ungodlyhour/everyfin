@@ -262,6 +262,12 @@ class _LowerEdgeState extends State<LowerEdge> {
   Widget build(BuildContext context) {
     final edges = WithinEdges.of(context);
     final rail = _hasRail ? Room.column : 0.0;
+    final gap = Fold.spineOf(context);
+    final end = switch (gap) {
+      null => edges.end,
+      _ when Directionality.of(context) == TextDirection.ltr => MediaQuery.widthOf(context) - gap.left,
+      _ => gap.right,
+    };
     return BackForKeys(
       isKept: _isInside,
       onBack: _leave,
@@ -289,7 +295,7 @@ class _LowerEdgeState extends State<LowerEdge> {
             PositionedDirectional(
               key: const ValueKey('strip'),
               start: edges.start + rail + _stripMargin,
-              end: edges.end + _stripMargin,
+              end: end + _stripMargin,
               bottom: edges.bottom + _barHeight + _stripGap,
               height: _stripHeight,
               child: Align(
@@ -305,7 +311,7 @@ class _LowerEdgeState extends State<LowerEdge> {
             PositionedDirectional(
               key: const ValueKey('foot'),
               start: edges.start + rail + _stripMargin,
-              end: edges.end + _stripMargin,
+              end: end + _stripMargin,
               bottom: edges.bottom + _standing + _footGap,
               child: Center(
                 heightFactor: 1,

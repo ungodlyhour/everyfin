@@ -10,9 +10,12 @@ import 'video_hand.dart';
 /// Takes every touch away from a video, so that it can lie in a bag or in the hands of a child. Holding it anywhere ends
 /// that, and a tap says so.
 class VideoLock extends StatefulWidget {
-  const VideoLock({super.key, required this.onUnlock});
+  const VideoLock({super.key, required this.onUnlock, this.hintInsets = EdgeInsets.zero});
 
   final VoidCallback onUnlock;
+
+  /// Only the hint stays on one side of a fold. A hold anywhere unlocks the player.
+  final EdgeInsets hintInsets;
 
   @override
   State<VideoLock> createState() => VideoLockState();
@@ -66,9 +69,12 @@ class VideoLockState extends State<VideoLock> {
         duration: focusDuration,
         child: _hint == null
             ? const SizedBox.expand()
-            : Align(
-                alignment: const Alignment(0, -0.5),
-                child: HandSign(icon: AppIcons.lock, text: t('hold_to_unlock')),
+            : Padding(
+                padding: widget.hintInsets,
+                child: Align(
+                  alignment: const Alignment(0, -0.5),
+                  child: HandSign(icon: AppIcons.lock, text: t('hold_to_unlock')),
+                ),
               ),
       ),
     ),

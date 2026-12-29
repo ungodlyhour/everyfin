@@ -137,20 +137,12 @@ class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
         [] => Center(child: Text(t('library_empty'), style: TextStyles.heading)),
         _ => null,
       },
-      rows: (context) => RowList(
-        count: _episodes.length,
+      rows: (context) => SeasonRows(
+        episodes: _episodes,
         index: _index,
-        extent: EpisodeRow.extentOf(context),
         focusNode: _rowsNode,
-        isAutofocused: true,
         onMove: (index) => setState(() => _index = index),
-        onSelect: (index) =>
-            _episodes[index].isComing ? tellComing(context, _episodes[index]) : openItem(context, _episodes[index]),
-        onHold: (index) => _episodes[index].isComing
-            ? tellComing(context, _episodes[index])
-            : unawaited(showItemMenu(context, _episodes[index])),
-        onPlay: (index) => playWithKey(context, _episodes[index]),
-        builder: (context, index, {required isFocused}) => EpisodeRow(episode: _episodes[index], isFocused: isFocused),
+        onSelect: (episode) => openItem(context, episode),
       ),
     );
   }
@@ -198,4 +190,46 @@ class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
       onSelect: () => unawaited(playItem(context, season)),
     );
   }
+}
+
+/// The same list on a season's page and beside a playing episode.
+class SeasonRows extends StatelessWidget {
+  const SeasonRows({
+    this.playing,
+    super.key,
+    required this.episodes,
+    required this.index,
+    required this.focusNode,
+    required this.onMove,
+    required this.onSelect,
+  });
+
+  final String? playing;
+  final List<BaseItemDto> episodes;
+  final int index;
+  final FocusNode focusNode;
+  final ValueChanged<int> onMove;
+  final ValueChanged<BaseItemDto> onSelect;
+
+  @override
+  Widget build(BuildContext context) => RowList(
+    count: episodes.length,
+    top: playing == null ? null : 0,
+    alignRows: playing != null,
+    index: index,
+    extent: EpisodeRow.extentOf(context),
+    focusNode: focusNode,
+    isAutofocused: true,
+    onMove: onMove,
+    onSelect: (index) => episodes[index].isComing ? tellComing(context, episodes[index]) : onSelect(episodes[index]),
+    onHold: (index) => episodes[index].isComing
+        ? tellComing(context, episodes[index])
+        : unawaited(showItemMenu(context, episodes[index])),
+    onPlay: (index) => playWithKey(context, episodes[index]),
+    builder: (context, index, {required isFocused}) => EpisodeRow(
+      episode: episodes[index],
+      isFocused: isFocused,
+      isPlaying: playing != null && playing == episodes[index].id,
+    ),
+  );
 }

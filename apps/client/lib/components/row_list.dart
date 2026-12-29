@@ -115,6 +115,7 @@ class RowList extends StatefulWidget {
     this.onPlay,
     this.isAutofocused = false,
     this.top,
+    this.alignRows = false,
     this.pull,
   });
 
@@ -140,6 +141,9 @@ class RowList extends StatefulWidget {
 
   /// Room above the first row. As above the title of a page, unless told otherwise. A [ListHead] has its own.
   final double? top;
+
+  /// A short panel starts at a whole row, with the chosen one in sight.
+  final bool alignRows;
 
   /// Where there are fingers, rows have a grip with it.
   final RowPull? pull;
@@ -286,6 +290,10 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
 
   /// Keeps the highlighted row near the middle. A list with a head stays where it is while nobody is on its rows.
   double _offsetIn(double viewport) {
+    if (widget.alignRows) {
+      final visible = max(1, (viewport / _extent).floor());
+      return max(0, widget.index - visible ~/ 2) * _extent;
+    }
     final offset = (widget.index + 0.5) * _extent - viewport / 2;
     return switch (_head) {
       null => offset,
@@ -315,7 +323,7 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = Sizes.titleTop + _scroll.lower;
+    final bottom = (widget.alignRows ? _extent : Sizes.titleTop) + _scroll.lower;
     return RemoteArea(
       focusNode: widget.focusNode,
       isAutofocused: widget.isAutofocused && !ListHead.hasStopIn(context),
@@ -462,6 +470,7 @@ class PictureRow extends StatelessWidget {
     this.onPlay,
     this.isLoading = false,
     this.isLifted = false,
+    this.isPlaying = false,
   });
 
   static const _leastHeight = 58.0;
@@ -497,6 +506,7 @@ class PictureRow extends StatelessWidget {
 
   /// While it is being moved.
   final bool isLifted;
+  final bool isPlaying;
 
   /// How far the picture is from the edge of the row, for the highlight around it.
   static const inset = _padding + _border;
@@ -513,7 +523,7 @@ class PictureRow extends StatelessWidget {
     final Room(:isNarrow) = Room.of(context);
     return Semantics(
       label: title,
-      selected: isFocused,
+      selected: isFocused || isPlaying,
       child: Container(
         margin: EdgeInsets.only(bottom: isNarrow ? 5 : 10),
         padding: isNarrow
@@ -579,7 +589,12 @@ class PictureRow extends StatelessWidget {
         const _TextBar()
       else
         ExcludeSemantics(
-          child: Text(title, style: TextStyles.label, maxLines: titleLines, overflow: TextOverflow.ellipsis),
+          child: Text(
+            title,
+            style: isPlaying ? TextStyles.label.copyWith(color: Palette.accent) : TextStyles.label,
+            maxLines: titleLines,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       if (detail case final String detail when detail.isNotEmpty)
         _buildDetail(

@@ -21,7 +21,7 @@ enum ControlsForm {
 /// lie over it.
 @immutable
 class VideoStage {
-  const VideoStage._(this.form, this.picture, this.rest);
+  const VideoStage._(this.form, this.picture, this.rest, {this.onStand = false});
 
   /// On a page of this [size], in its units. A picture is as wide as the page and no lower than one of 16:9, so that the
   /// controls of most films are in the same place. [aspect] is how wide the picture is for its height, and null while
@@ -38,31 +38,32 @@ class VideoStage {
   }) {
     final page = Offset.zero & size;
     final whole = VideoStage._(isTouched ? ControlsForm.over : ControlsForm.bar, page, Rect.zero);
-    if (isFilled || !isTouched && !isSmall) {
+    final fold = hinge != null && hinge.width > hinge.height && hinge.top > top ? hinge : null;
+    if (fold == null && (isFilled || !isTouched && !isSmall)) {
       return whole;
     }
-
-    final fold = hinge != null && hinge.width > hinge.height && hinge.top > top ? hinge : null;
     final height = size.width / min(_widest, aspect ?? _widest);
     final (end, start) = fold == null ? (top + height, top + height) : (fold.top, fold.bottom);
-    return size.height - start < _least
+    return fold == null && size.height - start < Fold.leastBelow
         ? whole
         : VideoStage._(
             ControlsForm.below,
             Rect.fromLTRB(0, top, size.width, end),
             Rect.fromLTRB(0, start, size.width, size.height),
+            onStand: fold != null,
           );
   }
 
   /// On the page around [context].
   factory VideoStage.of(
     BuildContext context, {
+    double? width,
     required double? aspect,
     required bool isFilled,
     required bool isTouched,
   }) => VideoStage.on(
-    MediaQuery.sizeOf(context),
-    top: WithinEdges.of(context).top,
+    Size(width ?? MediaQuery.widthOf(context), MediaQuery.heightOf(context)),
+    top: Fold.of(context).across == null ? WithinEdges.of(context).top : 0,
     aspect: aspect,
     hinge: Room.hingeOf(context),
     isFilled: isFilled,
@@ -74,14 +75,13 @@ class VideoStage {
   factory VideoStage.whole(BuildContext context) =>
       VideoStage._(ControlsForm.bar, Offset.zero & MediaQuery.sizeOf(context), Rect.zero);
 
-  /// How much a picture has to leave below it for the controls to stand there.
-  static const _least = 300.0;
   static const _widest = 16 / 9;
 
   /// The shape of nearly all films that are wider than that.
   static const _wideFilm = 2.39;
 
   final ControlsForm form;
+  final bool onStand;
   final Rect picture;
 
   /// What there is below it, down to the edge of the page. Empty where the controls lie on the picture.
@@ -106,8 +106,12 @@ class VideoStage {
 
   @override
   bool operator ==(Object other) =>
-      other is VideoStage && other.form == form && other.picture == picture && other.rest == rest;
+      other is VideoStage &&
+      other.form == form &&
+      other.picture == picture &&
+      other.rest == rest &&
+      other.onStand == onStand;
 
   @override
-  int get hashCode => Object.hash(form, picture, rest);
+  int get hashCode => Object.hash(form, picture, rest, onStand);
 }

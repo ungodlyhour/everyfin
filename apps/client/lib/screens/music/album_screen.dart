@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/detail_text.dart';
 import '../../components/edges.dart';
 import '../../components/file_badges.dart';
+import '../../components/fold_page.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
@@ -197,6 +198,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
       Positioned.fill(child: ThemeMedia(item: _album)),
       Positioned.fill(
         child: switch (Room.of(context)) {
+          _ when Fold.spineOf(context) != null => _buildInTwoColumns(),
           Room(isAmple: false) => _buildBelowEachOther(),
           // A finger pulls all of the page, and not a list in the middle of it.
           _ when Hands.canTouch(context) => _buildInTwoColumns(),
@@ -310,7 +312,42 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
       _buttonsNode.requestFocus();
       return true;
     },
-    child: Row(
+    child: _columns(),
+  );
+
+  Widget _columns() {
+    final spine = Fold.spineOf(context);
+    final tracks = SectionColumn(
+      key: _columnKey,
+      firstNode: _tracksNode,
+      isAutofocused: false,
+      isLazy: true,
+      peek: _peek,
+      sections: [
+        if (spine == null)
+          _gap('top', _top)
+        else
+          Section.flowing(
+            id: 'head',
+            canFocus: false,
+            builder: (_, {required isAutofocused}) => const SizedBox(height: _top),
+          ),
+        ..._songLines(),
+        ..._related(),
+      ],
+    );
+    if (spine != null) {
+      return FacingPages(
+        spine: spine,
+        first: SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.only(bottom: WithinEdges.lowerOf(context) + _end),
+          child: _buildHead(_buttonsNode, isAutofocused: true),
+        ),
+        second: tracks,
+      );
+    }
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SingleChildScrollView(
@@ -322,19 +359,10 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
           ),
           child: SizedBox(width: _sideWidth, child: _buildSide(isAutofocused: true)),
         ),
-        Expanded(
-          child: SectionColumn(
-            key: _columnKey,
-            firstNode: _tracksNode,
-            isAutofocused: false,
-            isLazy: true,
-            peek: _peek,
-            sections: [_gap('top', _top), ..._songLines(), ..._related()],
-          ),
-        ),
+        Expanded(child: tracks),
       ],
-    ),
-  );
+    );
+  }
 
   Widget _buildAlbum(FocusNode node, {required bool isAutofocused}) {
     return RemoteArea(

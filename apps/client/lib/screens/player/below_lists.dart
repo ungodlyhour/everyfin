@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/clock.dart';
 import '../../components/hand_button.dart';
+import '../../components/load_view.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/spoken_heading.dart';
@@ -15,9 +16,58 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../details/season_screen.dart';
 import '../item_menu.dart';
 import '../live_tv/channel_line.dart';
 import '../live_tv/live_tv_actions.dart';
+import '../play_item.dart';
+
+/// Start with the episode after this one in sight, even when the queue only contains this episode.
+class SeasonBelow extends StatefulWidget {
+  const SeasonBelow({super.key, required this.item, required this.focusNode});
+
+  final BaseItemDto item;
+  final FocusNode focusNode;
+
+  @override
+  State<SeasonBelow> createState() => _SeasonBelowState();
+}
+
+class _SeasonBelowState extends State<SeasonBelow> {
+  int? _index;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final session = SessionScope.of(context);
+    return LoadView(
+      load: () => session.library.getEpisodes(
+        seriesId: item.seriesId!,
+        seasonId: item.seasonId,
+        season: item.seasonId == null ? item.parentIndexNumber : null,
+      ),
+      builder: (context, all) {
+        final episodes = all.where((episode) => canPlayItem(context, episode)).toList();
+        if (episodes.isEmpty) return Center(child: Text(t('library_empty'), style: TextStyles.heading));
+        final next = episodes.indexWhere((other) => other.id == item.id) + 1;
+        return Padding(
+          padding: Room.marginsOf(context),
+          child: SeasonRows(
+            playing: item.id,
+            episodes: episodes,
+            index: (_index ?? next).clamp(0, episodes.length - 1),
+            focusNode: widget.focusNode,
+            onMove: (index) => setState(() => _index = index),
+            onSelect: (episode) {
+              final entry = session.player.queue.state.value.entries.where((e) => e.item.id == episode.id).firstOrNull;
+              unawaited(entry == null ? playItem(context, episode) : session.player.goTo(entry));
+            },
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// Below the controls of a video: what comes after it. A tap goes there, and more can be done with each.
 class QueueBelow extends StatefulWidget {
@@ -215,7 +265,7 @@ class _BelowList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?ListHead.of(context),
-        if (count > 0)
+        if (ListHead.of(context) != null && count > 0)
           Padding(
             padding: Room.marginsOf(context).copyWith(top: 22, bottom: 10),
             child: SpokenHeading(child: Text(title, style: TextStyles.heading)),

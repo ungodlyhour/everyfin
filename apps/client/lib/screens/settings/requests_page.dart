@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/load_view.dart';
@@ -27,7 +26,7 @@ import 'settings_page.dart';
 void openRequestsPage(BuildContext context) => unawaited(switch (SessionScope.of(context).seerr.state.value) {
   SeerrState.ageLimited => tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail')),
   SeerrState.leftOut => tell(context, title: t('requests_left_out'), detail: t('requests_left_out_detail')),
-  _ => Navigator.of(context).push(settingsRoute<void>(const RequestsPage())),
+  _ => openSubject(context, const RequestsPage()),
 });
 
 /// Stands where something from outside could not be loaded. Whoever was signed out has the way back beside it, and need

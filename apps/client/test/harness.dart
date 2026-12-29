@@ -1221,8 +1221,10 @@ class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads {
     }
   }
 
+  Widget? videoFrame;
+
   @override
-  Widget buildVideo(BuildContext context) => const SizedBox.expand(key: ValueKey('video'));
+  Widget buildVideo(BuildContext context) => SizedBox.expand(key: const ValueKey('video'), child: videoFrame);
 
   bool isScreenKeptOn = false;
 

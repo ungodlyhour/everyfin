@@ -32,7 +32,14 @@ import 'programme_rows.dart';
 
 /// All channels under each other, each with what is on it now.
 class ChannelList extends StatefulWidget {
-  const ChannelList({super.key, required this.onSelect, required this.focusNode, this.startId, this.isNarrow = false});
+  const ChannelList({
+    super.key,
+    required this.onSelect,
+    required this.focusNode,
+    this.startId,
+    this.isNarrow = false,
+    this.inPanel = false,
+  });
 
   final ValueChanged<BaseItemDto> onSelect;
   final FocusNode focusNode;
@@ -42,6 +49,7 @@ class ChannelList extends StatefulWidget {
 
   /// Leaves out what comes next, to fit beside something else.
   final bool isNarrow;
+  final bool inPanel;
 
   @override
   State<ChannelList> createState() => ChannelListState();
@@ -204,7 +212,8 @@ class ChannelListState extends State<ChannelList> {
         extent: _extent,
         focusNode: widget.focusNode,
         isAutofocused: true,
-        top: Sizes.listTop,
+        top: widget.inPanel ? 0 : Sizes.listTop,
+        alignRows: widget.inPanel,
         onMove: _cursor.goToRow,
         onSelect: (index) => _use(index, widget.onSelect),
         onHold: (index) => _use(index, (channel) => unawaited(showChannelMenu(context, channel))),

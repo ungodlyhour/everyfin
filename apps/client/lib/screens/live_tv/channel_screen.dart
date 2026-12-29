@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/channel_logo.dart';
+import '../../components/fold_page.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/pull_to_load.dart';
@@ -14,6 +15,7 @@ import '../../components/split_page.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import 'channel_list.dart';
 import 'live_tv_actions.dart';
 import 'programme_rows.dart';
 
@@ -28,10 +30,19 @@ class ChannelScreen extends StatelessWidget {
     final session = SessionScope.of(context);
     return ColoredBox(
       color: Palette.background,
-      child: LoadView(
-        load: () => session.liveTv.getChannel(channelId),
-        reloadOn: session.library.revision,
-        builder: (context, channel) => _ChannelPage(channel: channel),
+      child: BesideList<String>(
+        initial: channelId,
+        list: (node, select) => ChannelList(
+          focusNode: node,
+          isNarrow: true,
+          startId: channelId,
+          onSelect: (channel) => select(channel.id!),
+        ),
+        page: (id) => LoadView(
+          load: () => session.liveTv.getChannel(id),
+          reloadOn: session.library.revision,
+          builder: (context, channel) => _ChannelPage(channel: channel),
+        ),
       ),
     );
   }

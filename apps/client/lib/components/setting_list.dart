@@ -87,6 +87,8 @@ class SettingList extends StatefulWidget {
     this.focusNode,
     this.rowHeight = OptionList.defaultRowHeight,
     this.search,
+    this.selected,
+    this.onOpen,
   });
 
   final List<SettingRow> rows;
@@ -95,6 +97,8 @@ class SettingList extends StatefulWidget {
 
   /// See [OptionList.search].
   final String? search;
+  final String? selected;
+  final ValueChanged<String>? onOpen;
 
   @override
   State<SettingList> createState() => _SettingListState();
@@ -139,7 +143,15 @@ class _SettingListState extends State<SettingList> {
     isAutofocused: true,
     rowHeight: widget.rowHeight,
     search: widget.search,
-    onSelect: (option) => widget.rows[option.value].onSelect(context),
+    ticked: {
+      for (final (i, row) in widget.rows.indexed)
+        if (row.label == widget.selected) i,
+    },
+    onSelect: (option) {
+      final row = widget.rows[option.value];
+      widget.onOpen?.call(row.label);
+      row.onSelect(context);
+    },
     options: [
       for (final (index, row) in widget.rows.indexed)
         Option(value: index, label: row.label, detail: row.detail?.call(), icon: row.icon, picture: row.picture),

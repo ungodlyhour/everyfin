@@ -24,6 +24,7 @@ import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
+import '../live_tv/channel_list.dart';
 import '../player/hand_buttons.dart';
 import '../player/offer_view.dart';
 import '../player/playing_choices.dart';
@@ -256,7 +257,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   /// Everything else, below them.
   List<RowAction> _tiles({required bool isIconOnly}) => [
-    if (_isSong)
+    if (_isSong && !_onStand)
       RowAction(
         isIconOnly: isIconOnly,
         id: 'lyrics',
@@ -286,7 +287,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         isOn: _speed != 1,
         onSelect: () => unawaited(chooseSpeed(context)),
       ),
-    if (_isSong || _queue.state.value.entries.length > 1)
+    if (!_onStand && (_isSong || _queue.state.value.entries.length > 1))
       RowAction(
         isIconOnly: isIconOnly,
         label: t('queue'),
@@ -431,7 +432,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         CoverGlow(artwork: _song.poster),
         if (_form == PlayingForm.beside) ..._buildBeside() else _buildForThumb(),
         if (_form == PlayingForm.beside && _hasCastButton) _buildCastButton(),
-        if (_offer case final SleepOffer offer)
+        if (_offer case final SleepOffer offer when !_onStand)
           Positioned(
             top: _form == PlayingForm.upright
                 ? WithinEdges.of(context).top + Room.lineTop + Sizes.corner + 8
@@ -464,12 +465,37 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget _buildButtons(List<TransportButton> Function() buttons, {bool isSpread = false}) => ObserveWhat(
     [_player.playback.position, _scrubber.target],
     read: () => _isByParts && _scrubber.hasPartAfter,
-    builder: (_, _) => TransportRow(focusNode: _buttonsNode, buttons: buttons(), isSpread: isSpread),
+    builder: (_, _) => TransportRow(focusNode: _buttonsNode, buttons: buttons(), isSpread: isSpread, onStand: _onStand),
   );
+
+  bool get _onStand => Fold.of(context).across != null;
 
   Widget _buildForThumb() {
     return ThumbPage(
       form: _form,
+      panels: {
+        if (_onStand)
+          if (_song.channelType == ChannelType.radio)
+            'channels': ChannelList(
+              inPanel: true,
+              focusNode: _queueNode,
+              startId: _song.id,
+              isNarrow: true,
+              onSelect: (channel) => unawaited(_session.watch.goTo(channel)),
+            )
+          else ...{
+            if (_music.lyrics.value != null) 'lyrics': _buildLyrics(),
+            'queue': _buildQueue(),
+          },
+      },
+      offer: _offer == null
+          ? null
+          : WhiteOffer.of(
+              _offer!,
+              focusNode: _offerNode,
+              onAccept: () => unawaited(_player.acceptOffer()),
+              onDismiss: _player.dismissOffer,
+            ),
       song: _song,
       place: ObserveWhat(
         [_player.playback.position, _player.chapters],

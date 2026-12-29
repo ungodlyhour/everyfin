@@ -7,7 +7,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/option_menu.dart';
+import '../../components/fold_page.dart';
 import '../../components/page_hand.dart';
+import '../../components/room.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/setting_list.dart';
@@ -119,11 +121,16 @@ class _ComicReaderState extends State<ComicReader> {
     _fit();
   }
 
-  ComicView get _view =>
-      _books.preferences.comicViewOn(hasTwoPages: _isInHand && PageLook.canHaveColumnsOn(MediaQuery.sizeOf(context)));
+  ComicView get _view => _books.preferences.comicViewOn(
+    hasTwoPages: _isInHand && (Fold.spineOf(context) != null || PageLook.canHaveColumnsOn(MediaQuery.sizeOf(context))),
+  );
 
   /// Shows as much together as the screen has room for.
-  void _fit() => unawaited(_reading.fit(screenRatio: MediaQuery.sizeOf(context).aspectRatio, view: _view));
+  void _fit() {
+    final size = MediaQuery.sizeOf(context);
+    final width = _view == ComicView.spread ? size.width : Room.hingeOf(context)?.left ?? size.width;
+    unawaited(_reading.fit(screenRatio: width / size.height, view: _view));
+  }
 
   @override
   void dispose() {
@@ -403,7 +410,9 @@ class _ComicReaderState extends State<ComicReader> {
         fit: StackFit.expand,
         children: [
           if (_rushTo case final int page)
-            Center(child: Text(_describe(page), style: TextStyles.display))
+            FoldPage(
+              child: Center(child: Text(_describe(page), style: TextStyles.display)),
+            )
           else if (_isInHand)
             PageHand(
               id: place.page,
@@ -454,12 +463,14 @@ class _ComicReaderState extends State<ComicReader> {
         zoom: isShown ? _zoom : null,
         isHeld: isShown && _isHeld,
       ),
-      final width => ComicStrip(
+      final width => FoldPage(
         key: ValueKey(place.page),
-        page: _show(place.page, isLong: isLong, isClose: false),
-        width: width,
-        top: place.top,
-        isHeld: isShown && _isHeld,
+        child: ComicStrip(
+          page: _show(place.page, isLong: isLong, isClose: false),
+          width: width,
+          top: place.top,
+          isHeld: isShown && _isHeld,
+        ),
       ),
     };
   }

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
+import '../../components/fold_page.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/room.dart';
@@ -28,7 +29,7 @@ void openBook(BuildContext context, BaseItemDto item, {bool isFromStart = false}
     unawaited(Navigator.of(context).push(bookRoute(BookScreen(itemId: item.id!, isFromStart: isFromStart))));
 
 /// Fills the screen. The way back comes and goes with the buttons over a page, so the book has it.
-Route<void> bookRoute(BookScreen book) => screenRoute(book, hasCorner: false, hasArrow: false);
+Route<void> bookRoute(BookScreen book) => screenRoute(book, fold: FoldUse.book, hasCorner: false, hasArrow: false);
 
 /// Fetches a book and shows it with the reader for its kind, or says why it cannot be read.
 class BookScreen extends StatefulWidget {
@@ -66,7 +67,9 @@ class _BookScreenState extends State<BookScreen> {
         reading: await _openComic(
           comic,
           screen,
-          view: books.preferences.comicViewOn(hasTwoPages: isInHand && PageLook.canHaveColumnsOn(screen)),
+          view: books.preferences.comicViewOn(
+            hasTwoPages: isInHand && (look.spine != null || PageLook.canHaveColumnsOn(screen)),
+          ),
           isInHand: isInHand,
           from: widget.isFromStart ? 0 : item.page,
         ),
@@ -118,7 +121,7 @@ class _BookScreenState extends State<BookScreen> {
             load: () => _load(session, look: look, isInHand: isInHand),
             onFailure: (context, error, retry) => switch (_explain(error)) {
               null => ErrorPanel.of(error, onRetry: retry),
-              final text => _Unreadable(text: text),
+              final text => FoldPage(child: _Unreadable(text: text)),
             },
             builder: (context, reader) => reader,
           ),

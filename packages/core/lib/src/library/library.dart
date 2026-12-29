@@ -125,10 +125,11 @@ class Library {
   Future<List<BaseItemDto>> getSeasons(String seriesId) async =>
       (await _client.show.getSeasons(seriesId: seriesId, enableImageTypes: cardImages)).items;
 
-  Future<List<BaseItemDto>> getEpisodes({required String seriesId, required String seasonId}) async =>
+  Future<List<BaseItemDto>> getEpisodes({required String seriesId, String? seasonId, int? season}) async =>
       (await _client.show.getEpisodes(
         seriesId: seriesId,
         seasonId: seasonId,
+        season: season,
         fields: [ItemFields.overview],
         enableImageTypes: cardImages,
       )).items;

@@ -126,7 +126,7 @@ class PageLayout {
 
   /// Covers and plates have a page to themselves, however many columns there are.
   void _fillPage(PictureBlock picture) {
-    final area = look.pageArea;
+    final area = look.singlePage;
     final size = _sizeOf(picture, area.size);
     if (size != null) {
       final place = Rect.fromCenter(center: area.center, width: size.width, height: size.height);

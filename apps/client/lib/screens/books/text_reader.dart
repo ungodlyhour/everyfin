@@ -10,6 +10,7 @@ import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
+import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../components/toasts.dart';
 import '../../format.dart';
@@ -47,6 +48,7 @@ class _TextReaderState extends State<TextReader> {
   /// What the pages are laid out for. The screen may have changed since then, while the book was loading. What the system
   /// has along its edges comes and goes with the buttons, and moves no text.
   late Size _screen = _reading.page.value!.look.screen;
+  late Rect? _spine = _reading.page.value!.look.spine;
   TextScaler? _scaler;
   int _direction = 1;
   bool _isAnimated = false;
@@ -78,7 +80,9 @@ class _TextReaderState extends State<TextReader> {
     super.didChangeDependencies();
     final screen = MediaQuery.sizeOf(context);
     final scaler = MediaQuery.textScalerOf(context);
-    if (screen != _screen || _scaler != null && scaler != _scaler) {
+    final spine = PageLook.spineFor(context, _preferences);
+    if (spine != _spine || screen != _screen || _scaler != null && scaler != _scaler) {
+      _spine = spine;
       _screen = screen;
       _changeLook();
     }
@@ -103,6 +107,7 @@ class _TextReaderState extends State<TextReader> {
 
   void _changeLook() {
     final look = PageLook.of(context, _preferences);
+    _spine = look.spine;
     unawaited(_jump(() => _reading.remake(pageMaker(_reading.book, look))));
   }
 
@@ -200,7 +205,7 @@ class _TextReaderState extends State<TextReader> {
         ),
       ),
     ),
-    if (PageLook.canHaveColumnsOn(_screen) && _preferences.canHaveColumns)
+    if ((Fold.spineOf(context) != null || PageLook.canHaveColumnsOn(_screen)) && _preferences.canHaveColumns)
       RowAction(
         label: t('two_columns'),
         icon: AppIcons.book,

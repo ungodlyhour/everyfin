@@ -13,6 +13,7 @@ import '../input/reach.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'finger_hold.dart';
+import 'fold_page.dart';
 
 /// Where on a line a mouse is, from 0 to 1. A hand cannot tell apart what is nearer than [reach]. See [LineHold.scale].
 typedef LineSpot = ({double share, double reach, double scale});
@@ -303,6 +304,8 @@ class _LineMouseState extends State<LineMouse> with SingleTickerProviderStateMix
   /// Over everything else on the page.
   Widget _buildHint(BuildContext context, OverlayChildLayoutInfo line) {
     final place = MatrixUtils.transformPoint(line.childPaintTransform, Offset.zero) & line.childSize;
+    final across = FoldPage.acrossOf(context);
+    final above = across != null && place.center.dy >= across.bottom ? across.bottom : 0.0;
     final isMirrored = Directionality.of(context) == TextDirection.rtl;
     return IgnorePointer(
       child: ValueListenableBuilder(
@@ -310,7 +313,7 @@ class _LineMouseState extends State<LineMouse> with SingleTickerProviderStateMix
         builder: (context, spot, _) {
           final (:share, :child) = widget.describe(context, spot!);
           return CustomSingleChildLayout(
-            delegate: _AboveLine(line: place, share: isMirrored ? 1 - share : share),
+            delegate: _AboveLine(line: place, above: above, share: isMirrored ? 1 - share : share),
             child: child,
           );
         },
@@ -371,7 +374,9 @@ class SignedTime extends StatelessWidget {
 
 /// Puts something above a place on a line, but never past its ends.
 class _AboveLine extends SingleChildLayoutDelegate {
-  const _AboveLine({required this.line, required this.share});
+  const _AboveLine({required this.line, required this.above, required this.share});
+
+  final double above;
 
   static const _gap = 10.0;
 
@@ -382,7 +387,7 @@ class _AboveLine extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints(maxWidth: line.width, maxHeight: line.top);
+      BoxConstraints(maxWidth: line.width, maxHeight: above == 0 ? line.top : max(0, line.top - above - _gap));
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -390,10 +395,10 @@ class _AboveLine extends SingleChildLayoutDelegate {
     final left = line.left + line.width * share - childSize.width / 2;
     return Offset(
       farthest < line.left ? line.left : left.clamp(line.left, farthest),
-      line.top - _gap - childSize.height,
+      max(above, line.top - _gap - childSize.height),
     );
   }
 
   @override
-  bool shouldRelayout(_AboveLine old) => old.line != line || old.share != share;
+  bool shouldRelayout(_AboveLine old) => old.line != line || old.share != share || old.above != above;
 }

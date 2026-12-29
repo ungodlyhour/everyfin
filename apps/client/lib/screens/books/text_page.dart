@@ -50,7 +50,7 @@ class TextPageView extends StatelessWidget {
               ),
           Positioned(
             left: page.look.pageArea.left,
-            right: page.look.screen.width - page.look.pageArea.right,
+            right: page.look.screen.width - page.look.singlePage.right,
             bottom: page.look.footer,
             child: Row(
               spacing: 40,

@@ -117,6 +117,7 @@ class HandRemote extends StatelessWidget {
   Widget build(BuildContext context) {
     final room = Room.of(context);
     final edges = WithinEdges.of(context);
+    final hinge = Fold.of(context).across;
     final head = room.hasColumn ? 0.0 : Room.lineTop + Sizes.corner;
     // With the way back beside the page, that is what these sides begin after.
     final usual = Room.sidesOf(context);
@@ -131,6 +132,7 @@ class HandRemote extends StatelessWidget {
           right: sides.right,
           child: LayoutBuilder(
             builder: (context, space) => switch (_divide(space.maxWidth)) {
+              _ when hinge != null => _buildOnTable(context, space, hinge, edges.top + head),
               final halves? when _hasPad && (room.isLow || room.isWide) => _buildHalves(context, space, halves),
               final halves? when !_hasPad && room.isLow && item != null => _buildBeside(context, space, halves),
               _ => _buildUpright(context, space),
@@ -239,6 +241,45 @@ class HandRemote extends StatelessWidget {
       height: space.maxHeight,
       child: Center(
         child: SizedBox(width: width, child: column),
+      ),
+    );
+  }
+
+  Widget _buildOnTable(BuildContext context, BoxConstraints space, Rect hinge, double top) {
+    final above = hinge.top - top;
+    final below = space.maxHeight - above - hinge.height;
+    final width = min(space.maxWidth, _widest);
+    final pad = (below - _wayHeight - (tiles.isEmpty ? 0 : _tileHeight) - 32).clamp(HandPad.least, HandPad.most);
+    final large = above - _wordsHeight(0, RoomText.growthOf(context)) - 12;
+    final onPad = _hasPad && _hasVolume && large < _controlsHeight + _lineHeight + 24;
+    final picture = !_hasPad && item != null && large >= _leastPicture;
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: _buildControls(0, hasVolume: _hasVolume && !onPad),
+    );
+    Widget side(double height, List<Widget> children) => SizedBox(
+      height: height,
+      width: width,
+      child: _Scrolling(
+        height: height,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: children),
+      ),
+    );
+    return Center(
+      child: Column(
+        children: [
+          side(above, [
+            if (picture) _buildLargePicture(Size(width, large)),
+            _buildWords(context, picture: picture ? null : _smallPicture),
+            if (_hasPad) controls,
+          ]),
+          SizedBox(height: hinge.height),
+          side(below, [
+            if (_hasPad) HandPad(remote: remote, height: pad, hasVolume: onPad) else controls,
+            if (tiles.isNotEmpty) _buildTiles(hasWords: below >= _shortHalf),
+            _buildWays(),
+          ]),
+        ],
       ),
     );
   }
