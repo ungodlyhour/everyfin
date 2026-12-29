@@ -61,14 +61,19 @@ class _HomeViewState extends State<HomeView> {
       SessionScope.of(context).profile.showsEpisodePictures,
       builder: (context, showsEpisodes) {
         final ArtworkPicker? wideArtwork = showsEpisodes ? null : (item) => item.seriesWide;
-        return platform.isNear && (isTight || platform.atHand.value.touch)
-            ? _buildList(hasHead: !isLow, hasLibraries: hasLibraries, wideArtwork: wideArtwork)
-            : ShelvesWithHeading(
-                shelves: _home.shelves,
-                focusNode: widget.focusNode,
-                wideArtwork: wideArtwork,
-                hasLibraries: hasLibraries,
-              );
+        return Listener(
+          onPointerDown: (event) => _home.requests.hold(event.pointer, held: true),
+          onPointerUp: (event) => _home.requests.hold(event.pointer, held: false),
+          onPointerCancel: (event) => _home.requests.hold(event.pointer, held: false),
+          child: platform.isNear && (isTight || platform.atHand.value.touch)
+              ? _buildList(hasHead: !isLow, hasLibraries: hasLibraries, wideArtwork: wideArtwork)
+              : ShelvesWithHeading(
+                  shelves: _home.shelves,
+                  focusNode: widget.focusNode,
+                  wideArtwork: wideArtwork,
+                  hasLibraries: hasLibraries,
+                ),
+        );
       },
     );
   }

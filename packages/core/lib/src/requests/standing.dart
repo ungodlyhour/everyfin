@@ -56,7 +56,15 @@ class TitleRequest {
   final List<int> seasons;
 
   /// Another service can have its number for something else.
-  bool isSame(TitleRequest other) => id == other.id && askedAt == other.askedAt;
+  ({int id, DateTime askedAt}) get key => (id: id, askedAt: askedAt);
+
+  bool isSame(TitleRequest other) => key == other.key;
+
+  /// A list or a title may still have the request from before more seasons were added.
+  bool confirms(TitleRequest sent) =>
+      isSame(sent) &&
+      !changedAt.isBefore(sent.changedAt) &&
+      (status == RequestStatus.declined || sent.seasons.every(seasons.contains));
 }
 
 /// How it stands with a title in one quality, as far as the last answer said. Lists say less than the page of a title:
@@ -309,15 +317,10 @@ class OutsideTitle {
       return false;
     }
 
-    bool confirms(TitleRequest request) =>
-        request.isSame(sent) &&
-        !request.changedAt.isBefore(sent.changedAt) &&
-        (request.status == RequestStatus.declined || sent.seasons.every(request.seasons.contains));
-
     final open = sent.seasons.isEmpty
         ? _isOpen(answer.standing)
         : sent.seasons.any((number) => _isOpen(answer.seasons[number]));
-    return open && !answer.requests.any(confirms);
+    return open && !answer.requests.any((request) => request.confirms(sent));
   }
 
   Duration? refreshAfter(DateTime now, {TitleRequest? pending}) {

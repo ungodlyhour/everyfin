@@ -38,6 +38,7 @@ class LoadView<T> extends StatefulWidget {
     this.focusNode,
     this.placeholder,
     this.onFailure,
+    this.retries = true,
     this.isPulled = true,
   });
 
@@ -63,6 +64,9 @@ class LoadView<T> extends StatefulWidget {
 
   /// What to show when loading fails, instead of a message with a button to try again.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)? onFailure;
+
+  /// A shared list can have its own schedule.
+  final bool retries;
 
   /// Whether pulling down the list in it loads it again. Not where that only holds lists that load by themselves.
   final bool isPulled;
@@ -153,7 +157,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
         ServicesScope.of(context).logger.error('Loading failed', error, stack);
       }
       setState(() => _error = error);
-      if (error is ServerUnreachable && !_isLoaded) {
+      if (widget.retries && error is ServerUnreachable && !_isLoaded) {
         _next = Timer(retryDelay, _loadLater);
       }
     }

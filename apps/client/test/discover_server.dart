@@ -54,6 +54,12 @@ class Wish {
   /// When it was decided.
   DateTime? _changedAt;
 
+  void arrive(DateTime when) {
+    _changedAt = when.toUtc();
+    status = mediaStatus = 5;
+    downloads = const [];
+  }
+
   void askedLongAgo() => _askedAt = DateTime(2014).toUtc();
 
   bool get isFilm => seasons.isEmpty;
@@ -154,8 +160,9 @@ class DiscoverServer {
     ],
     'GET /api/v1/discover/movies/genre/28': _newCards(900, count: 3),
     'GET /api/v1/discover/trending': _newCards(500, count: 20),
-    'GET /api/v1/discover/movies': _newCards(700, count: 5),
+    'GET /api/v1/discover/movies': _newCards(700, count: 5, available: true),
     'GET /Items': newPage(const []),
+    'GET /Movies/Recommendations': const [],
     for (final wish in wishes) ...{
       'GET /api/v1/${wish.isFilm ? 'movie' : 'tv'}/${wish.number}': (ApiRequest _) => {
         ...wish.title,
@@ -171,11 +178,17 @@ class DiscoverServer {
     },
   };
 
-  static Map<String, Object?> _newCards(int first, {required int count}) => {
+  static Map<String, Object?> _newCards(int first, {required int count, bool available = false}) => {
     'totalPages': max(1, count ~/ 10),
     'results': [
       for (var number = first; number < first + count; number++)
-        {'id': number, 'mediaType': 'movie', 'title': 'Outside $number', 'releaseDate': '2012-05-01'},
+        {
+          'id': number,
+          'mediaType': 'movie',
+          'title': 'Outside $number',
+          'releaseDate': '2012-05-01',
+          if (available) 'mediaInfo': {'mediaType': 'movie', 'status': 5},
+        },
     ],
   };
 }
@@ -201,6 +214,6 @@ Future<TestContext> openDiscover(
   Map<String, Object?> answers = const {},
 }) async {
   final ctx = await startWith(tester, server, answers: answers);
-  await ctx.press([up, right, right, select]);
+  await ctx.press([up, right, select]);
   return ctx;
 }

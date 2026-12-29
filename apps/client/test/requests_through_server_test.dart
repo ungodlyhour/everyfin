@@ -6,7 +6,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/screens/home_shell.dart';
-import 'package:client/screens/libraries_view.dart';
+import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
@@ -22,7 +22,7 @@ import 'settings_in_hand.dart';
 
 const _about = 'GET /everyfin/api/about';
 const _me = 'GET $throughServer/api/v1/auth/me';
-const _where = "You'll find it as Discover among your libraries, and at the end of every search.";
+const _where = "You'll find Discover beside Home and requests in Search.";
 const _noAccount = "You don't have an account for requests yet. Whoever runs your server can add you";
 const _unknown = ApiResponse(403, {'state': 'unknown_there'});
 const _away = ApiResponse(424, {'state': 'unreachable'});
@@ -72,7 +72,12 @@ void main() {
     await ctx.open();
 
     expect(ctx.text, 'Set up by your server.\n$_where');
-    expect(ctx.lines, ['Discover and requests: On', 'Open Discover', 'Your requests']);
+    expect(ctx.lines, [
+      'Discover and requests: On',
+      'Open Discover',
+      'Your requests',
+      'Tell me when a request arrives: On',
+    ]);
     expect(ctx.askedSeerr, isEmpty);
     expect(ctx.server.requests.where((request) => request.uri.port == seerrPort), isEmpty);
     await ctx.shoot('requests-by-server');
@@ -200,7 +205,7 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('Discover below the libraries of a phone closes for whoever is left out', (tester) async {
+  testWidgets('Discover in the bar of a phone closes for whoever is left out', (tester) async {
     final ctx = TestContext(tester, {
       ...newServerAnswers(),
       'GET /UserViews': newPage([
@@ -210,7 +215,8 @@ void main() {
     });
     await ctx.tellRequests();
     await ctx.start(phone: phoneSize, edges: phoneEdges);
-    await ctx.touch(find.descendant(of: find.byType(PlacesBar), matching: find.text('Libraries')));
+    final places = tester.widget<PlacesBar>(find.byType(PlacesBar)).places;
+    expect(places.map((place) => place.label), ['Home', 'Discover', 'Libraries', 'Search', 'Zed']);
     await ctx.touch(find.text('Discover'));
     expect(find.byType(DiscoverView), findsOneWidget);
 
@@ -224,7 +230,7 @@ void main() {
     await ctx.hear(sayRequests(isOn: false, state: 'not_for_you'));
 
     expect(find.byType(DiscoverView), findsNothing);
-    expect(find.byType(LibrariesView), findsOneWidget);
+    expect(find.byType(HomeView), findsOneWidget);
     await ctx.finish();
   });
 

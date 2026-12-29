@@ -11,8 +11,10 @@ import '../library/shelf.dart';
 import '../observable.dart';
 import '../portions.dart';
 import '../ports.dart';
+import '../preferences.dart';
 import 'download.dart';
 import 'outside_item.dart';
+import 'own_requests.dart';
 import 'seerr_client.dart';
 import 'seerr_connection.dart';
 import 'standing.dart';
@@ -38,13 +40,33 @@ class Requests {
     required this.language,
     required this.now,
     required Logger logger,
+    PersonPreferences? preferences,
   }) : _connection = connection,
        _client = client,
        _profile = profile,
        _logger = logger {
+    own = OwnRequests(
+      load: (start, limit) => _askForRequests(RequestFilter.own, start: start, limit: limit),
+      withdrawn: (request) => _settled[request.key] == Standing.free,
+      now: now,
+      logger: logger,
+      preferences: preferences,
+    );
     connection.moves.listen((_) {
-      _settled.clear();
-      _askAnew();
+      _forget();
+      acts.value++;
+      unawaited(countWaiting());
+    });
+    connection.state.listen((state) {
+      if (state != SeerrState.on) {
+        _forget();
+      }
+    });
+    connection.rights.listen((_) {
+      if (!(connection.person?.canDecide ?? false)) {
+        waiting.value = 0;
+      }
+      revision.value++;
     });
   }
 
@@ -59,6 +81,22 @@ class Requests {
 
   /// Goes up whenever it stands differently with something.
   final revision = Observable(0);
+
+  /// The first page, whether asked for by the list or by a row.
+  late final OwnRequests own;
+
+  int _firstTurn = 0;
+
+  void _forget() {
+    _firstTurn = ++_turn;
+    _settled.clear();
+    _reports.clear();
+    _kept.clear();
+    _changed.clear();
+    waiting.value = 0;
+    own.clear();
+    revision.value++;
+  }
 
   /// How many wait for an answer, for those who decide. Otherwise 0.
   final waiting = Observable(0);
@@ -98,10 +136,10 @@ class Requests {
   Future<void>? _rights;
 
   /// Those on their way. Several parts of a page can want the same one, which is long.
-  final _titles = <(OutsideRef, int), Future<OutsideTitle>>{};
+  final _titles = <(OutsideRef, int, LanguageTag), Future<OutsideTitle>>{};
 
   /// The same for pages of requests. After a decision every list of them wants the newest.
-  final _pages = <(RequestFilter, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
+  final _pages = <(RequestFilter, int, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
 
   late final _arrivals = ArrivalTimes(now);
 
@@ -115,7 +153,11 @@ class Requests {
   final _numbers = <String, int>{};
 
   /// Of titles that someone asked for, for lists that have only their numbers.
-  late final cards = TitleCards(load: (title) async => (await _getTitle(title)).item, logger: _logger);
+  late final cards = TitleCards(
+    language: language,
+    load: (title) async => (await _getTitle(title)).item,
+    logger: _logger,
+  );
 
   /// As far as anything has said so.
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
@@ -160,6 +202,16 @@ class Requests {
     (:final kind, number: _) => _canAsk(kind, is4k: is4k),
     null => false,
   };
+
+  bool mayRequest(OutsideKind kind) =>
+      _connection.state.value == SeerrState.on && (_canAsk(kind, is4k: false) || _canAsk(kind, is4k: true));
+
+  bool get mayRequestAnything => _kinds.values.any(mayRequest);
+
+  bool canRequest(BaseItemDto item) =>
+      _connection.state.value == SeerrState.on &&
+      const {Standing.free, Standing.declined}.contains(reportOf(item).standing) &&
+      (canAsk(item) || canAsk(item, is4k: true));
 
   bool _canAsk(OutsideKind kind, {required bool is4k}) {
     final facts = _connection.facts;
@@ -382,6 +434,7 @@ class Requests {
     if (_connection.person != null && !canAsk(item)) {
       _followRights();
     }
+    final before = own.entries;
     final OutsideTitle title;
     try {
       title = await _getTitle(item.outside!);
@@ -400,11 +453,44 @@ class Requests {
       );
     }
 
-    return title.foundAs(
+    final found = title.foundAs(
       await findInLibrary(title.item, asked: asked),
       canBeKept: _canBeKept,
       previous: shown == null ? null : (shown, now()),
     );
+    _updateOwn(before, found);
+
+    return found;
+  }
+
+  /// A title page may be the first to hear that a request has arrived.
+  void _updateOwn(List<RequestEntry> before, OutsideTitle title) {
+    final entries = own.entries;
+    final changes = <int, RequestEntry>{};
+    for (final (index, entry) in entries.indexed) {
+      if (entry.request.title != title.item.outside || !before.contains(entry)) {
+        continue;
+      }
+
+      final report = title.report(is4k: entry.request.is4k);
+      for (final request in report.requests) {
+        if (!request.isSame(entry.request) || !_isOwn(request)) {
+          continue;
+        }
+
+        final latest = (request: request, report: report);
+        final changed =
+            latest.standing != entry.standing ||
+            !_isAlike(latest.download, entry.download) ||
+            report.serverId != null && report.serverId != entry.report.serverId;
+        if (changed && !request.changedAt.isBefore(entry.request.changedAt)) {
+          changes[index] = latest;
+        }
+      }
+    }
+    if (changes.isNotEmpty) {
+      own.replace([for (final (index, entry) in entries.indexed) changes[index] ?? entry]);
+    }
   }
 
   /// Who could not ask for anything may have been given the right since.
@@ -414,17 +500,18 @@ class Requests {
       .whenComplete(() => _rights = null);
 
   Future<OutsideTitle> _getTitle(OutsideRef title) {
-    final question = (title, _turn);
+    final tag = language();
+    final question = (title, _turn, tag);
     // Unawaited, because it would wait for itself.
-    return _titles[question] ??= _askForTitle(title).whenComplete(() => unawaited(_titles.remove(question)));
+    return _titles[question] ??= _askForTitle(title, tag).whenComplete(() => unawaited(_titles.remove(question)));
   }
 
-  Future<OutsideTitle> _askForTitle(OutsideRef title) async {
+  Future<OutsideTitle> _askForTitle(OutsideRef title, LanguageTag tag) async {
     final asked = _turn;
     final known = await _connection.run(
       (service) => service.getTitle(
         title,
-        language: language(),
+        language: tag,
         hasSpecials: _connection.facts?.hasSpecials ?? false,
         // Beside this it may be asked what they may see.
         viewer: () async {
@@ -433,6 +520,10 @@ class Requests {
         },
       ),
     );
+    if (tag != language() || asked < _firstTurn) {
+      return known;
+    }
+
     final answer = known.withDownloads(normal: _tell(known.normal).download, in4k: _tell(known.in4k).download);
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
     _collections[title] = answer.collection;
@@ -452,6 +543,45 @@ class Requests {
     final outside = _connection.run((service) => service.getPerson(person.outside!.number, language: language()))
       ..ignore();
     return await findInLibrary(person) ?? await outside;
+  }
+
+  /// A request can be for another copy of a film than the first one a search finds.
+  Future<BaseItemDto?> findArrival(RequestEntry entry) async {
+    final id = entry.report.serverId;
+    final BaseItemDto? item;
+    if (id != null) {
+      item = await _getOurs(id);
+    } else {
+      final card = await cards.get(entry.request.title);
+      if (card.name == null) {
+        return null;
+      }
+
+      final found = await findInLibrary(card);
+      if (found?.id == null) {
+        return null;
+      }
+
+      item = _canBeKept ? await _getOurs(found!.id!) : found;
+    }
+    if (item == null ||
+        item.playAccess == PlayAccess.none ||
+        item.isPlaceHolder == true ||
+        item.locationType == LocationType.virtual ||
+        item.id == null) {
+      return null;
+    }
+
+    if (entry.request.title.kind == OutsideKind.film) {
+      return item.type == BaseItemKind.movie ? item : null;
+    }
+
+    if (item.type != BaseItemKind.series || item.childCount == 0) {
+      return null;
+    }
+
+    final seasons = await _getOwnSeasons(item.id!);
+    return seasons.isNotEmpty && entry.request.seasons.every(seasons.contains) ? item : null;
   }
 
   /// Our own item for a title or person from outside, if this person can see it. Names that were [asked] for already are
@@ -504,6 +634,24 @@ class Requests {
     );
     return found.items.where((ours) => ours.tmdbNumber == item.outside!.number).firstOrNull;
   }
+
+  /// Only one page per starting title. A recommendation must be both absent and open for a request.
+  Future<List<BaseItemDto>> recommendations(OutsideRef? title) async {
+    final list = title != null
+        ? SeerrList.similarTo(title)
+        : mayRequest(OutsideKind.film)
+        ? SeerrList.popularFilms
+        : SeerrList.popularSeries;
+    final foreign = _isForeign(list);
+    final answer = await _getCards(list, page: 1);
+    final wanted = [
+      for (final card in answer.cards)
+        if (card.report.standing == Standing.free && card.report.serverId == null && canRequest(card.item)) card,
+    ];
+    return [for (final card in await foreign ? await _translate(wanted) : wanted) card.item];
+  }
+
+  Future<List<BaseItemDto>> missingSuggestions(List<BaseItemDto> titles) => _getMissing(titles);
 
   /// What is not in the library around a film, series, person or collection, also one from outside. Nothing is called
   /// missing that our own server could not look up.
@@ -651,9 +799,7 @@ class Requests {
       return allowance;
     }
 
-    final (:entries, total: _) = await _connection.runWithoutPictures(
-      (service) => service.getRequests(personId: _connection.person!.id, start: 0, limit: pageSize),
-    );
+    final entries = await newRequestList(RequestFilter.own).take(pageSize);
     final period = Duration(days: days);
     final since = now().subtract(period);
     final counted = [
@@ -677,6 +823,7 @@ class Requests {
 
   /// Completes when it is asked for, also by a press before this one of which the answer got lost.
   Future<void> ask(OutsideTitle title, {required bool is4k, List<int> seasons = const [], SeriesMatch? match}) async {
+    cards.remember(title.item);
     try {
       await _change(
         title.item.outside!,
@@ -736,13 +883,21 @@ class Requests {
   /// Whether they have a request for it that [before] did not have.
   Future<bool> _isAskedFor(OutsideTitle before, {required bool is4k, required List<int> seasons}) async {
     try {
+      final asked = _turn;
       final after = await _getTitle(before.item.outside!);
-      final known = {for (final request in before.report(is4k: is4k).requests) request.id};
-      return after
-          .report(is4k: is4k)
-          .requests
-          .where((request) => _isOwn(request) && request.status != RequestStatus.declined)
-          .any((request) => seasons.isEmpty ? !known.contains(request.id) : seasons.every(request.seasons.contains));
+      final known = before.report(is4k: is4k).requests;
+      final report = after.report(is4k: is4k);
+      for (final request in report.requests) {
+        if (_isOwn(request) &&
+            request.status != RequestStatus.declined &&
+            (seasons.isEmpty ? !known.any(request.isSame) : seasons.every(request.seasons.contains))) {
+          if (asked == _turn && !own.entries.any((entry) => request.isSame(entry.request))) {
+            own.accepted((request: request, report: report));
+          }
+          return true;
+        }
+      }
+      return false;
     } on Exception catch (error) {
       _logger.debug('Nobody knows whether it was asked for: $error');
       return false;
@@ -756,14 +911,10 @@ class Requests {
       report.requests.where((request) => request.status == RequestStatus.waiting && _isOwn(request)).firstOrNull;
 
   /// Whether nobody has to decide on a request any more that a list still has as waiting.
-  bool isSettled(TitleRequest request) =>
-      request.status == RequestStatus.waiting && _settled.containsKey(_keyOf(request));
-
-  static _RequestKey _keyOf(TitleRequest request) => (id: request.id, askedAt: request.askedAt);
+  bool isSettled(TitleRequest request) => request.status == RequestStatus.waiting && _settled.containsKey(request.key);
 
   /// How it stands with what was asked for. Null as long as nobody knows what someone else decided.
-  Standing? standingOf(RequestEntry entry) =>
-      isSettled(entry.request) ? _settled[_keyOf(entry.request)] : entry.standing;
+  Standing? standingOf(RequestEntry entry) => isSettled(entry.request) ? _settled[entry.request.key] : entry.standing;
 
   Future<void> withdraw(TitleRequest request) =>
       _settle(request, (service) => service.withdraw(request.id), becomes: Standing.free);
@@ -784,11 +935,11 @@ class Requests {
 
   /// For when the title itself says that somebody else has decided [request], and lists still have it as waiting.
   void noteDecided(TitleRequest request) {
-    if (_settled.containsKey(_keyOf(request))) {
+    if (_settled.containsKey(request.key)) {
       return;
     }
 
-    _settled[_keyOf(request)] = null;
+    _settled[request.key] = null;
     _askAnew();
   }
 
@@ -818,7 +969,7 @@ class Requests {
     required Standing becomes,
   }) => _change(request.title, (service) async {
     await _requireSame(service, request);
-    final key = _keyOf(request);
+    final key = request.key;
     try {
       await change(service);
     } on SeerrRefused catch (error) {
@@ -834,12 +985,16 @@ class Requests {
 
   /// Whatever was asked before this is out of date by then, also when it was refused.
   Future<void> _change(OutsideRef title, Future<TitleRequest?> Function(SeerrClient service) change) async {
+    final asked = _turn;
     TitleRequest? sent;
     try {
       sent = await _connection.runWithoutPictures(change);
     } finally {
       _changed[outsideId(title.kind, title.number)] = _turn + 1;
-      _askAnew();
+      if (asked < _firstTurn || sent != null && sent.askerId != 0 && !_isOwn(sent)) {
+        sent = null;
+      }
+      _askAnew(sent);
       // Other films share this film's limit, and other series this series' limit.
       for (final MapEntry(:key, value: pages) in _pagesOf.entries) {
         if (key.kind == title.kind) {
@@ -855,24 +1010,25 @@ class Requests {
   }
 
   /// Has everyone who shows requests ask for them again.
-  void _askAnew() {
+  void _askAnew([TitleRequest? sent]) {
     _turn++;
+    own.changed(sent);
     acts.value++;
     unawaited(countWaiting());
   }
 
   /// Newest first. One's own come quickly, so that more of them are asked for at once.
-  PagedList<RequestEntry> newRequestList(RequestFilter filter) => PagedList(
-    pageSize: filter == RequestFilter.own ? pageSize : shelfLimit,
-    load: (start, limit) {
-      final question = (filter, start, limit, _turn);
-      return _pages[question] ??= _askForRequests(
-        filter,
-        start: start,
-        limit: limit,
-      ).whenComplete(() => unawaited(_pages.remove(question)));
-    },
-  );
+  PagedList<RequestEntry> newRequestList(RequestFilter filter) =>
+      filter == RequestFilter.own ? own.list : PagedList(pageSize: shelfLimit, load: _loader(filter));
+
+  PageLoader<RequestEntry> _loader(RequestFilter filter) => (start, limit) {
+    final question = (filter, start, limit, _turn, _connection.rights.value);
+    return _pages[question] ??= _askForRequests(
+      filter,
+      start: start,
+      limit: limit,
+    ).whenComplete(() => unawaited(_pages.remove(question)));
+  };
 
   Future<({List<RequestEntry> items, int total})> _askForRequests(
     RequestFilter filter, {
@@ -880,21 +1036,33 @@ class Requests {
     required int limit,
   }) async {
     final asked = _turn;
+    final rights = _connection.rights.value;
+    final first = filter == RequestFilter.own && start == 0;
+    final before = first ? own.entries : null;
+    final extra = filter == RequestFilter.own && !first ? own.extra : 0;
     final answer = await _connection.runWithoutPictures(
       (service) => service.getRequests(
         personId: filter == RequestFilter.own ? _connection.person!.id : null,
         isWaitingOnly: filter == RequestFilter.waiting,
-        start: start,
+        start: start - extra,
         limit: limit,
       ),
     );
+    if (filter != RequestFilter.own && rights != _connection.rights.value) {
+      return (items: <RequestEntry>[], total: 0);
+    }
+
     if (filter == RequestFilter.waiting && asked == _turn && (_connection.person?.canDecide ?? false)) {
       waiting.value = answer.total;
     }
-    final entries = [for (final (:request, :report) in answer.entries) (request: request, report: _tell(report))];
-    _learn(_summarizeTitles(entries), asked: asked);
-    _followKept(entries.map((entry) => entry.report));
-    return (items: entries, total: answer.total);
+    final received = [for (final (:request, :report) in answer.entries) (request: request, report: _tell(report))];
+    final entries = filter == RequestFilter.own && asked == _turn ? own.reconcile(before, received) : received;
+    if (asked >= _firstTurn) {
+      _learn(_summarizeTitles(entries), asked: asked);
+      _followKept(entries.map((entry) => entry.report));
+    }
+    final total = answer.total + extra + entries.length - received.length;
+    return (items: entries.length > limit ? entries.sublist(0, limit) : entries, total: total);
   }
 
   /// Asks again for what is in [list]. What someone here did shows at once, because the answer can take long.
@@ -923,9 +1091,13 @@ class Requests {
     }
 
     try {
-      waiting.value = await _connection.runWithoutPictures(
+      final asked = _turn;
+      final count = await _connection.runWithoutPictures(
         (service) async => _connection.person!.canDecide ? await service.countWaiting() : 0,
       );
+      if (asked == _turn) {
+        waiting.value = (_connection.person?.canDecide ?? false) ? count : 0;
+      }
     } on Exception catch (error) {
       _logger.debug('Nobody knows how many requests wait: $error');
     }
@@ -934,6 +1106,10 @@ class Requests {
   /// Takes over how it stands with [cards], unless someone changed that here since it was [asked]. Only the page of a
   /// title says everything, so what is known from there is not lost to a list that says the same, except how far it is.
   void _learn(Iterable<OutsideCard> cards, {required int asked, bool isWhole = false}) {
+    if (asked < _firstTurn) {
+      return;
+    }
+
     var hasChanged = false;
     for (final (:item, :report) in cards) {
       final id = item.id!;

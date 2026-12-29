@@ -189,6 +189,11 @@ class _RequestsPageState extends State<RequestsPage> {
             icon: AppIcons.requests,
             onSelect: (_) => openRequests(context, filter: RequestFilter.own),
           ),
+          SettingRow.flag(
+            _session.preferences.announcesArrivals,
+            label: t('arrival_messages'),
+            icon: AppIcons.requests,
+          ),
           ...after,
         ],
       );

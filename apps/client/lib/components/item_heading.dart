@@ -15,11 +15,14 @@ import 'whole_words.dart';
 /// Title, facts and summary of one item.
 class ItemHeading extends StatelessWidget {
   /// As much of it as there is room for. Below the name nothing moves from one item to the next because of how long that is.
-  const ItemHeading({super.key, required this.item, this.nameWidth, this.facts}) : hasOverview = true, _isWhole = false;
+  const ItemHeading({super.key, required this.item, this.nameWidth, this.facts, this.summary})
+    : hasOverview = true,
+      _isWhole = false;
 
   /// As high as it has to be, for a page that scrolls.
   const ItemHeading.whole({super.key, required this.item, required this.facts, required this.hasOverview})
     : nameWidth = null,
+      summary = null,
       _isWhole = true;
 
   /// Longer lines are hard to read.
@@ -35,6 +38,7 @@ class ItemHeading extends StatelessWidget {
   /// How far a name may go where that is wider than the rest should be. One that is too long for it even in smaller letters
   /// has two lines then, of which the first begins above the heading.
   final double? nameWidth;
+  final String? summary;
 
   /// All that is known, unless told otherwise.
   final List<ShortFact>? facts;
@@ -74,7 +78,7 @@ class ItemHeading extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         if (facts.isNotEmpty) FactsLine(facts: facts),
-        if (item.overview case final String overview when hasOverview && overview.isNotEmpty)
+        if (summary ?? item.overview case final String overview when hasOverview && overview.isNotEmpty)
           if (_isWhole)
             _overview(context, overview, double.infinity)
           else

@@ -93,6 +93,8 @@ bool isUpToServer = false;
 ({SeerrServer server, Requests sut, SeerrConnection connection, MemoryLogger logger}) newContext(
   Map<String, Object?> answers, {
   int permissions = 32,
+  DateTime Function()? now,
+  LanguageTag Function()? language,
   bool isConnected = true,
   Map<String, Object?> policy = const {},
 }) {
@@ -145,8 +147,8 @@ bool isUpToServer = false;
     connection: connection,
     client: client,
     profile: profile,
-    language: () => const LanguageTag(language: 'en', country: 'GB'),
-    now: () => DateTime.utc(2026, 12, 22),
+    language: language ?? () => const LanguageTag(language: 'en', country: 'GB'),
+    now: now ?? () => DateTime.utc(2026, 12, 22),
     logger: logger,
   );
   return (server: server, sut: sut, connection: connection, logger: logger);
@@ -154,6 +156,112 @@ bool isUpToServer = false;
 
 void main() {
   int? numberOf(BaseItemDto item) => item.outside?.number;
+
+  group('the shared list', () {
+    const mine = 'GET /api/v1/user/2/requests';
+    const movie = 'GET /api/v1/movie/9';
+    final film = OutsideTitle(item: newOutside(9));
+    final waiting = newRequest(1);
+    final arrived = newRequest(1, status: 5);
+
+    test('a late identity answer cannot switch back to the old account', () async {
+      final (:server, :connection, sut: _, logger: _) = newContext({});
+      await connection.refreshPerson();
+      final old = Completer<Object?>();
+      server.answers['GET /api/v1/auth/me'] = old;
+      final first = connection.refreshPerson();
+      await pumpEventQueue();
+      server.answers['GET /api/v1/auth/me'] = {...server.me, 'id': 3};
+      await connection.refreshPerson();
+      expect(connection.person!.id, 3);
+      old.complete(server.me);
+      await first;
+      expect(connection.person!.id, 3);
+    });
+
+    for (final failed in [false, true]) {
+      test('a request remains until the list catches up after ${failed ? "an error" : "an empty page"}', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          mine: newPage([]),
+          movie: newTitle(9),
+          _ask: ApiResponse(201, waiting),
+        });
+        await sut.own.ensure();
+        if (failed) {
+          server.answers[mine] = const ServerUnreachable('silent');
+        }
+        await sut.ask(film, is4k: false);
+        await pumpEventQueue();
+        expect(sut.own.list.total, 1);
+        expect(sut.own.entries.single.standing, Standing.waiting);
+        server.answers[movie] = newTitle(9, status: 5, requests: [arrived]);
+        await sut.getTitle(film.item);
+        expect(sut.own.entries.single.standing, Standing.there);
+        server.answers[mine] = newPage([arrived]);
+        await sut.own.refresh();
+        expect(sut.own.entries, hasLength(1));
+        server.answers[mine] = newPage([]);
+        await sut.own.refresh();
+        expect(sut.own.entries, isEmpty);
+      });
+    }
+
+    for (final adding in [true, false]) {
+      test('a later page stays right after ${adding ? "adding a request" : "a withdrawal"}', () async {
+        final items = [for (var i = 2; i <= pageSize + 2; i++) newRequest(i)];
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          mine: (ApiRequest request) => {
+            'pageInfo': {'results': items.length},
+            'results': items.skip(int.parse(request.uri.queryParameters['skip']!)).take(pageSize).toList(),
+          },
+          movie: newTitle(9),
+          _ask: ApiResponse(201, waiting),
+          'DELETE /api/v1/request/${items.last['id']}': recorded('withdraw'),
+        });
+        await sut.own.ensure();
+        final list = sut.own.list;
+        await list.ensure(pageSize);
+        if (adding) {
+          await sut.ask(film, is4k: false);
+          await pumpEventQueue();
+          await list.ensure(pageSize);
+          expect(list.total, items.length + 1);
+          expect([for (var i = 0; i < list.total!; i++) list[i]?.request.id], [1, ...items.map((item) => item['id'])]);
+        } else {
+          final outdated = server.answers[mine];
+          server.answers[mine] = const ServerUnreachable('silent');
+          await sut.withdraw(list[pageSize]!.request);
+          await pumpEventQueue();
+          expect(list[pageSize], isNull);
+          expect(list.total, pageSize);
+          server.answers[mine] = outdated;
+          await sut.own.refresh();
+          await list.ensure(pageSize);
+          expect(list[pageSize], isNull);
+          expect(list.total, pageSize);
+        }
+      });
+    }
+
+    test('a withdrawal leaves the full list even if the service is late or away', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        mine: newPage([waiting]),
+        movie: newTitle(9),
+        'DELETE /api/v1/request/1': recorded('withdraw'),
+      });
+      await sut.own.ensure();
+      final request = sut.own.entries.single.request;
+      server.answers[mine] = const ServerUnreachable('silent');
+      await sut.withdraw(request);
+      await pumpEventQueue();
+      expect(sut.own.entries, isEmpty);
+      expect(sut.own.list.total, 0);
+      expect(server.to('/api/v1/user/2/requests'), hasLength(2));
+      server.answers[mine] = newPage([waiting, newRequest(1, askedAt: DateTime.utc(2026, 12, 3))]);
+      await sut.own.refresh();
+      expect(sut.own.entries.single.request.isSame(request), isFalse);
+    });
+  });
 
   group('a list', () {
     Object? Function(ApiRequest) pages(Map<int, Iterable<Map<String, Object?>>> pages, {int? total}) =>
@@ -266,6 +374,32 @@ void main() {
     const own = 'GET /api/v1/user/2/settings/main';
     Map<String, Object?> speaking(String locale) => {...recordedBody('settings-public'), 'locale': locale};
     Map<String, Object?> newTranslated(int number) => {...newTitle(number), 'title': 'Home $number'};
+
+    for (final delayed in [false, true]) {
+      test('a change of language replaces a ${delayed ? "late" : "cached"} translation of a popular film', () async {
+        var language = 'en';
+        final held = Completer<Object?>();
+        final (:server, :sut, :connection, logger: _) = newContext({
+          own: {'locale': 'de'},
+          popular: newPage([newCard(1)]),
+          'GET /api/v1/movie/1': Sequence([
+            if (delayed) held else newTranslated(1),
+            {...newTitle(1), 'title': 'Hjem'},
+          ]),
+        }, language: () => LanguageTag(language: language));
+        await connection.refreshPerson();
+        final first = sut.recommendations(null);
+        await pumpEventQueue();
+        language = 'da';
+        final next = sut.recommendations(null);
+        await pumpEventQueue();
+        held.complete(newTranslated(1));
+        await first;
+        expect((await next).single.name, 'Hjem');
+        expect((await sut.recommendations(null)).single.name, 'Hjem');
+        expect(server.to('/api/v1/movie/1').map((r) => r.uri.queryParameters['language']), ['en', 'da']);
+      });
+    }
 
     for (final (chosen, service, person) in [('by its owner', 'de', null), ('by this person', 'en', 'de')]) {
       test('has the names of its titles in ours, when another was chosen $chosen', () async {
@@ -1349,6 +1483,7 @@ void main() {
         final asked = sut.ask(film, is4k: false);
 
         await (refusal == null ? expectLater(asked, completes) : expectLater(asked, refuses(refusal)));
+        expect(sut.own.entries, refusal == null ? hasLength(1) : isEmpty);
       });
     }
 

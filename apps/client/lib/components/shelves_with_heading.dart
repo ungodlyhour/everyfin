@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../input/hands.dart';
+import '../screens/requests/request_texts.dart';
 import '../screens/shelves_view.dart';
+import '../scope.dart';
 import 'backdrop.dart';
 import 'item_card.dart';
 import 'item_heading.dart';
@@ -37,12 +39,14 @@ class ShelvesWithHeading extends StatefulWidget {
     required this.shelves,
     required this.focusNode,
     this.wideArtwork,
+    this.renewAbove,
     this.emptyMessage,
     this.below = const [],
     this.hasLibraries = false,
   });
 
   final Shelves shelves;
+  final Future<void> Function()? renewAbove;
   final FocusNode focusNode;
 
   /// Picks another picture for wide cards.
@@ -103,6 +107,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
         bottom: 0,
         child: ShelvesView(
           shelves: widget.shelves,
+          renewAbove: widget.renewAbove,
           focusNode: widget.focusNode,
           wideArtwork: widget.wideArtwork,
           emptyMessage: widget.emptyMessage,
@@ -135,7 +140,11 @@ class _Highlight extends StatelessWidget {
             top: Room.of(context).headTop,
             width: min(ItemHeading.widest, width),
             height: _shelvesTop(context) - Room.of(context).headTop - _headingSpace,
-            child: ItemHeading(item: item, nameWidth: width),
+            child: ItemHeading(
+              item: item,
+              nameWidth: width,
+              summary: describeSuggestion(SessionScope.of(context).mixed.reasonOf(item)),
+            ),
           ),
       ],
     );

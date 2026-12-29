@@ -48,11 +48,24 @@ class RequestMark extends StatelessWidget {
         final download = entry == null ? requests.reportOf(item).download : entry.download;
         final standing = entry?.standing ?? requests.reportOf(item).standing;
         final isKept = entry == null ? requests.isKept(item) : requests.isRequestKept(entry);
-        final sign = isKept == null ? null : signOf(standing, isKept: isKept);
+        final sign = switch (isKept) {
+          null => null,
+          true => signOf(standing, isKept: true),
+          false when entry == null && requests.canRequest(item) => (icon: AppIcons.add, color: Palette.onFocus),
+          false when entry == null && requests.reportOf(item).isThere => null,
+          false => signOf(standing),
+        };
         return Stack(
           children: [
             if (sign != null)
-              RequestSign(sign, label: isKept ?? false ? null : _describeSign(standing, download, now: requests.now())),
+              RequestSign(
+                sign,
+                label: sign.icon == AppIcons.add
+                    ? t('not_in_library')
+                    : isKept == true
+                    ? null
+                    : _describeSign(standing, download, now: requests.now()),
+              ),
             if (download?.progress case final double progress when standing == Standing.loading)
               Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
           ],
@@ -76,7 +89,10 @@ class RequestSign extends StatelessWidget {
     top: 8,
     end: 8,
     child: DecoratedBox(
-      decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: sign.icon == AppIcons.add ? Palette.focus : Palette.scrim,
+        shape: BoxShape.circle,
+      ),
       child: Icon(sign.icon, size: 24, color: sign.color, semanticLabel: label),
     ),
   );

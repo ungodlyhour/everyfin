@@ -243,9 +243,11 @@ void main() {
   // A new setting has to be put on one side or the other: here, or among those followed.
   test('every setting of a person either follows them or is known to stay', () {
     const staying = {
+      'arrivals',
       'channel_filter',
       'custom_quality',
       'download_quality',
+      'mixed_suggestions',
       'music_download_quality',
       'custom_download_quality',
       'download_next',

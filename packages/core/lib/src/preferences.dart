@@ -22,6 +22,7 @@ import 'playback/quality.dart';
 import 'playback/still_watching.dart';
 import 'playback/track_memory.dart';
 import 'ports.dart';
+import 'requests/mixed_suggestions.dart';
 import 'time_zones.dart';
 
 /// One choice that survives a restart. Unreadable values fall back to the initial one.
@@ -343,6 +344,16 @@ class PersonPreferences {
         read: PinnedRow.readAll,
         write: (rows) => [for (final row in rows) row.toJson()],
       ),
+      announcesArrivals = Setting.flag(store, '$accountId/arrival_messages', initial: true),
+      arrivals = Setting.json<Map<String, Object?>>(
+        store,
+        '$accountId/arrivals',
+        initial: const {},
+        read: (json) => json is Map<String, Object?> ? json : null,
+        write: (value) => value,
+      ),
+      hasHomeRequests = Setting.flag(store, '$accountId/home_requests', initial: true),
+      requestsAt = Setting.limit(store, '$accountId/home_requests_at'),
       hasSuggestions = Setting.flag(store, '$accountId/home_suggestions', initial: false),
       thirdPlace = Setting.code(store, '$accountId/third_place'),
       channelFilter = Setting.choice(
@@ -350,6 +361,13 @@ class PersonPreferences {
         '$accountId/channel_filter',
         ChannelFilter.values,
         initial: ChannelFilter.all,
+      ),
+      mixedSuggestions = Setting.json(
+        store,
+        '$accountId/mixed_suggestions',
+        initial: KeptMixedSuggestions.none,
+        read: KeptMixedSuggestions.read,
+        write: (kept) => kept.toJson(),
       ),
       suggestions = Setting.json(
         store,
@@ -501,6 +519,11 @@ class PersonPreferences {
   /// See [HomeRows].
   final Setting<List<PinnedRow>> pinnedRows;
 
+  final Setting<bool> announcesArrivals;
+  final Setting<Map<String, Object?>> arrivals;
+  final Setting<bool> hasHomeRequests;
+  final Setting<int?> requestsAt;
+
   /// Whether the home screen has suggestions under its other rows.
   final Setting<bool> hasSuggestions;
 
@@ -512,6 +535,7 @@ class PersonPreferences {
 
   /// See [HomeSuggestions].
   final Setting<KeptSuggestions> suggestions;
+  final Setting<KeptMixedSuggestions> mixedSuggestions;
 
   /// Whether a TV has number keys in the search, and not letters. That goes by the remote, so it stays on the device.
   final Setting<bool> isSearchPadOn;

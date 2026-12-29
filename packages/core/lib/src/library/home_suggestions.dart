@@ -97,6 +97,12 @@ class HomeSuggestions {
     return true;
   }
 
+  Future<KeptSuggestions> today(List<BaseItemDto> views, {required Set<String> leftOut, required bool renew}) async {
+    final basis = _describe(views, leftOut);
+    final kept = _preferences.suggestions.value;
+    return !renew && kept.basis == basis ? kept : await _find(basis, leftOut);
+  }
+
   Future<KeptSuggestions> _find(String basis, Set<String> leftOut) async {
     final found = KeptSuggestions(
       basis: basis,

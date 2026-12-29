@@ -45,7 +45,7 @@ class HomeSettings extends StatelessWidget {
         icon: AppIcons.folder,
         onSelect: (context) => Navigator.of(context).push(settingsRoute<void>(const LibrariesPage())),
       ),
-      if (HomeShell.hasBar(context) && views.isNotEmpty)
+      if (HomeShell.hasBar(context) && views.isNotEmpty && !home.rows.offersRequests)
         SettingRow(
           label: t('bar_library'),
           icon: AppIcons.libraries,
@@ -86,9 +86,14 @@ class _RowsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Session(:home, :preferences) = SessionScope.of(context);
-    return Observe(
-      preferences.pinnedRows,
-      builder: (context, _) => SettingsPage(
+    return ObserveAll(
+      [
+        preferences.pinnedRows,
+        preferences.requestsAt,
+        preferences.hasHomeRequests,
+        SessionScope.of(context).seerr.state,
+      ],
+      builder: (context) => SettingsPage(
         title: t('home_rows'),
         rows: [
           for (final row in home.rows.all)
@@ -98,6 +103,12 @@ class _RowsPage extends StatelessWidget {
                 setting: home.slots[index],
                 detail: () => _describeHere(context, home.sectionIn(index)),
                 onSelect: (context) => unawaited(_choose(context, index)),
+              ),
+              RequestsRow() => SettingRow(
+                label: _nameOf(row),
+                setting: preferences.hasHomeRequests,
+                detail: () => t(preferences.hasHomeRequests.value ? 'on' : 'off'),
+                onSelect: (context) => unawaited(_move(context, row)),
               ),
               PinnedRow() => SettingRow(
                 label: row.name,
@@ -112,6 +123,7 @@ class _RowsPage extends StatelessWidget {
 
   static String _nameOf(HomeRow row) => switch (row) {
     HomeSlot(:final index) => t('home_row', {'number': index + 1}),
+    RequestsRow() => t('your_requests'),
     PinnedRow(:final name) => name,
   };
 
@@ -140,28 +152,36 @@ class _RowsPage extends StatelessWidget {
   }
 
   /// Offers every place under a row with something in it.
-  Future<void> _move(BuildContext context, PinnedRow row) async {
+  Future<void> _move(BuildContext context, HomeRow row) async {
     final Session(:home) = SessionScope.of(context);
     final rows = home.rows;
+    final enabled = SessionScope.of(context).preferences.hasHomeRequests;
+    void move(HomeRow? under) {
+      rows.move(row, under: under);
+      if (row is RequestsRow) {
+        enabled.value = true;
+      }
+    }
+
     final chosen = await showOptions<VoidCallback>(
       context,
-      title: row.name,
+      title: _nameOf(row),
       options: [
-        Option(value: () => rows.move(row, under: null), label: t('home_place_top'), icon: AppIcons.moveToTop),
+        Option(value: () => move(null), label: t('home_place_top'), icon: AppIcons.moveToTop),
         for (final other in rows.all)
           if (_contentOf(home, other) case final String content when other != row)
-            Option(
-              value: () => rows.move(row, under: other),
-              label: t('home_place', {'row': content}),
-              icon: AppIcons.move,
-            ),
-        Option(value: () => rows.remove(row.id), label: t('home_unpin'), icon: AppIcons.delete),
+            Option(value: () => move(other), label: t('home_place', {'row': content}), icon: AppIcons.move),
+        if (row is PinnedRow)
+          Option(value: () => rows.remove(row.id), label: t('home_unpin'), icon: AppIcons.delete)
+        else
+          Option(value: () => enabled.value = !enabled.value, label: t(enabled.value ? 'off' : 'on')),
       ],
     );
     chosen?.value();
   }
 
   static String? _contentOf(Home home, HomeRow row) => switch (row) {
+    RequestsRow() => t('your_requests'),
     PinnedRow(:final name) => name,
     HomeSlot(:final index) => switch (home.sectionIn(index)) {
       HomeSection.none => null,

@@ -28,6 +28,7 @@ class FollowingSettings implements KeyValueStore {
 
   /// Everything else stays on the TV, such as what depends on its screen and how a list was left.
   static const followed = {
+    'arrival_messages',
     'audio_language_2',
     'audio_language_3',
     'audio_language_4',
@@ -39,6 +40,8 @@ class FollowingSettings implements KeyValueStore {
     'dates',
     'display_size',
     'file_badges',
+    'home_requests',
+    'home_requests_at',
     'home_suggestions',
     'language',
     'loudness',

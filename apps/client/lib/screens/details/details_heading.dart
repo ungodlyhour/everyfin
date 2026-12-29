@@ -22,6 +22,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../requests/request_texts.dart';
 import 'about_page.dart';
 import 'story.dart';
 import 'under_sky.dart';
@@ -168,7 +169,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                           alignment: AlignmentDirectional.topStart,
                           child: _hasStory
                               ? Story(
-                                  text: _item.overview,
+                                  text: _story,
                                   lineCount: fitting,
                                   focusNode: widget.focusNode,
                                   onSelect: () => openAbout(context, _item),
@@ -250,7 +251,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                 ),
                 if (_hasStory)
                   Story(
-                    text: _item.overview,
+                    text: _story,
                     lineCount: isLarge ? 1 : (room.isLow || _item.type == BaseItemKind.series ? 2 : 3),
                     focusNode: widget.focusNode,
                     onSelect: () => openAbout(context, _item),
@@ -268,8 +269,13 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     child: child,
   );
 
+  String? get _story {
+    final reason = describeSuggestion(SessionScope.of(context).mixed.reasonOf(_item));
+    return reason == null ? _item.overview : [reason, ?_item.overview].join(' ');
+  }
+
   /// A card may not know yet that there is one.
-  bool get _hasStory => widget.isWaiting ? _item.overview?.isNotEmpty ?? false : hasAbout(_item);
+  bool get _hasStory => (_story?.isNotEmpty ?? false) || !widget.isWaiting && hasAbout(_item);
 
   /// Genres and who made it, in one line.
   String get _credits => [

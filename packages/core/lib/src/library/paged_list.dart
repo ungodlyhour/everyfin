@@ -9,14 +9,30 @@ typedef PageLoader<T> = Future<({List<T> items, int total})> Function(int start,
 
 /// A long list that loads the pages someone actually scrolls to, and lets go of those left far behind.
 class PagedList<T> {
-  PagedList({required PageLoader<T> load, required int pageSize}) : _load = load, _pageSize = pageSize;
+  PagedList({required PageLoader<T> load, required int pageSize, this.onFirstPage})
+    : _load = load,
+      _pageSize = pageSize;
 
   /// For what is known already.
   PagedList.of(List<T> items)
-    : _load = ((_, _) async => (items: items, total: items.length)),
+    : onFirstPage = null,
+      _load = ((_, _) async => (items: items, total: items.length)),
       _pageSize = items.length + 1,
       _total = items.length {
     _pages[0] = items;
+  }
+
+  /// When a list has an owner who looks after its first page and decides when to try again.
+  final void Function(bool received)? onFirstPage;
+
+  List<T>? get firstPage => _pages[0];
+  bool get isReadingFirst => _loading.containsKey(0);
+
+  /// A local change, before the server's list has caught up.
+  void replaceFirst(List<T> items) {
+    _total = (_total ?? 0) + items.length - (firstPage?.length ?? 0);
+    _pages[0] = items.take(_pageSize).toList();
+    revision.value++;
   }
 
   final PageLoader<T> _load;
@@ -122,11 +138,14 @@ class PagedList<T> {
 
     if (failure != null && isAwaited) {
       _failure = _failed[page] = failure;
-      if (failure is ServerUnreachable) {
+      if (failure is ServerUnreachable && onFirstPage == null) {
         _again ??= Timer(retryDelay, _askAgain);
       }
     }
     unawaited(_loading.remove(page));
+    if (page == 0) {
+      onFirstPage?.call(failure == null);
+    }
     revision.value++;
   }
 
@@ -164,7 +183,14 @@ class PagedList<T> {
   }
 
   /// Asks again for each page the next time it is looked at. What is here stays in view until then.
-  void refresh() {
+  void refresh({bool firstOnly = false}) {
+    if (firstOnly) {
+      // A change at the start can shift every offset. Discard late answers without
+      // asking again for pages that nobody is looking at now.
+      for (final page in _loading.keys.where((page) => page != 0)) {
+        _ahead.add((page, _version));
+      }
+    }
     _version++;
     // The first page too when there is none, because an empty list may have filled up.
     _stale
@@ -172,12 +198,14 @@ class PagedList<T> {
       ..addAll(_pages.keys);
     _loading.clear();
     _failed.clear();
-    revision.value++;
+    if (!firstOnly) {
+      revision.value++;
+    }
   }
 
   /// Asks again, waits for the start of the new version, and throws when that does not come.
-  Future<void> renew() async {
-    refresh();
+  Future<void> renew({bool firstOnly = false}) async {
+    refresh(firstOnly: firstOnly);
     await ensure(0);
     if (_failed[0] case final Exception failure) {
       throw failure;
@@ -186,15 +214,24 @@ class PagedList<T> {
 
   /// Takes out what is gone before a new version says so. The end of a page that others follow then has a gap, until
   /// [refresh] closes it.
-  void drop(bool Function(T item) test) {
+  bool drop(bool Function(T item) test) {
+    var dropped = false;
     _pages.updateAll((page, items) {
       final left = [...items.where((item) => !test(item))];
+      if (left.length == items.length) {
+        return items;
+      }
+
+      dropped = true;
       if ((page + 1) * _pageSize >= _total!) {
         _total = _total! - (items.length - left.length);
       }
       return left;
     });
-    revision.value++;
+    if (dropped) {
+      revision.value++;
+    }
+    return dropped;
   }
 
   void _touch(int page) {
@@ -218,9 +255,9 @@ class PagedList<T> {
     _pages
       ..remove(page)
       ..[page] = items
-      ..removeWhere((page, _) => page * _pageSize >= total);
+      ..removeWhere((page, _) => (page > 0 || onFirstPage == null) && page * _pageSize >= total);
     if (_pages.length > keptPages) {
-      final oldest = _pages.keys.first;
+      final oldest = _pages.keys.firstWhere((page) => page != 0 || onFirstPage == null);
       _pages.remove(oldest);
       _stale.remove(oldest);
     }

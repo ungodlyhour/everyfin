@@ -14,6 +14,7 @@ class BarPlace {
     this.picture,
     this.caption,
     this.sign,
+    this.count,
     this.isOpen = false,
     this.onHold,
   });
@@ -29,6 +30,8 @@ class BarPlace {
 
   /// Something to know about it, small beside the picture.
   final ({IconData icon, String label})? sign;
+
+  final ({int number, String label})? count;
 
   /// Whether it is where someone is.
   final bool isOpen;
@@ -130,7 +133,7 @@ class _PlacesBarState extends State<PlacesBar> {
       child: Semantics(
         button: true,
         selected: place.isOpen,
-        label: [place.label, ?place.caption, ?place.sign?.label].join(', '),
+        label: [place.label, ?place.caption, ?place.sign?.label, ?place.count?.label].join(', '),
         excludeSemantics: true,
         child: Container(
           margin: const EdgeInsets.all(2),
@@ -150,6 +153,25 @@ class _PlacesBarState extends State<PlacesBar> {
                     SizedBox.square(dimension: PlacesBar.iconSize, child: picture)
                   else
                     Icon(place.icon, size: PlacesBar.iconSize, color: color),
+                  if (place.count case (:final number, label: _))
+                    PositionedDirectional(
+                      start: 16,
+                      top: -5,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(color: Palette.text, borderRadius: BorderRadius.circular(12)),
+                        child: Text(
+                          number > 99 ? '99+' : '$number',
+                          style: TextStyles.small.copyWith(
+                            color: Palette.background,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (place.sign case (:final icon, label: _))
                     PositionedDirectional(end: -11, top: -5, child: _Sign(icon: icon)),
                 ],

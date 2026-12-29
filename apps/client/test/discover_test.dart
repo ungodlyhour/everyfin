@@ -54,14 +54,14 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('comes after the libraries when they connect, and says how much waits', (tester) async {
+    testWidgets('comes after Home when they connect, and says how much waits', (tester) async {
       final ctx = TestContext(tester, DiscoverServer([Wish(1), Wish(2)]).answers);
       await ctx.start();
 
       await ctx.session.seerr.connect(Uri.parse(seerrAddress));
       await ctx.settle();
 
-      expect(ctx.tabs, ['Search', 'Home', 'Films', 'Discover 2', 'Favourites', 'Settings']);
+      expect(ctx.tabs, ['Search', 'Home', 'Discover 2', 'Films', 'Favourites', 'Settings']);
       await ctx.finish();
     });
 
@@ -98,7 +98,7 @@ void main() {
       server.wishes.first.status = 2;
       await ctx.session.requests.countWaiting();
       await ctx.settle();
-      await ctx.press([left, left, left]);
+      await ctx.press([left]);
 
       expect(ctx.tabs, contains('Discover 1'));
       expect(ctx.isHighlighted('Films'), isTrue);
@@ -284,7 +284,7 @@ void main() {
       final ctx = await startWith(tester, DiscoverServer([Wish(1)]));
 
       // Resting on the tab opens it.
-      await ctx.press([up, right, right]);
+      await ctx.press([up, right]);
 
       expect(ctx.isHighlighted('Discover'), isTrue);
       expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Wish 1');
@@ -311,7 +311,6 @@ void main() {
     testWidgets('begins with its rows on a phone, where nothing is described that nobody is at', (tester) async {
       final server = DiscoverServer([Wish(1)]);
       final ctx = await startWith(tester, server, phone: const Size(390, 844));
-      await ctx.openPlace('Libraries');
       ctx.services.hands!.useFinger();
       await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
       await ctx.settle();
@@ -325,7 +324,6 @@ void main() {
 
     testWidgets('leads from the name of a row to all of it, under a finger', (tester) async {
       final ctx = await startWith(tester, DiscoverServer([Wish(1)]), phone: const Size(390, 844));
-      await ctx.openPlace('Libraries');
       ctx.services.hands!.useFinger();
       await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
       await ctx.settle();
@@ -415,7 +413,6 @@ void main() {
 
       testWidgets('on a phone', (tester) async {
         final ctx = await startWith(tester, newServer(), phone: const Size(390, 844));
-        await ctx.openPlace('Libraries');
         ctx.services.hands!.useFinger();
         await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
         await ctx.settle();

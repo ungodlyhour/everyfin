@@ -265,6 +265,33 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('Discover removes the buttons for other requests when access is withdrawn', (tester) async {
+    final ctx = await openDiscover(tester, DiscoverServer([]));
+    await ctx.press([down, down, down]);
+    expect(find.text('All'), findsOneWidget);
+    ctx.server.answers['GET /api/v1/auth/me'] = newSeerrPerson(permissions: 32);
+    await ctx.session.seerr.refreshPerson();
+    await ctx.settle();
+    expect(find.text('All'), findsNothing);
+    expect(find.text('Waiting'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('the open list loses other requests when access is withdrawn', (tester) async {
+    final ctx = await startWith(tester, DiscoverServer([Wish(1, askerId: 1), Wish(2)]));
+    openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.all);
+    await ctx.settle();
+    expect(ctx.lines, ['Wish 1', 'Wish 2']);
+
+    ctx.server.answers[_all] = const ServerUnreachable('silent');
+    ctx.server.answers['GET /api/v1/auth/me'] = newSeerrPerson(permissions: 32);
+    await ctx.session.seerr.refreshPerson();
+    await ctx.settle();
+    expect(ctx.tabs, isEmpty);
+    expect(ctx.lines, ['Wish 1']);
+    await ctx.finish();
+  });
+
   testWidgets('has nothing of others for someone who only asks', (tester) async {
     final ctx = await _openList(
       tester,
@@ -398,6 +425,8 @@ void main() {
         DiscoverServer(wishes, permissions: 32),
         answers: {for (final MapEntry(:key, :value) in names.entries) 'GET /api/v1/movie/$key': value},
       );
+      // Only the list needs names, so closing it leaves nobody who wants them.
+      ctx.session.preferences.hasHomeRequests.value = false;
       openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.own);
       await ctx.settle();
       return ctx;

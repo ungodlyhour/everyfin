@@ -16,6 +16,7 @@ import '../components/room.dart';
 import '../components/section_column.dart';
 import '../components/voice_panel.dart';
 import '../components/way_back.dart';
+import '../components/while_seen.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -95,6 +96,7 @@ class _SearchViewState extends State<SearchView> {
   final _places = FocusNode();
   late Search _search;
   Shelves _offered = Shelves();
+  List<Shelf>? _local;
   Shelves _found = Shelves();
   final _text = TextEditingController();
 
@@ -139,7 +141,16 @@ class _SearchViewState extends State<SearchView> {
         context,
       ).downloads?.revision.listen((_) => _session.here!.hasAny == _hasHere ? null : _noteHere()),
       // The row for what the library does not have comes or goes.
-      _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
+      _session.seerr.state.listen((_) {
+        _showOffers();
+        if (_searched.isEmpty) {
+          unawaited(_suggest());
+        } else {
+          unawaited(_find(_term));
+        }
+      }),
+      _session.discover.own.listen((_) => _showOffers()),
+      _session.mixed.row.listen((_) => _showOffers()),
       _session.names.revision.listen((_) => _onNames()),
     ];
     unawaited(_prepare());
@@ -215,6 +226,7 @@ class _SearchViewState extends State<SearchView> {
     _search = _session.newSearch(library);
     _offered.dispose();
     _offered = Shelves();
+    _local = null;
     unawaited(_offer(_search));
     if (_searched.isNotEmpty) {
       _below = const [];
@@ -226,7 +238,34 @@ class _SearchViewState extends State<SearchView> {
   Future<void> _offer(Search search) async {
     final rows = await search.getSuggestions();
     if (mounted && search == _search) {
-      _offered.show(rows);
+      _local = rows;
+      _showOffers();
+      if (_searched.isEmpty) {
+        unawaited(_suggest());
+      }
+    }
+  }
+
+  bool get _withRequests =>
+      _search.library == null && !_session.usesSimpleHome && _session.seerr.state.value == SeerrState.on;
+
+  void _showOffers() {
+    if (_local == null || !mounted) {
+      return;
+    }
+
+    final mixed = _withRequests ? _session.mixed.row.value : null;
+    _offered.show([if (_withRequests) ?_session.discover.own.value, if (mixed != null) mixed else ..._local!]);
+  }
+
+  Future<void> _suggest() async {
+    if (!_withRequests) {
+      return;
+    }
+
+    await _session.discover.ensureOwn();
+    if (mounted && _withRequests && _searched.isEmpty) {
+      await _session.mixed.load();
     }
   }
 
@@ -274,6 +313,7 @@ class _SearchViewState extends State<SearchView> {
       _searched = '';
       _isDialling = false;
     });
+    unawaited(_suggest());
   }
 
   Future<void> _find(String term) async {
@@ -589,11 +629,22 @@ class _SearchViewState extends State<SearchView> {
     final String name => name,
   };
 
-  Widget _panel() => Observe(
+  Widget _panel() => WhileSeen(
+    every: waitingLife,
+    onTurn: () {
+      if (_searched.isEmpty && _withRequests) {
+        _session.mixed.checkDay();
+      }
+    },
+    child: _shelves(),
+  );
+
+  Widget _shelves() => Observe(
     _session.preferences.searches,
     builder: (context, searches) => ShelvesView(
       key: ObjectKey(_shown),
       shelves: _shown,
+      renewAbove: _searched.isEmpty && _withRequests ? _session.discover.renewSuggestions : null,
       largePictures: widget.largePictures,
       focusNode: _results,
       isAutofocused: false,

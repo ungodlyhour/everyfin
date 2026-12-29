@@ -131,7 +131,7 @@ class SeerrConnection {
   /// Whether our server does it for this person or keeps it from them, and nobody connects anything here.
   final isUpToServer = Observable(false);
 
-  /// Goes up whenever another service may answer from now on. The number of a request says nothing there.
+  /// Goes up when the service or the account changes. A request number alone no longer identifies a request.
   final moves = Observable(0);
 
   /// What our server answers when it asks for them. Null while it does not.
@@ -141,7 +141,22 @@ class SeerrConnection {
   SeerrClient? _service;
   SeerrClient? _pictures;
   SeerrFacts? _facts;
-  SeerrPerson? _person;
+  SeerrPerson? _viewer;
+  int _identity = 0;
+
+  /// Cards already on screen follow a change in what this person can ask for.
+  final rights = Observable(0);
+
+  set _person(SeerrPerson? next) {
+    final previous = _viewer;
+    _viewer = next;
+    if (previous != null && next != null && previous.id != next.id) {
+      moves.value++;
+    }
+    if (previous != null && (previous.permissions != next?.permissions || previous.id != next?.id)) {
+      rights.value++;
+    }
+  }
 
   /// The one that works most often, as long as nobody knows.
   PictureWay _pictureWay = PictureWay.page;
@@ -162,7 +177,7 @@ class SeerrConnection {
   /// Null until the first answer.
   SeerrFacts? get facts => _facts;
 
-  SeerrPerson? get person => _person;
+  SeerrPerson? get person => _viewer;
 
   PictureWay get pictureWay => _pictureWay;
 
@@ -334,7 +349,16 @@ class SeerrConnection {
   }
 
   /// Asks again what this person may do.
-  Future<void> refreshPerson() => runWithoutPictures((service) async => _person = await service.getMe());
+  Future<void> refreshPerson() => runWithoutPictures(_identify);
+
+  /// Several pages can ask about rights together. Only the last question can change accounts.
+  Future<void> _identify(SeerrClient service) async {
+    final question = ++_identity;
+    final person = await service.getMe();
+    if (question == _identity && identical(service, _service)) {
+      _person = person;
+    }
+  }
 
   /// The same, and what the service can. Its owner can change that at any time.
   Future<void> refresh() =>
@@ -343,7 +367,7 @@ class SeerrConnection {
   /// A right was taken away since the last time, so whatever offers it has to go.
   Future<void> _followRights(SeerrClient service) async {
     try {
-      _person = await service.getMe();
+      await _identify(service);
     } on Exception catch (error) {
       _logger.debug('Nobody knows what they may do now: $error');
     }
@@ -478,9 +502,10 @@ class SeerrConnection {
 
   Future<void> _arriveThroughServer(SeerrClient service) async {
     final facts = service.getFacts()..ignore();
+    final question = ++_identity;
     final me = await service.getMe();
     final about = await facts;
-    if (!identical(service, _service)) {
+    if (question != _identity || !identical(service, _service)) {
       return;
     }
 
@@ -563,11 +588,15 @@ class SeerrConnection {
       _renewal ??= _checkSession(service, asked ?? service.getMe()).whenComplete(() => _renewal = null);
 
   Future<bool> _checkSession(SeerrClient service, Future<SeerrPerson> me) async {
+    final question = ++_identity;
     try {
-      _person = await me;
+      final person = await me;
+      if (question == _identity && identical(service, _service)) {
+        _person = person;
+      }
       return false;
     } on SeerrRefused catch (error) {
-      if (error.reason != Refusal.unclear || service.isThroughServer) {
+      if (question != _identity || error.reason != Refusal.unclear || service.isThroughServer) {
         rethrow;
       }
     }

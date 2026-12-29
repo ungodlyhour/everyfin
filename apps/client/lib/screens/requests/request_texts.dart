@@ -358,6 +358,14 @@ String describeSeason(Standing standing, {bool isKept = false}) => switch (stand
   _ => describeProgress(standing) ?? '',
 };
 
+String? describeSuggestion(SuggestionReason? reason) => switch (reason) {
+  (kind: ShelfKind.becauseWatched, :final name) => t('suggested_watched', {'name': name}),
+  (kind: ShelfKind.becauseLiked, :final name) => t('suggested_liked', {'name': name}),
+  (kind: ShelfKind.directedBy, :final name) => t('directed_by', {'names': name}),
+  (kind: ShelfKind.starring, :final name) => t('starring', {'name': name}),
+  _ => null,
+};
+
 /// Below a card: how it stands with it, and the year.
 Caption captionOutside(Requests requests, BaseItemDto item) =>
     _caption(nameOutside(item), _describeCard(requests, item));

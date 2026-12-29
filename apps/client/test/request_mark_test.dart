@@ -34,13 +34,13 @@ void main() {
 
   group('a card says in a sign and a word how it stands with', () {
     final cases = [
-      ('something free', null, null, '2019'),
+      ('something free', null, AppIcons.add, '2019'),
       ('something that waits', newMedia(2), AppIcons.schedule, 'Requested · 2019'),
       ('something approved', newMedia(3), AppIcons.schedule, 'Approved · 2019'),
       ('a download', newMedia(3, downloads: [halfThere]), AppIcons.onItsWay, 'in about 8 minutes'),
-      ('something partly there', newMedia(4), AppIcons.partlyThere, 'Partly there · 2019'),
-      ('something there', newMedia(5), AppIcons.play, '2019'),
-      ('something declined', newMedia(1, requests: [newRequestAnswer(3)]), null, '2019'),
+      ('something partly there', newMedia(4), null, 'Partly there · 2019'),
+      ('something there', newMedia(5), null, '2019'),
+      ('something declined', newMedia(1, requests: [newRequestAnswer(3)]), AppIcons.add, '2019'),
       ('something blocked', newMedia(6), null, '2019'),
     ];
     for (final (name, media, sign, detail) in cases) {
@@ -51,6 +51,9 @@ void main() {
         expect(tester.widgetList<Icon>(signs).map((icon) => icon.icon).where((icon) => icon != AppIcons.movie), [
           ?sign,
         ]);
+        if (sign == AppIcons.add) {
+          expect(tester.widget<Icon>(find.byIcon(AppIcons.add).first).semanticLabel, 'Not in your library');
+        }
         expect(find.text(detail), findsOneWidget);
         expect(find.byType(ProgressLine), sign == AppIcons.onItsWay ? findsOneWidget : findsNothing);
         await ctx.finish();
@@ -132,10 +135,15 @@ void main() {
     });
   });
 
-  testWidgets('the sign for a film of our library is said, as no word below it is', (tester) async {
-    final ctx = await openRow(tester, OutsideServer(film: newMedia(5)));
+  testWidgets('a plus says that the title is missing', (tester) async {
+    final ctx = await openRow(tester, OutsideServer());
+    expect(tester.widget<Icon>(find.byIcon(AppIcons.add)).semanticLabel, 'Not in your library');
+    await ctx.finish();
+  });
 
-    expect(find.bySemanticsLabel(RegExp('In your library')), findsOneWidget);
+  testWidgets('without permission there is no plus', (tester) async {
+    final ctx = await openRow(tester, OutsideServer(permissions: 0));
+    expect(find.byIcon(AppIcons.add), findsNothing);
     await ctx.finish();
   });
 

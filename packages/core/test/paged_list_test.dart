@@ -51,6 +51,37 @@ void main() {
   });
 
   group('renew', () {
+    for (final delayed in [false, true]) {
+      test('after a new first page, a ${delayed ? "late" : "cached"} page has the right offsets on return', () async {
+        final old = Completer<void>();
+        final items = [1, 2, 3];
+        final starts = <int>[];
+        final sut = PagedList<int>(
+          pageSize: 2,
+          load: (start, limit) async {
+            starts.add(start);
+            final page = items.skip(start).take(limit).toList();
+            final total = items.length;
+            if (delayed && start > 0) {
+              await old.future;
+            }
+            return (items: page, total: total);
+          },
+        );
+        await sut.ensure(0);
+        final later = sut.ensure(2);
+        await pumpEventQueue();
+        items.insert(0, 0);
+        await sut.renew(firstOnly: true);
+        old.complete();
+        await later;
+        expect(starts, [0, 2, 0]);
+        await sut.ensure(3);
+        expect([sut[0], sut[1], sut[2], sut[3]], items);
+        expect(starts, [0, 2, 0, 2]);
+      });
+    }
+
     test('waits for the new version', () async {
       var version = 0;
       final sut = PagedList<int>(pageSize: 2, load: (_, _) async => (items: [++version], total: 1));

@@ -46,6 +46,7 @@ import 'person_sheet.dart';
 import 'picks/picks_page.dart';
 import 'remote/control_screen.dart';
 import 'remote/group_panel.dart';
+import 'requests/arrival_messages.dart';
 import 'requests/discover_view.dart';
 import 'screen_corner.dart';
 import 'search_view.dart';
@@ -238,6 +239,7 @@ class _TabsState extends State<_Tabs> {
   static const _hereId = 'here';
 
   final _navigation = FocusNode();
+  late final ArrivalMessages _messages;
 
   /// By the place. Those in the bar stay as they were left. Of all others there is only the open one, as on a TV.
   final _pages = <String, _Page>{};
@@ -308,20 +310,21 @@ class _TabsState extends State<_Tabs> {
       hasName: false,
       builder: (node) => widget.isAway ? _buildAway(t('home'), node) : HomeView(focusNode: node),
     ),
+    // It also stays while the service is away, because one that comes and goes would move the others.
+    if (SeerrState.withPage.contains(_session.seerr.state.value))
+      _Tab(
+        id: _discoverId,
+        label: t('discover'),
+        barIcon: AppIcons.look,
+        count: _session.requests.waiting.value,
+        builder: (node) => DiscoverView(focusNode: node),
+      ),
     for (final view in widget.views)
       _Tab(
         id: view.id!,
         label: view.name ?? '',
         barIcon: iconOf(view),
         builder: (node) => widget.isAway ? _buildAway(view.name ?? '', node) : _once(node, () => tabFor(view, node)),
-      ),
-    // It also stays while the service is away, because one that comes and goes would move the others.
-    if (SeerrState.withPage.contains(_session.seerr.state.value))
-      _Tab(
-        id: _discoverId,
-        label: t('discover'),
-        count: _session.requests.waiting.value,
-        builder: (node) => DiscoverView(focusNode: node),
       ),
     if (_hasHere)
       _Tab(
@@ -362,11 +365,19 @@ class _TabsState extends State<_Tabs> {
 
   Widget _once(FocusNode node, Widget Function() build) => widget.areKept ? LoadingPanel(focusNode: node) : build();
 
-  /// The places in the bar, by which of them has a page of its own for one library.
-  List<_Tab> get _barTabs => [
-    for (final id in [_homeId, _librariesId, ?_session.home.thirdPlaceIn(widget.views)?.id, _searchId])
-      _tabs[_indexOf(id)],
-  ];
+  List<_Tab> get _barTabs {
+    final hasDiscover = _indexOf(_discoverId) >= 0;
+    return [
+      for (final id in [
+        _homeId,
+        if (hasDiscover) _discoverId,
+        _librariesId,
+        if (!hasDiscover) ?_session.home.thirdPlaceIn(widget.views)?.id,
+        _searchId,
+      ])
+        _tabs[_indexOf(id)],
+    ];
+  }
 
   @override
   void didChangeDependencies() {
@@ -404,8 +415,13 @@ class _TabsState extends State<_Tabs> {
         ? _homeIndex
         : followHighlight(_highlighted, from: [for (final tab in old) tab.id], to: [for (final tab in _tabs) tab.id]);
     _index = index < 0 ? _highlighted : index;
+    if (index < 0 && _place?.value == open) {
+      _place?.value = _index == _homeIndex ? null : _tabs[_index].id;
+    } else if (!_hasChosen && _place?.value == _discoverId && _indexOf(_discoverId) >= 0) {
+      _index = _highlighted = _indexOf(_discoverId);
+    }
     _dropPages();
-    if (index < 0 && hadFocus) {
+    if (open != _tabs[_index].id && hadFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _page.node.requestFocus());
     }
   }
@@ -445,6 +461,7 @@ class _TabsState extends State<_Tabs> {
   @override
   void initState() {
     super.initState();
+    _messages = ArrivalMessages(context);
     _checkFirstPage();
     if (_platform case WithLaunchers(launchers: final Launchers launchers) when launchers.mayAsk) {
       _menuOffer = waitForHome(context, launchers, () => !widget.areKept && _index == _homeIndex);
@@ -525,6 +542,7 @@ class _TabsState extends State<_Tabs> {
 
   @override
   void dispose() {
+    _messages.dispose();
     unawaited(_places.cancel());
     for (final stop in _stops) {
       stop();
@@ -639,6 +657,9 @@ class _TabsState extends State<_Tabs> {
     }
 
     if (_tabs[_index].id == _searchId) {
+      if (_session.seerr.state.value == SeerrState.on) {
+        unawaited(_session.discover.renewSuggestions());
+      }
       final old = _pages.remove(_searchId)!;
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       setState(() {});
@@ -755,6 +776,7 @@ class _TabsState extends State<_Tabs> {
           BarPlace(
             label: tab.label,
             icon: tab.barIcon,
+            count: tab.count == 0 ? null : (number: tab.count, label: plural('requests_waiting', tab.count)),
             // It is the way to every library, also to one that was opened while there was a line.
             isOpen: tab.id == open || tab.id == _librariesId && tabs.every((other) => other.id != open),
             onSelect: () => _select(_indexOf(tab.id)),
@@ -787,6 +809,7 @@ class _TabsState extends State<_Tabs> {
     ),
     child: WhileInFront(
       every: waitingLife,
+      needsSight: true,
       onTurn: _askAgain,
       child: NewVersionHost(
         isFree: !widget.areKept && _index == _homeIndex,

@@ -335,11 +335,13 @@ class _ShelfView extends StatefulWidget {
 
 class _ShelfViewState extends State<_ShelfView> {
   late final Requests _requests = SessionScope.of(context).requests;
+  late final Home? _home = widget.shelf.id == Home.requestsId ? SessionScope.of(context).home : null;
 
   @override
   void initState() {
     super.initState();
     widget.focusNode.addListener(_onFocus);
+    _home?.requests.hold(this, held: widget.focusNode.hasFocus);
     unawaited(widget.shelf.ensure());
   }
 
@@ -356,11 +358,13 @@ class _ShelfViewState extends State<_ShelfView> {
   @override
   void dispose() {
     widget.focusNode.removeListener(_onFocus);
+    _home?.requests.hold(this, held: false);
     super.dispose();
   }
 
   /// A row that failed is worth another try when the remote gets there.
   void _onFocus() {
+    _home?.requests.hold(this, held: widget.focusNode.hasFocus);
     if (widget.focusNode.hasFocus && widget.shelf.items.value == null && widget.shelf.failure.value != null) {
       unawaited(widget.shelf.retry());
     }
@@ -387,7 +391,8 @@ class _ShelfViewState extends State<_ShelfView> {
           _requests.revision,
           builder: (_, _) => AskedFor(entryOf: _entryOf, child: _row(items, failure)),
         ),
-        Shelf(whole: _?) => Observe(_requests.revision, builder: (_, _) => _row(items, failure)),
+        Shelf(whole: _?) ||
+        Shelf(kind: ShelfKind.forYou) => Observe(_requests.revision, builder: (_, _) => _row(items, failure)),
         // The cards show how far it is.
         Shelf(isOnAir: true) => EveryMinute(builder: (_, _) => _row(items, failure)),
         _ => _row(items, failure),
@@ -421,8 +426,15 @@ class _ShelfViewState extends State<_ShelfView> {
   );
 
   Caption _caption(BaseItemDto item) => switch (widget.shelf.kind) {
+    ShelfKind.forYou when item.isOutside && _requests.canRequest(item) => (
+      title: nameOutside(item),
+      detail: t('not_in_library'),
+    ),
     ShelfKind.waitingRequests => captionWaiting(_requests, item, _entryOf(item)!),
-    ShelfKind.ownRequests => captionOwn(_requests, item, _entryOf(item)!),
+    ShelfKind.ownRequests => switch (_entryOf(item)) {
+      final entry? => captionOwn(_requests, item, entry),
+      null => captionOutside(_requests, item),
+    },
     _ => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
   };
 
@@ -433,7 +445,7 @@ class _ShelfViewState extends State<_ShelfView> {
   }
 
   /// Where there is always more to see than in the row.
-  static const _openEnded = {ShelfKind.genre, ShelfKind.waitingRequests, ShelfKind.ownRequests};
+  static const _openEnded = {ShelfKind.genre, ShelfKind.forYou, ShelfKind.waitingRequests, ShelfKind.ownRequests};
 
   /// Null where the row has everything already.
   VoidCallback? get _showAll {
@@ -443,6 +455,12 @@ class _ShelfViewState extends State<_ShelfView> {
     }
 
     final open = switch (shelf) {
+      Shelf(kind: ShelfKind.forYou) => () => openOutsideList(
+        context,
+        title: widget.title,
+        items: PagedList.of(shelf.items.value!),
+        suggestions: SessionScope.of(context).mixed.row,
+      ),
       Shelf(kind: ShelfKind.waitingRequests) => () => openRequests(context, filter: RequestFilter.waiting),
       Shelf(kind: ShelfKind.ownRequests) => () => openRequests(context, filter: RequestFilter.own),
       Shelf(:final ItemQuery all) => () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf)),
@@ -537,6 +555,7 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
     ShelfKind.starring => t('starring', name),
     ShelfKind.suggestions => t('suggestions'),
+    ShelfKind.forYou => t('suggestions_for_you'),
     ShelfKind.bestMatches => t('best_matches'),
     ShelfKind.genre || ShelfKind.pinned || ShelfKind.outsideRow => shelf.name ?? '',
     ShelfKind.day => describeDay(shelf.day!, today: today),
@@ -588,6 +607,7 @@ CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
   ShelfKind.directedBy ||
   ShelfKind.starring ||
   ShelfKind.suggestions ||
+  ShelfKind.forYou ||
   ShelfKind.bestMatches ||
   ShelfKind.genre ||
   ShelfKind.notInLibrary ||

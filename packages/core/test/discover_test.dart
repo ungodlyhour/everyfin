@@ -37,17 +37,21 @@ void main() {
     Map<String, Object?> answers, {
     int permissions = 16 | 32,
   }) {
-    final (:server, sut: requests, :connection, :logger) = newContext({
-      _rows: [newRow(4), newRow(5)],
-      _count: const {'pending': 0},
-      _own: newEntries(const []),
-      _all: newEntries(const []),
-      _trending: newPage([newCard(1)]),
-      'GET /api/v1/discover/movies': newPage([newCard(2)]),
-      for (var number = 1; number <= 30; number++) 'GET /api/v1/movie/$number': newTitle(number),
-      ...answers,
-    }, permissions: permissions);
-    final sut = Discover(connection: connection, requests: requests, now: () => now, logger: logger);
+    final (:server, sut: requests, :connection, :logger) = newContext(
+      {
+        _rows: [newRow(4), newRow(5)],
+        _count: const {'pending': 0},
+        _own: newEntries(const []),
+        _all: newEntries(const []),
+        _trending: newPage([newCard(1)]),
+        'GET /api/v1/discover/movies': newPage([newCard(2)]),
+        for (var number = 1; number <= 30; number++) 'GET /api/v1/movie/$number': newTitle(number),
+        ...answers,
+      },
+      permissions: permissions,
+      now: () => now,
+    );
+    final sut = Discover(connection: connection, requests: requests, logger: logger);
     return (server: server, sut: sut, requests: requests, connection: connection);
   }
 
@@ -58,6 +62,55 @@ void main() {
   List<String?> namesIn(Discover sut, ShelfKind kind) => [
     for (final item in rowOf(sut, kind).items.value ?? const <BaseItemDto>[]) item.name,
   ];
+
+  for (final filter in [RequestFilter.all, RequestFilter.waiting]) {
+    test('losing access clears the ${filter.name} list and a late answer cannot restore it', () async {
+      final others = newEntries([newRequest(4, asker: 3)]);
+      final (:server, :sut, :requests, :connection) = newDiscover({
+        _count: const {'pending': 1},
+        _all: others,
+      });
+      await sut.load();
+      final list = sut.openList(filter);
+      await list.ensure(0);
+      expect(list.total, 1);
+      final held = Completer<Object?>();
+      server.answers[_all] = held;
+      final reading = list.renew();
+      await pumpEventQueue();
+      server.me = {...server.me, 'permissions': 32};
+      await connection.refreshPerson();
+      expect(sut.openList(filter)[0], isNull);
+      held.complete(others);
+      await reading;
+      expect(list[0], isNull);
+      expect(sut.openList(filter)[0], isNull);
+      expect(requests.waiting.value, 0);
+      expect(kindsOf(sut), isNot(contains(ShelfKind.waitingRequests)));
+    });
+  }
+
+  test('a failed first check does not count as a recent answer when opening the list', () async {
+    final (:server, :sut, requests: _, connection: _) = newDiscover({_own: const ServerUnreachable('away')});
+    await sut.ensureOwn();
+    server.answers[_own] = newEntries([newRequest(2)]);
+    final list = sut.openList(RequestFilter.own);
+    await pumpEventQueue();
+    expect(list.total, 1);
+  });
+
+  test('opening an old empty list shows what they requested elsewhere', () async {
+    final (:server, :sut, requests: _, connection: _) = newDiscover({});
+    await sut.ensureOwn();
+    now = now.add(waitingLife);
+    server.answers[_own] = newEntries([newRequest(2)]);
+    final list = sut.openList(RequestFilter.own);
+    expect(list.total, 0);
+    expect(sut.openList(RequestFilter.own), same(list));
+    await pumpEventQueue();
+    expect(list.total, 1);
+    expect(server.to('/api/v1/user/2/requests'), hasLength(2));
+  });
 
   group('the rows', () {
     test('are those whoever runs the service set up, in their order', () async {
@@ -469,23 +522,23 @@ void main() {
     });
 
     test('is asked for again as long as something in it can change', () async {
-      final (:server, :sut, requests: _, connection: _) = newDiscover({
+      final (:server, :sut, :requests, connection: _) = newDiscover({
         _own: newEntries([newRequest(4, status: 2)]),
       });
       int asked() => server.asked.where((call) => call == 'GET /user/2/requests').length;
-      sut.keepUp();
+      requests.own.keepUp();
       await pumpEventQueue();
       expect(asked(), 0);
       await sut.load();
       await rowOf(sut, ShelfKind.ownRequests).ensure();
 
       server.answers[_own] = newEntries([changed(newRequest(4, status: 5), now)]);
-      sut.keepUp();
+      requests.own.keepUp();
       await pumpEventQueue();
       expect(asked(), 2);
       expect(sut.ownFor(rowOf(sut, ShelfKind.ownRequests).items.value!.single)!.standing, Standing.there);
 
-      sut.keepUp();
+      requests.own.keepUp();
       await pumpEventQueue();
       expect(asked(), 2);
     });

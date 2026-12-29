@@ -50,6 +50,7 @@ class FakeServer implements ApiTransport, FileReader {
   /// Files by their path. A file that is an [Exception] cannot be fetched, and one that is another reader comes from there.
   final files = <String, Object>{};
   final requests = <ApiRequest>[];
+  Duration? seerrDelay;
 
   /// Whether nobody gets there.
   bool isAway = false;
@@ -72,6 +73,10 @@ class FakeServer implements ApiTransport, FileReader {
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
+    if (seerrDelay case final delay?
+        when request.uri.path.startsWith('/api/v1/') || request.uri.path.startsWith('/imageproxy/')) {
+      await Future<void>.delayed(delay);
+    }
     if (isAway) {
       throw const ServerUnreachable('away');
     }

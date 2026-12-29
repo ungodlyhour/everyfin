@@ -16,6 +16,8 @@ class Toast {
     this.text, {
     this.title,
     this.icon,
+    this.picture,
+    this.onTap,
     this.subject,
     this.isAboutPeople = false,
     this.duration = noticeDuration,
@@ -24,6 +26,8 @@ class Toast {
   final String? title;
   final String text;
   final IconData? icon;
+  final Widget? picture;
+  final VoidCallback? onTap;
 
   /// A newer toast about the same thing takes the place of the older one.
   final String? subject;
@@ -41,6 +45,7 @@ class Toasts {
 
   /// Whether nobody is to be told anything right now.
   final bool Function() _isQuiet;
+  bool get isQuiet => _isQuiet();
 
   final shown = Observable<List<Toast>>(const []);
 
@@ -111,31 +116,29 @@ class ToastHost extends StatelessWidget {
                 : null,
             start: start,
             end: sides.end,
-            child: IgnorePointer(
-              child: Observe(
-                toasts.shown,
-                builder: (context, shown) {
-                  final messages = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: 12,
-                    children: [
-                      for (final toast in shown)
-                        _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
-                    ],
-                  );
-                  return fold.across == null
-                      ? messages
-                      : Align(
-                          alignment: AlignmentDirectional.bottomEnd,
-                          child: SingleChildScrollView(
-                            primary: false,
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: messages,
-                          ),
-                        );
-                },
-              ),
+            child: Observe(
+              toasts.shown,
+              builder: (context, shown) {
+                final messages = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 12,
+                  children: [
+                    for (final toast in shown)
+                      _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
+                  ],
+                );
+                return fold.across == null
+                    ? messages
+                    : Align(
+                        alignment: AlignmentDirectional.bottomEnd,
+                        child: SingleChildScrollView(
+                          primary: false,
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: messages,
+                        ),
+                      );
+              },
             ),
           ),
         ),
@@ -170,14 +173,32 @@ class _ToastViewState extends State<_ToastView> {
   }
 
   @override
-  Widget build(BuildContext context) => switch (widget.toast) {
-    Toast(:final text, :final title, :final icon) => Notice(text, title: title, icon: icon),
-  };
+  Widget build(BuildContext context) {
+    final Toast(:text, :title, :icon, :picture, :onTap) = widget.toast;
+    final notice = Notice(text, title: title, icon: icon, picture: picture);
+    if (onTap == null) {
+      return IgnorePointer(child: notice);
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          widget.onOver();
+          onTap();
+        },
+        child: notice,
+      ),
+    );
+  }
 }
 
 /// A short message in front of a page, for as long as it is there.
 class Notice extends StatelessWidget {
-  const Notice(this.text, {super.key, this.title, this.icon});
+  const Notice(this.text, {super.key, this.title, this.icon, this.picture});
+
+  final Widget? picture;
 
   static const _width = 440.0;
 
@@ -196,6 +217,7 @@ class Notice extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 14,
         children: [
+          ?picture,
           if (icon case final IconData icon) Icon(icon, size: 24, color: Palette.accent),
           Flexible(
             child: Column(

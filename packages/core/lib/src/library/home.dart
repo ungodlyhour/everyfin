@@ -97,7 +97,12 @@ class Home {
     for (final setting in [preferences.nextUpDays, preferences.isRewatching]) {
       setting.listen((_) => shelves.reload(const {ShelfKind.nextUp, ShelfKind.keepWatching}));
     }
-    for (final setting in [preferences.isNextUpMerged, preferences.pinnedRows]) {
+    for (final setting in [
+      preferences.isNextUpMerged,
+      preferences.pinnedRows,
+      preferences.requestsAt,
+      preferences.hasHomeRequests,
+    ]) {
       setting.listen((_) => _arrangeSoon());
     }
     preferences.hasSuggestions.listen((_) => _suggest());
@@ -142,7 +147,18 @@ class Home {
   ];
 
   /// Those in [slots] and what someone pinned between them.
-  late final rows = HomeRows(preferences: _preferences, slots: slots.length);
+  late final rows = HomeRows(preferences: _preferences, slots: slots.length, afterWatching: _afterWatching);
+
+  int _afterWatching() {
+    final watching = [
+      for (final i in slots.asMap().keys)
+        if (_merged.contains(sectionIn(i))) i,
+    ];
+    return (_preferences.isNextUpMerged.value ? watching.firstOrNull : watching.lastOrNull) ?? -1;
+  }
+
+  static const requestsId = 'home requests';
+  late final requests = HomeRequests(rows, _arrange);
 
   /// The one someone opened last, for whoever goes on from there to search.
   final lastLibrary = Observable<BaseItemDto?>(null);
@@ -241,14 +257,7 @@ class Home {
 
     _isSuggesting = true;
     await shelves.ensure();
-    final configuration = _profile.user.value?.configuration;
-    final isChanged = await _suggestions.renew(
-      _views!,
-      leftOut: {
-        for (final id in [...?configuration?.myMediaExcludes, ...?configuration?.latestItemsExcludes])
-          id.replaceAll('-', ''),
-      },
-    );
+    final isChanged = await _suggestions.renew(_views!, leftOut: leftOut);
     _isSuggesting = false;
     if (isChanged) {
       _arrange();
@@ -256,6 +265,17 @@ class Home {
     }
     isUp.value = true;
   }
+
+  Set<String> get leftOut {
+    final configuration = _profile.user.value?.configuration;
+    return {
+      for (final id in [...?configuration?.myMediaExcludes, ...?configuration?.latestItemsExcludes])
+        id.replaceAll('-', ''),
+    };
+  }
+
+  Future<KeptSuggestions> suggestedToday({required bool renew}) =>
+      _suggestions.today(_views ?? const [], leftOut: leftOut, renew: renew);
 
   void _onChange() {
     final change = _library.change;
@@ -319,6 +339,7 @@ class Home {
       for (final row in rows.all)
         ...switch (row) {
           PinnedRow() => [_pinned(row)],
+          RequestsRow() => [if (_preferences.hasHomeRequests.value) ?requests.shown],
           HomeSlot(:final index) => switch (sectionIn(index)) {
             final section when isNew(section) => _shelvesFor(section, views),
             _ => const [],

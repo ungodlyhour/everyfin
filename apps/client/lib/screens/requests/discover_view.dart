@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -28,36 +30,53 @@ class DiscoverView extends StatefulWidget {
 
 class _DiscoverViewState extends State<DiscoverView> {
   late final Session _session = SessionScope.of(context);
-  final _reload = Observable(0);
-  late final void Function() _stop;
+  bool? _visible;
 
   @override
-  void initState() {
-    super.initState();
-    // Someone who was signed out is back.
-    _stop = _session.seerr.state.listen((state) => state == SeerrState.on ? _reload.value++ : null);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
+    _session.requests.own.watch(this, visible: visible);
+    if (visible && _visible == false) {
+      _session.discover.revisit();
+    }
+    _visible = visible;
   }
 
   @override
   void dispose() {
-    _stop();
+    _session.requests.own.watch(this, visible: false);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final discover = _session.discover;
-    final rows = _buildRows();
-    return Observe(
-      discover.shelves.revision,
-      builder: (_, _) =>
-          WhileSeen(every: discover.refreshAfter ?? requestRefresh, onTurn: discover.keepUp, child: rows),
-    );
-  }
+  Widget build(BuildContext context) => Observe(
+    _session.seerr.state,
+    builder: (context, state) {
+      if (state != SeerrState.on) {
+        final reason = state == SeerrState.signedOut ? Refusal.signedOut : Refusal.noAccount;
+        return explainOutside(
+          context,
+          SeerrRefused(reason),
+          () => unawaited(_session.seerr.refreshPerson().onError<Exception>((_, _) {})),
+          focusNode: widget.focusNode,
+        );
+      }
+
+      return Observe(
+        _session.seerr.moves,
+        builder: (context, moves) => WhileSeen(
+          key: ValueKey(moves),
+          every: waitingLife,
+          onTurn: _session.discover.revisit,
+          child: Observe(_session.seerr.rights, builder: (_, _) => _buildRows()),
+        ),
+      );
+    },
+  );
 
   Widget _buildRows() => LoadView(
     load: _session.discover.load,
-    reloadOn: _reload,
     focusNode: widget.focusNode,
     onFailure: (context, error, retry) => explainOutside(context, error, retry, focusNode: widget.focusNode),
     builder: (context, _) => Hands.canTouch(context) || Room.of(context).isTight
@@ -65,6 +84,7 @@ class _DiscoverViewState extends State<DiscoverView> {
             padding: EdgeInsets.only(top: Room.of(context).headTop),
             child: ShelvesView(
               shelves: _session.discover.shelves,
+              renewAbove: _session.discover.renewSuggestions,
               focusNode: widget.focusNode,
               emptyMessage: t('discover_empty'),
               below: [_requestsSection(context)],
@@ -72,6 +92,7 @@ class _DiscoverViewState extends State<DiscoverView> {
           )
         : ShelvesWithHeading(
             shelves: _session.discover.shelves,
+            renewAbove: _session.discover.renewSuggestions,
             focusNode: widget.focusNode,
             emptyMessage: t('discover_empty'),
             below: [_requestsSection(context)],

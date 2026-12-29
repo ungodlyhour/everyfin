@@ -17,6 +17,7 @@ void main() {
     for (final row in sut.all)
       switch (row) {
         HomeSlot(:final index) => index,
+        RequestsRow() => 'requests',
         PinnedRow(:final name) => name,
       },
   ];
@@ -26,6 +27,20 @@ void main() {
   setUp(() {
     store = MemoryStore();
     sut = open();
+  });
+
+  test('requests follow watching until moved, and their place belongs to this person', () {
+    HomeRows rows(String id) =>
+        HomeRows(preferences: PersonPreferences(store, id), slots: 3, afterWatching: () => 1)..offersRequests = true;
+    sut = rows('a');
+    expect(order(), [0, 1, 'requests', 2]);
+    sut.move(const RequestsRow(), under: null);
+    sut = rows('a');
+    expect(order(), ['requests', 0, 1, 2]);
+    sut = rows('b');
+    expect(order(), [0, 1, 'requests', 2]);
+    sut.offersRequests = false;
+    expect(order(), [0, 1, 2]);
   });
 
   test('HomeRows puts what is new below everything, and once', () {

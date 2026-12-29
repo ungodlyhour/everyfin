@@ -15,7 +15,7 @@ import 'seerr_server.dart';
 
 const _public = 'GET /api/v1/settings/public';
 const _elsewhere = 'http://films.example.org:5055';
-const _where = "You'll find it as Discover among your libraries, and at the end of every search.";
+const _where = "You'll find Discover beside Home and requests in Search.";
 
 /// The service, but only at [host].
 Object? Function(ApiRequest) _onlyAt(String host) =>

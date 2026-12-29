@@ -1128,6 +1128,7 @@ const waitingLife = Duration(minutes: 5);
 
 /// How long someone hears of what has arrived, or was declined.
 const recentRequestAge = Duration(days: 14);
+const recentArrivalAge = Duration(days: 3);
 
 /// TMDB has no more pages of a list than this, whatever it says.
 const tmdbPageLimit = 500;

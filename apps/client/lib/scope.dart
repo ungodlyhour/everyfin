@@ -520,6 +520,7 @@ class Session {
     logger: _services.logger,
   )..state.listen((_) => _services._noteSecrets());
   late final requests = Requests(
+    preferences: preferences,
     connection: seerr,
     client: client,
     profile: profile,
@@ -529,7 +530,28 @@ class Session {
   );
 
   /// The rows of the page for looking around there. Kept so that they are still there when someone comes back to them.
-  late final discover = Discover(connection: seerr, requests: requests, now: _services.now, logger: _services.logger);
+  late final discover = Discover(connection: seerr, requests: requests, logger: _services.logger, mixed: mixed);
+
+  late final mixed = MixedSuggestions(
+    library: library,
+    client: client,
+    home: home,
+    profile: profile,
+    preferences: preferences,
+    connection: seerr,
+    requests: requests,
+    logger: _services.logger,
+  );
+
+  late final requestNews = RequestNews(
+    discover: discover,
+    requests: requests,
+    connection: seerr,
+    home: home,
+    preferences: preferences,
+    library: library,
+    logger: _services.logger,
+  );
 
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);

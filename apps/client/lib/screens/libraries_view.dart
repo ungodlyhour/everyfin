@@ -10,7 +10,6 @@ import '../components/item_card.dart';
 import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
-import '../components/outside_gate.dart';
 import '../components/picture_card.dart';
 import '../components/pressable.dart';
 import '../components/pull_to_load.dart';
@@ -28,7 +27,6 @@ import 'downloads/here_link.dart';
 import 'favorites_view.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
-import 'requests/discover_view.dart';
 
 /// Asks which of these libraries has a place of its own in the bar.
 Future<void> chooseThirdPlace(BuildContext context, List<BaseItemDto> views) async {
@@ -135,7 +133,7 @@ class _LibrariesViewState extends State<LibrariesView> {
   Widget build(BuildContext context) => PullToLoad(
     onLoad: _renew,
     child: ObserveAll(
-      [_session.seerr.state, _session.requests.waiting, ?ServicesScope.of(context).downloads?.revision],
+      [?ServicesScope.of(context).downloads?.revision],
       builder: (context) {
         final (:columns, :card) = _gridOn(context);
         return SectionColumn(
@@ -161,33 +159,16 @@ class _LibrariesViewState extends State<LibrariesView> {
               icon: AppIcons.favorite,
               onSelect: () => _openPlace(t('favorites'), (node) => FavoritesView(focusNode: node)),
             ),
-            if (SeerrState.withPage.contains(_session.seerr.state.value))
-              _link(
-                t('discover'),
-                icon: AppIcons.requests,
-                detail: switch (_session.requests.waiting.value) {
-                  0 => null,
-                  final count => plural('requests_waiting', count),
-                },
-                onSelect: () => _openPlace(
-                  t('discover'),
-                  (node) => OutsideGate(
-                    openIn: SeerrState.withPage,
-                    child: DiscoverView(focusNode: node),
-                  ),
-                ),
-              ),
           ],
         );
       },
     ),
   );
 
-  Section _link(String label, {required IconData icon, String? detail, required VoidCallback onSelect}) => Section(
+  Section _link(String label, {required IconData icon, required VoidCallback onSelect}) => Section(
     id: label,
     height: OptionList.defaultRowHeight * RoomText.growthOf(context),
-    builder: (node, {required isAutofocused}) =>
-        _Link(label: label, icon: icon, detail: detail, focusNode: node, onSelect: onSelect),
+    builder: (node, {required isAutofocused}) => _Link(label: label, icon: icon, focusNode: node, onSelect: onSelect),
   );
 }
 
@@ -286,17 +267,10 @@ class _LineState extends State<_Line> {
 
 /// The way to a page, as wide as the page.
 class _Link extends StatelessWidget {
-  const _Link({
-    required this.label,
-    required this.icon,
-    required this.detail,
-    required this.focusNode,
-    required this.onSelect,
-  });
+  const _Link({required this.label, required this.icon, required this.focusNode, required this.onSelect});
 
   final String label;
   final IconData icon;
-  final String? detail;
   final FocusNode focusNode;
   final VoidCallback onSelect;
 
@@ -311,7 +285,7 @@ class _Link extends StatelessWidget {
         alignment: AlignmentDirectional.centerEnd,
         children: [
           OptionRow(
-            option: Option(value: null, label: label, detail: detail, icon: icon),
+            option: Option(value: null, label: label, icon: icon),
             isFocused: isFocused,
             isSelected: false,
           ),

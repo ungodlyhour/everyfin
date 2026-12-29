@@ -34,6 +34,7 @@ enum ShelfKind {
   directedBy,
   starring,
   suggestions,
+  forYou,
   genre,
 
   /// What someone put on their home screen. [Shelf.subject] says what it is.
@@ -265,6 +266,7 @@ class Shelf {
       ShelfKind.latest => isShown || change.isIn(view!),
       ShelfKind.genre ||
       ShelfKind.suggestions ||
+      ShelfKind.forYou ||
       ShelfKind.bestMatches ||
       ShelfKind.becauseWatched ||
       ShelfKind.becauseLiked ||

@@ -5,7 +5,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../library/paged_list.dart';
 import '../library/shelf.dart';
+import '../observable.dart';
 import '../ports.dart';
+import 'mixed_suggestions.dart';
 import 'outside_item.dart';
 import 'requests.dart';
 import 'seerr_connection.dart';
@@ -13,16 +15,15 @@ import 'standing.dart';
 
 /// The rows of the page of what there is elsewhere. Kept so that they are still there when someone comes back to them.
 class Discover {
-  Discover({
-    required SeerrConnection connection,
-    required Requests requests,
-    required DateTime Function() now,
-    required Logger logger,
-  }) : _connection = connection,
-       _requests = requests,
-       _now = now,
-       _logger = logger {
+  Discover({required SeerrConnection connection, required Requests requests, required Logger logger, this.mixed})
+    : _connection = connection,
+      _requests = requests,
+      _logger = logger {
+    mixed?.row.listen((_) => _arrange());
     connection.state.listen(_onState);
+    requests.own.revision.listen((_) => _receive());
+    connection.moves.listen((_) => _reset());
+    connection.rights.listen((_) => _lists.clear());
     requests.waiting.listen((_) => _onCount());
     requests.acts.listen((_) => _onAct());
     requests.cards.revision.listen((_) => _onCard());
@@ -43,28 +44,37 @@ class Discover {
 
   final SeerrConnection _connection;
   final Requests _requests;
-  final DateTime Function() _now;
   final Logger _logger;
 
   final shelves = Shelves();
+  final MixedSuggestions? mixed;
 
   /// Those that whoever runs the service set up. Null until the first answer.
   List<Shelf>? _rows;
   DateTime? _askedAt;
   Future<void>? _loading;
+  int _turn = 0;
 
   /// Only there while they have something in them.
   _RequestRow? _waiting;
   _RequestRow? _own;
+  final own = Observable<Shelf?>(null);
 
-  /// What they asked for, in the order of its row.
-  List<RequestEntry> _ownEntries = const [];
+  /// In display order. The first page of the list itself is newest first.
+  List<RequestEntry> get entries {
+    final since = _requests.now().subtract(recentRequestAge);
+    return [
+      for (final standing in _ownOrder)
+        for (final entry in _requests.own.entries)
+          if (entry.standing == standing &&
+              (!_passing.contains(standing) || _requests.own.arrivalOf(entry).isAfter(since)) &&
+              !_requests.isSettled(entry.request))
+            entry,
+    ];
+  }
 
   /// What the rows of requests were last taken from.
   final _lists = <RequestFilter, PagedList<RequestEntry>>{};
-
-  /// Goes up with every question about their own requests, so that an older answer can be told.
-  int _question = 0;
 
   /// Asks which rows there are. With rows from before it is done at once, and renews them behind when they are old.
   Future<void> load() async {
@@ -73,10 +83,26 @@ class Discover {
       return _loadRows();
     }
 
-    unawaited(_isOld ? _renew() : Future.wait([_requests.countWaiting(), reloadRequests()]));
+    unawaited(mixed?.load());
+    unawaited(
+      _isOld
+          ? _renew()
+          : Future.wait([
+              _requests.countWaiting(),
+              shelves.reload(const {ShelfKind.waitingRequests}),
+              ensureOwn(),
+            ]),
+    );
   }
 
-  bool get _isOld => _now().difference(_askedAt!) >= discoverLife;
+  void revisit() {
+    if (_rows != null && _isOld) {
+      unawaited(_renew());
+    }
+    mixed?.checkDay();
+  }
+
+  bool get _isOld => _requests.now().difference(_askedAt!) >= discoverLife;
 
   Future<void> _renew() async {
     try {
@@ -87,10 +113,17 @@ class Discover {
     }
   }
 
-  Future<void> _loadRows() => _loading ??= _askForRows().whenComplete(() => _loading = null);
+  Future<void> _loadRows() {
+    final turn = _turn;
+    return _loading ??= _getRows(turn).whenComplete(() {
+      if (turn == _turn) {
+        _loading = null;
+      }
+    });
+  }
 
   /// Everything at once, with what they could do before. That can have changed since.
-  Future<void> _askForRows() async {
+  Future<void> _getRows(int turn) async {
     final couldDecide = _connection.person?.canDecide;
     unawaited(_connection.prepare());
     if (_rows == null && _requests.waiting.value > 0) {
@@ -98,13 +131,14 @@ class Discover {
       unawaited(_waiting!.shelf.ensure());
     }
     final rows = _openRows();
-    await Future.wait([rows, _connection.refresh(), _requests.countWaiting(), _askForOwn()]);
+    await Future.wait([rows, _connection.refresh(), _requests.countWaiting(), ensureOwn()]);
     if (couldDecide != null && couldDecide != _connection.person?.canDecide) {
       await _requests.countWaiting();
     }
-    if (SeerrState.connected.contains(_connection.state.value)) {
+    if (turn == _turn && _connection.state.value == SeerrState.on) {
       _rows = await rows;
-      _askedAt = _now();
+      unawaited(mixed?.load());
+      _askedAt = _requests.now();
       _arrange();
     }
   }
@@ -113,78 +147,52 @@ class Discover {
     for (final row in await _connection.runWithoutPictures((service) => service.getRows())) _requests.newShelf(row),
   ];
 
+  Future<void> renewSuggestions() => Future.wait([refreshOwn(), ?mixed?.load(renew: true)]);
+
   /// After something was asked for or decided. A row that has nothing left goes.
   Future<void> reloadRequests() => Future.wait([
     shelves.reload(const {ShelfKind.waitingRequests}),
-    _reloadOwn(),
+    refreshOwn(),
   ]);
 
-  Future<void> _reloadOwn() async {
-    await _askForOwn();
+  Future<void> ensureOwn() => _requests.own.ensure();
+
+  Future<void> refreshOwn() async {
+    await _requests.own.refresh();
+    if (_own?.shelf.items.value != null) {
+      await _own!.shelf.ensure();
+    }
+  }
+
+  void _receive() {
+    final previous = _own;
+    _own = entries.isEmpty ? null : previous ?? _newOwn();
+    if (_own != null && _own == previous) {
+      unawaited(_own!.shelf.renew());
+    }
+    own.value = _own?.shelf;
     _arrange();
-    await shelves.reload(const {ShelfKind.ownRequests});
-  }
-
-  Duration? get refreshAfter {
-    final now = _now();
-    Duration? after;
-    for (final entry in _ownEntries) {
-      final wait = entry.refreshAfter(now);
-      if (wait != null && (after == null || wait < after)) {
-        after = wait;
-      }
-    }
-    return after;
-  }
-
-  bool _isAsking = false;
-
-  /// Asks again for what this person requested, as long as some of it can stand otherwise by now.
-  void keepUp() {
-    if (!_isAsking && _own != null && refreshAfter != null) {
-      unawaited(_reloadOwn());
-    }
-  }
-
-  /// Without an answer the row stays, or stays away.
-  Future<void> _askForOwn() async {
-    final question = ++_question;
-    _isAsking = true;
-    try {
-      final own = await _getOwn();
-      if (question == _question) {
-        _ownEntries = own;
-      }
-    } on Exception catch (error) {
-      _logger.debug('Nobody knows what they asked for: $error');
-    } finally {
-      if (question == _question) {
-        _isAsking = false;
-      }
-    }
-  }
-
-  Future<List<RequestEntry>> _getOwn() async {
-    final entries = await _startList(RequestFilter.own, limit: pageSize);
-    final since = _now().subtract(recentRequestAge);
-    return [
-      for (final standing in _ownOrder)
-        for (final entry in entries)
-          if (entry.standing == standing && (!_passing.contains(standing) || entry.request.changedAt.isAfter(since)))
-            entry,
-    ];
   }
 
   Future<List<RequestEntry>> _startList(RequestFilter filter, {required int limit}) async {
+    final turn = _turn;
+    final rights = _connection.rights.value;
     final list = _requests.newRequestList(filter);
     final entries = await list.take(limit);
-    _lists[filter] = list;
+    if (turn == _turn && rights == _connection.rights.value) {
+      _lists[filter] = list;
+    }
     return entries;
   }
 
-  /// All requests of a kind. What a row has the start of is there at once, and asked for again.
+  /// Keep the current lines visible while renewing an old answer.
   PagedList<RequestEntry> openList(RequestFilter filter) {
-    final list = _lists[filter] ?? _requests.newRequestList(filter);
+    if (filter == RequestFilter.own) {
+      unawaited(ensureOwn());
+      return _requests.own.list;
+    }
+
+    final list = _lists.putIfAbsent(filter, () => _requests.newRequestList(filter));
     _requests.renewList(list, filter);
     return list;
   }
@@ -196,8 +204,7 @@ class Discover {
     }
 
     _waiting = _requests.waiting.value > 0 ? _waiting ?? _newWaiting() : null;
-    _own = _ownEntries.any((entry) => !_requests.isSettled(entry.request)) ? _own ?? _newOwn() : null;
-    shelves.show([?_waiting?.shelf, ?_own?.shelf, ...rows]);
+    shelves.show([?_waiting?.shelf, ?_own?.shelf, ?mixed?.row.value, ...rows]);
   }
 
   /// It first asks everything that downloads for it, which can take long.
@@ -209,17 +216,19 @@ class Discover {
   );
 
   _RequestRow _newOwn() =>
-      _RequestRow(ShelfKind.ownRequests, ask: () async => _ownEntries, requests: _requests, logger: _logger);
+      _RequestRow(ShelfKind.ownRequests, ask: () async => entries, requests: _requests, logger: _logger);
 
   void _onState(SeerrState state) {
-    if (SeerrState.withPage.contains(state)) {
-      return;
+    if (state != SeerrState.on) {
+      _reset();
     }
+  }
 
-    _question++;
+  void _reset() {
+    _turn++;
     _loading = null;
     _rows = _waiting = _own = null;
-    _ownEntries = const [];
+    own.value = null;
     _lists.clear();
     shelves.show(const []);
   }
@@ -234,7 +243,7 @@ class Discover {
     _waiting?.dropSettled();
     _own?.dropSettled();
     if (_rows != null || _loading != null) {
-      unawaited(reloadRequests());
+      unawaited(shelves.reload(const {ShelfKind.waitingRequests}));
     }
   }
 
@@ -248,11 +257,11 @@ class Discover {
 
   /// The title page may have heard of an approval since the list came.
   RequestEntry? ownFor(BaseItemDto item) {
-    final entry = _own?.entries[item.id];
+    final entry = entries.where((entry) => entry.request.title == item.outside).firstOrNull;
     if (entry != null && entry.standing == Standing.waiting) {
       final report = _requests.reportOf(item);
       for (final request in report.requests) {
-        if (request.id == entry.request.id && request.status == RequestStatus.approved) {
+        if (request.isSame(entry.request) && request.status == RequestStatus.approved) {
           return (request: request, report: report);
         }
       }

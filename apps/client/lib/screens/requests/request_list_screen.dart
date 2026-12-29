@@ -62,25 +62,38 @@ class RequestListScreen extends StatefulWidget {
 class _RequestListScreenState extends State<RequestListScreen> {
   /// Focus waits here until there are requests.
   final _content = FocusNode()..requestFocus();
-  final _reload = Observable(0);
   late final Session _session = SessionScope.of(context);
 
   /// They stay while someone looks at another.
-  late final Map<RequestFilter, PagedList<RequestEntry>> _lists;
+  late Map<RequestFilter, PagedList<RequestEntry>> _lists;
   late final List<void Function()> _stops;
 
   @override
   void initState() {
     super.initState();
-    _lists = {for (final filter in requestFiltersOf(_session.seerr.person)) filter: _session.discover.openList(filter)};
+    _openLists();
     _stops = [
+      _session.seerr.moves.listen((_) => setState(_openLists)),
+      _session.seerr.rights.listen((_) => setState(_openLists)),
       _session.requests.acts.listen((_) => _lists.forEach(_renew)),
       // Someone who was signed out is back.
-      _session.seerr.state.listen((state) => state == SeerrState.on ? _reload.value++ : null),
+      _session.seerr.state.listen((state) {
+        if (SeerrState.connected.contains(state)) {
+          setState(_openLists);
+        }
+      }),
     ];
   }
 
-  void _renew(RequestFilter filter, PagedList<RequestEntry> list) => _session.requests.renewList(list, filter);
+  void _openLists() {
+    _lists = {for (final filter in requestFiltersOf(_session.seerr.person)) filter: _session.discover.openList(filter)};
+  }
+
+  void _renew(RequestFilter filter, PagedList<RequestEntry> list) {
+    if (filter != RequestFilter.own) {
+      _session.requests.renewList(list, filter);
+    }
+  }
 
   @override
   void dispose() {
@@ -96,6 +109,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
     child: ColoredBox(
       color: Palette.background,
       child: Stack(
+        key: ObjectKey(_lists),
         children: [
           Positioned.fill(
             child: _lists.length == 1
@@ -130,7 +144,8 @@ class _RequestListScreenState extends State<RequestListScreen> {
     final list = _lists[filter]!;
     return LoadView(
       load: () => _open(list),
-      reloadOn: _reload,
+      retries: filter != RequestFilter.own,
+      reloadOn: filter == RequestFilter.own ? _session.requests.own.revision : null,
       focusNode: node,
       onFailure: (context, error, retry) => explainOutside(context, error, retry, focusNode: node),
       builder: (_, _) => _RequestLines(list: list, filter: filter, focusNode: node),
@@ -187,6 +202,7 @@ class _RequestLinesState extends State<_RequestLines> {
 
   @override
   void dispose() {
+    _session.requests.own.watch(this, visible: false);
     for (final stop in _stops) {
       stop();
     }
@@ -266,6 +282,13 @@ class _RequestLinesState extends State<_RequestLines> {
 
   @override
   Widget build(BuildContext context) {
+    final lines = _count == 0 ? _buildEmpty() : _buildLines(context);
+    if (widget.filter == RequestFilter.own) {
+      final visible = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
+      _session.requests.own.watch(this, visible: visible, pace: visible ? _refreshAfter : null);
+      return lines;
+    }
+
     final after = _refreshAfter;
     return WhileSeen(
       every: after ?? requestRefresh,
@@ -274,7 +297,7 @@ class _RequestLinesState extends State<_RequestLines> {
           _session.requests.renewList(widget.list, widget.filter);
         }
       },
-      child: _count == 0 ? _buildEmpty() : _buildLines(context),
+      child: lines,
     );
   }
 
@@ -290,7 +313,7 @@ class _RequestLinesState extends State<_RequestLines> {
   Widget _buildLines(BuildContext context) => Padding(
     padding: Room.marginsOf(context, inset: 12),
     child: PullToLoad(
-      onLoad: widget.list.renew,
+      onLoad: widget.filter == RequestFilter.own ? _session.requests.own.refresh : widget.list.renew,
       child: RowList(
         count: _count,
         index: _index,
