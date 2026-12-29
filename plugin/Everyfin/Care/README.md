@@ -29,10 +29,12 @@ As for limits, an API key can use these two addresses. Everybody else gets a 403
 - `GET people` lists [all accounts](../../examples/care/people.json), each with the IDs of their chosen helpers and a `rev` for that choice.
 - `PUT people/<id>` replaces the helpers of this person alone. Send the [new list](../../examples/care/set.json) with the `rev` last seen for them. The answer is their updated entry from `people`. To take everybody off send an empty list.
 
+`rev` is a string. Send it back unchanged. A new account starts with `""`. The first change gives `"1"`, the next `"2"` and so on for this person alone. Removing the last helper still advances the counter. Choices saved before there were counters keep their old revision (the sorted IDs joined with dots) until the first change.
+
 A missing list or revision, a repeated ID or choosing the person themselves gives a 400. A missing account or a new choice involving a disabled account gives a 404. An old `rev` gives a 409. Ask again before changing anything. The dashboard saves only the people whose choices changed and checks all of them before saving any.
 
 ## When it counts
 
 Ask `HomeCare.MayLookAfter(who, whom)` on every request, with the signed-in person's ID and the ID of the person whose page it is. A saved answer from `about` cannot grant access. A helper cannot pass on the right to look after somebody else's page.
 
-Only the IDs of the two sides go into the plugin's settings. Names, administrator rights and whether both accounts are enabled come from Jellyfin each time. Disabling an account suspends the choice until it is enabled again. An administrator can still remove it meanwhile. Deleting an account ends it even if someone takes the same name.
+The plugin keeps the account IDs and revision counters in its settings. Names, administrator rights and whether both accounts are enabled come from Jellyfin each time. Disabling an account suspends the choice until it is enabled again. An administrator can still remove it meanwhile. Deleting an account ends it even if someone takes the same name.

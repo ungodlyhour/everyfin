@@ -158,5 +158,5 @@ internal sealed class WatchingFeature(Kept kept, Removals removed, ILibraryManag
         return Results.Json(new { state = remove ? "removed" : "restored", changed }, JsonSerializerOptions.Web);
     }
 
-    private sealed record Settings(bool IsOn);
+    internal sealed record Settings(bool IsOn);
 }

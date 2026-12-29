@@ -62,6 +62,20 @@ public sealed class Kept(IApplicationPaths paths)
     public T? GetNote<T>(string feature, Person? person = null)
         where T : class
     {
+        try
+        {
+            return ReadNote<T>(feature, person);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Null for broken JSON. A missing file is reported separately to features that preserve broken notes.</summary>
+    internal T? ReadNote<T>(string feature, Person? person)
+        where T : class
+    {
         lock (_turn)
         {
             try
@@ -69,7 +83,7 @@ public sealed class Kept(IApplicationPaths paths)
                 using var file = File.OpenRead(GetNoteFile(feature, person));
                 return JsonSerializer.Deserialize<T>(file, Json);
             }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException)
+            catch (JsonException)
             {
                 return null;
             }
@@ -82,6 +96,18 @@ public sealed class Kept(IApplicationPaths paths)
         lock (_turn)
         {
             Write(GetNoteFile(feature, person), note);
+        }
+    }
+
+    internal void KeepBrokenNote(string feature, Person person)
+    {
+        lock (_turn)
+        {
+            if (!_isOver)
+            {
+                var file = GetNoteFile(feature, person);
+                File.Move(file, $"{file}.broken-{Guid.NewGuid():N}");
+            }
         }
     }
 

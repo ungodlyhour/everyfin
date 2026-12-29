@@ -102,6 +102,17 @@ public sealed class CareFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_administrator_alone_has_nobody_to_look_after()
+    {
+        _sut.Accounts[Guid.Parse(Kim)].SetPermission(PermissionKind.IsAdministrator, true);
+        _sut.Accounts.Remove(Guid.Parse(Rose));
+        _sut.People.Remove(Guid.Parse(Rose));
+        var offer = await About(Kim);
+        Assert.False((bool)offer["looksAfter"]!);
+        Assert.False((bool)offer["on"]!);
+    }
+
+    [Fact]
     public async Task Administrators_can_look_after_everybody_while_they_are_administrators()
     {
         var kim = _sut.Accounts[Guid.Parse(Kim)];
@@ -158,7 +169,7 @@ public sealed class CareFeatureTests : IAsyncLifetime
     {
         await Set(Rose, [Kim]);
         Assert.Equal(HttpStatusCode.OK, (await Find(Kim, Rose)).Status);
-        Assert.Equal(HttpStatusCode.OK, (await Set(Rose, [], Kim)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Set(Rose, [], "1")).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await Find(Kim, Rose)).Status);
         foreach (var id in new[] { Rose, Kim })
         {
@@ -185,8 +196,8 @@ public sealed class CareFeatureTests : IAsyncLifetime
         user.SetPermission(PermissionKind.IsDisabled, false);
         Assert.Equal(HttpStatusCode.OK, (await Find(Kim, Rose)).Status);
         user.SetPermission(PermissionKind.IsDisabled, true);
-        Assert.Equal(HttpStatusCode.OK, (await Set(Rose, [], Kim)).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await Set(Rose, [Kim])).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Set(Rose, [], "1")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Set(Rose, [Kim], "2")).Status);
 
         user.SetPermission(PermissionKind.IsDisabled, false);
         Assert.Equal(HttpStatusCode.NotFound, (await Find(Kim, Rose)).Status);
@@ -210,7 +221,7 @@ public sealed class CareFeatureTests : IAsyncLifetime
         Check("care/neither", await Me(again));
         Check("care/neither", await Me(other));
         Assert.DoesNotContain(id, (await _sut.AskAs(Admin, People)).Says!.ToJsonString(), StringComparison.Ordinal);
-        Assert.Equal(HttpStatusCode.NotFound, (await Set(Rose, [Kim])).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Set(Rose, [Kim], "2")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Set(again, [other])).Status);
         Assert.DoesNotContain(user.Id.ToString(), File.ReadAllText(_sut.At("config/everyfin.json")), StringComparison.Ordinal);
     }
@@ -230,14 +241,39 @@ public sealed class CareFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Returning_to_no_helpers_does_not_make_an_old_tab_current_even_after_a_restart()
+    {
+        var added = (await Set(Rose, [Kim])).Says!;
+        await Set(Rose, [], (string)added["rev"]!);
+        Assert.Equal(HttpStatusCode.Conflict, (await Set(Rose, [Kim])).Status);
+        Assert.Equal("", (string?)(await Account(Kim))["rev"]);
+        var users = _sut.Services.GetRequiredService<IUserManager>();
+        var later = new HomeCare(new Kept(_sut.Paths), new People(users), users);
+        Assert.Equal("2", later.Accounts().Single(one => one.Id == Rose).Rev);
+        Assert.Equal(Problem.Changed, later.Change(new() { [Rose] = new("", [Kim]) }).Problem);
+        Assert.Equal("3", later.Change(new() { [Rose] = new("2", [Kim]) }).Saved!.Rev);
+    }
+
+    [Fact]
+    public void A_choice_saved_before_counters_keeps_its_revision_until_the_first_change()
+    {
+        var kept = new Kept(_sut.Paths);
+        kept.SetSettings("care", new { people = new Dictionary<Guid, Guid[]> { [Guid.Parse(Rose)] = [Guid.Parse(Kim)] } });
+        var users = _sut.Services.GetRequiredService<IUserManager>();
+        var care = new HomeCare(kept, new People(users), users);
+        Assert.Equal(Kim, care.Accounts().Single(one => one.Id == Rose).Rev);
+        Assert.Equal("1", care.Change(new() { [Rose] = new(Kim, []) }).Saved!.Rev);
+    }
+
+    [Fact]
     public async Task An_old_copy_cannot_give_somebody_back_the_right_to_look_after_a_page()
     {
         var tom = _sut.AddAccount("Tom");
         await Set(Rose, [Kim]);
-        await Set(Rose, [], Kim);
-        Assert.Equal(HttpStatusCode.Conflict, (await Set(Rose, [Kim, tom], Kim)).Status);
+        await Set(Rose, [], "1");
+        Assert.Equal(HttpStatusCode.Conflict, (await Set(Rose, [Kim, tom], "1")).Status);
         Assert.Equal("Somebody else has changed who looks after a home page. Load this page again.",
-            await Save(new() { [Kim] = new("", [tom]), [Rose] = new(Kim, [Kim, tom]) }));
+            await Save(new() { [Kim] = new("", [tom]), [Rose] = new("1", [Kim, tom]) }));
         Check("care/neither", await Me(Kim));
         Check("care/neither", await Me(Rose));
     }

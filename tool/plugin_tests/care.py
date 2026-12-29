@@ -43,9 +43,16 @@ def check(jellyfin):
     expect("somebody else's page", ask(other, person), hidden)
     expect("only an administrator can change the choice", ask(helper, person, "PUT", {"helpers": [tom], "rev": saved["rev"]})[0], 403)
 
-    jellyfin.call("PUT", person, {"helpers": [], "rev": saved["rev"]})
+    cleared = jellyfin.call("PUT", person, {"helpers": [], "rev": saved["rev"]})
     expect("taken off", [ask(helper, me), ask(owner, me), ask(helper, person)], [EMPTY, EMPTY, hidden])
-    jellyfin.call("PUT", person, choice)
+    expect("revision after taking off the last helper", (saved["rev"], cleared["rev"]), ("1", "2"))
+    expect("an old tab cannot put the helper back", ask(jellyfin.identity(), person, "PUT", choice)[0], 409)
+    expect("the helper is still off", ask(helper, me), EMPTY)
+    choices = {one["id"]: one["rev"] for one in jellyfin.call("GET", f"{API}/people")["people"]}
+    expect("a counter for this person alone", (choices[rose], choices[tom]), ("2", ""))
+    again = jellyfin.call("PUT", person, choice | {"rev": cleared["rev"]})
+    expect("the same helpers again", again["rev"], "3")
+    expect("an earlier copy of this list", ask(jellyfin.identity(), person, "PUT", {"helpers": [tom], "rev": saved["rev"]})[0], 409)
     policy = jellyfin.call("GET", f"/Users/{kim}")["Policy"]
     jellyfin.call("POST", f"/Users/{kim}/Policy", policy | {"IsDisabled": True})
     expect("a disabled account", ask(owner, me), EMPTY)

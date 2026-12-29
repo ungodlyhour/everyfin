@@ -66,10 +66,10 @@ class Tuner:
 class App:
     """An app for Jellyfin of somebody. It hears what the server sends it, and obeys if it is one of those that do."""
 
-    def __init__(self, jellyfin, name, obeys=True, is_heard=True, device=None):
+    def __init__(self, jellyfin, name, obeys=True, is_heard=True, device=None, client="limits-test"):
         self.jellyfin, self.name, self.obeys, self.device = jellyfin, name, obeys, device or f"app-of-{name}"
         self.host = self.find_host(jellyfin)
-        self.identity = f'MediaBrowser Client="limits-test", Device="{self.device}", DeviceId="{self.device}", Version="1"'
+        self.identity = f'MediaBrowser Client="{client}", Device="{self.device}", DeviceId="{self.device}", Version="1"'
         signed_in = self.ask("POST", "/Users/AuthenticateByName", {"Username": name, "Pw": PASSWORD})[1]
         self.token, self.id = signed_in["AccessToken"], signed_in["User"]["Id"]
         self.identity += f', Token="{self.token}"'

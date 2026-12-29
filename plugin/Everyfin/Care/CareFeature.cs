@@ -13,7 +13,7 @@ internal sealed class CareFeature(HomeCare care) : Feature
     {
         var user = care.Active(person.Id);
         var administrator = user is not null && HomeCare.IsAdministrator(user);
-        var looksAfter = administrator || (user is not null && care.LookedAfterBy(user).Any());
+        var looksAfter = user is not null && care.LookedAfterBy(user).Any();
         var hasHelpers = user is not null && care.HelpersOf(person.Id).Any();
         return new() { ["on"] = looksAfter || hasHelpers, ["administrator"] = administrator, ["looksAfter"] = looksAfter, ["hasHelpers"] = hasHelpers };
     }

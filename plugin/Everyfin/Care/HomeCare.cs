@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
@@ -34,10 +35,10 @@ internal sealed class HomeCare(Kept kept, People people, IUserManager users)
 
     public IEnumerable<Account> Accounts()
     {
-        var settings = _settings;
         var all = All();
+        var settings = Current(all);
         return all.Values.OrderBy(user => user.Username, StringComparer.OrdinalIgnoreCase)
-            .Select(user => Show(user, Named(settings, user.Id).Where(all.ContainsKey)));
+            .Select(user => Show(user, settings));
     }
 
     /// <summary>The page changes several people at once. If one choice is out of date none of them is saved.</summary>
@@ -51,8 +52,7 @@ internal sealed class HomeCare(Kept kept, People people, IUserManager users)
             }
 
             var all = All();
-            var named = _settings.People.Where(pair => all.ContainsKey(pair.Key))
-                .ToDictionary(pair => pair.Key, pair => pair.Value.Where(all.ContainsKey).ToHashSet());
+            var next = Current(all);
             Account? saved = null;
             foreach (var (id, choice) in changes)
             {
@@ -66,8 +66,8 @@ internal sealed class HomeCare(Kept kept, People people, IUserManager users)
                     return (Problem.Invalid, null);
                 }
 
-                var before = named.GetValueOrDefault(whom) ?? [];
-                if (Show(person, before).Rev != choice.Rev)
+                var before = next.People.GetValueOrDefault(whom) ?? [];
+                if (Show(person, next).Rev != choice.Rev)
                 {
                     return (Problem.Changed, null);
                 }
@@ -87,13 +87,16 @@ internal sealed class HomeCare(Kept kept, People people, IUserManager users)
                     }
                 }
 
-                named[whom] = helpers;
-                saved = Show(person, helpers);
+                if (!before.SetEquals(helpers))
+                {
+                    next.Set(whom, helpers);
+                }
+
+                saved = Show(person, next);
             }
 
             if (saved is not null)
             {
-                var next = new Settings(named.Where(pair => pair.Value.Count > 0).ToDictionary());
                 kept.SetSettings(Name, next);
                 _settings = next;
             }
@@ -118,10 +121,49 @@ internal sealed class HomeCare(Kept kept, People people, IUserManager users)
 
     private Dictionary<Guid, User> All() => people.GetIds().Select(users.GetUserById).OfType<User>().ToDictionary(user => user.Id);
 
-    private static Account Show(User user, IEnumerable<Guid> helpers) =>
-        new(user.Id.ToString("N"), user.Username, IsDisabled(user), [.. helpers.Select(id => id.ToString("N")).Order(StringComparer.Ordinal)]);
+    private Settings Current(Dictionary<Guid, User> all)
+    {
+        var saved = _settings;
+        var next = new Settings([]) { Revisions = saved.Revisions.Where(pair => all.ContainsKey(pair.Key)).ToDictionary() };
+        foreach (var (id, helpers) in saved.People.Where(pair => all.ContainsKey(pair.Key)))
+        {
+            if (helpers.All(all.ContainsKey))
+            {
+                next.People[id] = helpers;
+            }
+            else
+            {
+                next.Set(id, helpers.Where(all.ContainsKey).ToHashSet());
+            }
+        }
 
-    private sealed record Settings(Dictionary<Guid, HashSet<Guid>> People);
+        return next;
+    }
+
+    private static Account Show(User user, Settings settings)
+    {
+        var helpers = Named(settings, user.Id).Select(id => id.ToString("N")).Order(StringComparer.Ordinal).ToArray();
+        var rev = settings.Revisions.TryGetValue(user.Id, out var count) ? count.ToString(CultureInfo.InvariantCulture) : string.Join('.', helpers);
+        return new(user.Id.ToString("N"), user.Username, IsDisabled(user), helpers, rev);
+    }
+
+    private sealed record Settings(Dictionary<Guid, HashSet<Guid>> People)
+    {
+        public Dictionary<Guid, long> Revisions { get; init; } = [];
+
+        public void Set(Guid id, HashSet<Guid> helpers)
+        {
+            Revisions[id] = Revisions.GetValueOrDefault(id) + 1;
+            if (helpers.Count == 0)
+            {
+                People.Remove(id);
+            }
+            else
+            {
+                People[id] = helpers;
+            }
+        }
+    }
 }
 
 internal enum Problem
@@ -131,9 +173,6 @@ internal enum Problem
     Changed,
 }
 
-internal sealed record Account(string Id, string Name, bool Disabled, string[] Helpers)
-{
-    public string Rev => string.Join('.', Helpers);
-}
+internal sealed record Account(string Id, string Name, bool Disabled, string[] Helpers, string Rev);
 
 public sealed record Choice(string? Rev, string[]? Helpers);

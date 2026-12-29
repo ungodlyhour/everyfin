@@ -111,6 +111,10 @@ In Everyfin itself you find the same as "Time for children" in the settings, und
 
 If you turn the plugin off or take it off, the limits end.
 
+## The simple home page
+
+Someone you trust can look after six places on your home page from their phone, leave a few words with a film or start it on your TV. They cannot see what you watch. As an administrator, open Settings in Everyfin, choose "People I look after", pick the person and turn on "Simple home page". Under "Who looks after this page" you can choose who else may help.
+
 ## Pick for us
 
 Two people have searched for a film for longer than it takes. With this, everybody who sits there comes in with their own account, and the server finds films and series that suit all of them: what each of them may see, by their age, tags and libraries, what nobody has begun, and what is not too long. What was watched to its end then counts as watched for all of them.

@@ -45,6 +45,9 @@ internal sealed class Removals
 
     public ImmutableHashSet<Guid> For(Guid person) => _all.GetValueOrDefault(person, ImmutableHashSet<Guid>.Empty);
 
+    public ImmutableHashSet<Guid> LeftOut(Guid person) =>
+        _kept.GetSettings<WatchingFeature.Settings>(WatchingFeature.Name) is { IsOn: false } ? [] : For(person);
+
     public bool Change(Guid person, Guid title, bool remove)
     {
         lock (_turn)

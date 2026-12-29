@@ -1,0 +1,14 @@
+{
+  "on": false, "subtitles": "off", "rev": 2,
+  "places": [
+    {
+      "title": "dced0000000000000000000000000001", "words": "For Sunday", "at": "2026-12-27T12:00:00Z", "stamp": 1,
+      "from": "Anna", "opened": false, "programme": null, "version": null, "start": "dced0000000000000000000000000001"
+    },
+    {
+      "title": "carry", "words": null, "at": "2026-12-27T12:00:00Z", "stamp": 2,
+      "from": null, "opened": true, "programme": null, "version": null, "start": "dced0000000000000000000000000002"
+    },
+    null, null, null, null
+  ]
+}
