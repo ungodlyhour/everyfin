@@ -81,6 +81,9 @@ abstract final class AppIcons {
   static const smallWindow = IconData(0xe4c2, fontFamily: _family);
   static const hidePicture = IconData(0xe30d, fontFamily: _family);
   static const devices = IconData(0xe1cb, fontFamily: _family);
+  static const computer = IconData(0xe185, fontFamily: _family);
+  static const apps = IconData(0xe08f, fontFamily: _family);
+  static const gamepad = IconData(0xe5e8, fontFamily: _family);
   static const signOutAll = IconData(0xe4b1, fontFamily: _family);
   static const display = IconData(0xe687, fontFamily: _family);
   static const date = IconData(0xe66a, fontFamily: _family);

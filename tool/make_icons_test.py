@@ -30,6 +30,14 @@ class Shape(unittest.TestCase):
             clearance = min(math.dist(here, there) for here in outer for there in inner)
             self.assertAlmostEqual(clearance, make_icons.GAP, delta=1)
 
+    def test_steam_puts_the_name_over_the_sky_itself_but_needs_it_on_both_covers(self):
+        pictures = {file: svg for file, svg, _ in make_icons.make_steam_pictures()}
+        self.assertEqual({file for file, svg in pictures.items() if make_icons.SOURCE["name"] in svg}, {"portrait", "landscape", "logo"})
+        self.assertNotIn("<rect", pictures["logo"])
+        self.assertEqual(set(pictures), {"portrait", "landscape", "hero", "logo", "icon"})
+        for file, size in [("portrait", "600 900"), ("landscape", "920 430"), ("hero", "1920 620")]:
+            self.assertIn(f'viewBox="0 0 {size}"', pictures[file])
+
     def test_an_apple_tv_has_every_part_in_one_layer_and_sees_through_all_but_the_last(self):
         layers = {place.split("/")[1]: svg for place, svg, _ in make_icons.make_tv_pictures() if place.startswith("Small")}
         colours = COLOURS[make_icons.FIRST]

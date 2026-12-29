@@ -8,6 +8,10 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../app_icon.dart';
 import 'browser_page.dart';
 
+abstract interface class WithLaunchers {
+  Launchers? get launchers;
+}
+
 /// Pictures from servers. Those that are kept stay on this device as long as there is room.
 abstract interface class PictureStore {
   /// From here, or else from the server, wherever that is by now. One that is not the server's own [isOutside] and comes

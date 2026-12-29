@@ -21,17 +21,19 @@ import '../shared/read_gamepads.dart';
 import '../shared/window_icon.dart';
 import 'linux_discovery.dart';
 import 'linux_gamepads.dart';
+import 'linux_launchers.dart';
 import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';
 
-class LinuxPlatform extends ComputerPlatform implements WithDock {
+class LinuxPlatform extends ComputerPlatform implements WithDock, WithLaunchers {
   LinuxPlatform._({
     required super.computer,
     required super.canLeaveFullScreen,
     required super.files,
     required super.http,
     required super.iconChoice,
+    required this.launchers,
     required Mpv? mpv,
     required VideoTexture texture,
     required Logger logger,
@@ -48,6 +50,7 @@ class LinuxPlatform extends ComputerPlatform implements WithDock {
     Future<Mpv?> Function(Logger logger) openMpv = openMpv,
   }) async {
     final opening = openMpv(logger);
+    final device = LinuxLaunchers();
     final program = File(Platform.resolvedExecutable).parent.path;
     LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/share/licences')));
     final computer = Computer(logger);
@@ -56,6 +59,7 @@ class LinuxPlatform extends ComputerPlatform implements WithDock {
     final files = await computer.openFolders();
     return LinuxPlatform._(
       computer: computer,
+      launchers: Launchers(device, files.store),
       canLeaveFullScreen: !isConsole,
       iconChoice: _showsIcons(await windowManager) ? WindowIcon(files.store, logger, reach: IconReach.onWindow) : null,
       files: files,
@@ -72,6 +76,9 @@ class LinuxPlatform extends ComputerPlatform implements WithDock {
 
   @override
   bool get canDock => fullScreen == null;
+
+  @override
+  final Launchers launchers;
 
   @override
   Stream<PadReading> get gamepads => readGamepads((send, _) => listenLinuxGamepads(send));

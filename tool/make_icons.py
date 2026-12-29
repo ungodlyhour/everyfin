@@ -342,7 +342,7 @@ XCODE = {"info": {"author": "xcode", "version": 1}}
 
 def write_scene(colours, width, height, sign, name, shows):
     """The shape and the name side by side in front of the sky, or only some of that."""
-    def place(body, scale, by):
+    def place(body, scale=1, by=(0, 0)):
         return f'<g transform="translate({by[0]} {by[1]}) scale({scale})">{body}</g>'
 
     parts = "".join(
@@ -372,6 +372,21 @@ def make_tv_pictures():
         left = (width - 1430) / 2
         sign, name = {"scale": 1.5, "by": (left - 144, 0)}, {"scale": 4.1, "by": (left + 580, 410)}
         yield f"{shelf}.imageset", write_scene(colours, width, height, sign, name, (*SHAPE.parts(), "sky", "name")), width
+
+
+def make_steam_pictures():
+    """The two covers stand alone. Steam lays the name over the left of the wide sky itself."""
+    colours = COLOURS[FIRST]
+    scene = (*SHAPE.parts(), "sky")
+    for file, width, height, sign, name in [
+        ("portrait", 600, 900, {"scale": 1.45, "by": (-71, 155)}, {"scale": 2.4, "by": (76, 228)}),
+        ("landscape", 920, 430, {"scale": 0.93, "by": (-32, -7)}, {"scale": 2.26, "by": (435, 247)}),
+        ("hero", 1920, 620, {"scale": 1.36, "by": (920, -10)}, None),
+        ("logo", 760, 200, {}, {"scale": 4, "by": (6, 152)}),
+    ]:
+        shows = ("name",) if not sign else scene if not name else (*scene, "name")
+        yield file, write_scene(colours, width, height, sign, name, shows), width
+    yield "icon", write_svg(colours), SIZE
 
 
 def make_tv_lists():
@@ -489,6 +504,8 @@ def find_pictures():
     # Jellyfin shows its plugins as wide pictures.
     wide = write_scene(COLOURS[FIRST], 1600, 900, {"scale": 1.55, "by": (-70, 90)}, {"scale": 4.1, "by": (670, 510)}, (*SHAPE.parts(), "sky", "name"))
     yield ROOT / "plugin/package/everyfin.png", wide, [800], lambda svg: draw(svg, 800)
+    for file, svg, width in make_steam_pictures():
+        yield CLIENT / f"linux/steam/{file}.png", svg, [width], functools.partial(draw, size=width)
     for place, svg, width in make_tv_pictures():
         for scale in (1, 2):
             yield TV_ICON / place / f"{scale}x.png", svg, [width * scale], functools.partial(draw, size=width * scale)
@@ -498,7 +515,7 @@ def find_pictures():
 
 def find_leftovers(files):
     """What a colour left behind that is no longer there."""
-    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/icons/*.icon/**/*.*", "linux/icons/*", "macos/Runner/Icons/*", "windows/runner/icons/*", "tvos/Runner/Assets.xcassets/AppIcon.brandassets/**/*.*"]
+    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/icons/*.icon/**/*.*", "linux/icons/*", "linux/steam/*.png", "macos/Runner/Icons/*", "windows/runner/icons/*", "tvos/Runner/Assets.xcassets/AppIcon.brandassets/**/*.*"]
     return [file for kind in kinds for file in CLIENT.glob(kind) if file.is_file() and file not in files]
 
 

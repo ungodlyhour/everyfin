@@ -117,19 +117,17 @@ The app says when a new version is there, and opens the page to download it from
 
 ## Trying it on Linux
 
-It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these. So far it has run on one PC, with Arch and a graphics chip from Intel, and it starts on a bare Ubuntu 22.04, Debian 12 and Fedora 45. Nobody has tried it with a graphics chip from AMD or NVIDIA yet.
+For 64-bit Intel and AMD PCs with Ubuntu 22.04, Debian 12, Fedora 36, Arch or newer.
 
-1. Download [`everyfin-x86_64.AppImage`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage), and put it where it can stay, such as a folder `Applications` in your home.
-2. Allow it to run: click it with the other button, choose Properties, and switch on "Executable as Program" or "Is executable". In a terminal that is `chmod +x everyfin-*.AppImage`.
-3. Open it. Nothing is installed, and nobody asks for a password.
+1. Download [`everyfin-x86_64.AppImage`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage).
+2. Right-click it, open Properties and tick "Is executable" or "Executable as Program".
+3. Open it and sign in. Say yes to put it in your menu. You can also do this later in Settings, On this computer.
 
-To have it in the menu of your desktop, open the file with [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever). That also finds a place for it and allows it to run.
+**Steam Deck** · Do this in Desktop Mode and say yes to Steam. Back in Game Mode, look under Non-Steam in your library.
 
-The app says when a new version is there, and opens the page to download it from. Put it in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/org.everyfin`, and pictures it has kept in `~/.cache/org.everyfin`. If you used Gear Lever, remove the app there first.
+The menu opens a copy in `~/Applications/Everyfin.AppImage`. Once that works you can delete the download, unless an older Steam shortcut still uses it. Replace the copy for a new version. To remove it, take it out of the menu in Settings and out of your Steam library, then delete the copy. Settings and sign-ins are in `~/.local/share/org.everyfin`, saved pictures in `~/.cache/org.everyfin`.
 
-If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing: install the package `fuse3`.
-
-If you cannot install that, open a terminal in the folder with the file, and start it once with `--appimage-extract`. That makes a folder `squashfs-root`, and `AppRun` in there opens the app. The file is no longer needed then. To remove the app, or before you do the same with the next version, delete that folder.
+If nothing opens, run the file in a terminal to see what is missing. For "Cannot mount AppImage", install `fuse3` or run the file once with `--appimage-extract` in a folder of your own. Open `squashfs-root/AppRun` there. Delete `squashfs-root` to remove that copy.
 
 ## In a browser
 

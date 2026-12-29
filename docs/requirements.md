@@ -2098,12 +2098,12 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 ### DSK-17: one file for Linux
 
-- Everyfin for Linux is one file, an AppImage, for PCs with a 64-bit processor from Intel or AMD. It opens from any folder. Nothing is installed, and nobody needs the password of an administrator.
+- Everyfin for Linux is one file, an AppImage, for PCs with a 64-bit processor from Intel or AMD. It opens from any folder. Nothing is installed unless someone asks, and nobody needs the password of an administrator.
 - It runs on Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these. The system has to have GTK 3 and a graphics driver, as nearly every desktop does.
 - Where it cannot run it says so in plain words, on the screen and in the terminal, and which package helps: the system is too old, or lacks GTK 3 or a graphics driver. Without FUSE, which opens such files, only the terminal says something. The README says what helps then.
 - It starts as quickly as the same app in a folder, and the graphics chip decodes as it does there.
 - Programs that put such files into the menu of the desktop find its name, icon and version in it. The window belongs to that entry.
-- The next version takes the place of the file, and everybody stays signed in. Whoever removes the file and two folders, which the README names, has nothing of it left.
+- The next version takes the place of the file, and everybody stays signed in. The README says how to remove the app and where its settings and pictures are.
 - About has the licences of everything in the file, also of what opens it.
 
 **Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then in the other way that the README has for that. Remove it as the README says, and search the home folder for `everyfin` and `/tmp` for `appimage`.
@@ -2119,6 +2119,15 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Subtitles are above the button to skip an intro or the credits, where the window is too narrow for both side by side.
 
 **Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Sign in with a code, enter a PIN, sign in another device, change a password, choose seasons to request, open the arrows for another device and the songs of an artist, and let an episode go on to the next one. Do that at the largest zoom level, too. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
+
+### DSK-21: in the menu and in Steam on Linux
+
+- After sign-in, an AppImage outside its place asks once whether to put Everyfin in the menu and, where possible, in Steam. "Not now" lasts for everyone on this computer. Game Mode and development copies never ask.
+- Settings has "On this computer". "In the menu" copies the AppImage to `~/Applications/Everyfin.AppImage`. The download stays where it is, even if the copy fails. Nothing already there is replaced. A second press removes the entry and only the icons Everyfin put there that are still unchanged. Both copies of the app stay. A package or Gear Lever keeps its own entry.
+- One press on "In Steam" puts the AppImage in the menu first. Steam gets the lasting entry and five pictures. Where Everyfin is there already, only missing pictures can be added. Removal is in Steam itself.
+- Without Steam the row says so and does nothing. Where Steam is a Flatpak it says why it cannot open Everyfin.
+
+**Check:** on a Steam Deck in Desktop Mode, open a download, sign in and say yes. Check that the download is still there. Start the copy from the menu and then from the library in Game Mode. Look at the two covers, the wide picture, the name and the icon. Remove one picture and add it again from Settings. There is still just one entry. Change a menu icon, remove the menu entry and check that the changed icon and both copies stay. On another first run say "Not now", reopen the app and do it from Settings. Try with a file in the way and check that both files stay as they were. Try a copy from a package, Gear Lever, a computer without Steam and one with only the Flatpak.
 
 ## On phones and tablets
 

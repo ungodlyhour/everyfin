@@ -10,6 +10,15 @@ HOME = r"192\.168\.[0-9]+\.[0-9]+"
 
 
 class PackageLists(unittest.TestCase):
+    def test_linux_has_exactly_the_steam_pictures_in_the_bundle(self):
+        pictures = CLIENT / "linux/steam"
+        prefix = "usr/share/everyfin/steam/"
+        files = sorted(prefix + file.relative_to(pictures).as_posix() for file in pictures.rglob("*") if file.is_file())
+        self.assertEqual(len(files), 5)
+        lines = (ROOT / "tool/toolchain/package_linux.txt").read_text().splitlines()
+        self.assertEqual(lines, sorted(lines))
+        self.assertEqual([line for line in lines if line.startswith(prefix)], files)
+
     def test_have_every_file_of_the_app(self):
         files = [file.relative_to(CLIENT).as_posix() for file in (CLIENT / "assets").rglob("*") if file.is_file()]
         lists = sorted((ROOT / "tool/toolchain").glob("package*.txt"))

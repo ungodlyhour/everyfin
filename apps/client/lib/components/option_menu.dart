@@ -24,9 +24,10 @@ import 'sheet.dart';
 import 'single_stop.dart';
 
 class Option<T> {
-  const Option({required this.value, required this.label, this.detail, this.icon, this.picture});
+  const Option({required this.value, required this.label, this.detail, this.icon, this.picture, this.isEnabled = true});
 
   final T value;
+  final bool isEnabled;
   final String label;
   final String? detail;
   final IconData? icon;
@@ -149,7 +150,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   (double, double)? _measuredFor;
 
   int get _selectedIndex {
-    final index = widget.options.indexWhere((option) => option.value == widget.selected);
+    final index = widget.options.indexWhere((option) => option.isEnabled && option.value == widget.selected);
     return index < 0 ? 0 : index;
   }
 
@@ -210,7 +211,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
       case RemoteKey.down when _index < widget.options.length - 1:
         _highlight(_index + 1);
       case RemoteKey.select when widget.options.isNotEmpty:
-        if (!press.isRepeat) {
+        if (!press.isRepeat && widget.options[_index].isEnabled) {
           widget.onSelect(widget.options[_index]);
         }
       case _:
@@ -384,7 +385,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
 
   Widget _buildRow(int index, double iconWidth) => Pressable(
     onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-    onPress: () => widget.onSelect(widget.options[index]),
+    onPress: widget.options[index].isEnabled ? () => widget.onSelect(widget.options[index]) : null,
     child: OptionRow(
       option: widget.options[index],
       isFocused: _hasFocus && index == _index,
@@ -468,15 +469,24 @@ class OptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isFocused ? Palette.onFocus : (isWrapping && isSelected ? Palette.accent : Palette.text);
+    final color = switch (option.isEnabled) {
+      false => Palette.textMuted,
+      true when isFocused => Palette.onFocus,
+      true => isWrapping && isSelected ? Palette.accent : Palette.text,
+    };
     return Semantics(
       button: true,
+      enabled: option.isEnabled,
       selected: isSelected,
       child: Container(
         margin: _margin,
         padding: const EdgeInsets.symmetric(horizontal: inset),
         decoration: BoxDecoration(
-          color: isFocused ? Palette.focus : Palette.clear,
+          color: !isFocused
+              ? Palette.clear
+              : option.isEnabled
+              ? Palette.focus
+              : Palette.surfaceRaised,
           borderRadius: BorderRadius.circular(Sizes.radius),
         ),
         child: Row(
@@ -498,7 +508,9 @@ class OptionRow extends StatelessWidget {
                   if (option.detail case final String detail)
                     _line(
                       detail,
-                      TextStyles.small.copyWith(color: isFocused ? Palette.surfaceRaised : Palette.textMuted),
+                      TextStyles.small.copyWith(
+                        color: isFocused && option.isEnabled ? Palette.surfaceRaised : Palette.textMuted,
+                      ),
                     ),
                 ],
               ),

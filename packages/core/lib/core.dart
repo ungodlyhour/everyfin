@@ -52,6 +52,7 @@ export 'src/downloads/title_files.dart';
 export 'src/language/language.dart';
 export 'src/language/language_codes.dart';
 export 'src/language/plural_form.dart';
+export 'src/launchers.dart';
 export 'src/library/artwork.dart';
 export 'src/library/batch_editor.dart';
 export 'src/library/browse.dart';

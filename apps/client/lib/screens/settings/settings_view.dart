@@ -13,6 +13,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../downloads/download_settings.dart';
@@ -22,6 +23,7 @@ import 'about_page.dart';
 import 'display_page.dart';
 import 'home_settings.dart';
 import 'language_row.dart';
+import 'launcher_page.dart';
 import 'playback_settings.dart';
 import 'plugin_rows.dart';
 import 'profile_page.dart';
@@ -145,6 +147,8 @@ class _SettingsViewState extends State<SettingsView> {
           ...pluginRows(session),
         ],
       ),
+      if (services.platform case WithLaunchers(launchers: final Launchers launchers))
+        (page: _pageRow('launchers', AppIcons.computer, LauncherPage(launchers: launchers)), rows: null),
       (
         page: SettingRow(
           label: '${t('about')} $appTitle',

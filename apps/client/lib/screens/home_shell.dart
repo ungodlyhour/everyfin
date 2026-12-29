@@ -49,6 +49,7 @@ import 'remote/group_panel.dart';
 import 'requests/discover_view.dart';
 import 'screen_corner.dart';
 import 'search_view.dart';
+import 'settings/launcher_page.dart';
 import 'settings/settings_view.dart';
 import 'under_title.dart';
 import 'unnoted.dart';
@@ -230,6 +231,7 @@ class _TabsState extends State<_Tabs> {
   bool _hasChosen = false;
   late bool _hasHere = _session.here?.hasAny ?? false;
   Timer? _change;
+  Timer? _menuOffer;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
@@ -411,6 +413,9 @@ class _TabsState extends State<_Tabs> {
   @override
   void initState() {
     super.initState();
+    if (_platform case WithLaunchers(launchers: final Launchers launchers) when launchers.mayAsk) {
+      _waitForHome(launchers);
+    }
     _stops = [
       _session.syncPlay.group.listen((_) => setState(() {})),
       _session.picks.offer.listen((_) => _findPicks()),
@@ -480,6 +485,21 @@ class _TabsState extends State<_Tabs> {
 
   void _countWaiting() => unawaited(_session.requests.countWaiting());
 
+  void _waitForHome(Launchers launchers) {
+    bool isFree() =>
+        !widget.areKept &&
+        _index == _homeIndex &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed &&
+        _session.player.isIdle &&
+        ServicesScope.of(context).sinceLastPress >= calmDelay;
+    _menuOffer = Timer(calmDelay, () {
+      if (!launchers.mayAsk) return;
+      if (!isFree()) return _waitForHome(launchers);
+      unawaited(offerLaunchers(context, launchers, isFree));
+    });
+  }
+
   @override
   void dispose() {
     unawaited(_places.cancel());
@@ -487,6 +507,7 @@ class _TabsState extends State<_Tabs> {
       stop();
     }
     _change?.cancel();
+    _menuOffer?.cancel();
     _navigation.dispose();
     for (final page in _pages.values) {
       page.dispose();

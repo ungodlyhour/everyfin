@@ -3,10 +3,10 @@
 # Extra arguments go to the build. It lands in apps/client/build/linux: a folder that runs wherever it is put, and the same
 # in one file, an AppImage, to hand out.
 # DEV_BRIDGE=http://127.0.0.1:8787 builds the development version: a separate app beside the real one, with settings of
-# its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
+# its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one, with or without the bridge.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-suffix=
+suffix=${APP_SUFFIX:-}
 if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"

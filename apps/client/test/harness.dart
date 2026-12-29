@@ -1016,7 +1016,7 @@ class FakeCastSearch implements CastSearch {
   }
 }
 
-class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads {
+class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads, WithLaunchers {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
   /// Who answers a search that begins from now on.
@@ -1029,6 +1029,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads {
 
   @override
   final FakeDeviceClock clock;
+
+  @override
+  Launchers? launchers;
 
   @override
   Stream<PadReading> gamepads = const Stream.empty();
