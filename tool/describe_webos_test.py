@@ -22,7 +22,7 @@ class Repository(unittest.TestCase):
         data = self.package.read_bytes()
         manifest = self.app["manifest"]
 
-        self.assertEqual(manifest["ipkUrl"], "https://github.com/zackpollard/everyfin/releases/download/v0.2.0/everyfin-0.2.0.ipk")
+        self.assertEqual(manifest["ipkUrl"], "https://github.com/ungodlyhour/everyfin/releases/download/v0.2.0/everyfin-0.2.0.ipk")
         # The TV throws away what has another one, and compares it letter by letter.
         self.assertEqual(manifest["ipkHash"], {"sha256": hashlib.sha256(data).hexdigest()})
         self.assertEqual(manifest["ipkSize"], len(data))
@@ -42,14 +42,14 @@ class Repository(unittest.TestCase):
         self.assertEqual(self.repository["paging"]["itemsTotal"], len(self.repository["packages"]))
 
     def test_shows_a_picture_that_is_in_the_repository(self):
-        address = "https://raw.githubusercontent.com/zackpollard/everyfin/v0.2.0/"
+        address = "https://raw.githubusercontent.com/ungodlyhour/everyfin/v0.2.0/"
 
         self.assertTrue(self.app["iconUri"].startswith(address))
         self.assertTrue((ROOT / self.app["iconUri"].removeprefix(address)).exists())
 
     def test_is_at_the_address_that_people_are_told(self):
         for text in (describe_release.LG, (ROOT / "README.md").read_text()):
-            self.assertEqual(set(re.findall(r"https://[^`\s)]+/webos\.json", text)), {"https://github.com/zackpollard/everyfin/releases/latest/download/webos.json"})
+            self.assertEqual(set(re.findall(r"https://[^`\s)]+/webos\.json", text)), {"https://github.com/ungodlyhour/everyfin/releases/latest/download/webos.json"})
 
 
 if __name__ == "__main__":

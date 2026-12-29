@@ -2,8 +2,8 @@ cask "everyfin" do
   version "0.6.1"
   sha256 "4877f9852e0404cb8727bab3a49883947993c7566d800979a4c89ccef138dc4e"
 
-  url "https://github.com/zackpollard/everyfin/releases/download/v#{version}/everyfin-#{version}.dmg",
-      verified: "github.com/zackpollard/everyfin/"
+  url "https://github.com/ungodlyhour/everyfin/releases/download/v#{version}/everyfin-#{version}.dmg",
+      verified: "github.com/ungodlyhour/everyfin/"
   name "Everyfin"
   desc "Jellyfin client for films, series, live TV and music"
   homepage "https://everyfin.org/"

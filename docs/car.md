@@ -49,7 +49,7 @@ To try it, make a device of the kind "Automotive" in the Device Manager of Andro
 
 It takes a phone with Android 15 or newer, and no computer. The app is in every release after 0.5.0:
 
-1. On the phone, open [`https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk). It leads to the newest version.
+1. On the phone, open [`https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-car.apk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-car.apk). It leads to the newest version.
 2. Open the file and press "Install". The first time, Android wants you to allow your browser to install apps, [as with the usual file](../README.md#trying-it-on-an-android-phone-or-tablet).
 3. Open "Everyfin video" on the phone and press "Sign in with Everyfin on this phone". Everyfin opens and asks who. The first person ticked is the one who watches. Each app has a sign-in of its own. That takes an Everyfin after 0.5.0. Without one, sign in as you do anywhere else.
 

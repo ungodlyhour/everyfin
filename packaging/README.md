@@ -4,7 +4,7 @@ Nothing here publishes anything. The repositories are separate from the source a
 
 ## Once
 
-- Create the public repositories `zackpollard/homebrew-everyfin` and `zackpollard/scoop-everyfin`. For automation give a separate write deploy key to each, or use a GitHub App with Contents write on just those two repositories.
+- Create the public repositories `ungodlyhour/homebrew-tap` and `ungodlyhour/scoop-bucket`. For automation give a separate write deploy key to each, or use a GitHub App with Contents write on just those two repositories.
 - Register with the AUR, add a dedicated SSH key, and clone `ssh://aur@aur.archlinux.org/everyfin-bin.git`. Set `AUR_MAINTAINER` for that copy. An AUR SSH key acts for the account, so keep it out of the build and use a separate publishing job or push by hand.
 - Make a dedicated OpenPGP signing key with a project identity for both Linux repositories. Back it up offline. Put the ASCII-armoured secret signing key, usable without an interactive passphrase, in the protected release environment as `EVERYFIN_SIGNING_KEY`. Keep the same key across releases. Record the public fingerprint independently so people can check what they import.
 - The site deployment includes `site/_redirects` alongside `site/_headers`. The redirect carries the version and file name to GitHub, including for older apt lists. RPM metadata gives the GitHub base address to dnf. A second redirect serves zypper, which asks the site for the RPM. Only repository metadata and the public key go on the site.

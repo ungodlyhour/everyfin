@@ -2,7 +2,7 @@ pkgbase = everyfin-bin
 	pkgdesc = Jellyfin client for films, series, live TV and music
 	pkgver = 0.6.1
 	pkgrel = 1
-	url = https://github.com/zackpollard/everyfin
+	url = https://github.com/ungodlyhour/everyfin
 	arch = x86_64
 	license = MPL-2.0
 	depends = alsa-lib
@@ -33,7 +33,7 @@ pkgbase = everyfin-bin
 	noextract = everyfin-0.6.1-x86_64.AppImage
 	options = !strip
 	options = !debug
-	source = https://github.com/zackpollard/everyfin/releases/download/v0.6.1/everyfin-0.6.1-x86_64.AppImage
+	source = https://github.com/ungodlyhour/everyfin/releases/download/v0.6.1/everyfin-0.6.1-x86_64.AppImage
 	sha256sums = e7cf30b854f514091cc1673b8bb380bf9259432321387bc2a92d708d42a1cb6b
 
 pkgname = everyfin-bin

@@ -689,7 +689,7 @@ void main() {
     testWidgets('says where the code is', (tester) async {
       final ctx = await _open(tester, 'About Everyfin', const {});
 
-      expect(find.textContaining('github.com/zackpollard/everyfin'), findsOneWidget);
+      expect(find.textContaining('github.com/ungodlyhour/everyfin'), findsOneWidget);
       await ctx.finish();
     });
 

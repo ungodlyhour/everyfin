@@ -1,2 +1,2 @@
-/linux/apt/pool/* https://github.com/zackpollard/everyfin/releases/download/:splat 302
-/linux/rpm/v* https://github.com/zackpollard/everyfin/releases/download/v:splat 302
+/linux/apt/pool/* https://github.com/ungodlyhour/everyfin/releases/download/:splat 302
+/linux/rpm/v* https://github.com/ungodlyhour/everyfin/releases/download/v:splat 302

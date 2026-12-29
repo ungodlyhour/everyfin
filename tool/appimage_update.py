@@ -20,18 +20,17 @@ def version(file):
     return re.search(r"^X-AppImage-Version=(.*)$", entry, re.MULTILINE)[1]
 
 
-base = "/zackpollard/everyfin/releases"
-
-
 class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if self.server.server_port == 443:
             print("Releases", path, flush=True)
             requests.append(path)
-            if path == f"{base}/latest/download/newest.json":
+            # Up to 0.9.0 it asks at the address from before the move.
+            file = path.partition("/everyfin/releases/")[2]
+            if file == "latest/download/newest.json":
                 return self.answer(description)
-            if path == f"{base}/download/v{after}/{name}":
+            if file == f"download/v{after}/{name}":
                 return self.answer(package.read_bytes())
             return self.send_error(404)
         if path == "/UserViews":

@@ -10,7 +10,7 @@ recipe=$root/tool/toolchain
 made=$webos_engine_root
 folder=$made/release
 key=$("$recipe/webos_engine.sh" key)
-page=https://github.com/zackpollard/everyfin
+page=https://github.com/ungodlyhour/everyfin
 files=(libflutter_engine.so icudtl.dat gen_snapshot)
 
 [ "$(cat "$made/engine/key" 2>/dev/null)" = "$key" ] || { echo "$made/engine is not the engine $key. tool/setup.sh webos makes it."; exit 1; }

@@ -167,7 +167,7 @@ fetch_engine() {
   rm -rf "$new"
   mkdir "$new"
   answer=$(curl -sSL --retry 3 -o "$new/packed" -w '%{http_code}' \
-    "https://github.com/zackpollard/everyfin/releases/download/webos-engine-$key/webos-engine.tar.xz") || answer="nothing, or only a part of it"
+    "https://github.com/ungodlyhour/everyfin/releases/download/webos-engine-$key/webos-engine.tar.xz") || answer="nothing, or only a part of it"
   case $answer in
     200) ;;
     404) echo "GitHub has no engine for LG TVs called $key, so it is made here from its source"; return 1 ;;

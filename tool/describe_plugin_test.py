@@ -47,7 +47,7 @@ class Catalogue(unittest.TestCase):
                     "version": "0.2.0.0",
                     "changelog": "Films start sooner.",
                     "targetAbi": "10.11.0.0",
-                    "sourceUrl": "https://github.com/zackpollard/everyfin/releases/download/v0.2.0/everyfin-0.2.0-jellyfin.zip",
+                    "sourceUrl": "https://github.com/ungodlyhour/everyfin/releases/download/v0.2.0/everyfin-0.2.0-jellyfin.zip",
                     # What "abc" has. Jellyfin knows no other kind.
                     "checksum": "900150983cd24fb0d6963f7d28e17f72",
                     "timestamp": "2026-12-27T12:00:00Z",
@@ -57,7 +57,7 @@ class Catalogue(unittest.TestCase):
 
     def test_shows_a_picture_that_is_in_the_repository(self):
         (plugin,) = describe_plugin.catalogue(self.package, "0.2.0", "", "")
-        address = "https://raw.githubusercontent.com/zackpollard/everyfin/v0.2.0/"
+        address = "https://raw.githubusercontent.com/ungodlyhour/everyfin/v0.2.0/"
 
         self.assertTrue(plugin["imageUrl"].startswith(address))
         self.assertTrue((ROOT / plugin["imageUrl"].removeprefix(address)).exists())

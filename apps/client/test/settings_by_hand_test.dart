@@ -296,7 +296,7 @@ void main() {
       await ctx.fingers.tap(tester.getCenter(find.text('Source code')));
       await ctx.settle();
 
-      expect(ctx.platform.otherApps!.opened.single, Uri.parse('https://github.com/zackpollard/everyfin'));
+      expect(ctx.platform.otherApps!.opened.single, Uri.parse('https://github.com/ungodlyhour/everyfin'));
       await ctx.finish();
     });
 
@@ -307,7 +307,7 @@ void main() {
       await ctx.fingers.tap(tester.getCenter(find.text('Source code')));
       await ctx.settle();
 
-      expect(find.text('https://github.com/zackpollard/everyfin'), findsOneWidget);
+      expect(find.text('https://github.com/ungodlyhour/everyfin'), findsOneWidget);
       await ctx.finish();
     });
 

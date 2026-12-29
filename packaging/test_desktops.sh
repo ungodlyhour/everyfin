@@ -20,9 +20,9 @@ PY
 INSIDE
 docker run --rm -i -v "$out/homebrew:/tap:ro" -e HOMEBREW_NO_AUTO_UPDATE=1 -e HOMEBREW_NO_ANALYTICS=1 \
   homebrew/brew:latest bash -eu <<'INSIDE'
-tap="$(brew --repository)/Library/Taps/zackpollard/homebrew-everyfin"
+tap="$(brew --repository)/Library/Taps/ungodlyhour/homebrew-tap"
 mkdir -p "$tap"
 cp -R /tap/. "$tap/"
 brew style "$tap/Casks/everyfin.rb"
-brew audit --cask zackpollard/everyfin/everyfin
+brew audit --cask ungodlyhour/tap/everyfin
 INSIDE

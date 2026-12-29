@@ -11,7 +11,7 @@ import hashlib, json, pathlib, sys
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import webos_package
 
-REPOSITORY = "zackpollard/everyfin"
+REPOSITORY = "ungodlyhour/everyfin"
 PICTURE = "apps/client/webos/meta/largeIcon.png"
 
 

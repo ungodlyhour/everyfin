@@ -9,7 +9,7 @@
 # It ends when the jobs are done, or when none has come for ten minutes. From then on GitHub's own Macs are asked for again.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-jobs=${1:?How many jobs?} repo=${REPO:-zackpollard/everyfin}
+jobs=${1:?How many jobs?} repo=${REPO:-ungodlyhour/everyfin}
 : "${MAC:?MAC=name@address of the Mac}"
 version=2.339.1 checksum=7858ee3f0b31047857e4d2a5ab1858ac57dc585152033cc3c806434376826962
 xcode=$(sed -n 's|.*/Applications/Xcode_\([0-9.]*\)\.app.*|\1|p' "$root/.github/workflows/testflight.yml" | head -n 1)

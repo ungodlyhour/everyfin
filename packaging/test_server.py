@@ -12,7 +12,7 @@ class Site(SimpleHTTPRequestHandler):
     def do_GET(self):
         for pool, target, code in redirects:
             if self.path.startswith(pool[:-1]):
-                location = target.replace("https://github.com/zackpollard/everyfin", origin)
+                location = target.replace("https://github.com/ungodlyhour/everyfin", origin)
                 self.send_response(int(code))
                 self.send_header("Location", location.replace(":splat", self.path[len(pool)-1:]))
                 self.end_headers()

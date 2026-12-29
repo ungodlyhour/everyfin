@@ -17,7 +17,7 @@ esac""",
     "curl": """[ ! -e "$HERE/offline" ] || exit 6
 while (($# > 1)); do [ "$1" != -o ] || out=$2; shift; done
 echo "curl $1" >>"$HERE/asked"
-file=$HERE/github/${1#https://github.com/zackpollard/everyfin/releases/download/}
+file=$HERE/github/${1#https://github.com/ungodlyhour/everyfin/releases/download/}
 if [ -f "$file" ]; then cp "$file" "$out"; printf 200; else echo "Not Found" >"$out"; printf 404; fi""",
     "gh": """printf '%s\\n' "$@" >"$HERE/release"
 mkdir -p "$HERE/github/$3"

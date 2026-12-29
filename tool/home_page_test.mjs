@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const HOME = 'https://everyfin.org';
-const REPOSITORY = 'https://github.com/zackpollard/everyfin';
+const REPOSITORY = 'https://github.com/ungodlyhour/everyfin';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const findAll = (text, pattern) => [...text.matchAll(pattern)].map(([, found]) => found);

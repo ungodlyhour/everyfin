@@ -388,7 +388,7 @@ void main() {
       await ctx.shoot('new_version_page');
 
       await ctx.press([select]);
-      expect(ctx.platform.otherApps!.opened, [Uri.parse('https://github.com/zackpollard/everyfin/releases/latest')]);
+      expect(ctx.platform.otherApps!.opened, [Uri.parse('https://github.com/ungodlyhour/everyfin/releases/latest')]);
       expect(find.text(_offer), findsNothing);
       await ctx.finish();
     });
@@ -398,7 +398,7 @@ void main() {
       ctx.platform.otherApps!.canOpen = false;
 
       await ctx.press([select]);
-      expect(find.text('https://github.com/zackpollard/everyfin/releases/latest'), findsOneWidget);
+      expect(find.text('https://github.com/ungodlyhour/everyfin/releases/latest'), findsOneWidget);
       await ctx.press([select]);
       expect(find.text(_offer), findsNothing);
       await ctx.finish();

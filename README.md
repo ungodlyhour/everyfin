@@ -18,7 +18,7 @@ It plays films, series, live TV, recordings, music, photos and books, for everyo
 
 ## Trying it on a Fire TV or Android TV
 
-It is one file, [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk), for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on, with an ARM processor, which nearly all of them have. So far it has run on one TV, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
+It is one file, [`everyfin.apk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk), for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on, with an ARM processor, which nearly all of them have. So far it has run on one TV, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
 
 On a Fire TV, first see whether it can have the app: open Settings, then "My Fire TV" (on a TV with Fire TV built in, "Device & Software"), then "About". "Software Version" has to say "Fire OS" and 6 or more. If it says "OS" without "Fire", the device takes apps from Amazon's shop alone.
 
@@ -26,7 +26,7 @@ On a Fire TV, first see whether it can have the app: open Settings, then "My Fir
 2. Allow Downloader to install apps.
    - **Fire TV:** in "About", press OK on the name of the device seven times. Go back once and open "Developer Options", then "Install unknown apps", and turn on Downloader.
    - **Android TV and Google TV:** wait until the TV says that Downloader may not do that. Choose "Settings" there, and turn it on. If the TV has no such button, open Settings, "Apps", "Security & Restrictions", "Unknown sources". On older ones "Security & Restrictions" is in "Device Preferences".
-3. Open Downloader and type `https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
+3. Open Downloader and type `https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
 4. Downloader then offers to delete the file. Do that: the app stays.
 
 You need Downloader only once. The app says when a new version is there. Press Install, and it fetches and installs that itself, over the old one. Many TVs ask once more, as they did with Downloader. Everybody stays signed in. The first time, it opens the page where you allow Everyfin what you allowed Downloader before. Turn it on there and go back.
@@ -49,7 +49,7 @@ Somebody has to sign the app before it can go onto the device. [atvloadly](https
 
 1. Set up atvloadly, as its page explains.
 2. On the Apple TV, open Settings, Remotes and Devices, Remote App and Devices, and leave that page open. Choose the Apple TV in atvloadly and enter the code that the TV shows.
-3. Download [`everyfin-tvos.ipa`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-tvos.ipa) on that computer, choose it in atvloadly, sign in with the Apple ID and press Install.
+3. Download [`everyfin-tvos.ipa`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-tvos.ipa) on that computer, choose it in atvloadly, sign in with the Apple ID and press Install.
 
 ## Trying it on an iPhone or iPad
 
@@ -66,7 +66,7 @@ New versions come by themselves through TestFlight. They can be there a few days
 Nobody has put it on a device in this way yet: these steps are what the makers of AltStore and SideStore describe. Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
 
 1. Set up AltStore or SideStore, as their pages explain. Both need a computer the first time.
-2. Download [`everyfin.ipa`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipa) on the iPhone or iPad and open it with that app.
+2. Download [`everyfin.ipa`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.ipa) on the iPhone or iPad and open it with that app.
 3. Open Everyfin. It asks whether it may find devices on your local network. Allow it, or it cannot reach a server in your home.
 
 The signature lasts 7 days. AltStore signs again by itself while the computer is on and in the same network, and SideStore does it on the device. If the 7 days are over, Everyfin no longer opens until it is signed again. Nothing it keeps is lost. Beside the version, the settings say when a new one is out. With a free Apple ID there can be 3 such apps on a device, and AltStore or SideStore is one of them.
@@ -75,7 +75,7 @@ The signature lasts 7 days. AltStore signs again by itself while the computer is
 
 It is for Android 7.1 and later on an ARM processor, which nearly every phone and tablet has, and the same file as for a TV. So far it has mostly run in emulators, and hardly on real phones and tablets. The menus can have slightly different names on yours.
 
-1. On the phone, download [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk). The browser may say that such a file can do harm, and asks whether you want it all the same.
+1. On the phone, download [`everyfin.apk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk). The browser may say that such a file can do harm, and asks whether you want it all the same.
 2. Open the file. The first time, Android does not let your browser install apps. Press "Settings" there and allow it. If Android does not then ask by itself whether to install Everyfin, go back. On Android 7.1 that is "Unknown sources", in the settings under "Security", and you open the file once more afterwards.
 3. Press "Install". If Google Play Protect says that it does not know the app, look for "Install anyway", which can be behind "More details".
 
@@ -85,13 +85,13 @@ The app says when a new version is there. Press Install, and it fetches and inst
 
 On a phone with Android, music, audiobooks and the sound of films, series and channels also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
 
-Films and channels on the screen of a parked car are for people who like to try things. They have an app of their own beside Everyfin, called Everyfin video: [`everyfin-car.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-car.apk), in every release after 0.5.0. You install it by hand, sign in with one press, and restart the phone once. Google does not support this, and it has worked in one real car so far, with live TV. [How that goes](docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone).
+Films and channels on the screen of a parked car are for people who like to try things. They have an app of their own beside Everyfin, called Everyfin video: [`everyfin-car.apk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-car.apk), in every release after 0.5.0. You install it by hand, sign in with one press, and restart the phone once. Google does not support this, and it has worked in one real car so far, with live TV. [How that goes](docs/car.md#films-on-the-screen-of-a-parked-car-from-a-phone).
 
 ## Trying it on Windows
 
 It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD. So far it has only played in virtual PCs, with Windows 10 and with 11. Nobody has tried yet how it does with a real graphics chip, or on a screen with HDR.
 
-1. Download [`everyfin-windows-x64-setup.exe`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64-setup.exe). The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
+1. Download [`everyfin-windows-x64-setup.exe`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-windows-x64-setup.exe). The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
 3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Everyfin is in the start menu after that.
 
@@ -102,11 +102,11 @@ The app says when a new version is there, and opens the page to download it from
 **With [Scoop](https://scoop.sh)** there is no warning, and `scoop update everyfin` brings new versions:
 
 ```sh
-scoop bucket add everyfin https://github.com/zackpollard/scoop-everyfin
+scoop bucket add ungodlyhour https://github.com/ungodlyhour/scoop-bucket
 scoop install everyfin
 ```
 
-If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
+If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
 
 On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store. If you switch to the Store copy, close the other copy first and sign in once more. The Store copy keeps its own settings and sign-ins.
 
@@ -114,7 +114,7 @@ On some PCs that came with Windows 11, Smart App Control is switched on. It bloc
 
 It is for Macs with Apple silicon (M1 and later) and macOS 12 or later. So far it has run on one Mac, with macOS 26. Nobody has tried it on an older one yet.
 
-1. Download [`everyfin.dmg`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.dmg), open it, and drag Everyfin onto the folder beside it.
+1. Download [`everyfin.dmg`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.dmg), open it, and drag Everyfin onto the folder beside it.
 2. Open Everyfin from your Applications. macOS asks whether you are sure, because it comes from the Internet. Press Open.
 
    Up to version 0.2.0 it says instead that it could not check the app, because nobody had paid Apple for that. Press Done, not Move to Bin. Then open System Settings, Privacy & Security, and scroll down to Security. Beside the line about Everyfin, press Open Anyway, and confirm it with your password or your finger. The button is only there for an hour. On macOS 14 and earlier there is a shorter way: hold Ctrl, click the app, and choose Open, twice if need be.
@@ -125,7 +125,7 @@ The app says when a new version is there, and opens the page to download it from
 **With [Homebrew](https://brew.sh)** it is one line, and `brew upgrade --cask everyfin` brings new versions:
 
 ```sh
-brew install --cask zackpollard/everyfin/everyfin
+brew install --cask ungodlyhour/tap/everyfin
 ```
 
 ## Trying it on Linux
@@ -159,7 +159,7 @@ dnf and zypper ask whether to trust our key. Its fingerprint is `F910 C5CF 797C 
 
 **As one file**, for every other system and for the Steam Deck:
 
-1. Download [`everyfin-x86_64.AppImage`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage).
+1. Download [`everyfin-x86_64.AppImage`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-x86_64.AppImage).
 2. Right-click it, open Properties and tick "Is executable" or "Executable as Program".
 3. Open it and sign in. Say yes to put it in your menu. You can also do this later in Settings, On this computer.
 
@@ -181,7 +181,7 @@ How to install it, and what a browser cannot do, is in [plugin/README.md](plugin
 
 This is a test version. It has run on one TV so far, The Frame of 2021, and is made for every Samsung TV from 2021 on (Tizen 6.0). It is in English, and not in Samsung's app store.
 
-1. Download [`everyfin.tpk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.tpk).
+1. Download [`everyfin.tpk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.tpk).
 2. Put the TV in Developer Mode: [how that goes](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
 3. Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) on a computer or phone in the same network, pick the TV, pick the file and press Install.
 
@@ -208,7 +208,7 @@ You need a computer or an Android phone in the same network as the TV, and an ac
 3. Open "Developer Mode" on the TV again and switch on "Key Server". Leave it open: it shows the address of the TV and a passphrase with six characters.
 4. On the computer or phone, install [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop/releases/latest). On that page, the file that ends in `x64_en-US.msi` is for Windows, `.dmg` for a Mac, `.apk` for Android, and `amd64.deb` or `amd64.AppImage` for Linux.
 5. Open it, choose "Use Developer Mode", and press "Next", then "Skip". Type the address and the passphrase that the TV shows, with capitals as they are there, and press "Finish".
-6. On the same computer or phone, download [`everyfin.ipk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipk). In webOS Dev Manager, open "Apps", press "Install" and choose that file. Everyfin is among the apps of the TV then.
+6. On the same computer or phone, download [`everyfin.ipk`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.ipk). In webOS Dev Manager, open "Apps", press "Install" and choose that file. Everyfin is among the apps of the TV then.
 
 Install the next version the same way, from step 6 on, over the old one, and everybody stays signed in. If webOS Dev Manager does not reach the TV, do step 3 again first: "Key Server" is off after every restart. Beside the version, the settings of Everyfin say when a new one is out.
 
@@ -219,7 +219,7 @@ Install the next version the same way, from step 6 on, over the old one, and eve
 
 An account counts for one TV at a time. If you sign in with it on a second one, Developer Mode ends on the first.
 
-**With the [Homebrew Channel](https://www.webosbrew.org)** on the TV, new versions come without a computer. Open its settings with the gear, press "Add repository", and type `https://github.com/zackpollard/everyfin/releases/latest/download/webos.json`. Everyfin is in its list then. Open it there to install it, and later to see whether there is a new version, which "Update" installs. Nobody has tried this on a TV with Everyfin yet. The Homebrew Channel does not make Developer Mode last longer.
+**With the [Homebrew Channel](https://www.webosbrew.org)** on the TV, new versions come without a computer. Open its settings with the gear, press "Add repository", and type `https://github.com/ungodlyhour/everyfin/releases/latest/download/webos.json`. Everyfin is in its list then. Open it there to install it, and later to see whether there is a new version, which "Update" installs. Nobody has tried this on a TV with Everyfin yet. The Homebrew Channel does not make Developer Mode last longer.
 
 ## Subtitles without waiting
 
@@ -244,7 +244,7 @@ The server keeps what it got out. That was 60 MB for the pictures in our film, a
 
 ## When something is wrong
 
-Settings, About Everyfin, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/everyfin/issues) and say which device you have and what happened. The app sends nothing of what you do to anyone but the servers you sign in to.
+Settings, About Everyfin, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/ungodlyhour/everyfin/issues) and say which device you have and what happened. The app sends nothing of what you do to anyone but the servers you sign in to.
 
 It asks one other place: about once a day every device looks on this project's page at GitHub whether there is a new version. You cannot switch that off. The question is the same from everybody and has nothing about you, your device or your server in it. GitHub sees the internet address of your home and the time, as every web page does that you open. If you press Install or open the download page, it sees that as well.
 

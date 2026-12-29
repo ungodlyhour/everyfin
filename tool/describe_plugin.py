@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import describe_release
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REPOSITORY = "zackpollard/everyfin"
+REPOSITORY = "ungodlyhour/everyfin"
 PICTURE = "everyfin.png"
 
 

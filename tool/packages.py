@@ -18,7 +18,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPES = ROOT / "packaging"
-GITHUB = "https://github.com/zackpollard/everyfin"
+GITHUB = "https://github.com/ungodlyhour/everyfin"
 SITE = "https://everyfin.org"
 WORK = Path("/work")
 

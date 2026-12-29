@@ -1,6 +1,6 @@
 const appName = 'Everyfin';
 const appVersion = devBridgeUrl == '' ? '0.9.0' : '0.9.0 (development)';
-const sourceAddress = 'github.com/zackpollard/everyfin';
+const sourceAddress = 'github.com/ungodlyhour/everyfin';
 const releasesPage = 'https://$sourceAddress/releases';
 
 /// Where the newest app for the screen of a car is, see `docs/car.md`.

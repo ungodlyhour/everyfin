@@ -10,7 +10,7 @@ It needs Jellyfin 10.11 or newer, and somebody who may change the settings of th
 2. Press New Repository. The name can be Everyfin, and this is the URL:
 
    ```
-   https://github.com/zackpollard/everyfin/releases/latest/download/manifest.json
+   https://github.com/ungodlyhour/everyfin/releases/latest/download/manifest.json
    ```
 
 3. Press Add, and go back to Plugins. Choose Available at the top, then Everyfin, then Install. Jellyfin warns of every plugin that does not come from its own people, so of this one as well.
@@ -18,7 +18,7 @@ It needs Jellyfin 10.11 or newer, and somebody who may change the settings of th
 
 Everyfin is there once the server is back. The menu of the Dashboard has it under Plugins, with a button that opens it and, once there is something to set, the settings.
 
-Every version has the file `everyfin-jellyfin.zip` too, on [the page of the release](https://github.com/zackpollard/everyfin/releases/latest). That is what your server fetches, and nobody needs it by hand.
+Every version has the file `everyfin-jellyfin.zip` too, on [the page of the release](https://github.com/ungodlyhour/everyfin/releases/latest). That is what your server fetches, and nobody needs it by hand.
 
 If you use a proxy for your server, there is nothing to change: Everyfin has the same address as Jellyfin itself, also when that ends in a folder.
 
