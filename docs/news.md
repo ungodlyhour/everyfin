@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.7.0
+
+Game controllers work everywhere there is a screen for them. Folding phones use both halves, and stand half open with the picture above and the controls below. Trackpads scroll the way your fingers go. Channels start about a second sooner on iPhones, iPads and Apple TV.
+
 ## 0.6.1
 
 Our plugin can now use a Seerr that belongs to Plex or Emby: on its page, an administrator says who is who. There you can also test the connection to Seerr, and see at once why something could not be saved. Little has changed in the app itself.
