@@ -59,12 +59,12 @@ In [`about`](../../examples/about/with-requests.json), without asking Seerr:
 
 - Of the parameters these get there: `language`, `page`, `query`, `genre`, `keywords`, `watchRegion`, `watchProviders`, `take`, `skip`, `filter`, `sort`.
 - What comes from TMDB is as it was. `mediaInfo` and `media` lose the addresses, names and numbers of Radarr, Sonarr and Jellyfin's page, and problems that people have reported. The IDs of titles in Jellyfin stay.
-- **Who asked for something is only there for whoever may see that in Seerr.** Everybody else sees the requests of others without `requestedBy`, because their state and seasons say how a title stands. Requests of others that were declined are not there at all.
+- **Who asked for something is only there for whoever may see that in Seerr.** They get the name, and whoever decides gets the e-mail address as well, both as Seerr has them. Everybody else sees the requests of others without `requestedBy`, because their state and seasons say how a title stands. Requests of others that were declined are not there at all.
 - Rights are those that Seerr has for this person at that moment, and it is Seerr that says no.
 
 ### What belongs to this library
 
-When Seerr uses Plex or Emby, `settings/public` still says `mediaServerType: 2` to an app, because it connects through Jellyfin. `auth/me` has the number and rights, and `requestedBy` at most the number. No app gets Seerr account names or e-mail addresses this way.
+When Seerr uses Plex or Emby, `settings/public` still says `mediaServerType: 2` to an app, because it connects through Jellyfin. `auth/me` has only the number and rights. `requestedBy` is the same as with a Seerr of this Jellyfin, except that whoever may not see the requests of others gets only the number with their own: several people can share an account there, and its name is then not theirs.
 
 For Plex and Emby the first check of a matched person's state starts a library read. Only the first read can hold up a page. A library change marks the result as old. Once a minute has passed since the read ended, the next question starts a fresh read alongside the last complete result. The same goes for a change during a read or a failed read. A failure is logged once. Until the first successful read nothing is known to be here, and a request accepted by Seerr still succeeds.
 

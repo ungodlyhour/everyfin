@@ -316,10 +316,10 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         choices = readers.ToDictionary(Guid.Parse, _ => new { id = 8, createdAt = "2026-01-10T12:00:00.000Z" }),
     };
 
-    private async Task MatchAnna()
+    private async Task MatchAnna(int rights = 32)
     {
         _seerr.Facts["mediaServerType"] = 1;
-        _seerr.Add(8, "someone");
+        _seerr.Add(8, "someone", rights);
         Assert.Null((await SendSettings("", null, null, null, Match(_anna)))["problem"]);
     }
 
@@ -1442,6 +1442,27 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
     [InlineData(16384 + 32, true)]
     public void Who_asked_for_something_is_for_whoever_may_see_that_in_Seerr(int rights, bool expected) =>
         Assert.Equal(expected, new SeerrPerson(7, rights).SeesOthers);
+
+    [Theory]
+    [InlineData(2, """{"id":9,"displayName":"moviefan","email":"ben@example.org"}""")]
+    [InlineData(16 + 32, """{"id":9,"displayName":"moviefan","email":"ben@example.org"}""")]
+    [InlineData(16384 + 32, """{"id":9,"displayName":"moviefan"}""")]
+    [InlineData(32, null)]
+    public async Task Whoever_decides_sees_which_account_of_Plex_asked(int rights, string? asker)
+    {
+        await MatchAnna(rights);
+        const string made = """
+            {"id":4,"type":"movie","status":1,"media":{"mediaType":"movie","tmdbId":19,"status":2},
+             "requestedBy":{"id":9,"displayName":"moviefan","email":"ben@example.org","plexToken":"private","avatar":"private"}}
+            """;
+        _seerr.Answers["GET request"] = (200, $$"""{"results":[{{made}}]}""");
+        _seerr.Answers["GET movie/19"] = (200, $$$"""{"id":19,"mediaInfo":{"mediaType":"movie","tmdbId":19,"status":2,"requests":[{{{made}}}]}}""");
+
+        var inList = (await _sut.AskAs(_anna, Requests + "/api/v1/request?filter=pending")).Says!["results"]![0]!["requestedBy"];
+        var onPage = (await _sut.AskAs(_anna, Requests + "/api/v1/movie/19")).Says!["mediaInfo"]!["requests"]![0]!["requestedBy"];
+
+        Assert.Equal((asker, asker), (inList?.ToJsonString(), onPage?.ToJsonString()));
+    }
 
     [Fact]
     public async Task Of_what_Sonarr_knows_only_what_somebody_chooses_by_is_handed_on()

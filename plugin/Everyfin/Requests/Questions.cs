@@ -58,6 +58,7 @@ internal static class Questions
     private static readonly Action<JsonNode?, SeerrPerson> KeepNumber = Keep("id");
     private static readonly Action<JsonNode?, SeerrPerson> KeepRights = Keep("id", "permissions");
     private static readonly Action<JsonNode?, SeerrPerson> KeepName = Keep("id", "displayName");
+    private static readonly Action<JsonNode?, SeerrPerson> KeepAccount = Keep("id", "displayName", "email");
     private static readonly Action<JsonNode?, SeerrPerson> KeepRequest = Keep("id", "status", "type", "is4k", "createdAt", "updatedAt", "seasons", "media", Asker);
     private static readonly Action<JsonNode?, SeerrPerson> KeepSeason = Keep("seasonNumber", "status", "status4k");
     private static readonly Action<JsonNode?, SeerrPerson> KeepDownload = Keep("status", "size", "sizeLeft", "timeLeft", "downloadId", "episode");
@@ -160,7 +161,7 @@ internal static class Questions
         TidyRequest(says?["results"], reader);
     }
 
-    /// <summary>One request or several. What they ask for stays, because it says how a title stands. Who did is only for whoever may see that.</summary>
+    /// <summary>One request or several. What they ask for stays, because it says how a title stands. Who did is only for whoever may see that, and whoever decides sees their account as in Seerr.</summary>
     private static void TidyRequest(JsonNode? says, SeerrPerson reader)
     {
         KeepRequest(says, reader);
@@ -171,7 +172,14 @@ internal static class Questions
                 request.Remove(Asker);
             }
 
-            (reader.IsMatched ? KeepNumber : KeepName)(request[Asker], reader);
+            // Several people can share an account of Plex, whose name is then not theirs.
+            var keep = reader switch
+            {
+                { Decides: true } => KeepAccount,
+                { SeesOthers: false, IsMatched: true } => KeepNumber,
+                _ => KeepName,
+            };
+            keep(request[Asker], reader);
             KeepSeason(request["seasons"], reader);
             TidyMedia(request["media"], reader);
         }
