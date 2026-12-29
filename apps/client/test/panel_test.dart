@@ -9,13 +9,13 @@ import 'package:client/components/spinner.dart';
 import 'package:client/constants.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/theme.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
@@ -258,21 +258,17 @@ void main() {
       choose(ctx, newOptions(40)).ignore();
       await ctx.settle();
       final rest = sheetIn(tester);
-      final row = topOf(tester, 'Choice 2');
-
-      final hand = await tester.createGesture(kind: PointerDeviceKind.trackpad);
-      for (final (way, moved) in [(const Offset(0, -200), -200), (const Offset(0, 500), 0)]) {
-        await hand.panZoomStart(const Offset(200, 500));
-        for (var i = 1; i <= 10; i++) {
-          await hand.panZoomUpdate(const Offset(200, 500), pan: way * (i / 10));
-          await tester.pump(const Duration(milliseconds: 40));
-        }
+      final row = topOf(tester, 'Choice 4');
+      final pad = TestPad(ctx, const Offset(200, 500));
+      for (final (dy, moved) in [(20.0, -200), (-50.0, 0)]) {
+        await pad.start();
+        await pad.move(0, dy, times: 10);
         await tester.pump(const Duration(milliseconds: 200));
-        await hand.panZoomEnd();
+        await pad.lift();
         await tester.pumpAndSettle();
 
         expect(sheetIn(tester), rest);
-        expect(topOf(tester, 'Choice 2') - row, closeTo(moved, 30));
+        expect(topOf(tester, 'Choice 4') - row, closeTo(moved, 0.01));
       }
       await ctx.finish();
     });

@@ -15,6 +15,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
+import 'test_mouse.dart';
 import 'photos_test.dart' show PhotoServer, endVideo, highlighted, keepDown;
 
 const _phone = Size(390, 844);
@@ -377,6 +378,20 @@ void main() {
       await swipe(ctx, isOn: true);
       await swipe(ctx, isOn: true);
       expect(pages(tester), ['Photo 2']);
+      await ctx.finish();
+    });
+
+    testWidgets('pinching on a trackpad brings the same photo closer', (tester) async {
+      final ctx = await openAlbum(tester);
+      await lookAt(ctx, 'Photo 1');
+      final pad = TestPad(ctx, _middle);
+      await pad.start();
+      await pad.move(0, 0, scale: 1.1);
+      await pad.move(0, 6, times: 10, scale: 2);
+      await pad.lift();
+      await ctx.settlePictures();
+      expect(pages(tester), ['Photo 1']);
+      expect(page(tester, 'Photo 1').zoom!.scale, greaterThan(1.5));
       await ctx.finish();
     });
 

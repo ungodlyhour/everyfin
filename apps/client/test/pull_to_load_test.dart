@@ -5,13 +5,13 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/pull_to_load.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'home_rows_test.dart' show newLibraries;
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
 const _window = Size(1280, 800);
@@ -165,22 +165,23 @@ void main() {
     await ctx.finish();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('a touchpad loads nothing', (tester) async {
-    final ctx = await openFilms(tester, () => 60, phone: null, window: _window);
-    final before = asked(ctx);
+  for (final phone in [null, _phone]) {
+    testWidgets('a touchpad loads nothing with ${phone == null ? 'a mouse' : 'a touchscreen'}', (tester) async {
+      final ctx = await openFilms(tester, () => 60, phone: phone, window: phone == null ? _window : null);
+      final before = asked(ctx);
+      if (phone != null) {
+        ctx.services.hands!.useFinger();
+      }
+      final pad = TestPad(ctx, _from);
+      await pad.start();
+      await pad.move(0, -22, times: 10);
+      await pad.lift();
+      await ctx.settle();
 
-    final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
-    await pad.panZoomStart(_from);
-    for (var i = 1; i <= 10; i++) {
-      await pad.panZoomUpdate(_from, pan: _far * (i / 10));
-      await tester.pump(const Duration(milliseconds: 40));
-    }
-    await pad.panZoomEnd();
-    await ctx.settle();
-
-    expect((asked(ctx), sign.evaluate().length), (before, 0));
-    await ctx.finish();
-  });
+      expect((asked(ctx), sign.evaluate().length), (before, 0));
+      await ctx.finish();
+    });
+  }
 
   testWidgets('a menu in front of the page loads nothing', (tester) async {
     final ctx = await openFilms(tester, () => 60);

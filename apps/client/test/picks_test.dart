@@ -22,6 +22,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../../packages/core/test/picks_server.dart';
 import 'fingers.dart';
 import 'harness.dart';
+import 'test_mouse.dart';
 import 'other_device.dart';
 
 const _phone = Size(390, 844);
@@ -687,6 +688,22 @@ void main() {
   });
 
   group('in a hand', () {
+    testWidgets('two fingers pull one pick into place', (tester) async {
+      final home = await _Home.open(tester, phone: _phone);
+      await home.openPage();
+      final deck = find.byType(PageView);
+      final pages = tester.widget<PageView>(deck).controller!;
+      final pad = TestPad(home.ctx, tester.getCenter(deck));
+      await pad.start();
+      await pad.move(0, 1);
+      await pad.move(12, 1, times: 12);
+      expect(pages.offset, 144);
+      await pad.lift();
+      await home.ctx.settle();
+      expect(pages.page, 1);
+      await home.ctx.finish();
+    });
+
     testWidgets('one title after the other is pulled past', (tester) async {
       final home = await _Home.open(tester, phone: _phone);
       final _Home(:ctx, :fake) = home;

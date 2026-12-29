@@ -9,9 +9,10 @@ import '../../icons.dart';
 import '../../input/front_screen.dart';
 import '../../input/hands.dart';
 import '../../input/reach.dart';
+import '../../input/trackpad_input.dart';
 import '../../theme.dart';
 
-/// Something that moves the guide, and lets go of it: the mouse with its button down, a finger, or two on a touchpad.
+/// The mouse with its button down or a finger on the screen.
 class _Pull {
   _Pull(PointerEvent start, {this.axis}) : _tracker = VelocityTracker.withKind(start.kind);
 
@@ -24,8 +25,8 @@ class _Pull {
   final VelocityTracker _tracker;
   Offset _place = Offset.zero;
 
-  /// The only way it goes. Null for the mouse, which goes both ways at once, and for fingers that have not begun.
-  Axis? axis;
+  /// The only way it goes. Null for the mouse, which goes both ways at once.
+  final Axis? axis;
 
   /// What of [by] counts.
   Offset along(Offset by) => switch (axis) {
@@ -255,14 +256,12 @@ class _GuideHandState extends State<GuideHand> {
 
 /// Lets the wheel and two fingers on a touchpad move the guide, wherever the mouse is in it.
 class GuideWheel extends StatefulWidget {
-  const GuideWheel({super.key, required this.onStep, required this.onPull, required this.onLetGo, required this.child});
+  const GuideWheel({super.key, required this.onStep, required this.trackpad, required this.child});
 
   /// Through channels, or sideways through time, with 1 for down and for later. The mouse is at [place] on the screen.
   final void Function(Axis axis, int direction, {required Offset place}) onStep;
 
-  /// See [GuideHand].
-  final ValueChanged<Offset> onPull;
-  final void Function(Offset by, {required Offset place}) onLetGo;
+  final TrackpadTarget trackpad;
   final Widget child;
 
   @override
@@ -274,18 +273,11 @@ class _GuideWheelState extends State<GuideWheel> {
   double _turned = 0;
   Axis _turnedAlong = Axis.vertical;
 
-  /// Fingers go up and down, or through time, whichever they began with.
-  _Pull? _pull;
-
-  @override
-  void dispose() {
-    // As with the mouse.
-    _pull = null;
-    super.dispose();
-  }
-
   void _onSignal(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) {
+    if (event is PointerScrollInertiaCancelEvent) {
+      widget.trackpad.begin();
+      widget.trackpad.end(Offset.zero);
+    } else if (event is PointerScrollEvent) {
       GestureBinding.instance.pointerSignalResolver.register(event, (event) => _turn(event as PointerScrollEvent));
     }
   }
@@ -304,38 +296,12 @@ class _GuideWheelState extends State<GuideWheel> {
     }
   }
 
-  void _onFingers(PointerPanZoomUpdateEvent event) {
-    final pull = _pull;
-    final Offset(:dx, :dy) = event.localPanDelta;
-    if (pull == null || dx == 0 && dy == 0) {
-      return;
-    }
-
-    pull.axis ??= dx.abs() > dy.abs() ? Axis.horizontal : Axis.vertical;
-    final by = pull.along(event.localPanDelta);
-    pull.move(by, at: event.timeStamp);
-    widget.onPull(by);
-  }
-
-  void _onLift(PointerPanZoomEndEvent event) {
-    final pull = _pull;
-    if (pull == null) {
-      return;
-    }
-
-    _pull = null;
-    widget.onLetGo(pull.rest, place: event.position);
-  }
-
   @override
   Widget build(BuildContext context) => Hands.of(context) == null
       ? widget.child
       : Listener(
           onPointerSignal: _onSignal,
-          onPointerPanZoomStart: (event) => _pull = _Pull(event),
-          onPointerPanZoomUpdate: _onFingers,
-          onPointerPanZoomEnd: _onLift,
-          child: widget.child,
+          child: MetaData(metaData: widget.trackpad, child: widget.child),
         );
 }
 

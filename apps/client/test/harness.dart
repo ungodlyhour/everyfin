@@ -745,6 +745,9 @@ class FakePictureChooser implements PictureChooser {
 class FakeBrowserPage implements BrowserPage {
   FakeBrowserPage({this.address = '', this.server, this.away});
 
+  @override
+  bool? wheelInPixels;
+
   /// What the app is opened with.
   final String address;
 

@@ -160,6 +160,28 @@ const arrivalDelay = Duration(milliseconds: 200);
 
 /// How far one notch of a wheel scrolls. A touchpad gets there in small steps.
 const wheelNotch = 50.0;
+
+/// Enough to see past the first pixel or two going astray, even at half a pixel a time.
+const trackpadStart = 4.0;
+
+/// Give the page the benefit of the doubt at the start. A turn takes a clearer lead for several pixels.
+const trackpadLead = 1.35;
+const trackpadTurnLead = 2.0;
+const trackpadTurn = 12.0;
+
+/// A turn can be slow (half a pixel every 8 ms), but separate nudges do not add up.
+const trackpadTurnTime = Duration(milliseconds: 200);
+
+/// The same pause that Flutter's velocity trackers take for a stop.
+const trackpadStopped = Duration(milliseconds: 40);
+
+/// The free guide forgets half the previous movement each time. Below a fifth, the small part is drift.
+const trackpadMemory = 0.5;
+const trackpadDrift = 0.2;
+
+/// A break longer than several frames separates two streams of wheel events in a browser.
+const trackpadPause = Duration(milliseconds: 100);
+
 const noticeDuration = Duration(seconds: 4);
 
 /// How long something that a finger took away can be brought back.

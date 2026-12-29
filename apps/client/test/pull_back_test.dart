@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
 
@@ -481,6 +482,19 @@ void main() {
 
       await ctx.fingers.pull(_edge, const Offset(300, 400));
 
+      await expectStays(ctx);
+    });
+
+    testWidgets('by a trackpad at the edge, even over the line of a film', (tester) async {
+      var moves = 0;
+      final ctx = await open(tester, child: Center(child: newLine(() => moves++)));
+      for (final place in [_edge, _middle]) {
+        final pad = TestPad(ctx, place);
+        await pad.start();
+        await pad.move(-30, 0, times: 10);
+        await pad.lift();
+      }
+      expect(moves, 0);
       await expectStays(ctx);
     });
 

@@ -3,6 +3,7 @@ import 'package:client/components/channel_logo.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
+import 'package:client/screens/live_tv/guide_settings_panel.dart';
 import 'package:client/screens/live_tv/guide_view.dart';
 import 'package:client/screens/live_tv/programme_band.dart';
 import 'package:client/screens/live_tv/programme_sheet.dart';
@@ -27,8 +28,14 @@ class _Guide {
   final TestContext ctx;
   late final mouse = TestMouse(ctx);
 
-  static Future<_Guide> open(WidgetTester tester, {Size? window = _window, int channels = 200}) async {
+  static Future<_Guide> open(
+    WidgetTester tester, {
+    Size? window = _window,
+    int channels = 200,
+    Pad kind = Pad.native,
+  }) async {
     final server = LiveTvServer(tester, channels: channels);
+    kind.prepare(server.context);
     return _Guide(server, await server.open(window: window));
   }
 
@@ -304,7 +311,328 @@ void main() {
     await guide.ctx.finish();
   });
 
-  testWidgets('two fingers move the guide the way they began', (tester) async {
+  for (final kind in Pad.values) {
+    testWidgets('the guide follows two fingers through a turn on ${kind.name}', (tester) async {
+      final guide = await _Guide.open(tester, kind: kind, channels: 300);
+      final pad = TestPad(guide.ctx, guide.grid.center, kind);
+      final start = guide.view;
+      double across() => (guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds;
+      double down() => (guide.view.row - start.row) * GuideMetrics.rowHeight;
+
+      await pad.start();
+      await pad.move(1, 0, times: 2);
+      await pad.move(0, 0.5, times: 12);
+      final slow = down();
+      await pad.move(1, 8, times: 10);
+      final straight = (across(), down());
+      await pad.slant(10);
+      final slant = (across(), down());
+      await pad.move(8, 0, times: 10);
+      final turn = (across(), down());
+      await pad.lift();
+      await guide.ctx.settle(const Duration(seconds: 4));
+
+      expect(slow, closeTo(6, 0.01));
+      expect(straight.$1, closeTo(0, 0.01));
+      expect(straight.$2, closeTo(86, 0.01));
+      expect(slant.$1, closeTo(0, 0.01));
+      expect(slant.$2, closeTo(146, 0.01));
+      expect(turn.$1, closeTo(80, 0.01));
+      expect(turn.$2, 3 * GuideMetrics.rowHeight);
+      expect(guide.view.row, 3);
+      expect(across() / guide.halfHour, closeTo((across() / guide.halfHour).round(), 0.001));
+      if (kind != Pad.native) {
+        expect(across(), closeTo((80 / guide.halfHour).round() * guide.halfHour, 0.01));
+      }
+      await guide.ctx.finish();
+    });
+
+    testWidgets('the guide only takes a turn where there is more, and back on ${kind.name}', (tester) async {
+      final guide = await _Guide.open(tester, kind: kind);
+      final start = guide.view;
+      final pad = TestPad(guide.ctx, guide.grid.center, kind);
+      await pad.start();
+      await pad.move(0, 7, times: 8);
+      await pad.move(-8, 1, times: 4);
+      expect(guide.view.row * GuideMetrics.rowHeight, closeTo(60, 0.01));
+      expect(guide.view.time, start.time);
+      await pad.move(10, 0, times: 12);
+      expect(guide.view.row, 1);
+      expect((guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds, closeTo(120, 0.01));
+      await pad.move(0, 8, times: 6);
+      expect(guide.view.row * GuideMetrics.rowHeight, closeTo(104, 0.01));
+      expect(guide.view.time - start.time, guideStep.inMilliseconds);
+      await pad.lift();
+      await guide.ctx.settle(const Duration(seconds: 3));
+      expect(guide.view.time - start.time, guideStep.inMilliseconds);
+      await guide.ctx.finish();
+    });
+
+    testWidgets('the open guide can follow two fingers in all directions on ${kind.name}', (tester) async {
+      final guide = await _Guide.open(tester, kind: kind);
+      await guide.mouse.click(find.bySemanticsLabel('Guide settings'));
+      expect(find.text('One direction'), findsOneWidget);
+      await guide.mouse.click(find.text('Trackpad in the guide'));
+      await guide.mouse.click(find.text('All directions'));
+      await guide.ctx.back();
+      expect(DevicePreferences(guide.ctx.platform.store).isGuideFree.value, isTrue);
+      final pad = TestPad(guide.ctx, guide.grid.center, kind);
+      final start = guide.view;
+      await pad.start();
+      await pad.move(1, 0);
+      await pad.move(-1, 0);
+      await pad.move(0, 0.5, times: 8);
+      expect(guide.view.row * GuideMetrics.rowHeight, closeTo(4, 0.01));
+      await pad.move(1, 8, times: 10);
+      expect(guide.view.time, start.time);
+      await pad.move(5, 0, times: 4);
+      expect((guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds, closeTo(20, 0.01));
+      await pad.move(-5, 0, times: 4);
+      await pad.move(8, 8, times: 10);
+      expect((guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds, closeTo(80, 0.01));
+      expect(guide.view.row * GuideMetrics.rowHeight, closeTo(164, 0.01));
+      await pad.lift();
+      await guide.ctx.settle(const Duration(seconds: 3));
+      if (kind == Pad.native) {
+        expect(guide.view.row, greaterThan(3));
+        expect(guide.view.time - start.time, greaterThan(guideStep.inMilliseconds));
+      } else {
+        expect(guide.view.row, 3);
+        expect(guide.view.time - start.time, (80 / guide.halfHour).round() * guideStep.inMilliseconds);
+      }
+      await guide.ctx.finish();
+    });
+  }
+
+  for (final phone in [null, const Size(390, 844)]) {
+    testWidgets('the trackpad setting stays away on a ${phone == null ? 'TV' : 'phone without a pointer'}', (
+      tester,
+    ) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.guide, phone: phone);
+      showGuideSettings(tester.element(find.byType(GuideView))).ignore();
+      await ctx.settle();
+      expect(find.text('Guide settings'), findsOneWidget);
+      expect(find.text('Trackpad in the guide'), findsNothing);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a touch without a pan stops a Mac throw at the nearest channel', (tester) async {
+    final guide = await _Guide.open(tester);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(0, 24, times: 10);
+    await pad.lift();
+    await tester.pump(const Duration(milliseconds: 32));
+    final caught = guide.view.row;
+    await tester.sendEventToBinding(PointerScrollInertiaCancelEvent(position: guide.grid.center));
+    await guide.ctx.settle();
+    expect(guide.view.row, caught.roundToDouble());
+    await guide.ctx.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('moving inside a guide of 300 channels builds no page', (tester) async {
+    final guide = await _Guide.open(tester, channels: 300);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    expect(await countBuilt<GuideView>(() => pad.move(1, 6, times: 24)), 0);
+    await pad.lift();
+    await guide.ctx.finish();
+  });
+
+  for (final kind in [Pad.chromium, Pad.firefox]) {
+    testWidgets('a quick throw on ${kind.name} takes only the momentum sent by the browser', (tester) async {
+      final guide = await _Guide.open(tester, kind: kind);
+      final pad = TestPad(guide.ctx, guide.grid.center, kind);
+      final start = guide.view;
+      await pad.move(0, 32, times: 10);
+      await pad.move(10, 24);
+      await pad.move(9, 8);
+      await pad.move(8, 2);
+      await pad.move(6, 1, times: 3);
+      expect(guide.view.row * GuideMetrics.rowHeight, closeTo(357, 0.01));
+      expect(guide.view.time, start.time);
+      await guide.ctx.settle();
+      expect(guide.view.row, 6);
+      await guide.ctx.finish();
+    });
+  }
+
+  testWidgets('Shift and a Firefox pixel wheel move the guide through time', (tester) async {
+    final guide = await _Guide.open(tester, kind: Pad.firefox);
+    final start = guide.view;
+    final pad = TestPad(guide.ctx, guide.grid.center, Pad.firefox);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await pad.move(0, 53);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await guide.ctx.settle();
+    expect((guide.view.time - start.time, guide.view.row - start.row), (guideStep.inMilliseconds, 0));
+    await guide.ctx.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('slowing sharply into the channels never throws the guide backwards', (tester) async {
+    final guide = await _Guide.open(tester);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(8, 0, times: 4);
+    await pad.move(0, 24);
+    await pad.move(0, 4);
+    expect(guide.view.row * GuideMetrics.rowHeight, closeTo(28, 0.01));
+    await pad.lift();
+    await guide.ctx.settle();
+    expect(guide.view.row, 1);
+    await guide.ctx.finish();
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
+  testWidgets('small line turns of a Firefox wheel still add up after a pause', (tester) async {
+    final guide = await _Guide.open(tester, kind: Pad.firefox);
+    await guide.mouse.moveTo(guide.grid.center);
+    guide.ctx.platform.page!.wheelInPixels = false;
+    for (var i = 0; i < 5; i++) {
+      await guide.mouse.scroll(12);
+    }
+    expect(guide.view.row, 1);
+    await guide.ctx.finish();
+  });
+
+  testWidgets('a large first pixel report in Firefox still follows the fingers', (tester) async {
+    final guide = await _Guide.open(tester, kind: Pad.firefox);
+    final pad = TestPad(guide.ctx, guide.grid.center, Pad.firefox);
+    await pad.move(0, 74);
+    expect(guide.view.row * GuideMetrics.rowHeight, closeTo(74, 0.01));
+    await guide.ctx.finish();
+  });
+
+  testWidgets('two half turns of a mouse wheel on Chromium still make a notch', (tester) async {
+    final guide = await _Guide.open(tester, kind: Pad.chromium);
+    await guide.mouse.moveTo(guide.grid.center);
+    await guide.mouse.scroll(25);
+    expect(guide.view.row, 0);
+    await guide.mouse.scroll(25);
+    expect(guide.view.row, 1);
+    await guide.ctx.finish();
+  });
+
+  testWidgets('a browser settles after a pause and starts afresh, and still takes the wheel', (tester) async {
+    final guide = await _Guide.open(tester, kind: Pad.firefox);
+    final start = guide.view;
+    final pad = TestPad(guide.ctx, guide.grid.center, Pad.firefox);
+    await pad.move(0, 6, times: 6);
+    await tester.pump(const Duration(milliseconds: 56));
+    expect(guide.view.row * GuideMetrics.rowHeight, closeTo(36, 0.01));
+    await guide.ctx.settle();
+    expect(guide.view.row, 1);
+    await pad.move(8, 0);
+    expect((guide.view.time - start.time) * guide.halfHour / guideStep.inMilliseconds, closeTo(8, 0.01));
+    await guide.ctx.settle();
+    await guide.mouse.moveTo(guide.grid.center);
+    guide.ctx.platform.page!.wheelInPixels = false;
+    await guide.mouse.scroll(53);
+    expect(guide.view.row, 2);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await guide.mouse.scroll(53);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(guide.view.time - start.time, guideStep.inMilliseconds);
+    await guide.ctx.finish();
+  });
+
+  for (final action in ['point', 'leave', 'wheel', 'key']) {
+    testWidgets('the guide remembers the last selection during a throw ($action)', (tester) async {
+      final guide = await _Guide.open(tester);
+      final from = guide.channelAt(2);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.addPointer(location: Offset.zero));
+      await tester.sendEventToBinding(mouse.hover(from));
+      final pad = TestPad(guide.ctx, from);
+      await pad.start();
+      await pad.move(24, 0, times: 10);
+      await pad.lift();
+      await tester.pump(const Duration(milliseconds: 32));
+      if (action == 'key') {
+        await guide.ctx.press([down]);
+      } else {
+        await tester.sendEventToBinding(mouse.hover(guide.channelAt(5)));
+        await tester.pump();
+        if (action == 'leave') {
+          await tester.sendEventToBinding(mouse.hover(const Offset(10, 20)));
+        } else if (action == 'wheel') {
+          await tester.sendEventToBinding(mouse.scroll(const Offset(0, 1)));
+        }
+      }
+      await guide.ctx.settle(const Duration(seconds: 3));
+      expect(guide.told(action == 'key' ? 'Channel 3' : 'Channel 5'), findsOneWidget);
+      await guide.ctx.finish();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  testWidgets('a rest at an unfinished turn leaves the guide on the nearest channel', (tester) async {
+    final guide = await _Guide.open(tester);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(0, 32, times: 8);
+    await pad.move(8, 1);
+    await tester.pump(const Duration(milliseconds: 200));
+    await pad.lift();
+    await guide.ctx.settle(const Duration(seconds: 3));
+    expect(guide.view.row, 5);
+    await guide.ctx.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a flick back in time carries the guide back after the turn', (tester) async {
+    final guide = await _Guide.open(tester);
+    final start = guide.view.time;
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(32, 0, times: 8);
+    await pad.move(0, 6, times: 2);
+    await pad.move(-14, 0, times: 2);
+    final atLift = (guide.view.time - start) / guideStep.inMilliseconds;
+    await pad.lift();
+    await tester.pump(const Duration(milliseconds: 48));
+    expect((guide.view.time - start) / guideStep.inMilliseconds, lessThan(atLift));
+    await guide.ctx.settle(const Duration(seconds: 3));
+    expect(guide.view.time, start);
+    await guide.ctx.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a flick carries the guide as far as a list on a Mac', (tester) async {
+    final guide = await _Guide.open(tester, channels: 300);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(0, 32, times: 10);
+    final atLift = guide.view.row * GuideMetrics.rowHeight;
+    await pad.lift();
+    await tester.pump(const Duration(milliseconds: 300));
+    final later = guide.view.row * GuideMetrics.rowHeight;
+    await guide.ctx.settle(const Duration(seconds: 3));
+    final atRest = guide.view.row * GuideMetrics.rowHeight;
+    expect(atLift, closeTo(320, 0.01));
+    expect(later - atLift, closeTo(839, 1));
+    expect(atRest, greaterThan(later));
+    expect(guide.view.row, guide.view.row.roundToDouble());
+    await guide.ctx.finish();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('two fingers at rest catch the guide, and a pinch does not scroll it', (tester) async {
+    final guide = await _Guide.open(tester);
+    final pad = TestPad(guide.ctx, guide.grid.center);
+    await pad.start();
+    await pad.move(0, 20, times: 10);
+    await pad.lift();
+    await tester.pump(const Duration(milliseconds: 48));
+    await pad.start();
+    final caught = guide.view;
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(guide.view, caught);
+    await pad.move(0, 8, times: 10, scale: 1.2);
+    expect(guide.view, caught);
+    await pad.lift();
+    await guide.ctx.settle();
+    expect(guide.view.row, caught.row.roundToDouble());
+    await guide.ctx.finish();
+  });
+
+  testWidgets('two fingers going through time do not drift through channels', (tester) async {
     final guide = await _Guide.open(tester);
     final start = guide.start;
 

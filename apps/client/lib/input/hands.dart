@@ -14,6 +14,7 @@ import 'remote.dart';
 import 'scrolling.dart';
 import 'shortcuts.dart';
 import 'tab_stops.dart';
+import 'trackpad_input.dart';
 
 /// Whatever is no mouse and no touchpad. Some helpers for people who cannot touch the screen do not say what they are.
 const fingers = {
@@ -44,8 +45,12 @@ class Hands {
 
   /// Whether the last thing that happened was that the mouse scrolled. Then it points at what comes under it, and
   /// otherwise only at what it is moved to: a page that opens there has a highlight of its own.
-  bool get isScrolling => _isScrolling;
-  bool _isScrolling = false;
+  bool get isScrolling => _scrolledAt != null;
+
+  /// Where the pointer was for that scroll. A newer press or movement takes its place.
+  Offset? get scrolledAt => _scrolledAt;
+  Offset? _scrolledAt;
+  TrackpadInput? _pad;
 
   /// Whether the mouse has left the window, and has pointed at nothing since. Until a key is used nothing need be lit then
   /// that is only lit while something points at it.
@@ -85,8 +90,8 @@ class Hands {
 
   bool get hasFinger => inUse.value == Hand.finger;
 
-  void useMouse({bool isScrolling = false}) {
-    _isScrolling = isScrolling;
+  void useMouse({Offset? scrolledAt}) {
+    _scrolledAt = scrolledAt;
     inUse.value = Hand.mouse;
     uses.add(null);
   }
@@ -107,7 +112,10 @@ class Hands {
   /// Takes the pointer off the screen. The mouse brings it back.
   void hideMouse() => hasMouse ? useKeys() : null;
 
-  void endScroll() => _isScrolling = false;
+  void endScroll() {
+    _scrolledAt = null;
+    _pad?.cancel();
+  }
 }
 
 /// Text that is marked, and can be copied.
@@ -146,7 +154,7 @@ class HandsHost extends StatefulWidget {
   State<HandsHost> createState() => _HandsHostState();
 }
 
-class _HandsHostState extends State<HandsHost> {
+class _HandsHostState extends State<HandsHost> with WidgetsBindingObserver {
   /// These leave the pointer where it is: the mouse can go back too, and Shift does nothing by itself.
   static final _others = {LogicalKeyboardKey.escape, LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.shiftRight};
 
@@ -157,6 +165,7 @@ class _HandsHostState extends State<HandsHost> {
   void initState() {
     super.initState();
     if (widget.hands != null) {
+      WidgetsBinding.instance.addObserver(this);
       HardwareKeyboard.instance.addHandler(_onKey);
       FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
       GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
@@ -164,10 +173,26 @@ class _HandsHostState extends State<HandsHost> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    Hands.near(context)?._pad ??= TrackpadInput(context, ServicesScope.of(context).platform.page);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      widget.hands?.endScroll();
+    }
+  }
+
+  @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
-    if (widget.hands != null) {
+    if (widget.hands case final hands?) {
+      WidgetsBinding.instance.removeObserver(this);
+      hands._pad?.cancel();
+      hands._pad = null;
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     }
     super.dispose();
@@ -239,10 +264,10 @@ class _HandsHostState extends State<HandsHost> {
       // Some desktops say that it moved when only the window did. A pen hovers too.
       onPointerHover: (event) => event.delta == Offset.zero || fingers.contains(event.kind) ? null : hands.useMouse(),
       onPointerSignal: (event) {
-        hands.useMouse(isScrolling: true);
+        hands.useMouse(scrolledAt: event.position);
         scrollListInUse(event);
       },
-      onPointerPanZoomUpdate: (_) => hands.useMouse(isScrolling: true),
+      onPointerPanZoomUpdate: (event) => hands.useMouse(scrolledAt: event.position),
       child: Stack(
         fit: StackFit.passthrough,
         children: [
@@ -250,7 +275,7 @@ class _HandsHostState extends State<HandsHost> {
             hands.inUse,
             builder: (context, hand) => _FingersScope(
               areInUse: hand == Hand.finger,
-              child: Reach(hands: hands, child: widget.child),
+              child: Reach(hands: hands, trackpad: hands._pad, child: widget.child),
             ),
           ),
           // In front of everything else that has a pointer of its own.
@@ -259,7 +284,10 @@ class _HandsHostState extends State<HandsHost> {
               hands.inUse,
               builder: (context, hand) => MouseRegion(
                 cursor: hand == Hand.keys ? SystemMouseCursors.none : MouseCursor.defer,
-                onExit: (_) => hands.isAway.value = hands.hasMouse,
+                onExit: (_) {
+                  hands.endScroll();
+                  hands.isAway.value = hands.hasMouse;
+                },
                 opaque: false,
                 hitTestBehavior: HitTestBehavior.translucent,
               ),

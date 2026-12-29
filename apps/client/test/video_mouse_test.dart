@@ -351,6 +351,49 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('small line turns on a Firefox wheel add up to one step of volume', (tester) async {
+    final ctx = TestContext(tester, const {});
+    Pad.firefox.prepare(ctx);
+    ctx.platform.page!.wheelInPixels = false;
+    await ctx.start(window: _window);
+    await ctx.play(newFilm(1));
+    final mouse = TestMouse(ctx);
+    await mouse.moveTo(_picture);
+    for (var i = 0; i < 5; i++) {
+      await mouse.scroll(12);
+    }
+    expect(levelOf(ctx), 95);
+    await ctx.finish();
+  });
+
+  testWidgets('two fingers count every step of volume, a pinch counts none', (tester) async {
+    final (ctx, _) = await play(tester);
+    final pad = TestPad(ctx, _picture);
+    await pad.start();
+    await pad.move(1, 36, times: 3);
+    await pad.lift();
+    expect(levelOf(ctx), 90);
+    await pad.start();
+    await pad.move(0, 8, times: 10, scale: 1.4);
+    await pad.lift();
+    expect(levelOf(ctx), 90);
+    await pad.start();
+    await pad.move(0, -5, times: 10);
+    await pad.lift();
+    expect(levelOf(ctx), 95);
+    await ctx.finish();
+  });
+
+  testWidgets('the trackpad never drags the volume knob under the pointer', (tester) async {
+    final (ctx, _) = await play(tester);
+    final pad = TestPad(ctx, tester.getCenter(find.byType(VolumeSlider)));
+    await pad.start();
+    await pad.move(0, 5, times: 10);
+    await pad.lift();
+    expect(levelOf(ctx), 95);
+    await ctx.finish();
+  });
+
   testWidgets('where the device has keys for that, the wheel and a touchpad leave it alone', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start(phone: const Size(1180, 820));
@@ -360,7 +403,9 @@ void main() {
 
     await mouse.scroll(53 * 3);
     await pan(ctx, _picture, by: const Offset(0, -200));
+    await pan(ctx, _picture, by: const Offset(200, 0));
 
+    expect(ctx.platform.player.sessions.single.log.where((entry) => entry.startsWith('seek')), isEmpty);
     expect(levelOf(ctx), PlaybackVolume.highest);
     expect(find.textContaining('Volume'), findsNothing);
     await ctx.finish();
@@ -372,7 +417,10 @@ void main() {
     await mouse.pointAt(find.byWidgetPredicate((widget) => widget is OptionList));
 
     await mouse.scroll(53 * 3);
-
+    final pad = TestPad(ctx, mouse.place);
+    await pad.start();
+    await pad.move(0, 8, times: 10);
+    await pad.lift();
     expect(levelOf(ctx), PlaybackVolume.highest);
     await ctx.finish();
   });

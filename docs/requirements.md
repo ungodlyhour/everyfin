@@ -1905,6 +1905,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Once the mouse has left the window, a name at the top that it pointed at last is dark again, as is everything else without a ground of its own. The keys still go on from it, and light it. A title keeps its frame, and what is said above the rows stays.
 - After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before. A long text goes on from there as well.
 - The wheel moves the page also from its margin, or from what is said above the rows. Over the bar at the top it moves the bar.
+- Two fingers on a trackpad move either the page or the row under the pointer. The first few pixels count together, all of them. In doubt the page moves. A little sideways drift changes nothing. Turn clearly and the other takes over, if it can go on that way. Only the last one goes on when the fingers lift, and only if they were still moving. A pinch scrolls neither.
 - Where the rows of home and of Discover scroll under what is said above them, they go out softly, so that the wheel never leaves half a line of words there. A row that the keys went to is there whole.
 - A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. Names at the top and buttons that do not all fit have it all the time. A list has a bar at its side at a desk, while it moves and while the mouse is there.
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
@@ -1916,6 +1917,8 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote. One whose own remote points does more (LGT-2).
 
 **Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone, and drag along its line to another chapter. Do the same with a song, an audiobook and a film on another device. Turn the wheel over the page about a title, and over the words of a song, and press Down. On the home page turn it notch by notch, and look at where the rows go out. Point at a name at the top and leave the window over its upper edge: the name is dark, and the right arrow lights the next one. Do that in a browser too.
+
+**Check:** over a long row, start a little sideways and go slowly down. Slant a little more, then turn along the row and back down without lifting. Try to turn past the start of a row. Throw a row and rest two fingers on the trackpad. The page stays put. Turn back quickly, then try it again and pause before lifting. Leave the window while scrolling. Scroll along a long server address without moving the cursor.
 
 ### DSK-5: typing
 
@@ -2040,12 +2043,17 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - Pointing at a programme or a channel moves the highlight there, and says above the guide what it is. Nothing else moves. A click does what OK does, and the other button what holding OK does.
 - The wheel goes through the channels, one for each notch. With Shift, or turned sideways, it goes through time in half hours. It does so from everywhere on the page, and what comes under the mouse is highlighted.
-- Dragging moves the guide both ways, together with the mouse. Let go on the way, it goes on a little. It comes to rest at a whole channel and a half hour. Two fingers on a touchpad do the same, in the direction that they began with.
+- Dragging moves the guide both ways, together with the mouse. Let go on the way, it goes on a little. It comes to rest at a whole channel and a half hour.
+- With a pointer near, "Trackpad in the guide" in the guide settings starts at "One direction". Two fingers move through channels or through time as in DSK-4. On a turn they leave the other way at a whole channel or half hour.
+- Choose "All directions" and a slant moves both ways at once. A nearly straight scroll stays straight. The choice takes effect at once and stays on this device.
+- In either case a throw goes on as in a list, slows down and rests at a whole channel and half hour. Resting two fingers on the trackpad stops it. What the mouse or a key picked while it kept going stays picked when it stops.
 - An arrow at each end of the times goes on by what is on the screen, less half an hour. They stay where they are, and are faint where the guide ends. A click on a time puts that at the beginning.
 - The arrows of the keyboard go on from the highlight that is on the screen then.
 - On a TV a click on a programme, a channel or a time does the same, and the rest is left to the remote.
 
 **Check:** go over the guide with the mouse, and read what it says. Click on something that is on, on something later, and on a channel. Click with the other button. Turn the wheel, also with Shift and from above the guide, and press Down after it. Go on in time until only the end of something that is on now is in view, and press Down. Drag the guide to tomorrow and thirty channels down, and throw it. Go to the end of the guide with its arrow, and back to now with the other one. With 300 channels, move the mouse quickly in circles over it: the highlight keeps up.
+
+**Check:** in the same guide, try both choices. Start the wrong way by a hair, scroll slowly, then go slantwise and turn. Go through channels at the start of the guide and try turning back into yesterday. Throw the guide, catch it and throw it again. Point at another channel or press an arrow before it stops. Pinch. Open the app again and check the choice.
 
 ### DSK-15: Tab
 
@@ -2616,10 +2624,10 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### IOS-4: a keyboard, a mouse, a trackpad
 
 - With a keyboard connected, everything can be done with the arrows, Return and Escape, and it has the shortcuts of a Mac (DSK-12), such as Cmd+F for the search. The keyboard of the screen stays away then.
-- With a mouse or trackpad, the highlight goes along with the pointer, a click is a tap, and the other click is a finger that stays. Two fingers on a trackpad scroll in the same direction as in every other app.
+- With a mouse or trackpad, the highlight goes along with the pointer, a click is a tap, and the other click is a finger that stays. Two fingers on a trackpad scroll as in DSK-4 and DSK-14. A list gives way at its end. Pulling down this way neither loads a page again nor closes a sheet.
 - Both can come and go at any time.
 
-**Check:** connect a keyboard and go from the home page to a title, to its menu and back, and to the search, without touching the screen. Do the same with a trackpad. Take both away: fingers do everything again.
+**Check:** connect a keyboard and go from the home page to a title, to its menu and back, and to the search, without touching the screen. Do the same with a trackpad. Turn from the page into a row and back. Pull down at the top of a page and in a sheet. Try both ways of scrolling the guide. Take both away: fingers do everything again.
 
 ### IOS-5: what stays on the device
 
@@ -2739,9 +2747,10 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - What belongs to the browser stays with it: its zoom with keys and with the wheel, F5, F11 and F12, back and forward with keys and with the buttons at the side of a mouse, and its keys for tabs, windows, printing, saving, bookmarks and the address. So the app has no keys for its own zoom here (ENV-6), and the setting for it stays.
 - All other keys do what they do on a computer, and so do the numbers of channels. Ctrl+F opens the search of the app, because the browser's own finds nothing on a page that is drawn.
 - The other button of the mouse opens the menus of the app. In a field to type in it opens the browser's, which can paste.
+- A trackpad moves a page, a row and the guide as at a desk (DSK-4, DSK-14). The browser carries a throw on. After a short pause the guide settles and the next movement can begin either way.
 - A screen reader hears the pages, can press what is there, and can type.
 
-**Check:** go through all keys of the browser that you know, on the first page and over a film. Turn the wheel with and without Ctrl. Paste a password with the mouse. Turn on a screen reader, sign in and play a film with it.
+**Check:** go through all keys of the browser that you know, on the first page and over a film. Turn the wheel with and without Ctrl. In Chromium and Firefox try the trackpad checks of DSK-4 and DSK-14. Throw a row and watch the page stay still. Pause, then scroll down. Turn the wheel in the guide with and without Shift. In Firefox, try several small turns a moment apart, in the guide and over a film. Paste a password with the mouse. Turn on a screen reader, sign in and play a film with it.
 
 ### WEB-6: full screen, and a screen that stays on
 

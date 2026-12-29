@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
+import 'dart:ui_web' as ui;
 
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
@@ -17,6 +18,18 @@ class ServerPage implements BrowserPage {
       web.window.addEventListener(press, ((web.Event _) => _trail.notePress()).toJS, true.toJS);
     }
     web.window.addEventListener('click', _onClick.toJS, true.toJS);
+    // Flutter calls both devices a mouse on Firefox. Read the unit before Flutter reads and converts the deltas.
+    if (ui.browser.isFirefox) {
+      web.window.addEventListener('wheel', _onWheel.toJS, web.AddEventListenerOptions(capture: true, passive: true));
+    }
+  }
+
+  @override
+  bool? get wheelInPixels => _wheelInPixels;
+  bool? _wheelInPixels;
+
+  void _onWheel(web.WheelEvent event) {
+    _wheelInPixels = event.deltaMode == web.WheelEvent.DOM_DELTA_PIXEL;
   }
 
   /// Only this comes of a press with a screen reader. The click that a mouse ends with has a number, and the first one of a

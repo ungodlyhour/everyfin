@@ -5,16 +5,18 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import 'hands.dart';
+import 'trackpad_input.dart';
 
 /// Gives fingers their room without moving anything. What is drawn smaller than [fingerRoom] is pressed from as much of
 /// the gap around it as is missing. In it is everything that may lie next to something small.
 class Reach extends SingleChildRenderObjectWidget {
-  const Reach({super.key, required this.hands, required super.child});
+  const Reach({super.key, required this.hands, this.trackpad, required super.child});
 
   final Hands hands;
+  final TrackpadInput? trackpad;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderReach(hands);
+  RenderObject createRenderObject(BuildContext context) => _RenderReach(hands, trackpad);
 }
 
 /// Takes presses in its place, so that is no gap.
@@ -78,13 +80,17 @@ class RenderReachable extends RenderProxyBox {
 }
 
 class _RenderReach extends RenderProxyBox {
-  _RenderReach(this._hands);
+  _RenderReach(this._hands, this._trackpad);
+
+  final TrackpadInput? _trackpad;
 
   final Hands _hands;
 
   @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      super.hitTest(result, position: _hands.hasFinger ? _aim(position) : position);
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    _trackpad?.listen(result);
+    return super.hitTest(result, position: _hands.hasFinger ? _aim(position) : position);
+  }
 
   Offset _aim(Offset press) {
     final room = fingerRoom / getTransformTo(null).getMaxScaleOnAxis();

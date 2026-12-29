@@ -14,6 +14,9 @@ class OpenPage {
 /// The page of a browser that all of the app is on. That has an address, its own way back and forward, and a second tab may
 /// have the same one.
 abstract interface class BrowserPage {
+  /// The unit of the wheel event when Flutter cannot tell the devices apart. Null to use Flutter's device.
+  bool? get wheelInPixels;
+
   /// Where the page comes from, and then the only server that it can ask. Null where people choose one.
   ServerInfo? get server;
 

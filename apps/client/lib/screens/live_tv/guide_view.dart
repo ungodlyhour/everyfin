@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -27,6 +29,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/hands.dart';
 import '../../input/remote.dart';
+import '../../input/trackpad_input.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -49,7 +52,7 @@ class GuideView extends StatefulWidget {
   State<GuideView> createState() => _GuideViewState();
 }
 
-class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
+class _GuideViewState extends State<GuideView> with TickerProviderStateMixin, TrackpadTarget {
   /// Texts that are kept for each box that fits: some for its name and what is below it, in each of its looks and widths.
   static const _textsPerBox = 10;
 
@@ -82,6 +85,10 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
   /// Runs once from 0 to 1 while the guide goes on after a finger has thrown it.
   late final AnimationController _throw = AnimationController(vsync: this)..addListener(_onThrown);
+  late final Ticker _glide = createTicker(_onGlide);
+  Simulation? _across;
+  Simulation? _down;
+  Offset _lastGlide = Offset.zero;
   late GuideWindow _thrownFrom;
   late GuideWindow _thrownTo;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
@@ -173,6 +180,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
     _motion.dispose();
     _throw.dispose();
+    _glide.dispose();
     _view.dispose();
     _mark.dispose();
     _texts?.clear();
@@ -260,6 +268,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   }
 
   void _moveTo(GuideWindow window) {
+    _glide.stop();
     _throw.stop();
     final here = _view.at;
     final isNear =
@@ -283,10 +292,12 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
   }
 
-  void _cover() {
-    if (!_scene.covers(_from) || !_scene.covers(_view.rest)) {
-      setState(() => _scene = _newScene());
+  bool _cover() {
+    if (_scene.covers(_from) && _scene.covers(_view.rest)) {
+      return false;
     }
+    setState(() => _scene = _newScene());
+    return true;
   }
 
   void _onMotion() {
@@ -410,6 +421,94 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
   void _goBy(Duration time) => _cursor.moveView(start: _cursor.place.value.start.add(time));
 
+  @override
+  bool get isFree => ServicesScope.of(context).preferences.isGuideFree.value;
+
+  @override
+  bool canMove(Axis axis, double by) {
+    if (_total == 0 || _size == null) {
+      return false;
+    }
+    final next = _placeAfter(axis == Axis.horizontal ? Offset(-by, 0) : Offset(0, -by));
+    return _limit(next) != _view.at;
+  }
+
+  @override
+  void begin() {
+    _glide.stop();
+    _throw.stop();
+    _motion.stop();
+  }
+
+  @override
+  void cancel() => _show(_resting);
+
+  @override
+  void move(Offset by, {required bool turned}) {
+    if (turned) {
+      _show(_resting);
+    }
+    if (_total > 0 && _size != null) {
+      _putAt(_placeAfter(-by), fromTrackpad: true);
+    }
+  }
+
+  @override
+  void end(Offset speed) {
+    if (_total == 0 || _size == null) {
+      return;
+    }
+    if (speed == Offset.zero) {
+      _settle();
+      return;
+    }
+
+    // Let the platform slow each part of a throw as it would a list. The guide itself limits the view.
+    final physics = ScrollConfiguration.of(context).getScrollPhysics(context);
+    final metrics = FixedScrollMetrics(
+      minScrollExtent: double.negativeInfinity,
+      maxScrollExtent: double.infinity,
+      pixels: 0,
+      viewportDimension: null,
+      axisDirection: AxisDirection.down,
+      devicePixelRatio: View.of(context).devicePixelRatio,
+    );
+    _across = physics.createBallisticSimulation(metrics, speed.dx);
+    _down = physics.createBallisticSimulation(metrics, speed.dy);
+    _lastGlide = Offset.zero;
+    _load(soon: _limit(_placeAfter(-_glideAt(double.infinity))));
+    _glide.start();
+  }
+
+  Offset _glideAt(double seconds) => Offset(_across?.x(seconds) ?? 0, _down?.x(seconds) ?? 0);
+
+  void _onGlide(Duration elapsed) {
+    if (_total == 0 || _size == null) {
+      _glide.stop();
+      return;
+    }
+    final seconds = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final distance = _glideAt(seconds);
+    final before = _view.at;
+    if (distance != _lastGlide) {
+      _putAt(_placeAfter(_lastGlide - distance), fromTrackpad: true);
+      _lastGlide = distance;
+    }
+    if (((_across?.isDone(seconds) ?? true) && (_down?.isDone(seconds) ?? true)) ||
+        (elapsed > Duration.zero && before == _view.at)) {
+      _settle();
+    }
+  }
+
+  void _settle() {
+    _glide.stop();
+    _onLetGo(Offset.zero);
+    _load();
+    if (_hands?.scrolledAt case final place?) {
+      _pointUnder(place);
+    }
+  }
+
   void _onPull(Offset by) {
     if (_total > 0) {
       _throw.stop();
@@ -426,14 +525,17 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       (row: _cursor.limitTop(window.row), time: _cursor.limit(_timeAt(window.time)).millisecondsSinceEpoch.toDouble());
 
   /// Shows a place between two channels or marks, as long as it is on its way.
-  void _putAt(GuideWindow window) {
+  void _putAt(GuideWindow window, {bool fromTrackpad = false}) {
     final at = _limit(window);
+    final before = _view.rest;
     _isPulled = true;
     _cursor.moveView(top: at.row, start: _timeAt(at.time));
     _isPulled = false;
     _show(_resting, at: at);
-    _cover();
-    _load();
+    // Use the channels already drawn beside the view. Asking for one more at every row builds the page on every answer.
+    if (_cover() || !fromTrackpad || before.time != _view.rest.time) {
+      _load();
+    }
   }
 
   /// Goes on [by] a little the way it was moving, and to the nearest channel and mark.
@@ -493,6 +595,10 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
   /// Holds what a finger has thrown.
   bool _onCatch() {
+    if (_glide.isActive) {
+      _glide.stop();
+      return true;
+    }
     if (!_throw.isAnimating) {
       return false;
     }
@@ -693,11 +799,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       textDirection: TextDirection.ltr,
       child: GuideWheel(
         onStep: _onStep,
-        onPull: _onPull,
-        onLetGo: (by, {required place}) {
-          _onLetGo(by);
-          _pointUnder(place);
-        },
+        trackpad: this,
         child: WhileInFront(
           every: guideTick,
           catchesUp: true,

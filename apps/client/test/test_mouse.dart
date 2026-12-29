@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,5 +126,83 @@ class TestHand {
   Future<void> release({Duration at = Duration.zero}) async {
     await _ctx.tester.sendEventToBinding(_pointer.up(timeStamp: at));
     await _ctx.settle();
+  }
+}
+
+/// What Flutter sends for the same movement. Firefox calls both devices a mouse.
+enum Pad {
+  native,
+  chromium,
+  firefox;
+
+  void prepare(TestContext ctx) {
+    if (this != native) {
+      ctx.platform.page = FakeBrowserPage();
+      ctx.platform.wayOut = Observable(false);
+    }
+  }
+}
+
+class TestPad {
+  TestPad(this.ctx, this.place, [this.kind = Pad.native]);
+
+  final TestContext ctx;
+  final Offset place;
+  final Pad kind;
+  final _pointer = TestPointer(90, PointerDeviceKind.trackpad);
+  static const _interval = Duration(milliseconds: 8);
+  Duration _time = Duration.zero;
+  Offset _pan = Offset.zero;
+
+  Future<void> start() async {
+    _pan = Offset.zero;
+    if (kind == Pad.native) {
+      await ctx.tester.sendEventToBinding(_pointer.panZoomStart(place, timeStamp: _time));
+    }
+  }
+
+  /// Positive down the page and along the row, in pixels per event.
+  Future<void> move(double dx, double dy, {int times = 1, double scale = 1, Duration every = _interval}) async {
+    if (kind == Pad.firefox) {
+      ctx.platform.page!.wheelInPixels = true;
+    }
+    for (var i = 0; i < times; i++) {
+      _time += every;
+      final by = Offset(dx, dy);
+      await ctx.tester.sendEventToBinding(switch (kind) {
+        Pad.native => _pointer.panZoomUpdate(place, pan: _pan -= by, scale: scale, timeStamp: _time),
+        _ => PointerScrollEvent(
+          position: place,
+          timeStamp: _time,
+          scrollDelta: by,
+          kind: kind == Pad.chromium ? PointerDeviceKind.trackpad : PointerDeviceKind.mouse,
+        ),
+      });
+      await ctx.tester.pump(every);
+    }
+  }
+
+  /// Six more reports, slanting further to the right each time.
+  Future<void> slant(double down) async {
+    for (final degrees in [10, 20, 30]) {
+      await move(down * tan(degrees * pi / 180), down, times: 2);
+    }
+  }
+
+  Future<void> rest(Duration pause) async {
+    _time += pause;
+    await ctx.tester.pump(pause);
+  }
+
+  Future<void> lift({Duration after = _interval}) async {
+    if (kind == Pad.native) {
+      await ctx.tester.sendEventToBinding(_pointer.panZoomEnd(timeStamp: _time + after));
+      await ctx.tester.pump();
+    }
+  }
+
+  Future<void> cancel() async {
+    GestureBinding.instance.cancelPointer(_pointer.pointer);
+    await ctx.tester.pump();
   }
 }

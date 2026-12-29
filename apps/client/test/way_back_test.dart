@@ -306,6 +306,24 @@ void main() {
     Future<TestContext> open(WidgetTester tester) =>
         openBookOf(tester, item: newBook('b1'), file: newStory(), window: _window);
 
+    testWidgets('two fingers turn the page, a pinch does not', (tester) async {
+      final ctx = await open(tester);
+      final pad = TestPad(ctx, _window.center(Offset.zero));
+      final before = firstLine(tester);
+      await pad.start();
+      await pad.move(0, 6, times: 10, scale: 1.2);
+      await pad.lift();
+      await ctx.settle();
+      expect(firstLine(tester), before);
+
+      await pad.start();
+      await pad.move(1, 5, times: 10);
+      await pad.lift();
+      await ctx.settle();
+      expect(firstLine(tester), isNot(before));
+      await ctx.finish();
+    });
+
     testWidgets('turns with a click at its sides and with the wheel', (tester) async {
       final ctx = await open(tester);
       final mouse = TestMouse(ctx);
@@ -392,6 +410,12 @@ void main() {
     expect(photos.shown(tester), first);
     await mouse.scroll(53);
     expect(photos.shown(tester), second);
+    final pad = TestPad(ctx, _window.center(Offset.zero));
+    await pad.start();
+    await pad.move(0, -5, times: 10);
+    await pad.lift();
+    await ctx.settle();
+    expect(photos.shown(tester), first);
 
     await mouse.moveTo(const Offset(640, 400));
     await mouse.press();

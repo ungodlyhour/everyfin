@@ -88,6 +88,32 @@ List<(Object?, Object?)> _attempts(TestContext ctx) => [
 
 void main() {
   group('a line of text at a desk', () {
+    testWidgets('two fingers scroll a long server address without moving the cursor', (tester) async {
+      final ctx = await _startAtAddress(tester);
+      await ctx.type('abcdefgh' * 40);
+      await ctx.settle();
+      final field = find.byType(EditableText);
+      final line = tester
+          .state<ScrollableState>(find.descendant(of: field, matching: find.byType(Scrollable)))
+          .position;
+      final start = line.pixels;
+      expect(start, greaterThan(80));
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await tester.drag(field, const Offset(80, 0));
+        await ctx.settle();
+        expect(line.pixels, start);
+      }
+      final before = _read();
+      final pad = TestPad(ctx, tester.getCenter(field));
+      await pad.start();
+      await pad.move(-8, 1, times: 10);
+      await tester.pump(const Duration(milliseconds: 200));
+      await pad.lift();
+      expect(start - line.pixels, 80);
+      expect(_read(), before);
+      await ctx.finish();
+    }, variant: TargetPlatformVariant({..._desks.values, TargetPlatform.iOS}));
+
     testWidgets('is typed where the cursor is, and what is marked goes', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
 

@@ -21,6 +21,13 @@ class ListBehavior extends ScrollBehavior {
   /// Whether fingers can pull at a list that is too short to scroll.
   final bool isPulled;
 
+  @override
+  Set<PointerDeviceKind> get dragDevices => hands == null ? super.dragDevices : fingers;
+
+  /// The scrollable that owns this decoration. A PageView leaves the bar out, a sheet the vertical indicator.
+  Widget _list(BuildContext context, Widget child) =>
+      MetaData(metaData: (context as StatefulElement).state, child: child);
+
   /// A list inside another one leaves the fingers to that.
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {
@@ -33,10 +40,14 @@ class ListBehavior extends ScrollBehavior {
 
   /// An arm away the end of a list gives way, as elsewhere on such a device, instead of lighting up.
   @override
-  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>
-      hands != null && getPlatform(context) == TargetPlatform.android
-      ? StretchingOverscrollIndicator(axisDirection: details.direction, child: child)
-      : super.buildOverscrollIndicator(context, child, details);
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    if (hands != null && axisDirectionToAxis(details.direction) == Axis.horizontal) {
+      child = _list(context, child);
+    }
+    return hands != null && getPlatform(context) == TargetPlatform.android
+        ? StretchingOverscrollIndicator(axisDirection: details.direction, child: child)
+        : super.buildOverscrollIndicator(context, child, details);
+  }
 
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
@@ -50,7 +61,7 @@ class ListBehavior extends ScrollBehavior {
           mainAxisMargin: _barMargin,
           minThumbLength: 48,
           thumbColor: Palette.textMuted,
-          child: child,
+          child: _list(context, child),
         )
       : child;
 

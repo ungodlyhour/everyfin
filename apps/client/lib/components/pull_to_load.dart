@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -93,8 +94,8 @@ class _PullState extends State<_Pull> with TickerProviderStateMixin {
 
   bool _onScroll(ScrollNotification notification) {
     switch (notification) {
-      case ScrollStartNotification(dragDetails: _?):
-        _isPulling = _canStart(notification);
+      case ScrollStartNotification(dragDetails: final drag?):
+        _isPulling = drag.kind != PointerDeviceKind.trackpad && _canStart(notification);
         _way = 0;
       case OverscrollNotification(:final DragUpdateDetails dragDetails) ||
               ScrollUpdateNotification(:final DragUpdateDetails dragDetails)

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import 'hands.dart';
+import 'trackpad_input.dart';
 
 /// Turns the wheel for something that goes step by step, instead of a list that scrolls.
 class WheelSteps extends StatefulWidget {
@@ -16,8 +17,28 @@ class WheelSteps extends StatefulWidget {
   State<WheelSteps> createState() => _WheelStepsState();
 }
 
-class _WheelStepsState extends State<WheelSteps> {
+class _WheelStepsState extends State<WheelSteps> with TrackpadTarget {
   double _turned = 0;
+  double _pan = 0;
+
+  @override
+  bool canMove(Axis axis, double by) => axis == Axis.vertical;
+
+  @override
+  void begin() => _pan = 0;
+
+  @override
+  void move(Offset by, {required bool turned}) {
+    _pan += by.dy;
+    while (_pan.abs() >= wheelNotch) {
+      final step = _pan.sign.toInt();
+      _pan -= step * wheelNotch;
+      widget.onStep?.call(step);
+    }
+  }
+
+  @override
+  void end(Offset speed) {}
 
   void _onSignal(PointerSignalEvent event) {
     if (event is PointerScrollEvent) {
@@ -41,7 +62,6 @@ class _WheelStepsState extends State<WheelSteps> {
       ? widget.child
       : Listener(
           onPointerSignal: _onSignal,
-          onPointerPanZoomUpdate: (event) => _turn(-event.panDelta.dy),
-          child: widget.child,
+          child: MetaData(metaData: this, child: widget.child),
         );
 }

@@ -84,6 +84,17 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('two fingers over the line change the sound and leave the film where it is', (tester) async {
+    final (ctx, _) = await play(tester);
+    final pad = TestPad(ctx, placeAt(tester, 0.5));
+    await pad.start();
+    await pad.move(1, 5, times: 10);
+    await pad.lift();
+    expect(jumps(ctx), isEmpty);
+    expect(ctx.session.player.playback.volume.value.level, 95);
+    await ctx.finish();
+  });
+
   testWidgets('a click goes there once, and the arrows go on from there', (tester) async {
     final (ctx, mouse) = await play(tester);
 

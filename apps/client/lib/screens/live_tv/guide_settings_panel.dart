@@ -4,12 +4,14 @@ import 'package:flutter/widgets.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
+import '../../input/hands.dart';
 import '../../scope.dart';
 import 'live_tv_view.dart';
 
 /// The order of the channels, and what is said about programmes. The official apps go by the same settings.
 Future<void> showGuideSettings(BuildContext context) {
   final settings = SessionScope.of(context).liveTv.settings;
+  final services = ServicesScope.of(context);
   return showPanel<void>(
     context,
     title: t('guide_settings'),
@@ -25,6 +27,13 @@ Future<void> showGuideSettings(BuildContext context) {
           },
         ),
         SettingRow.flag(settings.hasFavoritesFirst, label: t('channel_favorites_first')),
+        if (Hands.near(context) != null && services.platform.atHand.value.pointer)
+          SettingRow.choice(
+            services.preferences.isGuideFree,
+            label: t('guide_trackpad'),
+            choices: const [false, true],
+            describe: (all) => all ? t('guide_trackpad_all') : t('guide_trackpad_one'),
+          ),
         SettingRow.flag(settings.isColored, label: t('guide_colors')),
         SettingRow.flag(settings.isLiveShown, label: t('guide_badge_live')),
         SettingRow.flag(settings.isNewShown, label: t('guide_badge_new')),

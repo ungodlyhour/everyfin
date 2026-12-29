@@ -1,9 +1,11 @@
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'observe.dart';
@@ -71,6 +73,7 @@ class VolumeSlider extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
+          supportedDevices: const {...fingers, PointerDeviceKind.mouse},
           onHorizontalDragDown: (press) => _drag(press.localPosition),
           onHorizontalDragUpdate: (move) => _drag(move.localPosition),
           child: CustomPaint(size: _size, painter: _SliderPainter(volume.factor)),

@@ -133,6 +133,7 @@ class DevicePreferences {
       downloadsMayCost = Setting.flag(store, 'downloads_may_cost', initial: false),
       removesWatched = Setting.flag(store, 'downloads_remove_watched', initial: false),
       downloadPlace = Setting.text(store, 'download_place'),
+      isGuideFree = Setting.flag(store, 'guide_all_directions', initial: false),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
@@ -205,6 +206,9 @@ class DevicePreferences {
   final Setting<String> convertedVideoCodec;
   final Setting<String> convertedAudioCodec;
   final Setting<DrawnInSubtitles> drawnInSubtitles;
+
+  /// Whether two fingers on the trackpad can move the guide both ways at once.
+  final Setting<bool> isGuideFree;
 
   /// How large everything is drawn at a desk, where it depends on the screen.
   final Setting<int> zoom;
