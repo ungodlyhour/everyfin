@@ -30,6 +30,7 @@ class TitleRequest {
     required this.is4k,
     required this.askerId,
     required this.askerName,
+    this.askerMail,
     required this.askedAt,
     required this.changedAt,
     this.seasons = const [],
@@ -42,12 +43,20 @@ class TitleRequest {
 
   /// Not the id on our server.
   final int askerId;
+
+  /// Empty when nobody says.
   final String askerName;
+
+  /// Only for whoever decides.
+  final String? askerMail;
   final DateTime askedAt;
 
   /// When it was decided, or arrived.
   final DateTime changedAt;
   final List<int> seasons;
+
+  /// Another service can have its number for something else.
+  bool isSame(TitleRequest other) => id == other.id && askedAt == other.askedAt;
 }
 
 /// How it stands with a title in one quality, as far as the last answer said. Lists say less than the page of a title:
@@ -202,6 +211,7 @@ class OutsideTitle {
     this.outlook = const Outlook(),
     this.collection,
     this.isMatched = true,
+    this.isAnswered = true,
     this.inLibrary,
     this.canBeKept = false,
   });
@@ -221,6 +231,9 @@ class OutsideTitle {
 
   /// Whether its number at TheTVDB is known, by which Sonarr gets a series. Otherwise whoever asks says which one it is.
   final bool isMatched;
+
+  /// Whether the service said all of this now. Otherwise it could not, and there is only what our library has.
+  final bool isAnswered;
 
   /// Our own item, when this person can see it. Its page opens instead.
   final BaseItemDto? inLibrary;
@@ -278,6 +291,7 @@ class OutsideTitle {
         outlook: outlook,
         collection: collection,
         isMatched: isMatched,
+        isAnswered: isAnswered,
         inLibrary: ours,
         canBeKept: canBeKept,
       );

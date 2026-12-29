@@ -1195,12 +1195,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-9: deciding
 
-- Whoever may decide sees on the tab how many requests wait. OK on one that waits asks, with who would like what, and since when. Approving is the first answer, so that it takes two presses. Afterwards the card is gone at once and the next one has the highlight, also while the list is still asked for.
+- Whoever may decide sees on the tab how many requests wait. Below each card stands who asked, and for a series how many episodes that is. OK on one that waits opens a page about the request: who would like which seasons, since when, how many episodes those have together and each, whether it is in 4K, with which account they asked, and what the title is about. Approving has the highlight from the start, so that it takes two presses. Afterwards that page is gone, the card is too, and the next one has the highlight, also while the list is still asked for.
+- The page about a request leads on to that of the title, which takes its place, so that Back leads out of both. When somebody has decided meanwhile it says so in place of the two answers, and the lists know it as well.
 - The page of a title and the menu of its card offer the same. Where a request is only about some seasons, or about 4K, the button says so. That is no different for what the library has some of already: a new season, or the film in 4K, is decided from the menu of its page and of its card, and OK on the last of its seasons, which says that more of them were requested, asks as well.
 - What someone else decided meanwhile is said, and it is asked for again. When the answer never came, the request still waits.
 - Everyone else sees on the page of a title only that somebody requested it, and not who. That a request of somebody else was declined is between them and whoever may see the requests of others: for everyone else the title is as free as before. Where the client asks for the rights again beside a title, the new ones count for that title already.
 
-**Check:** let three people request something and decide on all three from the couch. Decide one in the browser first, then the same one on the TV. Look at the page of a title that waits as someone who does not decide. Have someone request the next season of a series the library has, and decide on it from the page of that series.
+**Check:** let three people request something, one of them two seasons, and decide on all three from the couch. Their names have to be there with a Seerr of Jellyfin and with one of Plex. Decide one in the browser first, then the same one on the TV. Look at the page of a title that waits as someone who does not decide. Have someone request the next season of a series the library has, and decide on it from the page of that series.
 
 ### REQ-10: from what is there to what is not
 
@@ -1232,9 +1233,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-13: the list of requests
 
 - The rows of requests on Discover always end with "Show all". Those rows come and go with what is new, so the page itself always ends with a way to the lists, also when it has no rows at all, and the page of requests in the settings has one as well. There is a list of what waits, one of everything, and one's own. Only whoever decides has the first, and only whoever may see the requests of others in Seerr has the second. Someone who has just their own finds no tabs.
-- A line has the picture and name of the title, the year or the seasons that were requested, whether it is about 4K, how it stands, and since when. Except among one's own it also has who requested it. What is being downloaded has a line that fills up, and about when it is here (REQ-16).
+- A line has the picture and name of the title, the year or the seasons that were requested with how many episodes those are, whether it is about 4K, how it stands, and since when. Except among one's own it also has who requested it. What is being downloaded has a line that fills up, and about when it is here (REQ-16).
 - What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time, from the highlight outwards. Someone who goes far does not wait for the names of the lines in between, and a slow one holds up no other. A bar holds the place of each, and one that could not be had is asked for again when someone gets there. Once the list is closed, nothing more is asked for it.
-- For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
+- For whoever decides, OK on one that waits opens the page about it (REQ-9). On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
 - What was taken back leaves every list. The highlight stays on its request when others come or go around it.
 - On a narrow page, how it stands is below the name, with who asked and since when below that. A date says its year only where someone could mistake it.
 

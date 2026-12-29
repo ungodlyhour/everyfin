@@ -480,6 +480,7 @@ TitleRequest? mapRequest(Object? json, {OutsideRef? title}) {
     is4k: _isIn4k(json),
     askerId: _number(asker, 'id') ?? 0,
     askerName: _text(asker, 'displayName') ?? '',
+    askerMail: _text(asker, 'email'),
     askedAt: askedAt,
     changedAt: _time(json, 'updatedAt') ?? askedAt,
     seasons: [for (final season in _list(json, 'seasons')) ?_number(season, 'seasonNumber')]..sort(),

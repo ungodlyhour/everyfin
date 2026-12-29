@@ -251,19 +251,29 @@ String _describeUsedUp(Allowance allowance, {required bool isSeries, required Da
   };
 }
 
-/// Who would like what, for whoever decides.
+/// Who would like what, and since when.
 String describeWish(TitleRequest request, {required DateTime today}) {
-  final TitleRequest(:askerName, :askedAt, :seasons) = request;
-  final values = {'name': askerName, 'when': describeWhen(askedAt, today: today)};
+  final TitleRequest(:askedAt, :seasons) = request;
+  final values = {'name': _nameAsker(request), 'when': describeWhen(askedAt, today: today)};
   return seasons.isEmpty
       ? t('request_wish', values)
       : t('request_wish_seasons', {...values, 'seasons': describeSeasons(seasons)});
 }
 
+/// What is about to come with it, and how to reach whoever asked.
+String describeAmount(Requests requests, TitleRequest request) => [
+  if (requests.episodesOf(request) case final int count) plural('episode_count', count),
+  if (request.is4k) t('in_4k'),
+  ?request.askerMail,
+].join(' · ');
+
+/// An older plugin keeps names back, and the service has none for someone who has left.
+String _nameAsker(TitleRequest request) => request.askerName.isEmpty ? t('someone') : request.askerName;
+
 /// Who asked, and when. As [isShort] it leaves out what they did, where that stands above it.
 String describeAsker(TitleRequest request, {required DateTime today, bool isShort = false}) => t(
   isShort ? 'request_by_short' : 'request_by',
-  {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)},
+  {'name': _nameAsker(request), 'when': describeWhen(request.askedAt, today: today)},
 );
 
 /// How it stands with a request in a list of them, which knows more than a card. What is [coming] stands for its download,
@@ -387,10 +397,14 @@ Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) =>
 
 /// Who would like it, for whoever decides.
 Caption captionWaiting(Requests requests, BaseItemDto item, RequestEntry entry) {
-  final TitleRequest(:askerName, :seasons, :is4k) = entry.request;
+  final TitleRequest(:seasons, :is4k) = entry.request;
   return _caption(_nameAsked(requests, item), [
-    askerName,
-    if (seasons.isNotEmpty) plural('season_count', seasons.length),
+    _nameAsker(entry.request),
+    // Below a card is only room for one of them, and the episodes say how much it is.
+    if (requests.episodesOf(entry.request) case final int count)
+      plural('episode_count', count)
+    else if (seasons.isNotEmpty)
+      plural('season_count', seasons.length),
     if (is4k) t('in_4k'),
   ]);
 }

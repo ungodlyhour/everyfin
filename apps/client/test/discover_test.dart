@@ -161,7 +161,7 @@ void main() {
       expect(titles(tester).take(2), ['Waiting for approval', 'Your requests']);
       expect(highlighted(tester), 'Wish 1');
       expect(find.text('Ann 2'), findsOneWidget);
-      expect(find.text('Ann 3 · 2 seasons'), findsOneWidget);
+      expect(find.text('Ann 3 · 20 episodes'), findsOneWidget);
       expect(find.text('Arrived · 2010'), findsOneWidget);
       expect(find.text('Declined · 2010'), findsOneWidget);
       expect(find.text('Approved · In 4K'), findsOneWidget);
@@ -511,6 +511,7 @@ void main() {
 
       await ctx.press([select]);
       expect(find.text('Ann 3 would like Seasons 1–2. Requested on 30 December.'), findsOneWidget);
+      expect(find.text('20 episodes'), findsOneWidget);
       await ctx.press([right, select]);
 
       expect(ctx.askedSeerr, contains('POST /request/98/decline'));
@@ -566,6 +567,8 @@ void main() {
       await ctx.press([select, select]);
 
       expect(find.text("Can't reach the service for requests"), findsOneWidget);
+      expect(ctx.isHighlighted('Approve'), isTrue);
+      await ctx.back();
       expect(highlighted(tester), 'Wish 1');
       expect(ctx.tabs, contains('Discover 2'));
       await ctx.finish();

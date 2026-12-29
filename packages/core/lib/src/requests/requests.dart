@@ -24,7 +24,7 @@ enum RequestFilter { waiting, all, own }
 const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
 
 /// Numbers count only until another service answers.
-typedef _RequestKey = ({int moves, int id});
+typedef _RequestKey = ({int id, DateTime askedAt});
 
 /// What can be found by its name.
 const _named = {..._kinds, BaseItemKind.person: OutsideKind.person};
@@ -42,7 +42,10 @@ class Requests {
        _client = client,
        _profile = profile,
        _logger = logger {
-    connection.moves.listen((_) => _askAnew());
+    connection.moves.listen((_) {
+      _settled.clear();
+      _askAnew();
+    });
   }
 
   final SeerrConnection _connection;
@@ -92,6 +95,7 @@ class Requests {
   final _collections = <OutsideRef, int?>{};
 
   final _outlooks = <OutsideRef, Outlook>{};
+  final _seasons = <OutsideRef, List<BaseItemDto>>{};
 
   /// By which our own series are known outside.
   final _numbers = <String, int>{};
@@ -105,6 +109,20 @@ class Requests {
   /// When something of [request] comes out, if that is still ahead. Only known once its card is.
   DateTime? nextDayOf(TitleRequest request) =>
       _outlooks[request.title]?.nextDay(today: now(), seasons: request.seasons);
+
+  /// The seasons that [request] is about, as far as anybody knows them. Only known once its card is.
+  List<BaseItemDto> seasonsOf(TitleRequest request) => [
+    for (final season in _seasons[request.title] ?? const <BaseItemDto>[])
+      if (request.seasons.contains(season.indexNumber)) season,
+  ];
+
+  /// How many episodes those have together. Null for a film, and while one of them is unknown.
+  int? episodesOf(TitleRequest request) {
+    final seasons = seasonsOf(request);
+    return seasons.isEmpty || seasons.length < request.seasons.length
+        ? null
+        : seasons.fold<int>(0, (sum, season) => sum + season.childCount!);
+  }
 
   /// Whether [item] is on our server, but not for this person. Null as long as nobody knows.
   bool? isKept(BaseItemDto item) => _isKept(reportOf(item), item.id!);
@@ -363,6 +381,7 @@ class Requests {
         item: shown?.item ?? item,
         normal: reportOf(item),
         seasons: shown?.seasons ?? const [],
+        isAnswered: false,
         inLibrary: ours,
       );
     }
@@ -400,6 +419,7 @@ class Requests {
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
     _collections[title] = answer.collection;
     _outlooks[title] = answer.outlook;
+    _seasons[title] = answer.seasons;
     return answer;
   }
 
@@ -706,7 +726,7 @@ class Requests {
   bool isSettled(TitleRequest request) =>
       request.status == RequestStatus.waiting && _settled.containsKey(_keyOf(request));
 
-  _RequestKey _keyOf(TitleRequest request) => (moves: _connection.moves.value, id: request.id);
+  static _RequestKey _keyOf(TitleRequest request) => (id: request.id, askedAt: request.askedAt);
 
   /// How it stands with what was asked for. Null as long as nobody knows what someone else decided.
   Standing? standingOf(RequestEntry entry) =>
@@ -729,6 +749,16 @@ class Requests {
     );
   }
 
+  /// For when the title itself says that somebody else has decided [request], and lists still have it as waiting.
+  void noteDecided(TitleRequest request) {
+    if (_settled.containsKey(_keyOf(request))) {
+      return;
+    }
+
+    _settled[_keyOf(request)] = null;
+    _askAnew();
+  }
+
   Future<void> retry(TitleRequest request) => _change(request.title, (service) async {
     await _requireSame(service, request);
     await service.retry(request.id);
@@ -743,7 +773,7 @@ class Requests {
 
     final title = await service.getTitle(request.title, language: language());
     final known = title.report(is4k: request.is4k).requests;
-    if (!known.any((other) => other.id == request.id && other.askedAt == request.askedAt)) {
+    if (!known.any(request.isSame)) {
       throw const SeerrRefused(Refusal.gone);
     }
   }

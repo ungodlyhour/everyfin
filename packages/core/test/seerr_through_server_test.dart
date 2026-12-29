@@ -597,6 +597,16 @@ void main() {
         final now = (await requests.newRequestList(RequestFilter.waiting).take(20)).single;
         expect(requests.isSettled(now.request), isFalse);
       });
+
+      test('and found decided only then says nothing about another one with its number', () async {
+        final (:server, :requests, :plugin, :entry) = await newRequests(there: another);
+        await takeOver(server, plugin);
+
+        requests.noteDecided(entry.request);
+
+        final now = (await requests.newRequestList(RequestFilter.waiting).take(20)).single;
+        expect((requests.isSettled(entry.request), requests.isSettled(now.request)), (true, false));
+      });
     });
 
     test('turns it off and on again', () async {

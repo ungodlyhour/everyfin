@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../app.dart';
 import '../../components/dialog.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
@@ -17,6 +18,7 @@ import '../attempt.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import 'request_screen.dart';
 import 'request_texts.dart';
 import 'season_choice.dart';
 
@@ -154,7 +156,7 @@ ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
     label: '${asked.length == 1 ? nameSeason(asked.single) : describeSeasons(numbers)} · ${describeSeason(standing)}',
     icon: signOf(standing)?.icon ?? AppIcons.error,
     onSelect: () => switch (standing) {
-      Standing.waiting when undecided != null => decideOn(context, title.item, undecided, isOnPage: true),
+      Standing.waiting when undecided != null => decideOn(context, title.item, undecided),
       Standing.waiting when own != null => takeBack(context, title.item, own),
       _ => requestTitle(context, facts, ticked: [numbers.first]),
     },
@@ -195,24 +197,25 @@ ItemAction _decision(BuildContext context, RequestEntry entry, {required bool is
     ].join(' · '),
     icon: isApproved ? AppIcons.check : AppIcons.close,
     isMain: isApproved,
-    onSelect: () => _decide(context, entry, isApproved: isApproved),
+    onSelect: () => decide(context, entry, isApproved: isApproved),
   );
 }
 
-Future<void> _decide(BuildContext context, RequestEntry entry, {required bool isApproved}) {
+/// Says yes or no to [entry]. Returns whether nothing is left to do about it: it is settled, by whomever, or it goes on by
+/// itself after someone did not wait for it.
+Future<bool> decide(BuildContext context, RequestEntry entry, {required bool isApproved}) async {
   final requests = SessionScope.of(context).requests;
-  return _hold(
+  var isRunning = true;
+  await _hold(
     context,
-    () => requests.decide(entry, isApproved: isApproved),
+    () => requests.decide(entry, isApproved: isApproved).whenComplete(() => isRunning = false),
     done: t(isApproved ? 'requests_approved' : 'declined'),
   );
+  return isRunning || requests.isSettled(entry.request);
 }
 
-enum _Answer { approve, decline, details }
-
-/// The question about a request that waits, for whoever decides. [isOnPage] where nothing more is to be found out about
-/// [item].
-Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry, {bool isOnPage = false}) async {
+/// The page about a request that waits, for whoever decides. It opens once there is a name to ask about.
+Future<void> openRequest(BuildContext context, BaseItemDto item, RequestEntry entry) async {
   var named = item;
   if (item.name == null) {
     final cards = SessionScope.of(context).requests.cards;
@@ -221,29 +224,20 @@ Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry
       return;
     }
   }
+  unawaited(Navigator.of(context).push(screenRoute<void>(RequestScreen(card: named, entry: entry))));
+}
 
-  final answer = await askQuestion(
+/// The question about a request that waits, for whoever decides, where everything about [item] is on the page already.
+Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry) async {
+  final isApproved = await askQuestion(
     context,
-    title: [nameOutside(named), if (entry.request.is4k) t('in_4k')].join(' · '),
+    title: [nameOutside(item), if (entry.request.is4k) t('in_4k')].join(' · '),
     detail: describeWish(entry.request, today: ServicesScope.of(context).now()),
-    answers: [
-      (t('approve'), _Answer.approve),
-      (t('decline'), _Answer.decline),
-      if (!isOnPage) (t('open_details'), _Answer.details),
-    ],
+    answers: [(t('approve'), true), (t('decline'), false)],
     isOutside: true,
   );
-  if (!context.mounted) {
-    return;
-  }
-
-  switch (answer) {
-    case _Answer.approve || _Answer.decline:
-      await _decide(context, entry, isApproved: answer == _Answer.approve);
-    case _Answer.details:
-      openItem(context, named);
-    case null:
-      break;
+  if (isApproved != null && context.mounted) {
+    await decide(context, entry, isApproved: isApproved);
   }
 }
 

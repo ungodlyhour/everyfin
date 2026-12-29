@@ -244,8 +244,11 @@ class _RequestLinesState extends State<_RequestLines> {
     }
 
     final canDecide = _session.seerr.person?.canDecide ?? false;
-    final isWaiting = _session.requests.standingOf(entry) == Standing.waiting;
-    canDecide && isWaiting ? unawaited(decideOn(context, _cardAt(index)!, entry)) : openItem(context, _cardAt(index)!);
+    // A film that is there already can still wait for a yes.
+    final isWaiting = entry.request.status == RequestStatus.waiting && !_session.requests.isSettled(entry.request);
+    canDecide && isWaiting
+        ? unawaited(openRequest(context, _cardAt(index)!, entry))
+        : openItem(context, _cardAt(index)!);
   }
 
   void _onHold(int index) {
@@ -309,7 +312,11 @@ class _RequestLinesState extends State<_RequestLines> {
       pictureSize: _picture,
       title: card == null ? '' : nameOutside(card),
       isLoading: card == null,
-      detail: [if (seasons.isEmpty) ?card?.years else describeSeasons(seasons), if (is4k) t('in_4k')].join(' · '),
+      detail: [
+        if (seasons.isEmpty) ?card?.years else describeSeasons(seasons),
+        if (_session.requests.episodesOf(entry.request) case final int count) plural('episode_count', count),
+        if (is4k) t('in_4k'),
+      ].join(' · '),
       beside: _State(
         standing: _session.requests.standingOf(entry),
         download: entry.download,

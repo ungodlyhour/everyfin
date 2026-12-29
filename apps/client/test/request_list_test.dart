@@ -68,7 +68,7 @@ void main() {
 
     expect(ctx.tabs, ['Waiting 2', 'All', 'Yours']);
     expect((ctx.lines.join(', '), ctx.line), ('Wish 1, Serial 2', 'Wish 1'));
-    expect(find.text('Seasons 1–2, 4 · In 4K'), findsOneWidget);
+    expect(find.text('Seasons 1–2, 4 · 30 episodes · In 4K'), findsOneWidget);
     expect(find.text('Waiting for approval'), findsNWidgets(2));
     expect(find.text('Requested by Ann 3, on 30 December'), findsOneWidget);
     await ctx.shoot('request-list');
@@ -460,13 +460,12 @@ void main() {
     testWidgets('says when someone else was quicker, and goes on as well', (tester) async {
       final server = DiscoverServer([Wish(1), Wish(2)]);
       final ctx = await _openList(tester, server, cards: 2);
-      server
-        ..refusal = const ApiResponse(409, {'message': 'Request is already approved.'})
-        ..wishes.first.status = 2;
+      server.wishes.first.status = 2;
 
-      await ctx.press([select, select]);
-
+      await ctx.press([select]);
       expect(find.text('Someone has already decided this'), findsOneWidget);
+      await ctx.back();
+
       expect((ctx.tabs.first, ctx.line), ('Waiting 1', 'Wish 2'));
       await ctx.finish();
     });

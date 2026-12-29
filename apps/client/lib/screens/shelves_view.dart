@@ -156,7 +156,7 @@ class _ShelvesViewState extends State<ShelvesView> {
   void _openIn(Shelf shelf, BaseItemDto item) {
     final waiting = shelf.kind == ShelfKind.waitingRequests ? SessionScope.of(context).discover.waitingFor(item) : null;
     if (waiting != null) {
-      return unawaited(decideOn(context, item, waiting));
+      return unawaited(openRequest(context, item, waiting));
     }
 
     final playlist = shelf.subject?.type == BaseItemKind.playlist ? shelf.subject : null;

@@ -575,6 +575,38 @@ void main() {
       expect(sut.nextDayOf(request), DateTime(2027, 3, 5));
     });
 
+    test('counts the episodes of what was asked for once its page was read', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/tv/9': {
+          'id': 9,
+          'name': 'Series 9',
+          'seasons': [
+            for (final (number, count) in const [(1, 8), (2, 10), (3, 6)])
+              {'seasonNumber': number, 'name': 'Season $number', 'episodeCount': count},
+          ],
+        },
+      });
+      TitleRequest request(List<int> seasons) => TitleRequest(
+        id: 1,
+        title: (kind: OutsideKind.series, number: 9),
+        status: RequestStatus.waiting,
+        is4k: false,
+        askerId: 2,
+        askerName: 'someone',
+        askedAt: DateTime.utc(2026),
+        changedAt: DateTime.utc(2026),
+        seasons: seasons,
+      );
+      expect(sut.episodesOf(request([1, 2])), isNull);
+
+      await sut.cards.get(request(const []).title);
+
+      expect(sut.episodesOf(request([1, 2])), 18);
+      expect(sut.seasonsOf(request([1, 2])).map((season) => season.indexNumber), [1, 2]);
+      expect(sut.episodesOf(request([2, 4])), isNull);
+      expect(sut.episodesOf(request(const [])), isNull);
+    });
+
     test('of a request for seasons has only the download of those', () {
       Download of(List<int> seasons) => Download([
         for (final season in seasons)

@@ -15,6 +15,7 @@ class Wish {
     this.status = 1,
     this.askerId = 2,
     String? askerName,
+    this.askerMail,
     this.seasons = const [],
     this.is4k = false,
     this.ordinaryStatus = 1,
@@ -32,6 +33,7 @@ class Wish {
   int mediaStatus;
   final int askerId;
   final String askerName;
+  final String? askerMail;
   final List<int> seasons;
   final bool is4k;
 
@@ -75,7 +77,7 @@ class Wish {
     'is4k': is4k,
     'createdAt': '$_askedAt',
     'updatedAt': '${_changedAt ?? _askedAt}',
-    'requestedBy': {'id': askerId, 'displayName': askerName},
+    'requestedBy': {'id': askerId, 'displayName': askerName, 'email': askerMail},
     'seasons': [
       for (final season in seasons) {'seasonNumber': season, 'status': status},
     ],
