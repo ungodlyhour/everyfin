@@ -72,6 +72,21 @@ void main() {
     }
   });
 
+  test('offers the download page unless the package manager brings new versions', () async {
+    PretendComputer();
+    final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+    final folder = Directory.systemTemp.createTempSync('everyfin');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final marker = File('${folder.path}/managed');
+    final besideProgram = '${File(Platform.resolvedExecutable).parent.path}/managed';
+
+    await IOOverrides.runZoned(() async {
+      expect(await sut.findVersionWay(), isA<VersionOnPage>());
+      await marker.create();
+      expect(await sut.findVersionWay(), isNull);
+    }, createFile: (path) => path == besideProgram ? marker : Zone.root.run(() => File(path)));
+  });
+
   test('says that nothing plays where there is no mpv', () async {
     PretendComputer();
     final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);

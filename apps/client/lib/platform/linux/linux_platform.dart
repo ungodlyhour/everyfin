@@ -79,6 +79,12 @@ class LinuxPlatform extends ComputerPlatform implements WithGamepads {
   final DeviceClock clock = LinuxClock();
 
   @override
+  Future<VersionWay?> findVersionWay() async {
+    final program = File(Platform.resolvedExecutable).parent;
+    return await File('${program.path}/managed').exists() ? null : super.findVersionWay();
+  }
+
+  @override
   VideoPlayer get player => _player ?? const MissingPlayer();
 
   @override

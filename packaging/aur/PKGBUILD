@@ -1,0 +1,38 @@
+# Maintainer: @MAINTAINER@
+pkgname=everyfin-bin
+pkgver=0.6.1
+pkgrel=1
+pkgdesc='Jellyfin client for films, series, live TV and music'
+arch=('x86_64')
+url='https://github.com/zackpollard/everyfin'
+license=('MPL-2.0')
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'fontconfig' 'freetype2' 'fribidi'
+         'gdk-pixbuf2' 'glib2' 'glibc' 'gnutls' 'gtk3' 'harfbuzz' 'hicolor-icon-theme' 'libdrm'
+         'libepoxy' 'libgcc' 'libglvnd' 'libpulse' 'libstdc++' 'libva' 'pango'
+         'wayland' 'zlib')
+provides=("everyfin=$pkgver")
+conflicts=('everyfin')
+options=('!strip' '!debug')
+_image="everyfin-$pkgver-$CARCH.AppImage"
+source=("$url/releases/download/v$pkgver/$_image")
+noextract=("$_image")
+sha256sums=('e7cf30b854f514091cc1673b8bb380bf9259432321387bc2a92d708d42a1cb6b')
+
+prepare() {
+  install -m755 "$_image" appimage
+  ./appimage --appimage-extract >/dev/null
+}
+
+package() {
+  cd squashfs-root/usr
+  local app="$pkgdir/usr/lib/everyfin"
+  install -d "$app/share" "$pkgdir/usr/bin" "$pkgdir/usr/share/licenses"
+  cp -r everyfin data lib "$app/"
+  touch "$app/managed"
+  ln -s ../lib/everyfin/everyfin "$pkgdir/usr/bin/everyfin"
+
+  cp -r share/applications share/icons "$pkgdir/usr/share/"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" share/licences/*
+  # About reads these beside the program.
+  ln -s "../../../share/licenses/$pkgname" "$app/share/licences"
+}
