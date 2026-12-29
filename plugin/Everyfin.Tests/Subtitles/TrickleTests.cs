@@ -259,7 +259,7 @@ public sealed class TrickleTests : IDisposable
 
     internal static async Task Until(Func<bool> isSo)
     {
-        for (var left = 1000; !isSo(); left--)
+        for (var left = StandingClock.AtMost / TimeSpan.FromMilliseconds(10); !isSo(); left--)
         {
             Assert.True(left > 0);
             await Task.Delay(10, Now);

@@ -22,6 +22,7 @@ using MediaBrowser.Model.Querying;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using FfmpegReport = Jellyfin.Plugin.Everyfin.Subtitles.Report;
 
 namespace Jellyfin.Plugin.Everyfin.Tests.Subtitles;
 
@@ -113,6 +114,8 @@ public sealed partial class Cinema : IPlace, IDisposable
 
     public List<BaseItem> New { get; } = [];
 
+    public Action? AfterFindingNew { get; set; }
+
     /// <summary>What was asked of the library.</summary>
     public ConcurrentQueue<InternalItemsQuery> Asked { get; } = [];
 
@@ -139,7 +142,8 @@ public sealed partial class Cinema : IPlace, IDisposable
 
     internal IPathManager Places { get; }
 
-    internal Extraction NewExtraction(string processes = "/proc") => new(_subtitles, _fonts, Places, Shelf, Kept, _host) { Processes = processes };
+    internal Extraction NewExtraction(string processes = "/proc", TimeProvider? clock = null) =>
+        new(_subtitles, _fonts, Places, Shelf, Kept, _host) { Processes = processes, Clock = clock ?? TimeProvider.System };
 
     internal Titles NewTitles() => new(_library, _series, _users, _data, _sources, new(_users), Jellyfin.Clock);
 
@@ -234,7 +238,7 @@ public sealed partial class Cinema : IPlace, IDisposable
     private BaseItem[] Find(InternalItemsQuery asked)
     {
         Asked.Enqueue(asked);
-        return asked switch
+        BaseItem[] found = asked switch
         {
             { IsResumable: true } => [.. Begun],
             { MinDateCreated: not null } => [.. New],
@@ -242,6 +246,12 @@ public sealed partial class Cinema : IPlace, IDisposable
                 [.. Items.OfType<Episode>().Where(episode => episode.ParentIndexNumber == season && episode.IndexNumber >= number).Take(asked.Limit ?? 0)],
             _ => LastWatched is null ? [] : [new Movie()],
         };
+        if (asked.MinDateCreated is not null)
+        {
+            AfterFindingNew?.Invoke();
+        }
+
+        return found;
     }
 
     private string GetPlace(MediaStream track, MediaSourceInfo file)
@@ -282,7 +292,12 @@ public sealed partial class Cinema : IPlace, IDisposable
     private async Task<bool> Take(MediaSourceInfo file, string source, MediaStream[] tracks, CancellationToken stop)
     {
         Read.Enqueue($"{Path.GetFileNameWithoutExtension(source)}: {string.Join(", ", tracks.Select(track => track.Index))}");
-        WriteReport();
+        // After a wait for somebody else's turn, FFREPORT may belong to another cinema.
+        if (FfmpegReport.Turn.IsHeldByCurrentThread)
+        {
+            WriteReport();
+        }
+
         var places = tracks.Select(track => GetPlace(track, file)).ToArray();
         Directory.CreateDirectory(Places.GetSubtitleFolderPath(file.Id));
         if (Reading is not null)

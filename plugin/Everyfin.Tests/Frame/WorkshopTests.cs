@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading.Channels;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Tasks;
@@ -80,7 +81,7 @@ public sealed class WorkshopTests : IDisposable
     public async Task What_only_asks_whether_it_may_begin_holds_up_nobody()
     {
         var sut = NewSut();
-        using var asks = new ManualResetEventSlim();
+        var asks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var answer = new ManualResetEventSlim();
         var subtitles = new Fake("subtitles", "x")
         {
@@ -88,10 +89,9 @@ public sealed class WorkshopTests : IDisposable
             MayWorkNow = false,
             OnAsked = () =>
             {
-                if (!asks.IsSet)
+                if (asks.TrySetResult())
                 {
-                    asks.Set();
-                    answer.Wait(Patience * 2);
+                    answer.Wait(_stop.Token);
                 }
             },
         };
@@ -99,11 +99,17 @@ public sealed class WorkshopTests : IDisposable
         var running = Task.WhenAll(Start(sut, subtitles), Start(sut, films));
 
         subtitles.IsWanted = true;
-        await subtitles.Until(() => asks.IsSet);
+        await asks.Task.WaitAsync(StandingClock.AtMost, TestContext.Current.CancellationToken);
         films.IsWanted = true;
-        await films.Until(() => films.Done.Count == 1);
+        try
+        {
+            await films.Until(() => films.Done.Count == 1);
+        }
+        finally
+        {
+            answer.Set();
+        }
 
-        answer.Set();
         Assert.Empty(subtitles.Done);
         await End(running);
     }
@@ -116,7 +122,7 @@ public sealed class WorkshopTests : IDisposable
         var work = new Fake("films", "a");
 
         var running = Start(sut, work);
-        await WaitAnotherTurn(work, sut.Pace);
+        await WaitAnotherTurn(sut.Pace);
         Assert.Equal(0, work.Looks);
 
         session.NowPlayingItem = null;
@@ -179,7 +185,7 @@ public sealed class WorkshopTests : IDisposable
 
         _jellyfin.Play();
         answer.SetResult();
-        await WaitAnotherTurn(work, sut.Pace);
+        await WaitAnotherTurn(sut.Pace);
 
         Assert.Equal(0, work.Looks);
         await End(running);
@@ -351,7 +357,7 @@ public sealed class WorkshopTests : IDisposable
 
         var session = _jellyfin.Play();
         await work.Until(() => work.Stopped.Count == 1);
-        await WaitAnotherTurn(work, sut.Rest);
+        await WaitAnotherTurn(sut.Rest);
         Assert.Empty(work.Cleaned);
 
         (session.NowPlayingItem, work.IsWanted) = (null, false);
@@ -368,7 +374,7 @@ public sealed class WorkshopTests : IDisposable
         var sut = NewSut(rest: TimeSpan.FromMinutes(10), clock: _jellyfin.Clock);
         var running = Start(sut, work);
 
-        await work.Until(() => _jellyfin.Clock.IsWaitingFor(sut.Rest));
+        await _jellyfin.Clock.WhenWaitingFor(sut.Rest);
         _jellyfin.Clock.Pass(sut.Rest - TimeSpan.FromTicks(1));
 
         Assert.Equal(1, work.Looks);
@@ -407,11 +413,11 @@ public sealed class WorkshopTests : IDisposable
 
     private Task Start(Workshop sut, Work work, CancellationToken? stop = null) => sut.Run(work, stop ?? _stop.Token);
 
-    private async Task WaitAnotherTurn(Fake work, TimeSpan delay)
+    private async Task WaitAnotherTurn(TimeSpan delay)
     {
-        await work.Until(() => _jellyfin.Clock.IsWaitingFor(delay));
+        await _jellyfin.Clock.WhenWaitingFor(delay);
         _jellyfin.Clock.Pass(delay);
-        await work.Until(() => _jellyfin.Clock.IsWaitingFor(delay));
+        await _jellyfin.Clock.WhenWaitingFor(delay);
     }
 
     private async Task End(Task running)
@@ -426,6 +432,7 @@ public sealed class WorkshopTests : IDisposable
     private sealed class Fake(string name, params string[] jobs) : Work
     {
         private readonly ConcurrentQueue<string> _jobs = new(jobs);
+        private readonly Channel<bool> _changed = Channel.CreateBounded<bool>(1);
         private volatile TaskCompletionSource _finished = new();
         private int _atOnce;
 
@@ -487,6 +494,7 @@ public sealed class WorkshopTests : IDisposable
         public override Job? FindNext(Func<Job, bool> isLeftAlone, CancellationToken stop)
         {
             Looks++;
+            _changed.Writer.TryWrite(true);
             if (CannotLook)
             {
                 throw new InvalidOperationException("The library is locked");
@@ -509,6 +517,7 @@ public sealed class WorkshopTests : IDisposable
         public override async Task Do(Job job, CancellationToken stop)
         {
             (_finished, Now) = (new(), job.Id);
+            _changed.Writer.TryWrite(true);
             MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _atOnce));
             try
             {
@@ -526,11 +535,13 @@ public sealed class WorkshopTests : IDisposable
 
                 OnDone?.Invoke(job.Id);
                 Done.Enqueue(job.Id);
+                _changed.Writer.TryWrite(true);
             }
             catch (OperationCanceledException)
             {
                 Now = null;
                 Stopped.Enqueue(job.Id);
+                _changed.Writer.TryWrite(true);
                 if (LeavesHalf)
                 {
                     throw new IOException("The disk is away");
@@ -548,6 +559,7 @@ public sealed class WorkshopTests : IDisposable
         public override void CleanUp(Job job)
         {
             Cleaned.Enqueue($"{job.Id}: {string.Join(", ", job.WasThere)}");
+            _changed.Writer.TryWrite(true);
             if (CannotCleanUp)
             {
                 throw new IOException("The disk is away");
@@ -566,10 +578,9 @@ public sealed class WorkshopTests : IDisposable
 
         public async Task Until(Func<bool> isSo)
         {
-            for (var left = 500; !isSo(); left--)
+            while (!isSo())
             {
-                Assert.True(left > 0, $"Waited too long. Now: {Now}, done: {string.Join(", ", Done)}");
-                await Task.Delay(20, TestContext.Current.CancellationToken);
+                await _changed.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(StandingClock.AtMost, TestContext.Current.CancellationToken);
             }
         }
     }

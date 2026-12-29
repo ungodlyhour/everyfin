@@ -43,6 +43,26 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal(["font.ttf: font"], _jellyfin.ListFiles(film, "attachments"));
     }
 
+    // When all tracks are there, a second call with none can only pick up the report of another ffmpeg.
+    [Fact]
+    public async Task A_report_for_nothing_cannot_take_away_a_whole_track()
+    {
+        var film = _jellyfin.AddFilm("Film", Words());
+        _jellyfin.OnTurn = _ =>
+        {
+            if (!_jellyfin.GetFile(film).MediaStreams.Any(track => track.SupportsExternalStream))
+            {
+                File.WriteAllText(Path.Combine(_jellyfin.Kept.Cache, "ffmpeg.log"), Cinema.CutReport);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await Take(film);
+
+        Assert.Equal(["1.srt: words", "1.srt.meta: note"], _jellyfin.ListFiles(film));
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -141,15 +161,16 @@ public sealed class ExtractionTests : IDisposable
         var film = _jellyfin.AddFilm("Film", Words(), Words());
         _jellyfin.Inside[2] = string.Empty;
         var asking = 2;
-        _jellyfin.OnTurn = async _ =>
+        _jellyfin.OnTurn = _ =>
         {
             if (asking > 0 && File.Exists(NewFolder(film, "2.srt")))
             {
-                // After that, what is read has no report any more.
-                await Task.Delay(10, Now);
                 asking--;
+                _jellyfin.Report = null;
                 File.Delete(NewFolder(film, "2.srt"));
             }
+
+            return Task.CompletedTask;
         };
 
         await Take(film);
@@ -379,7 +400,7 @@ public sealed class ExtractionTests : IDisposable
         var taking = TakeSlowly(film);
         for (var glance = 0; glance < 3; glance++)
         {
-            await TrickleTests.Until(() => _jellyfin.Jellyfin.Clock.IsWaitingFor(Glance));
+            await _jellyfin.Jellyfin.Clock.WhenWaitingFor(Glance);
             Assert.False(TrickleTests.IsStanding(theirs.Id));
             _jellyfin.Jellyfin.Clock.Pass(Glance);
         }
@@ -401,7 +422,7 @@ public sealed class ExtractionTests : IDisposable
         {
             if (!asked.Task.IsCompleted && File.Exists(NewFolder(film, "2.srt")))
             {
-                var reads = Open(Wait, NewFolder(film, "2.srt"));
+                var reads = Open($"echo ready; {Wait}", NewFolder(film, "2.srt"));
                 asked.SetResult(reads);
                 await reads.WaitForExitAsync(token);
             }
@@ -410,7 +431,7 @@ public sealed class ExtractionTests : IDisposable
         var taking = TakeSlowly(film);
 
         using var theirs = await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Now);
-        await Task.Delay(TimeSpan.FromMilliseconds(200), Now);
+        Assert.Equal("ready", await theirs.StandardOutput.ReadLineAsync(Now));
         Assert.False(TrickleTests.IsStanding(theirs.Id));
         theirs.Kill(entireProcessTree: true);
         await Soon(taking);
@@ -425,19 +446,8 @@ public sealed class ExtractionTests : IDisposable
         _jellyfin.OnTurn = turn.Task.WaitAsync;
         var clock = _jellyfin.Jellyfin.Clock;
         var taking = TakeSlowly(film);
-        await TrickleTests.Until(() => clock.IsWaitingFor(Glance));
-        using var theirs = Open(Wait, NewFolder(film, "1.srt"));
-
-        // Linux says a moment later than that it runs what it was started with, so it may take a second glance.
-        await TrickleTests.Until(() =>
-        {
-            if (clock.IsWaitingFor(Glance))
-            {
-                clock.Pass(Glance);
-            }
-
-            return TrickleTests.IsStanding(theirs.Id);
-        });
+        using var theirs = Open($"echo ready; {Wait}", NewFolder(film, "1.srt"));
+        await UntilStanding(theirs, clock);
 
         await _stop.CancelAsync();
 
@@ -477,9 +487,13 @@ public sealed class ExtractionTests : IDisposable
     {
         _jellyfin.Version = new(version, 11, 0);
         var film = _jellyfin.AddFilm("Film", Words());
-        _jellyfin.Reading = (_, token) => Task.Delay(TimeSpan.FromMilliseconds(200), token);
+        var finish = new TaskCompletionSource();
+        _jellyfin.Reading = (_, token) => finish.Task.WaitAsync(token);
 
-        await Take(film);
+        var taking = Take(film);
+        Assert.False(taking.IsCompleted);
+        finish.SetResult();
+        await taking;
 
         Assert.NotEmpty(_jellyfin.ListFiles(film));
         Assert.Single(_jellyfin.Read);
@@ -511,13 +525,18 @@ public sealed class ExtractionTests : IDisposable
         var film = _jellyfin.AddFilm("Film", Words(), Words());
         var list = _jellyfin.Jellyfin.At("processes");
         var reading = ReadSlowly(film);
-        var taking = _jellyfin.NewExtraction(list).Take(_jellyfin.GetFile(film), [], _stop.Token);
+        var clock = _jellyfin.Jellyfin.Clock;
+        var glance = TimeSpan.FromMilliseconds(50);
+        var taking = _jellyfin.NewExtraction(list, clock).Take(_jellyfin.GetFile(film), [], _stop.Token);
         await Soon(reading.Opened);
         await _stop.CancelAsync();
-        await Task.Delay(TimeSpan.FromMilliseconds(200), Now);
+        await clock.WhenWaitingFor(glance);
+        clock.Pass(glance);
+        await clock.WhenWaitingFor(glance);
         Assert.False(taking.IsCompleted || reading.Ended.IsCompleted);
 
         Directory.CreateSymbolicLink(list, "/proc");
+        clock.Pass(glance);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Soon(taking));
         Assert.True(reading.Ended.IsCompleted);
@@ -551,8 +570,17 @@ public sealed class ExtractionTests : IDisposable
     }
 
     /// <summary>A process that somebody else has started. It does what the script says with these files.</summary>
-    private static Process Open(string script, params string[] files) =>
+    internal static Process Open(string script, params string[] files) =>
         Process.Start(new ProcessStartInfo("sh", ["-c", script, "sh", .. files]) { RedirectStandardInput = true, RedirectStandardOutput = true })!;
+
+    internal static async Task UntilStanding(Process process, StandingClock clock)
+    {
+        await clock.WhenWaitingFor(Glance);
+        Assert.Equal("ready", await process.StandardOutput.ReadLineAsync(Now));
+        clock.Pass(Glance);
+        await clock.WhenWaitingFor(TimeSpan.FromMilliseconds(800));
+        await TrickleTests.Until(() => TrickleTests.IsStanding(process.Id));
+    }
 
     private static Task Soon(Task task) => task.WaitAsync(TimeSpan.FromSeconds(10), Now);
 

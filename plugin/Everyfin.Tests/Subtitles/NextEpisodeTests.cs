@@ -328,28 +328,27 @@ public sealed class NextEpisodeTests : IDisposable
         _jellyfin.Version = new(version, 11, 0);
         Watch(_episodes[0]);
         var sut = _jellyfin.NewNextEpisode(_watching, _preparation);
-        Process? ffmpeg = null;
+        var begin = new TaskCompletionSource();
+        var opened = new TaskCompletionSource<Process>(TaskCreationOptions.RunContinuationsAsynchronously);
         _jellyfin.Reading = async (places, token) =>
         {
-            ffmpeg = Process.Start(new ProcessStartInfo("sh", ["-c", "echo half > \"$1\"; read never", "sh", places[0]]) { RedirectStandardInput = true })!;
-            await using var _ = endsWhenTold ? token.Register(() => ffmpeg.Kill()) : default;
-            await ffmpeg.WaitForExitAsync(CancellationToken.None);
+            await begin.Task;
+            var process = ExtractionTests.Open("""echo half > "$1"; echo ready; read never""", places[0]);
+            await using var _ = endsWhenTold ? token.Register(process.Kill) : default;
+            opened.SetResult(process);
+            await process.WaitForExitAsync(CancellationToken.None);
             throw new InvalidOperationException("ffmpeg has failed");
         };
         using var stop = new CancellationTokenSource();
 
         var doing = sut.Do(sut.FindNext(IsLeftAlone, stop.Token)!, stop.Token);
-        for (var left = 500; ffmpeg is null || !(await File.ReadAllTextAsync($"/proc/{ffmpeg.Id}/stat", stop.Token)).Contains(") T ", StringComparison.Ordinal); left--)
-        {
-            Assert.True(left > 0);
-            _jellyfin.Jellyfin.Clock.Pass(TimeSpan.FromMilliseconds(100));
-            await Task.Delay(20, stop.Token);
-        }
+        begin.SetResult();
+        using var ffmpeg = await opened.Task.WaitAsync(StandingClock.AtMost, TestContext.Current.CancellationToken);
+        await ExtractionTests.UntilStanding(ffmpeg, _jellyfin.Jellyfin.Clock);
 
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => doing.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None));
         Assert.True(ffmpeg.HasExited);
-        ffmpeg.Dispose();
     }
 
     [Fact]

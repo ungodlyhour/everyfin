@@ -53,6 +53,24 @@ public sealed class PreparationTests : IDisposable
     }
 
     [Fact]
+    public async Task What_arrives_while_it_looks_is_made_ready_the_next_time()
+    {
+        _jellyfin.AfterFindingNew = () =>
+        {
+            AddNew("A");
+            _jellyfin.TellNews();
+        };
+        await DoAll();
+        _jellyfin.AfterFindingNew = null;
+        Assert.Empty(_jellyfin.Read);
+
+        PassTen();
+        await DoAll();
+
+        Assert.Equal(["A: 1"], _jellyfin.Read);
+    }
+
+    [Fact]
     public async Task What_was_replaced_is_made_anew()
     {
         var film = AddNew("A");

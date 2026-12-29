@@ -290,8 +290,12 @@ public class JellyfinStub : DispatchProxy
 /// <summary>A clock on which time passes, and whose timers ring, only when a test says so.</summary>
 public sealed class StandingClock : TimeProvider
 {
+    /// <summary>Far longer than anything takes on a busy machine. Without an end a test that waits in vain would never say which one it is.</summary>
+    public static readonly TimeSpan AtMost = TimeSpan.FromMinutes(2);
+
     private readonly Lock _turn = new();
     private readonly List<Bell> _bells = [];
+    private readonly Dictionary<TimeSpan, TaskCompletionSource> _waiting = [];
     private TimeSpan _passed;
 
     public TimeSpan PutBack { get; set; }
@@ -308,6 +312,24 @@ public sealed class StandingClock : TimeProvider
         lock (_turn)
         {
             return _bells.Any(bell => bell.Due == GetUtcNow() + time);
+        }
+    }
+
+    public Task WhenWaitingFor(TimeSpan time)
+    {
+        lock (_turn)
+        {
+            if (IsWaitingFor(time))
+            {
+                return Task.CompletedTask;
+            }
+
+            if (!_waiting.TryGetValue(time, out var waiting))
+            {
+                _waiting[time] = waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            return waiting.Task.WaitAsync(AtMost, TestContext.Current.CancellationToken);
         }
     }
 
@@ -349,6 +371,10 @@ public sealed class StandingClock : TimeProvider
                 {
                     Due = _clock.GetUtcNow() + dueTime;
                     _clock._bells.Add(this);
+                    if (_clock._waiting.Remove(dueTime, out var waiting))
+                    {
+                        waiting.SetResult();
+                    }
                 }
             }
 

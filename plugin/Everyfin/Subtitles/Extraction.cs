@@ -53,6 +53,8 @@ public sealed class Extraction
     /// <summary>Where Linux lists what runs.</summary>
     internal string Processes { get; init; } = "/proc";
 
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>The subtitles inside of a file that Jellyfin can take out.</summary>
     public static MediaStream[] GetTracks(MediaSourceInfo file) => [.. file.MediaStreams.Where(track =>
         track is { Type: MediaStreamType.Subtitle, IsExtractableSubtitleStream: true, SupportsExternalStream: true }
@@ -166,6 +168,11 @@ public sealed class Extraction
     /// <summary>Has Jellyfin take out some of the tracks that lie in one file, all of them in one reading.</summary>
     private async Task TakeTracks(Film film, MediaStream[] these, CancellationToken stop)
     {
+        if (these.Length == 0)
+        {
+            return;
+        }
+
         var empty = film.FindEmpty(these);
 
         // The first 10.11 takes one without anything in it for what there is.
@@ -221,13 +228,13 @@ public sealed class Extraction
     /// </summary>
     private async Task End(Task taking, string[] places)
     {
-        var clock = Stopwatch.StartNew();
+        var began = Clock.GetTimestamp();
 
         // The first glance is for those who only wait for the turn of somebody else: that ends by itself, and the other ffmpeg is not ours.
-        while (await Task.WhenAny(taking, Task.Delay(Glance)) != taking)
+        while (await Task.WhenAny(taking, Task.Delay(Glance, Clock)) != taking)
         {
             // What it has not opened yet it would still make after the others are deleted.
-            if (FindWriter(places) is { } writer && (writer.Files.All(File.Exists) || clock.Elapsed > TimeToOpen))
+            if (FindWriter(places) is { } writer && (writer.Files.All(File.Exists) || Clock.GetElapsedTime(began) > TimeToOpen))
             {
                 try
                 {

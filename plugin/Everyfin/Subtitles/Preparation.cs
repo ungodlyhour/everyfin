@@ -20,16 +20,19 @@ public sealed class Preparation : Work
     /// <summary>That of the job.</summary>
     private MediaSourceInfo? _file;
     private long? _looked;
-    private volatile bool _hasNews = true;
+    private int _news;
 
     public Preparation(
         Titles titles, Extraction extraction, Shelf shelf, ILibraryManager library, IUserDataManager data, TimeProvider clock, ILogger<Preparation> logger)
     {
         (_titles, _extraction, _shelf, _clock, _logger) = (titles, extraction, shelf, clock, logger);
-        library.ItemAdded += (_, _) => _hasNews = true;
+        library.ItemAdded += (_, _) => Interlocked.Increment(ref _news);
         library.ItemUpdated += (_, changed) => HandleChange(changed.Item);
-        data.UserDataSaved += (_, _) => _hasNews = true;
+        data.UserDataSaved += (_, _) => Interlocked.Increment(ref _news);
     }
+
+    /// <summary>Which changes to the library the last look took into account.</summary>
+    internal int Seen { get; private set; } = -1;
 
     public override string Name => SubtitlesFeature.Name;
 
@@ -44,7 +47,7 @@ public sealed class Preparation : Work
     /// <summary>A library that changes all the time is looked through only so often.</summary>
     internal TimeSpan BetweenLooks { get; set; } = TimeSpan.FromMinutes(10);
 
-    private bool IsLookDue => _hasNews && (_looked is not { } last || _clock.GetElapsedTime(last) >= BetweenLooks);
+    private bool IsLookDue => Volatile.Read(ref _news) != Seen && (_looked is not { } last || _clock.GetElapsedTime(last) >= BetweenLooks);
 
     public override bool MayWork(Watching watching) => IsOn && base.MayWork(watching);
 
@@ -100,7 +103,7 @@ public sealed class Preparation : Work
     /// <summary>What is wrong from now on cannot wait for a quiet moment. It is called for everything that changes, so it has to be quick.</summary>
     private void HandleChange(BaseItem item)
     {
-        _hasNews = true;
+        Interlocked.Increment(ref _news);
         if (!_shelf.Knows(item.Id.ToString("N")))
         {
             return;
@@ -134,8 +137,9 @@ public sealed class Preparation : Work
 
     private void Look(CancellationToken stop)
     {
+        // What arrives while Jellyfin looks through the library may already be missing from its answer.
+        var news = Volatile.Read(ref _news);
         var titles = _titles.FindWanted(stop);
-        (_looked, _hasNews) = (_clock.GetTimestamp(), false);
         _shelf.ForgetWhatIsGone();
         Wanted = titles.Select(title => title.Id).ToHashSet();
         _next.Clear();
@@ -143,5 +147,7 @@ public sealed class Preparation : Work
         {
             _next.Enqueue(title);
         }
+
+        (_looked, Seen) = (_clock.GetTimestamp(), news);
     }
 }
