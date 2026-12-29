@@ -393,6 +393,7 @@ class MacShop(Tools):
         (self.app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": keys.NAME}))
         keys.write_certificate(self.keys)
         keys.write_profile(self.keys, "macos", rights={"com.apple.security.cs.allow-jit": True})
+        (self.keys / "macos.provisionprofile").chmod(0o600)
         self.installer = self.keys / "installer"
         self.installer.mkdir()
         keys.write_certificate(self.installer, keys.INSTALLER)
@@ -411,6 +412,8 @@ class MacShop(Tools):
         self.assertEqual(len(set(signatures.values())), 1)
         self.assertNotIn("-", signatures.values())
         self.assertEqual((self.app / "Contents/embedded.provisionprofile").read_bytes(), (self.keys / "macos.provisionprofile").read_bytes())
+        # Apple takes no package with something in it that only its owner can read, as the keys are.
+        self.assertEqual([file.name for file in self.app.rglob("*") if file.stat().st_mode & 0o044 != 0o044], [])
         rights = plistlib.loads((self.tools / "rights.plist").read_bytes())
         self.assertEqual(rights, {
             "com.apple.application-identifier": f"{keys.TEAM}.{keys.NAME}",

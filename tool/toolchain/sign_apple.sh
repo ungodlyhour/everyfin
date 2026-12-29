@@ -124,7 +124,11 @@ time=--timestamp
 if [[ -f $signed ]]; then
   sign "$time" --identifier org.everyfin.image "$signed"
 elif [[ $system == macos ]]; then
-  [[ -z $package ]] || cp "$APPLE_KEYS/$profile" "$signed/Contents/embedded.provisionprofile"
+  if [[ -n $package ]]; then
+    cp "$APPLE_KEYS/$profile" "$signed/Contents/embedded.provisionprofile"
+    # The keys belong to their owner alone. Of the app everybody on the Mac reads everything, or Apple does not take the package.
+    chmod -R a+rX "$signed"
+  fi
   for part in "$signed"/Contents/Frameworks/*.{dylib,framework}; do
     sign "$time" --options runtime "$part"
   done
