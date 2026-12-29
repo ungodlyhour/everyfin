@@ -29,6 +29,7 @@ import 'details/details_heading.dart';
 import 'details/details_page.dart';
 import 'details/page_choice.dart';
 import 'details/related_sections.dart';
+import 'details/shared_row.dart';
 import 'details/season_episodes.dart';
 import 'details/season_rows.dart';
 import 'item_menu.dart';
@@ -713,7 +714,6 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
         itemSection(context, id: 'collections', title: t('collections'), items: _related.collections),
       if (_related.similar.isNotEmpty)
         itemSection(context, id: 'similar', title: t('more_like_this'), items: _related.similar),
-      ?exploreSection(context, _item),
     ];
   }
 
@@ -795,26 +795,36 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     item: _next?.item,
     from: _next?.position ?? Duration.zero,
     tracks: _tracksFor(_next?.item),
-    child: MissingAround(
+    child: SharedAround(
       item: _item,
       isReady: _hasRelated,
-      isOnlyRow: sections.isEmpty,
-      builder: (context, missing) => DetailsPage(
-        backdrop: _item.backdrop ?? _item.wide,
-        theme: _item,
-        heading: (node) => DetailsHeading(
-          item: _item,
-          version: _version,
-          badges: _describeFile(),
-          keepsTagline: widget.keepsTagline,
-          focusNode: node,
+      // Keys have nowhere to go then. Under a finger the page itself says whether there is a way down.
+      isOnlyRow: sections.isEmpty && !Hands.areFingers(context),
+      builder: (context, shared) => MissingAround(
+        item: _item,
+        isReady: _hasRelated,
+        isOnlyRow: sections.isEmpty,
+        builder: (context, missing) => DetailsPage(
+          backdrop: _item.backdrop ?? _item.wide,
+          theme: _item,
+          heading: (node) => DetailsHeading(
+            item: _item,
+            version: _version,
+            badges: _describeFile(),
+            keepsTagline: widget.keepsTagline,
+            focusNode: node,
+          ),
+          canOpenHeading: hasAbout(_item),
+          note: _buildNote(),
+          onPlay: _onPlayKey,
+          actions: _actions(special: actions),
+          choices: _choices(),
+          sections: [
+            ...sections,
+            if (missing.isNotEmpty) missingSection(context, missing),
+            if (shared.isNotEmpty) sharedSection(context, shared),
+          ],
         ),
-        canOpenHeading: hasAbout(_item),
-        note: _buildNote(),
-        onPlay: _onPlayKey,
-        actions: _actions(special: actions),
-        choices: _choices(),
-        sections: [...sections, if (missing.isNotEmpty) missingSection(context, missing)],
       ),
     ),
   );

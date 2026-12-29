@@ -1065,6 +1065,14 @@ People who sit together in front of one device, each signed in on it, get films 
 
 **Check:** search for the composer of an album and open them: their songs are there. Shuffle them, and choose one. Take the music library away from this person and open the composer again: the page says that there is nothing. Do it on a phone and on a TV, where the highlight stays on the buttons.
 
+### TTL-11: more of the same kind
+
+- The page of a film, a series, a music video or a book ends with "Find more": a row of its genres, then its studios, then its tags, 24 at most. Each is a card with its name on the picture of another title that has it, and below that what it is and how many titles have it. Select opens all of those.
+- What only this title has leads nowhere, so it is left out. Two cards share a picture only when there is no other.
+- It is asked for once someone goes down the page, or at once where the page shows all it has without that, and a few at a time. Without an answer the row is not there.
+
+**Check:** go to the end of a film with several genres and many tags, on a TV and on a phone, and open a genre and a tag. Look at a title with a tag that nothing else has. Open a page on a high window where everything fits.
+
 ## Finding a title quickly
 
 ### FND-1: the number keys as letters in the search
@@ -1205,7 +1213,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-10: from what is there to what is not
 
-- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked, also when they are kept from this person: a page of what nobody can request helps nobody. Seerr knows nothing about a library that is not switched on there, or about what came since it last looked, so our own server is asked for each of them as well.
+- The pages of films, series, people and collections have a row "Not in your library" after their own. For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked, also when they are kept from this person: a page of what nobody can request helps nobody. Seerr knows nothing about a library that is not switched on there, or about what came since it last looked, so our own server is asked for each of them as well.
 - It is asked for when someone goes down to the rows of the page, once everything else is there, because our own server has to look for each of its titles by name. Whoever only presses "Play" costs it nothing. Where there is nothing else to go down to, it does not wait for that. When it cannot be had or is empty, it is left out without a word, and it goes when this person is no longer connected.
 
 **Check:** open a film and leave the highlight on "Play": the server is not asked to look for anything. Go down: the row comes at the end, and nothing above it moves. Open a film of a collection that is not complete, and an actor. Switch the library of films off in Seerr and take away what it knows about one of them: that one is still not called missing. Stop Seerr and open them again: everything else is as it was.

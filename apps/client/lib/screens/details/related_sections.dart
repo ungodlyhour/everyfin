@@ -5,11 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
-import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/picture_card.dart';
 import '../../components/room.dart';
-import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../format.dart';
@@ -139,47 +137,3 @@ String describeExtra(ExtraType? type) => switch (type) {
   ExtraType.trailer => t('trailer'),
   _ => t('extra_clip'),
 };
-
-/// The way to everything with the same genre, studio or tag. Null when there are none.
-Section? exploreSection(BuildContext context, BaseItemDto item) {
-  final kinds = switch (item.type) {
-    BaseItemKind.musicVideo => const [BaseItemKind.musicVideo],
-    BaseItemKind.book || BaseItemKind.audioBook => const [BaseItemKind.book, BaseItemKind.audioBook],
-    _ => const [BaseItemKind.movie, BaseItemKind.series],
-  };
-  RowAction link(String label, IconData icon, ItemQuery query) => RowAction(
-    label: label,
-    icon: icon,
-    onSelect: () => openList(context, title: label, query: query),
-  );
-
-  final links = [
-    for (final genre in item.genreItems)
-      if (genre.id case final String id)
-        link(genre.name ?? '', AppIcons.genre, ItemQuery(kinds: kinds, genreIds: [id])),
-    for (final studio in item.studios)
-      if (studio.id case final String id)
-        link(studio.name ?? '', AppIcons.studio, ItemQuery(kinds: kinds, studioIds: [id])),
-    for (final tag in item.tags) link(tag, AppIcons.tag, ItemQuery(kinds: kinds, tags: [tag])),
-  ];
-  return links.isEmpty
-      ? null
-      : Section(
-          id: 'explore',
-          height: 110 * RoomText.growthOf(context),
-          builder: (node, {required isAutofocused}) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              ListenableBuilder(
-                listenable: node,
-                builder: (_, _) => ShelfTitle(t('explore'), isActive: node.hasFocus),
-              ),
-              Padding(
-                padding: Room.marginsOf(context),
-                child: ButtonRow(focusNode: node, actions: links),
-              ),
-            ],
-          ),
-        );
-}

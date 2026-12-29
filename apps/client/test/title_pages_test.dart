@@ -539,7 +539,17 @@ void main() {
     });
 
     testWidgets('a film on a tablet stays where it was', (tester) async {
-      final ctx = await _open(tester, _kinds['a film']!, size: _tablet);
+      final ctx = await _open(
+        tester,
+        _kinds['a film']!,
+        size: _tablet,
+        // Something with the same genres, so that there is as much below as on most pages.
+        answers: {
+          'GET /Items': newPage([newFilm(4)], total: 5),
+        },
+      );
+      await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 860));
+      await ctx.settle();
       await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 630));
       await ctx.settle();
       final button = find.textContaining('Resume');
@@ -555,7 +565,17 @@ void main() {
     });
 
     testWidgets('a page goes back to where it was only if nobody has gone on', (tester) async {
-      final ctx = await _open(tester, _kinds['a film']!, size: _tablet);
+      final ctx = await _open(
+        tester,
+        _kinds['a film']!,
+        size: _tablet,
+        // Something with the same genres, so that there is as much below as on most pages.
+        answers: {
+          'GET /Items': newPage([newFilm(4)], total: 5),
+        },
+      );
+      await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 860));
+      await ctx.settle();
       await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 630));
       await ctx.settle();
 

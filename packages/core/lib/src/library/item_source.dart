@@ -48,6 +48,10 @@ class ItemSource {
   Future<List<BaseItemDto>> getFirst(ItemQuery query, {required int limit}) async =>
       (await _getPage(query, start: 0, limit: limit, isCounted: false)).items;
 
+  /// A few at random, and how many there are.
+  Future<({List<BaseItemDto> items, int total})> getSome(ItemQuery query, {required int limit}) =>
+      _getPage(query.copyWith(sort: ItemSort.random), start: 0, limit: limit);
+
   /// Where a letter is in a list that is [ItemQuery.isInNameOrder].
   Future<int> findLetter(ItemQuery query, String letter) => placeOfLetter(
     letter,

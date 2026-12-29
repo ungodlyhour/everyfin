@@ -17,6 +17,7 @@ class PictureCard extends StatelessWidget {
     required this.title,
     required this.isFocused,
     this.detail,
+    this.spoken,
     this.onPlay,
     this.hasTitle = true,
     this.isRound = false,
@@ -31,6 +32,9 @@ class PictureCard extends StatelessWidget {
   final Widget picture;
   final String title;
   final String? detail;
+
+  /// What a screen reader says in place of [title], where the picture has a name on it.
+  final String? spoken;
 
   /// For a card whose picture plays at once, while the rest of it opens a page.
   final VoidCallback? onPlay;
@@ -49,7 +53,7 @@ class PictureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: title,
+    label: spoken ?? title,
     selected: isFocused,
     checked: isChosen,
     child: SizedBox(

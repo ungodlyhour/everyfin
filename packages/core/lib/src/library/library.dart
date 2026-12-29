@@ -12,6 +12,7 @@ import 'item_query.dart';
 import 'item_source.dart';
 import 'library_change.dart';
 import 'paged_list.dart';
+import 'shared.dart';
 
 class Library {
   Library({required JellyfinClient client, required Logger logger})
@@ -94,6 +95,9 @@ class Library {
     }
     return null;
   }
+
+  /// See [findShared].
+  Future<List<Shared>> getShared(BaseItemDto item) => findShared(item, _source);
 
   /// Where the names with a letter start in a list that is [ItemQuery.isInNameOrder].
   Future<int> findLetter(ItemQuery query, String letter) => _source.findLetter(query, letter);

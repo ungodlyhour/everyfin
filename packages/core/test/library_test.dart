@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -28,6 +30,85 @@ void main() {
       });
 
       expect((await sut.getViews()).map((view) => view.id), ['a', 'c']);
+    });
+  });
+
+  group('getShared', () {
+    Map<String, Object?> film(String id, {bool hasPicture = true}) => {
+      'Id': id,
+      'Name': id,
+      'Type': 'Movie',
+      if (hasPicture) 'BackdropImageTags': ['tag'],
+    };
+    const subject = BaseItemDto({
+      'Id': 'this',
+      'Type': 'Movie',
+      'GenreItems': [
+        {'Id': 'g1', 'Name': 'Crime'},
+        {'Id': 'g2', 'Name': 'Drama'},
+      ],
+      'Studios': [
+        {'Id': 's1', 'Name': 'Small Studio'},
+      ],
+      'Tags': ['heist', 'rain'],
+    });
+
+    test('leads to what others have as well, each with a picture of its own', () async {
+      final (sut, server) = newSut({
+        'GET /Items': (ApiRequest request) => switch (request.uri.queryParameters) {
+          {'genreIds': 'g1'} => newPage([film('this'), film('a')], total: 14),
+          {'genreIds': 'g2'} => newPage([film('a'), film('plain', hasPicture: false), film('b')], total: 90),
+          {'studioIds': 's1'} => newPage([film('this')]),
+          {'tags': 'heist'} => newPage([film('plain', hasPicture: false)], total: 2),
+          _ => newPage([film('a'), film('b')], total: 3),
+        },
+      });
+
+      final shared = await sut.getShared(subject);
+
+      expect(
+        [for (final one in shared) (one.kind, one.name, one.count, one.example?.id)],
+        [
+          (SharedKind.genre, 'Crime', 14, 'a'),
+          (SharedKind.genre, 'Drama', 90, 'b'),
+          (SharedKind.tag, 'heist', 2, 'plain'),
+          (SharedKind.tag, 'rain', 3, 'a'),
+        ],
+      );
+      expect(server.requests, hasLength(5));
+      expect(server.requests.first.uri.queryParametersAll['includeItemTypes']!.join(','), 'Movie,Series');
+    });
+
+    test('is not asked for where the row would be about something else', () async {
+      final (sut, server) = newSut(const {});
+
+      for (final type in ['Episode', 'Video', 'Trailer']) {
+        expect(await sut.getShared(BaseItemDto({...subject.json, 'Type': type})), isEmpty);
+      }
+
+      expect(server.requests, isEmpty);
+    });
+
+    test('asks about a few at a time, and not about all of a hundred tags', () async {
+      var (running, most) = (0, 0);
+      final (sut, server) = newSut({
+        'GET /Items': (ApiRequest _) async {
+          most = max(most, ++running);
+          await Future<void>.delayed(Duration.zero);
+          running--;
+          return newPage([film('a')]);
+        },
+      });
+
+      await sut.getShared(
+        BaseItemDto({
+          'Id': 'this',
+          'Type': 'Movie',
+          'Tags': [for (var i = 0; i < 100; i++) 'tag $i'],
+        }),
+      );
+
+      expect((server.requests.length, most), (sharedLimit, sharedAtOnce));
     });
   });
 

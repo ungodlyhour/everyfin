@@ -85,6 +85,7 @@ export 'src/library/people.dart';
 export 'src/library/plain_names.dart';
 export 'src/library/playlists.dart';
 export 'src/library/search.dart';
+export 'src/library/shared.dart';
 export 'src/library/shelf.dart';
 export 'src/library/suggestions.dart';
 export 'src/library/watching.dart';

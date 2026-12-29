@@ -116,6 +116,15 @@ const keptPages = 20;
 /// How many long lists stay in memory after someone has left them. A full one takes about 4 MB.
 const keptListLimit = 3;
 const searchLimit = 40;
+
+/// How many genres, studios and tags a page leads on to at most. Some titles have a hundred tags.
+const sharedLimit = 24;
+
+/// How many of them are asked about at once.
+const sharedAtOnce = 4;
+
+/// How many other titles are asked for with each, so that nearly every one gets a picture of its own.
+const sharedExamples = 6;
 const searchHistoryLimit = 10;
 
 /// How many names are asked for at once, and how many this device keeps at most. That many take about 3 MB.
