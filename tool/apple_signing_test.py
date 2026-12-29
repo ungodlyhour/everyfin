@@ -32,7 +32,14 @@ with (here / "asked.jsonl").open("a") as file:
     file.write(json.dumps([os.environ["HOME"], name, *words]) + "\\n")
 if name == "hdiutil":
     import tarfile
-    with tarfile.open(words[-1], "x") as file:
+    busy = here / "busy"
+    if busy.exists() and int(busy.read_text()):
+        busy.write_text(str(int(busy.read_text()) - 1))
+        pathlib.Path(words[-1]).write_text("half an image")
+        if "-quiet" not in words:
+            print("hdiutil: create failed - Resource busy", file=sys.stderr)
+        sys.exit(1)
+    with tarfile.open(words[-1], "w" if "-ov" in words else "x") as file:
         file.add(words[words.index("-srcfolder") + 1], ".")
 elif words[0] == "create-keychain":
     pathlib.Path(words[-1]).write_text("keys")
@@ -556,6 +563,29 @@ class Packing(Tools):
         self.assertEqual((code, self.read_asked("security")), (0, []), said)
         self.assertNotIn("::warning::", said)
         self.check_signed_by_nobody()
+
+    def test_makes_the_image_again_when_the_mac_is_busy(self):
+        for changes in ({}, {"APPLE_KEYS": ""}):
+            with self.subTest(changes):
+                shutil.rmtree(self.built)
+                make_app_for_mac(self.app)
+                (self.tools / "busy").write_text("2")
+
+                code, said = self.pack(**changes)
+
+                self.assertEqual(code, 0, said)
+                self.assertEqual(said.count("Resource busy"), 2)
+                self.assertEqual(self.read_image()[0], read_signatures(self.app))
+                self.check_nothing_stays_behind()
+
+    def test_says_why_there_is_no_image(self):
+        (self.tools / "busy").write_text("9")
+
+        code, said = self.pack()
+
+        self.assertEqual((code, len(self.read_asked("hdiutil"))), (1, 3), said)
+        self.assertIn("Resource busy", said)
+        self.assertEqual(list(self.built.iterdir()), [self.app])
 
     def test_makes_no_image_of_a_development_version(self):
         self.image = ""

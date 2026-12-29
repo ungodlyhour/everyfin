@@ -11,11 +11,16 @@ work=$(mktemp -d "$(dirname "$app")/packing.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 make_image() {
-  local app=$1 image=$2 content=$work/content
+  local app=$1 image=$2 content=$work/content said tries=1
   mkdir "$content"
   ln -s /Applications "$content/Applications"
   ditto "$app" "$content/$name.app"
-  hdiutil create -quiet -srcfolder "$content" -volname "$name" -fs HFS+ -format ULMO "$image"
+  # On GitHub's Macs this fails now and then with nothing wrong with the app.
+  until said=$(hdiutil create -ov -srcfolder "$content" -volname "$name" -fs HFS+ -format ULMO "$image" 2>&1); do
+    echo "$said"
+    ((tries++ < 3)) || return 1
+    sleep 10
+  done
   rm -r "$content"
 }
 
