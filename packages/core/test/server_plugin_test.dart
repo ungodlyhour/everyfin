@@ -79,6 +79,29 @@ void main() {
     }
   });
 
+  test('knows who looks after others and who has help with their own home page', () async {
+    final ctx = _Context(_example('with-care'));
+    final care = ctx.sut.offer(PluginFeature.care);
+    for (final (example, administrator, looksAfter, hasHelpers) in [
+      ('with-care', false, true, false),
+      ('with-helpers', false, false, true),
+      ('with-care-for-all', true, true, false),
+    ]) {
+      ctx.server.answers[_about] = _example(example);
+      await ctx.sut.ask();
+      final (:version, :values) = care.value!;
+      expect(
+        (version, values['administrator'], values['looksAfter'], values['hasHelpers']),
+        (1, administrator, looksAfter, hasHelpers),
+      );
+    }
+
+    ctx.server.answers[_about] = _example('without-care');
+    await ctx.sut.ask();
+    expect(care.value, isNull);
+    expect(ctx.server.requests.map((request) => request.uri.path), everyElement('/everyfin/api/about'));
+  });
+
   group('a feature', () {
     for (final (what, said, isOn, version) in [
       (

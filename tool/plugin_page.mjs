@@ -179,6 +179,37 @@ async function matchPeople(requests) {
   assert.deepEqual(found[4], [null, 1, null, 1]);
 }
 
+// Kim and the administrator are the only people here.
+async function useCare(kim) {
+  const administrator = user.replaceAll('-', '');
+  const part = "everyfinPage.querySelector('[data-feature=care]')";
+  const select = `${part}.querySelector('select')`;
+  const choose = (id) => page.run(`${select}.value = '${id}'; ${select}.dispatchEvent(new Event('change', { bubbles: true }))`);
+  const box = `${part}.querySelector('.checkboxList input')`;
+  await choose(kim);
+  assert.equal(await page.run(`${part}.querySelector('h3').textContent`), "Who looks after Kim's home page");
+  assert.equal(await page.run(`${part}.querySelector('.checkboxList').textContent.trim()`), 'tester');
+  await page.run(`${box}.click()`);
+  await choose(administrator);
+  assert.equal(await page.run(`${box}.checked`), false);
+  await choose(kim);
+  assert.equal(await page.run(`${box}.checked`), true);
+  await page.run(`${part}.scrollIntoView()`);
+  await shoot('care');
+  const save = async () => {
+    await until(`!document.querySelector('.toast')`, 'the end of the last word');
+    await page.run("everyfinPage.querySelector('.everyfin-save').click()");
+    await untilSaved();
+  };
+  await save();
+  assert.equal(await page.run(`${box}.checked`), true);
+  assert.deepEqual(await page.run(`everyfinPage.ask('GET', 'care/1/people').then(({ people }) => people.find(one => one.id === '${kim}').helpers)`), [administrator]);
+  await page.run(`${box}.click()`);
+  await save();
+  assert.equal(await page.run(`${box}.checked`), false);
+  await until(`!document.querySelector('.toast')`, 'the end of that word');
+}
+
 async function useLimits() {
   const limits = '[data-feature=limits]';
   const ask = (type, path, content) => page.run(`ApiClient.ajax({ type: '${type}', url: ApiClient.getUrl('${path}'), contentType: 'application/json', dataType: 'json', data: ${JSON.stringify(JSON.stringify(content))} })`);
@@ -199,6 +230,7 @@ async function useLimits() {
   const { Id: kim } = await ask('POST', 'Users/New', { Name: 'Kim', Password: 'only-for-this-test' });
   await load();
   await until(`everyfinPage.querySelector('${limits} .everyfin-children input')`, 'a field for whoever is new');
+  await useCare(kim.replaceAll('-', ''));
   assert.deepEqual(await fields(), [['Kim', '']]);
   assert.equal(await page.run(`everyfinPage.querySelector('${limits} [name=zone]').value`), await page.run('Intl.DateTimeFormat().resolvedOptions().timeZone'));
 

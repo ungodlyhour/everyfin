@@ -36,10 +36,25 @@ public sealed class TakenOffTests : IDisposable
     [Fact]
     public async Task The_page_is_gone_at_once_even_when_its_files_cannot_be_deleted()
     {
-        await CheckThatThePageGoes(server =>
-            ((BasePlugin)ActivatorUtilities.CreateInstance(server.Services, _plugin.GetType(typeof(Plugin).FullName!)!)).OnUninstalling());
+        await CheckThatThePageGoes(Uninstall);
 
         Assert.True(File.Exists(Path.Combine(_web, "index.html")));
+    }
+
+    [Fact]
+    public async Task Taking_the_plugin_off_forgets_who_looks_after_whom()
+    {
+        await using var server = await OpenWithFrontDoor();
+        var rose = server.AddAccount("Rose");
+        var kim = server.AddAccount("Kim");
+        var page = $"/everyfin/api/care/1/people/{rose}";
+        await server.AskAs("administrator", page, HttpMethod.Put, new { helpers = new[] { kim }, rev = "" });
+        Assert.Equal(HttpStatusCode.OK, (await server.AskAs(kim, page)).Status);
+
+        Uninstall(server);
+
+        Assert.False(File.Exists(server.At("config/everyfin.json")));
+        Assert.Equal(HttpStatusCode.NotFound, (await server.AskAs(kim, page)).Status);
     }
 
     [Fact]
@@ -61,6 +76,9 @@ public sealed class TakenOffTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Whoever may read everything is never kept from it");
         await CheckThatNobodyIsLedThere(() => File.SetUnixFileMode(Path.Combine(_web, "index.html"), UnixFileMode.None));
     }
+
+    private void Uninstall(WebServer server) =>
+        ((BasePlugin)ActivatorUtilities.CreateInstance(server.Services, _plugin.GetType(typeof(Plugin).FullName!)!)).OnUninstalling();
 
     private async Task CheckThatNobodyIsLedThere(Action breakPage)
     {

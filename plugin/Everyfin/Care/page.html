@@ -1,0 +1,62 @@
+<div data-feature="care" style="order: 7">
+  <h2>Looking after home pages</h2>
+  <p>Administrators can look after anyone's home page. Choose who else can help each person. They can see who you choose.</p>
+  <div class="selectContainer" style="max-width: 30em">
+    <select is="emby-select" label="Whose home page?"></select>
+  </div>
+  <h3 class="checkboxListLabel"></h3>
+  <div class="checkboxList"></div>
+  <script>
+    {
+      const part = everyfinPage.querySelector('[data-feature=care]');
+      const select = part.querySelector('select');
+      const heading = part.querySelector('h3');
+      const list = part.querySelector('.checkboxList');
+      const label = (person) => person.name + (person.disabled ? ' (disabled)' : '');
+      const choices = new Map();
+
+      const show = () => {
+        const person = choices.get(select.value);
+        list.replaceChildren();
+        heading.textContent = person ? "Who looks after " + person.name + "'s home page" : '';
+        if (!person) return;
+        for (const other of choices.values()) {
+          if (other === person) continue;
+          list.insertAdjacentHTML('beforeend', '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox"><span></span></label>');
+          const box = list.lastElementChild.querySelector('input');
+          list.lastElementChild.querySelector('span').textContent = label(other);
+          box.checked = person.chosen.has(other.id);
+          box.disabled = (person.disabled || other.disabled) && !person.helpers.includes(other.id);
+          box.addEventListener('change', () => {
+            if (box.checked) person.chosen.add(other.id);
+            else person.chosen.delete(other.id);
+          });
+        }
+        if (!list.children.length) list.textContent = 'There is nobody else on this server.';
+      };
+
+      select.addEventListener('change', show);
+      part.show = ({ people }) => {
+        const previous = select.value;
+        choices.clear();
+        select.replaceChildren();
+        for (const person of people) {
+          choices.set(person.id, { ...person, chosen: new Set(person.helpers) });
+          select.add(new Option(label(person), person.id));
+        }
+        if (choices.has(previous)) select.value = previous;
+        show();
+      };
+
+      part.read = () => {
+        const people = {};
+        for (const { id, helpers, chosen, rev } of choices.values()) {
+          if (chosen.size !== helpers.length || helpers.some((who) => !chosen.has(who))) {
+            people[id] = { helpers: [...chosen], rev };
+          }
+        }
+        return { people };
+      };
+    }
+  </script>
+</div>

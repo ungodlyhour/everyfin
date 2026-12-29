@@ -56,6 +56,8 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [limits](../plugin/Everyfin/Limits/README.md): how long somebody may watch in a day, which an administrator sets, also from an app. It holds in every app, and one that asks can say how much is left. On one device an app can count by itself, so that films play there without the server.
 
+- [care](../plugin/Everyfin/Care/README.md) lets administrators name who can look after each person's home page. Each person can see who was chosen for them.
+
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. An app needs the sign-in of each of them.
 
 - [watching](../plugin/Everyfin/ContinueWatching/README.md) lets people take titles out of Continue watching and Next up in every app and keep their place. The answer says whether anything changed so the app knows when to offer Undo.

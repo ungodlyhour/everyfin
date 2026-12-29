@@ -3051,6 +3051,14 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** `tool/test_plugin.sh`, and `tool/test_plugin_in_jellyfin.py`, which does it with real servers and a browser. Then on a phone and a computer: turn it on, open the address of the server in a browser and in Jellyfin's own app, turn it off and open both again.
 
+### SRV-11: who looks after whose home page
+
+- An administrator can look after anyone's home page. On the plugin's page in the dashboard or through its API they can name any number of other people on this server to help one person. Nobody can be named for their own page.
+- A helper gets only the names and account IDs of the people they look after. Each person can see the names of those chosen for them. Someone else cannot tell whether the account they ask about exists.
+- A change counts from the next question. Disabling either account suspends the choice. A new account with the same name inherits nothing. Taking the plugin off or choosing "Delete everything" removes all the choices.
+
+**Check:** Run `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Choose someone in the dashboard and through the API. Ask as the helper, the person and somebody else. Take the helper off, then try again with a disabled account and with a new one of the same name.
+
 ## New versions
 
 ### VER-1: hearing of one

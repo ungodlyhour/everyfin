@@ -1,0 +1,4 @@
+{"people": [
+  {"id": "7a1d3c526f0e4b7b9d5e0c1f2a3b4c5d", "name": "Kim", "disabled": false, "helpers": [], "rev": ""},
+  {"id": "0f9e8d7c6b5a49382716051423324150", "name": "Rose", "disabled": false, "helpers": ["7a1d3c526f0e4b7b9d5e0c1f2a3b4c5d"], "rev": "7a1d3c526f0e4b7b9d5e0c1f2a3b4c5d"}
+]}
