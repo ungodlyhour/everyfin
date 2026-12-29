@@ -141,11 +141,14 @@ def check_series(jellyfin, say):
     options = {"PathInfos": [{"Path": "/config/shows"}], "EnableInternetProviders": False}
     jellyfin.call("POST", "/Library/VirtualFolders", {"LibraryOptions": options}, name="Series", collectionType="tvshows", refreshLibrary="false")
 
+    def episodes():
+        return jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Episode")["Items"]
+
     def scan(files):
         """10.11.0 sometimes writes an episode down again while it takes it away. Its next scan finds out."""
         def is_right():
             jellyfin.server.run_tasks("RefreshLibrary")
-            return len(jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Episode")["Items"]) == files
+            return len(episodes()) == files
 
         wait_until(is_right, f"{files} episodes in Jellyfin")
 
@@ -156,6 +159,11 @@ def check_series(jellyfin, say):
         seasons = {s["seasonNumber"]: s["status"] for s in here.get("seasons", []) if s["status"] in (4, 5)}
         return here.get("jellyfinMediaId"), here.get("status"), seasons
 
+    def until_standing(expected, what):
+        """Says what each of the two knows when it never comes to that."""
+        numbers = ("SeriesId", "ParentIndexNumber", "IndexNumber", "IndexNumberEnd")
+        wait_until(lambda: standing() == expected, what, lambda: (standing(), [{name: one.get(name) for name in numbers} for one in episodes()]))
+
     scan(1)
     (series,) = jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Series")["Items"]
     expect("one episode", standing(), (series["Id"], 4, {1: 4}))
@@ -164,13 +172,13 @@ def check_series(jellyfin, say):
     shutil.copyfile(clip, second / "Another name S02E01.mp4")
     shutil.copyfile(clip, rest)
     scan(3)
-    wait_until(lambda: standing() == (series["Id"], 4, {1: 5, 2: 4}), "all seven episodes of the first season")
+    until_standing((series["Id"], 4, {1: 5, 2: 4}), "all seven episodes of the first season")
     shutil.rmtree(season)
     scan(1)
-    wait_until(lambda: standing() == (series["Id"], 4, {2: 4}), "only the second season left")
+    until_standing((series["Id"], 4, {2: 4}), "only the second season left")
     shutil.rmtree(second)
     scan(0)
-    wait_until(lambda: standing()[0] is None, "no playable episode")
+    until_standing((None, None, {}), "no playable episode")
 
 
 def check(jellyfin):

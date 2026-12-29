@@ -148,12 +148,12 @@ class Jellyfin:
         return [line for line in lines if "everyfin" in line.lower()]
 
 
-def wait_until(is_so, what):
+def wait_until(is_so, what, look=lambda: ""):
     for _ in range(240):
         if is_so():
             return
         time.sleep(0.5)
-    sys.exit(f"Waited two minutes for this: {what}")
+    sys.exit(f"Waited two minutes for this: {what}. {look()}")
 
 
 def expect(what, found, expected):
