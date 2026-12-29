@@ -56,6 +56,8 @@ if ! grep -q "Running job" runner.log; then
   exit 3
 fi
 wait $runner
+# altool leaves this behind.
+pkill -U "$USER" -f '^/usr/bin/log stream --predicate process contains "altool"'
 grep "Running job\|completed with result" runner.log
 JOB
 THERE
