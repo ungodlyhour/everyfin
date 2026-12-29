@@ -166,7 +166,7 @@ def check_series(jellyfin, say):
 
     scan(1)
     (series,) = jellyfin.call("GET", "/Items", recursive="true", includeItemTypes="Series")["Items"]
-    expect("one episode", standing(), (series["Id"], 4, {1: 4}))
+    until_standing((series["Id"], 4, {1: 4}), "one episode of the first season")
     second = season.parent / "Season 02"
     second.mkdir()
     shutil.copyfile(clip, second / "Another name S02E01.mp4")

@@ -339,6 +339,8 @@ def try_with(server, folder, older, tested, newer):
         print(f"ok   {server}: removed, and nothing left behind")
     except BaseException:
         print("\n".join(jellyfin.log().splitlines()[-40:]), file=sys.stderr)
+        # Jellyfin can die without a word of it in its log. How it ended tells a crash from a slow answer.
+        print("the server's process:", subprocess.run(["docker", "inspect", "-f", "{{json .State}}", jellyfin.name], text=True, capture_output=True).stdout.strip(), file=sys.stderr)
         raise
     finally:
         subprocess.run(["docker", "rm", "-fv", jellyfin.name], stdout=subprocess.DEVNULL)

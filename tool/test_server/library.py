@@ -1,5 +1,5 @@
 """Sets the test server up through its API. Every step looks before it acts, so it can run again on a server that is already set up."""
-import json, time, urllib.parse, urllib.request
+import http.client, json, time, urllib.parse, urllib.request
 
 IDENTITY = 'MediaBrowser Client="test-server", Device="setup", DeviceId="setup", Version="1"'
 LIBRARIES = [("Films", "movies", "movies"), ("Series", "tvshows", "shows"), ("Music", "music", "music"), ("Photos", "homevideos", "photos"), ("Books", "books", "books")]
@@ -22,8 +22,15 @@ class Server:
         headers = {"Authorization": IDENTITY + (f', Token="{self.token}"' if self.token else ""), "Content-Type": "application/json"}
         address = f"{self.url}{path}?{urllib.parse.urlencode(query)}"
         request = urllib.request.Request(address, method=method, headers=headers, data=None if body is None else json.dumps(body).encode())
-        with urllib.request.urlopen(request, timeout=60) as response:
-            content = response.read()
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                content = response.read()
+        except http.client.RemoteDisconnected:
+            # Jellyfin 10.11.0 now and then adds a library and hangs up instead of saying so, about once in 40 times, also
+            # without any plugin.
+            if (method, path) == ("POST", "/Library/VirtualFolders") and any(one["Name"] == query["name"] and one["Locations"] for one in self.call("GET", path)):
+                return None
+            raise
         return json.loads(content) if content else None
 
     def items(self, *kinds, **query):
