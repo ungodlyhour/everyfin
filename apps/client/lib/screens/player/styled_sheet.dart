@@ -124,12 +124,12 @@ class StyledSheet extends ChangeNotifier {
   }
 
   /// Draws all lines over the video, which lies at [video]. Those without a place of their own keep to what is [free].
-  void paint(Canvas canvas, {required Rect video, required Rect free, required double pixelRatio}) {
+  void paint(Canvas canvas, {required Rect video, required Rect free, required double pixelRatio, double scale = 1}) {
     final shown = {for (final sprite in _sprites) sprite.line};
     _pictures.keys.where((line) => !shown.contains(line)).toList().forEach(_forget);
     final frame = _Frame(video, canvas: _stage.canvas, pixelRatio: pixelRatio);
     final fittings = {
-      for (final isLow in [true, false]) isLow: _fit(frame, free: free, isLow: isLow),
+      for (final isLow in [true, false]) isLow: _fit(frame, free: free, isLow: isLow, scale: scale),
     };
     _shareWork(frame);
     for (final sprite in _sprites) {
@@ -152,14 +152,16 @@ class StyledSheet extends ChangeNotifier {
     }
   }
 
-  Fitting _fit(_Frame frame, {required Rect free, required bool isLow}) {
+  Fitting _fit(_Frame frame, {required Rect free, required bool isLow, required double scale}) {
     final boxes = [
       for (final sprite in _sprites)
         // What runs out of the video is meant to.
         if (sprite.isMovable && sprite.isLow == isLow)
           if (frame.locate(sprite.box).intersect(frame.place) case final box when !box.isEmpty) box,
     ];
-    return boxes.isEmpty ? const Fitting() : fitGroup(boxes.reduce((a, b) => a.expandToInclude(b)), free: free);
+    return boxes.isEmpty
+        ? const Fitting()
+        : fitGroup(boxes.reduce((a, b) => a.expandToInclude(b)), free: free, wanted: scale);
   }
 
   void _clip(Canvas canvas, StyledLook look) {

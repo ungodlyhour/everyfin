@@ -153,6 +153,9 @@ class SyncPlay implements PlaybackDirector {
   /// The viewer left the video of the group, which goes on without this device.
   Observable<bool> get isAside => _follower.isAside;
 
+  /// Stop still counts between sending a new queue and hearing it from the group.
+  bool get isComingAlong => _follower.isComingAlong;
+
   bool get canJoin => canCreate || _access == SyncPlayUserAccessType.joinGroups;
 
   bool get canCreate => _access == SyncPlayUserAccessType.createAndJoinGroups;
@@ -165,6 +168,9 @@ class SyncPlay implements PlaybackDirector {
     _stops = [
       () => unawaited(commands.cancel()),
       () => unawaited(updates.cancel()),
+      _player.asked.listen((_) {
+        if (isComingAlong) _giveUpQueue();
+      }),
       _events.isConnected.listen((isConnected) => isConnected ? _returning.begin(_return) : _lose()),
     ];
   }
@@ -359,11 +365,12 @@ class SyncPlay implements PlaybackDirector {
   }
 
   void _onQueue(PlayQueueUpdate update) {
-    _stopExpecting();
+    if (_follower.isOlder(update)) return;
     if (GroupFollower.startsOver(update.reason)) {
       _show(GroupStateType.waiting);
     }
     _follower.onQueue(update);
+    if (!isComingAlong) _stopExpecting();
   }
 
   /// One person can be in the group on several devices, so ask who is left instead of keeping count.
@@ -503,7 +510,7 @@ class SyncPlay implements PlaybackDirector {
   }
 
   @override
-  Future<void> play(
+  Future<bool> play(
     List<BaseItemDto> items, {
     required int start,
     required Duration from,
@@ -511,16 +518,17 @@ class SyncPlay implements PlaybackDirector {
     required bool isShuffled,
   }) async {
     _follower
-      ..comeAlong()
+      ..isComingAlong = true
       ..choose(items[start].id!, tracks);
     final (part, index) = takeAround(items, start);
-    await _setQueue([for (final item in part) item.id!], start: index, from: from);
-    if (isShuffled) {
+    final accepted = await _setQueue([for (final item in part) item.id!], start: index, from: from);
+    if (accepted && isShuffled) {
       await setOrder(PlaybackOrder.shuffle);
     }
+    return accepted;
   }
 
-  Future<void> _setQueue(List<String> ids, {required int start, required Duration from}) => _askForQueue(
+  Future<bool> _setQueue(List<String> ids, {required int start, required Duration from}) => _askForQueue(
     (api) => api.syncPlaySetNewQueue(
       body: PlayRequestDto.of(playingQueue: ids, playingItemPosition: start, startPositionTicks: from.inTicks),
     ),
@@ -528,12 +536,14 @@ class SyncPlay implements PlaybackDirector {
 
   /// The server says nothing at all when someone in the group may not see an item. The queue can be here before
   /// the answer to the request is.
-  Future<void> _askForQueue(Future<void> Function(SyncPlayApi api) request) async {
+  Future<bool> _askForQueue(Future<void> Function(SyncPlayApi api) request) async {
     _stopExpecting();
     final expected = _expected;
-    if (await _ask(request) && expected == _expected) {
+    if (!await _ask(request)) return false;
+    if (expected == _expected) {
       _refusal = Timer(groupQueueLimit, () => _giveUpQueue(GroupNoticeKind.refused));
     }
+    return true;
   }
 
   void _stopExpecting() {
@@ -541,10 +551,10 @@ class SyncPlay implements PlaybackDirector {
     _refusal?.cancel();
   }
 
-  void _giveUpQueue(GroupNoticeKind reason) {
+  void _giveUpQueue([GroupNoticeKind? reason]) {
     _stopExpecting();
-    _follower.stayAside();
-    _tell(reason);
+    _follower.isComingAlong = false;
+    if (reason != null) _tell(reason);
   }
 
   @override

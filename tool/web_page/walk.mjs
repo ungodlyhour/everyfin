@@ -280,6 +280,33 @@ for (const file of WEB_SERVERS.split(':')) {
       assert.equal(await isTaken('KeyF', { withControl: true, key: 'f' }), true);
     });
 
+    test('with a screen reader, Right goes along the four buttons of the simple player', async () => {
+      const { page, key, see, signIn, findItem, watch, wait } = await open();
+      const { Id } = await findItem('The Glass Harbour');
+      await see(account.username);
+      await page.run(`{
+        const ask = self.fetch;
+        const film = { title: '${Id}', start: '${Id}', stamp: 1, at: new Date().toISOString(), words: null, opened: true };
+        self.fetch = async (url, ...args) => {
+          const path = new URL(url, location.href).pathname;
+          if (path === '/everyfin/api/about') return Response.json({ plugin: '1', features: { simple: { v: [1], on: true, enabled: true } } });
+          if (path.startsWith('/everyfin/api/simple/1/')) return Response.json({ rev: 1, on: true, subtitles: 'off', places: [film, null, null, null, null, null] });
+          return ask(url, ...args);
+        };
+      }`);
+      await signIn(account.username, '0, Everything else');
+      await wait('Focus on place one', () => page.run("document.activeElement.textContent.startsWith('1, ')"));
+      await key('Enter');
+      await watch('The film in place one');
+      await key('Enter');
+      for (const name of ['Carry on', 'Subtitles', 'Start again', 'Home']) {
+        if (name !== 'Carry on') await key('ArrowRight');
+        await wait('Focus on ' + name, () => page.run(`document.activeElement.contains(${find(name)})`));
+      }
+      await key('Enter');
+      await see('0, Everything else');
+    });
+
     test('plays what the server has to convert, and goes where somebody wants', async () => {
       const { page, site, look, play, signIn, wait } = await open();
       await signIn();

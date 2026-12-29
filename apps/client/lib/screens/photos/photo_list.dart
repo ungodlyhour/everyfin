@@ -24,6 +24,7 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import '../screen_corner.dart';
+import '../simple_home/care/care.dart';
 import '../under_title.dart';
 import 'day_grid.dart';
 import 'photo_grid.dart';
@@ -34,6 +35,7 @@ class PhotoList extends StatefulWidget {
   const PhotoList({
     super.key,
     required this.parentId,
+    this.folder,
     this.kinds = const [],
     this.isRecursive = false,
     this.focusNode,
@@ -42,6 +44,7 @@ class PhotoList extends StatefulWidget {
   });
 
   final String parentId;
+  final BaseItemDto? folder;
 
   /// Empty for a folder as it is.
   final List<BaseItemKind> kinds;
@@ -237,6 +240,7 @@ class _PhotoListState extends State<PhotoList> {
       isOn: _isFavoritesOnly,
       onSelect: _toggleFavorites,
     ),
+    if (widget.folder case final folder? when canPut(_session, folder)) ?moreAction(context, folder, isIconOnly: true),
   ];
 
   bool _onPress(RemotePress press) {
@@ -377,6 +381,6 @@ class PhotoFolderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: PhotoList(parentId: folder.id!, title: folder.name, top: Room.of(context).titleTop),
+    child: PhotoList(parentId: folder.id!, folder: folder, title: folder.name, top: Room.of(context).titleTop),
   );
 }

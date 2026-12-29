@@ -41,7 +41,7 @@ void openProgramme(BuildContext context, String programmeId) => unawaited(
 void openSeriesRule(BuildContext context, String ruleId) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(SeriesRuleScreen(ruleId: ruleId))));
 
-Future<void> watchChannel(BuildContext context, BaseItemDto channel) => SessionScope.of(context).watch.goTo(channel);
+Future<bool> watchChannel(BuildContext context, BaseItemDto channel) => SessionScope.of(context).watch.goTo(channel);
 
 /// Turns a channel on, or shows what is on it to someone who may not watch.
 void selectChannel(BuildContext context, BaseItemDto channel) =>
@@ -279,6 +279,10 @@ List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool
       icon: channel.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
       onSelect: () => attempt(context, () => library.setFavorite(channel.id!, isFavorite: !channel.isFavorite)),
     ),
+    if (putOnHomePage(context, channel) case final put?)
+      isOwnPage
+          ? ItemAction(label: t('more'), icon: AppIcons.more, onSelect: () => showChannelMenu(context, channel))
+          : put,
     if (!isOwnPage)
       ItemAction(
         label: t('channel_programmes'),

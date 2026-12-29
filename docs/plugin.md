@@ -58,6 +58,8 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [care](../plugin/Everyfin/Care/README.md) lets administrators name who can look after each person's home page. Each person can see who was chosen for them.
 
+- [simple](../plugin/Everyfin/Simple/README.md) keeps six places and the subtitle choice for each person's simple home page. A helper can change them or start something on the person's own screen. Only the person hears what they have watched.
+
 - [picks](../plugin/Everyfin/Picks/README.md): people who sit together get films and series that suit all of them, and what they have watched counts for everybody. An app needs the sign-in of each of them.
 
 - [watching](../plugin/Everyfin/ContinueWatching/README.md) lets people take titles out of Continue watching and Next up in every app and keep their place. The answer says whether anything changed so the app knows when to offer Undo.

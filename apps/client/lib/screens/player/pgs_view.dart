@@ -14,11 +14,13 @@ class PgsView extends StatefulWidget {
     super.key,
     required this.cue,
     required this.source,
+    this.scale = 1,
     this.shape = PictureShape.fit,
     this.insets = EdgeInsets.zero,
   });
 
   final PgsCue? cue;
+  final double scale;
 
   /// The video they belong to.
   final MediaSourceInfo? source;
@@ -129,6 +131,7 @@ class _PgsViewState extends State<PgsView> {
       final screen = constraints.biggest;
       final places = placeSubtitles(
         shown,
+        scale: widget.scale,
         frame: filmFrame(shown, source: widget.source, screen: screen, shape: widget.shape),
         free: findFreeArea(screen, insets: widget.insets, shape: widget.shape),
       );
@@ -170,7 +173,7 @@ Rect filmFrame(PgsCue cue, {required MediaSourceInfo? source, required Size scre
 
 /// Where the pictures go, given where the film's [frame] lies on the screen. Those in one half of the frame move out of
 /// the way of the edges of what is [free] together, and get smaller when they do not fit.
-List<Rect> placeSubtitles(PgsCue cue, {required Rect frame, required Rect free}) {
+List<Rect> placeSubtitles(PgsCue cue, {required Rect frame, required Rect free, double scale = 1}) {
   final (across, down) = (frame.width / cue.width, frame.height / cue.height);
   final places = [
     for (final picture in cue.pictures)
@@ -187,6 +190,7 @@ List<Rect> placeSubtitles(PgsCue cue, {required Rect frame, required Rect free})
       fitGroup(
         places.where((other) => isLow(other) == isLow(place)).reduce((a, b) => a.expandToInclude(b)),
         free: free,
+        wanted: scale,
       ).move(place),
   ];
 }

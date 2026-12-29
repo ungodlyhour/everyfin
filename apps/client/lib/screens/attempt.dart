@@ -35,6 +35,7 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change, {Stri
 
 /// Why the server did not do something.
 String explainFailure(Exception error) => switch (error) {
+  RequestRejected(statusCode: 423, said: {'state': 'try_again'}) => t('try_again'),
   RequestRejected(statusCode: 401 || 403) => t('error_not_allowed'),
   ChangedMeanwhile() => t('error_changed'),
   _ => describeError(error),

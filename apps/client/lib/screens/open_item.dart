@@ -32,11 +32,14 @@ import 'libraries_view.dart';
 import 'library_view.dart';
 import 'requests/outside_list.dart';
 import 'requests/outside_screen.dart';
+import 'simple_home/everything.dart';
+import 'simple_home/title.dart';
 import 'under_title.dart';
 
 /// Opens an item the way its kind asks for. A song on its own is where a mix starts. With [isReplacing], Back
 /// passes over the screen it was opened from.
 void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}) {
+  if (SessionScope.of(context).usesSimpleHome && item.isTvChannel) return selectChannel(context, item);
   if (openBroadcast(context, item)) {
     return;
   }
@@ -59,6 +62,7 @@ Route<void> pageOf(BuildContext context, BaseItemDto item) => switch (_screenFor
   final PhotoViewer viewer => photoRoute(viewer),
   final screen => screenRoute(
     screen,
+    hasPerson: screen is! SimpleTitle,
     itemId: item.isOutside ? null : item.id,
     fold: switch (screen) {
       AlbumScreen() || SeasonScreen() || PersonScreen() || ChannelScreen() => FoldUse.book,
@@ -74,11 +78,20 @@ void openList(
   required String title,
   required ItemQuery query,
   CardShape shape = CardShape.poster,
-}) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
+}) => unawaited(
+  Navigator.of(context).push(
+    screenRoute<void>(
+      SessionScope.of(context).usesSimpleHome
+          ? LargeList(title: title, items: SessionScope.of(context).library.list(query))
+          : _ListScreen(title: title, query: query, shape: shape),
+    ),
+  ),
+);
 
 Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) {
   BaseItemKind.genre || BaseItemKind.studio when item.isOutside => OutsideListScreen.about(context, item),
   _ when item.isOutside => OutsideScreen(item: item),
+  _ when SessionScope.of(context).usesSimpleHome && hasSimpleTitle(item) => SimpleTitle(card: item),
   _ when item.isTvChannel => ChannelScreen(channelId: item.id!),
   _ when item.isProgramme => ProgrammeScreen(programmeId: item.id!),
   BaseItemKind.boxSet => CollectionScreen(card: item),

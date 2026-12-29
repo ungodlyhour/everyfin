@@ -37,7 +37,15 @@ class Entrance {
       return false;
     }
 
-    await _player.playAll(items, start: start, parts: parts, from: from, tracks: tracks, isShuffled: isShuffled);
+    await _player.playAll(
+      items,
+      request: asked,
+      start: start,
+      parts: parts,
+      from: from,
+      tracks: tracks,
+      isShuffled: isShuffled,
+    );
     return true;
   }
 
@@ -59,7 +67,7 @@ class Entrance {
   /// Puts titles behind what plays, or right after it when [isNext]. Where nothing plays, they do. Returns the same as
   /// [play].
   Future<bool> add(List<String> ids, {required bool isNext}) async {
-    final asked = _player.askToAdd();
+    final asked = _player.askWithoutReplacing();
     final items = await _library.getItems([...ids.take(queueLimit)]);
     if (items.isEmpty) {
       return false;

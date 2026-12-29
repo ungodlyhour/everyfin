@@ -547,6 +547,7 @@ void main() {
       ('DisplayContent', {'ItemId': 'e1'}),
       ('DisplayMessage', {'Header': 'Dinner', 'Text': 'is ready', 'TimeoutMs': '4000'}),
       ('DisplayMessage', {'Text': 'Read me'}),
+      ('DisplayMessage', {'Everyfin': 'simple', 'Text': 'silent'}),
       ('PlayTrailers', {'ItemId': 'e1'}),
       ('TakeScreenshot', const <String, Object?>{}),
     ]) {

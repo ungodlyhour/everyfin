@@ -90,6 +90,7 @@ class PlayQueue {
   bool _isAdopted = false;
 
   /// Goes up with each new queue, so that what was taken out of one never gets into another.
+  int get number => _queues;
   int _queues = 0;
 
   /// Goes up with each new shuffled order, in which the places of an earlier one say nothing.

@@ -607,7 +607,8 @@ class RemoteDevices {
     await stopped;
     final (queue: RemoteQueue(:items, :index, :isWhole), :position, :tracks) = place;
     if (items.length > 1) {
-      return _player.playAll(items, start: index, from: position, tracks: tracks);
+      await _player.playAll(items, start: index, from: position, tracks: tracks);
+      return;
     }
 
     final started = _player.play(items.single, from: position, tracks: tracks);

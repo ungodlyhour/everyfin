@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -76,6 +77,21 @@ void main() {
     await ctx.press([select]);
     await welcome(ctx, state: state);
   }
+
+  testWidgets('Stop while waiting for the group keeps the viewer out of the film', (tester) async {
+    final ctx = await newContext(tester);
+    await join(ctx, state: 'Playing');
+    await playForGroup(ctx);
+    await ctx.press([LogicalKeyboardKey.mediaStop]);
+    expect(ctx.session.syncPlay.isAside.value, isTrue);
+    expect(await ctx.session.player.play(BaseItemDto(newFilm(3))), isTrue);
+    expect(ctx.server.to('/SyncPlay/SetNewQueue'), hasLength(1));
+    await ctx.press([LogicalKeyboardKey.mediaStop]);
+    await playForGroup(ctx);
+    expect(ctx.session.syncPlay.isAside.value, isTrue);
+    expect(ctx.session.player.isIdle, isTrue);
+    await ctx.finish();
+  });
 
   testWidgets('joins a group from the menu at the picture, which then has a button of its own', (tester) async {
     final ctx = await newContext(tester);

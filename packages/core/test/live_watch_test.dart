@@ -12,13 +12,16 @@ class _Director implements PlaybackDirector {
   final played = <String?>[];
 
   @override
-  Future<void> play(
+  Future<bool> play(
     List<BaseItemDto> items, {
     required int start,
     required Duration from,
     required TrackChoice tracks,
     required bool isShuffled,
-  }) async => played.add(items.single.id);
+  }) async {
+    played.add(items.single.id);
+    return true;
+  }
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

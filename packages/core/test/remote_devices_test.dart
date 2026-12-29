@@ -53,13 +53,16 @@ class _Group extends Fake implements PlaybackDirector {
   final played = <String?>[];
 
   @override
-  Future<void> play(
+  Future<bool> play(
     List<BaseItemDto> items, {
     required int start,
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     bool isShuffled = false,
-  }) async => played.addAll([for (final item in items) item.id]);
+  }) async {
+    played.addAll([for (final item in items) item.id]);
+    return true;
+  }
 }
 
 /// Two devices: this one, whose player pretends, and another that is only what the server says of it.
@@ -359,7 +362,7 @@ void main() {
       await ctx.choose(watching('b'));
       expect(questions, isEmpty);
 
-      await play(ctx, 'a');
+      expect(await ctx.player.play(BaseItemDto(_item('a'))), isFalse);
       expect(sent(ctx), isEmpty);
       final InsteadQuestion(:name, :app, :title, :person) = questions.single;
       expect((name, app, title, person), ('Bedroom', 'Jellyfin Web', 'Film b', 'Mum'));

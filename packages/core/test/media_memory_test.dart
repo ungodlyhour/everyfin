@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -119,6 +121,50 @@ void main() {
       final LastQueue(:title, :left) = ctx.later.last.value!;
       expect((title.id, left.index, left.position), ('s2', 1, const Duration(seconds: 12)));
     });
+
+    for (final path in ['GET /Items/s3', 'POST /Items/s3/PlaybackInfo']) {
+      test('Stop between songs during $path leaves the next song at its beginning', () async {
+        final ctx = _Context();
+        await ctx.player.playAll(ctx.songs, start: 1);
+        await ctx.hearUntil(const Duration(seconds: 40));
+        final held = Completer<Object?>();
+        final answer = ctx.server.answers[path];
+        ctx.server.answers[path] = held;
+
+        await ctx.finishSong();
+        expect(ctx.server.to(path.split(' ').last), isNotEmpty);
+        await ctx.player.stop();
+        held.complete(answer);
+        await pumpEventQueue();
+
+        final LastQueue(:title, :left) = ctx.later.last.value!;
+        expect((title.id, left.index, left.position), ('s3', 2, Duration.zero));
+        expect(left.itemIds, ['s1', 's2', 's3', 's4']);
+      });
+
+      test('Stop during $path for another album keeps the last song heard and its position', () async {
+        final ctx = _Context();
+        await ctx.player.playAll(ctx.songs.take(2).toList(), start: 1);
+        await ctx.hearUntil(const Duration(seconds: 40));
+        final held = Completer<Object?>();
+        final answer = ctx.server.answers[path];
+        final loading = Completer<void>();
+        ctx.server.answers[path] = (ApiRequest _) {
+          loading.complete();
+          return held.future;
+        };
+        final opening = ctx.player.playAll(ctx.songs.skip(2).toList());
+        await loading.future;
+        await ctx.player.stop();
+        held.complete(answer);
+        await opening;
+
+        final LastQueue(:title, :left) = ctx.later.last.value!;
+        expect(title.id, 's2');
+        expect(left.itemIds, ['s1', 's2']);
+        expect((left.index, left.position), (1, const Duration(seconds: 40)));
+      });
+    }
 
     test('begins anew after its end', () async {
       final ctx = _Context(songs: 2);

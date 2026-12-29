@@ -24,7 +24,7 @@ String? describePlaying(BaseItemDto episode, {required bool isResuming}) => swit
 };
 
 /// Plays an item, or what it holds, from where it was left.
-Future<void> playItem(BuildContext context, BaseItemDto item) {
+Future<bool> playItem(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
   notePlaylist(context, item);
   if (item.isMusic) {
@@ -98,22 +98,28 @@ Future<void> shuffleItem(BuildContext context, BaseItemDto item) {
 
 /// Plays a lineup once the server has said what is in it, unless someone went elsewhere or chose something else
 /// meanwhile.
-Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
+Future<bool> playLineup(BuildContext context, Future<Lineup> request) async {
   final player = SessionScope.of(context).player;
   final toasts = ServicesScope.of(context).toasts;
   final page = ModalRoute.of(context);
   final asked = player.ask();
+  var started = false;
   await attempt(context, () async {
     final lineup = await request;
-    if (asked != player.asked.value || !(page?.isCurrent ?? true)) {
+    if (asked != player.asked.value || !(page?.isCurrent ?? true)) return;
+    final Lineup(:items, :start, :from) = lineup;
+    if (items.isEmpty) {
+      toasts.show(Toast(t('nothing_to_play')));
       return;
     }
-
-    final Lineup(:items, :start, :from) = lineup;
-    return items.isEmpty
-        ? toasts.show(Toast(t('nothing_to_play')))
-        : await player.playAll(items, start: start, from: player.getResumePoint(items[start], from));
+    started = await player.playAll(
+      items,
+      start: start,
+      from: player.getResumePoint(items[start], from),
+      request: asked,
+    );
   });
+  return started;
 }
 
 /// Opens the trailer of an item on YouTube, for one that the server does not have. Null when there is none, or nothing

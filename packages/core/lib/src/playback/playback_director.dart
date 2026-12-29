@@ -7,7 +7,8 @@ import 'playback.dart';
 /// or another device. None of these throw: whoever directs also tells what went wrong.
 abstract interface class PlaybackDirector {
   /// When shuffled, the one to start with stays the first.
-  Future<void> play(
+  /// Returns whether the device or group accepted the new queue.
+  Future<bool> play(
     List<BaseItemDto> items, {
     required int start,
     required Duration from,

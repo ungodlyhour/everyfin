@@ -473,6 +473,37 @@ void main() {
       expect(ctx.playing, 's9');
     });
 
+    for (final isNext in [false, true]) {
+      test('${isNext ? "Play next" : "Add to queue"} leaves a film from another device playing', () async {
+        final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+        await ctx.sut.playAll([ctx.songs[1]]);
+        final entrance = Entrance(player: ctx.player, music: ctx.sut, library: ctx.library);
+        final film = Completer<MediaPlay>();
+        final playing = entrance.play(() => film.future);
+        final songs = Completer<Object?>();
+        ctx.server.answers['GET /Items'] = songs;
+        final adding = ctx.sut.addToQueue(_album, isNext: isNext);
+
+        film.complete(MediaPlay([ctx.songs.last]));
+        await playing;
+        expect(ctx.playing, 's9');
+        songs.complete(newPage([ctx.songs.first.json]));
+        await adding;
+
+        expect(ctx.playing, 's9');
+        expect(ctx.queued, ['s9']);
+      });
+    }
+
+    test('adding from a menu still open when a film starts leaves the film playing', () async {
+      final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+      await ctx.player.play(ctx.songs.last);
+
+      await ctx.sut.addToQueue(ctx.songs.first);
+
+      expect(ctx.playing, 's9');
+    });
+
     test('plays when nothing does', () async {
       final ctx = _Context();
 

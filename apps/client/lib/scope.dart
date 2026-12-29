@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cast/cast.dart';
 import 'package:cast/fcast.dart' show FCastLine;
 import 'package:core/core.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -91,6 +92,19 @@ class Services {
     journal
       ..now = now
       ..hidden = _findSecrets;
+  }
+
+  // A choice can lead to another question, for instance the PIN of the person just chosen.
+  int _questions = 0;
+  int _choice = 0;
+
+  /// Null while the person is in question. Starting a new question invalidates any outstanding answer.
+  int? get viewerRevision => _questions == 0 && accounts.question.value == null ? _choice : null;
+
+  Future<T> askingWho<T>(Future<T> answer) {
+    _questions++;
+    _choice++;
+    return answer.whenComplete(() => _questions--);
   }
 
   bool _awaitsPage = true;
@@ -530,6 +544,33 @@ class Session {
     logger: _services.logger,
   );
 
+  late final simple = SimpleHome(
+    client: _services.clientOf(account),
+    plugin: plugin,
+    account: account,
+    profile: profile,
+    store: _services.platform.store,
+    isKnown: _isSignedIn,
+    now: _services.now,
+  );
+
+  /// What is on screen. A change on the server waits until the person has finished watching.
+  late final simpleEnabled = Observable(plugin.offer(PluginFeature.simple).value?.values['enabled'] == true);
+  bool get usesSimpleHome => simpleEnabled.value;
+  late final simplePointers = <int>{};
+  bool get isPressing =>
+      simplePointers.isNotEmpty ||
+      HardwareKeyboard.instance.logicalKeysPressed.isNotEmpty ||
+      _services.sinceLastPress < reactionTime;
+  SimplePage? simplePage;
+
+  /// Stop can call off a helper's request before there is anything in the queue.
+  int? simpleRequest;
+  late final simpleRevision = Observable(0);
+
+  int simpleTrack(MediaSourceInfo source, SimpleSubtitles choice) =>
+      choice.track(source, profile.subtitleLanguage.value ?? reading.value.local.language);
+
   /// How long this person may watch today. Nothing is asked where nobody has set that.
   late final time = WatchTime(
     client: client,
@@ -908,6 +949,13 @@ class Session {
     now: _services.now,
   );
 
+  /// With six places there are no library tabs to get the name of the guide from.
+  String? get guideTitle {
+    if (usesSimpleHome) return profile.policy?.enableLiveTvAccess == true ? t('guide') : null;
+    final tv = home.keptViews?.where((view) => view.collectionType == CollectionType.livetv).firstOrNull;
+    return tv == null ? null : tv.name ?? t('guide');
+  }
+
   late final guide = _newGuide();
   late final watch = LiveWatch(guide: guide, player: player, now: liveTv.now);
   late final dial = ChannelDial(liveTv: liveTv, logger: _services.logger);
@@ -987,6 +1035,8 @@ class Session {
       logger: _services.logger,
       now: _services.clock.steadyNow,
       playback: Playback(
+        initialSubtitle: (source) =>
+            !usesSimpleHome || simplePage == null ? null : simpleTrack(source, simplePage!.subtitles),
         client: client,
         player: _services.platform.player,
         planner: PlaybackPlanner(

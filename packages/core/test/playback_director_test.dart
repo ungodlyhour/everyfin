@@ -9,15 +9,18 @@ class FakeDirector implements PlaybackDirector {
   final log = <String>[];
 
   @override
-  Future<void> play(
+  Future<bool> play(
     List<BaseItemDto> items, {
     required int start,
     required Duration from,
     required TrackChoice tracks,
     required bool isShuffled,
-  }) async => log.add(
-    'play ${items.map((item) => item.id).join(',')} at $start from ${from.inSeconds}${isShuffled ? ' shuffled' : ''}',
-  );
+  }) async {
+    log.add(
+      'play ${items.map((item) => item.id).join(',')} at $start from ${from.inSeconds}${isShuffled ? ' shuffled' : ''}',
+    );
+    return true;
+  }
 
   @override
   Future<void> unpause() async => log.add('unpause');

@@ -9,6 +9,7 @@ class PluginFeature {
   static const requests = PluginFeature('requests');
   static const limits = PluginFeature('limits');
   static const care = PluginFeature('care');
+  static const simple = PluginFeature('simple');
   static const picks = PluginFeature('picks');
   static const watching = PluginFeature('watching');
 

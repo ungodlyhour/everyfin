@@ -28,6 +28,7 @@ import 'photos/photo_info.dart';
 import 'play_item.dart';
 import 'remote/device_panel.dart';
 import 'requests/request_actions.dart';
+import 'simple_home/care/care.dart';
 import 'subtitle_files.dart';
 import 'title_sheet.dart';
 import 'web_pages.dart';
@@ -101,6 +102,7 @@ List<ItemAction> itemActions(
       icon: AppIcons.cast,
       onSelect: () => playOnDevice(context, item, onPlay: onPlay),
     ),
+  ?putOnHomePage(context, item),
   ..._listActions(context, item),
   ..._linkActions(context, item, pageId: pageId),
   ?sitesAction(context, item),
@@ -109,6 +111,14 @@ List<ItemAction> itemActions(
   if (Room.of(context).isNarrow && !(ModalRoute.of(context)?.isFirst ?? true))
     ItemAction(label: t('home'), icon: AppIcons.home, onSelect: () => goHome(context)),
 ];
+
+ItemAction? putOnHomePage(BuildContext context, BaseItemDto item) => canPut(SessionScope.of(context), item)
+    ? ItemAction(
+        label: t('care_more'),
+        icon: AppIcons.home,
+        onSelect: () => openCare(context, title: item),
+      )
+    : null;
 
 List<ItemAction> _playActions(BuildContext context, BaseItemDto item, {Future<void> Function()? onPlay}) {
   if (canReadItem(context, item)) {

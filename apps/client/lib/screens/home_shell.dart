@@ -51,6 +51,7 @@ import 'screen_corner.dart';
 import 'search_view.dart';
 import 'settings/launcher_page.dart';
 import 'settings/settings_view.dart';
+import 'simple_home/simple_start.dart';
 import 'under_title.dart';
 import 'unnoted.dart';
 
@@ -65,7 +66,14 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: Observe(SessionScope.of(context).isWithoutServer, builder: _build),
+    child: ObserveAll(
+      [SessionScope.of(context).isWithoutServer, SessionScope.of(context).simpleEnabled],
+      builder: (context) {
+        final session = SessionScope.of(context);
+        final isAway = session.isWithoutServer.value;
+        return session.usesSimpleHome ? SimpleStart(isAway: isAway) : _build(context, isAway);
+      },
+    ),
   );
 
   /// Whoever has something on this device gets to that also when the server says nothing.
@@ -85,38 +93,44 @@ class HomeShell extends StatelessWidget {
       builder: (context, views) => _Tabs(views: views),
       // Also for the moment between a server that is back and its answer.
       onFailure: (context, error, retry) {
-        if (error is ServerUnreachable) {
-          if (hasHere) return before;
-          // The page for finding the server again works without a connection.
-          ServicesScope.of(context).showFirstPage(context);
-        }
-        return WithMusicStrip(child: _explain(context, error, retry));
+        if (error is ServerUnreachable && hasHere) return before;
+        return WithMusicStrip(child: recovery(context, error, retry));
       },
     );
   }
 
-  Widget _explain(BuildContext context, Object error, VoidCallback retry) => ErrorPanel.of(
-    error,
-    // The server refuses everything outside the hours someone may use it.
-    message: error is RequestRejected && error.statusCode == 403 ? t('error_refused') : null,
-    onRetry: retry,
-    otherActions: [
-      // A server that knows nobody here may be another one at the old address.
-      if (error is ServerUnreachable || (error is RequestRejected && error.isUnauthorized))
+  static Widget recovery(
+    BuildContext context,
+    Object error,
+    VoidCallback retry, {
+    Widget Function(List<RowAction>)? buttons,
+  }) {
+    // The page for finding the server again works without a connection.
+    if (error is ServerUnreachable) ServicesScope.of(context).showFirstPage(context);
+    return ErrorPanel.of(
+      error,
+      // The server refuses everything outside the hours someone may use it.
+      message: error is RequestRejected && error.statusCode == 403 ? t('error_refused') : null,
+      onRetry: retry,
+      buttons: buttons,
+      otherActions: [
+        // A server that knows nobody here may be another one at the old address.
+        if (error is ServerUnreachable || (error is RequestRejected && error.isUnauthorized))
+          RowAction(
+            label: t('server_find'),
+            icon: AppIcons.search,
+            onSelect: () => unawaited(_findServer(context, retry)),
+          ),
         RowAction(
-          label: t('server_find'),
-          icon: AppIcons.search,
-          onSelect: () => unawaited(_findServer(context, retry)),
+          label: t('switch_person'),
+          icon: AppIcons.switchPerson,
+          onSelect: () => unawaited(openPersonMenu(context)),
         ),
-      RowAction(
-        label: t('switch_person'),
-        icon: AppIcons.switchPerson,
-        onSelect: () => unawaited(openPersonMenu(context)),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Future<void> _findServer(BuildContext context, VoidCallback retry) async {
+  static Future<void> _findServer(BuildContext context, VoidCallback retry) async {
     final account = SessionScope.of(context).account;
     final server = await findServer(context, account);
     if (server == null || !context.mounted) {
@@ -433,7 +447,7 @@ class _TabsState extends State<_Tabs> {
     super.initState();
     _checkFirstPage();
     if (_platform case WithLaunchers(launchers: final Launchers launchers) when launchers.mayAsk) {
-      _waitForHome(launchers);
+      _menuOffer = waitForHome(context, launchers, () => !widget.areKept && _index == _homeIndex);
     }
     _stops = [
       if (_platform is WithRestart) ...[
@@ -508,21 +522,6 @@ class _TabsState extends State<_Tabs> {
   }
 
   void _countWaiting() => unawaited(_session.requests.countWaiting());
-
-  void _waitForHome(Launchers launchers) {
-    bool isFree() =>
-        !widget.areKept &&
-        _index == _homeIndex &&
-        (ModalRoute.isCurrentOf(context) ?? true) &&
-        (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed &&
-        _session.player.isIdle &&
-        ServicesScope.of(context).sinceLastPress >= calmDelay;
-    _menuOffer = Timer(calmDelay, () {
-      if (!launchers.mayAsk) return;
-      if (!isFree()) return _waitForHome(launchers);
-      unawaited(offerLaunchers(context, launchers, isFree));
-    });
-  }
 
   @override
   void dispose() {

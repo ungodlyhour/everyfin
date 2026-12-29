@@ -49,12 +49,13 @@ class Fitting {
 }
 
 /// Moves a group as little as it takes to be in what is [free]. It gets smaller only when it does not fit.
-Fitting fitGroup(Rect group, {required Rect free}) {
-  final scale = min(1.0, min(free.width / group.width, free.height / group.height));
+Fitting fitGroup(Rect group, {required Rect free, double wanted = 1}) {
+  final scale = min(wanted, min(free.width / group.width, free.height / group.height));
   final size = group.size * scale;
+  final corner = scale > 1 ? group.center - size.center(Offset.zero) : group.topLeft;
   final place = Offset(
-    group.left.clamp(free.left, max(free.left, free.right - size.width)),
-    group.top.clamp(free.top, max(free.top, free.bottom - size.height)),
+    corner.dx.clamp(free.left, max(free.left, free.right - size.width)),
+    corner.dy.clamp(free.top, max(free.top, free.bottom - size.height)),
   );
   return Fitting(scale: scale, offset: place - group.topLeft * scale);
 }

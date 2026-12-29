@@ -40,6 +40,13 @@ String? _findMethod(ApiRequest request) => PlaybackInfoDto(
 ).deviceProfile!.subtitleProfiles.firstWhere((profile) => profile.format == 'pgssub').method?.value;
 
 void main() {
+  test('large subtitles grow around their centre and stay above the controls', () {
+    final cue = _newCue([const Offset(760, 900)]);
+    final screen = Offset.zero & _screen;
+    final place = placeSubtitles(cue, frame: screen, free: const Rect.fromLTWH(0, 0, 1920, 900), scale: 1.5).single;
+    expect(place, const Rect.fromLTWH(660, 750, 600, 150));
+  });
+
   group('filmFrame', () {
     for (final (name, canvas, source, shape, frame) in [
       ('a film with its bars', _screen, _newSource(), PictureShape.fit, Offset.zero & _screen),

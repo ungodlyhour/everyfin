@@ -138,6 +138,7 @@ class QueuePlayer {
 
   final state = Observable(const QueuePlayerState());
   QueueState _reported = const QueueState();
+  int? _heardQueue;
 
   /// Whether nothing of what plays is noted, neither on the server nor in this app.
   Observable<bool> get isUnnoted => playback.isUnnoted;
@@ -185,9 +186,9 @@ class QueuePlayer {
   /// number with [ask], and plays only while nobody has asked for anything since.
   final asked = Observable(0);
 
-  /// Includes requests to add titles, which can start an idle player without cancelling an earlier request.
-  int get requests => asked.value + _additions;
-  int _additions = 0;
+  /// Includes additions and claims that might start playback without cancelling an earlier request.
+  int get requests => asked.value + _otherRequests;
+  int _otherRequests = 0;
 
   bool _isClosed = false;
 
@@ -290,9 +291,9 @@ class QueuePlayer {
     _onPlayback(playback.state.value);
   }
 
-  /// Adding has to respect a later stop but must not call off a film someone just asked for.
-  int askToAdd() {
-    _additions++;
+  /// Count this for the installer and respect a later stop, without calling off a film someone just asked for.
+  int askWithoutReplacing() {
+    _otherRequests++;
     return asked.value;
   }
 
@@ -303,11 +304,18 @@ class QueuePlayer {
   }
 
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
-  Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
-    final request = ask();
+  /// Returns whether the choice was accepted, even if the file later fails to open.
+  Future<bool> play(
+    BaseItemDto item, {
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+    int? request,
+  }) async {
+    request ??= ask();
+    if (request != asked.value) return false;
     if (director != null) {
       final following = await _getFollowing(item);
-      return request == asked.value ? playAll([item, ...following], from: from, tracks: tracks) : null;
+      return playAll([item, ...following], from: from, tracks: tracks, request: request);
     }
 
     _stillWatching.touch();
@@ -323,6 +331,7 @@ class QueuePlayer {
       queue.add(following);
     }
     await started;
+    return true;
   }
 
   /// For someone who is about to [play] this: asks the server now what it would have to be asked then. That costs it
@@ -391,20 +400,19 @@ class QueuePlayer {
     }
   }
 
+  /// Pass the [request] from [ask] when a lookup has already begun this choice.
   /// Without [from], an audiobook goes on where it was left.
-  Future<void> playAll(
+  Future<bool> playAll(
     List<BaseItemDto> items, {
     int start = 0,
     FilmParts? parts,
     Duration? from,
     TrackChoice tracks = const TrackChoice(),
     bool isShuffled = false,
+    int? request,
   }) async {
-    if (items.isEmpty) {
-      return;
-    }
+    if (items.isEmpty || (request ?? ask()) != asked.value) return false;
 
-    ask();
     if (director case final PlaybackDirector director) {
       return director.play(items, start: start, from: from ?? Duration.zero, tracks: tracks, isShuffled: isShuffled);
     }
@@ -416,6 +424,7 @@ class QueuePlayer {
       _goToPart(parts);
     }
     await _open(from: from, tracks: tracks, isFirst: true);
+    return true;
   }
 
   /// Opens what the queue is at, and waits there to be started.
@@ -1013,7 +1022,13 @@ class QueuePlayer {
       return null;
     }
 
-    // While the next one loads, the player still says how the one before ended.
+    // Between songs resume at the next one. A new album has to start before it takes that place.
+    if (current.item.isHeard &&
+        queue.number != _heardQueue &&
+        (state.value.phase == QueuePhase.loading || playback.state.value.phase == PlaybackPhase.loading)) {
+      return null;
+    }
+
     final isOpen = state.value.phase == QueuePhase.open;
     final PlaybackState(:phase, :source, :duration) = playback.state.value;
     final position = isOpen ? playback.position.value : Duration.zero;
@@ -1377,6 +1392,7 @@ class QueuePlayer {
 
       if (item.isHeard && !isMusicExpected) {
         await playback.pause();
+        if (attempt != _attempt) return;
       }
       playback.setPictureShape(_device.pictureShape.value);
       await playback.start(
@@ -1661,6 +1677,7 @@ class QueuePlayer {
       case PlaybackPhase.ended:
         _onEnded();
       case PlaybackPhase.playing || PlaybackPhase.paused:
+        _heardQueue = queue.number;
         _brokenSongs = 0;
         _outage = null;
         unawaited(_loadExtras());

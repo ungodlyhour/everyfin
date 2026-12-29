@@ -14,6 +14,7 @@ import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player/preview_sheets.dart';
 import '../screens/player_screen.dart';
+import '../screens/simple_home/simple_session.dart';
 import 'fold_page.dart';
 import 'page_change.dart';
 import 'toasts.dart';
@@ -53,6 +54,7 @@ class _SessionHostState extends State<SessionHost> {
   void initState() {
     super.initState();
     _stops = [
+      followSimple(_session, _services, () => widget.navigator.currentState, _uncoverVideo),
       _player.state.listen((_) => _follow()),
       _player.offer.listen(_onOffer),
       if (_platform.hasSoundOutput case final Observable<bool> output)
@@ -110,6 +112,12 @@ class _SessionHostState extends State<SessionHost> {
     if (_isFilled) {
       _isFilled = false;
       unawaited(_platform.fullScreen!.set(isOn: false));
+    }
+  }
+
+  void _uncoverVideo() {
+    if (_video case final route? when route.isActive && !route.isCurrent) {
+      widget.navigator.currentState!.popUntil((other) => other == route);
     }
   }
 
@@ -224,7 +232,9 @@ class _SessionHostState extends State<SessionHost> {
   /// The keys for playing work wherever someone is. The video screen takes them before they get here, except while
   /// something is in front of the video. With another device chosen, they are for what that plays.
   bool _onPress(RemotePress press) {
-    final canCallOff = _music.isFetching.value && press.key == RemoteKey.stop;
+    final canCallOff =
+        press.key == RemoteKey.stop &&
+        (_music.isFetching.value || _session.simpleRequest != null || _session.syncPlay.isComingAlong);
     final other = _player.isIdle ? _session.devices.playing : null;
     if (_player.isIdle && other == null && !canCallOff) {
       return false;

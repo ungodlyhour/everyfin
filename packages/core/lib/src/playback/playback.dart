@@ -204,6 +204,7 @@ class Playback {
     ShownRanges? ranges,
     RefusedFiles? refused,
     SubtitleShifts? shifts,
+    this.initialSubtitle,
     Observable<SubtitleLook>? subtitleLook,
     Observable<bool>? isScreenFollowing,
     DateTime Function()? now,
@@ -230,6 +231,8 @@ class Playback {
     subtitleLook?.listen((_) => unawaited(_changeLook()));
   }
 
+  /// An explicit choice for every new file, also for a channel once its tracks are known.
+  final int? Function(MediaSourceInfo source)? initialSubtitle;
   final JellyfinClient _client;
   final VideoPlayer _player;
 
@@ -704,17 +707,20 @@ class Playback {
     required int? maxBitrate,
     CustomQuality? custom,
     double speed = 1,
-  }) => PlaybackState(
-    item: item,
-    source: source,
-    audioIndex: tracks.audioIndex ?? source.defaultAudioStreamIndex,
-    subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? source.defaultSubtitleStreamIndex),
-    secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
-    maxBitrate: maxBitrate,
-    isAutomatic: _automaticBitrate != null,
-    custom: custom,
-    speed: speed,
-  );
+  }) {
+    final chosen = initialSubtitle?.call(source);
+    return PlaybackState(
+      item: item,
+      source: source,
+      audioIndex: tracks.audioIndex ?? source.defaultAudioStreamIndex,
+      subtitleIndex: _mapSubtitle(chosen ?? tracks.subtitleIndex ?? source.defaultSubtitleStreamIndex),
+      secondSubtitleIndex: chosen == null ? _mapSubtitle(tracks.secondSubtitleIndex) : null,
+      maxBitrate: maxBitrate,
+      isAutomatic: _automaticBitrate != null,
+      custom: custom,
+      speed: speed,
+    );
+  }
 
   void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source, {bool isCustomGivenUp = false}) {
     _forgetLine();
@@ -3337,7 +3343,9 @@ class Playback {
     _set(
       source: source,
       audioIndex: isNew ? source.defaultAudioStreamIndex : null,
-      subtitleIndex: isNew ? () => _mapSubtitle(source.defaultSubtitleStreamIndex) : null,
+      subtitleIndex: isNew
+          ? () => _mapSubtitle(initialSubtitle?.call(source) ?? source.defaultSubtitleStreamIndex)
+          : null,
     );
   }
 

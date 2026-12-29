@@ -105,7 +105,7 @@ class LiveWatch {
     }
   }
 
-  Future<void> goTo(BaseItemDto next) {
+  Future<bool> goTo(BaseItemDto next) {
     if (channel.value != null) {
       channel.value = next;
     }
@@ -113,14 +113,16 @@ class LiveWatch {
     return _tuneIn(next);
   }
 
-  Future<void> _tuneIn(BaseItemDto next) async {
+  Future<bool> _tuneIn(BaseItemDto next) async {
     _tune?.cancel();
     final hasFailed =
         _player.state.value.phase == QueuePhase.failed || _playback.state.value.phase == PlaybackPhase.failed;
     // A group that is on its way elsewhere has to hear that someone wants to stay.
     final isStaying = _player.director == null || _askedId == null;
     if (_player.state.value.item?.id == next.id && !hasFailed && isStaying) {
-      return;
+      // Staying here is a choice too. Keep the stream, even if it is still opening.
+      _player.ask();
+      return true;
     }
 
     if (_player.director != null) {
@@ -131,7 +133,7 @@ class LiveWatch {
         _onQueue(_player.state.value);
       });
     }
-    await _player.play(next);
+    return _player.play(next);
   }
 
   /// Goes to the channel a programme is on.

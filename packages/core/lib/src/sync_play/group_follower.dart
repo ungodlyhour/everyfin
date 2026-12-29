@@ -76,8 +76,9 @@ class GroupFollower {
   /// goes on without waiting, as it does for the official web client.
   bool _isHeld = false;
 
-  /// The viewer sent something to the group, and comes along when it takes that.
-  bool _isComingAlong = false;
+  /// The next thing the group plays opens here, also after the viewer left the last one.
+  /// Until then a group that refuses must not wait for a device that shows nothing.
+  bool isComingAlong = false;
 
   List<void Function()> _stops = const [];
   PlayQueueUpdate? _queue;
@@ -168,19 +169,19 @@ class GroupFollower {
     _isIgnored = false;
     _ignoring.cancel();
     _forgetVideo();
-    _isComingAlong = false;
+    isComingAlong = false;
     isAside.value = false;
   }
 
   /// The tracks someone picked are for this device only.
   void choose(String itemId, TrackChoice tracks) => _tracks = (itemId, tracks);
 
-  void onQueue(PlayQueueUpdate update) {
+  bool isOlder(PlayQueueUpdate update) {
     final last = _queue?.lastUpdate;
-    if (last != null && (update.lastUpdate?.isBefore(last) ?? true)) {
-      return;
-    }
+    return last != null && (update.lastUpdate?.isBefore(last) ?? true);
+  }
 
+  void onQueue(PlayQueueUpdate update) {
     _doubt?.cancel();
     _queue = update;
     final index = update.playingItemIndex ?? -1;
@@ -195,8 +196,8 @@ class GroupFollower {
       _timeline = null;
       _place = (update.startPositionTicks ?? 0).ticks;
     }
-    if (_isComingAlong && update.reason == PlayQueueUpdateReason.newPlaylist) {
-      _isComingAlong = false;
+    if (isComingAlong && update.reason == PlayQueueUpdateReason.newPlaylist) {
+      isComingAlong = false;
       _return();
     }
     if (isAside.value) {
@@ -303,12 +304,6 @@ class GroupFollower {
     final request = NextItemRequestDto.of(playlistItemId: entryId);
     _movingOn.begin(() => _requests.send((api) => api.syncPlayNextItem(body: request)));
   }
-
-  /// The next thing the group plays opens here, also after the viewer left the last one. Until then
-  /// nothing changes: a group that refuses would wait for a device that shows nothing.
-  void comeAlong() => _isComingAlong = true;
-
-  void stayAside() => _isComingAlong = false;
 
   void _return() {
     isAside.value = _isHeld = false;

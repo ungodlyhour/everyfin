@@ -88,20 +88,18 @@ class MusicPlayer {
   bool get hasFailed => _player.hasFailed;
 
   /// Plays an album, artist, genre, playlist or song as a whole.
-  Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
-    final songs = await _fetch(() => isShuffled ? _music.getSongsToMix(item) : _music.getSongs(item));
-    if (songs != null) {
-      final start = isShuffled ? _random.nextInt(songs.length) : 0;
-      await _player.playAll(songs, start: start, isShuffled: isShuffled);
-    }
-  }
+  Future<bool> play(BaseItemDto item, {bool isShuffled = false}) =>
+      _play(() => isShuffled ? _music.getSongsToMix(item) : _music.getSongs(item), isShuffled: isShuffled);
 
   /// Plays songs that go with this one, or with this album, artist or genre.
-  Future<void> playMix(BaseItemDto item) async {
-    final songs = await _fetch(() => _music.getMix(item));
-    if (songs != null) {
-      await _player.playAll(songs);
-    }
+  Future<void> playMix(BaseItemDto item) => _play(() => _music.getMix(item));
+
+  Future<bool> _play(Future<List<BaseItemDto>> Function() load, {bool isShuffled = false}) async {
+    final request = _player.ask();
+    final songs = await _fetch(request, load);
+    if (songs == null) return false;
+    final start = isShuffled ? _random.nextInt(songs.length) : 0;
+    return _player.playAll(songs, start: start, isShuffled: isShuffled, request: request);
   }
 
   /// Plays a list that is all here, such as the tracks of an album.
@@ -110,7 +108,8 @@ class MusicPlayer {
   /// Plays a long list from one song on. That song starts at once, the rest of the queue follows. Whoever else decides
   /// about playing gets all of it at once.
   Future<void> playFrom(PagedList<BaseItemDto> list, int index) async {
-    if (list[index] == null && await _fetch(() => _load(list, from: index)) == null) {
+    final request = _player.ask();
+    if (list[index] == null && await _fetch(request, () => _load(list, from: index)) == null) {
       return;
     }
 
@@ -119,12 +118,13 @@ class MusicPlayer {
       first--;
     }
     if (_player.director != null) {
-      final songs = await _fetch(() => _loadAll(list, from: first));
-      return songs == null ? null : _player.playAll(songs, start: index - first);
+      final songs = await _fetch(request, () => _loadAll(list, from: first));
+      if (songs != null) await _player.playAll(songs, start: index - first, request: request);
+      return;
     }
 
     final songs = _collect(list, from: first);
-    final started = _player.playAll(songs, start: index - first);
+    final started = _player.playAll(songs, start: index - first, request: request);
     await _fill(list, from: first + songs.length, limit: queueLimit - songs.length);
     await started;
   }
@@ -167,16 +167,18 @@ class MusicPlayer {
 
   /// The songs of a list in a random order, narrowed down as the list is.
   Future<void> playShuffled(MusicQuery query) async {
-    final songs = await _fetch(() => _music.pick(query));
+    final request = _player.ask();
+    final songs = await _fetch(request, () => _music.pick(query));
     if (songs != null) {
-      await _player.playAll(songs, isShuffled: true);
+      await _player.playAll(songs, isShuffled: true, request: request);
     }
   }
 
   /// Adds to the end of the queue, or right after this song. Starts to play when nothing is.
   Future<void> addToQueue(BaseItemDto item, {bool isNext = false}) async {
     if (song.value == null) {
-      return play(item);
+      if (_player.isIdle) await play(item);
+      return;
     }
 
     final request = _player.asked.value;
@@ -187,7 +189,8 @@ class MusicPlayer {
 
     if (song.value == null) {
       // The music came to its end, unless someone stopped it or started a video.
-      return request == _player.asked.value ? _player.playAll(songs) : null;
+      if (_player.isIdle && request == _player.asked.value) await _player.playAll(songs);
+      return;
     }
 
     isNext ? _player.queue.addNext(songs) : _player.queue.add(songs);
@@ -228,8 +231,7 @@ class MusicPlayer {
     return changed.isNotEmpty && changed.every((data) => _heard.contains(data.itemId));
   }
 
-  Future<List<BaseItemDto>?> _fetch(Future<List<BaseItemDto>> Function() load) async {
-    final request = _player.ask();
+  Future<List<BaseItemDto>?> _fetch(int request, Future<List<BaseItemDto>> Function() load) async {
     isFetching.value = true;
     final songs = await _get(load);
     if (request != _player.asked.value) {

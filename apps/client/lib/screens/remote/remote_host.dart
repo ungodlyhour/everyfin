@@ -234,15 +234,13 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   }
 
   void _openGuide() {
-    final liveTv = _session.home.keptViews?.where((view) => view.collectionType == CollectionType.livetv).firstOrNull;
-    if (liveTv == null || (_guide?.isCurrent ?? false)) {
-      return;
-    }
+    final title = _session.guideTitle;
+    if (title == null || (_guide?.isCurrent ?? false)) return;
 
     _session.goTo(Place.home, _navigator);
     final guide = _guide = screenRoute<void>(
       PlaceScreen(
-        title: liveTv.name ?? t('guide'),
+        title: title,
         builder: (node) => LiveTvView(focusNode: node, start: LiveTvTab.guide),
       ),
     );

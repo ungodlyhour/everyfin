@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/desk_field.dart';
+import '../../components/dialog.dart';
 import '../../components/edges.dart';
 import '../../components/keyboard_room.dart';
 import '../../components/option_menu.dart';
@@ -18,6 +21,8 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../downloads/download_settings.dart';
 import '../music/music_settings.dart';
+import '../simple_home/care/care.dart';
+import '../simple_home/simple_start.dart';
 import '../web_pages.dart';
 import 'about_page.dart';
 import 'display_page.dart';
@@ -63,15 +68,38 @@ class _SettingsViewState extends State<SettingsView> {
   final _typed = TextEditingController();
   final _field = FocusNode();
   late final void Function() _stop;
+  late final void Function() _stopPlugin;
+  late final void Function() _stopCare;
+  List<String> _helpers = const [];
+  int _request = 0;
+
+  Future<void> _askHelpers(FeatureOffer? offer) async {
+    final request = ++_request;
+    _helpers = const [];
+    if (offer?.values['hasHelpers'] != true) return;
+    try {
+      final names = await Care(SessionScope.of(context)).helpers();
+      if (mounted && request == _request) setState(() => _helpers = names);
+    } on Exception {
+      // The next visit to Settings can try again.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    final plugin = SessionScope.of(context).plugin;
+    final care = plugin.offer(PluginFeature.care);
+    unawaited(_askHelpers(care.value));
+    _stopCare = care.listen((offer) => unawaited(_askHelpers(offer)));
+    _stopPlugin = plugin.answer.listen((_) => setState(() {}));
     _stop = SessionScope.of(context).seerr.isUpToServer.listen((_) => setState(() {}));
   }
 
   @override
   void dispose() {
+    _stopCare();
+    _stopPlugin();
     _stop();
     _typed.dispose();
     _field.dispose();
@@ -101,6 +129,27 @@ class _SettingsViewState extends State<SettingsView> {
         rows: (context, _) => displayRows(context),
       ),
       (page: _pageRow('home', AppIcons.home, const HomeSettings()), rows: (context, _) => HomeSettings.rowsIn(context)),
+      if (session.plugin.offer(PluginFeature.simple).value != null) (page: simpleSwitch(session), rows: null),
+      if (looksAfter(session))
+        (
+          page: SettingRow(
+            label: t('care_people'),
+            detail: () => t('care_people_detail'),
+            icon: AppIcons.person,
+            onSelect: openCare,
+          ),
+          rows: null,
+        ),
+      if (_helpers.isNotEmpty)
+        (
+          page: SettingRow(
+            label: t('care_my_helpers'),
+            detail: () => _helpers.join(', '),
+            icon: AppIcons.person,
+            onSelect: (context) => tell(context, title: t('care_my_helpers'), detail: _helpers.join('\n')),
+          ),
+          rows: null,
+        ),
       (page: _pageRow('playback', AppIcons.play, const PlaybackSettings()), rows: PlaybackSettings.rowsIn),
       (page: _pageRow('subtitles', AppIcons.subtitles, const SubtitleSettings()), rows: SubtitleSettings.rowsIn),
       (

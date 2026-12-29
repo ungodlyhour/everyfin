@@ -43,9 +43,9 @@ Future<void> openPersonMenu(BuildContext context) async {
     return choosePerson(pages, more: [?_picks(pages), ..._together(pages), ?_children(pages), ?_unnoted(pages)]);
   }
 
-  final next = await Navigator.of(
+  final next = await ServicesScope.of(
     context,
-  ).push(OverRoute<VoidCallback>((_) => _PersonSheet(pages: pages), from: context));
+  ).askingWho(Navigator.of(context).push(OverRoute<VoidCallback>((_) => _PersonSheet(pages: pages), from: context)));
   if (pages.mounted) {
     next?.call();
   }

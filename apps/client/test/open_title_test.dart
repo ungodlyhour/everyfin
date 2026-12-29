@@ -313,6 +313,7 @@ void main() {
         people: [bea, zed],
       );
       expect(find.text('This title is on Home s2'), findsOneWidget);
+      expect(ctx.services.viewerRevision, isNull);
 
       await ctx.press([select]);
       expect(find.text('PIN for Bea'), findsOneWidget);

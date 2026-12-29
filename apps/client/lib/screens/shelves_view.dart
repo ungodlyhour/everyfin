@@ -56,9 +56,11 @@ class ShelvesView extends StatefulWidget {
     this.peek = 0,
     this.isUnderWords = false,
     this.hasLibraries = false,
+    this.largePictures = false,
   });
 
   final Shelves shelves;
+  final bool largePictures;
   final FocusNode? focusNode;
   final bool isAutofocused;
   final String? emptyMessage;
@@ -278,9 +280,10 @@ class _ShelvesViewState extends State<ShelvesView> {
         )
       : Section(
           id: shelf.id,
-          height: ShelfRow.heightFor(context, shapeOf(shelf)),
+          height: ShelfRow.heightFor(context, widget.largePictures ? CardShape.wide : shapeOf(shelf)),
           builder: (node, {required isAutofocused}) => _ShelfView(
             shelf: shelf,
+            largePictures: widget.largePictures,
             isLeading: _isLeading(shelf),
             title: describeShelf(shelf, today: _today),
             focusNode: node,
@@ -301,6 +304,7 @@ class _ShelvesViewState extends State<ShelvesView> {
 class _ShelfView extends StatefulWidget {
   const _ShelfView({
     required this.shelf,
+    required this.largePictures,
     required this.isLeading,
     required this.title,
     required this.focusNode,
@@ -312,6 +316,8 @@ class _ShelfView extends StatefulWidget {
   });
 
   final Shelf shelf;
+
+  final bool largePictures;
 
   /// See [ShelvesView.lead].
   final bool isLeading;
@@ -395,7 +401,7 @@ class _ShelfViewState extends State<_ShelfView> {
     failure: items == null && failure != null ? describeError(failure) : null,
     onRetry: _onRetry,
     caption: _caption,
-    shape: shapeOf(widget.shelf),
+    shape: widget.largePictures ? CardShape.wide : shapeOf(widget.shelf),
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
     isCountingNew: widget.shelf.kind == ShelfKind.latest,

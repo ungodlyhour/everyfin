@@ -937,6 +937,35 @@ People who sit together in front of one device, each signed in on it, get films 
 
 **Check:** rest on a film with a long name in a row and in a library, and read it to its end. Go to the next card halfway: the first one shows its start again. Stay on a card for a minute and see that nothing moves any more. Search for subtitles and rest on a result with a long name. Do the same with the screen reader on. Highlight a film with a short name on the first page, then one with a long name and one whose name is a whole sentence: each is there whole, and the line below it stays where it is. On a phone and on a tablet, both upright and on its side, have a film with a long name and a bright picture first under "Continue watching": every line of its name can be read, there and on its own page.
 
+## The simple home page
+
+### SIM-1: six places
+
+- Where the server offers it, Settings has a switch for the simple home page. It belongs to one person. The first time, place 1 is Carry on and the other five are empty. Above the six are a greeting, the date and the time. With several people on the device the greeting opens the choice between them. Everything fits without scrolling, in two columns on an upright phone and three elsewhere.
+- OK, a tap, a click or the number of a place starts what is there, where the person left it. An empty place opens Everything else, as does 0. A place can say who put something there, with their picture and a few words, until the player accepts the choice. An intro counts. On another device or in a group, the message goes when the request is accepted, even if the film later fails to load. A watched film stays. Something gone or no longer allowed leaves its place empty.
+- The six places from last time stand at once. Kept titles appear only after Jellyfin has confirmed that the person may still see them. A title on the device still needs that answer. A late answer cannot undo a change, even when only the words have gone. After a server is restored the places follow its copy. A change comes when the page is in front again or within about a minute there. Only the place that changed fades, and only when the person has finished pressing. The highlight stays. With less motion there is no fade. Away from the server, what is on the device comes first. With nothing to show, the person can try again, find the server or switch person.
+- When a helper turns the page on or off, the person gets the new first page wherever they were. It waits until they have finished pressing and nothing is playing, even on pause.
+
+**Check:** turn it on, fill the places and open the app again with a slow server. At each zoom read all six and 0. Listen for "1, Spring, 24 minutes left". Change a place from another device during a press and while a film plays. Open a new arrival with an intro while an old page is on its way. Decline to replace a film on another screen, then tune in to a new channel there. Check which message remains. Restore an earlier copy on the server and open the same greeting again without restarting the app. Try a moved server with and without downloads. Switch the page from elsewhere while in Settings, while holding a button and with a film paused. Turn it off and start again. With it off or no plugin the usual first page asks nothing more.
+
+### SIM-2: everything else
+
+- The buttons at the top show the kinds of library this person has. Search and Settings stay in place while the list arrives, even if it is empty. Libraries of the same kind come together, from A to Z, in rows of four large pictures or two on an upright phone. More come as they are reached. Channels start live. Search has the usual choices and large pictures. Settings is last.
+
+**Check:** give someone two film libraries and a library of books. Check that Channels is absent. Find a film from each library, scroll past the first answer and search for a book. Give them live TV and open a channel. With a slow server, highlight Search and let the list arrive. With no libraries, turn the page off in Settings. Try the numbers away from the six places.
+
+### SIM-3: one title
+
+- A film has its name, length, year, story, Watch and Keep on my home page. Keeping it waits for the server to confirm what is there, then shows the six places and says what would make room. Keeping a title in its own place needs no warning. A series also has Episodes, with a button for each season and a picture for each episode. Back goes one step towards home.
+
+**Check:** keep a film in an empty place. Keep it there again. Try a different full one while the titles are still on their way. Cancel, then change it from elsewhere before agreeing. See the newer choice. Pick a season and play an episode with OK.
+
+### SIM-4: while it plays
+
+- OK or pause shows the time left and buttons for Carry on, Subtitles, Start again and Home. Subtitles start in the person's language, off, on or large as set for the page. A change here is for this video. Left and right move between the buttons. With the buttons hidden they jump in the film. On live TV there are just Subtitles and Home, and up and down change channels. Back goes home, including when a helper started the video.
+
+**Check:** start a film halfway through, jump, pause, change the subtitles and start again. With the screen reader on in a browser, pause and go from Carry on to Home with three presses of Right. Go home and start a series. Check the skip offer, the next episode and the question after long watching. Change channels and go home with Back.
+
 ## Titles and lists
 
 ### TTL-1: choose before playing
@@ -1475,10 +1504,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Where a device takes the sound away from someone (PLY-14), the others go on and do not wait for it. Once it gives the sound back, or someone there presses Play or chooses something, that device joins in where the others are by then, also when that is another title. Pause is for everyone there too.
 - A channel plays from the moment each device tuned in, so a group only stops and goes on together there. Rewinding it is not offered. "Go to live" has everyone tune in again.
 - Someone who joins a channel that has been on for a while holds nobody up, and neither does one that gets stuck. The server would wait for them for ever, because it takes every place in a channel but its beginning for wrong.
-- Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
+- Leaving the video does not end it for the others, and does not leave the group. There is a way back in. While waiting for the group to play a new choice, Stop cancels that return.
 - After a lost connection the client joins again by itself, unless that takes too long. It keeps trying as long as the server has not said no. The time in standby counts too.
 
-**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Take a call on a phone in the group: nobody else notices, and after it the phone is back with the others. Do it again with songs, and talk until the next one has begun. Once more, and stop the group during the call: what it plays later is heard on the phone too. Let one with an age limit into the group, and choose something they may not watch. Watch a channel, let another device join after a minute, pause for a minute, carry on, and go to live.
+**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Leave it again, choose a film for the group and press Stop before the new queue arrives. The others watch it without that device. Take the network away from one for ten seconds, and twice in a row for a moment. Take a call on a phone in the group: nobody else notices, and after it the phone is back with the others. Do it again with songs, and talk until the next one has begun. Once more, and stop the group during the call: what it plays later is heard on the phone too. Let one with an age limit into the group, and choose something they may not watch. Watch a channel, let another device join after a minute, pause for a minute, carry on, and go to live.
 
 ### DEV-4: what the server has to say
 
@@ -1866,8 +1895,9 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - When nobody on the device is signed in to that server, the page says so. When only somebody else is, it asks whether they want to go on. When the title is gone, or whoever is there may not see it, both look alike.
 - An address that is not one of ours, or only half of one, is nothing.
 - The app that asked hears nothing of all this.
+- With the simple page on, a film opens with the large buttons. Back from the film or the player leads home.
 
-**Check:** open a film by its address with the client closed, behind another app, and in front, with and without playing at once. Do it with a PIN, with two people who are asked, signed out, with the ID of a server that nobody here knows, and with a title that this person may not see. Do it with a PIN once more after the client stood there in sight for ten minutes with nobody touching it.
+**Check:** open a film by its address with the client closed, behind another app, and in front, with and without playing at once. Do it with a PIN, with two people who are asked, signed out, with the ID of a server that nobody here knows, and with a title that this person may not see. Do it with a PIN once more after the client stood there in sight for ten minutes with nobody touching it. Try both ways from Everything else and from Settings. Go back to the six places.
 
 ## On a computer
 
@@ -3054,10 +3084,31 @@ What someone has taken along to where the server cannot be reached.
 ### SRV-11: who looks after whose home page
 
 - An administrator can look after anyone's home page. On the plugin's page in the dashboard or through its API they can name any number of other people on this server to help one person. Nobody can be named for their own page.
-- A helper gets only the names and account IDs of the people they look after. Each person can see the names of those chosen for them. Someone else cannot tell whether the account they ask about exists.
-- A change counts from the next question. Disabling either account suspends the choice. A new account with the same name inherits nothing. Taking the plugin off or choosing "Delete everything" removes all the choices.
+- A helper gets only the names and account IDs of the people they look after. Each person can see the names of those chosen for them under "Who looks after my home page" in Settings. Only Settings asks for these names. The list follows changes the server reports while Settings is open. Someone else cannot tell whether the account they ask about exists.
+- A change counts from the next question. Each person has their own revision, even after the last helper goes. An old copy cannot put anyone back. Disabling either account suspends the choice. A new account with the same name inherits nothing. Taking the plugin off or choosing "Delete everything" removes all the choices.
 
-**Check:** Run `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Choose someone in the dashboard and through the API. Ask as the helper, the person and somebody else. Take the helper off, then try again with a disabled account and with a new one of the same name.
+**Check:** Run `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Choose someone in the dashboard and through the API. Ask as the helper, the person and somebody else. As someone who only receives help, keep Settings open while a helper is added and removed. Let an old list of names arrive last. Take the helper off and try to put them back from an old tab. Try again with a disabled account and with a new one of the same name.
+
+### SRV-12: the simple home page
+
+- The plugin keeps six numbered places, a switch and the choice of subtitles (off, on or large) for each person. The person and those who look after their page can change one thing at a time. Somebody working from an old copy gets the newer page back. Taking the plugin off or choosing "Delete everything" removes the pages.
+- If one saved page is broken, the plugin keeps it under another name and logs a warning without the person's name. Only that person starts again with six empty places and the switch off. If the plugin cannot read the file or keep the broken copy, the page stays off. It refuses changes, asks the person to try again and reads the file again when next asked.
+- A place can hold a title the person may see or Carry on. Each change of a place records who made it, when and up to 200 characters in plain text. The person knows what is new from whom until they open the place. Only they hear what they opened or watched. Anyone else without permission gets the same answer as for a missing page.
+- Carry on follows the newest unfinished video outside the libraries, series and titles the person has left out. A film resumes and stays when watched. On Jellyfin 12 it resumes the last version played at its own position. A series starts with the next episode, a channel shows what is on now and goes live, music plays, pictures and books open. An empty place, a title gone or out of reach and the number zero all lead to Everything else.
+- The app learns of the switch with its usual first question. It asks once for the page and once for all its titles. The server sends word of changes over the open line. Next time the six places stand at once. Kept titles appear only after the server has checked them together for the same person, even if their viewing restrictions have stayed the same.
+- A helper can ask to start something now. The first of the person's own Everyfin apps in front to answer starts it just as a press on a place would, even over another film. An app asking for a PIN, a person or a sign-in does not answer. An app that loses the claim leaves a local choice alone. If the app goes out of sight, the person changes or the title disappears before the app can open it, nothing starts. Once opening begins, the usual rules for playing out of sight apply. A later choice wins, including Stop. The helper hears whether an app answered, nobody was there or the person cannot see or play the title. They can still open books and pictures when playback is off.
+
+**Check:** Run `tool/test_plugin.sh`, `tool/test_plugin_in_jellyfin.py` and the core tests in `simple_home_test.dart`. Try the same page as the person, a helper, an administrator and somebody else. Make two changes at once and try a film the person cannot see. Open a place and compare the helper's answer before and after. Change a title's tag before opening the page again. Break one saved page, restart and check a second account. Lock a good file, try to change it, release it and check that all six places return without a restart. Try two tabs in front, both away and playback turned off. Let an earlier album load while both tabs answer. Change person or hide the app before it knows what to start. Hide it again while the film or its intro is loading and compare with a press on the same place. Ask twice for the same channel while it tunes in. Have two answers arrive in reverse order. Press Stop while an album loads. Start a series during a film. Leave a series and a library out, resume another version of a film and compare a channel with the guide.
+
+### SRV-13: looking after a simple home page
+
+- In Settings, "People I look after" comes just below "Simple home page" and opens the page straight away if there is just one person. An administrator can choose anyone else on the server and change who helps them. A person who looks after nobody has no such entry. Finding out takes no extra question at the start.
+- On a phone, a tablet or a TV, a helper can choose any of the six places, put a title there, choose Carry on or empty it. They can turn the simple page on or off and choose subtitles. Search and the libraries are their own. They can also ask to start something now and hear if the TV is off, showing something else or the person cannot see the title. When an app answers, the helper hears that the title is on its way. Nothing shows what the person watches.
+- On a TV the six places stand on the left, with the buttons and settings on the right. On an upright tablet the pictures fill the width above the buttons.
+- More on a title offers "Put on somebody's home page" to helpers and people with their own simple page. They see which title would make room. A helper can send a few words with it. After saving they are back where they started. If somebody else got there first, the newer page appears and they can try again without typing anything again.
+- When a helper is taken off, the next change or the next check while the page is in front tells them and takes them back.
+
+**Check:** Run `apps/client/test/care_test.dart`. On a phone, a tablet and with a remote, try one person and several, a page of your own and an account without either. Change all six places from the page and from More. With a simple page of your own, hold OK on a film in Everything else. Change a place from another device before sending a note. Try starting a film with the TV on and off, then one the person may not see. Take the helper off with the page still open.
 
 ## New versions
 
@@ -3093,8 +3144,8 @@ What someone has taken along to where the server cannot be reached.
 ### VER-3: on a computer
 
 - On Linux, "Install" fetches the new AppImage and shows how far it has come, as on Android. If you stay with it, Everyfin closes and opens again by itself. Everybody stays signed in and the file keeps its name and place.
-- If you carry on meanwhile, or a film, music, live TV or a download is under way on this computer, it waits for another press on "Install" when that has finished. The same goes for an FCast receiver, from the moment you connect to it until you let it go. If a phone asks for a film during the update, even to play next or last, you have to press again. That holds from the moment it asks, while the titles are still on their way.
-- Only a complete file of the right size and checksum, made for this processor, can take the place of the one that started. All of it changes at once. If someone has replaced the file meanwhile, Everyfin says so and leaves it alone. The earlier copy stays beside it until the new one shows the home page, the choice of people or the page for signing in. Saved tabs alone do not count. If the rows fail to load, the earlier copy stays until trying again works. If the server is out of reach, the page of downloaded films or the page for finding the server again counts. If the page fails to open, the earlier copy stays.
+- If you carry on meanwhile, or a film, music, live TV or a download is under way on this computer, it waits for another press on "Install" when that has finished. The same goes for an FCast receiver, from the moment you connect to it until you let it go. If a phone or a helper asks for a film during the update, even to play next or last, you have to press again. That holds from the moment it asks, while the titles are still on their way.
+- Only a complete file of the right size and checksum, made for this processor, can take the place of the one that started. All of it changes at once. If someone has replaced the file meanwhile, Everyfin says so and leaves it alone. The earlier copy stays beside it until the new one shows the home page, the choice of people or the page for signing in. Saved tabs or places alone do not count. If the rows or six places fail to load, the earlier copy stays until trying again works. If the server is out of reach, the page of downloaded films or the page for finding the server again counts. If the page fails to open, the earlier copy stays.
 - Windows, the Mac and other Linux copies offer "Open the download page". So does an AppImage that runs unpacked, where the file or folder is read-only, where the disk cannot keep a folder private or swap two files at once, or where another program such as Gear Lever or AppImageLauncher looks after the menu entry.
 - On a Mac the copy for TestFlight and the shop never looks for new versions or offers a download.
 - The Linux packages, the Mac copy installed by Homebrew and the Windows copy from Scoop leave new versions to the package manager. They never look for one or offer a download.

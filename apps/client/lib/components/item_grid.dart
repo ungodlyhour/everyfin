@@ -24,6 +24,22 @@ import 'pressable.dart';
 import 'room.dart';
 import 'spinner.dart';
 
+/// An alternative size and face for the same paged grid.
+class GridCards {
+  const GridCards({
+    required this.columns,
+    required this.size,
+    required this.gap,
+    required this.labelHeight,
+    required this.build,
+  });
+  final int columns;
+  final Size size;
+  final double gap;
+  final double labelHeight;
+  final Widget Function(BaseItemDto item, Size size, bool focused) build;
+}
+
 /// A grid of cards that loads as you go, as one stop for the remote.
 class ItemGrid extends StatefulWidget {
   const ItemGrid({
@@ -43,6 +59,7 @@ class ItemGrid extends StatefulWidget {
     this.onPlace,
     this.head,
     this.chosen,
+    this.cards,
   });
 
   final PagedList<BaseItemDto> items;
@@ -72,6 +89,7 @@ class ItemGrid extends StatefulWidget {
 
   /// Those that are marked while someone chooses several. What a press does then is up to whoever shows the grid.
   final ChosenTitles? chosen;
+  final GridCards? cards;
 
   /// How much room [count] cards with titles take.
   static double heightFor(BuildContext context, {required int count, required CardShape shape}) {
@@ -154,9 +172,12 @@ class ItemGridState extends State<ItemGrid> {
 
   /// The highlight stays on its card while the rows get other cards.
   void _arrange() {
-    final (:columns, :card) = widget.shape.gridOn(context);
+    final layout = widget.cards;
+    final (:columns, :card) = layout == null
+        ? widget.shape.gridOn(context)
+        : (columns: layout.columns, card: layout.size);
     _card = card;
-    _labelHeight = PictureCard.labelHeightOf(context);
+    _labelHeight = layout?.labelHeight ?? PictureCard.labelHeightOf(context);
     if (columns != _columns) {
       _columns = columns;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
@@ -438,7 +459,7 @@ class ItemGridState extends State<ItemGrid> {
             crossAxisCount: _columns,
             mainAxisExtent: _cardExtent,
             mainAxisSpacing: _rowGap,
-            crossAxisSpacing: Room.of(context).cardGap,
+            crossAxisSpacing: widget.cards?.gap ?? Room.of(context).cardGap,
           ),
           itemCount: _total,
           itemBuilder: _buildCard,
@@ -472,13 +493,15 @@ class ItemGridState extends State<ItemGrid> {
     );
   }
 
-  Widget _buildTitle(BaseItemDto item, int index, {bool? isChosen}) => ItemCard(
-    item: item,
-    shape: widget.shape,
-    size: _card,
-    isFocused: _hasFocus && index == _index,
-    hasTitle: widget.hasTitles,
-    caption: widget.caption,
-    isChosen: isChosen,
-  );
+  Widget _buildTitle(BaseItemDto item, int index, {bool? isChosen}) =>
+      widget.cards?.build(item, _card, _hasFocus && index == _index) ??
+      ItemCard(
+        item: item,
+        shape: widget.shape,
+        size: _card,
+        isFocused: _hasFocus && index == _index,
+        hasTitle: widget.hasTitles,
+        caption: widget.caption,
+        isChosen: isChosen,
+      );
 }

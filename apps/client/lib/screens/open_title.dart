@@ -53,11 +53,13 @@ void openWishedTitle(BuildContext pages, TitleWish wish) {
 
 Future<void> _changePerson(BuildContext pages, TitleWish wish, List<Account> people) async {
   final Services(:accounts, :titleWish) = ServicesScope.of(pages);
-  final next = await askQuestion<Account>(
-    pages,
-    title: t('title_elsewhere', {'server': people.first.serverName}),
-    detail: t('title_elsewhere_detail'),
-    answers: [for (final account in people) (account.userName, account)],
+  final next = await ServicesScope.of(pages).askingWho(
+    askQuestion<Account>(
+      pages,
+      title: t('title_elsewhere', {'server': people.first.serverName}),
+      detail: t('title_elsewhere_detail'),
+      answers: [for (final account in people) (account.userName, account)],
+    ),
   );
   if (next == null || !pages.mounted) {
     return;
@@ -101,6 +103,7 @@ Future<void> _open(BuildContext pages, Session session, TitleAddress address) as
       await stopped;
     }
     if (isWanted()) {
+      if (session.usesSimpleHome) session.goTo(Place.home, Navigator.of(pages));
       session.commands.screen?.show(item);
     }
   });

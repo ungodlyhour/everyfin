@@ -38,21 +38,23 @@ Future<void> choosePerson(
 }) async {
   final active = SessionScope.of(context).account;
   final others = ServicesScope.of(context).accounts.all.value.where((account) => account.id != active.id);
-  final choice = await showOptions(
-    context,
-    title: active.userName,
-    options: [
-      for (final account in others)
-        Option(
-          value: () => unawaited(switchTo(context, account)),
-          label: account.userName,
-          detail: account.isSignedOut ? t('signed_out') : account.serverName,
-          picture: Avatar(account: account, size: Avatar.inList),
-        ),
-      ...more,
-      Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
-      Option(value: () => unawaited(managePeople(context)), label: t('manage_people'), icon: AppIcons.person),
-    ],
+  final choice = await ServicesScope.of(context).askingWho(
+    showOptions(
+      context,
+      title: active.userName,
+      options: [
+        for (final account in others)
+          Option(
+            value: () => unawaited(switchTo(context, account)),
+            label: account.userName,
+            detail: account.isSignedOut ? t('signed_out') : account.serverName,
+            picture: Avatar(account: account, size: Avatar.inList),
+          ),
+        ...more,
+        Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
+        Option(value: () => unawaited(managePeople(context)), label: t('manage_people'), icon: AppIcons.person),
+      ],
+    ),
   );
   if (choice != null && context.mounted) {
     onChoice?.call();
@@ -85,7 +87,9 @@ Future<void> switchTo(BuildContext context, Account account) async {
 Future<void> managePeople(BuildContext context) {
   final accounts = ServicesScope.of(context).accounts;
   return accounts.active.value?.pin == null || StepPage.suits(context)
-      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen(isManaging: true), hasPerson: false))
+      ? ServicesScope.of(context).askingWho(
+          Navigator.of(context).push(screenRoute<void>(const PeopleScreen(isManaging: true), hasPerson: false)),
+        )
       : accounts.activate(null);
 }
 
@@ -96,7 +100,9 @@ void addPerson(BuildContext context) {
   unawaited(
     (StepPage.suits(context) || platform.page?.server != null) && servers.length == 1
         ? signInOnServerOf(context, servers.values.single)
-        : Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false)),
+        : ServicesScope.of(
+            context,
+          ).askingWho(Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false))),
   );
 }
 

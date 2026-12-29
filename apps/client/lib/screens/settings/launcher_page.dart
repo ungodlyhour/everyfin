@@ -8,10 +8,25 @@ import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import 'settings_page.dart';
+
+Timer waitForHome(BuildContext context, Launchers launchers, bool Function() ready) {
+  bool isFree() =>
+      ready() &&
+      (ModalRoute.isCurrentOf(context) ?? true) &&
+      (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed &&
+      SessionScope.of(context).player.isIdle &&
+      ServicesScope.of(context).sinceLastPress >= calmDelay;
+  return Timer.periodic(calmDelay, (timer) {
+    if (launchers.mayAsk && !isFree()) return;
+    timer.cancel();
+    if (launchers.mayAsk) unawaited(offerLaunchers(context, launchers, isFree));
+  });
+}
 
 /// Called once the home page has settled. Someone may have left it while the desktop was being read.
 Future<void> offerLaunchers(BuildContext context, Launchers launchers, bool Function() isFree) async {

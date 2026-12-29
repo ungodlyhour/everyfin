@@ -446,7 +446,7 @@ class _ControlsState extends State<_Controls> {
     ];
   }
 
-  bool get _hasLiveTv => _session.home.keptViews?.any((view) => view.collectionType == CollectionType.livetv) ?? false;
+  bool get _hasLiveTv => _session.guideTitle != null;
 
   /// Goes to a channel there by the number that is typed here.
   Future<void> _dial() async {

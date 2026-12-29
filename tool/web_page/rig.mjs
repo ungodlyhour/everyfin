@@ -32,7 +32,7 @@ export const early = `{
 }`;
 /** What the browser's own line calls a key that is held along with one. */
 const CONTROL = 2;
-const KEYS = { Enter: 13, Escape: 27, ArrowUp: 38, Digit2: 50, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
+const KEYS = { Enter: 13, Escape: 27, ArrowUp: 38, ArrowRight: 39, Digit2: 50, F11: 122, F12: 123, Equal: 187, KeyC: 67, KeyF: 70, MediaPlayPause: 179 };
 
 /**
  * [account] is what tool/test_server/start.py has written, [files] the built folder, and [start] what stands behind the address.
@@ -170,12 +170,12 @@ export function driveTab({ page, site, account, width }) {
     goTo: (url) => leave(() => page.send('Page.navigate', { url })),
     getAddress: () => page.run('location.hash'),
     /** All but one of the people have the same password. */
-    async signIn(name = account.username) {
+    async signIn(name = account.username, first = 'Home') {
       await press(name);
       await isTyping('password');
       await type(account.password);
       await key('Enter');
-      await see('Home');
+      await see(first);
     },
   };
 }

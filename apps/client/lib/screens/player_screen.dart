@@ -14,6 +14,8 @@ import '../components/fold_page.dart';
 import '../components/hand_button.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
+import '../components/option_menu.dart';
+import '../components/pressable.dart';
 import '../components/panel.dart';
 import '../components/room.dart';
 import '../components/sheet.dart';
@@ -58,6 +60,7 @@ import 'player/video_lock.dart';
 import 'player/video_stage.dart';
 import 'player/video_subtitles.dart';
 import 'player_controls.dart';
+import 'simple_home/controls.dart';
 import 'remote/cast_button.dart';
 import 'remote/device_panel.dart';
 import 'remote/group_badge.dart';
@@ -178,7 +181,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Someone chose subtitles, and the controls are to stay until it was to be seen that something happens.
   bool _isChoiceNew = false;
-  bool _areControlsWanted = true;
+  late final bool _simple = _session.usesSimpleHome;
+  late SimpleSubtitles _subtitles = _session.simplePage?.subtitles ?? SimpleSubtitles.off;
+  late bool _areControlsWanted = !_simple;
 
   /// Someone holds the picture for double speed, and no key has asked for the controls since.
   bool _isHeldFast = false;
@@ -236,6 +241,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Holding the picture is for seeing it.
   bool get _hasControls => _areControlsWanted && !_isHeldFast;
+  bool get _hasSimpleButtons => _simple && _hasControls && _isReady && !_isScrubbing && !_isCovered;
 
   /// Whether there are controls to go to. Below the picture they stay.
   bool get _areControlsOut => _hasControls || _stage.isBelow;
@@ -243,6 +249,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// How much of the picture they take at its foot.
   double get _controlsHeight => switch (_stage.form) {
     _ when !_hasControls => 0,
+    _ when _simple =>
+      Room.of(context).isAmple
+          ? 264
+          : Room.of(context).isNarrow
+          ? 338
+          : 130,
     ControlsForm.bar => _live.isOn ? LiveControls.height : PlayerControls.height,
     ControlsForm.over => HandControls.footIn(context),
     ControlsForm.below => 0,
@@ -389,6 +401,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (id != _watchedId) {
       _watchedId = id;
       // A place in the last one is none in this, nor are its pictures.
+      if (_simple) {
+        _subtitles = _session.simplePage?.subtitles ?? SimpleSubtitles.off;
+        _areControlsWanted = false;
+      }
       _scrubber.cancel();
       PreviewSheets.of(context).clear();
       _closeMenus();
@@ -448,7 +464,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onQueue(QueuePlayerState state) {
-    _areControlsWanted = _areControlsWanted || state.phase == QueuePhase.loading;
+    if (!_simple) _areControlsWanted = _areControlsWanted || state.phase == QueuePhase.loading;
     _followWatched();
   }
 
@@ -528,7 +544,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _followSurface();
     final isScrubbing = target != null;
     // The line shows where a pull on the picture leads. Taps have a sign for that.
-    final areWanted = _areControlsWanted || _scrubber.isHeld && _stage.form == ControlsForm.over;
+    final areWanted = _areControlsWanted || !_simple && _scrubber.isHeld && _stage.form == ControlsForm.over;
     if (isScrubbing != _isScrubbing || areWanted != _areControlsWanted) {
       _isScrubbing = isScrubbing;
       _areControlsWanted = areWanted;
@@ -557,7 +573,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Sees every key, also those that a menu or a row of buttons keeps to itself.
   bool _onAnyKey(KeyEvent event) {
     _player.noteActivity();
-    if (_isPointed && event is KeyDownEvent) {
+    if (!_simple && _isPointed && event is KeyDownEvent) {
       _onKeyWhilePointed(event.logicalKey);
     }
     if (_hasControls) {
@@ -587,7 +603,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// finger asks for that on the picture, see [_onClick].
   void _onHand() {
     _player.noteActivity();
-    if (!_areControlsWanted && !_isHeldFast && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!_simple &&
+        !_areControlsWanted &&
+        !_isHeldFast &&
+        _hands!.hasMouse &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
       _areControlsWanted = true;
       _refresh();
     }
@@ -643,6 +663,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Tab goes round what the arrows reach.
   bool _onTab(TabPress press) {
+    if (_simple) return false;
     if (!_refuse() && _isReady && !_isCovered) {
       final places = [_firstStop, if (_player.canSeek) _buttons, if (_isOfferShown) _offer];
       final next = press.from(places.indexWhere((place) => place.hasFocus), count: places.length);
@@ -667,6 +688,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
 
+    if (_simple) {
+      if (!_isOfferShown || !_offer.hasFocus) {
+        (_hasSimpleButtons
+                ? _buttons
+                : _isOfferShown
+                ? _offer
+                : _screen)
+            .requestFocus();
+      }
+      return;
+    }
     final hasButtons = _areControlsOut && _isReady;
     final places = [
       if (_isOfferShown) _offer,
@@ -709,7 +741,77 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onNumber(String number) => _refuse() ? null : _live.onNumber(number);
 
+  void _home() => _session.goTo(Place.home, Navigator.of(context));
+
+  void _resume() {
+    unawaited(_session.entrance.press(const ControlPress(ControlButton.play)));
+    _hideControls();
+  }
+
+  Future<void> _chooseSubtitles() async {
+    final source = _playback.state.value.source;
+    if (source == null || _session.simpleTrack(source, SimpleSubtitles.on) == noSubtitles) {
+      return _say(t('simple_no_subtitles'));
+    }
+    final answer = await showOptions(
+      context,
+      title: t('subtitles'),
+      selected: _subtitles,
+      options: [
+        Option(value: SimpleSubtitles.off, label: t('off')),
+        Option(value: SimpleSubtitles.on, label: t('on')),
+        Option(value: SimpleSubtitles.large, label: t('simple_large')),
+      ],
+    );
+    if (answer == null || !mounted || source != _playback.state.value.source) return;
+    setState(() => _subtitles = answer.value);
+    final index = _session.simpleTrack(source, answer.value);
+    await _playback.selectSubtitle(index == noSubtitles ? null : index);
+  }
+
+  void _simpleSelect() {
+    if (!_isReady || _isCovered) return;
+    if (_isScrubbing) return _scrubber.confirm();
+    if (_hasControls) return _live.isOn ? _hideControls() : _resume();
+    _showControls(_buttons);
+    if (!_live.isOn) unawaited(_player.pause());
+  }
+
+  bool _simplePress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.channelUp || RemoteKey.up when _live.isOn:
+        unawaited(_session.watch.step(1));
+      case RemoteKey.channelDown || RemoteKey.down when _live.isOn:
+        unawaited(_session.watch.step(-1));
+      case _ when _isCovered:
+        return false;
+      case RemoteKey.up when _isOfferShown:
+        _offer.requestFocus();
+      case RemoteKey.down when _offer.hasFocus:
+        _showControls(_buttons);
+      case RemoteKey.left || RemoteKey.rewind:
+        _scrub(-1, press);
+      case RemoteKey.right || RemoteKey.forward:
+        _scrub(1, press);
+      case RemoteKey.select when !press.isRepeat:
+        _simpleSelect();
+      case RemoteKey.playPause when !press.isRepeat && _phase == PlaybackPhase.paused:
+        _resume();
+      case RemoteKey.playPause || RemoteKey.pause when !press.isRepeat:
+        _showControls(_buttons);
+        if (!_live.isOn) unawaited(_player.pause());
+      case RemoteKey.play:
+        _resume();
+      case RemoteKey.stop:
+        _home();
+      case _:
+        return false;
+    }
+    return true;
+  }
+
   void _onBack() {
+    if (_simple) return _home();
     if (_refuse()) {
       return;
     }
@@ -726,6 +828,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   bool _onPress(RemotePress press) {
+    if (_simple) return _simplePress(press);
     if (_refuse()) {
       // How loud it is remains up to the keys, as on the device itself.
       return !press.key.isLoudness;
@@ -849,7 +952,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (press.isRepeat) {
       _scrubber.repeat(direction);
     } else {
-      _showControls(_resting);
+      if (!_simple) _showControls(_resting);
       _scrubber.press(direction);
     }
   }
@@ -964,7 +1067,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   VideoStage _findStage(BuildContext context, {double? width, bool extend = false}) {
     final platform = _services.platform;
     _hold.followFold(FoldPage.foldOf(context).posture);
-    return !platform.isNear
+    return _simple || !platform.isNear
         ? VideoStage.whole(context)
         : VideoStage.of(
             context,
@@ -1014,7 +1117,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final spine = _book;
+    final spine = _simple ? null : _book;
     if (spine == null) return _buildPlayer();
     final item = _player.state.value.item;
     Widget pages(String kind, Map<String, Widget> panels) => PlayerPanels(
@@ -1038,12 +1141,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _followSurface();
     return BackForKeys(
       isKept: !_canLeave,
-      isBegun: _isScrubbing || _isLocked || _isWhole && !stage.onStand,
+      isBegun: _simple || _isScrubbing || _isLocked || _isWhole && !stage.onStand,
       onBack: _onBack,
       child: InSight(
         height: _inSight,
         child: RemoteArea(
           focusNode: _screen,
+          // On the web a late focus action for the picture can take the keys back from Carry on.
+          canFocus: !_hasSimpleButtons,
           isAutofocused: true,
           takesLetters: true,
           onPress: _onPress,
@@ -1137,6 +1242,37 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           )
         : null;
+    if (_simple) {
+      final shown = _isReady && (_hasControls || _isScrubbing);
+      return [
+        Positioned.fill(
+          child: Semantics(
+            excludeSemantics: true,
+            button: !shown && cover == null,
+            label: shown || cover != null ? null : t(_live.isOn ? 'controls' : 'pause'),
+            onTap: shown || cover != null ? null : _simpleSelect,
+            child: Pressable(onPress: _simpleSelect, child: const SizedBox.expand()),
+          ),
+        ),
+        if (_isWaiting(state)) const _Waiting(),
+        if (_isReady && cover == null) _buildSubtitles(),
+        if (shown && cover == null)
+          SimpleControls(
+            buttons: _buttons,
+            onResume: _resume,
+            onHome: _home,
+            live: _live.isOn,
+            seeking: _isScrubbing,
+            onSubtitles: () => unawaited(_chooseSubtitles()),
+            scrubber: _scrubber,
+          ),
+        if (_isOfferShown) _buildFoot(),
+        if (cover != null)
+          Positioned.fill(
+            child: ColoredBox(color: Palette.scrim, child: cover),
+          ),
+      ];
+    }
     if (stage.onStand) {
       final item = queue.item;
       final isRadio = item?.channelType == ChannelType.radio;
@@ -1245,7 +1381,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     child: VideoSubtitles(
       playback: _playback,
       insets: _subtitleInsets,
-      isSmallerWithPicture: !_stage.isBar,
+      simple: _simple ? _subtitles : null,
+      isSmallerWithPicture: _simple || !_stage.isBar,
       bar: _stage.barFor(_playback.state.value.source?.aspectRatio),
     ),
   );

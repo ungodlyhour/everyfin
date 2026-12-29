@@ -15,6 +15,7 @@ class SubtitleView extends StatelessWidget {
     super.key,
     required this.text,
     required this.preferences,
+    this.simple,
     this.insets = EdgeInsets.zero,
     this.isSmallerWithPicture = false,
     this.bar = 0,
@@ -39,6 +40,7 @@ class SubtitleView extends StatelessWidget {
 
   final SubtitleText text;
   final PersonPreferences preferences;
+  final SimpleSubtitles? simple;
 
   /// Room taken by whatever else is at the bottom, and by a menu at the side.
   final EdgeInsets insets;
@@ -66,7 +68,7 @@ class SubtitleView extends StatelessWidget {
       preferences.subtitleEdge,
     ],
     builder: (context) {
-      final style = subtitleStyle(preferences);
+      final style = subtitleStyle(preferences, simple: simple);
       final background = preferences.subtitleBackground.value;
       final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
       final canvas = MediaQuery.sizeOf(context);
@@ -174,8 +176,16 @@ class _Words extends StatelessWidget {
   static Color _lighten(Color color) => color.computeLuminance() < _darkest ? Color.lerp(color, _white, 0.5)! : color;
 }
 
-TextStyle subtitleStyle(PersonPreferences preferences) => TextStyles.subtitle.copyWith(
-  fontSize: TextStyles.subtitle.fontSize! * preferences.subtitleSize.value / 100,
+const largeSubtitleScale = 1.5;
+
+TextStyle subtitleStyle(PersonPreferences preferences, {SimpleSubtitles? simple}) => TextStyles.subtitle.copyWith(
+  fontSize:
+      TextStyles.subtitle.fontSize! *
+      switch (simple) {
+        null => preferences.subtitleSize.value / 100,
+        SimpleSubtitles.large => largeSubtitleScale,
+        _ => 1.0,
+      },
   fontWeight: preferences.isSubtitleBold.value ? FontWeight.w600 : FontWeight.w400,
   color: subtitleColors[preferences.subtitleColor.value],
   shadows: _edges[preferences.subtitleEdge.value],

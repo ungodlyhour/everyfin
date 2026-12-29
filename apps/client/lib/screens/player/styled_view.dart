@@ -19,6 +19,7 @@ class StyledView extends StatefulWidget {
     required this.clock,
     this.offset = Duration.zero,
     required this.source,
+    this.scale = 1,
     this.shape = PictureShape.fit,
     this.insets = EdgeInsets.zero,
   });
@@ -33,6 +34,7 @@ class StyledView extends StatefulWidget {
   /// The video they belong to.
   final MediaSourceInfo? source;
   final PictureShape shape;
+  final double scale;
 
   /// Room taken by whatever else is at the bottom, and by a menu at the side.
   final EdgeInsets insets;
@@ -187,6 +189,7 @@ class _StyledViewState extends State<StyledView> {
           painter: _StyledPainter(
             _sheet,
             video: _findVideo(screen),
+            scale: widget.scale,
             free: findFreeArea(screen, insets: widget.insets, shape: widget.shape),
             pixelRatio: MediaQuery.devicePixelRatioOf(context),
           ),
@@ -211,10 +214,11 @@ class _StyledViewState extends State<StyledView> {
 }
 
 class _StyledPainter extends CustomPainter {
-  _StyledPainter(this._sheet, {required this.video, required this.free, required this.pixelRatio})
+  _StyledPainter(this._sheet, {required this.scale, required this.video, required this.free, required this.pixelRatio})
     : super(repaint: _sheet);
 
   final StyledSheet _sheet;
+  final double scale;
   final Rect video;
   final Rect free;
   final double pixelRatio;
@@ -222,10 +226,14 @@ class _StyledPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    _sheet.paint(canvas, video: video, free: free, pixelRatio: pixelRatio);
+    _sheet.paint(canvas, scale: scale, video: video, free: free, pixelRatio: pixelRatio);
   }
 
   @override
   bool shouldRepaint(_StyledPainter old) =>
-      old._sheet != _sheet || old.video != video || old.free != free || old.pixelRatio != pixelRatio;
+      old._sheet != _sheet ||
+      old.scale != scale ||
+      old.video != video ||
+      old.free != free ||
+      old.pixelRatio != pixelRatio;
 }

@@ -59,7 +59,9 @@ class _SearchScreenState extends State<_SearchScreen> {
 /// What was found appears while typing: beside the keyboard of a TV, or below the field at a desk. Until then there are
 /// earlier searches, and something to pick without typing.
 class SearchView extends StatefulWidget {
-  const SearchView({super.key, required this.focusNode, this.library, this.top});
+  const SearchView({super.key, required this.focusNode, this.library, this.top, this.largePictures = false});
+
+  final bool largePictures;
 
   /// Goes to where the words are typed.
   final FocusNode focusNode;
@@ -592,6 +594,7 @@ class _SearchViewState extends State<SearchView> {
     builder: (context, searches) => ShelvesView(
       key: ObjectKey(_shown),
       shelves: _shown,
+      largePictures: widget.largePictures,
       focusNode: _results,
       isAutofocused: false,
       above: [if (_searched.isEmpty && searches.isNotEmpty) _history(searches)],

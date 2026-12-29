@@ -57,7 +57,9 @@ run test-client bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pu
 if [ -x "$flutter" ]; then
   copy=$root/.toolchain/check
   official_dart=$OFFICIAL_FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart
-  if copy_code "$copy" && get_packages "$copy" "$official_dart" "$flutter" >"$logs/copy.log" 2>&1; then
+  # The simple home page tests use the sample library, and its pictures when taking screenshots.
+  if copy_code "$copy" && rsync -aR "$root"/./site/try/{library.json,pictures} "$copy/" &&
+    get_packages "$copy" "$official_dart" "$flutter" >"$logs/copy.log" 2>&1; then
     # Far from Greenwich, where the other run may well be.
     run "test-client-$flutter_version" bash -c "cd '$copy/apps/client' && TZ=America/Los_Angeles '$flutter' test --no-pub"
     run "analyze-$flutter_version" "$official_dart" analyze "$copy/packages" "$copy/apps"

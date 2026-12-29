@@ -133,6 +133,10 @@ void main() {
     /// These are about television, or the label of a button.
     const always = {
       'about_airs',
+      // The other person's TV, wherever the helper is.
+      'care_away',
+      'care_play',
+      'care_playing',
       'films_and_tv',
       'live_tv_opens_on',
       'new_version_permit_fire_tv',

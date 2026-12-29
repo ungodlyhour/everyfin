@@ -213,6 +213,7 @@ class ErrorPanel extends StatelessWidget {
     required this.onRetry,
     this.focusNode,
     this.otherActions = const [],
+    this.buttons,
     this.isOdd = false,
     this.isAway = false,
   });
@@ -225,6 +226,7 @@ class ErrorPanel extends StatelessWidget {
     required this.onRetry,
     this.focusNode,
     this.otherActions = const [],
+    this.buttons,
   }) : message = message ?? describeError(error),
        isOdd = message == null && _explain(error) == null,
        isAway = error is ServerUnreachable;
@@ -238,36 +240,36 @@ class ErrorPanel extends StatelessWidget {
   final bool isAway;
   final VoidCallback onRetry;
   final List<RowAction> otherActions;
+  final Widget Function(List<RowAction>)? buttons;
   final FocusNode? focusNode;
 
   @override
-  Widget build(BuildContext context) => InMiddle.scrolling(
-    child: Padding(
-      padding: Room.of(context).isAmple || Panel.isAside(context) ? EdgeInsets.zero : Room.marginsOf(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 20,
-        children: [
-          if (!Room.of(context).isLow) const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
-          Markable(
-            child: Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
-          ),
-          ButtonRow(
-            kind: RowKind.choices,
-            focusNode: focusNode,
-            isAutofocused: true,
-            actions: [
-              RowAction(label: t('try_again'), onSelect: onRetry),
-              if (isAway) ?_wayHere(context),
-              ...otherActions,
-              if (isOdd && SessionScope.maybeOf(context) != null)
-                RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
-            ],
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final actions = [
+      RowAction(label: t('try_again'), onSelect: onRetry),
+      if (isAway) ?_wayHere(context),
+      ...otherActions,
+      if (isOdd && SessionScope.maybeOf(context) != null)
+        RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
+    ];
+    return InMiddle.scrolling(
+      child: Padding(
+        padding: Room.of(context).isAmple || Panel.isAside(context) ? EdgeInsets.zero : Room.marginsOf(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 20,
+          children: [
+            if (!Room.of(context).isLow) const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
+            Markable(
+              child: Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+            ),
+            buttons?.call(actions) ??
+                ButtonRow(kind: RowKind.choices, focusNode: focusNode, isAutofocused: true, actions: actions),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Instead of a list that could not be loaded. The list itself tries it again when somebody presses select.

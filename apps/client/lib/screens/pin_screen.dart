@@ -21,25 +21,28 @@ import '../theme.dart';
 Future<String?> enterPin(BuildContext context, {required String title, bool Function(String pin)? accepts}) {
   bool isRight(String pin) => accepts?.call(pin) ?? true;
   final input = GlobalKey();
-  return ModalRoute.of(context) is OverRoute
-      ? showPanel(
-          context,
-          title: title,
-          // All keys are in sight, or as many of them as there can be.
-          builder: (context) => LayoutBuilder(
-            builder: (context, room) => SingleChildScrollView(
-              child: InMiddle(
-                child: _PinInput(
-                  key: input,
-                  title: title,
-                  accepts: isRight,
-                  keysHeight: room.maxHeight - WithinEdges.lowerOf(context) - _PinInput.aroundKeysIn(Room.of(context)),
+  return ServicesScope.of(context).askingWho<String?>(
+    ModalRoute.of(context) is OverRoute
+        ? showPanel(
+            context,
+            title: title,
+            // All keys are in sight, or as many of them as there can be.
+            builder: (context) => LayoutBuilder(
+              builder: (context, room) => SingleChildScrollView(
+                child: InMiddle(
+                  child: _PinInput(
+                    key: input,
+                    title: title,
+                    accepts: isRight,
+                    keysHeight:
+                        room.maxHeight - WithinEdges.lowerOf(context) - _PinInput.aroundKeysIn(Room.of(context)),
+                  ),
                 ),
               ),
             ),
-          ),
-        )
-      : Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: isRight), hasPerson: false));
+          )
+        : Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: isRight), hasPerson: false)),
+  );
 }
 
 /// Whether it is [account] who wants something: asks for their PIN, if they have one.

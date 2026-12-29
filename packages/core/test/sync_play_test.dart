@@ -845,7 +845,7 @@ void main() {
     check('plays something else, and the group is asked to', (ctx) async {
       await ctx.watch();
 
-      await ctx.player.playAll([BaseItemDto(_film('c')), BaseItemDto(_film('b'))], from: _second);
+      expect(await ctx.player.playAll([BaseItemDto(_film('c')), BaseItemDto(_film('b'))], from: _second), isTrue);
       expect(ctx.player.playback.state.value.item!.id, 'a');
       expect(ctx.lastTo('SetNewQueue'), {
         'PlayingQueue': ['c', 'b'],
@@ -901,7 +901,7 @@ void main() {
       await ctx.watch();
       ctx.server.answers['POST /SyncPlay/SetNewQueue'] = const ServerUnreachable('');
 
-      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      expect(await ctx.player.playAll([BaseItemDto(_film('c'))]), isFalse);
       await ctx.time.pass(groupQueueLimit);
 
       expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.failed]);
@@ -972,24 +972,63 @@ void main() {
       await ctx.watch();
       final slow = ctx.server.answers['POST /SyncPlay/SetNewQueue'] = Completer<Object?>();
 
-      unawaited(ctx.player.playAll([BaseItemDto(_film('c'))]));
+      final started = ctx.player.playAll([BaseItemDto(_film('c'))]);
       await ctx.time.settle();
       await ctx.queue(['c1']);
       slow.complete(null);
       await ctx.time.pass(groupQueueLimit);
+      expect(await started, isTrue);
 
       expect(ctx.notices, isNot(contains(GroupNoticeKind.refused)));
     });
+
+    check('Stop cancels the return even after the server has taken the request', (ctx) async {
+      await ctx.watch();
+      await ctx.player.stop();
+      await ctx.time.settle();
+      expect(await ctx.player.playAll([BaseItemDto(_film('c'))]), isTrue);
+      expect(ctx.lastTo('SetNewQueue'), isNotNull);
+      await ctx.player.stop();
+      await ctx.queue(['c1']);
+      await ctx.time.pass(groupQueueLimit);
+
+      expect(ctx.sut.isAside.value, isTrue);
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.notices, isNot(contains(GroupNoticeKind.refused)));
+    });
+
+    for (final older in [true, false]) {
+      check('${older ? "An older playlist" : "A change of episode"} cannot hide a refusal or bring the viewer back', (
+        ctx,
+      ) async {
+        await ctx.watch();
+        await ctx.player.stop();
+        await ctx.time.settle();
+        expect(await ctx.player.playAll([BaseItemDto(_film('c'))]), isTrue);
+        if (older) {
+          await ctx.queue(['c1'], stamp: 0);
+        } else {
+          await ctx.queue(['a1', 'b1'], index: 1, reason: 'SetCurrentItem');
+        }
+        await ctx.time.pass(groupQueueLimit);
+        expect(ctx.notices.last, GroupNoticeKind.refused);
+        await ctx.queue(['b1']);
+        expect(ctx.sut.isAside.value, isTrue);
+        expect(ctx.player.isIdle, isTrue);
+      });
+    }
 
     check('is back once the group takes what was put on from outside', (ctx) async {
       await ctx.watch();
       await ctx.player.stop();
       await ctx.time.settle();
 
-      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      final started = ctx.player.playAll([BaseItemDto(_film('c'))]);
+      await ctx.time.settle();
       expect(ctx.sut.isAside.value, isTrue);
 
       await ctx.queue(['c1']);
+      expect(await started, isTrue);
       await ctx.time.pass(_second);
 
       expect(ctx.sut.isAside.value, isFalse);
@@ -1002,7 +1041,7 @@ void main() {
       await ctx.player.stop();
       await ctx.time.settle();
 
-      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      expect(await ctx.player.playAll([BaseItemDto(_film('c'))]), isTrue);
       await ctx.time.pass(groupQueueLimit);
       expect(ctx.notices.last, GroupNoticeKind.refused);
       await ctx.queue(['b1']);
@@ -1488,8 +1527,10 @@ void main() {
     check('has a viewer hear what they put on for the group', (ctx) async {
       await lose(ctx);
 
-      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      final started = ctx.player.playAll([BaseItemDto(_film('c'))]);
+      await ctx.time.settle();
       await ctx.queue(['c1']);
+      expect(await started, isTrue);
       await ctx.time.pass(_second);
       await unpause(ctx, entry: 'c1');
 

@@ -1331,6 +1331,7 @@ class PictureServer implements HttpClient {
 
   /// What everybody gets otherwise, in place of a very small one.
   Uint8List? picture;
+  Uint8List? Function(Uri url)? pictureFor;
 
   /// Takes requests and never answers.
   bool isSilent = false;
@@ -1353,14 +1354,22 @@ class PictureServer implements HttpClient {
     }
 
     await hold?.future;
-    return _PictureRequest(isWhite ? _white : picture ?? _picture);
+    return _PictureRequest(isWhite ? _white : pictureFor?.call(url) ?? picture ?? _picture);
   }
 
   @override
   Object? noSuchMethod(Invocation invocation) => null;
 }
 
+class _PictureHeaders implements HttpHeaders {
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
+}
+
 class _PictureRequest implements HttpClientRequest {
+  @override
+  final headers = _PictureHeaders();
+
   _PictureRequest(this._picture);
 
   final Uint8List _picture;

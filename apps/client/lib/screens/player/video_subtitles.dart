@@ -15,9 +15,11 @@ class VideoSubtitles extends StatelessWidget {
     required this.insets,
     required this.isSmallerWithPicture,
     required this.bar,
+    this.simple,
   });
 
   final Playback playback;
+  final SimpleSubtitles? simple;
 
   /// See [SubtitleView.insets].
   final EdgeInsets insets;
@@ -30,6 +32,7 @@ class VideoSubtitles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = simple == SimpleSubtitles.large ? largeSubtitleScale : 1.0;
     final shape = ServicesScope.of(context).preferences.pictureShape;
     final source = playback.state.value.source;
     return Stack(
@@ -39,6 +42,7 @@ class VideoSubtitles extends StatelessWidget {
           playback.subtitle,
           builder: (context, text) => SubtitleView(
             text: text,
+            simple: simple,
             preferences: SessionScope.of(context).preferences,
             insets: insets,
             isSmallerWithPicture: isSmallerWithPicture,
@@ -47,8 +51,13 @@ class VideoSubtitles extends StatelessWidget {
         ),
         ObserveAll(
           [playback.subtitlePictures, shape],
-          builder: (context) =>
-              PgsView(cue: playback.subtitlePictures.value, source: source, shape: shape.value, insets: insets),
+          builder: (context) => PgsView(
+            scale: scale,
+            cue: playback.subtitlePictures.value,
+            source: source,
+            shape: shape.value,
+            insets: insets,
+          ),
         ),
         Observe(
           playback.styledSubtitles,
@@ -58,6 +67,7 @@ class VideoSubtitles extends StatelessWidget {
             final StyledSubtitles subtitles => ObserveAll(
               [playback.position, playback.subtitleOffset, shape],
               builder: (context) => StyledView(
+                scale: scale,
                 subtitles: subtitles,
                 clock: playback.clock,
                 offset: playback.subtitleOffset.value,

@@ -121,7 +121,7 @@ class LiveTv {
     return info.endDate ?? now().add(guideReach);
   }
 
-  PagedList<BaseItemDto> listChannels({ChannelFilter filter = ChannelFilter.all}) {
+  PagedList<BaseItemDto> listChannels({ChannelFilter filter = ChannelFilter.all, bool byName = false}) {
     bool? only(ChannelFilter wanted) => filter == wanted ? true : null;
     return PagedList(
       pageSize: channelPageSize,
@@ -133,10 +133,14 @@ class LiveTv {
           isSports: only(ChannelFilter.sports),
           isKids: only(ChannelFilter.kids),
           isNews: only(ChannelFilter.news),
-          enableFavoriteSorting: settings.hasFavoritesFirst.value,
-          sortBy: settings.order.value.sortBy,
-          sortOrder: settings.order.value.sortBy == null ? null : SortOrder.descending,
-          addCurrentProgram: false,
+          enableFavoriteSorting: !byName && settings.hasFavoritesFirst.value,
+          sortBy: byName ? const [ItemSortBy.sortName] : settings.order.value.sortBy,
+          sortOrder: byName
+              ? SortOrder.ascending
+              : settings.order.value.sortBy == null
+              ? null
+              : SortOrder.descending,
+          addCurrentProgram: byName,
           enableImageTypes: const [ImageType.primary],
           imageTypeLimit: 1,
           startIndex: start,

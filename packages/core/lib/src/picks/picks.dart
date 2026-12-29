@@ -192,7 +192,13 @@ class Picks {
     }
 
     _begin(isElsewhere ? null : (round: id!, pick: chosen));
-    unawaited(_player.play(chosen.start, tracks: TrackChoice(sourceId: chosen.start.id)));
+    unawaited(
+      _player.play(
+        chosen.start,
+        request: asked,
+        tracks: TrackChoice(sourceId: chosen.start.id),
+      ),
+    );
     return PickStart.begun;
   }
 
