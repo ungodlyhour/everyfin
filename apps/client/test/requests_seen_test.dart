@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/components/shelf_row.dart';
+import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/requests/outside_list.dart';
 import 'package:core/core.dart';
@@ -13,6 +14,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'discover_server.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
+import 'language_files.dart';
 import 'outside_server.dart' show halfThere;
 import 'seerr_server.dart';
 
@@ -87,7 +89,12 @@ Map<String, Object?> _suggestions() {
   };
 }
 
+ShelfRow _suggestionRow(WidgetTester tester) =>
+    tester.widgetList<ShelfRow>(find.byType(ShelfRow)).firstWhere((row) => row.title == 'Suggestions for you');
+
 void main() {
+  setUpAll(useTestLanguages);
+
   testWidgets('a phone shows the number waiting on Discover until the last is decided', (tester) async {
     final wish = Wish(1);
     final ctx = await startWith(tester, DiscoverServer([wish]), phone: const Size(390, 844));
@@ -193,15 +200,69 @@ void main() {
     });
   }
 
+  testWidgets('Show all stops listening to suggestions when the language replaces the navigator', (tester) async {
+    final ctx = await startWith(tester, DiscoverServer([], permissions: 32), answers: _suggestions());
+    final session = ctx.session;
+    final row = session.mixed.row;
+    final before = row.listenerCount;
+    await ctx.openPlace('Search');
+    _suggestionRow(tester).onShowAll!();
+    await ctx.settle();
+    expect(find.byType(OutsideListScreen), findsOneWidget);
+
+    await tester.runAsync(() => loadStrings(session.preferences.reading..language.value = 'da'));
+    await ctx.settle();
+    expect(find.text('Hjem'), findsOneWidget);
+    expect(ctx.session, same(session));
+    expect(row.listenerCount, before);
+    await ctx.finish();
+  });
+
+  for (final when in ['before', 'just before', 'during']) {
+    testWidgets('Show all cannot show suggestions cleared $when opening', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer([], permissions: 32), answers: _suggestions());
+      await ctx.openPlace('Search');
+      final open = _suggestionRow(tester).onShowAll!;
+      if (when == 'during') {
+        open();
+      }
+      ctx.session.mixed.row.value = null;
+      if (when == 'before') {
+        await ctx.settle();
+      }
+      if (when != 'during') {
+        open();
+      }
+      await ctx.settle();
+      expect(find.byType(OutsideListScreen), findsNothing);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a missing suggestion is announced once with either the caption or the plus', (tester) async {
+    final ctx = await startWith(tester, DiscoverServer([], permissions: 32), answers: _suggestions());
+    await ctx.openPlace('Search');
+    void check() {
+      final label = tester.getSemantics(find.byIcon(AppIcons.add).first).label;
+      expect('Not in your library'.allMatches(label), hasLength(1), reason: label);
+    }
+
+    check();
+    _suggestionRow(tester).onShowAll!();
+    await ctx.settle();
+    expect(find.text('2010'), findsWidgets);
+    check();
+    await ctx.finish();
+  });
+
   testWidgets('Show all hides suggestions as soon as a library is restricted', (tester) async {
     final ctx = await startWith(tester, DiscoverServer([], permissions: 32), answers: _suggestions());
     await ctx.openPlace('Search');
-    final row = tester
-        .widgetList<ShelfRow>(find.byType(ShelfRow))
-        .firstWhere((row) => row.title == 'Suggestions for you');
-    row.onShowAll!();
+    _suggestionRow(tester).onShowAll!();
     await ctx.settle();
     final grid = find.byType(OutsideListScreen);
+    await ctx.session.mixed.load(renew: true);
+    await ctx.settle();
     expect(find.descendant(of: grid, matching: find.text('Film 12')), findsWidgets);
     ctx.session.profile.user.value = UserDto.of(
       id: 'u1',

@@ -142,6 +142,16 @@ class ItemCard extends StatelessWidget {
 
   Widget _card(BuildContext context, Caption words, DateTime? arrival) {
     final (:title, :detail) = words;
+    final picture = _isNamePicture
+        ? _NamePicture(item.name ?? '')
+        : ItemPicture(
+            item: item,
+            artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
+            width: size.width,
+            // A person's name fits only below.
+            name: item.type == BaseItemKind.person || shape == CardShape.round ? null : item.name,
+            isCountingNew: isCountingNew,
+          );
     return PictureCard(
       size: size,
       title: title,
@@ -154,16 +164,7 @@ class ItemCard extends StatelessWidget {
       isFocused: isFocused,
       isRound: shape == CardShape.round,
       isChosen: isChosen,
-      picture: _isNamePicture
-          ? _NamePicture(item.name ?? '')
-          : ItemPicture(
-              item: item,
-              artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
-              width: size.width,
-              // A person's name fits only below.
-              name: item.type == BaseItemKind.person || shape == CardShape.round ? null : item.name,
-              isCountingNew: isCountingNew,
-            ),
+      picture: item.isOutside && hasTitle && detail == t('not_in_library') ? ExcludeSemantics(child: picture) : picture,
     );
   }
 }

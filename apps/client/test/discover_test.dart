@@ -43,6 +43,25 @@ extension on TestContext {
 }
 
 void main() {
+  testWidgets('Waiting goes when access is lost while the next row is still loading', (tester) async {
+    final held = Completer<Object?>();
+    final server = DiscoverServer([Wish(1)], rows: const [6]);
+    const genres = 'GET /api/v1/genres/movie';
+    final ctx = await openDiscover(tester, server, answers: {genres: held});
+    expect(titles(tester).first, 'Waiting for approval');
+    expect(find.text('Ann 2'), findsOneWidget);
+    ctx.server.answers['GET /api/v1/auth/me'] = newSeerrPerson(permissions: 32);
+    await ctx.session.seerr.refreshPerson();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(titles(tester), isNot(contains('Waiting for approval')));
+    expect(find.text('Wish 1'), findsNothing);
+    held.complete(server.answers[genres]);
+    await ctx.settle();
+    expect(titles(tester), contains('Film genres'));
+    await ctx.finish();
+  });
+
   group('the tab', () {
     testWidgets('is not there without the service', (tester) async {
       final ctx = TestContext(tester, DiscoverServer([Wish(1)]).answers);

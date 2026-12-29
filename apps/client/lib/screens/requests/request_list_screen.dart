@@ -38,9 +38,8 @@ void openRequests(BuildContext context, {required RequestFilter filter}) =>
 
 /// The lists there are for someone.
 List<RequestFilter> requestFiltersOf(SeerrPerson? person) => [
-  if (person?.canDecide ?? false) RequestFilter.waiting,
-  if (person?.canSeeOthers ?? false) RequestFilter.all,
-  RequestFilter.own,
+  for (final filter in RequestFilter.values)
+    if (filter.allows(person)) filter,
 ];
 
 String describeFilter(RequestFilter filter) => switch (filter) {
@@ -74,7 +73,11 @@ class _RequestListScreenState extends State<RequestListScreen> {
     _openLists();
     _stops = [
       _session.seerr.moves.listen((_) => setState(_openLists)),
-      _session.seerr.rights.listen((_) => setState(_openLists)),
+      _session.seerr.rights.listen((_) {
+        if (RequestFilter.values.any((filter) => _lists.containsKey(filter) != filter.allows(_session.seerr.person))) {
+          setState(_openLists);
+        }
+      }),
       _session.requests.acts.listen((_) => _lists.forEach(_renew)),
       // Someone who was signed out is back.
       _session.seerr.state.listen((state) {

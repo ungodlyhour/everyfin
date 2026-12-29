@@ -26,24 +26,24 @@ void openOutsideList(
   required PagedList<BaseItemDto> items,
   Observable<Shelf?>? suggestions,
 }) {
-  final navigator = Navigator.of(context);
-  final route = screenRoute<void>(OutsideListScreen(title: title, items: items));
-  final stop = suggestions?.listen((row) {
-    if (row == null && route.isActive) {
-      navigator.removeRoute(route);
-    }
-  });
-  unawaited(navigator.push(route).whenComplete(() => stop?.call()));
+  if (suggestions != null && suggestions.value?.items.value != items.firstPage) {
+    return;
+  }
+
+  final screen = OutsideListScreen(title: title, items: items, suggestions: suggestions);
+  unawaited(Navigator.of(context).push(screenRoute<void>(screen)));
 }
 
 class OutsideListScreen extends StatelessWidget {
-  const OutsideListScreen({super.key, required this.title, required this.items});
+  const OutsideListScreen({super.key, required this.title, required this.items, this.suggestions});
 
   /// Everything of a genre, studio or network.
   OutsideListScreen.about(BuildContext context, BaseItemDto subject, {super.key})
-    : title = subject.name ?? '',
+    : suggestions = null,
+      title = subject.name ?? '',
       items = SessionScope.of(context).requests.newList(SeerrList.about(subject.outside!));
 
+  final Observable<Shelf?>? suggestions;
   final String title;
   final PagedList<BaseItemDto> items;
 
@@ -52,6 +52,7 @@ class OutsideListScreen extends StatelessWidget {
     final requests = SessionScope.of(context).requests;
     final room = Room.of(context);
     return OutsideGate(
+      whilePresent: suggestions,
       child: ColoredBox(
         color: Palette.background,
         child: Column(

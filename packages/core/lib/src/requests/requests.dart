@@ -21,7 +21,17 @@ import 'standing.dart';
 import 'title_cards.dart';
 
 /// Whose requests a list is about.
-enum RequestFilter { waiting, all, own }
+enum RequestFilter {
+  waiting,
+  all,
+  own;
+
+  bool allows(SeerrPerson? person) => switch (this) {
+    waiting => person?.canDecide ?? false,
+    all => person?.canSeeOthers ?? false,
+    own => true,
+  };
+}
 
 const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
 
@@ -139,7 +149,7 @@ class Requests {
   final _titles = <(OutsideRef, int, LanguageTag), Future<OutsideTitle>>{};
 
   /// The same for pages of requests. After a decision every list of them wants the newest.
-  final _pages = <(RequestFilter, int, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
+  final _pages = <(RequestFilter, int, int, int), Future<({List<RequestEntry> items, int total})>>{};
 
   late final _arrivals = ArrivalTimes(now);
 
@@ -1022,7 +1032,7 @@ class Requests {
       filter == RequestFilter.own ? own.list : PagedList(pageSize: shelfLimit, load: _loader(filter));
 
   PageLoader<RequestEntry> _loader(RequestFilter filter) => (start, limit) {
-    final question = (filter, start, limit, _turn, _connection.rights.value);
+    final question = (filter, start, limit, _turn);
     return _pages[question] ??= _askForRequests(
       filter,
       start: start,
@@ -1048,7 +1058,7 @@ class Requests {
         limit: limit,
       ),
     );
-    if (filter != RequestFilter.own && rights != _connection.rights.value) {
+    if (asked < _firstTurn || rights != _connection.rights.value && !filter.allows(_connection.person)) {
       return (items: <RequestEntry>[], total: 0);
     }
 
@@ -1057,10 +1067,8 @@ class Requests {
     }
     final received = [for (final (:request, :report) in answer.entries) (request: request, report: _tell(report))];
     final entries = filter == RequestFilter.own && asked == _turn ? own.reconcile(before, received) : received;
-    if (asked >= _firstTurn) {
-      _learn(_summarizeTitles(entries), asked: asked);
-      _followKept(entries.map((entry) => entry.report));
-    }
+    _learn(_summarizeTitles(entries), asked: asked);
+    _followKept(entries.map((entry) => entry.report));
     final total = answer.total + extra + entries.length - received.length;
     return (items: entries.length > limit ? entries.sublist(0, limit) : entries, total: total);
   }

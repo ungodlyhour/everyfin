@@ -23,7 +23,7 @@ class Discover {
     connection.state.listen(_onState);
     requests.own.revision.listen((_) => _receive());
     connection.moves.listen((_) => _reset());
-    connection.rights.listen((_) => _lists.clear());
+    connection.rights.listen((_) => _lists.removeWhere((filter, _) => !filter.allows(connection.person)));
     requests.waiting.listen((_) => _onCount());
     requests.acts.listen((_) => _onAct());
     requests.cards.revision.listen((_) => _onCard());
@@ -176,10 +176,9 @@ class Discover {
 
   Future<List<RequestEntry>> _startList(RequestFilter filter, {required int limit}) async {
     final turn = _turn;
-    final rights = _connection.rights.value;
     final list = _requests.newRequestList(filter);
     final entries = await list.take(limit);
-    if (turn == _turn && rights == _connection.rights.value) {
+    if (turn == _turn && filter.allows(_connection.person)) {
       _lists[filter] = list;
     }
     return entries;
@@ -188,7 +187,7 @@ class Discover {
   /// Keep the current lines visible while renewing an old answer.
   PagedList<RequestEntry> openList(RequestFilter filter) {
     if (filter == RequestFilter.own) {
-      unawaited(ensureOwn());
+      unawaited(_requests.own.ensure(opening: true));
       return _requests.own.list;
     }
 
@@ -203,7 +202,13 @@ class Discover {
       return;
     }
 
-    _waiting = _requests.waiting.value > 0 ? _waiting ?? _newWaiting() : null;
+    if (_requests.waiting.value > 0) {
+      _waiting ??= _newWaiting();
+    } else {
+      // Shelves can still be showing this row until the next one loads.
+      _waiting?.shelf.items.value = const [];
+      _waiting = null;
+    }
     shelves.show([?_waiting?.shelf, ?_own?.shelf, ?mixed?.row.value, ...rows]);
   }
 

@@ -15,7 +15,8 @@ import 'discover_server.dart';
 import 'harness.dart';
 import 'language_files.dart';
 import 'music_server.dart' show newSong;
-import 'outside_server.dart' show halfThere;
+import 'outside.dart' show newOutsideFilm;
+import 'outside_server.dart' show halfThere, newRequestAnswer;
 import 'seerr_server.dart';
 
 Wish _loading(int number) =>
@@ -192,6 +193,39 @@ void main() {
     await ctx.settle();
     expect(find.text('Film 6 has arrived'), findsOneWidget);
     expect(find.text('Wish 7'), findsNothing);
+    expect(_checks(ctx), 3);
+    await ctx.finish();
+  });
+
+  testWidgets('Discover retries do not hurry the first answer about my requests', (tester) async {
+    const away = ServerUnreachable('silent');
+    final ctx = await openDiscover(
+      tester,
+      DiscoverServer([], permissions: 32),
+      answers: {_mine: away, 'GET /api/v1/settings/discover': away},
+    );
+    for (var i = 0; i < 24; i++) {
+      await ctx.settle(retryDelay);
+    }
+    expect(ctx.server.to('/api/v1/settings/discover').length, greaterThan(5));
+    expect(_checks(ctx), 5);
+    await ctx.finish();
+  });
+
+  testWidgets('a local request does not count as the first answer about my requests', (tester) async {
+    final ctx = await startWith(
+      tester,
+      DiscoverServer([Wish(11, askerId: 1)], permissions: 32),
+      answers: {
+        _mine: const ServerUnreachable('silent'),
+        'POST /api/v1/request': ApiResponse(201, newRequestAnswer(1)),
+      },
+    );
+    await ctx.session.requests.ask(OutsideTitle(item: newOutsideFilm()), is4k: false);
+    await ctx.settle();
+    expect(ctx.session.requests.own.entries.single.standing, Standing.waiting);
+    expect(_checks(ctx), 2);
+    await ctx.settle(requestRefresh);
     expect(_checks(ctx), 3);
     await ctx.finish();
   });

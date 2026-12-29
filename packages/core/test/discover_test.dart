@@ -63,6 +63,29 @@ void main() {
     for (final item in rowOf(sut, kind).items.value ?? const <BaseItemDto>[]) item.name,
   ];
 
+  test('an extra right leaves the Waiting page on its way', () async {
+    final held = Completer<Object?>();
+    final (:server, :sut, requests: _, :connection) = newDiscover({
+      _count: const {'pending': 1},
+      _all: held,
+    });
+    await sut.load();
+    final row = rowOf(sut, ShelfKind.waitingRequests);
+    final reading = row.ensure();
+    await pumpEventQueue();
+    server.me = {...server.me, 'permissions': 16 | 32 | 16384};
+    await connection.refreshPerson();
+    final list = sut.openList(RequestFilter.waiting);
+    final opening = list.ensure(0);
+    await pumpEventQueue();
+    held.complete(newEntries([newRequest(4, asker: 3)]));
+    await Future.wait([reading, opening]);
+    expect(list[0]?.request.id, 4);
+    expect(row.items.value, hasLength(1));
+    expect(sut.openList(RequestFilter.waiting)[0]?.request.id, 4);
+    expect(server.to('/api/v1/request'), hasLength(1));
+  });
+
   for (final filter in [RequestFilter.all, RequestFilter.waiting]) {
     test('losing access clears the ${filter.name} list and a late answer cannot restore it', () async {
       final others = newEntries([newRequest(4, asker: 3)]);

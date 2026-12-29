@@ -430,8 +430,8 @@ class _ShelfViewState extends State<_ShelfView> {
       title: nameOutside(item),
       detail: t('not_in_library'),
     ),
-    ShelfKind.waitingRequests => captionWaiting(_requests, item, _entryOf(item)!),
-    ShelfKind.ownRequests => switch (_entryOf(item)) {
+    ShelfKind.waitingRequests || ShelfKind.ownRequests => switch (_entryOf(item)) {
+      final entry? when widget.shelf.kind == ShelfKind.waitingRequests => captionWaiting(_requests, item, entry),
       final entry? => captionOwn(_requests, item, entry),
       null => captionOutside(_requests, item),
     },
@@ -473,6 +473,10 @@ class _ShelfViewState extends State<_ShelfView> {
     return open == null
         ? null
         : () {
+            if (!mounted) {
+              return;
+            }
+
             widget.onShowAll();
             open();
           };

@@ -38,6 +38,7 @@ class OwnRequests {
   final _watching = <Object, Duration?>{};
   late PagedList<RequestEntry> list = _newList();
   DateTime? _askedAt;
+  bool _answered = false;
   Timer? _next;
 
   /// Before Home opens, other pages can ask but no automatic checks run.
@@ -54,6 +55,7 @@ class OwnRequests {
         if (page == list) {
           _askedAt = now();
           if (received) {
+            _answered = true;
             _publish();
           } else {
             _plan();
@@ -68,6 +70,7 @@ class OwnRequests {
   void clear() {
     _next?.cancel();
     _askedAt = null;
+    _answered = false;
     _pending.clear();
     _extra = 0;
     list = _newList();
@@ -94,7 +97,7 @@ class OwnRequests {
   }
 
   Duration? get _pace {
-    if (list.firstPage == null && list.failure != null) {
+    if (!_answered && _askedAt != null) {
       return requestRefresh;
     }
 
@@ -142,8 +145,8 @@ class OwnRequests {
     }
   }
 
-  Future<void> ensure() async {
-    if (list.firstPage == null || _askedAt == null || now().difference(_askedAt!) >= (_pace ?? waitingLife)) {
+  Future<void> ensure({bool opening = false}) async {
+    if (_askedAt == null || opening && !_answered || now().difference(_askedAt!) >= (_pace ?? waitingLife)) {
       await refresh();
     }
   }
