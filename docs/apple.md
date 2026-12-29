@@ -221,3 +221,17 @@ TRY_SIGNING=yes FOR_SHOPS=yes APPLE_KEYS=<new folder> tool/build_ios.sh
 ```
 
 No device and no shop takes what comes of that.
+
+## Lending GitHub a Mac of one's own
+
+GitHub has few Macs, and a job gives up when it gets none within 15 minutes. While this runs, the jobs of a release and of TestFlight go to a Mac of one's own instead:
+
+```sh
+MAC=<name as ssh knows it> tool/lend_mac.sh 3
+```
+
+The number is how many jobs it takes, one after the other. Start it first and the workflow right after. The Mac has to be awake and on power, with the lid open. When it falls away in the middle, start the job again: GitHub's Macs are asked then.
+
+**This repository is public, so never leave a runner standing.** Whoever may start a job here could then run anything on that Mac. The script makes one for a single job, under a name nobody can know before, and pull requests never get there. As a second lock, **Settings**, **Actions**, **General**, "Approval for running fork pull request workflows" stays on "all external contributors".
+
+The keys of Apple are on that Mac for as long as a job signs, in a folder of the job and a keychain of their own, and are gone with it.
