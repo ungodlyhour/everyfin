@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.9.0
+
+Discover is right beside Home, and what you requested is on the home page. A message tells you when it has arrived. Suggestions also have titles your library lacks, with a plus. Whoever approves requests sees who asked, and how many episodes would come.
+
 ## 0.8.0
 
 With our plugin, a home page can be as simple as six large pictures, numbered like the buttons of a remote. Someone you trust can put a film there from their own phone. On Linux, one press now updates Everyfin, also in the Steam Deck's Game Mode.
