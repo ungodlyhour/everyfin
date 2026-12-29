@@ -22,15 +22,27 @@ if [[ -z $device ]]; then
 fi
 trap 'xcrun simctl shutdown "$device" || true' EXIT
 echo "Starting${line%%(*}"
-xcrun simctl boot "$device"
-# It says what it waits for.
-xcrun simctl bootstatus "$device"
-echo "Installing"
-xcrun simctl install "$device" "$app"
-echo "Opening"
 began=$(mktemp)
-# It answers with the ID of the app and the number of its process, which is one of this Mac.
-started=$(xcrun simctl launch "$device" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")")
+
+# limited <seconds> <command>. A Mac has no timeout of its own.
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+# What launch answers with is the ID of the app and the number of its process, which is one of this Mac.
+open_app() {
+  xcrun simctl boot "$device" &&
+    limited 360 xcrun simctl bootstatus "$device" && # It says what it waits for.
+    echo "Installing" &&
+    limited 90 xcrun simctl install "$device" "$app" &&
+    echo "Opening" &&
+    started=$(limited 90 xcrun simctl launch "$device" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")")
+}
+
+# At GitHub any of these can hang for good. A device that starts anew has got over that.
+if ! open_app; then
+  echo "The simulated device does not answer. Once more."
+  limited 60 xcrun simctl shutdown "$device" || true
+  open_app
+fi
 number=${started##* }
 for ((left = patience; left > 0; left--)); do
   if ! kill -0 "$number" 2>/dev/null; then
