@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.8.0
+
+With our plugin, a home page can be as simple as six large pictures, numbered like the buttons of a remote. Someone you trust can put a film there from their own phone. On Linux, one press now updates Everyfin, also in the Steam Deck's Game Mode.
+
 ## 0.7.0
 
 Game controllers work everywhere there is a screen for them. Folding phones use both halves, and stand half open with the picture above and the controls below. Trackpads scroll the way your fingers go. Channels start about a second sooner on iPhones, iPads and Apple TV.
