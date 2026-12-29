@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include "device.h"
 #include "links.h"
 #include "window.h"
 
@@ -67,8 +68,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int show) {
     return EXIT_SUCCESS;
   }
 
-  // The taskbar puts the window with the shortcut that has the same ID.
-  SetCurrentProcessExplicitAppUserModelID(APPLICATION_ID);
+  // A package already has its own ID for the taskbar and media controls. Only the installer's shortcut needs ours.
+  if (!is_packaged()) {
+    SetCurrentProcessExplicitAppUserModelID(APPLICATION_ID);
+  }
   // A browser is opened through this.
   if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {
     return EXIT_FAILURE;

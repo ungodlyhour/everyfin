@@ -101,7 +101,7 @@ The app says when a new version is there, and opens the page to download it from
 
 If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
 
-On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store.
+On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store. If you switch to the Store copy, close the other copy first and sign in once more. The Store copy keeps its own settings and sign-ins.
 
 ## Trying it on a Mac
 

@@ -34,7 +34,7 @@ In a terminal on a Mac: `open 'everyfin://title/<server>/<title>?play=1'`.
 
 ## On Linux and Windows
 
-The desktop knows the address once the app is installed. On Linux the desktop file says so, which an AppImage only brings to the desktop with a program such as AppImageLauncher. On Windows the installer does it, and the portable version does not.
+The desktop knows the address once the app is installed. On Linux the desktop file says so, which an AppImage only brings to the desktop with a program such as AppImageLauncher. On Windows both the installer and the Microsoft Store package register it. Unpacking the zip leaves that choice alone.
 
 - Linux: `xdg-open 'everyfin://title/<server>/<title>?play=1'`
 - Windows: `start "" "everyfin://title/<server>/<title>?play=1"`

@@ -8,7 +8,7 @@
 
 namespace {
 
-// The installer tells Windows whose addresses with this are.
+// The installer and the package manifest tell Windows whose addresses with this are.
 constexpr char kScheme[] = "everyfin:";
 
 }  // namespace

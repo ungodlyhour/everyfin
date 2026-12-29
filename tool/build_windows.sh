@@ -4,6 +4,7 @@
 # They land in apps/client/build/windows. Over there everything stays in one folder: WINDOWS_FOLDER, or else
 # everyfin-build in the home of whoever signs in. tool/build_windows.ps1 does the work, and says what that PC has to have.
 # DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_linux.sh.
+# FOR_SHOPS=yes brings back only everyfin.msix, with the names from Partner Center as for tool/build_windows.ps1.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 : "${WINDOWS_PC:?says where to build, as ssh knows it}"
@@ -30,10 +31,19 @@ wishes=
 for wish in "$@"; do wishes+=" $(quote "$wish")"; done
 run_there "\$env:WINDOWS_TOOLCHAIN = Join-Path (Resolve-Path $(quote "$folder")) 'toolchain'
 \$env:DEV_BRIDGE = $(quote "${DEV_BRIDGE:-}"); \$env:APP_SUFFIX = $(quote "${APP_SUFFIX:-}")
+\$env:FOR_SHOPS = $(quote "${FOR_SHOPS:-}")
+\$env:MSIX_IDENTITY_NAME = $(quote "${MSIX_IDENTITY_NAME:-}")
+\$env:MSIX_PUBLISHER = $(quote "${MSIX_PUBLISHER:-}")
+\$env:MSIX_PUBLISHER_DISPLAY_NAME = $(quote "${MSIX_PUBLISHER_DISPLAY_NAME:-}")
 & $(quote "$folder/src/tool/build_windows.ps1")$wishes"
 
 out=$root/apps/client/build/windows
 mkdir -p "$out"
+if [[ ${FOR_SHOPS:-} == yes ]]; then
+  scp -q "$WINDOWS_PC:$folder/src/apps/client/build/windows/everyfin.msix" "$out/"
+  du -h --apparent-size "$out/everyfin.msix"
+  exit
+fi
 rm -f "$out"/everyfin-*
 scp -q "$WINDOWS_PC:$folder/src/apps/client/build/windows/everyfin-*" "$out/"
 du -h --apparent-size "$out"/everyfin-*

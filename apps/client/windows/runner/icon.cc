@@ -19,6 +19,7 @@
 #include <string_view>
 #include <thread>
 
+#include "device.h"
 #include "resource.h"
 
 namespace {
@@ -120,6 +121,9 @@ void show_icon(HWND window, const std::string& name) {
   }
 
   show_on_window(window, icon->id);
+  if (is_packaged()) {
+    return;
+  }
   // The disk may be slow, and nobody waits for it. Whoever comes last decides.
   static std::atomic<int> wanted;
   static std::mutex turn;

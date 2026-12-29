@@ -219,6 +219,25 @@ jobs:
           name: windows
           path: apps/client/build/windows/everyfin-*
           if-no-files-found: error
+      # Build again so the installer and the zip keep their own way to look for new versions.
+      - name: Build the package for the Microsoft Store
+        shell: powershell
+        env:
+          FOR_SHOPS: 'yes'
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: tool\build_windows.ps1
+      - name: Sign a copy, install it, open it and remove it
+        shell: powershell
+        timeout-minutes: 5
+        run: tool\test_windows_package.ps1
+      # Only for Partner Center. The draft takes the other Windows files.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: microsoft-store
+          path: apps/client/build/windows/everyfin.msix
+          if-no-files-found: error
 
   draft:
     needs: [televisions-and-linux, servers, lg-tv, mac, iphone-and-ipad, apple-tv, windows]

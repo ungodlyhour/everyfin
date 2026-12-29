@@ -6,12 +6,15 @@
 # All else is fetched into .toolchain, or into the folder that WINDOWS_TOOLCHAIN names, and nothing is written outside.
 # DEV_BRIDGE=http://127.0.0.1:8787 builds the development version instead: a separate app beside the real one, with
 # settings of its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
+# FOR_SHOPS=yes makes everyfin.msix instead, for the Microsoft Store. See docs/design.md for the three names from it.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $client = "$root\apps\client"
 $bundle = "$client\build\windows\x64\runner\Release"
 $player = "$root\.toolchain\windows_player"
 $toolchain = if ($env:WINDOWS_TOOLCHAIN) { $env:WINDOWS_TOOLCHAIN } else { "$root\.toolchain\windows" }
+$shop = $env:FOR_SHOPS -eq 'yes'
+if ($shop -and $env:DEV_BRIDGE) { throw 'A build for the Microsoft Store cannot have DEV_BRIDGE' }
 
 if (-not (Test-Path "$player\version")) { throw "There is no player in $player" }
 
@@ -62,13 +65,15 @@ Install-Tool git { param($file, $folder) Invoke-Program tar.exe @('-xf', $file, 
 $flutter_version = Install-Tool flutter {
   param($file, $folder) Invoke-Program tar.exe @('-xf', $file, '-C', $folder, '--strip-components', '1')
 }
-# Its installer can also be told to change nothing but a folder.
-Install-Tool innosetup {
-  param($file, $folder)
-  $silent = '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`""
-  $setup = Start-Process $file $silent -Wait -PassThru
-  if ($setup.ExitCode -ne 0) { throw "Inno Setup could not be unpacked: $($setup.ExitCode)" }
-} | Out-Null
+if (-not $shop) {
+  # Its installer can also be told to change nothing but a folder.
+  Install-Tool innosetup {
+    param($file, $folder)
+    $silent = '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$folder`""
+    $setup = Start-Process $file $silent -Wait -PassThru
+    if ($setup.ExitCode -ne 0) { throw "Inno Setup could not be unpacked: $($setup.ExitCode)" }
+  } | Out-Null
+}
 
 $expected = Read-Setting "$PSScriptRoot\env.sh" '^flutter_version=(.+)$'
 if ($flutter_version -ne $expected) { throw "tool/toolchain/windows.txt has Flutter $flutter_version, tool/env.sh $expected" }
@@ -86,6 +91,7 @@ if ($env:DEV_BRIDGE) {
 } else {
   $env:APP_SUFFIX = ''
 }
+if ($shop) { $wishes += '--dart-define=FOR_SHOPS=yes' }
 
 Push-Location $client
 try {
@@ -99,6 +105,10 @@ Copy-Item "$player\lib\*.dll" $bundle
 Copy-Item "$player\licences" $bundle -Recurse
 
 $out = "$client\build\windows"
+if ($shop) {
+  & "$PSScriptRoot\toolchain\windows_package.ps1" $bundle $version "$out\everyfin.msix"
+  return
+}
 Remove-Item "$out\everyfin-*" -Recurse -Force
 # In a folder of its own, so that whoever unpacks it where they are does not have the files lying about.
 $folder = "$env:TEMP\zip\Everyfin"

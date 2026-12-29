@@ -1043,7 +1043,7 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 - **Sizes** are up to the app on every screen (`PerMonitorV2`). The place of the window is kept in points of the screen, together with the scale of that, both from one start to the next and while the app fills the screen. When it is used again it is made to fit the screen that is there now. On the way to a screen of another scale Windows also wants another size for the window, so it is put there twice.
 - **A video that ends** takes the window out of full screen, wherever that is by then. Windows would show it and bring it to the front for that. So one that was put away stays so, and one that is closing stays hidden.
 - **Full screen comes back** with the next start, because Microsoft [asks](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-window-mgt) for every window to be shown again in the state it was closed in. What is kept is what the app asked for last, and not how the window looks at the end: one that is closing has gone out of sight, so a video that ends then no longer changes it. The window has the size of the screen before Flutter draws the first picture, so nobody sees it grow. Whoever has the app start put away gets it put away, but as the window it was, over the whole screen or maximised. A plain one instead would also be what is kept for the next start.
-- **Settings** are in `%LOCALAPPDATA%\<ID of the app>`, which does not go along to other computers of a company. Only the account itself and the system may open the folder, whatever goes for the folders around it. Windows lets everyone pass through a closed folder to a file that is open to them. So when the rights of the folder are not the ones the app gives it, those of all that is in there are set anew (0.3 seconds for 5,000 pictures). At any other start it only looks.
+- **Settings** for the installer and zip are in `%LOCALAPPDATA%\<ID of the app>`, which does not go along to other computers of a company. Only the account itself and the system may open the folder, whatever goes for the folders around it. Windows lets everyone pass through a closed folder to a file that is open to them. So when the rights of the folder are not the ones the app gives it, those of all that is in there are set anew (0.3 seconds for 5,000 pictures). At any other start it only looks.
 - **The settings are also sealed** with the data protection of Windows (DPAPI), because they hold the sign-ins. The rights of a folder count only while this Windows runs. The seal also holds on a disk that was taken out, in a backup, and for another administrator. It does not hold against a program that the same person starts. The price: when an administrator sets a new password for someone, Windows can no longer open it, and that person signs in again. The old file stays beside the new one, because Windows opens it again once the old password is back. Then it only has to get its name back. Where Windows seals nothing, the settings are kept as text, and the report says so. Pictures are not sealed.
 - **No time zone of its own.** Windows has one for all programs, so nobody is asked for one.
 
@@ -1067,7 +1067,12 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 
 **The installer** is made with Inno Setup. Its licence allows this for a free app, and it can be unpacked into a folder without leaving anything elsewhere, which was checked. It asks for no rights, closes a copy that runs, replaces it and writes down what it did for removing it. The others were worse for this: NSIS leaves all of that to us, WiX wants a fee from whoever earns money with it, and needs .NET, Velopack needs .NET, and an MSIX package only installs once it is signed.
 
-**The Microsoft Store** comes later. It wants an account with a proof of identity, the name reserved, an MSIX package with the identity that the Store gives out, and a server that its reviewers can sign in to. Microsoft signs what is in there, so no warning comes, and Smart App Control lets it through. Settings would then lie in the folder of the package, so whoever changes over signs in again, unless we do something about it.
+**In [the Microsoft Store package](#microsoft-store)** Windows gives the app an identity. The runner asks Windows whether it has one (`GetCurrentPackageFullName`).
+
+- The package has [its own local folder](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/ne-shlobj_core-known_folder_flag) at `%LOCALAPPDATA%\Packages\<package family>\LocalState\org.everyfin`. It never opens the settings of the installer or zip. On the first start `launch.dart` makes a new device ID and the person signs in once. Copying the settings would give both copies the same ID and session, so signing in or out in one could sign the other out. Resetting the Store copy starts it afresh, even if the other copy is still signed in.
+- **Start and the taskbar** take their icon from the package. Only the window can change its colours. The runner leaves the AppUserModelID that Windows gave it (`<package family>!Everyfin`) alone and never edits the installer's shortcut. The media buttons belong to that same window through `GetForWindow`.
+- **One window** still goes by `org.everyfin`, even across the two installations. The first copy stays in charge until it closes. The [protocol in the manifest](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions) passes an [`everyfin://` address](addresses.md) as the first argument, just as the installer does. A second start hands it to the first copy. Windows can ask which installation to use.
+- **No firewall rule** is added by either. Discovery asks by UDP and listens for replies on the socket that sent the question. The usual Windows firewall [allows those replies for three seconds](https://learn.microsoft.com/en-us/windows/win32/api/netfw/nf-netfw-inetfwpolicy2-get_unicastresponsestomulticastbroadcastdisabled). A policy that blocks them still applies. Someone can enter a server's address by hand.
 
 ### Browser specifics
 
@@ -2517,7 +2522,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 - **On Linux** `tool/release.sh` makes the packages for Samsung TVs, Linux and Android. It also compares what is inside with a list, and stops when something is missing or new, or names the machine it was built on. It does the same on any PC.
 - **There are two apps for Android**, `everyfin.apk` and `everyfin-car.apk` for [the screen of a car](#the-screen-of-a-car-from-a-phone), of the same version and number and with the same key. The second build finds nearly everything there from the first and takes half as long. The release stops when what they say of themselves differs in anything but the lines in `tool/toolchain/car_app.txt`. So what was looked at in one holds for the other. Every build for Android stops as well when a file that is not for a car says that it is a game or has the door for one, the bundle for Google's shop included. The text of the release says who the second app is for.
 - **A third file for Android is there for old copies alone.** Up to 0.5.0 the file for the car was the usual app with a second door, and such a copy asks for `everyfin-<version>-car.apk` and takes nothing but the usual app. So that is what it finds under this name: the usual app, with a line in it that has it say once where the car's screen has gone (`src/formerCar`). The app remembers on the device that it still has to say this, even before anybody gets to the home page. The notice waits for that page to be in view with nothing playing. The next update uses the usual file. The app for the car is `everyfin-<version>-video.apk` therefore, and only without the version is it still called `everyfin-car.apk`, so that no link breaks (`tool/describe_release.py`).
-- **The Mac app** is built on a Mac there, signed, and [handed to Apple](#signed-for-a-mac). **The Windows app** is built on Windows, with a player that was built on Linux before.
+- **The Mac app** is built on a Mac there, signed, and [handed to Apple](#signed-for-a-mac). **The Windows app** is built twice on Windows with the same player from Linux, once for the installer and zip and once for the [Microsoft Store](#microsoft-store).
 - **The app for iPhones and iPads** is built on a Mac there as well, without a signature. What is inside is compared with a list in the same way.
 - **Every file is there twice**, with its version in the name and without, but for the one that only old copies fetch. The second one keeps its address, `/releases/latest/download/everyfin.apk`, so somebody types it on a TV only once. GitHub leads there to the newest release that is not marked as a pre-release.
 - **The file for LG TVs** (`everyfin.ipk`) comes from a job of its own, `lg-tv`, which needs no key. `tool/webos_package.py` looks into it as the TV gets it: every file and everything it may ask the TV is on a list, the engine is the one that was looked at, nothing in it is of LG's kit, and the TV can start it. The same runs for every change on `main`, and there the app is also put through a pretended TV (`tool/test_webos.sh`). When the job fails there is no draft, so no release lacks the file without anybody noticing.
@@ -2564,6 +2569,40 @@ The rules are in `core` (`NewVersions`): which version is newer, when to ask, wh
 - **What a system says about the end is not certain.** It ends the app when it installs the new one, and says nothing when somebody leaves its question open. So after five minutes without a word it counts as a no.
 - **An app that is not in front may not open itself** from Android 10 on. The app tries, because older ones let it, and says beforehand what to do.
 - **Where this has run:** emulators with Android 7.1, 9 and 11, and a TV with 16, from an older copy to a newer one with the same signature, and with somebody signed in who still was afterwards. The first three asked once more, the last did not. The first two opened the app again.
+
+### Microsoft Store
+
+The `windows` job of `release.yml` keeps `everyfin.msix` in the separate `microsoft-store` artifact, outside the draft release. It is a [single x64 package](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements) for Windows 10 version 1809 and later. Microsoft signs it on publication. There is no signing key to keep.
+
+**To build it** use the same PC, Windows SDK and `.toolchain\windows_player` as for the installer. In Windows PowerShell at the top of the checkout run
+
+```powershell
+$env:FOR_SHOPS = 'yes'
+.\tool\build_windows.ps1
+Remove-Item Env:FOR_SHOPS
+```
+
+From Linux, `FOR_SHOPS=yes WINDOWS_PC=<computer> tool/build_windows.sh` brings back the same file. It lands in `apps/client/build/windows`. Flutter builds with `isForShops`, so the Store alone brings updates. The build checks the files for the address of new versions and Google's code for casting. `tool/make_icons.py` draws the logos in `apps/client/windows/msix/Assets` together with the other icons. The [SDK](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion) indexes them with `makepri` and packs them and `AppxManifest.xml` with everything from the same release folder that feeds the zip, including the player and its licences, with `makeappx`.
+
+The [package version](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements#package-version-numbering) is the version in `pubspec.yaml` with one added to the first number, which must be positive, and a zero added at the end for the Store. So `0.6.1` becomes `1.6.1.0`. Increase the app version for each update.
+
+**To try it** run `.\tool\test_windows_package.ps1 -TryIt` in Windows PowerShell as administrator in a fresh test account that allows sideloading. Use a new shell after building because the build sets its own folders in the environment. The script signs a copy with a temporary certificate, puts the certificate in Trusted People and installs the copy. It has Windows seal a choice of icon and a device ID in the settings file the installer uses. Then it starts the app with its package identity. After ten seconds it checks that the window still answers, that the file is unchanged and that the package has its own settings in `LocalState`, with a fresh device ID and no trace of that choice. Press Enter to remove the app, the dummy settings, the signed copy, the certificate and its key. GitHub does the same without the pause. This checks the installed program through `Invoke-CommandInDesktopPackage`. Try Start, links, the taskbar, playback and discovery on a desktop too. Only the published copy has Microsoft's signature.
+
+**For Partner Center** reserve Everyfin as an MSIX app. Copy all three values on the [Product identity page](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist) exactly into GitHub Actions repository variables or the environment of the build.
+
+| Partner Center | Variable |
+| --- | --- |
+| Package/Identity/Name | `MSIX_IDENTITY_NAME` |
+| Package/Identity/Publisher, including `CN=` | `MSIX_PUBLISHER` |
+| Package/Properties/PublisherDisplayName | `MSIX_PUBLISHER_DISPLAY_NAME` |
+
+With none set the package is `Everyfin.Test` for local trials. With only some set the build stops. Build again with all three and upload the unsigned `everyfin.msix` on the Packages page. Complete availability and pricing, properties, age ratings and the English listing with screenshots, [privacy](https://everyfin.org/privacy) and [support](https://everyfin.org/support). In the private notes for certification give a reachable test Jellyfin server, a test sign-in and steps to play a title. Explain the restricted capability `runFullTrust` when asked.
+
+| Capability | Why Everyfin uses it |
+| --- | --- |
+| `runFullTrust` | Everyfin runs a Win32 desktop window with Flutter and uses its native mpv libraries and Direct3D to play video. |
+| `internetClient` | Everyfin signs in to the Jellyfin server the viewer chooses and streams its media over the internet. |
+| `privateNetworkClientServer` | Everyfin discovers and connects to Jellyfin servers at home and finds and controls receivers for casting on the local network. |
 
 ### Signed for TestFlight
 

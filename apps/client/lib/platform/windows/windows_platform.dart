@@ -68,7 +68,7 @@ class WindowsPlatform extends ComputerPlatform {
     Timer(_patience, player.load);
     return WindowsPlatform._(
       computer: computer,
-      iconChoice: WindowIcon(files.store, logger, reach: IconReach.everywhere),
+      iconChoice: WindowIcon(files.store, logger, reach: isForShops ? IconReach.onWindow : IconReach.everywhere),
       files: files,
       http: http,
       layer: layer,

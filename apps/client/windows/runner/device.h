@@ -10,6 +10,9 @@
 
 #include "screen_keeper.h"
 
+// False for the installer and the zip.
+bool is_packaged();
+
 // Where the settings are.
 std::filesystem::path data_folder();
 

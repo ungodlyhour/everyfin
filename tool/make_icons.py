@@ -475,6 +475,22 @@ def make_windows_icon(svg):
     return struct.pack("<HHH", 0, 1, len(pictures)) + entries + b"".join(pictures)
 
 
+def make_store_pictures():
+    """The Store and the tiles of Windows 10 ask by scale, the taskbar and Start by size."""
+    colours = COLOURS[FIRST]
+    square = write_svg(colours)
+    for scale in (100, 125, 150, 200, 250, 300, 400):
+        for side in (44, 50, 71, 150, 310):
+            name = "StoreLogo" if side == 50 else f"Square{side}x{side}Logo"
+            yield f"{name}.scale-{scale}", square, math.ceil(side * scale / 100)
+        width, height = math.ceil(310 * scale / 100), math.ceil(150 * scale / 100)
+        yield f"Wide310x150Logo.scale-{scale}", write_start(colours, width, height, height * 2 // 3), width
+    # The icon has a background of its own, so the same one goes on dark and light taskbars.
+    for side in (16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256):
+        for form in ("", "_altform-unplated", "_altform-lightunplated"):
+            yield f"Square44x44Logo.targetsize-{side}{form}", square, side
+
+
 def find_texts():
     """Every file of text, by its place."""
     yield ROOT / "docs/icon.svg", write_svg(COLOURS[FIRST])
@@ -511,11 +527,13 @@ def find_pictures():
             yield TV_ICON / place / f"{scale}x.png", svg, [width * scale], functools.partial(draw, size=width * scale)
     for name, colours in COLOURS.items():
         yield CLIENT / f"windows/runner/icons/{name}.ico", write_svg(colours), WINDOWS_SIZES, make_windows_icon
+    for name, svg, width in make_store_pictures():
+        yield CLIENT / f"windows/msix/Assets/{name}.png", svg, [width], functools.partial(draw, size=width)
 
 
 def find_leftovers(files):
     """What a colour left behind that is no longer there."""
-    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/icons/*.icon/**/*.*", "linux/icons/*", "linux/steam/*.png", "macos/Runner/Icons/*", "windows/runner/icons/*", "tvos/Runner/Assets.xcassets/AppIcon.brandassets/**/*.*"]
+    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/icons/*.icon/**/*.*", "linux/icons/*", "linux/steam/*.png", "macos/Runner/Icons/*", "windows/runner/icons/*", "windows/msix/Assets/*", "tvos/Runner/Assets.xcassets/AppIcon.brandassets/**/*.*"]
     return [file for kind in kinds for file in CLIENT.glob(kind) if file.is_file() and file not in files]
 
 

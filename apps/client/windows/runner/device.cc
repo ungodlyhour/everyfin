@@ -1,5 +1,6 @@
 #include "device.h"
 
+#include <appmodel.h>
 #include <flutter/standard_method_codec.h>
 #include <imm.h>
 #include <shellapi.h>
@@ -16,20 +17,25 @@ namespace {
 constexpr INT_PTR kLargestShellError = 32;
 
 // On this computer only: the folder that goes along with someone to other computers would take the sign-ins there, and
-// the server knows each device by an ID of its own. The environment comes first, so that a copy for tests can be told to
-// keep its things elsewhere.
-std::filesystem::path find_local_folder() {
-  wchar_t given[MAX_PATH];
-  const DWORD length = GetEnvironmentVariable(L"LOCALAPPDATA", given, MAX_PATH);
-  if (length > 0 && length < MAX_PATH) {
-    return given;
-  }
-
+// the server knows each device by an ID of its own.
+std::filesystem::path local_folder(DWORD flags) {
   wchar_t* found = nullptr;
-  const HRESULT outcome = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &found);
+  const HRESULT outcome = SHGetKnownFolderPath(FOLDERID_LocalAppData, flags, nullptr, &found);
   std::filesystem::path folder = SUCCEEDED(outcome) ? found : L"";
   CoTaskMemFree(found);
   return folder;
+}
+
+std::filesystem::path find_data_folder() {
+  if (is_packaged()) {
+    return local_folder(KF_FLAG_FORCE_APP_DATA_REDIRECTION | KF_FLAG_CREATE) / APPLICATION_ID;
+  }
+
+  // The environment comes first, so that a copy for tests can be told to keep its things elsewhere.
+  wchar_t given[MAX_PATH];
+  const DWORD length = GetEnvironmentVariable(L"LOCALAPPDATA", given, MAX_PATH);
+  const auto local = length > 0 && length < MAX_PATH ? std::filesystem::path(given) : local_folder(KF_FLAG_DEFAULT);
+  return local / APPLICATION_ID;
 }
 
 std::string to_utf8(const std::filesystem::path& path) { return path.u8string(); }
@@ -45,8 +51,13 @@ flutter::EncodableValue find_folders() {
 
 }  // namespace
 
+bool is_packaged() {
+  UINT32 length = 0;
+  return GetCurrentPackageFullName(&length, nullptr) == ERROR_INSUFFICIENT_BUFFER;
+}
+
 std::filesystem::path data_folder() {
-  static const std::filesystem::path folder = find_local_folder() / APPLICATION_ID;
+  static const auto folder = find_data_folder();
   return folder;
 }
 

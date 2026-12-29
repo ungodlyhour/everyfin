@@ -1418,7 +1418,8 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 | Android TV, Google TV, Fire TV | On the start page, as the icon and as the wide picture, both with the name. Some start pages show it only after the TV was off, and the page says so |
 | iPhone, iPad | Everywhere that iOS shows the app. iOS says so itself, and wants an "OK" for that |
 | Mac | In the Dock and with Cmd+Tab, while the app is open. Everywhere else it stays the one that it came with, and so does the app itself for as long as it is closed |
-| Windows | On the window, on the taskbar and in the Start menu, for good. An app that was pinned to the taskbar keeps the icon it had then, until somebody pins it again. The page says so. The program itself keeps the one that it came with |
+| Windows, from the installer or zip | On the window, on the taskbar and in the Start menu, for good. An app that was pinned to the taskbar keeps the icon it had then, until somebody pins it again. The page says so. The program itself keeps the one that it came with |
+| Windows, from the Microsoft Store | On the window. Start and the taskbar keep the icon that came with the app |
 | Linux, on X11 | On the window and wherever the desktop shows that, while the app is open. A desktop that has the app in its menu may go on showing the first one, on the taskbar or everywhere, and the page says so |
 | Linux, in GNOME and on Wayland | Nowhere. The desktop takes the icon from what is installed, so the settings have no such page |
 | TVs from Samsung and LG | Nowhere, for the same reason |
@@ -2046,7 +2047,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - The app needs Windows 11, or Windows 10 from version 1809 on, and a 64-bit processor from Intel or AMD. Nothing else has to be installed, no Visual C++ and no .NET.
 - The installer takes one press, is for one person and asks for no administrator. The app is in the start menu then, and nowhere else. A folder out of a zip does the same wherever it is put, with the same settings.
 - A new version goes over the old one, also while that runs: it closes as with its button, and everybody stays signed in. Files that the new version no longer has are gone.
-- Removing it asks first, then closes it as well, and asks whether the settings and sign-ins should go. "No" is what Enter does. Apart from those, nothing of it is left.
+- Removing the copy from the installer asks first, then closes it as well, and asks whether the settings and sign-ins should go. "No" is what Enter does. Apart from those, nothing of it is left.
 - Alt+F4 closes the window, and Alt with the space bar opens its menu. Alt alone does nothing, and no key makes Windows beep. The window goes to a half of the screen, to its top and back as every other one does.
 - A media key counts once, with the app in front and behind another window.
 - The title bar is dark, whatever colours the rest of Windows has.
@@ -2128,6 +2129,13 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Without Steam the row says so and does nothing. Where Steam is a Flatpak it says why it cannot open Everyfin.
 
 **Check:** on a Steam Deck in Desktop Mode, open a download, sign in and say yes. Check that the download is still there. Start the copy from the menu and then from the library in Game Mode. Look at the two covers, the wide picture, the name and the icon. Remove one picture and add it again from Settings. There is still just one entry. Change a menu icon, remove the menu entry and check that the changed icon and both copies stay. On another first run say "Not now", reopen the app and do it from Settings. Try with a file in the way and check that both files stay as they were. Try a copy from a package, Gear Lever, a computer without Steam and one with only the Flatpak.
+
+### DSK-22: Everyfin from the Microsoft Store
+
+- The Store installs Everyfin and brings new versions (VER-1). The Store copy has its own settings and device ID. Whoever moves from the installer or zip signs in once. Signing in or out in one copy leaves the other alone. Resetting the Store copy clears its sign-ins.
+- Opening Everyfin again, including by an `everyfin://` address, brings the same window to the front. Finding servers, casting and the media buttons work as with the installer.
+
+**Check:** sign in with the copy from the installer, change its icon and close it. Install the Store copy and open it from Start. It has the original icon and asks for a server. Sign in to the same account. The server lists two devices. About has no offer to look for updates. Pin it and open a title by its address twice. There is one window and one icon for the running app on the taskbar. Try Pause and Play in the media panel. Find a server at home and cast a film with the usual firewall on. Sign out and update through the Store. It stays signed out. Sign in again, then reset the Store copy in Windows. Open it again. It asks for a server. Close it and open the earlier copy. Its icon and sign-in are still there.
 
 ## On phones and tablets
 
