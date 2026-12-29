@@ -46,6 +46,12 @@ void main() {
     expect((sut.canSeekGrowing, sut.isReported), (true, true));
   });
 
+  test('has channels in pieces that are ready once the server has listened to them', () {
+    final profile = mapDeviceProfile(readCapabilities(_today), maxBitrate: 8000000, isLive: true);
+
+    expect(profile.transcodingProfiles.first.segmentLength, 2);
+  });
+
   test('the oldest one keeps to what its chip decodes, whatever AVPlayer names', () {
     final sut = readCapabilities(_oldest);
 

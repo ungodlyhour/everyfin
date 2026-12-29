@@ -154,6 +154,8 @@ PlaybackCapabilities readCapabilities(Map<String, Object?> facts) {
     segmentVideoCodecs: ['h264', ...deep],
     // Repackaged, AVPlayer does not know MP3.
     segmentAudioCodecs: [...sound.where((codec) => codec != 'mp3')],
+    // One is ready as soon as the server has listened to the channel.
+    channelPieceSeconds: 2,
     maxAudioChannels: _mostChannels,
     audioContainers: _songs,
     canSeekGrowing: true,
