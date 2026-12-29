@@ -65,6 +65,8 @@ test -s /usr/share/icons/hicolor/scalable/apps/org.everyfin.svg
 test -s /usr/share/licenses/everyfin-bin/sources.txt
 test -s /usr/share/licenses/spdx/MPL-2.0.txt
 test -s "$app/share/licences/mpv.txt"
+test -s "$app/share/applications/org.everyfin.desktop"
+test -s "$app/share/everyfin/steam/portrait.png"
 test -f "$app/managed"
 cmp src/squashfs-root/usr/everyfin /usr/bin/everyfin
 if ! ldd "$app/everyfin" "$app"/lib/*.so* "$app"/lib/stand-ins/*.so* >libraries 2>&1 || grep -q 'not found' libraries; then

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:client/components/zoom_host.dart';
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/macos/mac_platform.dart';
 import 'package:client/platform/platform.dart';
@@ -17,6 +18,21 @@ const _menus = MethodChannel('client/menus');
 const _controls = MethodChannel('client/controls');
 
 void main() {
+  test('only the copy linked from Homebrew leaves new versions to it', () async {
+    final home = await Directory.systemTemp.createTemp('brew');
+    addTearDown(() => home.delete(recursive: true));
+    final installed = Directory('${home.path}/Everyfin.app')..createSync();
+    final other = Directory('${home.path}/another.app')..createSync();
+    final link = Link('${home.path}/Caskroom/everyfin/$appVersion/Everyfin.app');
+
+    expect(await MacPlatform.isInCaskroom(installed, home.path), isFalse);
+    await link.create(installed.path, recursive: true);
+    expect(await MacPlatform.isInCaskroom(installed, home.path), isTrue);
+    expect(await MacPlatform.isInCaskroom(other, home.path), isFalse);
+    await installed.delete();
+    expect(await MacPlatform.isInCaskroom(other, home.path), isFalse);
+  }, skip: Platform.isWindows);
+
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   Future<void> tell(MethodChannel channel, String name, Object? value) =>
       messenger.handlePlatformMessage(channel.name, channel.codec.encodeMethodCall(MethodCall(name, value)), (_) {});

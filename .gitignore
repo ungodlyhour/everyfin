@@ -3,6 +3,7 @@ build/
 .toolchain/
 .test-server/
 site/public/try/
+site/public/linux/
 pubspec_overrides.yaml
 *.tpk
 *.p12

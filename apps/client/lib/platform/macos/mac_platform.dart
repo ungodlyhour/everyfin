@@ -87,6 +87,24 @@ class MacPlatform extends ComputerPlatform {
   final DeviceClock clock = AppleClock();
 
   @override
+  Future<VersionWay?> findVersionWay() async {
+    final bundle = File(Platform.resolvedExecutable).parent.parent.parent;
+    final prefix = Platform.environment['HOMEBREW_PREFIX'] ?? '/opt/homebrew';
+    return await isInCaskroom(bundle, prefix) ? null : const VersionOnPage();
+  }
+
+  /// Homebrew leaves a link to the app it installed, even with a custom applications folder.
+  @visibleForTesting
+  static Future<bool> isInCaskroom(Directory bundle, String prefix) async {
+    final link = Link('$prefix/Caskroom/everyfin/$appVersion/Everyfin.app');
+    try {
+      return await link.exists() && await FileSystemEntity.identical(await link.resolveSymbolicLinks(), bundle.path);
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  @override
   VideoPlayer get player => _player ?? const MissingPlayer();
 
   @override

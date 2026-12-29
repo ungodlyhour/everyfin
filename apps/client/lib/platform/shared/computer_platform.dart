@@ -223,5 +223,8 @@ abstract class ComputerPlatform implements ClientPlatform, WithGamepads {
   Future<void> exit() => Computer.channel.invokeMethod('close');
 
   @override
-  Future<VersionWay?> findVersionWay() async => const VersionOnPage();
+  Future<VersionWay?> findVersionWay() async {
+    final program = File(Platform.resolvedExecutable).parent;
+    return await File('${program.path}/managed').exists() ? null : const VersionOnPage();
+  }
 }

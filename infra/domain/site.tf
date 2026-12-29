@@ -27,12 +27,20 @@ resource "cloudflare_worker_version" "site" {
     name         = "_headers"
     content_type = "text/plain"
     content_file = "${path.module}/../../site/_headers"
+  }, {
+    name         = "_redirects"
+    content_type = "text/plain"
+    content_file = "${path.module}/../../site/_redirects"
   }]
 
   lifecycle {
     precondition {
       condition     = local.try_made_of == null ? false : local.try_made_of == merge(local.try_sources, { files = local.try_files })
       error_message = "site/public/try is missing, not whole, or made of something else than this checkout. tool/build_web.sh and tool/build_try.py make it."
+    }
+    precondition {
+      condition     = fileexists("${local.root}/site/public/linux/apt/InRelease") && fileexists("${local.root}/site/public/linux/rpm/repodata/repomd.xml")
+      error_message = "site/public/linux is missing, and apt and dnf would find nothing any more. tool/packages.py makes it for the newest release."
     }
   }
 }

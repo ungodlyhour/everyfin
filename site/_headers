@@ -75,3 +75,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /try/previews.*
   Cache-Control: public, max-age=31536000, immutable
+
+/linux/*
+  Cache-Control: no-cache

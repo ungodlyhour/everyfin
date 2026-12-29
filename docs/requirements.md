@@ -3074,6 +3074,6 @@ What someone has taken along to where the server cannot be reached.
 
 - The same offer, with "Open the download page" instead of "Install". The client never replaces its own files.
 - On a Mac the copy for TestFlight and the shop never looks for new versions or offers a download.
-- On Arch Linux the package manager brings new versions of `everyfin-bin`. That copy never looks for one or offers a download.
+- The Linux packages, the Mac copy installed by Homebrew and the Windows copy from Scoop leave new versions to the package manager. They never look for one or offer a download.
 
-**Check:** press it in the Linux AppImage, the Mac download and Windows: the page of the newest release opens in the browser. In the Mac shop build and the Arch package, open About and leave the home screen open. There is no button or offer and no request for `newest.json`.
+**Check:** press it in the Linux AppImage, the Mac download and Windows: the page of the newest release opens in the browser. In the Mac shop build and the copies from Homebrew, Scoop and the Linux package managers, open About and leave the home screen open. There is no button or offer and no request for `newest.json`.

@@ -32,6 +32,10 @@ package() {
   ln -s ../lib/everyfin/everyfin "$pkgdir/usr/bin/everyfin"
 
   cp -r share/applications share/icons "$pkgdir/usr/share/"
+  # "On this computer" in the settings looks for its entry and its pictures for Steam beside the program.
+  install -d "$app/share/applications"
+  ln -s ../../../../share/applications/org.everyfin.desktop "$app/share/applications/"
+  cp -r share/everyfin "$app/share/"
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" share/licences/*
   # About reads these beside the program.
   ln -s "../../../share/licenses/$pkgname" "$app/share/licences"
