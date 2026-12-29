@@ -19,7 +19,7 @@ concurrency: play
 jobs:
   send:
     # Everybody who may write in here could start this, or start a part of it again.
-    if: github.triggering_actor == github.repository_owner
+    if: github.triggering_actor == 'zackpollard'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # Has the upload key and the key of the account that sends, and lets in nothing but main and version tags.

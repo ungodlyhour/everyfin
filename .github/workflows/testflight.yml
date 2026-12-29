@@ -25,7 +25,8 @@ jobs:
   # Before anything waits for a Mac.
   keys:
     # Everybody who may write in here could start this. Each job looks, because each can be started again without the other.
-    if: github.triggering_actor == github.repository_owner
+    # The repository belongs to an organisation, so the person has to be named.
+    if: github.triggering_actor == 'zackpollard'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Has the keys of Apple as well, and lets in nothing but main and version tags.
@@ -60,7 +61,7 @@ jobs:
 
   send:
     needs: keys
-    if: github.triggering_actor == github.repository_owner
+    if: github.triggering_actor == 'zackpollard'
     runs-on: ${{ vars.APPLE_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
     environment: release
@@ -122,7 +123,7 @@ jobs:
   # Each Mac reports its own upload ID. Wait for it even if another upload failed.
   answer:
     needs: send
-    if: github.triggering_actor == github.repository_owner && !cancelled() && needs.send.result != 'skipped'
+    if: github.triggering_actor == 'zackpollard' && !cancelled() && needs.send.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     environment: release

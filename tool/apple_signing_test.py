@@ -649,8 +649,8 @@ class Workflow(unittest.TestCase):
         jobs = read_jobs("testflight")
         self.assertEqual([job.partition(":")[0] for job in jobs], ["keys", "send", "answer"])
         for job in jobs[:2]:
-            self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", job)
-        self.assertIn("\n    if: github.triggering_actor == github.repository_owner && !cancelled() && needs.send.result != 'skipped'\n", jobs[2])
+            self.assertIn("\n    if: github.triggering_actor == 'zackpollard'\n", job)
+        self.assertIn("\n    if: github.triggering_actor == 'zackpollard' && !cancelled() && needs.send.result != 'skipped'\n", jobs[2])
 
 
 if __name__ == "__main__":

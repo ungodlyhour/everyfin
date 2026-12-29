@@ -235,7 +235,7 @@ class Workflow(Keys):
 
     def test_only_the_owner_sends_and_only_to_a_test(self):
         """That no stranger gets near a key of any workflow is looked at in tool/apple_signing_test.py."""
-        self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", self.job)
+        self.assertIn("\n    if: github.triggering_actor == 'zackpollard'\n", self.job)
         self.assertIn("\n    environment: release\n", self.job)
         self.assertRegex(self.text, r"\non:\n  workflow_dispatch:\n(    .*\n)+\n")
         [options] = re.findall(r"options: \[(.*)\]", self.text)
