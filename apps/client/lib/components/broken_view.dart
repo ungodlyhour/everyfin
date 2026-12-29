@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'message_panel.dart';
 
@@ -14,25 +15,28 @@ class BrokenView extends StatelessWidget {
   static const _page = Size(600, 300);
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    // It may stand in for the very thing that says so.
-    textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
-    child: LimitedBox(
-      maxWidth: _page.width / 2,
-      maxHeight: _page.height / 2,
-      child: ColoredBox(
-        color: Palette.background,
-        child: LayoutBuilder(
-          builder: (context, room) => room.maxWidth < _page.width || room.maxHeight < _page.height
-              ? const Center(child: Icon(AppIcons.error, color: Palette.textMuted))
-              // What had the remote is gone. Back works all the same.
-              : RemoteArea(
-                  isAutofocused: true,
-                  onPress: (_) => false,
-                  child: MessagePanel(message: t('broken_view'), icon: AppIcons.error),
-                ),
+  Widget build(BuildContext context) {
+    ServicesScope.maybeOf(context)?.pageFailed();
+    return Directionality(
+      // It may stand in for the very thing that says so.
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+      child: LimitedBox(
+        maxWidth: _page.width / 2,
+        maxHeight: _page.height / 2,
+        child: ColoredBox(
+          color: Palette.background,
+          child: LayoutBuilder(
+            builder: (context, room) => room.maxWidth < _page.width || room.maxHeight < _page.height
+                ? const Center(child: Icon(AppIcons.error, color: Palette.textMuted))
+                // What had the remote is gone. Back works all the same.
+                : RemoteArea(
+                    isAutofocused: true,
+                    onPress: (_) => false,
+                    child: MessagePanel(message: t('broken_view'), icon: AppIcons.error),
+                  ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

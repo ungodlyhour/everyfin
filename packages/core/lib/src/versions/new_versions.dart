@@ -305,7 +305,8 @@ class NewVersions {
   Future<InstallProblem?> _fetch(AppInstaller installer, Release release) async {
     final name = release.nameOf(installer.ending);
     final ReleaseFile(:size, :sha256) = release.files[name]!;
-    if (await installer.getRoom() < size * installRoomShare) {
+    final needed = state.value.way is VersionRestart ? size : size * installRoomShare;
+    if (await installer.getRoom() < needed) {
       return InstallProblem.noRoom;
     }
 
@@ -327,20 +328,25 @@ class NewVersions {
     }
 
     final facts = await installer.inspect();
+    if (facts == null || received > size || facts.sha256 != sha256) return InstallProblem.wrongFile;
     return switch (facts) {
-      _ when received > size || facts.sha256 != sha256 => InstallProblem.wrongFile,
+      AppImageFacts() => facts.size == size ? null : InstallProblem.wrongFile,
       PackageFacts(fitsSystem: false) => InstallProblem.tooOld,
-      _ when !facts.isThisApp || facts.version != '${release.version}' => InstallProblem.wrongFile,
+      PackageFacts() when !facts.isThisApp || facts.version != '${release.version}' => InstallProblem.wrongFile,
       PackageFacts(hasOwnKey: false) => InstallProblem.otherKey,
       _ => null,
     };
   }
 
   /// Hands the file to the system, which ends the app for it.
-  Future<void> finish() async {
+  Future<void> finish({bool Function()? canRestart}) async {
     if ((step.value, state.value.way) case (VersionReady(:final release), VersionInstalled(:final installer))) {
       step.value = VersionInstalling(release);
       await _store.flush();
+      if (state.value.way is VersionRestart && canRestart?.call() == false) {
+        step.value = VersionReady(release);
+        return;
+      }
       final problem = await installer
           .install()
           .timeout(installAnswerLimit, onTimeout: () => InstallProblem.declined)

@@ -26,18 +26,20 @@ import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';
 
-class LinuxPlatform extends ComputerPlatform implements WithDock, WithLaunchers {
+class LinuxPlatform extends ComputerPlatform implements WithDock, WithLaunchers, WithRestart {
   LinuxPlatform._({
     required super.computer,
     required super.canLeaveFullScreen,
     required super.files,
     required super.http,
     required super.iconChoice,
-    required this.launchers,
+    required LinuxLaunchers device,
     required Mpv? mpv,
     required VideoTexture texture,
     required Logger logger,
-  }) : _texture = texture,
+  }) : _device = device,
+       launchers = Launchers(device, files.store),
+       _texture = texture,
        capabilities = mpvCapabilities(mpv?.abilities ?? ComputerPlatform.withoutPlayer),
        _player = mpv == null
            ? null
@@ -59,7 +61,7 @@ class LinuxPlatform extends ComputerPlatform implements WithDock, WithLaunchers 
     final files = await computer.openFolders();
     return LinuxPlatform._(
       computer: computer,
-      launchers: Launchers(device, files.store),
+      device: device,
       canLeaveFullScreen: !isConsole,
       iconChoice: _showsIcons(await windowManager) ? WindowIcon(files.store, logger, reach: IconReach.onWindow) : null,
       files: files,
@@ -79,6 +81,15 @@ class LinuxPlatform extends ComputerPlatform implements WithDock, WithLaunchers 
 
   @override
   final Launchers launchers;
+
+  final LinuxLaunchers _device;
+
+  @override
+  Future<VersionWay?> findVersionWay() async =>
+      await super.findVersionWay() == null ? null : LinuxInstaller.findWay(_device, store);
+
+  @override
+  Future<void> opened() => LinuxInstaller.opened(_device, store);
 
   @override
   Stream<PadReading> get gamepads => readGamepads((send, _) => listenLinuxGamepads(send));

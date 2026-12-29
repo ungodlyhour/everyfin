@@ -114,6 +114,8 @@ class Downloads {
   /// Changes whenever there is more of a file, or something is in its way.
   final progress = Observable(0);
 
+  bool get isFetching => _reports.values.any((report) => report.phase == FetchPhase.running);
+
   /// Whether somebody here did something that their server has not heard of yet, see [PersonDownloads.note].
   final hasUntold = Observable(false);
 

@@ -93,6 +93,22 @@ class Services {
       ..hidden = _findSecrets;
   }
 
+  bool _awaitsPage = true;
+
+  /// The home screen may still be waiting for its libraries. Only a page that made it through a frame counts.
+  void showFirstPage(BuildContext context) {
+    if (platform case final WithRestart device when _awaitsPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_awaitsPage || !context.mounted) return;
+        _awaitsPage = false;
+        unawaited(device.opened());
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
+  void pageFailed() => _awaitsPage = false;
+
   final ClientPlatform platform;
   final Logger logger;
 

@@ -59,7 +59,7 @@ class Entrance {
   /// Puts titles behind what plays, or right after it when [isNext]. Where nothing plays, they do. Returns the same as
   /// [play].
   Future<bool> add(List<String> ids, {required bool isNext}) async {
-    final asked = _player.asked.value;
+    final asked = _player.askToAdd();
     final items = await _library.getItems([...ids.take(queueLimit)]);
     if (items.isEmpty) {
       return false;

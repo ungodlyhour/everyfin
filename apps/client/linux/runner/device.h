@@ -15,6 +15,7 @@ class Device {
  public:
   Device(FlView* view, GtkWindow* window);
   ~Device();
+  bool restarting() const { return restarting_; }
 
  private:
   static void OnCall(FlMethodChannel*, FlMethodCall* call, gpointer self);
@@ -24,6 +25,7 @@ class Device {
   GtkWindow* window_;
   ScreenKeeper screen_;
   FlMethodChannel* channel_;
+  bool restarting_ = false;
 };
 
 #endif  // RUNNER_DEVICE_H_

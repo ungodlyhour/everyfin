@@ -5,6 +5,33 @@
 trap 'kill $!' INT TERM
 wait $!
 code=$?
+if [ "$code" = 75 ] && [ -n "$APPIMAGE" ] && [ "$APPDIR/AppRun" = "$0" ]; then
+  # Stay in the process Steam started. The runtime leaves both a pipe to FUSE and the mount open.
+  # Bash can close descriptors above 9. Do this outside the mount, after the old window has gone.
+  exec /bin/bash -c '
+    image=$APPIMAGE
+    for descriptor in /proc/self/fd/*; do
+      fd=${descriptor##*/}
+      if ((fd > 2)); then exec {fd}<&-; fi
+    done
+    if [[ $LD_LIBRARY_PATH == *"$APPDIR"* ]]; then
+      IFS=: read -ra paths <<< "$LD_LIBRARY_PATH"
+      unset LD_LIBRARY_PATH
+      for path in "${paths[@]}"; do
+        case $path in "$APPDIR"|"$APPDIR"/*) continue ;; esac
+        export LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$path
+      done
+    fi
+    # SteamGamepadUI and gamescope select console again. Do not play an old everyfin:// address twice.
+    args=()
+    for arg do
+      case $arg in everyfin://*) continue ;; esac
+      args+=("$arg")
+    done
+    unset APPIMAGE APPDIR ARGV0 OWD TARGET_APPIMAGE
+    exec "$image" "${args[@]}"
+  ' AppRun "$@"
+fi
 missing=$([ $code = 0 ] || LD_TRACE_LOADED_OBJECTS=1 "${0%/*}/usr/everyfin" 2>&1 | grep 'not found')
 [ -n "$missing" ] || exit $code
 

@@ -13,6 +13,11 @@ abstract interface class WithLaunchers {
   Launchers? get launchers;
 }
 
+/// The old copy stays until the new one has opened its first page.
+abstract interface class WithRestart {
+  Future<void> opened();
+}
+
 /// Pictures from servers. Those that are kept stay on this device as long as there is room.
 abstract interface class PictureStore {
   /// From here, or else from the server, wherever that is by now. One that is not the server's own [isOutside] and comes

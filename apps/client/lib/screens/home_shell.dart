@@ -84,8 +84,14 @@ class HomeShell extends StatelessWidget {
       placeholder: before,
       builder: (context, views) => _Tabs(views: views),
       // Also for the moment between a server that is back and its answer.
-      onFailure: (context, error, retry) =>
-          error is ServerUnreachable && hasHere ? before : WithMusicStrip(child: _explain(context, error, retry)),
+      onFailure: (context, error, retry) {
+        if (error is ServerUnreachable) {
+          if (hasHere) return before;
+          // The page for finding the server again works without a connection.
+          ServicesScope.of(context).showFirstPage(context);
+        }
+        return WithMusicStrip(child: _explain(context, error, retry));
+      },
     );
   }
 
@@ -361,6 +367,7 @@ class _TabsState extends State<_Tabs> {
   @override
   void didUpdateWidget(_Tabs old) {
     super.didUpdateWidget(old);
+    _checkFirstPage();
     // All there is to see is here.
     final isLost = widget.isAway && !old.isAway && !_hasChosen;
     _hasHere = _session.here?.hasAny ?? false;
@@ -410,13 +417,30 @@ class _TabsState extends State<_Tabs> {
     });
   }
 
+  /// Saved tabs can keep this very state while the libraries and then the rows arrive.
+  void _checkFirstPage() {
+    if (_platform is! WithRestart) return;
+    if (!widget.isAway) {
+      final home = _session.home;
+      if (widget.areKept || !home.isUp.value) return;
+      if (home.shelves.failure != null || home.shelves.visible.value == null) return;
+    }
+    ServicesScope.of(context).showFirstPage(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    _checkFirstPage();
     if (_platform case WithLaunchers(launchers: final Launchers launchers) when launchers.mayAsk) {
       _waitForHome(launchers);
     }
     _stops = [
+      if (_platform is WithRestart) ...[
+        _session.home.isUp.listen((_) => _checkFirstPage()),
+        // Trying again changes the rows without changing isUp.
+        _session.home.shelves.visible.listen((_) => _checkFirstPage()),
+      ],
       _session.syncPlay.group.listen((_) => setState(() {})),
       _session.picks.offer.listen((_) => _findPicks()),
       ServicesScope.of(context).accounts.all.listen((_) => _findPicks()),

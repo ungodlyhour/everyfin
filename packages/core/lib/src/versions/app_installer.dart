@@ -20,6 +20,11 @@ class VersionInstalled extends VersionWay {
   final AppInstaller installer;
 }
 
+/// This copy puts the file in place and opens it again itself.
+class VersionRestart extends VersionInstalled {
+  const VersionRestart(super.installer);
+}
+
 /// What somebody has to do so that this app may install its next version, which systems call by different names.
 enum PermitPlace {
   /// Turn on the one switch of the page about this app.
@@ -44,6 +49,9 @@ enum InstallProblem {
   /// Not what the release says it is.
   wrongFile,
 
+  /// The copy that started the download is no longer at that address.
+  changed,
+
   /// It is no longer the newest one, and neither is any other that is newer than this copy.
   withdrawn,
 
@@ -61,17 +69,28 @@ enum InstallProblem {
   bool get isFinal => this == otherKey || this == tooOld;
 }
 
-/// What a file turned out to be. Of one that this system cannot read there is only the sum.
-class PackageFacts {
+sealed class FileFacts {
+  const FileFacts({required this.sha256});
+
+  final String sha256;
+}
+
+/// A runnable image for this processor. The release identifies it by size and sum.
+class AppImageFacts extends FileFacts {
+  const AppImageFacts({required super.sha256, required this.size});
+
+  final int size;
+}
+
+/// What Android says about a package. Of one it cannot read there is only the sum.
+class PackageFacts extends FileFacts {
   const PackageFacts({
-    required this.sha256,
+    required super.sha256,
     this.version = '',
     this.isThisApp = false,
     this.hasOwnKey = false,
     this.fitsSystem = false,
   });
-
-  final String sha256;
 
   final String version;
   final bool isThisApp;
@@ -100,7 +119,8 @@ abstract interface class AppInstaller {
   /// Writes down the file, in place of any other. Throws [NoRoomLeft].
   Future<void> keep(Stream<List<int>> bytes);
 
-  Future<PackageFacts> inspect();
+  /// Null if the file cannot run here.
+  Future<FileFacts?> inspect();
 
   /// Hands the file to the system, which may ask once more. When all goes well this never returns, because the system ends
   /// the app for it.

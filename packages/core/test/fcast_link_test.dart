@@ -157,12 +157,14 @@ void main() {
     ctx.isOn.value = false;
     await ctx.time.settle();
     expect(ctx.sut.current.value, isNull);
+    expect(ctx.sut.needsThisApp, isTrue);
     ctx.receiver
       ..answers = true
       ..say(11, {'version': 3});
     await ctx.time.pass(second * 5);
     expect(await arriving, true);
     expect(ctx.remote.name, screen.name);
+    expect(ctx.sut.needsThisApp, isTrue);
   });
 
   for (final retry in ['reopening', 'casting', 'signing out']) {

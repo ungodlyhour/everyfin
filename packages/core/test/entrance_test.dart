@@ -85,6 +85,23 @@ void main() {
     expect((ctx.playing, ctx.queue.state.value.order), ('s2', PlaybackOrder.shuffle));
   });
 
+  test('adding counts at once without calling off a title that is still on its way', () async {
+    final ctx = _Context();
+    final first = Completer<MediaPlay>();
+    final more = ctx.server.answers['GET /Items'] = Completer<Object?>();
+    final playing = ctx.sut.play(() => first.future);
+    final before = ctx.player.requests;
+    final adding = ctx.sut.add(['s2'], isNext: true);
+    expect(ctx.player.requests, greaterThan(before));
+    first.complete(MediaPlay([ctx.songs.first]));
+    await playing;
+    more.complete({
+      'Items': [newSong(2)],
+    });
+    await adding;
+    expect(ctx.queued, ['s1', 's2']);
+  });
+
   test('adds titles after this one and at the end', () async {
     final ctx = _Context();
     await ctx.player.playAll(ctx.songs);

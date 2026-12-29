@@ -211,6 +211,7 @@ void main() {
       expect(ctx.sentItems!['itemIds']!.first, 'e1');
       expect(ctx.player.isIdle, isTrue);
       expect(ctx.remote.item!.id, 'e1');
+      expect(ctx.sut.needsThisApp, isFalse);
       expect(ctx.starts, 1);
     });
 

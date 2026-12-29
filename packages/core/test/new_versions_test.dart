@@ -305,6 +305,21 @@ void main() {
       );
     }
 
+    withTime('an AppImage fits once and waits if a film has begun before it can reopen', () async {
+      way = VersionRestart(installer);
+      installer.room = 200;
+      installer.facts = AppImageFacts(sha256: page.newest!.files.values.single.sha256, size: 200);
+      final sut = await startOffered();
+      await sut.install();
+      await sut.finish(canRestart: () => false);
+      expect(sut.step.value, isA<VersionReady>());
+      expect(installer.log, ['keep 200']);
+      installer.answer.complete(InstallProblem.changed);
+      await sut.finish(canRestart: () => true);
+      expect((sut.step.value! as VersionFailed).problem, InstallProblem.changed);
+      expect(installer.log, ['keep 200', 'install', 'clear']);
+    });
+
     withTime('once, however often somebody presses', () async {
       final sut = await startOffered();
 
@@ -405,6 +420,12 @@ void main() {
         ),
       ),
       ('it is another app', InstallProblem.wrongFile, () => installer.facts = _facts(isThisApp: false)),
+      ('the file cannot run here', InstallProblem.wrongFile, () => installer.facts = null),
+      (
+        'less is on disk than arrived',
+        InstallProblem.wrongFile,
+        () => installer.facts = AppImageFacts(sha256: page.newest!.files.values.single.sha256, size: 199),
+      ),
       ('it is another version', InstallProblem.wrongFile, () => installer.facts = _facts(version: '0.1.0')),
       ('somebody else made it', InstallProblem.otherKey, () => installer.facts = _facts(hasOwnKey: false)),
       ('the system is too old', InstallProblem.tooOld, () => installer.facts = _facts(fitsSystem: false)),

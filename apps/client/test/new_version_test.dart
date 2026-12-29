@@ -2,19 +2,30 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/app.dart';
+import 'package:client/components/broken_view.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
+import 'package:client/input/gamepad.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/apple_clock.dart';
 import 'package:client/platform/shared/linux_clock.dart';
 import 'package:client/platform/shared/posix_clock.dart';
+import 'package:client/screens/downloads/here_view.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_releases.dart';
+import 'cast_context.dart';
+import 'downloads_home.dart';
 import 'harness.dart';
+import 'home_view_test.dart' show newSections;
+import 'live_tv_server.dart';
 import 'music_server.dart';
 
 /// Newer than any version that this will ever be tried with.
@@ -22,6 +33,11 @@ const _newer = '99.0.0';
 
 const _offer = 'Everyfin $_newer is there';
 const _news = 'Films start sooner, and the guide remembers where you were.';
+
+class _BrokenPage extends FakeBrowserPage {
+  @override
+  Never get server => throw StateError('no first page');
+}
 
 void main() {
   late FakeInstaller installer;
@@ -67,6 +83,124 @@ void main() {
     expect(find.text(_offer), findsOneWidget);
     return ctx;
   }
+
+  testWidgets('the old version stays until the home page is there', (tester) async {
+    final views = Completer<Object?>();
+    final ctx = TestContext(tester, {'GET /UserViews': views});
+    await ctx.start();
+    expect(ctx.platform.openings, 0);
+    views.complete(defaultAnswers['GET /UserViews']);
+    await ctx.settle();
+    expect(ctx.platform.openings, 1);
+    await ctx.finish();
+  });
+
+  for (final answer in ['late', 'offline', 'broken', 'never']) {
+    testWidgets('saved tabs alone do not confirm the new version when the libraries answer $answer', (tester) async {
+      final views = Completer<Object?>();
+      final rows = Completer<Object?>();
+      final ctx = TestContext(tester, {'GET /UserViews': views, 'GET /Items/Latest': rows});
+      ctx.platform.store.values['s1/u1/libraries'] = jsonEncode([
+        {'Id': 'old', 'Name': 'Saved films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      ]);
+      await ctx.start();
+      expect(find.text('Saved films'), findsOneWidget);
+      expect(ctx.platform.openings, 0);
+      switch (answer) {
+        case 'late':
+          views.complete(defaultAnswers['GET /UserViews']);
+          await ctx.settle();
+          expect(find.text('Saved films'), findsNothing);
+          expect(ctx.platform.openings, 0);
+          rows.complete([newFilm(1)]);
+        case 'offline':
+          views.completeError(const ServerUnreachable('away'));
+        case 'broken':
+          views.completeError(const FormatException('bad libraries'));
+        case 'never':
+          await ctx.settle(const Duration(seconds: 30));
+      }
+      await ctx.settle();
+      expect(ctx.platform.openings, answer == 'late' || answer == 'offline' ? 1 : 0);
+      await ctx.finish();
+    });
+  }
+
+  for (final problem in [const ServerUnreachable('away'), const FormatException('broken row')]) {
+    testWidgets('the old version stays through a failed row until Try again works (${problem.runtimeType})', (
+      tester,
+    ) async {
+      final ctx = TestContext(tester, {
+        'GET /DisplayPreferences/usersettings': newSections(['resume']),
+        'GET /UserItems/Resume': problem,
+      });
+      await ctx.start();
+      expect(find.text('Try again'), findsOneWidget);
+      expect(ctx.platform.openings, 0);
+      ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
+      await ctx.press([select]);
+      expect(find.text('Try again'), findsNothing);
+      expect(ctx.platform.openings, 1);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a silent server does not keep the old version once the downloaded films are on screen', (tester) async {
+    final home = DownloadsHome(tester)
+      ..have(['film1'])
+      ..ctx.server.isSilent = true
+      ..ctx.platform.store.values['s1/u1/libraries'] = '[]';
+    await home.ctx.begin(window: const Size(1280, 800));
+    await tester.pumpWidget(ClientApp(running: home.ctx.running!));
+    expect(home.ctx.platform.openings, 0);
+    await home.ctx.settle(const Duration(seconds: 3));
+    expect(find.byType(HereView), findsOneWidget);
+    expect(home.ctx.platform.openings, 1);
+    home.ctx.server.isSilent = false;
+    await home.finish();
+  });
+
+  testWidgets('an empty library still has a home page', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /UserViews': newPage([]),
+      'GET /UserItems/Resume': newPage([]),
+      'GET /Shows/NextUp': newPage([]),
+    });
+    await ctx.start();
+    expect(ctx.platform.openings, 1);
+    await ctx.finish();
+  });
+
+  testWidgets('a broken first page leaves the old version alone', (tester) async {
+    final ctx = TestContext(tester, {});
+    await ctx.begin(isSignedIn: false);
+    ctx.platform.page = _BrokenPage();
+    final builder = ErrorWidget.builder;
+    addTearDown(() => ErrorWidget.builder = builder);
+    ErrorWidget.builder = (_) => const BrokenView();
+    await ctx.openApp();
+    expect(tester.takeException(), isA<StateError>());
+    expect(find.byType(BrokenView), findsOneWidget);
+    expect(ctx.platform.openings, 0);
+    await ctx.finish();
+  });
+
+  testWidgets('the page for connecting also confirms that the new version opened', (tester) async {
+    final ctx = TestContext(tester, {});
+    await ctx.start(isSignedIn: false);
+    expect(ctx.platform.openings, 1);
+    await ctx.finish();
+  });
+
+  testWidgets('a choice of people confirms that the new version opened', (tester) async {
+    final ctx = TestContext(tester, {});
+    await ctx.begin();
+    await ctx.services.accounts.activate(null);
+    await ctx.openApp();
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    expect(ctx.platform.openings, 1);
+    await ctx.finish();
+  });
 
   group('a new version is offered', () {
     testWidgets('once the first page has been there for a while', (tester) async {
@@ -287,6 +421,64 @@ void main() {
   });
 
   group('a new version is installed', () {
+    testWidgets('one press on the Deck shows progress and reopens the app', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final input = StreamController<PadReading>.broadcast(sync: true);
+      addTearDown(input.close);
+      installer = FakeInstaller(version: _newer, ending: '-x86_64.AppImage');
+      final ctx = TestContext(tester, {
+        'GET /Items/Latest': [newFilm(1)],
+      });
+      ctx.releases = FakeReleases(newRelease(_newer, news: _news, endings: [installer.ending]));
+      ctx.platform
+        ..gamepads = input.stream
+        ..versionWay = VersionRestart(installer);
+      await ctx.begin(window: const Size(1280, 800));
+      thisDevice = DeviceKind.console;
+      ctx.platform.fullScreen = null;
+      await ctx.openApp();
+      await rest(ctx);
+      expect(find.textContaining('Everyfin will close and open again.'), findsOneWidget);
+
+      final second = Completer<void>();
+      ctx.releases!.bytes = () async* {
+        yield List.filled(84, 1);
+        await second.future;
+        yield List.filled(116, 1);
+      };
+      input.add(const PadReading(1, {PadButton.south}));
+      input.add(const PadReading(1, {}));
+      await ctx.settleMessages();
+      await ctx.settle();
+      expect(find.text('42%'), findsOneWidget);
+      second.complete();
+      await ctx.settle();
+      expect(installer.log, ['keep 200', 'install']);
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('a download on this computer finishes before anyone can restart', (tester) async {
+      final home = DownloadsHome(tester)..have(['film1'], missing: {'film1'});
+      final held = Completer<void>();
+      home.titles.source.hold = () => held.isCompleted ? null : held.future;
+      installer = FakeInstaller(version: _newer);
+      final ctx = home.ctx
+        ..releases = FakeReleases(newRelease(_newer))
+        ..platform.versionWay = VersionRestart(installer);
+      await ctx.start(window: const Size(1280, 800));
+      await rest(ctx);
+      await ctx.press([select]);
+      expect(find.text('Install'), findsNothing);
+      expect(find.textContaining('Finish playing or downloading'), findsOneWidget);
+      held.complete();
+      await ctx.settle(const Duration(seconds: 2));
+      expect(installer.log, ['keep 200']);
+      await tester.tap(find.text('Install'));
+      await ctx.settle();
+      expect(installer.log.last, 'install');
+      await finishInstalled(ctx);
+    });
+
     testWidgets('after one word, and with everything said that happens', (tester) async {
       final ctx = await openOffered(tester);
       final rest = Completer<void>();
@@ -328,6 +520,145 @@ void main() {
       expect(find.text('Everyfin $_newer is ready'), findsOneWidget);
       await ctx.press([select]);
       expect(installer.log, ['keep 200', 'install']);
+      await finishInstalled(ctx);
+    });
+
+    for (final command in ['PlayNext', 'PlayLast']) {
+      testWidgets('$command from a phone keeps the restart waiting even while the titles are on their way', (
+        tester,
+      ) async {
+        final ctx = await open(tester, window: const Size(1280, 800));
+        ctx.platform.versionWay = VersionRestart(installer);
+        await rest(ctx);
+        final end = holdFile(ctx);
+        await ctx.press([select]);
+        final titles = ctx.server.answers['GET /Items'] = Completer<Object?>();
+        final asked = ctx.session.player.asked.value;
+        ctx.socket.emit(SessionMessageType.play, {
+          'ItemIds': ['m3'],
+          'PlayCommand': command,
+        });
+        await ctx.settle();
+        expect(ctx.session.player.asked.value, asked);
+        expect(ctx.session.player.isIdle, isTrue);
+        end.complete();
+        await ctx.settle();
+        expect(installer.log, ['keep 200']);
+        titles.complete(newPage([newFilm(3)]));
+        await ctx.settle();
+        expect(ctx.platform.player.sessions.single.log, contains('play'));
+        unawaited(ctx.session.player.stop());
+        await ctx.settle();
+        expect(installer.log, ['keep 200']);
+        await tester.tap(find.text('Install'));
+        await ctx.settle();
+        await finishInstalled(ctx);
+      });
+    }
+
+    for (final when in ['fetching', 'saving settings']) {
+      testWidgets('a phone asking for titles while $when leaves the restart for another press', (tester) async {
+        final ctx = await open(tester, window: const Size(1280, 800));
+        ctx.platform.versionWay = VersionRestart(installer);
+        await rest(ctx);
+        final end = holdFile(ctx);
+        await ctx.press([select]);
+        final saved = Completer<void>();
+        ctx.platform.store.writing = saved.future;
+        if (when == 'saving settings') {
+          end.complete();
+          await ctx.settle();
+          expect(find.text('Installing Everyfin $_newer'), findsOneWidget);
+        }
+        final titles = Completer<MediaPlay>();
+        final playing = ctx.session.entrance.play(() => titles.future);
+        expect(ctx.session.player.isIdle, isTrue);
+        if (!end.isCompleted) end.complete();
+        saved.complete();
+        await ctx.settle();
+        expect(installer.log, ['keep 200']);
+        titles.complete(const MediaPlay([]));
+        await playing;
+        await ctx.settle();
+        expect(installer.log, ['keep 200']);
+        await tester.tap(find.text('Install'));
+        await ctx.settle();
+        await finishInstalled(ctx);
+      });
+    }
+
+    testWidgets('Install waits for FCast from connecting until the receiver is let go', (tester) async {
+      installer = FakeInstaller(version: _newer);
+      final ctx = CastContext(tester)
+        ..releases = FakeReleases(newRelease(_newer))
+        ..platform.versionWay = VersionRestart(installer);
+      final connecting = Completer<void>();
+      final reach = ctx.castReach!;
+      ctx.castReach = (
+        ways: reach.ways,
+        google: reach.google,
+        open: reach.open,
+        openFCast: (device) async {
+          await connecting.future;
+          return reach.openFCast!(device);
+        },
+      );
+      await ctx.start(window: const Size(1280, 800));
+      await rest(ctx);
+      final end = holdFile(ctx);
+      await ctx.press([select]);
+      final devices = ctx.session.devices;
+      devices.asker = (_) async => true;
+      final choosing = devices.cast((
+        id: 'fcast:screen',
+        name: 'Screen',
+        model: '',
+        address: '192.0.2.4',
+        port: 46899,
+        hasPicture: true,
+        playing: '',
+        fcast: (fingerprint: null, version: null),
+      ));
+      end.complete();
+      await ctx.settle();
+      expect(devices.coming.value, isNotNull);
+      expect(installer.log, ['keep 200']);
+      expect(find.text('Install'), findsNothing);
+      connecting.complete();
+      await ctx.settle();
+      expect((await choosing).isMade, isTrue);
+      expect(devices.current.value!.keepsQueueHere, isTrue);
+      expect(find.text('Stop casting first, then press Install.'), findsOneWidget);
+      expect(find.text('Install'), findsNothing);
+      devices.release();
+      await ctx.settle();
+      expect(installer.log, ['keep 200']);
+      await tester.tap(find.text('Install'));
+      await ctx.settle();
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('live TV sent here during the download leaves the restart for another press', (tester) async {
+      final ctx = await open(tester, window: const Size(1280, 800));
+      ctx.platform.versionWay = VersionRestart(installer);
+      ctx.server.answers.addAll(LiveTvServer(tester, channels: 1).context.server.answers);
+      await rest(ctx);
+      final end = holdFile(ctx);
+      await ctx.press([select]);
+      await ctx.play(newChannel(1));
+      end.complete();
+      await ctx.settle();
+      expect(ctx.session.watch.channel.value?.id, 'c1');
+      expect(ctx.platform.player.sessions, isNotEmpty);
+      expect(installer.log, ['keep 200']);
+
+      unawaited(ctx.session.player.stop());
+      await ctx.settle();
+      expect(find.text('Everyfin $_newer is ready'), findsOneWidget);
+      expect(installer.log, ['keep 200']);
+      await ctx.press([left]);
+      expect(ctx.isHighlighted('Install'), isTrue);
+      await ctx.press([select]);
       await finishInstalled(ctx);
     });
 

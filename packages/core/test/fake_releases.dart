@@ -48,7 +48,7 @@ class FakeInstaller implements AppInstaller {
   bool isOwnerWilling = true;
   PermitPlace place = PermitPlace.list;
   int room = 1000;
-  PackageFacts facts;
+  FileFacts? facts;
 
   /// Never completes as long as nothing goes wrong, because the system ends the app.
   Completer<InstallProblem> answer = Completer();
@@ -78,7 +78,7 @@ class FakeInstaller implements AppInstaller {
   }
 
   @override
-  Future<PackageFacts> inspect() async => facts;
+  Future<FileFacts?> inspect() async => facts;
 
   @override
   Future<InstallProblem> install() {

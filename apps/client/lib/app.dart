@@ -207,7 +207,10 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                                       ? _navigate(
                                           Observe(
                                             _services.accounts.all,
-                                            builder: (_, people) => people.isEmpty ? _connect() : const PeopleScreen(),
+                                            builder: (context, people) {
+                                              _services.showFirstPage(context);
+                                              return people.isEmpty ? _connect() : const PeopleScreen();
+                                            },
                                           ),
                                         )
                                       : SessionScope(

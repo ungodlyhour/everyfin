@@ -43,6 +43,7 @@ void main() {
       expect(ctx.player.isIdle, isTrue);
       expect(ctx.told, ['PlayNow']);
       expect(ctx.remote.item!.id, 'e1');
+      expect(ctx.sut.needsThisApp, isFalse);
       expect(ctx.starts, 1);
     });
 

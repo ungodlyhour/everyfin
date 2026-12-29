@@ -1016,7 +1016,12 @@ class FakeCastSearch implements CastSearch {
   }
 }
 
-class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads, WithLaunchers {
+class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads, WithLaunchers, WithRestart {
+  int openings = 0;
+
+  @override
+  Future<void> opened() async => openings++;
+
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
   /// Who answers a search that begins from now on.

@@ -109,6 +109,9 @@ class RemoteDevices {
   final coming = Observable<ComingCast?>(null);
   late Future<DeviceChoice> _arrival;
 
+  /// An FCast receiver relies on this app for the stream and queue. Other players carry on by themselves.
+  bool get needsThisApp => coming.value?.device.fcast != null || current.value?.keepsQueueHere == true;
+
   /// What is on its way there.
   BaseItemDto? get comingItem => switch (coming.value) {
     null => null,

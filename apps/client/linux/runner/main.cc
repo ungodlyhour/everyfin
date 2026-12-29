@@ -19,6 +19,8 @@ namespace {
 
 // After this the app has got stuck: telling the server where someone stopped has a shorter limit of its own.
 constexpr unsigned kCloseSeconds = 5;
+// AppRun waits for this process to release both the bus name and the lock on the settings.
+constexpr int kRestartAppImage = 75;
 constexpr int kSmallestWidth = 640;
 constexpr int kSmallestHeight = 360;
 constexpr char kNoDriver[] = APPLICATION_NAME
@@ -155,6 +157,9 @@ int main(int argc, char** argv) {
 
   // This gives the name of the app back, so that the next one is not taken for a second one.
   g_object_unref(application);
+  if (app.device && app.device->restarting()) {
+    _exit(kRestartAppImage);
+  }
   if (app.is_wanted_again) {
     alarm(0);
     // Without the address that this one was opened with.

@@ -125,7 +125,9 @@ For 64-bit Intel and AMD PCs with Ubuntu 22.04, Debian 12, Fedora 36, Arch or ne
 
 **Steam Deck** · Do this in Desktop Mode and say yes to Steam. Back in Game Mode, look under Non-Steam in your library.
 
-The menu opens a copy in `~/Applications/Everyfin.AppImage`. Once that works you can delete the download, unless an older Steam shortcut still uses it. Replace the copy for a new version. To remove it, take it out of the menu in Settings and out of your Steam library, then delete the copy. Settings and sign-ins are in `~/.local/share/org.everyfin`, saved pictures in `~/.cache/org.everyfin`.
+The menu opens a copy in `~/Applications/Everyfin.AppImage`. Once that works you can delete the download, unless an older Steam shortcut still uses it. When a new version is there, press Install. Everyfin opens again in its place, even in Game Mode. If it runs unpacked, cannot replace the file or another program looks after the menu entry, it offers the download page instead.
+
+If the new one fails to open, show hidden files in the same folder. The earlier one is in a folder beginning with `.everyfin-update-`. Move it back to the old name. To remove Everyfin, take it out of the menu in Settings and out of your Steam library, then delete the copy. Settings and sign-ins are in `~/.local/share/org.everyfin`, saved pictures in `~/.cache/org.everyfin`.
 
 If nothing opens, run the file in a terminal to see what is missing. For "Cannot mount AppImage", install `fuse3` or run the file once with `--appimage-extract` in a folder of your own. Open `squashfs-root/AppRun` there. Delete `squashfs-root` to remove that copy.
 

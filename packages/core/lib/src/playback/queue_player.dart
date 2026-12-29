@@ -184,6 +184,11 @@ class QueuePlayer {
   /// Goes up with everything someone asks to play, and when they stop. Whoever has to look something up first takes a
   /// number with [ask], and plays only while nobody has asked for anything since.
   final asked = Observable(0);
+
+  /// Includes requests to add titles, which can start an idle player without cancelling an earlier request.
+  int get requests => asked.value + _additions;
+  int _additions = 0;
+
   bool _isClosed = false;
 
   /// Opens the entry once more, just as it was asked for.
@@ -283,6 +288,12 @@ class QueuePlayer {
 
     // What ended or broke in the meantime was theirs to deal with.
     _onPlayback(playback.state.value);
+  }
+
+  /// Adding has to respect a later stop but must not call off a film someone just asked for.
+  int askToAdd() {
+    _additions++;
+    return asked.value;
   }
 
   int ask() {

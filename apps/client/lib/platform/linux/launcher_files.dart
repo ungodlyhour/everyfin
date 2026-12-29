@@ -18,6 +18,18 @@ final _rename = cLibrary
 const _here = -100; // AT_FDCWD
 const _mayRun = 1; // X_OK
 
+void _makeExecutable(File staged) {
+  const ownerOnly = 0x1c0; // 0700
+  // Nothing runs from a disk that is mounted with noexec, whatever the file allows.
+  if (withText(staged.path, (path) => _chmod(path, ownerOnly)) != 0 ||
+      withText(staged.path, (path) => _access(path, _mayRun)) != 0) {
+    throw const FileSystemException('Cannot make AppImage executable');
+  }
+}
+
+bool _renameFile(File staged, File target, int flags) =>
+    withText(staged.path, (from) => withText(target.path, (to) => _rename(_here, from, _here, to, flags))) == 0;
+
 /// The disk and inode distinguish a replacement. The change time also catches a rewrite in place.
 typedef _Stamp = ({String file, int size, String changed});
 
@@ -46,11 +58,7 @@ Future<_Stamp> _publish(File target, Future<void> Function(File) prepare) async 
     final before = _stamp(staged);
     if (before == null) throw const FileSystemException('Missing launcher file');
     const noReplace = 1;
-    final result = withText(
-      staged.path,
-      (from) => withText(target.path, (to) => _rename(_here, from, _here, to, noReplace)),
-    );
-    if (result != 0) throw const FileSystemException('Could not add launcher file');
+    if (!_renameFile(staged, target, noReplace)) throw const FileSystemException('Could not add launcher file');
     final after = _stamp(target);
     if (after == null || after.file != before.file) throw const FileSystemException('Launcher file changed');
     return after;

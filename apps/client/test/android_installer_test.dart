@@ -29,7 +29,8 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   });
 
-  Future<AppInstaller> find() async => ((await AndroidInstaller.findWay())! as VersionInstalled).installer;
+  Future<AndroidInstaller> find() async =>
+      ((await AndroidInstaller.findWay())! as VersionInstalled).installer as AndroidInstaller;
 
   test('leaves new versions to a shop, or to whoever develops this', () async {
     answers['findFile'] = null;

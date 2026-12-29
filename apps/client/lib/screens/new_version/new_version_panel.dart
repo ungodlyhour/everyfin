@@ -63,17 +63,42 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     super.dispose();
   }
 
-  /// Whether somebody still looks at this. A film that was sent here meanwhile covers it, and music goes on beneath it:
-  /// both would break off.
-  bool get _isWaitedFor => _isAppInFront && ModalRoute.isCurrentOf(context)! && _session.player.isIdle;
+  bool get _restarts => _versions.state.value.way is VersionRestart;
+
+  bool get _isFree =>
+      _session.player.isIdle &&
+      (!_restarts || !_session.devices.needsThisApp && _services.downloads?.isFetching != true);
+
+  // A phone can already have asked for a film while the player still waits for its titles.
+  int? _requestsAtPress;
+
+  /// A film that was sent here meanwhile covers the offer. Music goes on beneath it.
+  bool get _isWaitedFor =>
+      mounted &&
+      _isAppInFront &&
+      ModalRoute.isCurrentOf(context)! &&
+      _isFree &&
+      (!_restarts || _requestsAtPress == _session.player.requests);
 
   bool get _isAppInFront =>
       (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed;
 
-  void _install() => unawaited(_versions.install());
+  void _install() {
+    if (_restarts) _requestsAtPress = _session.player.requests;
+    unawaited(_versions.install());
+  }
+
+  void _restart() {
+    _requestsAtPress = _session.player.requests;
+    unawaited(_finish());
+  }
 
   /// The system may ask about it in front of this app, or say no without a question.
   Future<void> _finish() async {
+    if (_restarts) {
+      if (_isWaitedFor) await _versions.finish(canRestart: () => _isWaitedFor);
+      return;
+    }
     _services.accounts.sendAway();
     await _versions.finish();
     if (_isAppInFront) {
@@ -117,6 +142,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
       detail: [
         if (_wasInterrupted) t('new_version_interrupted'),
         if (newer.news.isNotEmpty) newer.news,
+        if (_restarts) t('new_version_restarts', {'app': appTitle}),
         isInstalled
             ? t('new_version_keeps', {'size': formatSize(newer.files[newer.nameOf(way.installer.ending)]!.size)})
             : t('new_version_by_hand', {'running': appVersion}),
@@ -144,6 +170,19 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
       detail: '$percent%',
       actions: [RowAction(label: t('new_version_meanwhile'), onSelect: _leave)],
     ),
+    VersionReady(:final release) when _restarts => ObserveAll(
+      [_session.player.state, _session.devices.current, _session.devices.coming, ?_services.downloads?.progress],
+      builder: (_) => _ask(
+        t('new_version_ready', _names(release)),
+        detail: _isFree
+            ? t('new_version_restarts', {'app': appTitle})
+            : t(_session.devices.needsThisApp ? 'new_version_casting' : 'new_version_busy'),
+        actions: [
+          if (_isFree) RowAction(label: t('install'), onSelect: _restart),
+          _later,
+        ],
+      ),
+    ),
     VersionReady(:final release) => _ask(
       t('new_version_ready', _names(release)),
       detail: t('new_version_closes', {'app': appTitle}),
@@ -154,13 +193,13 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     ),
     VersionInstalling(:final release) => QuestionPanel(
       title: t('new_version_installing', _names(release)),
-      detail: t('new_version_closes', {'app': appTitle}),
+      detail: t(_restarts ? 'new_version_restarts' : 'new_version_closes', {'app': appTitle}),
       below: const Center(heightFactor: 1, child: Spinner()),
     ),
     VersionFailed(:final release, :final problem) => _ask(
       t('new_version_missing', _names(release)),
       detail: t('new_version_${keyOf(problem)}', {'app': appTitle, 'address': sourceAddress}),
-      actions: problem.isFinal || !_versions.canHave
+      actions: problem.isFinal || problem == InstallProblem.changed || !_versions.canHave
           ? [RowAction(label: t('ok'), onSelect: _leave)]
           : [RowAction(label: t('try_again'), onSelect: _install), _later],
     ),

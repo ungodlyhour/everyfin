@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -8,15 +10,18 @@ import 'package:flutter/foundation.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../shared/c_library.dart';
+import '../shared/computer.dart';
 import 'steam_shortcuts.dart';
 
 part 'launcher_files.dart';
+part 'linux_installer.dart';
 
 /// The installed Linux bundle and the desktop of the person running it.
 class LinuxLaunchers implements LauncherDevice {
   LinuxLaunchers({
     Map<String, String>? environment,
     String? executable,
+    this.mounts = '/proc/self/mounts',
     this.marker = '/tmp/addnonsteamgamefile',
     this.start = _start,
     this.wait = Future<void>.delayed,
@@ -28,11 +33,13 @@ class LinuxLaunchers implements LauncherDevice {
     if (path != null && path.startsWith('/') && mount != null && _program.path == '$mount/usr/everyfin') {
       _image = File(path);
       _original = _stamp(_image!);
+      if (_original != null) _running = (image: _image!, stamp: _original!);
     }
   }
 
   final Map<String, String> _env;
   final File _program;
+  final String mounts;
   final String marker;
   final Future<void> Function(String, String) start;
   final Future<void> Function(Duration) wait;
@@ -48,6 +55,8 @@ class LinuxLaunchers implements LauncherDevice {
   late final _entry = File('$_data/applications/${_app.id}.desktop');
   File? _image;
   _Stamp? _original;
+  // Adding a menu entry changes the file to copy from, never the one AppRun started.
+  ({File image, _Stamp stamp})? _running;
 
   String _folder(String key, String fallback) => switch (_env[key]) {
     final String path when path.startsWith('/') => path,
@@ -83,6 +92,10 @@ class LinuxLaunchers implements LauncherDevice {
 
   Future<bool> _isImage(File file) async {
     if (_original == null || _stamp(file) != _original) return false;
+    return _hasMark(file);
+  }
+
+  static Future<bool> _hasMark(File file) async {
     final header = await file.openRead(0, 11).expand((bytes) => bytes).toList();
     return switch (header) {
       [127, 69, 76, 70, _, _, _, _, 65, 73, 2] => true,
@@ -132,12 +145,7 @@ class LinuxLaunchers implements LauncherDevice {
     if (await staged.length() != _original!.size || _stamp(image) != _original) {
       throw const FileSystemException('AppImage changed while copying');
     }
-    const ownerOnly = 0x1c0; // 0700
-    // Nothing runs from a disk that is mounted with noexec, whatever the file allows.
-    if (withText(staged.path, (path) => _chmod(path, ownerOnly)) != 0 ||
-        withText(staged.path, (path) => _access(path, _mayRun)) != 0) {
-      throw const FileSystemException('Cannot make AppImage executable');
-    }
+    _makeExecutable(staged);
   }
 
   Map<File, File> get _icons {

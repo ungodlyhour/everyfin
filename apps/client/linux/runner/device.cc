@@ -70,7 +70,8 @@ FlMethodResponse* Device::Answer(const gchar* method, FlValue* value) {
     return success();
   }
 
-  if (strcmp(method, "close") == 0) {
+  if (strcmp(method, "close") == 0 || strcmp(method, "restart") == 0) {
+    restarting_ = strcmp(method, "restart") == 0;
     gtk_window_close(window_);
     return success();
   }

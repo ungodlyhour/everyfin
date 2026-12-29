@@ -133,6 +133,7 @@ run icons python3 "$root/tool/make_icons.py" --check
 run test-icons python3 "$root/tool/make_icons_test.py"
 run test-pack-web python3 "$root/tool/pack_web_test.py"
 run test-build-try python3 "$root/tool/build_try_test.py"
+run test-appimage-update python3 "$root/tool/appimage_update_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"
 run test-google-cast python3 "$root/tool/google_cast_test.py"
 run test-build-number python3 "$root/tool/build_number_test.py"
