@@ -2,6 +2,10 @@
 
 A line or two for each version, in plain words, for people who watch films. Everyfin shows them when it says that this version is there, and the page of the release has them as well. `tool/describe_release.py` takes them from here: everything below the number of the version. A version without them is only named.
 
+## 0.10.0
+
+On an iPhone Duo, Back, your profile, Cast and the places of the app now stand beside the camera, and pages begin right at the top. With keys, down after the last row leads to the places on small windows too. Each place stays as you left it when a device is turned.
+
 ## 0.9.0
 
 Discover is right beside Home, and what you requested is on the home page. A message tells you when it has arrived. Suggestions also have titles your library lacks, with a plus. Whoever approves requests sees who asked, and how many episodes would come.
