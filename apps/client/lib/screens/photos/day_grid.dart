@@ -266,8 +266,8 @@ class DayGridState extends State<DayGrid> {
             ? _lines.take(at).whereType<PictureLine>().lastOrNull
             : _lines.skip(at + 1).whereType<PictureLine>().firstOrNull;
         if (next == null) {
-          // Holding the key stops at the top rather than run on into the buttons above.
-          return !isUp || press.isRepeat;
+          // Holding the key stops at either end rather than run on into what is there.
+          return press.isRepeat;
         }
 
         widget.onHighlight(next.start + min(column, next.count - 1));

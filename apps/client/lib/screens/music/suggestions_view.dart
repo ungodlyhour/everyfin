@@ -32,6 +32,7 @@ class SuggestionsView extends StatelessWidget {
           ? QuietPanel(message: t('library_empty'), focusNode: focusNode)
           : SectionColumn(
               firstNode: focusNode,
+              isOpenEnded: true,
               sections: [
                 for (final shelf in shelves)
                   Section(

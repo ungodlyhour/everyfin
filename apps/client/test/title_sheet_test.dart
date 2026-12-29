@@ -274,7 +274,7 @@ void main() {
       'GET /Items/m1': newFilm(1, extra: _half),
     });
     await ctx.start(window: const Size(480, 700));
-    await ctx.press([down, down]);
+    await ctx.press([down]);
     await ctx.hold(enterKey);
     bool isOn(String label) => tester.widget<BroadButton>(_inSheet(find.widgetWithText(BroadButton, label))).isFocused;
     expect(isOn('Resume'), isTrue);

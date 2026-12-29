@@ -114,6 +114,7 @@ class RowList extends StatefulWidget {
     this.onMore,
     this.onPlay,
     this.isAutofocused = false,
+    this.isOpenEnded = false,
     this.top,
     this.alignRows = false,
     this.pull,
@@ -138,6 +139,9 @@ class RowList extends StatefulWidget {
   final bool Function(int index)? onPlay;
   final FocusNode focusNode;
   final bool isAutofocused;
+
+  /// Whether down at its end is left to whatever is around it.
+  final bool isOpenEnded;
 
   /// Room above the first row. As above the title of a page, unless told otherwise. A [ListHead] has its own.
   final double? top;
@@ -233,7 +237,7 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
       case RemoteKey.down when index < widget.count - 1:
         widget.onMove(index + 1);
       case RemoteKey.down:
-        break;
+        return !widget.isOpenEnded || press.isRepeat;
       case RemoteKey.select when index < widget.count:
         if (!press.isRepeat) {
           widget.onSelect(index);

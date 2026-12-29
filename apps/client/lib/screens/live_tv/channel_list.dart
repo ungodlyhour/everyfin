@@ -212,6 +212,7 @@ class ChannelListState extends State<ChannelList> {
         extent: _extent,
         focusNode: widget.focusNode,
         isAutofocused: true,
+        isOpenEnded: !widget.inPanel,
         top: widget.inPanel ? 0 : Sizes.listTop,
         alignRows: widget.inPanel,
         onMove: _cursor.goToRow,

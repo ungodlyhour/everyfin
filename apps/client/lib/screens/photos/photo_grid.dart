@@ -121,7 +121,7 @@ class _PhotoGridState extends State<PhotoGrid> {
         // The last row may be shorter.
         _highlight((_index + _columns * stride.clamp(1, lastRow - row)).clamp(0, _total - 1));
       case RemoteKey.down:
-        break;
+        return press.isRepeat;
       case RemoteKey.select when !press.isRepeat:
         widget.items[_index] == null ? unawaited(widget.items.retry(_index)) : widget.onSelect(_index);
       case RemoteKey.select:

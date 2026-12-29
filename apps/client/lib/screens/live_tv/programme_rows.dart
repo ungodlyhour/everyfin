@@ -117,6 +117,7 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
         extent: _extent,
         focusNode: widget.focusNode,
         isAutofocused: widget.isAutofocused,
+        isOpenEnded: true,
         top: widget.top,
         onMove: _moveTo,
         onSelect: (index) => _use(index, widget.onSelect),

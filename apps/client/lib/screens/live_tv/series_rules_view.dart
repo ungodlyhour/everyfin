@@ -101,6 +101,7 @@ class _RulesState extends State<_Rules> {
       extent: _picture.height + 34,
       focusNode: widget.focusNode,
       isAutofocused: true,
+      isOpenEnded: true,
       top: Sizes.listTop,
       onMove: (index) => setState(() => _index = index),
       onSelect: (index) => openSeriesRule(context, widget.rules[index].id!),

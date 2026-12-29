@@ -139,6 +139,7 @@ class _LibrariesViewState extends State<LibrariesView> {
         return SectionColumn(
           firstNode: widget.focusNode,
           isAutofocused: false,
+          isOpenEnded: true,
           sections: [
             Section.flowing(id: 'title', canFocus: false, builder: (_, {required isAutofocused}) => const _Title()),
             if (_session.here case final PersonDownloads here when here.hasAny) hereLink(context, here),

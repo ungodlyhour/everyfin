@@ -4,6 +4,7 @@ import 'package:client/components/lower_edge.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/components/playing_strip.dart';
+import 'package:client/components/section_column.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/screens/favorites_view.dart';
@@ -11,6 +12,7 @@ import 'package:client/screens/home_view.dart';
 import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/library_view.dart';
 import 'package:client/screens/music/music_view.dart';
+import 'package:client/screens/photos/photo_grid.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:client/screens/under_title.dart';
@@ -21,7 +23,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
+import 'live_tv_server.dart';
 import 'music_server.dart';
+import 'photos_test.dart' show PhotoServer;
 
 const _phone = Size(390, 844);
 const _smallPhone = Size(360, 640);
@@ -124,8 +128,66 @@ void main() {
       await ctx.press([up, right, select]);
 
       expect(openIn(tester), 'Libraries');
-      await ctx.press([down, down, select]);
+      await ctx.press([down, select]);
       expect(find.byType(FavoritesView), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('are below the last row of a page for whoever has keys', (tester) async {
+      final ctx = TestContext(tester, {
+        ..._having([_films, _tv]),
+        'GET /UserItems/Resume': newPage([newFilm(1), newFilm(2)]),
+      });
+      await ctx.start(window: const Size(480, 700));
+      expect(find.text('Film 1'), findsWidgets);
+      final places = tester.widget<PlacesBar>(bar).focusNode!;
+
+      await ctx.press([down, down]);
+      expect(places.hasFocus, isFalse);
+      await ctx.press([down]);
+      expect(places.hasFocus, isTrue);
+      await ctx.press([right, select]);
+      expect(openIn(tester), 'Libraries');
+
+      await ctx.press([down, down]);
+      expect(places.hasFocus, isTrue);
+      await ctx.finish();
+    });
+
+    for (final tab in [LiveTvTab.guide, LiveTvTab.channels]) {
+      testWidgets('are below the last channel in live TV on its page ${tab.name}', (tester) async {
+        final ctx = await LiveTvServer(tester, channels: 3).open(tab: tab, window: const Size(480, 700));
+        final places = tester.widget<PlacesBar>(bar).focusNode!;
+        await ctx.press([down, down]);
+        expect(places.hasFocus, isFalse);
+        await ctx.press([down]);
+        expect(places.hasFocus, isTrue);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('are below the last photos', (tester) async {
+      final ctx = TestContext(tester, PhotoServer(folders: 0, photos: 3).answers);
+      await ctx.start(window: const Size(480, 700));
+      await ctx.openPlace('Photos');
+      final places = tester.widget<PlacesBar>(bar).focusNode!;
+      await ctx.press([down, down]);
+      expect(find.byType(PhotoTile), findsNWidgets(3));
+      expect(places.hasFocus, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('are below the last row of what music suggests', (tester) async {
+      final ctx = TestContext(tester, MusicServer().all());
+      await ctx.start(window: const Size(480, 700));
+      await ctx.openPlace('Music');
+      final places = tester.widget<PlacesBar>(bar).focusNode!;
+      final rows = tester.widget<SectionColumn>(find.byType(SectionColumn).hitTestable().last).sections.length;
+      expect(rows, greaterThan(1));
+      await ctx.press([for (var i = 1; i < rows; i++) down]);
+      expect(places.hasFocus, isFalse);
+      await ctx.press([down]);
+      expect(places.hasFocus, isTrue);
       await ctx.finish();
     });
 

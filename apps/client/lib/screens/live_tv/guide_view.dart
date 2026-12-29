@@ -622,7 +622,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin, Tr
           _bar.requestFocus();
         }
       case RemoteKey.down:
-        _cursor.moveBy(1);
+        return _cursor.moveBy(1) || press.isRepeat;
       case RemoteKey.channelUp:
         _cursor.moveBy(-_cursor.rows.floor());
       case RemoteKey.channelDown:

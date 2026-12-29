@@ -224,6 +224,7 @@ class _ShelvesViewState extends State<ShelvesView> {
               isLazy: widget.isLazy,
               peek: widget.peek,
               isUnderWords: widget.isUnderWords,
+              isOpenEnded: true,
               sections: [
                 ...widget.above,
                 for (final shelf in rows) _section(shelf),
