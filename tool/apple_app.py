@@ -12,6 +12,7 @@ import os, pathlib, plistlib, re, subprocess, sys
 sys.dont_write_bytecode = True
 BUILD = pathlib.Path(__file__).resolve().parent.parent / "apps/client/build"
 FILE = "PrivacyInfo.xcprivacy"
+FOLDING_IOS = [27, 1]
 NAMES = {
     "FileTimestamp": """_stat _fstat _lstat _fstatat _getattrlist _getattrlistbulk _fgetattrlist _getattrlistat _NSFileCreationDate
         _NSFileModificationDate _NSURLContentModificationDateKey _NSURLCreationDateKey fileModificationDate""",
@@ -29,6 +30,10 @@ def find_faults(bundle, is_ours):
     # Without an answer Apple keeps a build back until somebody has gone through its questions.
     if is_ours and not isinstance(facts.get("ITSAppUsesNonExemptEncryption"), bool):
         yield f"{program} does not say whether Apple needs papers about its encryption"
+    # With an older one Swift leaves out what follows the fold of an iPhone Duo, and says nothing. At home that may be so.
+    if is_ours and "CI" in os.environ and facts.get("DTPlatformName") == "iphoneos":
+        if [int(part) for part in facts["DTPlatformVersion"].split(".")] < FOLDING_IOS:
+            yield f"{program} was built for iOS {facts['DTPlatformVersion']}, which knows no iPhone Duo"
     # Every name in a program ends with a zero, and begins after one.
     names = {part for part in (bundle / program).read_bytes().split(b"\0") if part.isascii()}
     file = bundle / FILE

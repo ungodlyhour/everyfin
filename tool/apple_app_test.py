@@ -41,8 +41,8 @@ class FinishedApp(unittest.TestCase):
         (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": name, **facts}))
         (folder / name).write_bytes(b"\0".join([b"\xcf\xfa\xed\xfe", *(each.encode() for each in names), b""]))
 
-    def check(self):
-        done = subprocess.run([sys.executable, TOOL, self.app], capture_output=True, text=True)
+    def check(self, environment=None):
+        done = subprocess.run([sys.executable, TOOL, self.app], capture_output=True, text=True, env=environment)
         return done.returncode, done.stdout + done.stderr
 
     def test_is_fine_when_nothing_needs_a_reason(self):
@@ -103,6 +103,18 @@ class FinishedApp(unittest.TestCase):
                 found, said = self.check()
 
                 self.assertEqual((found, "does not say whether Apple needs papers about its encryption" in said), (code, code == 1))
+
+    def test_github_builds_for_the_iphone_duo(self):
+        for system, version, place, code in (
+            ("iphoneos", "26.5", "CI", 1), ("iphoneos", "27.0", "CI", 1), ("iphoneos", "27.1", "CI", 0), ("iphoneos", "28.0", "CI", 0),
+            ("iphoneos", "26.5", "home", 0), ("appletvos", "26.5", "CI", 0),
+        ):
+            with self.subTest(system=system, version=version, place=place):
+                self.write(self.app, "Everyfin", DTPlatformName=system, DTPlatformVersion=version)
+
+                found, said = self.check({"CI": "true"} if place == "CI" else {})
+
+                self.assertEqual((found, "knows no iPhone Duo" in said), (code, code == 1))
 
     def test_a_name_inside_another_one_is_nothing(self):
         self.write(self.app, "Everyfin", "_statistics", "our_stat", "the systemUptime")
