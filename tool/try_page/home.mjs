@@ -121,8 +121,13 @@ suite('The start page', () => {
       await key('Enter');
       await until('The page of the film', ({ address }) => address.startsWith('#title/'));
       await sleep(600);
-      await key('Enter');
-      return until('The film', ({ film }) => film && !film.isPaused && film.at > 20);
+      // A slow machine has nothing to press there yet, or the second press comes as the film begins and stops it.
+      const isOn = ({ film }) => film && !film.isPaused;
+      await wait('The player', async () => {
+        await key('Enter');
+        for (const end = Date.now() + 5000; Date.now() < end; await sleep(100)) if (isOn(await look())) return true;
+      });
+      return until('The film', (it) => isOn(it) && it.film.at > 20);
     };
     /** What the film about Everyfin does in one of its two places, once its page is there. */
     const lookAtFilm = (place) =>
@@ -522,17 +527,22 @@ suite('The start page', () => {
   });
 
   test('leaves the page where it is when the film closes, also with a part of it in the address', async () => {
-    const { press, key, until, untilFilm } = await open();
+    const { press, key, until, untilFilm, wait, look } = await open();
     await press('.top nav a[href="#get"]');
     await until('The downloads', ({ scroll }) => scroll > 2000);
     await sleep(1000);
-    await page.run(`scrollTo({ top: 60, behavior: 'instant' })`);
+    // A slow machine may still be on its way down, and goes on with that.
+    await wait('The top', async () => {
+      await page.run(`scrollTo({ top: 60, behavior: 'instant' })`);
+      await sleep(300);
+      return (await look()).scroll === 60;
+    });
     await press('.watch a');
     await untilFilm(CINEMA, 'The film', ({ isPlaying }) => isPlaying);
     await key('Escape');
     await until('The link', ({ has }) => has === 'a');
     await sleep(500);
-    assert.equal((await until('The page', () => true)).scroll, 60);
+    assert.equal((await look()).scroll, 60);
   });
 
   test('begins at the film again for whoever has read its words', async () => {
