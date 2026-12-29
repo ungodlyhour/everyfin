@@ -137,6 +137,7 @@ void main() {
     final sut = await phone.load();
 
     expect(sut.isNear, isTrue);
+    expect(sut.needsGamepadKeyboard, isFalse);
     expect(sut.use, DeviceUse.carried);
     expect(sut.atHand.value, (touch: true, pointer: false, keyboard: false));
     expect(sut.windowButtons.value, isNull);

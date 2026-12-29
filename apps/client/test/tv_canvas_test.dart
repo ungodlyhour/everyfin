@@ -1,4 +1,6 @@
+import 'package:client/components/room.dart';
 import 'package:client/components/tv_canvas.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +59,29 @@ void main() {
       expect(shownGrowth, moreOrLessEquals(growth));
     });
   }
+
+  testWidgets('Automatic keeps small words readable in the hand and gives a docked console the margins of a TV', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const child = TvCanvas(isNear: true, canDock: true, zoom: DisplayZoom.automatic, child: Placeholder());
+    for (final (screen, scale) in const [
+      (Size(1280, 800), 1.0),
+      (Size(1920, 1080), 1.5),
+      (Size(3840, 2160), 3.0),
+      (Size(1280, 800), 1.0),
+    ]) {
+      tester.view.physicalSize = screen;
+      await tester.pumpWidget(child);
+      final context = tester.element(find.byType(Placeholder));
+      final media = MediaQuery.of(context);
+      expect(media.size, screen / scale);
+      expect(media.devicePixelRatio, scale);
+      expect(media.textScaler.scale(TextStyles.small.fontSize!) * scale, greaterThanOrEqualTo(12));
+      expect(Room.of(context).margin, Sizes.gutter);
+    }
+  });
 
   testWidgets('a window that is put away keeps what is in it', (tester) async {
     tester.view.devicePixelRatio = 1;

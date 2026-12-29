@@ -5,11 +5,13 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/front_screen.dart';
+import '../input/gamepad_input.dart';
 import '../input/hands.dart';
 import '../input/shortcuts.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'edit_menu.dart';
+import 'keyboard_room.dart';
 
 /// One line of text that is typed on a real keyboard, as in every program on a computer: with a cursor, a selection,
 /// copy and paste, undo, and whatever other scripts are typed with. [DeskField] puts it in a box.
@@ -33,6 +35,8 @@ class DeskText extends StatefulWidget {
     this.action = TextInputAction.done,
     this.roomBelow = roomAround,
     this.formatters = const [],
+    this.shortcuts = const [],
+    this.digitKeys,
     this.autofillHints = const [],
   });
 
@@ -113,6 +117,12 @@ class DeskText extends StatefulWidget {
   final double roomBelow;
   final List<TextInputFormatter> formatters;
 
+  /// Whole pieces of text for the keyboard on screen.
+  final List<String> shortcuts;
+
+  /// Where the controller types a PIN or code, already on the page.
+  final FocusNode? digitKeys;
+
   /// What a password manager can fill in, see [AutofillHints].
   final List<String> autofillHints;
 
@@ -180,6 +190,10 @@ class _DeskTextState extends State<DeskText> {
 
     if (event is KeyUpEvent) {
       return KeyEventResult.ignored;
+    }
+
+    if (fromGamepad(event) && KeyboardRoom.press(context, event, digitKeys: widget.digitKeys)) {
+      return KeyEventResult.handled;
     }
 
     final key = event.logicalKey;

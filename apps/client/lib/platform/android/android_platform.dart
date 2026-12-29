@@ -73,6 +73,9 @@ class AndroidPlatform implements ClientPlatform, WithGamepads {
   @override
   late final Stream<PadReading> gamepads = androidGamepads();
 
+  @override
+  bool get needsGamepadKeyboard => false;
+
   /// [http] fetches the pictures.
   static Future<AndroidPlatform> load(Logger logger, {required HttpClient http, required DeviceKind kind}) async {
     final asked = AndroidAbilities.ask(logger);

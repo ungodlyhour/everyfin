@@ -68,6 +68,7 @@ class TvKeyboard extends StatefulWidget {
     this.isResting = false,
     this.onStir,
     this.isAutofocused = true,
+    this.isDriven = false,
   });
 
   /// Text to add at the end. Several can arrive before the next frame, so the
@@ -107,6 +108,9 @@ class TvKeyboard extends StatefulWidget {
   /// Called when somebody goes back to the keys here.
   final VoidCallback? onStir;
   final bool isAutofocused;
+
+  /// A focused text field sends the controller presses here and keeps the real keyboard for itself.
+  final bool isDriven;
 
   @override
   State<TvKeyboard> createState() => _TvKeyboardState();
@@ -216,6 +220,9 @@ class _TvKeyboardState extends State<TvKeyboard> {
         return widget.onLeave?.call() ?? true;
       case RemoteKey.select:
         _use(rows[_row][_column], isRepeat: press.isRepeat);
+      // At the edge of the keyboard the cursor in the field stays put.
+      case RemoteKey.up || RemoteKey.down || RemoteKey.left || RemoteKey.right when widget.isDriven && _isFull:
+        return true;
       case _:
         return false;
     }
@@ -310,7 +317,8 @@ class _TvKeyboardState extends State<TvKeyboard> {
     textDirection: TextDirection.ltr,
     child: RemoteArea(
       focusNode: widget.focusNode,
-      isAutofocused: widget.isAutofocused,
+      isAutofocused: widget.isAutofocused && !widget.isDriven,
+      canFocus: !widget.isDriven,
       onPress: _onPress,
       onCharacter: _type,
       onNumber: switch (widget.onNumber) {
@@ -339,7 +347,8 @@ class _TvKeyboardState extends State<TvKeyboard> {
                         of: key,
                         // Seven rows of keys stand under a line of text in the search.
                         height: (_isPad ? _padHeight : _keyHeight) - TvCanvas.missingHeight(context) / 14,
-                        isFocused: _hasFocus && !widget.isResting && row == _row && column == _column,
+                        isFocused:
+                            (widget.isDriven || _hasFocus) && !widget.isResting && row == _row && column == _column,
                         isOn: _isShifted && key.action == _KeyAction.shift,
                         isFaint: !(widget.next == null || key.leadsTo(widget.next!)),
                       ),

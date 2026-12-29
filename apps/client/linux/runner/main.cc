@@ -11,6 +11,7 @@
 #include "graphics.h"
 #include "links.h"
 #include "media_controls.h"
+#include "sleep_watch.h"
 #include "video_texture.h"
 #include "window_place.h"
 
@@ -30,6 +31,7 @@ struct App {
   std::unique_ptr<Device> device;
   std::unique_ptr<FullScreen> full_screen;
   std::unique_ptr<MediaControls> controls;
+  std::unique_ptr<SleepWatch> sleep;
   std::unique_ptr<VideoTexture> video;
   std::unique_ptr<Links> links;
   bool is_closing = false;
@@ -66,10 +68,23 @@ void open_window(GtkApplication* application, App* app) {
   app->window = GTK_WINDOW(gtk_application_window_new(application));
   gtk_window_set_title(app->window, APPLICATION_NAME);
   gtk_window_set_icon_name(app->window, APPLICATION_ID);
-  app->place = std::make_unique<WindowPlace>(app->window);
   g_signal_connect(app->window, "delete-event", G_CALLBACK(on_close), app);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  if (in_game_mode()) {
+    // Size the first frame too, before the window manager sees the window.
+    GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(app->window));
+    GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+    GdkRectangle screen;
+    gdk_monitor_get_geometry(monitor ? monitor : gdk_display_get_monitor(display, 0), &screen);
+    gtk_window_set_default_size(app->window, screen.width, screen.height);
+    gtk_window_fullscreen(app->window);
+    char mode[] = "console";
+    char* arguments[] = {mode, nullptr};
+    fl_dart_project_set_dart_entrypoint_arguments(project, arguments);
+  } else {
+    app->place = std::make_unique<WindowPlace>(app->window);
+  }
   EGLDisplay display = find_display();
   if (eglInitialize(display, nullptr, nullptr) && is_processor(find_device(display))) {
     // Flutter's newer way of drawing is made for graphics chips. A processor is faster with the older one.
@@ -85,8 +100,13 @@ void open_window(GtkApplication* application, App* app) {
   gtk_widget_realize(GTK_WIDGET(view));
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   app->device = std::make_unique<Device>(view, app->window);
-  app->full_screen = std::make_unique<FullScreen>(view, app->window, app->place->was_full_screen());
+  if (app->place) {
+    app->full_screen = std::make_unique<FullScreen>(view, app->window, app->place->was_full_screen());
+  }
   app->controls = std::make_unique<MediaControls>(view, app->window);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  app->sleep = std::make_unique<SleepWatch>(fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)), "client/sleep", FL_METHOD_CODEC(codec)));
   // GTK writes numbers the way the desktop does, and mpv does not start where that is with a comma.
   setlocale(LC_NUMERIC, "C");
   app->video = std::make_unique<VideoTexture>(view);
@@ -128,6 +148,8 @@ int main(int argc, char** argv) {
   int status = g_application_run(G_APPLICATION(application), argc, argv);
   if (app.place != nullptr) {
     app.place->Save(app.full_screen->is_on());
+  }
+  if (app.controls) {
     app.controls->Clear();
   }
 

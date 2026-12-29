@@ -31,7 +31,7 @@ import 'windows_clock.dart';
 import 'windows_discovery.dart';
 import 'windows_gamepads.dart';
 
-class WindowsPlatform extends ComputerPlatform implements WithGamepads {
+class WindowsPlatform extends ComputerPlatform {
   WindowsPlatform._({
     required super.computer,
     required super.iconChoice,

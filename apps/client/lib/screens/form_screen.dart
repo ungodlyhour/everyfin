@@ -23,6 +23,7 @@ class FormLine {
     required this.label,
     this.initial = '',
     this.hint = '',
+    this.shortcuts = const [],
     this.isSecret = false,
     this.keyboard = TextInputType.text,
     this.autofillHints = const [],
@@ -33,6 +34,7 @@ class FormLine {
 
   /// See [DeskField.hint].
   final String hint;
+  final List<String> shortcuts;
 
   /// See [DeskField.isSecret].
   final bool isSecret;
@@ -294,6 +296,7 @@ class _FormScreenState extends State<_FormScreen> {
       controller: _texts.textOf(index),
       label: line.label,
       hint: line.hint,
+      shortcuts: line.shortcuts,
       focusNode: _texts.nodeOf(index),
       isAutofocused: index == _texts.start,
       isSecret: line.isSecret,
@@ -385,6 +388,7 @@ class FormFields extends StatelessWidget {
           controller: texts.textOf(index),
           label: line.label,
           hint: line.hint,
+          shortcuts: line.shortcuts,
           focusNode: texts.nodeOf(index),
           isAutofocused: index == texts.start,
           isSecret: line.isSecret,

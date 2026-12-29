@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../../input/gamepad.dart';
 import '../browser_page.dart';
 import '../platform.dart';
 import 'computer.dart';
@@ -28,18 +29,19 @@ class _UnreadableNote implements SharedNote {
 }
 
 /// What is the same on every computer.
-abstract class ComputerPlatform implements ClientPlatform {
+abstract class ComputerPlatform implements ClientPlatform, WithGamepads {
   /// [http] fetches the pictures.
   ComputerPlatform({
     required this.computer,
     required this.iconChoice,
+    bool canLeaveFullScreen = true,
     required KeptFiles files,
     required HttpClient http,
   }) : store = files.store,
        sharedNote = files.isAlone ? null : const _UnreadableNote(),
        _cache = files.cache,
        _http = http {
-    fullScreen = WindowFullScreen(hasWindow: hasWindow);
+    fullScreen = canLeaveFullScreen ? WindowFullScreen(hasWindow: hasWindow) : null;
   }
 
   /// The name of the computer without the network it is in, as most routers add one.
@@ -77,6 +79,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get hasTextInput => true;
 
   @override
+  bool get needsGamepadKeyboard => true;
+
+  @override
   SystemKeyboard? get keyboard => null;
 
   @override
@@ -86,7 +91,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get hasVolume => true;
 
   @override
-  bool get needsScreensaver => fullScreen.isOn.value;
+  bool get needsScreensaver => fullScreen?.isOn.value ?? true;
 
   @override
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: true, keyboard: true));
@@ -98,7 +103,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   RemoteSurface? get remoteSurface => null;
 
   @override
-  late final FullScreen fullScreen;
+  late final FullScreen? fullScreen;
 
   @override
   ScreenCare? get screenCare => null;

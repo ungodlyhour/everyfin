@@ -9,6 +9,7 @@ import '../components/observe.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'gamepad.dart';
 import 'gamepad_input.dart';
 import 'reach.dart';
 import 'remote.dart';
@@ -41,6 +42,9 @@ class Hands {
   /// what there is. The pointer of a mouse is on the screen for as long as that is in use.
   final Observable<Hand> inUse;
 
+  /// The controller and the keyboard both move the same highlight. Only the former needs keys on the screen.
+  final gamepad = Observable(false);
+
   /// Each time the mouse is moved, turned or pressed, and each time a finger comes down.
   final uses = StreamController<void>.broadcast(sync: true);
 
@@ -69,6 +73,11 @@ class Hands {
   /// Null where there are only keys. That is across the room, unless the remote points, see [ClientPlatform.isPointedAt].
   static Hands? of(BuildContext context) => ServicesScope.maybeOf(context)?.hands;
 
+  static Hands? forGamepadKeyboard(BuildContext context) => switch (ServicesScope.maybeOf(context)) {
+    Services(platform: WithGamepads(needsGamepadKeyboard: true), :final hands) => hands,
+    _ => null,
+  };
+
   /// Those an arm away from the screen. Across the room a pointer is only another way to press what the keys press: nothing
   /// is marked, collected or pulled with it, and no part of the page is there for it alone.
   static Hands? near(BuildContext context) {
@@ -93,6 +102,7 @@ class Hands {
 
   void useMouse({Offset? scrolledAt}) {
     _scrolledAt = scrolledAt;
+    gamepad.value = false;
     inUse.value = Hand.mouse;
     uses.add(null);
   }
@@ -100,11 +110,13 @@ class Hands {
   void useFinger() {
     endScroll();
     isAway.value = false;
+    gamepad.value = false;
     inUse.value = Hand.finger;
     uses.add(null);
   }
 
-  void useKeys() {
+  void useKeys({bool byGamepad = false}) {
+    gamepad.value = byGamepad;
     endScroll();
     isAway.value = false;
     inUse.value = Hand.keys;
@@ -201,11 +213,16 @@ class _HandsHostState extends State<HandsHost> with WidgetsBindingObserver {
 
   bool _onKey(KeyEvent event) {
     final hands = widget.hands!;
-    if (fromGamepad(event) && event is! KeyUpEvent && !isForHighlight(event.logicalKey)) {
-      hands.useKeys();
-    } else if (hands.hasMouse && event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
+    if (event is KeyUpEvent) {
+      return false;
+    }
+    final byGamepad = fromGamepad(event);
+    if (byGamepad && (!hands.hasFinger || !isForHighlight(event.logicalKey))) {
+      hands.useKeys(byGamepad: true);
+    } else if (hands.hasMouse && !_others.contains(event.logicalKey) && !isShortcut(event)) {
       hands.useKeys();
     } else if (event is KeyDownEvent) {
+      hands.gamepad.value = byGamepad;
       hands.endScroll();
     }
     return false;
@@ -225,7 +242,7 @@ class _HandsHostState extends State<HandsHost> with WidgetsBindingObserver {
       return KeyEventResult.ignored;
     }
 
-    hands.useKeys();
+    hands.useKeys(byGamepad: fromGamepad(event));
     final focus = FocusManager.instance.primaryFocus;
     if (focus == null || !isHighlighted(focus)) {
       return KeyEventResult.ignored;

@@ -5,7 +5,7 @@ import '../platform.dart';
 typedef _Listener = ({Future<void> Function() onSleep, void Function() onWake});
 
 /// Hears from the program around the app when the computer is about to sleep, and when someone woke it:
-/// `sleep_watch.cc` on Windows and `SleepWatch.swift` on a Mac. On Linux nothing says so yet.
+/// `sleep_watch.cc` on Linux and Windows and `SleepWatch.swift` on a Mac.
 class ComputerSleep implements SleepWatch {
   ComputerSleep() {
     channel.setMethodCallHandler(_answer);

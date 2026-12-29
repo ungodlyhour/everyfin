@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:client/i18n.dart';
 import 'package:client/platform/linux/linux_discovery.dart';
 import 'package:client/platform/linux/linux_platform.dart';
 import 'package:client/platform/linux/sound_outputs.dart';
@@ -86,6 +87,24 @@ void main() {
       expect(await sut.findVersionWay(), isNull);
     }, createFile: (path) => path == besideProgram ? marker : Zone.root.run(() => File(path)));
   });
+
+  for (final console in [false, true]) {
+    test(
+      console ? 'Game Mode has no way out of full screen' : 'Linux on the desktop can still change windows',
+      () async {
+        thisDevice = console ? DeviceKind.console : DeviceKind.computer;
+        addTearDown(() => thisDevice = DeviceKind.other);
+        PretendComputer(answers: {'windowManager': 'KWin'});
+        final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+        expect(sut.fullScreen == null, console);
+        expect(sut.needsGamepadKeyboard, isTrue);
+        expect(sut.needsScreensaver, console);
+        expect(sut.canDock, console);
+        expect(sut.iconChoice == null, console);
+      },
+    );
+  }
 
   test('says that nothing plays where there is no mpv', () async {
     PretendComputer();

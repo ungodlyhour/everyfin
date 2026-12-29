@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../../i18n.dart';
 import '../../input/gamepad.dart';
 import '../../theme.dart';
 import '../platform.dart';
@@ -24,9 +25,10 @@ import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';
 
-class LinuxPlatform extends ComputerPlatform implements WithGamepads {
+class LinuxPlatform extends ComputerPlatform implements WithDock {
   LinuxPlatform._({
     required super.computer,
+    required super.canLeaveFullScreen,
     required super.files,
     required super.http,
     required super.iconChoice,
@@ -49,10 +51,12 @@ class LinuxPlatform extends ComputerPlatform implements WithGamepads {
     final program = File(Platform.resolvedExecutable).parent.path;
     LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/share/licences')));
     final computer = Computer(logger);
-    final windowManager = Computer.channel.invokeMethod<String>('windowManager');
+    final isConsole = thisDevice == DeviceKind.console;
+    final windowManager = isConsole ? null : Computer.channel.invokeMethod<String>('windowManager');
     final files = await computer.openFolders();
     return LinuxPlatform._(
       computer: computer,
+      canLeaveFullScreen: !isConsole,
       iconChoice: _showsIcons(await windowManager) ? WindowIcon(files.store, logger, reach: IconReach.onWindow) : null,
       files: files,
       http: http,
@@ -65,6 +69,9 @@ class LinuxPlatform extends ComputerPlatform implements WithGamepads {
   /// Whether anyone sees the icon of a window. On Wayland, which has no [windowManager], and in GNOME that of the installed
   /// app is all there is.
   static bool _showsIcons(String? windowManager) => windowManager != null && windowManager != 'GNOME Shell';
+
+  @override
+  bool get canDock => fullScreen == null;
 
   @override
   Stream<PadReading> get gamepads => readGamepads((send, _) => listenLinuxGamepads(send));

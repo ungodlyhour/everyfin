@@ -27,7 +27,7 @@ import 'mac_menus.dart';
 import 'mpv_library.dart';
 import 'video_layer.dart';
 
-class MacPlatform extends ComputerPlatform implements WithGamepads {
+class MacPlatform extends ComputerPlatform {
   MacPlatform._({
     required this.deviceName,
     required MacComputer computer,

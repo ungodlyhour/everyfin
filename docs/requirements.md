@@ -1894,7 +1894,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - The screen stays on and is not locked while a video plays. When it is paused or over, and with music, the computer does as it is set. When the window is closed, nothing of this stays.
 - What plays goes on while the window is behind others or put away. A film can also start there, from a phone or in a group, and has its picture once the window is back.
-- When the computer is about to sleep, the server first hears where someone stopped. After waking up, the video waits there with its picture, as soon as the server can be reached, and does not start by itself. So far that holds on Windows and a Mac.
+- When the computer is about to sleep, the server first hears where someone stopped. After waking up, the video waits there with its picture, as soon as the server can be reached, and does not start by itself. This works on Windows, on a Mac and on Linux where the system tells the app about sleep.
 - Pages outside of the app, such as trailers (TTL-8), open in the browser. Only addresses of the web are opened.
 
 **Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Start the app, put its window away and have a phone play a film on it: there is sound, and the picture as soon as the window comes back. Open the page of a trailer that is on the web. On Windows, `powercfg /requests` as an administrator names the app while a film plays, and not when it is paused. On a Mac, `pmset -g assertions` does. Send the computer to sleep in the middle of a film, and look at the place on another device. Wake it up: the film is in sight, paused.
@@ -1925,13 +1925,25 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - On Linux, Windows and a Mac, and in a browser that knows the controller, the cross and the left stick move the highlight as the arrows do. Holding either goes on after a short pause. The pointer goes away.
 - The lower button is OK. Hold it for the menu. The button on the right goes back, the one on the left pauses and plays, and the top one opens Search outside a video. On Android and Android TV a controller with a stick uses the same buttons, cross and left stick. A TV remote keeps its usual keys.
 - The shoulders jump back and ahead, change channels on live TV and turn pages where Page Up and Page Down do. The triggers go to the previous and next title. Start reaches the controls of a video or opens the menu of a title. View goes on as Tab does.
+- On a computer, including in a browser, opening a field with the controller brings up the keyboard of a TV. The field stays in sight as the window changes size. The lower button types, and the right one puts the keyboard away. A real key puts it away too and works at once in the same field. A mouse or a finger opens the field as usual. Phones and tablets keep their own keyboard.
 - Several controllers can be used together. Only the window in front listens. When a controller goes away or the window loses focus, nothing stays pressed. On returning to the window or changing pages, let go before pressing again.
 
 **Check:** open a film from home, play it, pause it and go back, all with a controller. Hold the lower button on another film. Try the shoulders there, in a film and on a channel. Plug in another controller, hold the stick and unplug it. Change windows while holding OK. Nothing opens and the first controller still works on coming back. Hold a shoulder as you close the channel list. The channel stays the same until the next press. Hold Right on the names at the top of Home: it goes along all of them. Hold Down on Home and open Search. The highlight stays still until the next press.
 
+**Check:** use a controller to sign in. Make a narrow window wider while typing the password. Check that the field stays above the keys and both bottom corners have a background. On a phone or tablet open Search and a PIN with the controller. The usual keys appear only once.
+
+### DSK-20: the Linux app on a Steam Deck
+
+- In Game Mode the app fills the screen from the first picture. There is no button or key to leave full screen. The desktop window keeps its own size, place and choice of full screen.
+- The controller works as in DSK-19. Hints name its buttons. The keyboard that Steam opens with Steam and X works like a keyboard on a desk.
+- With Automatic, small words are at least 12 pixels high at 1280 by 800. On a docked screen of 1920 by 1080 or more, the app has the sizes and margins of a TV.
+- The power button can put the Deck to sleep in a film. The server hears where it stopped and the film comes back paused there (DSK-3).
+
+**Check:** leave a small window on the desktop and close it. Add the Linux app to Steam and start it in Game Mode with a Gamepad layout. Check all four edges and the buttons over a film. With the controller alone, enter a server address, sign in, enter a PIN, search and name a playlist. In Search type a letter with A, then another with Steam and X. Both are there. Put the Deck to sleep during a film and check the place on another device. Wake the Deck, check that it waits there, then play on and repeat. Dock it to a TV and take it off again on Automatic. Open the app on the desktop again and check the window.
+
 ### DSK-5: typing
 
-- Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
+- Wherever something is typed there is a text field. Only a controller brings up the keyboard of the app (DSK-19). It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
 - A page with a field can be typed in as soon as it is there, also when it comes right after another one, as after a wrong password.
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab goes to the next one (DSK-15).
 - Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them.

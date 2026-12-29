@@ -1033,6 +1033,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads {
   @override
   Stream<PadReading> gamepads = const Stream.empty();
 
+  @override
+  bool needsGamepadKeyboard = false;
+
   FakePictures pictures = FakePictures();
 
   @override
@@ -1476,6 +1479,7 @@ class TestContext {
     platform
       ..isNear = near != null
       ..hasTextInput = near != null
+      ..needsGamepadKeyboard = window != null
       ..hasVolume = window != null
       ..backAtStart = near == null ? platform.backAtStart : BackAtStart.nothing
       ..use = DeviceUse.shared

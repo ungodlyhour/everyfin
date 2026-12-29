@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:client/components/desk_text.dart';
+import 'package:client/components/digit_pad.dart';
+import 'package:client/components/tv_keyboard.dart';
 import 'package:client/constants.dart';
 import 'package:client/input/gamepad.dart';
 import 'package:client/input/hands.dart';
@@ -10,10 +12,14 @@ import 'package:client/platform/macos/mac_platform.dart';
 import 'package:client/platform/windows/windows_gamepads.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/form_screen.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/live_tv/channel_list.dart';
+import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/text_entry_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -329,12 +335,12 @@ void main() {
   late TestContext ctx;
   late StreamController<PadReading> input;
 
-  Future<void> start(WidgetTester tester) async {
+  Future<void> start(WidgetTester tester, {bool isSignedIn = true, Size? phone}) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     ctx = TestContext(tester, const {});
     input = StreamController.broadcast(sync: true);
     ctx.platform.gamepads = input.stream;
-    await ctx.start(window: window);
+    await ctx.start(window: phone == null ? window : null, phone: phone, isSignedIn: isSignedIn);
     expect(input.hasListener, isTrue);
   }
 
@@ -343,6 +349,196 @@ void main() {
     input.add(const PadReading(1, {}));
     await ctx.settleMessages();
     await ctx.settle();
+  }
+
+  testWidgets('Search takes the first real key in the same field after typing with a controller', (tester) async {
+    await start(tester);
+    await tap(PadButton.north);
+    expect(find.byType(TvKeyboard), findsOneWidget);
+    final field = DeskText.inUse!;
+    await tap(PadButton.right);
+    await tap(PadButton.south);
+    expect(field.textEditingValue.text, 'w');
+    await ctx.type('film');
+    expect(find.byType(TvKeyboard), findsNothing);
+    expect(DeskText.inUse, same(field));
+    expect(field.textEditingValue.text, 'wfilm');
+    await tap(PadButton.south);
+    expect(find.byType(TvKeyboard), findsOneWidget);
+    await tap(PadButton.east);
+    expect(find.byType(TvKeyboard), findsNothing);
+    expect(DeskText.inUse, same(field));
+    await ctx.finish();
+  });
+
+  testWidgets('the controller types a server address with the shortcuts of a TV', (tester) async {
+    await start(tester, isSignedIn: false);
+    await tap(PadButton.south);
+    expect(find.text('https://'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tap(PadButton.down);
+    }
+    await tap(PadButton.south);
+    expect(DeskText.inUse!.textEditingValue.text, 'https://');
+    await ctx.finish();
+  });
+
+  Future<void> openPassword(WidgetTester tester, Size size) async {
+    await start(tester);
+    tester.view.physicalSize = size;
+    await tap(PadButton.down);
+    fillIn(
+      tester.element(find.byType(HomeShell)),
+      title: 'Sign in',
+      lines: const [
+        FormLine(label: 'Name', initial: 'Sam'),
+        FormLine(label: 'Password', isSecret: true),
+      ],
+    ).ignore();
+    await ctx.settle();
+    expect(DeskText.inUse!.widget.obscureText, isTrue);
+    expect(find.byType(TvKeyboard), findsOneWidget);
+  }
+
+  testWidgets('both bottom corners are painted beside the controller keyboard when the page lifts', (tester) async {
+    await openPassword(tester, const Size(1280, 600));
+    for (final x in [0.0, 1279.0]) {
+      final pixel = await ctx.brightestIn(Rect.fromLTWH(x, 599, 1, 1));
+      expect(pixel.a, 1);
+    }
+    await ctx.finish();
+  });
+
+  testWidgets('the password stays above the controller keyboard when the window grows wider', (tester) async {
+    await openPassword(tester, const Size(620, 600));
+    final field = DeskText.inUse!;
+    final keys = find.byType(TvKeyboard);
+    final top = tester.getTopLeft(keys).dy;
+    expect(tester.getBottomLeft(find.byType(EditableText).last).dy, lessThan(top));
+    tester.view.physicalSize = const Size(1280, 600);
+    await ctx.settle();
+    expect(DeskText.inUse, same(field));
+    expect(tester.getTopLeft(keys).dy, lessThan(top));
+    expect(tester.getBottomLeft(find.byType(EditableText).last).dy, lessThan(tester.getTopLeft(keys).dy));
+    await ctx.finish();
+  });
+
+  testWidgets('an Android phone keeps its own keyboard when a controller opens a text field', (tester) async {
+    await start(tester, phone: const Size(402, 874));
+    await tap(PadButton.down);
+    final typed = enterText(tester.element(find.byType(HomeShell)), title: 'Playlist name');
+    await ctx.settle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.byType(TvKeyboard), findsNothing);
+    tester.testTextInput.enterText('Films');
+    await tap(PadButton.south);
+    expect(find.byType(TvKeyboard), findsNothing);
+    expect(await typed, 'Films');
+    await ctx.finish();
+  });
+
+  testWidgets('a tablet keeps its usual PIN pad when a controller opens it', (tester) async {
+    await start(tester, phone: window);
+    await tap(PadButton.down);
+    final typed = enterPin(tester.element(find.byType(HomeShell)), title: 'PIN');
+    await ctx.settle();
+    expect(find.byType(TvKeyboard), findsNothing);
+    expect(find.byType(DigitPad), findsOneWidget);
+    tester.testTextInput.enterText('2580');
+    await ctx.settle();
+    expect(await typed, '2580');
+    await ctx.finish();
+  });
+
+  testWidgets('Done on a controller goes from name to hidden password and then submits both', (tester) async {
+    await start(tester);
+    await tap(PadButton.down);
+    final typed = fillIn(
+      tester.element(find.byType(HomeShell)),
+      title: 'Sign in',
+      lines: const [
+        FormLine(label: 'Name'),
+        FormLine(label: 'Password', isSecret: true),
+      ],
+    );
+    await ctx.settle();
+    for (final secret in [false, true]) {
+      expect(DeskText.inUse!.widget.obscureText, secret);
+      final field = tester.getRect(find.byType(EditableText).at(secret ? 1 : 0));
+      expect(field.bottom, lessThan(tester.getTopLeft(find.byType(TvKeyboard)).dy));
+      await tap(PadButton.south);
+      expect(DeskText.inUse!.textEditingValue.text, 'q');
+      for (var i = 0; i < 3; i++) {
+        await tap(PadButton.down);
+      }
+      for (var i = 0; i < 4; i++) {
+        await tap(PadButton.right);
+      }
+      await tap(PadButton.south);
+    }
+    expect(find.byType(TvKeyboard), findsNothing);
+    expect(await typed, ['q', 'q']);
+    await ctx.finish();
+  });
+
+  for (final size in [window, const Size(640, 360)]) {
+    testWidgets('the PIN pad takes controller digits and then the first digit from a keyboard at $size', (
+      tester,
+    ) async {
+      await start(tester);
+      tester.view.physicalSize = size;
+      await ctx.settle();
+      await tap(PadButton.down);
+      final typed = enterPin(tester.element(find.byType(HomeShell)), title: 'PIN');
+      await ctx.settle();
+      expect(tester.widget<TvKeyboard>(find.byType(TvKeyboard)).layout, KeyboardLayout.digits);
+      expect(find.byType(DigitPad), findsNothing);
+      await tap(PadButton.right);
+      await tap(PadButton.south);
+      await ctx.type('5');
+      expect(find.byType(TvKeyboard), findsNothing);
+      expect(find.byType(DigitPad), findsOneWidget);
+      await ctx.type('80');
+      expect(await typed, '2580');
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a controller replaces the selected playlist name and can erase what it typed', (tester) async {
+    await start(tester);
+    await tap(PadButton.down);
+    final typed = enterText(tester.element(find.byType(HomeShell)), title: 'Playlist name', initial: 'Films');
+    await ctx.settle();
+    await tap(PadButton.south);
+    expect(DeskText.inUse!.textEditingValue.text, 'q');
+    for (var i = 0; i < 3; i++) {
+      await tap(PadButton.down);
+    }
+    for (var i = 0; i < 3; i++) {
+      await tap(PadButton.right);
+    }
+    await tap(PadButton.south);
+    expect(DeskText.inUse!.textEditingValue.text, isEmpty);
+    await ctx.enter('shows');
+    expect(await typed, 'shows');
+    await ctx.finish();
+  });
+
+  for (final hand in [Hand.mouse, Hand.finger]) {
+    testWidgets('opening a playlist name with a ${hand.name} after the controller leaves the keyboard away', (
+      tester,
+    ) async {
+      await start(tester);
+      await tap(PadButton.down);
+      final hands = ctx.services.hands!;
+      hand == Hand.mouse ? hands.useMouse() : hands.useFinger();
+      final typed = enterText(tester.element(find.byType(HomeShell)), title: 'Playlist name', initial: 'Films');
+      await ctx.settle();
+      expect(find.byType(TvKeyboard), findsNothing);
+      await ctx.enter('shows');
+      expect(await typed, 'shows');
+      await ctx.finish();
+    });
   }
 
   testWidgets('from home the controller opens a film, plays it, pauses and goes back', (tester) async {

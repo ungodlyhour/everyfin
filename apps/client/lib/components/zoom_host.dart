@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import 'observe.dart';
 import 'toasts.dart';
@@ -64,9 +65,15 @@ class _ZoomHostState extends State<ZoomHost> {
 
   bool get _isNear => _services.platform.isNear;
 
+  bool get _canDock => switch (_services.platform) {
+    WithDock(:final canDock) => canDock,
+    _ => false,
+  };
+
   DisplayZoom get _room => TvCanvas.roomOn(
     context.size!,
     isNear: _isNear,
+    canDock: _canDock,
     textScale: MediaQuery.textScalerOf(context).scale(1),
     features: MediaQuery.displayFeaturesOf(context),
   );
@@ -124,7 +131,7 @@ class _ZoomHostState extends State<ZoomHost> {
     builder: (context, level) => Observe(
       _services.platform.windowButtons,
       builder: (context, windowButtons) =>
-          TvCanvas(zoom: level, isNear: _isNear, windowButtons: windowButtons, child: widget.child),
+          TvCanvas(zoom: level, isNear: _isNear, canDock: _canDock, windowButtons: windowButtons, child: widget.child),
     ),
   );
 }

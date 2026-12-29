@@ -16,6 +16,7 @@ class DeskField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.hint = '',
+    this.shortcuts = const [],
     this.focusNode,
     this.onChanged,
     this.onDone,
@@ -40,6 +41,7 @@ class DeskField extends StatefulWidget {
 
   /// Stands there while there is no text.
   final String hint;
+  final List<String> shortcuts;
   final FocusNode? focusNode;
 
   /// See [DeskText.onChanged].
@@ -204,6 +206,7 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
   Widget _text() => DeskText(
     controller: widget.controller,
     label: widget.label,
+    shortcuts: widget.shortcuts,
     textKey: editableTextKey,
     focusNode: _node,
     onChanged: widget.onChanged,

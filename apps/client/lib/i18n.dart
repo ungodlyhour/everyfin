@@ -9,7 +9,7 @@ import 'constants.dart';
 const fallbackLanguage = 'en';
 
 /// What the texts call the device this runs on.
-enum DeviceKind { tv, computer, phone, tablet, other }
+enum DeviceKind { tv, computer, console, phone, tablet, other }
 
 /// Said once by whoever starts the app, before any text is read.
 DeviceKind thisDevice = DeviceKind.other;
@@ -89,7 +89,11 @@ Future<Map<String, String>> _load(String name) async =>
 /// browser, as `key_on_page`, which comes first there. Without one it is written for fingers. Most only need the word for
 /// the device, which is `{device}` in every text. Done here, so that [t] has nothing to choose.
 Map<String, String> _wordForDevice(Map<String, String> texts) {
-  final endings = ['_on_${thisDevice.name}', if (isPage) '_on_page'];
+  final endings = [
+    if (thisDevice == DeviceKind.console) '_on_computer',
+    '_on_${thisDevice.name}',
+    if (isPage) '_on_page',
+  ];
   final words = [for (final ending in endings.reversed) ?texts['device$ending']];
   final word = words.firstOrNull ?? texts['device'] ?? _english['device'];
   final own = {for (final ending in endings) ending: <String, String>{}};

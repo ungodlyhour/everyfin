@@ -24,6 +24,7 @@ add_executable(${BINARY_NAME}
   "links.cc"
   "media_controls.cc"
   "screen_keeper.cc"
+  "sleep_watch.cc"
   "video_texture.cc"
   "window_place.cc"
   "${CMAKE_CURRENT_BINARY_DIR}/idle-inhibit.c"

@@ -20,6 +20,7 @@ class TvCanvas extends StatelessWidget {
     super.key,
     this.zoom = DisplayZoom.usual,
     this.isNear = false,
+    this.canDock = false,
     this.windowButtons,
     required this.child,
   });
@@ -40,6 +41,11 @@ class TvCanvas extends StatelessWidget {
   /// See [ClientPlatform.isNear].
   final bool isNear;
 
+  /// A handheld console on a large screen is watched from across the room.
+  final bool canDock;
+
+  static bool _isDocked(Size screen) => screen.width >= 1920 && screen.height >= 1080;
+
   /// See [ClientPlatform.windowButtons]. What is on the canvas gets them as [WindowButtons], and what else the system has
   /// in front of the app from [MediaQuery], all in units of the canvas.
   final Rect? windowButtons;
@@ -49,18 +55,23 @@ class TvCanvas extends StatelessWidget {
   static DisplayZoom roomOn(
     Size screen, {
     required bool isNear,
+    bool canDock = false,
     double textScale = 1,
     List<DisplayFeature> features = const [],
   }) {
-    final fit = isNear
+    final isDocked = canDock && _isDocked(screen);
+    final nearby = isNear && !isDocked;
+    final fit = nearby
         ? min(_fit(Sizes.smallestNearCanvas, screen), Fold.on(screen, features).fit(screen))
         : _fit(Sizes.smallestCanvas, screen);
     return DisplayZoom(
-      smallest: isNear ? _smallestNearZoom : _smallestZoom,
-      largest: 100 * fit / _usualScale(screen, isNear: isNear),
-      fitting: isNear
-          ? DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth))
-          : null,
+      smallest: nearby ? _smallestNearZoom : _smallestZoom,
+      largest: 100 * fit / _usualScale(screen, isNear: nearby),
+      fitting: switch (nearby) {
+        true => DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth)),
+        false when isDocked => DisplayZoom.usual,
+        false => null,
+      },
       textScale: textScale,
     );
   }
@@ -86,13 +97,15 @@ class TvCanvas extends StatelessWidget {
       // A window that is put away can have no size at all.
       final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final media = MediaQuery.of(context);
+      final nearby = isNear && !(canDock && _isDocked(screen));
       final zooms = roomOn(
         screen,
         isNear: isNear,
+        canDock: canDock,
         textScale: media.textScaler.scale(1),
         features: media.displayFeatures,
       );
-      final scale = _usualScale(screen, isNear: isNear) * zooms.shown(zoom) / 100;
+      final scale = _usualScale(screen, isNear: nearby) * zooms.shown(zoom) / 100;
       final size = screen / scale;
       final room = Room.on(size);
       return FittedBox(
@@ -105,8 +118,8 @@ class TvCanvas extends StatelessWidget {
               devicePixelRatio: media.devicePixelRatio * scale,
               textScaler: RoomText.scaler(room, growth: zooms.textGrowth(zoom)),
               // Pages for across the room keep free by themselves what a TV may cut off. An Apple TV says how much that is.
-              padding: isNear ? media.padding / scale : EdgeInsets.zero,
-              viewPadding: isNear ? media.viewPadding / scale : EdgeInsets.zero,
+              padding: nearby ? media.padding / scale : EdgeInsets.zero,
+              viewPadding: nearby ? media.viewPadding / scale : EdgeInsets.zero,
               viewInsets: media.viewInsets / scale,
               systemGestureInsets: media.systemGestureInsets / scale,
               displayFeatures: [

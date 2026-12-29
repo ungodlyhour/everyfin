@@ -30,6 +30,15 @@ GdkRectangle find_largest_room(GdkDisplay* display) {
 
 }  // namespace
 
+bool in_game_mode() {
+  if (g_strcmp0(g_getenv("SteamGamepadUI"), "1") == 0) {
+    return true;
+  }
+  const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  g_auto(GStrv) names = g_strsplit(desktop ? desktop : "", ":", -1);
+  return g_strv_contains(names, "gamescope");
+}
+
 WindowPlace::WindowPlace(GtkWindow* window) {
   Load();
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));

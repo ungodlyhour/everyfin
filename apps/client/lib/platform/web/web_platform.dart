@@ -58,6 +58,9 @@ class WebPlatform implements ClientPlatform, WithGamepads {
   @override
   Stream<PadReading> get gamepads => browserGamepads();
 
+  @override
+  bool get needsGamepadKeyboard => !_isHeld;
+
   final BrowserAbilities _abilities;
   final ScreenLight _light;
   final _fullScreen = BrowserFullScreen.find();

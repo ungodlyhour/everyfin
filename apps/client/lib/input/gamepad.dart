@@ -1,6 +1,9 @@
 /// A device that reports controllers separately from the keyboard.
 abstract interface class WithGamepads {
   Stream<PadReading> get gamepads;
+
+  /// Whether a controller needs the app's keys beside a text field. Phones and tablets show their own.
+  bool get needsGamepadKeyboard;
 }
 
 enum PadButton { up, down, left, right, south, east, west, north, l1, r1, l2, r2, start, view }

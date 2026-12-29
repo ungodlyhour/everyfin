@@ -582,6 +582,11 @@ abstract interface class IconChoice {
   Future<bool> choose(AppIcon icon);
 }
 
+/// A device that goes from a small screen in the hand to a TV through a dock.
+abstract interface class WithDock {
+  bool get canDock;
+}
+
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
 abstract interface class ClientPlatform {

@@ -95,6 +95,28 @@ void main() {
       });
     }
 
+    testWidgets('a console names the buttons on the controller and keeps the other words of a computer', (
+      tester,
+    ) async {
+      thisDevice = DeviceKind.console;
+      await loadStrings(_newWishes(language: 'en'));
+
+      expect(t('this_device'), 'This computer');
+      expect(t('remote_pad'), 'Use this controller there');
+      for (final key in [
+        'favorites_hint',
+        'collection_empty',
+        'playlist_empty',
+        'move_help',
+        'remote_pad_help',
+        'subtitle_timing_help',
+        'zoom_hint',
+      ]) {
+        expect(t(key), matches(r'\bA\b'), reason: key);
+        expect(t(key), isNot(matches('Enter|Right-click')), reason: key);
+      }
+    });
+
     testWidgets('is the browser for a page in one, which has the words of its computer otherwise', (tester) async {
       addTearDown(() => isPage = false);
       thisDevice = DeviceKind.computer;

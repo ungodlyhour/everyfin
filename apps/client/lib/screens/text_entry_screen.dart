@@ -37,6 +37,7 @@ Future<String?> enterText(
       initial: initial,
       isSecret: isSecret,
       keyboard: keyboard,
+      shortcuts: shortcuts,
       autofillHints: [if (isSecret) AutofillHints.password],
     );
     return (await fillIn(context, title: title, detail: detail, lines: [line]))?.single;

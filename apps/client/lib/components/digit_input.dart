@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/hands.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'desk_text.dart';
 import 'digit_pad.dart';
+import 'observe.dart';
 import 'room.dart';
 import 'step_page.dart';
 import 'tv_keyboard.dart';
@@ -14,7 +16,7 @@ typedef DigitCell = Widget Function(String? digit, {required bool isNext});
 
 /// A number of a certain [length], such as a PIN, and what it is typed with. [controller] holds the digits. At a desk
 /// they are typed on the keyboard, or clicked. In a hand its keys are as wide as the room there is.
-class DigitInput extends StatelessWidget {
+class DigitInput extends StatefulWidget {
   const DigitInput({
     super.key,
     required this.controller,
@@ -93,31 +95,48 @@ class DigitInput extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  State<DigitInput> createState() => _DigitInputState();
+
+  Widget _build(BuildContext context, FocusNode? keys) {
     final hasTextInput = ServicesScope.of(context).platform.hasTextInput;
     final isInHand = StepPage.suits(context);
     final digits = [
-      if (hasTextInput) _typedOver(_cells(isTyped: true)) else _cells(isTyped: false),
+      if (hasTextInput) _typedOver(_cells(isTyped: true), keys) else _cells(isTyped: false),
       _buildMessage(isInHand: isInHand),
     ];
+    Widget pad(Size room) => keys == null
+        ? DigitPad(keySize: DigitPad.keyIn(room), onType: _type, onErase: _erase)
+        : SizedBox.fromSize(
+            size: room,
+            child: FittedBox(fit: BoxFit.scaleDown, child: _keys(keys)),
+          );
+
     if (isInHand) {
       return LayoutBuilder(
-        builder: (context, room) => Room.of(context).isLow
-            ? _buildBeside(digits, room.maxWidth, height: MediaQuery.heightOf(context) - 2 * _aroundKeys)
-            : _buildBelow(digits, _pad(Size(room.maxWidth, keysHeight ?? DigitPad.bestHeight))),
+        builder: (context, room) {
+          final width = room.maxWidth;
+          if (Room.of(context).isLow) {
+            final height = keysHeight ?? MediaQuery.heightOf(context) - 2 * _aroundKeys;
+            return _buildBeside(digits, pad(Size((width * _shareBeside).clamp(_leastBeside, _mostBeside), height)));
+          }
+          return _buildBelow(digits, pad(Size(width, keysHeight ?? DigitPad.bestHeight)));
+        },
       );
     }
 
-    return _buildBelow(
-      digits,
-      hasTextInput
-          ? DigitPad(onType: _type, onErase: _erase)
-          : SizedBox(
-              width: _keyboardWidth,
-              child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),
-            ),
-    );
+    return _buildBelow(digits, hasTextInput && keys == null ? DigitPad(onType: _type, onErase: _erase) : _keys(keys));
   }
+
+  Widget _keys(FocusNode? keys) => SizedBox(
+    width: _keyboardWidth,
+    child: TvKeyboard(
+      layout: KeyboardLayout.digits,
+      focusNode: keys ?? focusNode,
+      isDriven: keys != null,
+      onType: _type,
+      onErase: _erase,
+    ),
+  );
 
   /// With large texts it can need more than that.
   Widget _buildMessage({required bool isInHand}) => ConstrainedBox(
@@ -135,18 +154,16 @@ class DigitInput extends StatelessWidget {
     ),
   );
 
-  Widget _pad(Size room) => DigitPad(keySize: DigitPad.keyIn(room), onType: _type, onErase: _erase);
-
   Widget _buildBelow(List<Widget> digits, Widget keys) =>
       Column(mainAxisSize: MainAxisSize.min, children: [...above, ...digits, keys, ...below]);
 
-  Widget _buildBeside(List<Widget> digits, double width, {required double height}) => Row(
+  Widget _buildBeside(List<Widget> digits, Widget keys) => Row(
     spacing: 24,
     children: [
       Expanded(
         child: Column(mainAxisSize: MainAxisSize.min, children: [...above, ...digits, ...below]),
       ),
-      _pad(Size((width * _shareBeside).clamp(_leastBeside, _mostBeside), keysHeight ?? height)),
+      keys,
     ],
   );
 
@@ -171,7 +188,7 @@ class DigitInput extends StatelessWidget {
   );
 
   /// The text itself is not to be seen, so that pasting, erasing and reading aloud work as in any other.
-  Widget _typedOver(Widget cells) => GestureDetector(
+  Widget _typedOver(Widget cells, FocusNode? keys) => GestureDetector(
     onTap: focusNode?.requestFocus,
     child: Stack(
       children: [
@@ -185,10 +202,32 @@ class DigitInput extends StatelessWidget {
             isHidden: isSecret,
             isPrivate: true,
             isUnseen: true,
+            digitKeys: keys,
             formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(length)],
           ),
         ),
       ],
     ),
   );
+}
+
+class _DigitInputState extends State<DigitInput> {
+  final _keys = FocusNode();
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hands = Hands.forGamepadKeyboard(context);
+    return hands == null
+        ? widget._build(context, null)
+        : Observe(
+            hands.gamepad,
+            builder: (context, byController) => widget._build(context, byController ? _keys : null),
+          );
+  }
 }

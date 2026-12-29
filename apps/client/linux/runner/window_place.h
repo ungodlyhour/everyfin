@@ -3,6 +3,9 @@
 
 #include <gtk/gtk.h>
 
+// A console has no desktop to return to.
+bool in_game_mode();
+
 // How large the window is and where, kept from one start to the next.
 class WindowPlace {
  public:
