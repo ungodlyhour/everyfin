@@ -192,7 +192,16 @@ suite('The try-out', () => {
   });
 
   test('has a recording begin as early as somebody says', async () => {
-    const { press, pressFirst, listNames, wait, isThere } = await open();
+    // By a clock that stands three minutes before the next one. It would be under way at once, and have no options any more.
+    const { from, to } = Guide.reach(Date.now());
+    const { start } = new Guide(library).list(null, from, to).filter(({ name, start }) => name === 'Harbour Lights' && start > Date.now()).sort((a, b) => a.start - b.start)[0];
+    const { press, pressFirst, listNames, wait, isThere } = await open('', `{
+      const [Real, ahead] = [Date, ${start - Date.now() - 3 * 60 * 1000}];
+      globalThis.Date = class extends Real {
+        constructor(...given) { super(...(given.length ? given : [Real.now() + ahead])); }
+        static now() { return Real.now() + ahead; }
+      };
+    }`);
     await press('Live TV');
     await press('Schedule');
     await pressFirst('Harbour Lights');

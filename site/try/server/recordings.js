@@ -9,6 +9,8 @@ const [TIMER, RECORDING] = ['ec1d', 'ec2d'];
 /** A recording of these is there already, and these will be recorded. */
 const RECORDED = ['Great Bridges', 'The Quiet Forest', 'Summer Concert'];
 const [PLANNED, RULE] = ['Harbour Lights', 'Night Ferry'];
+/** Whoever has it begin early must still find it planned, and not already under way. */
+const PLANNED_AHEAD = 15 * 60 * SECOND;
 
 const rename = (id, mark) => mark + id.slice(4);
 /** The time of the day, by the clock of whoever looks. */
@@ -31,7 +33,7 @@ export class Recordings {
       const last = shown.findLast((programme) => programme.name === name && programme.end < now());
       if (last) this.#wanted.set(last.id, { since: from });
     }
-    const next = shown.filter(({ name, start }) => name === PLANNED && start > now()).sort((a, b) => a.start - b.start)[0];
+    const next = shown.filter(({ name, start }) => name === PLANNED && start > now() + PLANNED_AHEAD).sort((a, b) => a.start - b.start)[0];
     if (next) this.#wanted.set(next.id, { since: from });
     const first = shown.find(({ name }) => name === RULE);
     this.addRule(this.offer(first.id));
