@@ -40,7 +40,7 @@ void main() {
       TvCanvas(
         zoom: 75,
         isNear: true,
-        windowButtons: const Rect.fromLTWH(3, 6, 90, 30),
+        regions: (buttons: const Rect.fromLTWH(3, 6, 90, 30), fold: null),
         child: Builder(
           builder: (context) {
             media = MediaQuery.of(context);
@@ -80,7 +80,7 @@ void main() {
     await ctx.settle();
     expect(tester.getRect(drawn), rectMoreOrLessEquals(Offset.zero & _phone));
 
-    ctx.platform.windowButtons.value = const Rect.fromLTWH(0, 0, 90, 40);
+    ctx.platform.windowRegions.value = (buttons: const Rect.fromLTWH(0, 0, 90, 40), fold: null);
     await ctx.settle();
     expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 40, 402, 874)));
     await ctx.finish();

@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:client/app_icon.dart';
+import 'package:client/components/room.dart';
 import 'package:client/platform/shared/apple_capabilities.dart';
 import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
@@ -170,6 +172,40 @@ void main() {
 
     Future<IosPlatform> load() => IosPlatform.load(MemoryLogger(), http: HttpClient());
 
+    for (final (name, posture, size, frame, line) in const [
+      ('book', Posture.book, Size(951, 669), Rect.fromLTWH(455.5, 0, 40, 669), Rect.fromLTWH(475.5, 0, 0, 669)),
+      ('stand', Posture.table, Size(669, 951), Rect.fromLTWH(0, 450, 669, 40), Rect.fromLTWH(0, 470, 669, 0)),
+    ]) {
+      test('the iPhone opens as a $name, lies flat and shuts', () async {
+        final bounds = [frame.left, frame.top, frame.width, frame.height];
+        around['fold'] = [...bounds, true];
+        final regions = (await load()).windowRegions;
+        final bent = regions.value!.fold!;
+        expect(bent.type, DisplayFeatureType.fold);
+        expect(bent.state, DisplayFeatureState.postureHalfOpened);
+        expect(bent.bounds, frame);
+        expect(Fold.on(size, [bent]).posture, posture);
+
+        Future<void> change() => messenger.handlePlatformMessage(
+          _surroundings.name,
+          _surroundings.codec.encodeMethodCall(MethodCall('changed', around)),
+          (_) {},
+        );
+        around['fold'] = [...bounds, false];
+        await change();
+        final flat = regions.value!.fold!;
+        expect(
+          flat,
+          DisplayFeature(bounds: line, type: DisplayFeatureType.fold, state: DisplayFeatureState.postureFlat),
+        );
+        expect(Fold.on(size, [flat]).posture, Posture.flat);
+
+        around.remove('fold');
+        await change();
+        expect(regions.value, isNull);
+      });
+    }
+
     test('keeps the whole address of the first TV and of the next one', () async {
       const channel = MethodChannel('client/links');
       const first = 'https://everyfin.org/in#https%3A%2F%2Fserver%3Fcode%3D482913';
@@ -215,7 +251,7 @@ void main() {
     test('tells what is at hand, also after that has changed', () async {
       final sut = await load();
       expect(sut.atHand.value, (touch: true, pointer: false, keyboard: false));
-      expect(sut.windowButtons.value, isNull);
+      expect(sut.windowRegions.value, isNull);
       final heard = <AtHand>[];
       sut.atHand.listen(heard.add);
 
@@ -226,7 +262,7 @@ void main() {
       );
 
       expect(heard, [(touch: true, pointer: true, keyboard: true)]);
-      expect(sut.windowButtons.value, const Rect.fromLTWH(0, 0, 96, 32));
+      expect(sut.windowRegions.value, (buttons: const Rect.fromLTWH(0, 0, 96, 32), fold: null));
     });
 
     Future<void> move(Map<String, Object?> to) => messenger.handlePlatformMessage(

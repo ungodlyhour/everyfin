@@ -1,15 +1,20 @@
 import Flutter
 import GameController
 
-/// Tells `lib/platform/ios/surroundings.dart` what is around the app right now, and again whenever that changes.
+/// Tells `lib/platform/shared/surroundings.dart` what is around the app right now, and again whenever that changes.
 final class Surroundings {
   private let channel: FlutterMethodChannel
   private var observers: [NSObjectProtocol] = []
   private var isAsked = false
 
-  /// Where the buttons of the window are, on an iPad that shows several.
-  var windowButtons: CGRect? {
-    didSet { if windowButtons != oldValue { tell() } }
+  struct WindowRegions: Equatable {
+    var buttons: CGRect?
+    var fold: CGRect?
+    var isBent = false
+  }
+
+  var windowRegions = WindowRegions() {
+    didSet { if windowRegions != oldValue { tell() } }
   }
 
   init(_ messenger: FlutterBinaryMessenger) {
@@ -39,9 +44,13 @@ final class Surroundings {
   }
 
   private func describe() -> [String: Any] {
-    [
+    var description: [String: Any] = [
       "hasPointer": !GCMouse.mice().isEmpty, "hasKeyboard": GCKeyboard.coalesced != nil,
-      "windowButtons": windowButtons.map { [$0.minX, $0.minY, $0.width, $0.height] } ?? NSNull(),
+      "windowButtons": windowRegions.buttons.map { [$0.minX, $0.minY, $0.width, $0.height] } ?? NSNull(),
     ]
+    if let fold = windowRegions.fold {
+      description["fold"] = [fold.minX, fold.minY, fold.width, fold.height, windowRegions.isBent] as [Any]
+    }
+    return description
   }
 }

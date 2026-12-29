@@ -50,7 +50,18 @@ final class AppController: UIViewController {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    program.surroundings.windowButtons = findWindowButtons()
+    program.surroundings.windowRegions = findWindowRegions()
+  }
+
+  private func findWindowRegions() -> Surroundings.WindowRegions {
+    let buttons = findWindowButtons()
+    #if compiler(>=6.4) && !IOS_27_0_SDK
+      // UIKit tracks the read during layout, even when bending the phone leaves the view the same size.
+      if #available(iOS 27.1, *), let fold = view.reservedRegions(kind: .division, options: .includeInactive).first {
+        return .init(buttons: buttons, fold: fold.frame, isBent: fold.isActive)
+      }
+    #endif
+    return .init(buttons: buttons)
   }
 
   /// The corner at the top that belongs to the buttons of the window, as on an iPad. The system only says how far things

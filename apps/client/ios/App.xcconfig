@@ -26,6 +26,8 @@ CODE_SIGN_IDENTITY = -
 OTHER_LDFLAGS[sdk=iphonesimulator*] = -sectcreate __TEXT __entitlements $(SRCROOT)/Simulator.entitlements
 
 SWIFT_VERSION = 5.0
+// Xcode 27.0 has the same Swift compiler as 27.1, but no reserved regions.
+OTHER_SWIFT_FLAGS[sdk=iphone*27.0*] = $(inherited) -DIOS_27_0_SDK
 SWIFT_COMPILATION_MODE = wholemodule
 SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_TREAT_WARNINGS_AS_ERRORS = YES

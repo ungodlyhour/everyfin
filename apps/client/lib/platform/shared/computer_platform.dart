@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
-import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
 import '../../input/gamepad.dart';
@@ -97,7 +96,7 @@ abstract class ComputerPlatform implements ClientPlatform, WithGamepads {
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: true, keyboard: true));
 
   @override
-  final Observable<Rect?> windowButtons = Observable(null);
+  final Observable<WindowRegions?> windowRegions = Observable(null);
 
   @override
   RemoteSurface? get remoteSurface => null;

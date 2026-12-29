@@ -75,7 +75,7 @@ class _ZoomHostState extends State<ZoomHost> {
     isNear: _isNear,
     canDock: _canDock,
     textScale: MediaQuery.textScalerOf(context).scale(1),
-    features: MediaQuery.displayFeaturesOf(context),
+    features: TvCanvas.withFold(MediaQuery.displayFeaturesOf(context), _services.platform.windowRegions.value?.fold),
   );
 
   @override
@@ -129,9 +129,9 @@ class _ZoomHostState extends State<ZoomHost> {
   Widget build(BuildContext context) => Observe(
     widget.level,
     builder: (context, level) => Observe(
-      _services.platform.windowButtons,
-      builder: (context, windowButtons) =>
-          TvCanvas(zoom: level, isNear: _isNear, canDock: _canDock, windowButtons: windowButtons, child: widget.child),
+      _services.platform.windowRegions,
+      builder: (context, regions) =>
+          TvCanvas(zoom: level, isNear: _isNear, canDock: _canDock, regions: regions, child: widget.child),
     ),
   );
 }

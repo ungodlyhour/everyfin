@@ -169,7 +169,7 @@ class AndroidPlatform implements ClientPlatform, WithGamepads {
       _hand?.surroundings.atHand ?? Observable(const (touch: false, pointer: false, keyboard: false));
 
   @override
-  late final Observable<Rect?> windowButtons = _hand?.surroundings.windowButtons ?? Observable(null);
+  late final Observable<WindowRegions?> windowRegions = _hand?.surroundings.windowRegions ?? Observable(null);
 
   @override
   RemoteSurface? get remoteSurface => null;

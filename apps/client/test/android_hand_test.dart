@@ -140,7 +140,7 @@ void main() {
     expect(sut.needsGamepadKeyboard, isFalse);
     expect(sut.use, DeviceUse.carried);
     expect(sut.atHand.value, (touch: true, pointer: false, keyboard: false));
-    expect(sut.windowButtons.value, isNull);
+    expect(sut.windowRegions.value, isNull);
   });
 
   test('opens every page elsewhere, also without the YouTube app', () async {

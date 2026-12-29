@@ -147,9 +147,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// The form for which the keys have found their place.
   ControlsForm? _settledForm;
 
-  /// What sheets over this leave in sight. Their contexts begin at [_inside].
+  /// What sheets over this leave in sight. Their contexts begin at [_picture].
   final _inSight = ValueNotifier(0.0);
-  final _inside = GlobalKey();
+
+  /// Only the picture moves between layouts. Leave the controls and their semantics with the old layout.
+  final _picture = GlobalKey();
 
   /// Whether the picture has all of a page that has room for more, because someone asked for that.
   bool _isFilled = false;
@@ -680,7 +682,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _menus++;
     setState(() => _hasPanel = true);
     try {
-      await menu(_inside.currentContext!);
+      await menu(_picture.currentContext!);
     } finally {
       _menus--;
       if (mounted) {
@@ -1041,7 +1043,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: InSight(
         height: _inSight,
         child: RemoteArea(
-          key: _inside,
           focusNode: _screen,
           isAutofocused: true,
           takesLetters: true,
@@ -1058,17 +1059,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 if (stage.isBelow) CustomPaint(painter: _GroundPainter(around: stage.picture)),
                 // Nothing may be painted under this: the video is behind the app.
                 Positioned.fromRect(
-                  key: const ValueKey('picture'),
+                  key: _picture,
                   rect: stage.picture,
-                  child: _services.platform.buildVideo(context),
+                  // There is nothing in it to read. On an iPhone Duo, Flutter lost track of what is read aloud each time this
+                  // moved to another layout, and no longer cleaned up after the old one.
+                  child: ExcludeSemantics(child: _services.platform.buildVideo(context)),
                 ),
                 if (extend && _hands != null) _buildHand(),
                 if (spine != null) ...[
                   Pane(
                     padding: EdgeInsets.only(right: MediaQuery.widthOf(context) - spine.left),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: _buildFront(state, queue, hasHand: !extend),
+                    child: PlayerPart.controls.read(
+                      Stack(
+                        fit: StackFit.expand,
+                        children: _buildFront(state, queue, hasHand: !extend),
+                      ),
                     ),
                   ),
                   Pane(

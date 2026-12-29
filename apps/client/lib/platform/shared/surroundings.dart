@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 
@@ -9,12 +11,12 @@ class Surroundings {
   Surroundings._(Map<Object?, Object?> description)
     : hasPage = Observable(_readPage(description)),
       atHand = Observable(_readAtHand(description)),
-      windowButtons = Observable(_readWindowButtons(description)) {
+      windowRegions = Observable(_readRegions(description)) {
     _channel.setMethodCallHandler((call) async {
       final changed = call.arguments as Map<Object?, Object?>;
       hasPage.value = _readPage(changed);
       atHand.value = _readAtHand(changed);
-      windowButtons.value = _readWindowButtons(changed);
+      windowRegions.value = _readRegions(changed);
     });
   }
 
@@ -28,8 +30,7 @@ class Surroundings {
 
   final Observable<AtHand> atHand;
 
-  /// On an iPad that shows apps in windows. An iPhone has none.
-  final Observable<Rect?> windowButtons;
+  final Observable<WindowRegions?> windowRegions;
 
   static bool _readPage(Map<Object?, Object?> description) => description['hasPage'] as bool? ?? true;
 
@@ -39,13 +40,30 @@ class Surroundings {
     keyboard: description['hasKeyboard']! as bool,
   );
 
-  static Rect? _readWindowButtons(Map<Object?, Object?> description) => switch (description['windowButtons']) {
-    [final double left, final double top, final double width, final double height] => Rect.fromLTWH(
-      left,
-      top,
-      width,
-      height,
-    ),
-    _ => null,
-  };
+  static WindowRegions? _readRegions(Map<Object?, Object?> description) {
+    final buttons = switch (description['windowButtons']) {
+      [final double x, final double y, final double w, final double h] => Rect.fromLTWH(x, y, w, h),
+      _ => null,
+    };
+    final fold = switch (description['fold']) {
+      [final double x, final double y, final double w, final double h, final bool bent] => _fold(
+        Rect.fromLTWH(x, y, w, h),
+        bent,
+      ),
+      _ => null,
+    };
+    return buttons == null && fold == null ? null : (buttons: buttons, fold: fold);
+  }
+
+  /// The iPhone can still report the margins of the bend when it lies flat.
+  static DisplayFeature _fold(Rect frame, bool bent) {
+    final across = frame.width > frame.height;
+    return DisplayFeature(
+      bounds: bent
+          ? frame
+          : Rect.fromCenter(center: frame.center, width: across ? frame.width : 0, height: across ? 0 : frame.height),
+      type: DisplayFeatureType.fold,
+      state: bent ? DisplayFeatureState.postureHalfOpened : DisplayFeatureState.postureFlat,
+    );
+  }
 }

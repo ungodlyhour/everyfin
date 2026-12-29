@@ -185,7 +185,7 @@ class TizenPlatform implements ClientPlatform {
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
 
   @override
-  final Observable<Rect?> windowButtons = Observable(null);
+  final Observable<WindowRegions?> windowRegions = Observable(null);
 
   @override
   RemoteSurface? get remoteSurface => null;

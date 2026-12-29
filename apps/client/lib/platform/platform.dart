@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show DisplayFeature;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -586,6 +587,8 @@ abstract interface class IconChoice {
   Future<bool> choose(AppIcon icon);
 }
 
+typedef WindowRegions = ({Rect? buttons, DisplayFeature? fold});
+
 /// A device that goes from a small screen in the hand to a TV through a dock.
 abstract interface class WithDock {
   bool get canDock;
@@ -653,9 +656,8 @@ abstract interface class ClientPlatform {
   /// What there is of it at the moment. That changes when a keyboard is connected or a mouse is switched off.
   Observable<AtHand> get atHand;
 
-  /// Where the system has the buttons of the window in front of the app, in points of the screen. The value is null while
-  /// they are nowhere there.
-  Observable<Rect?> get windowButtons;
+  /// Parts of the window that Flutter does not report, in points of the screen.
+  Observable<WindowRegions?> get windowRegions;
 
   /// Null where the remote has only keys, or tells nobody what a thumb does there.
   RemoteSurface? get remoteSurface;

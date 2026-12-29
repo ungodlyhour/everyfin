@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/edges.dart';
@@ -9,6 +10,18 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+
+/// Read all the controls before the tabs and their page, even when the tabs are above the controls.
+enum PlayerPart {
+  back,
+  tools,
+  controls,
+  tabs,
+  page;
+
+  Widget read(Widget child) =>
+      Semantics(container: true, explicitChildNodes: true, sortKey: OrdinalSortKey(index.toDouble()), child: child);
+}
 
 /// The lower half of a phone on a table. Each kind of player supplies its own controls and the pages it already has.
 class Stand extends StatelessWidget {
@@ -37,7 +50,7 @@ class Stand extends StatelessWidget {
         builder: (context) {
           final width = MediaQuery.widthOf(context);
           final beside = width >= 700;
-          final body = cover ?? _Controls(child: controls);
+          final body = PlayerPart.controls.read(cover ?? _Controls(child: controls));
           return PlayerPanels(
             kind: kind,
             panels: panels,
@@ -48,9 +61,9 @@ class Stand extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
                   child: Row(
                     children: [
-                      const BackArrow(isBare: true),
+                      PlayerPart.back.read(const BackArrow(isBare: true)),
                       Expanded(child: tabs),
-                      ...tools,
+                      if (tools.isNotEmpty) PlayerPart.tools.read(Row(mainAxisSize: MainAxisSize.min, children: tools)),
                     ],
                   ),
                 ),
@@ -112,12 +125,14 @@ class PlayerPanels extends StatelessWidget {
           ),
         );
         return builder(
-          tabs,
+          PlayerPart.tabs.read(tabs),
           page == null
               ? null
-              : ColoredBox(
-                  color: beside ? Palette.surface : Palette.background,
-                  child: Padding(padding: const EdgeInsets.only(top: 10), child: page),
+              : PlayerPart.page.read(
+                  ColoredBox(
+                    color: beside ? Palette.surface : Palette.background,
+                    child: Padding(padding: const EdgeInsets.only(top: 10), child: page),
+                  ),
                 ),
         );
       },

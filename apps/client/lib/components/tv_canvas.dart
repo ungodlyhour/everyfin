@@ -1,9 +1,10 @@
 import 'dart:math';
-import 'dart:ui' show DisplayFeature;
+import 'dart:ui' show DisplayFeature, DisplayFeatureType;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../platform/platform.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'room.dart';
@@ -21,7 +22,7 @@ class TvCanvas extends StatelessWidget {
     this.zoom = DisplayZoom.usual,
     this.isNear = false,
     this.canDock = false,
-    this.windowButtons,
+    this.regions,
     required this.child,
   });
 
@@ -46,10 +47,18 @@ class TvCanvas extends StatelessWidget {
 
   static bool _isDocked(Size screen) => screen.width >= 1920 && screen.height >= 1080;
 
-  /// See [ClientPlatform.windowButtons]. What is on the canvas gets them as [WindowButtons], and what else the system has
-  /// in front of the app from [MediaQuery], all in units of the canvas.
-  final Rect? windowButtons;
+  /// See [ClientPlatform.windowRegions]. Pages get the buttons as [WindowButtons] and the fold from [MediaQuery],
+  /// both in units of the canvas.
+  final WindowRegions? regions;
   final Widget child;
+
+  /// Use the fold of the window only where Flutter has none of its own.
+  static List<DisplayFeature> withFold(List<DisplayFeature> features, DisplayFeature? fold) {
+    if (fold == null || features.any((f) => f.type == DisplayFeatureType.fold || f.type == DisplayFeatureType.hinge)) {
+      return features;
+    }
+    return [...features, fold];
+  }
 
   /// See [DisplayZoom.textScale].
   static DisplayZoom roomOn(
@@ -98,12 +107,13 @@ class TvCanvas extends StatelessWidget {
       final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final media = MediaQuery.of(context);
       final nearby = isNear && !(canDock && _isDocked(screen));
+      final features = withFold(media.displayFeatures, regions?.fold);
       final zooms = roomOn(
         screen,
         isNear: isNear,
         canDock: canDock,
         textScale: media.textScaler.scale(1),
-        features: media.displayFeatures,
+        features: features,
       );
       final scale = _usualScale(screen, isNear: nearby) * zooms.shown(zoom) / 100;
       final size = screen / scale;
@@ -123,12 +133,12 @@ class TvCanvas extends StatelessWidget {
               viewInsets: media.viewInsets / scale,
               systemGestureInsets: media.systemGestureInsets / scale,
               displayFeatures: [
-                for (final DisplayFeature(:bounds, :type, :state) in media.displayFeatures)
+                for (final DisplayFeature(:bounds, :type, :state) in features)
                   DisplayFeature(bounds: _shrink(bounds, scale), type: type, state: state),
               ],
             ),
             child: WindowButtons(
-              place: switch (windowButtons) {
+              place: switch (regions?.buttons) {
                 final Rect place => _shrink(place, scale),
                 null => null,
               },

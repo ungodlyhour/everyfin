@@ -32,7 +32,7 @@ void main() {
     Rect? buttons,
   }) async {
     final ctx = TestContext(tester, const {});
-    ctx.platform.windowButtons.value = buttons;
+    ctx.platform.windowRegions.value = (buttons: buttons, fold: null);
     await ctx.start(phone: phone, window: window, edges: edges);
     push(ctx, page, hasCorner: hasCorner);
     await ctx.settle();
@@ -71,7 +71,7 @@ void main() {
       final ctx = await open(tester, phone: const Size(820, 1180), buttons: buttons);
       expect(tester.getRect(arrow).top, buttons.bottom + Room.lineTop);
 
-      ctx.platform.windowButtons.value = null;
+      ctx.platform.windowRegions.value = null;
       await ctx.settle();
 
       expect(tester.getRect(arrow).top, Room.lineTop);

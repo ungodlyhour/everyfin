@@ -257,6 +257,24 @@ void main() {
   group('a screen that folds', () {
     const bounds = Rect.fromLTWH(0, 330, 660, 22);
 
+    test('a fold from the window leaves a camera and any fold Flutter already knows in place', () {
+      const camera = DisplayFeature(
+        bounds: Rect.fromLTWH(300, 0, 20, 20),
+        type: DisplayFeatureType.cutout,
+        state: DisplayFeatureState.unknown,
+      );
+      const fold = DisplayFeature(
+        bounds: bounds,
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      expect(TvCanvas.withFold([camera], fold), [camera, fold]);
+      for (final type in [DisplayFeatureType.fold, DisplayFeatureType.hinge]) {
+        final features = [camera, DisplayFeature(bounds: bounds, type: type, state: DisplayFeatureState.postureFlat)];
+        expect(TvCanvas.withFold(features, fold), same(features));
+      }
+    });
+
     Future<Rect?> hingeWith(
       WidgetTester tester,
       DisplayFeatureType type,

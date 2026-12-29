@@ -138,7 +138,7 @@ class WebPlatform implements ClientPlatform, WithGamepads {
   final Observable<AtHand> atHand = watchHands();
 
   @override
-  final Observable<Rect?> windowButtons = Observable(null);
+  final Observable<WindowRegions?> windowRegions = Observable(null);
 
   @override
   RemoteSurface? get remoteSurface => null;

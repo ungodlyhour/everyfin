@@ -141,7 +141,7 @@ class IosPlatform implements ClientPlatform {
   Observable<AtHand> get atHand => _surroundings.atHand;
 
   @override
-  Observable<Rect?> get windowButtons => _surroundings.windowButtons;
+  Observable<WindowRegions?> get windowRegions => _surroundings.windowRegions;
 
   @override
   RemoteSurface? get remoteSurface => null;

@@ -10,7 +10,118 @@ Future<void> _stand(TestContext ctx, [Size size = _foldDesk]) async {
   await ctx.settle();
 }
 
+Future<void> _openDuo(TestContext ctx, Size size, {required bool across, bool bent = true}) async {
+  if (ctx.tester.view.physicalSize != size) ctx.tester.view.physicalSize = size;
+  final crease = _crease(size, across: across, flat: !bent, gap: bent ? 40 : 0);
+  ctx.platform.windowRegions.value = (
+    buttons: null,
+    fold: ui.DisplayFeature(bounds: crease.bounds, type: ui.DisplayFeatureType.fold, state: crease.state),
+  );
+  await ctx.tester.pump();
+  expect(ctx.tester.takeException(), isNull);
+}
+
 void _foldChanges() {
+  for (final mode in [
+    'Episodes open',
+    'Episodes closed',
+    'full screen',
+    'Speed open',
+    'a narrow stand',
+    'the lock on',
+  ]) {
+    testWidgets('a screen reader follows an episode from book to stand and back with $mode', (tester) async {
+      final semantics = tester.ensureSemantics();
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        accessibleNavigation: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final ctx = _watchRace(tester);
+      final locked = mode == 'the lock on';
+      final narrow = mode == 'a narrow stand';
+      final closed = mode == 'Episodes closed';
+      final book = narrow ? _turned : _inner;
+      await ctx.start(phone: locked ? const Size(880, 400) : _outer);
+      await ctx.play(newEpisode(1));
+      final picture = tester.element(_video);
+      if (mode == 'full screen') await _tap(ctx, _tool(AppIcons.fullScreen));
+      if (locked) await _tap(ctx, _tool(AppIcons.lockOpen));
+
+      Future<void> turn(Size size) async {
+        await _openDuo(ctx, size, across: size != book);
+        expect(tester.element(_video), same(picture));
+        expect(find.ancestor(of: _video, matching: find.byType(ExcludeSemantics)), findsWidgets);
+        expect(find.byType(Stand), size == book ? findsNothing : findsOneWidget);
+        await ctx.settle(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull);
+      }
+
+      void check({bool standing = false, bool menu = false}) {
+        final words = [
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            if (node.label.isNotEmpty) ...node.label.split('\n'),
+        ];
+        if (locked) {
+          expect(words, ['Unlock']);
+        } else if (menu) {
+          expect(words, ['Speed', '0.5×', 'Normal', '1.5×', '2×', 'Close']);
+        } else {
+          expect(words, containsAllInOrder(['Back', 'Pause', 'More', 'Episodes', 'Queue']));
+          expect(words.where((word) => word == 'Pause'), hasLength(1));
+          if (closed || standing && narrow) {
+            expect(words, isNot(contains('2. Episode 2')));
+          } else {
+            expect(words, containsAllInOrder(['Queue', '1. Episode 1', '2. Episode 2']));
+          }
+        }
+      }
+
+      await turn(book);
+      if (closed) await _choice(ctx, 'Episodes');
+      final menu = mode == 'Speed open';
+      if (menu) await _tap(ctx, find.widgetWithText(ButtonTile, 'Speed'));
+      check(menu: menu);
+      await turn(book.flipped);
+      check(standing: true, menu: menu);
+      await turn(book);
+      check(menu: menu);
+      if (menu) {
+        await ctx.back();
+        check();
+      }
+      semantics.dispose();
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('the same full screen film goes from stand to book and back to flat on the iPhone', (tester) async {
+    final ctx = _watchRace(tester);
+    await ctx.start(phone: _outer);
+    await ctx.play(_race());
+    await _tap(ctx, _tool(AppIcons.fullScreen));
+    final picture = tester.element(_video);
+    final session = ctx.playing;
+    final log = [...session.log];
+
+    Future<void> open(Size size, {required bool bent}) async {
+      await _openDuo(ctx, size, across: size == _inner, bent: bent);
+      expect(tester.element(_video), same(picture));
+    }
+
+    await open(_inner, bent: false);
+    expect(tester.getSize(_video), _inner);
+    await open(_inner, bent: true);
+    expect(tester.getRect(_video).bottom, closeTo(455.5, .01));
+    expect(tester.getRect(find.byType(Stand)).top, closeTo(495.5, .01));
+    await open(_turned, bent: true);
+    expect(tester.getRect(_video).right, closeTo(455.5, .01));
+    await open(_inner, bent: false);
+    expect(tester.getSize(_video), _inner);
+    expect(ctx.platform.player.sessions, [session]);
+    expect(session.log, log);
+    await ctx.finish();
+  });
+
   testWidgets('a lock over both pages stops a change of episode and opens from the right', (tester) async {
     final ctx = _watchRace(tester);
     await ctx.start(phone: const Size(880, 400));

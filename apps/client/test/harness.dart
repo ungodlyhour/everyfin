@@ -1108,7 +1108,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads, Wit
   final Observable<AtHand> atHand = Observable(nothingInHand);
 
   @override
-  final Observable<Rect?> windowButtons = Observable(null);
+  final Observable<WindowRegions?> windowRegions = Observable(null);
 
   @override
   FakeSurface? remoteSurface;
