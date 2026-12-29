@@ -129,6 +129,10 @@ This is on unless you turn it off on the page of Everyfin in the Dashboard. With
 
 Jellyfin looks for one when it starts and once a day, and installs it by itself. It counts from the next restart on. Whoever has Everyfin open in a browser at that moment gets the new version by themselves: the page loads itself anew once the server is back, or once their film or song is over.
 
+To have it at once, open Plugins, Everyfin in the Dashboard. **The button is in the list Revision History:** open the line with the newest version there and press Install. Jellyfin asks whether you trust it, because it does not come from Jellyfin's own list. Then restart the server from the Dashboard. If the newest version is not in the list yet, load the page again after some minutes.
+
+The page may say "Repository: Unknown" for the version you have. Our list names only the newest one, and nothing is wrong.
+
 For this, your server asks GitHub for the address from step 2. GitHub sees the internet address of your server, as with every download. The plugin itself asks for nothing on the internet but the pictures for requests, once you have connected Seerr.
 
 ## Taking it off
