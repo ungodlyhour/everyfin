@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'button_row.dart';
@@ -17,8 +19,8 @@ import 'way_back.dart';
 
 /// What stands in front of the lower edge of a page: the places of the app, above them what plays, and above that what the
 /// page has there for a while, see [AtLowerEdge]. The page goes on under all of it. To its lists it looks as if the system
-/// had that much more there, so they end above it, and nobody else counts heights. Where a page is low the places stand at
-/// its start instead.
+/// had that much more there, so they end above it, and nobody else counts heights. The places can also stand beside the page,
+/// see [PlacesSide].
 ///
 /// With keys, down leads there from the end of a page. Up and Back lead back.
 class LowerEdge extends StatefulWidget {
@@ -69,11 +71,24 @@ class _LowerEdgeState extends State<LowerEdge> {
   late double _growth;
   bool _isInside = false;
 
-  /// Whether the places stand at the start.
-  bool get _hasRail => _room.isLow && widget.places != null;
+  late PlacesSide _side;
+
+  /// The keys that lead to the places, and those that lead back. Rows of the page can have an end of their own at either
+  /// side, so what is not at its start is below it as well. Above upright ones there can be more of the page.
+  (Set<RemoteKey> to, Set<RemoteKey> back) get _ways => switch (_side) {
+    PlacesSide.foot => (const {RemoteKey.down}, const {RemoteKey.up}),
+    PlacesSide.start => (const {RemoteKey.left}, const {RemoteKey.right}),
+    PlacesSide.bars when BarSide.of(context)!.isLeft == (Directionality.of(context) == TextDirection.ltr) => (
+      const {RemoteKey.left, RemoteKey.down},
+      const {RemoteKey.right},
+    ),
+    PlacesSide.bars => (const {RemoteKey.right, RemoteKey.down}, const {RemoteKey.left}),
+  };
+
+  bool _leadsToPlaces(RemotePress press) => _ways.$1.contains(press.key) && _enter(_placesNode);
 
   /// Above what the system has there.
-  double get _barHeight => widget.places == null || _room.isLow ? 0 : _placesHeight;
+  double get _barHeight => widget.places == null || _side != PlacesSide.foot ? 0 : _placesHeight;
 
   double get _stripHeight =>
       switch (_room) {
@@ -101,6 +116,7 @@ class _LowerEdgeState extends State<LowerEdge> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _room = Room.of(context);
+    _side = PlacesSide.of(context);
     _growth = RoomText.growthOf(context);
     _tellToasts();
   }
@@ -186,11 +202,7 @@ class _LowerEdgeState extends State<LowerEdge> {
 
   bool _onPagePress(RemotePress press) =>
       !press.isRepeat &&
-      switch (press.key) {
-        RemoteKey.down => _enter(_footNode) || _enter(_stripNode) || !_hasRail && _enter(_placesNode),
-        RemoteKey.left => _hasRail && _enter(_placesNode),
-        _ => false,
-      };
+      (press.key == RemoteKey.down && (_enter(_footNode) || _enter(_stripNode)) || _leadsToPlaces(press));
 
   bool _onFootPress(RemotePress press) {
     switch (press.key) {
@@ -198,7 +210,7 @@ class _LowerEdgeState extends State<LowerEdge> {
         _leave();
         return true;
       case RemoteKey.down:
-        return _enter(_stripNode) || !_hasRail && _enter(_placesNode);
+        return _enter(_stripNode) || _leadsToPlaces(press);
       case _:
         return false;
     }
@@ -209,17 +221,13 @@ class _LowerEdgeState extends State<LowerEdge> {
       case RemoteKey.up:
         _leave();
         return true;
-      case RemoteKey.down when !_hasRail:
-        return _enter(_placesNode);
-      case RemoteKey.left when _hasRail:
-        return _enter(_placesNode);
       case _:
-        return false;
+        return _leadsToPlaces(press);
     }
   }
 
   bool _onPlacesPress(RemotePress press) {
-    if (press.key != (_hasRail ? RemoteKey.right : RemoteKey.up)) {
+    if (!_ways.$2.contains(press.key)) {
       return false;
     }
 
@@ -261,7 +269,7 @@ class _LowerEdgeState extends State<LowerEdge> {
   @override
   Widget build(BuildContext context) {
     final edges = WithinEdges.of(context);
-    final rail = _hasRail ? Room.column : 0.0;
+    final rail = widget.places != null && _side == PlacesSide.start ? Room.column : 0.0;
     final gap = Fold.spineOf(context);
     final end = switch (gap) {
       null => edges.end,
@@ -330,25 +338,36 @@ class _LowerEdgeState extends State<LowerEdge> {
                 ),
               ),
             ),
-          if (widget.places case final Widget places)
-            PositionedDirectional(
-              key: const ValueKey('places'),
-              start: 0,
-              end: _hasRail ? null : 0,
-              top: _hasRail ? 0 : null,
-              bottom: 0,
-              width: _hasRail ? edges.start + rail : null,
-              height: _hasRail ? null : edges.bottom + _barHeight,
-              child: Padding(
-                padding: _hasRail
-                    ? EdgeInsetsDirectional.only(start: edges.start, bottom: edges.bottom)
-                    : EdgeInsetsDirectional.fromSTEB(edges.start, 0, edges.end, edges.bottom),
-                child: _area(_placesNode, _onPlacesPress, places),
-              ),
-            ),
+          if (widget.places case final Widget places) _placed(edges, _area(_placesNode, _onPlacesPress, places)),
         ],
       ),
     );
+  }
+
+  Widget _placed(EdgeInsetsDirectional edges, Widget places) {
+    const key = ValueKey('places');
+    return switch (_side) {
+      PlacesSide.foot => PositionedDirectional(
+        key: key,
+        start: 0,
+        end: 0,
+        bottom: 0,
+        height: edges.bottom + _barHeight,
+        child: Padding(padding: EdgeInsetsDirectional.fromSTEB(edges.start, 0, edges.end, edges.bottom), child: places),
+      ),
+      PlacesSide.start => PositionedDirectional(
+        key: key,
+        start: 0,
+        top: 0,
+        bottom: 0,
+        width: edges.start + Room.column,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: edges.start, bottom: edges.bottom),
+          child: places,
+        ),
+      ),
+      PlacesSide.bars => PlacesSide.placeUpright(context, key: key, child: places),
+    };
   }
 
   double get _stripMargin => switch (_room) {
@@ -359,6 +378,65 @@ class _LowerEdgeState extends State<LowerEdge> {
 
   Widget _area(FocusNode node, bool Function(RemotePress press) onPress, Widget child) =>
       RemoteArea(focusNode: node, canFocus: false, onPress: onPress, onFocusChange: _onInside, child: child);
+}
+
+/// Where the places of the app stand.
+enum PlacesSide {
+  /// Below the page.
+  foot,
+
+  /// Down its start, where it is low.
+  start,
+
+  /// Below everything else where bars stand upright, see [BarSide].
+  bars;
+
+  static const _width = 68.0;
+  static const _margin = 4.0;
+
+  /// Above the first of them and below the last.
+  static const _inset = 8.0;
+
+  /// Of each of them, with its word and without.
+  static const height = 52.0;
+  static const _least = 32.0;
+
+  /// See `PlacesBar.places`.
+  static const _most = 5;
+
+  static PlacesSide of(BuildContext context) => switch (BarSide.of(context)) {
+    final UprightBars bars when _heightIn(bars) >= _least => PlacesSide.bars,
+    _ when Room.of(context).isLow => PlacesSide.start,
+    _ => PlacesSide.foot,
+  };
+
+  /// How high each of them is there. Below [height] that leaves no room for words. Null anywhere else.
+  static double? heightIn(BuildContext context) => switch (BarSide.of(context)) {
+    final UprightBars bars when of(context) == PlacesSide.bars => _heightIn(bars),
+    _ => null,
+  };
+
+  static double _heightIn(UprightBars bars) => min(height, (bars.bottom - bars.top - 2 * _inset) / _most);
+
+  static Widget placeUpright(BuildContext context, {required Key key, required Widget child}) {
+    final bars = BarSide.of(context)!;
+    // At a high zoom level there is less than that.
+    final width = min(_width, 2 * (bars.middle - _margin));
+    return Positioned(
+      key: key,
+      left: bars.isLeft ? bars.middle - width / 2 : null,
+      right: bars.isLeft ? null : bars.middle - width / 2,
+      bottom: MediaQuery.heightOf(context) - bars.bottom,
+      width: width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: BarSide.ground, borderRadius: BorderRadius.circular(width / 2)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: _inset),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class _EdgeScope extends InheritedWidget {

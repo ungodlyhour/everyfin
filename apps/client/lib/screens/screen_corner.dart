@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/avatar.dart';
+import '../components/edges.dart';
 import '../components/observe.dart';
 import '../components/pressable.dart';
 import '../components/room.dart';
@@ -45,7 +46,7 @@ class CornerSpace extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.maybeOf(context);
     final room = Room.of(context);
-    if (session == null || _isBelow && room.hasLine) {
+    if (session == null || room.hasUprightBars || _isBelow && room.hasLine) {
       return const SizedBox.shrink();
     }
 
@@ -75,7 +76,7 @@ class CornerSpace extends StatelessWidget {
 enum _Stop { music, person, cast }
 
 /// A screen with what stays within reach everywhere in its corner: the music that plays, the way to other people, and the
-/// one to other devices. Up from the top of the screen leads to it.
+/// one to other devices. Up from the top of the screen leads to it. Where bars stand upright they do so below the way back.
 class ScreenCorner extends StatefulWidget {
   const ScreenCorner({super.key, required this.child, required this.hasPerson, required this.hasCast});
 
@@ -216,12 +217,15 @@ class _ScreenCornerState extends State<ScreenCorner> {
   bool _onPress(RemotePress press) {
     final there = _there;
     final index = there.indexOf(_stop);
+    final isUpright = _room.hasUprightBars;
+    final (before, after) = isUpright ? (RemoteKey.up, RemoteKey.down) : (RemoteKey.left, RemoteKey.right);
     switch (press.key) {
-      case RemoteKey.left when index > 0:
+      case final key when key == before && index > 0:
         _point(there[index - 1]);
-      case RemoteKey.right when index + 1 < there.length:
+      case final key when key == after && index + 1 < there.length:
         _point(there[index + 1]);
       case RemoteKey.down || RemoteKey.left:
+      case RemoteKey.right when isUpright:
         _leave();
       case RemoteKey.select:
         if (!press.isRepeat) {
@@ -271,48 +275,60 @@ class _ScreenCornerState extends State<ScreenCorner> {
 
     final song = music.song.value;
     final isFetching = music.isFetching.value;
+    final bars = BarSide.of(context);
+    final signs = [
+      if ((song != null || isFetching) && !_hasStrip)
+        _buildStop(
+          _Stop.music,
+          MusicSign(song: song, isFetching: isFetching, isFocused: _isOn(_Stop.music)),
+          isReady: song != null,
+        ),
+      if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
+      if (widget.hasPerson) _buildStop(_Stop.person, _Person(isFocused: _isOn(_Stop.person))),
+      if (_hasCast.value) _buildStop(_Stop.cast, _Cast(isFocused: _isOn(_Stop.cast))),
+    ];
+    final corner = AnimatedOpacity(
+      key: const ValueKey('corner'),
+      opacity: _isGone && !_hasFocus && bars == null ? 0 : 1,
+      duration: scrollDuration,
+      child: RemoteArea(
+        focusNode: _node,
+        canFocus: _there.isNotEmpty,
+        onPress: _onPress,
+        onTab: _onTab,
+        onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+        child: Flex(
+          direction: bars == null ? Axis.horizontal : Axis.vertical,
+          spacing: ScreenCorner._gap,
+          children: signs,
+        ),
+      ),
+    );
     return BackForKeys(
       isKept: _hasFocus,
       onBack: _leave,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          UnderTop(
-            top: ScreenCorner._topIn(_room),
-            height: Sizes.corner,
-            onChange: (isUnder) => setState(() => _isGone = isUnder),
-            child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
-          ),
-          PositionedDirectional(
-            top: ScreenCorner._topIn(_room),
-            end: Room.marginsOf(context, inset: 16).end,
-            child: AnimatedOpacity(
-              key: const ValueKey('corner'),
-              opacity: _isGone && !_hasFocus ? 0 : 1,
-              duration: scrollDuration,
-              child: RemoteArea(
-                focusNode: _node,
-                canFocus: _there.isNotEmpty,
-                onPress: _onPress,
-                onTab: _onTab,
-                onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-                child: Row(
-                  spacing: ScreenCorner._gap,
-                  children: [
-                    if ((song != null || isFetching) && !_hasStrip)
-                      _buildStop(
-                        _Stop.music,
-                        MusicSign(song: song, isFetching: isFetching, isFocused: _isOn(_Stop.music)),
-                        isReady: song != null,
-                      ),
-                    if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
-                    if (widget.hasPerson) _buildStop(_Stop.person, _Person(isFocused: _isOn(_Stop.person))),
-                    if (_hasCast.value) _buildStop(_Stop.cast, _Cast(isFocused: _isOn(_Stop.cast))),
-                  ],
-                ),
-              ),
+          BarSide(
+            bars: signs.isEmpty || bars == null
+                ? bars
+                : BarSide.leave(bars, height: signs.length * (BarSide.button + BarSide.gap) - BarSide.gap),
+            child: UnderTop(
+              top: ScreenCorner._topIn(_room),
+              height: Sizes.corner,
+              onChange: (isUnder) => setState(() => _isGone = isUnder),
+              child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
             ),
           ),
+          if (bars != null)
+            BarSide.place(bars, child: corner)
+          else
+            PositionedDirectional(
+              top: ScreenCorner._topIn(_room),
+              end: Room.marginsOf(context, inset: 16).end,
+              child: corner,
+            ),
         ],
       ),
     );
@@ -334,14 +350,9 @@ class _Cast extends StatelessWidget {
       builder: (_) => Semantics(
         button: true,
         label: describeCastButton(devices),
-        child: Container(
+        child: _Ground(
           width: width,
-          height: Sizes.corner,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isFocused ? Palette.focus : Palette.clear,
-            borderRadius: BorderRadius.circular(Sizes.radius),
-          ),
+          isFocused: isFocused,
           child: CastSign(color: isFocused ? Palette.onFocus : null),
         ),
       ),
@@ -360,15 +371,31 @@ class _Person extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: t('switch_person'),
-    child: Container(
-      width: width,
+    child: _Ground(width: width, isFocused: isFocused, child: const OwnAvatar(size: 30)),
+  );
+}
+
+/// What a sign stands on: nothing in a line, and the same as the way back where that is above it.
+class _Ground extends StatelessWidget {
+  const _Ground({required this.width, required this.isFocused, required this.child});
+
+  /// In a line.
+  final double width;
+  final bool isFocused;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isUpright = Room.of(context).hasUprightBars;
+    return Container(
+      width: isUpright ? BarSide.button : width,
       height: Sizes.corner,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isFocused ? Palette.focus : Palette.clear,
-        borderRadius: BorderRadius.circular(Sizes.radius),
+        color: isFocused ? Palette.focus : (isUpright ? BarSide.ground : Palette.clear),
+        borderRadius: BorderRadius.circular(isUpright ? BarSide.button / 2 : Sizes.radius),
       ),
-      child: const OwnAvatar(size: 30),
-    ),
-  );
+      child: child,
+    );
+  }
 }

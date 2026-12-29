@@ -7,10 +7,23 @@ final class Surroundings {
   private var observers: [NSObjectProtocol] = []
   private var isAsked = false
 
+  /// Measured from the side they are at, and from the top.
+  struct UprightBars: Equatable {
+    /// Where the system's own bars have their buttons, which no interface tells.
+    static let middle = 48.0
+    static let margin = 24.0
+
+    var isLeft: Bool
+    var middle: Double
+    var top: Double
+    var bottom: Double
+  }
+
   struct WindowRegions: Equatable {
     var buttons: CGRect?
     var fold: CGRect?
     var isBent = false
+    var bars: UprightBars?
   }
 
   var windowRegions = WindowRegions() {
@@ -50,6 +63,9 @@ final class Surroundings {
     ]
     if let fold = windowRegions.fold {
       description["fold"] = [fold.minX, fold.minY, fold.width, fold.height, windowRegions.isBent] as [Any]
+    }
+    if let bars = windowRegions.bars {
+      description["bars"] = [bars.isLeft, bars.middle, bars.top, bars.bottom] as [Any]
     }
     return description
   }

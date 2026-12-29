@@ -52,7 +52,16 @@ class Surroundings {
       ),
       _ => null,
     };
-    return buttons == null && fold == null ? null : (buttons: buttons, fold: fold);
+    final bars = switch (description['bars']) {
+      [final bool isLeft, final double middle, final double top, final double bottom] => (
+        isLeft: isLeft,
+        middle: middle,
+        top: top,
+        bottom: bottom,
+      ),
+      _ => null,
+    };
+    return buttons == null && fold == null && bars == null ? null : (buttons: buttons, fold: fold, bars: bars);
   }
 
   /// The iPhone can still report the margins of the bend when it lies flat.

@@ -13,17 +13,24 @@ enum RoomStep { narrow, middle, wide }
 /// zoom level are all the same to a page. A TV always has all the room there is, and the sizes in [Sizes].
 @immutable
 class Room {
-  const Room({this.step = RoomStep.wide, this.isLow = false, this.hasColumn = false, this.isBesidePlaces = false});
+  const Room({
+    this.step = RoomStep.wide,
+    this.isLow = false,
+    this.hasColumn = false,
+    this.hasUprightBars = false,
+    this.isBesidePlaces = false,
+  });
 
   /// Of a [canvas], in its units. Part of a unit is nothing but the arithmetic of a zoom level.
-  factory Room.on(Size canvas) => Room(
+  factory Room.on(Size canvas, {bool hasUprightBars = false}) => Room(
     step: switch (canvas.width.round()) {
       < _middleFrom => RoomStep.narrow,
       < _wideFrom => RoomStep.middle,
       _ => RoomStep.wide,
     },
     isLow: canvas.height.round() < _lowBelow,
-    hasColumn: canvas.height.round() < _lowBelow && canvas.width.round() >= _middleFrom + column,
+    hasColumn: !hasUprightBars && canvas.height.round() < _lowBelow && canvas.width.round() >= _middleFrom + column,
+    hasUprightBars: hasUprightBars,
   );
 
   static const _middleFrom = 600;
@@ -39,11 +46,16 @@ class Room {
   /// Whether the way back stands in a [column] beside a page that is low, which still leaves that enough.
   final bool hasColumn;
 
+  /// Whether the way back and what else is above a page stand beside it, where the system has bars stand upright. See
+  /// `BarSide`.
+  final bool hasUprightBars;
+
   /// Whether the places of the app stand beside the page, so that nothing is above it. See [besidePlaces].
   final bool isBesidePlaces;
 
-  /// The same for a page of the first screen where that is low.
-  Room get besidePlaces => Room(step: step, isLow: isLow, hasColumn: hasColumn, isBesidePlaces: true);
+  /// The same for a page of the first screen where they do.
+  Room get besidePlaces =>
+      Room(step: step, isLow: isLow, hasColumn: hasColumn, hasUprightBars: hasUprightBars, isBesidePlaces: true);
 
   bool get isNarrow => step == RoomStep.narrow;
 
@@ -64,8 +76,8 @@ class Room {
   bool get isAmple => isWide && !isLow;
 
   /// Whether the way back has a line of its own above a page, with what is in the corner of the screen. Else it stands
-  /// beside the page: in the margin where that has room for it, or in a [column].
-  bool get hasLine => !isWide && !hasColumn;
+  /// beside the page: in the margin where that has room for it, in a [column], or where all bars stand upright.
+  bool get hasLine => !isWide && !hasColumn && !hasUprightBars;
 
   /// Above that line.
   static const lineTop = 6.0;
@@ -76,7 +88,7 @@ class Room {
   /// Above the title of a page of its own.
   double get titleTop => switch (this) {
     _ when hasLine => lineTop + Sizes.corner,
-    _ when hasColumn => 16,
+    _ when hasColumn || hasUprightBars => 16,
     _ => Sizes.titleTop,
   };
 
@@ -145,10 +157,11 @@ class Room {
       other.step == step &&
       other.isLow == isLow &&
       other.hasColumn == hasColumn &&
+      other.hasUprightBars == hasUprightBars &&
       other.isBesidePlaces == isBesidePlaces;
 
   @override
-  int get hashCode => Object.hash(step, isLow, hasColumn, isBesidePlaces);
+  int get hashCode => Object.hash(step, isLow, hasColumn, hasUprightBars, isBesidePlaces);
 }
 
 /// One column in the middle of a page. It is no wider than reads well, and keeps clear of the sides where there is less.

@@ -147,9 +147,14 @@ class HandRemote extends StatelessWidget {
                 Room(hasColumn: true) => 4,
                 _ => Room.lineTop,
               },
-          left: sides.left + (room.hasColumn ? 0 : fingerRoom),
+          left: sides.left + (room.hasColumn || room.hasUprightBars ? 0 : fingerRoom),
           // The face is there, and the button for casting where there is one.
-          right: sides.right + fingerRoom * (ServicesScope.of(context).hasCastButton ? 2 : 1),
+          right:
+              sides.right +
+              switch (room) {
+                Room(hasUprightBars: true) => 0,
+                _ => fingerRoom * (ServicesScope.of(context).hasCastButton ? 2 : 1),
+              },
           height: Sizes.corner,
           child: Center(child: _buildName(context)),
         ),

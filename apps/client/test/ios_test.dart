@@ -206,6 +206,29 @@ void main() {
       });
     }
 
+    test('the iPhone has its bars upright on either side, and none once it is turned', () async {
+      Future<void> change() => messenger.handlePlatformMessage(
+        _surroundings.name,
+        _surroundings.codec.encodeMethodCall(MethodCall('changed', around)),
+        (_) {},
+      );
+      around['bars'] = [false, 48.0, 174.0, 654.0];
+      final regions = (await load()).windowRegions;
+      expect(regions.value, (
+        buttons: null,
+        fold: null,
+        bars: (isLeft: false, middle: 48.0, top: 174.0, bottom: 654.0),
+      ));
+
+      around['bars'] = [true, 48.0, 82.0, 442.0];
+      await change();
+      expect(regions.value!.bars, (isLeft: true, middle: 48.0, top: 82.0, bottom: 442.0));
+
+      around.remove('bars');
+      await change();
+      expect(regions.value, isNull);
+    });
+
     test('keeps the whole address of the first TV and of the next one', () async {
       const channel = MethodChannel('client/links');
       const first = 'https://everyfin.org/in#https%3A%2F%2Fserver%3Fcode%3D482913';
@@ -262,7 +285,7 @@ void main() {
       );
 
       expect(heard, [(touch: true, pointer: true, keyboard: true)]);
-      expect(sut.windowRegions.value, (buttons: const Rect.fromLTWH(0, 0, 96, 32), fold: null));
+      expect(sut.windowRegions.value, (buttons: const Rect.fromLTWH(0, 0, 96, 32), fold: null, bars: null));
     });
 
     Future<void> move(Map<String, Object?> to) => messenger.handlePlatformMessage(

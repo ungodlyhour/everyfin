@@ -2234,6 +2234,19 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on Android and on iPhone Duo, open and shut the phone, bend it both ways and turn it during a film. The picture never goes black, stops or starts again. Do the same part way through a person's films, a search, a PIN when changing accounts and a book and with a menu open. Open an album from a genre, scroll the albums beside it and go back. Shuffle plays just that genre. Change the order and filters beside an album, undo both in the library and reopen it. Check the place, the words, the digits and the open menu after each change. Try a screen with a gap as well. From `apps/client`, `SHOTS=build/folds flutter test test/folds_test.dart` draws the pages with a line over the fold.
 
+### PHN-39: bars beside the camera
+
+- An iPhone Duo keeps a strip free at the side where the camera is, with the time and the signal in it. What the phone usually has above and below a page stands there: the way back first, then the own profile and Cast, and the places of the app at its foot. The page itself begins right at the top and goes on to the lower edge.
+- Closed that is at the right. On its side it is where the camera is then, and open at the right. Open and upright there is none, and the page is as on a tablet. The phone says where it begins and ends. A timer or a call beside the clock makes it shorter, and everything moves down.
+- The same goes for the controls of music and photos, for the remote, and for what is below a video. A video in full screen keeps its buttons in the corners.
+- Rows run through behind it. Each sign has a ground of its own, as the phone gives one to the time.
+- Folding, turning and a language from right to left leave the page and its place as they are. The strip goes with the camera, not with the language.
+- Held like a book, a page that takes one side of the fold has all of it on that side, as on any other phone.
+- Large texts and high zoom levels grow no further than the strip has room for a button. From there on the texts of the page grow alone (PHN-3). The places leave out their words before they leave the strip.
+- With a keyboard, up from the first of the places leads to what stands above them, and sideways back to the page.
+
+**Check:** on an iPhone Duo, closed upright, closed on either side, and open, go through the first page, a library, a film, a series, the settings, music, a photo and the remote. Each time the way back stands where Apple's own apps have theirs, nothing lies over the time, and nothing at the top or at the foot of a page is left empty. Start a timer and look again. Open and shut the phone in the middle of a library. Set the largest texts, and the highest zoom level. Open Libraries on the open phone and turn it upright and back: it is still there. Play a film, below the picture and in full screen.
+
 ### PHN-38: the phone as a stand
 
 - Stand the half open phone on a desk with the fold across it. The upper half is for what plays, even from full screen. Only subtitles lie on the picture. A tap there pauses the film and another starts it again. For sound alone the cover or station logo stands there. While the next episode counts down or waits for an answer, its picture stands there dimmed.
@@ -2399,7 +2412,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### PHN-14: the places of the app
 
-- A narrow page has the places in a bar at its foot, and one that is low down its side: Home, Libraries, one that everybody chooses for themselves, Search, and the face of who is watching with their name. With Discover it is Home, Discover, Libraries, Search and the face (REQ-12). Everywhere else they are in the line at the top, all of them, as on a TV.
+- A narrow page has the places in a bar at its foot, and one that is low down its side: Home, Libraries, one that everybody chooses for themselves, Search, and the face of who is watching with their name. With Discover it is Home, Discover, Libraries, Search and the face (REQ-12). Everywhere else they are in the line at the top, all of them, as on a TV. Whoever has Libraries open while a turn or a fold brings that line keeps it, and none of them is lit. Until they go elsewhere from there, every place is as they left it once the bar is back.
 - The one to choose is any library. It is what is on TV until then, without that the music, and without both the first library. It is changed by holding it, or in the settings of home, and is the same on every device of a person. Once that library is gone it is as if nobody had chosen.
 - Libraries has all of them in the order that a person gave them, with their pictures and how much is in each, and below them the favourites. A library opens as a page of its own with an arrow. Libraries is lit for everything that is in there.
 - Each place of the bar stays as it was left: how far it was scrolled, which part of it was open, what was searched for. One that nobody sees asks the server for nothing, however long, and loads once what has changed when it is opened again. Only home hears at once of what was watched or added, so that it is right when someone comes back.

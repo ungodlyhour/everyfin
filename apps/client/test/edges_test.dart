@@ -6,6 +6,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/tv_canvas.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player/live_graphs.dart';
@@ -35,16 +36,22 @@ void main() {
     addTearDown(tester.view.reset);
     late MediaQueryData media;
     late Rect? windowButtons;
+    late UprightBars? bars;
 
     await tester.pumpWidget(
       TvCanvas(
         zoom: 75,
         isNear: true,
-        regions: (buttons: const Rect.fromLTWH(3, 6, 90, 30), fold: null),
+        regions: (
+          buttons: const Rect.fromLTWH(3, 6, 90, 30),
+          fold: null,
+          bars: (isLeft: false, middle: 48, top: 120, bottom: 510),
+        ),
         child: Builder(
           builder: (context) {
             media = MediaQuery.of(context);
             windowButtons = WindowButtons.of(context);
+            bars = BarSide.of(context);
             return const SizedBox();
           },
         ),
@@ -55,6 +62,7 @@ void main() {
     expect(media.viewPadding, const EdgeInsets.only(top: 40, left: 8));
     expect(media.viewInsets, const EdgeInsets.only(bottom: 360));
     expect(windowButtons, const Rect.fromLTWH(4, 8, 120, 40));
+    expect(bars, (isLeft: false, middle: 64.0, top: 160.0, bottom: 680.0));
   });
 
   testWidgets('a page keeps clear of the bars of a phone, and follows when they change', (tester) async {
@@ -80,7 +88,7 @@ void main() {
     await ctx.settle();
     expect(tester.getRect(drawn), rectMoreOrLessEquals(Offset.zero & _phone));
 
-    ctx.platform.windowRegions.value = (buttons: const Rect.fromLTWH(0, 0, 90, 40), fold: null);
+    ctx.platform.windowRegions.value = (buttons: const Rect.fromLTWH(0, 0, 90, 40), fold: null, bars: null);
     await ctx.settle();
     expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 40, 402, 874)));
     await ctx.finish();

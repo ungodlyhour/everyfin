@@ -47,8 +47,8 @@ class TvCanvas extends StatelessWidget {
 
   static bool _isDocked(Size screen) => screen.width >= 1920 && screen.height >= 1080;
 
-  /// See [ClientPlatform.windowRegions]. Pages get the buttons as [WindowButtons] and the fold from [MediaQuery],
-  /// both in units of the canvas.
+  /// See [ClientPlatform.windowRegions]. Pages get the buttons as [WindowButtons], the fold from [MediaQuery] and
+  /// where bars stand upright from [BarSide], all in units of the canvas.
   final WindowRegions? regions;
   final Widget child;
 
@@ -67,11 +67,16 @@ class TvCanvas extends StatelessWidget {
     bool canDock = false,
     double textScale = 1,
     List<DisplayFeature> features = const [],
+    UprightBars? bars,
   }) {
     final isDocked = canDock && _isDocked(screen);
     final nearby = isNear && !isDocked;
     final fit = nearby
-        ? min(_fit(Sizes.smallestNearCanvas, screen), Fold.on(screen, features).fit(screen))
+        ? [
+            _fit(Sizes.smallestNearCanvas, screen),
+            Fold.on(screen, features).fit(screen),
+            if (bars != null) BarSide.fit(bars),
+          ].reduce(min)
         : _fit(Sizes.smallestCanvas, screen);
     return DisplayZoom(
       smallest: nearby ? _smallestNearZoom : _smallestZoom,
@@ -114,10 +119,20 @@ class TvCanvas extends StatelessWidget {
         canDock: canDock,
         textScale: media.textScaler.scale(1),
         features: features,
+        bars: regions?.bars,
       );
       final scale = _usualScale(screen, isNear: nearby) * zooms.shown(zoom) / 100;
       final size = screen / scale;
-      final room = Room.on(size);
+      final bars = switch (regions?.bars) {
+        (:final isLeft, :final middle, :final top, :final bottom) when nearby => (
+          isLeft: isLeft,
+          middle: middle / scale,
+          top: top / scale,
+          bottom: bottom / scale,
+        ),
+        _ => null,
+      };
+      final room = Room.on(size, hasUprightBars: bars != null);
       return FittedBox(
         fit: BoxFit.fill,
         child: SizedBox.fromSize(
@@ -142,7 +157,10 @@ class TvCanvas extends StatelessWidget {
                 final Rect place => _shrink(place, scale),
                 null => null,
               },
-              child: RoomScope(room: room, child: child),
+              child: BarSide(
+                bars: bars,
+                child: RoomScope(room: room, child: child),
+              ),
             ),
           ),
         ),

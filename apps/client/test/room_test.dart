@@ -47,6 +47,15 @@ void main() {
     return answer;
   }
 
+  test('a page has neither a line nor a column for what stands in the upright bars of the system', () {
+    for (final canvas in const [Size(466, 678), Size(678, 466), Size(844, 390), Size(951, 669)]) {
+      final room = Room.on(canvas, hasUprightBars: true);
+      expect((room.hasLine, room.hasColumn, room.titleTop), (false, false, 16), reason: '$canvas');
+      expect(room.step, Room.on(canvas).step);
+      expect(room.besidePlaces, isNot(Room.on(canvas).besidePlaces));
+    }
+  });
+
   for (final (screen, zoom, step, isLow, hasColumn) in const [
     (Size(599, 900), 100, RoomStep.narrow, false, false),
     (Size(600, 900), 100, RoomStep.middle, false, false),

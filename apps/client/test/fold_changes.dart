@@ -16,6 +16,7 @@ Future<void> _openDuo(TestContext ctx, Size size, {required bool across, bool be
   ctx.platform.windowRegions.value = (
     buttons: null,
     fold: ui.DisplayFeature(bounds: crease.bounds, type: ui.DisplayFeatureType.fold, state: crease.state),
+    bars: null,
   );
   await ctx.tester.pump();
   expect(ctx.tester.takeException(), isNull);

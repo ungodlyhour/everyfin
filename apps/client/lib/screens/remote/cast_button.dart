@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/edges.dart';
 import '../../components/hand_button.dart';
 import '../../components/motion.dart';
 import '../../components/observe.dart';
@@ -51,7 +52,8 @@ class CastButton extends StatelessWidget {
       [devices.current, devices.coming],
       builder: (context) => HandButton(
         label: describeCastButton(devices),
-        size: size,
+        size: BarSide.holds(context) ? BarSide.button : size,
+        ground: BarSide.holds(context) ? BarSide.ground : Palette.clear,
         onPress: onPress ?? () => unawaited(openDevices(context)),
         child: const CastSign(),
       ),

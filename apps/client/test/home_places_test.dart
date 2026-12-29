@@ -208,15 +208,78 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('lead home from Libraries when there is a line, which has no such place', (tester) async {
-      final ctx = await open(tester);
+    testWidgets('leave Libraries open when there is a line, which has no such place', (tester) async {
+      final ctx = await open(tester, views: _many);
       await tap(ctx, place('Libraries'));
+      final page = find.byType(LibrariesView);
+      await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 200));
+      await ctx.settle();
+      final view = tester.state(find.descendant(of: page, matching: find.byType(SectionColumn)));
 
       tester.view.physicalSize = _tablet;
       await ctx.settle();
+      expect(bar, findsNothing);
+      expect(tester.state(find.descendant(of: page, matching: find.byType(SectionColumn))), view);
+      final row = tester.widgetList<ButtonRow>(find.byType(ButtonRow)).singleWhere((row) => row.isQuiet);
+      expect(row.actions.where((action) => action.isOn), isEmpty);
+      await ctx.shoot('libraries-with-a-line');
 
+      tester.view.physicalSize = _phone;
+      await ctx.settle();
+      expect(openIn(tester), 'Libraries');
+      expect(tester.state(find.descendant(of: page, matching: find.byType(SectionColumn))), view);
+
+      tester.view.physicalSize = _tablet;
+      await ctx.settle();
+      await tap(ctx, find.text('Home'));
       expect(find.byType(HomeView), findsOneWidget);
-      expect(find.byType(LibrariesView), findsNothing);
+      expect(page, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('are all as they were left after a while with a line', (tester) async {
+      final ctx = await open(tester);
+      await tap(ctx, place('Search'));
+      tester.testTextInput.enterText('harbour');
+      await ctx.settle();
+      await tap(ctx, place('Libraries'));
+      final search = tester.state(find.byType(SearchView, skipOffstage: false));
+
+      tester.view.physicalSize = _tablet;
+      await ctx.settle();
+      expect(find.text('harbour'), findsNothing);
+      tester.view.physicalSize = _phone;
+      await ctx.settle();
+      await tap(ctx, place('Search'));
+
+      expect(tester.state(find.byType(SearchView)), search);
+      expect(find.text('harbour'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leave nothing behind for whoever goes elsewhere from the line', (tester) async {
+      final ctx = await open(tester);
+      await tap(ctx, place('Search'));
+      tester.view.physicalSize = _tablet;
+      await ctx.settle();
+      await tap(ctx, find.text('Films'));
+      expect(find.byType(SearchView, skipOffstage: false), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leave the keys in Libraries, below the line that came', (tester) async {
+      final ctx = TestContext(tester, _having([_films, _tv]));
+      await ctx.start(window: const Size(480, 700));
+      await ctx.openPlace('Libraries');
+      tester.view.physicalSize = const Size(700, 500);
+      await ctx.settle();
+      expect(bar, findsNothing);
+
+      await ctx.press([down]);
+      final line = tester.getRect(find.text('Home').hitTestable());
+      expect(tester.getRect(find.text('Favourites').last).top, greaterThan(line.bottom));
+      await ctx.press([up, up, down]);
+      expect(find.byType(LibrariesView), findsOneWidget);
       await ctx.finish();
     });
 

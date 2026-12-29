@@ -20,6 +20,7 @@ import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../limits/time_sign.dart';
@@ -189,20 +190,32 @@ class HandControls extends StatelessWidget {
       cover: cover,
       controls: _StandControls(controls: this),
     ),
-    ControlsForm.below => Column(
+    ControlsForm.below => Stack(
+      fit: StackFit.expand,
       children: [
-        SizedBox(height: stage.picture.top),
-        cover == null
-            ? SizedBox(
-                height: stage.picture.height,
-                child: IgnorePointer(
-                  ignoring: isArriving,
-                  child: Fading(isShown: isShown, child: _buildAbove()),
-                ),
-              )
-            : _buildCovered(context),
-        SizedBox(height: stage.rest.top - stage.picture.bottom),
-        Expanded(child: _buildBelow(context)),
+        Column(
+          children: [
+            SizedBox(height: stage.picture.top),
+            cover == null
+                ? SizedBox(
+                    height: stage.picture.height,
+                    child: IgnorePointer(
+                      ignoring: isArriving,
+                      child: Fading(isShown: isShown, child: _buildAbove(context)),
+                    ),
+                  )
+                : _buildCovered(context),
+            SizedBox(height: stage.rest.top - stage.picture.bottom),
+            Expanded(child: _buildBelow(context)),
+          ],
+        ),
+        if (BarSide.of(context) case final UprightBars bars)
+          // Below the picture, where they need not come and go.
+          BarSide.placeAll(BarSide.from(bars, stage.picture.bottom + BarSide.gap), [
+            const BackArrow(),
+            if (cover == null)
+              for (final tool in tools) HandButton.tool(tool, size: BarSide.button, ground: BarSide.ground),
+          ]),
       ],
     ),
     _ => Stack(
@@ -220,12 +233,15 @@ class HandControls extends StatelessWidget {
     ),
   };
 
-  Widget _buildAbove() => Stack(
-    children: [
-      const Positioned(top: 0, left: 0, right: 0, height: 80, child: _Veil.above()),
-      _buildHead(tools),
-    ],
-  );
+  /// Nothing where bars stand upright, because all of it is there.
+  Widget _buildAbove(BuildContext context) => BarSide.of(context) != null
+      ? const SizedBox.expand()
+      : Stack(
+          children: [
+            const Positioned(top: 0, left: 0, right: 0, height: 80, child: _Veil.above()),
+            _buildHead(tools),
+          ],
+        );
 
   Widget _buildHead(List<HandTool> tools) => Positioned(
     top: 4,
@@ -247,7 +263,7 @@ class HandControls extends StatelessWidget {
           child: cover!,
         ),
       ),
-      _buildHead(const []),
+      if (BarSide.of(context) == null) _buildHead(const []),
     ],
   );
 
@@ -374,6 +390,10 @@ class _Block extends StatelessWidget {
   /// Of nearly every phone. On narrower pages the buttons are closer together.
   static const _usualWidth = 350.0;
 
+  /// Of the button in the middle, and between three of them.
+  static const _middle = 72.0;
+  static const _gap = 36.0;
+
   final HandControls controls;
 
   @override
@@ -381,12 +401,7 @@ class _Block extends StatelessWidget {
     final HandControls(:caption, :before, :after, :info) = controls;
     // Five of them take all of a narrow page, and three stay together.
     final isTight = Room.of(context).isNarrow && before != null;
-    final size = MediaQuery.sizeOf(context).width < _usualWidth ? 48.0 : 56.0;
-    final steps = [
-      if (before != null) HandButton.tool(before, size: size, iconSize: 30),
-      ...controls._buildSteps(context, middle: 72, size: size),
-      if (after != null) HandButton.tool(after, size: size, iconSize: 30),
-    ];
+    final usualSize = MediaQuery.sizeOf(context).width < _usualWidth ? 48.0 : 56.0;
     return Padding(
       padding: Room.marginsOf(context),
       child: Column(
@@ -451,10 +466,22 @@ class _Block extends StatelessWidget {
           const SizedBox(height: 10),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: isTight ? 6 : 0),
-            child: Row(
-              mainAxisAlignment: isTight ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
-              spacing: isTight ? 0 : 36,
-              children: steps,
+            // Beside upright bars even those can be too many at a high zoom level.
+            child: LayoutBuilder(
+              builder: (context, space) {
+                final others = 2 + (before == null ? 0 : 1) + (after == null ? 0 : 1);
+                final size = min(usualSize, (space.maxWidth - _middle) / others);
+                final left = space.maxWidth - _middle - others * size;
+                return Row(
+                  mainAxisAlignment: isTight ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
+                  spacing: isTight ? 0 : min(_gap, left / others),
+                  children: [
+                    if (before != null) HandButton.tool(before, size: size, iconSize: 30),
+                    ...controls._buildSteps(context, middle: _middle, size: size),
+                    if (after != null) HandButton.tool(after, size: size, iconSize: 30),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),

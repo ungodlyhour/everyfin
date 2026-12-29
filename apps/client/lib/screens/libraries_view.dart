@@ -140,6 +140,7 @@ class _LibrariesViewState extends State<LibrariesView> {
           firstNode: widget.focusNode,
           isAutofocused: false,
           isOpenEnded: true,
+          peek: _isBelowLine(context) ? Room.of(context).headTop : 0,
           sections: [
             Section.flowing(id: 'title', canFocus: false, builder: (_, {required isAutofocused}) => const _Title()),
             if (_session.here case final PersonDownloads here when here.hasAny) hereLink(context, here),
@@ -173,14 +174,25 @@ class _LibrariesViewState extends State<LibrariesView> {
   );
 }
 
+/// Whether the line with all places is above it, as for whoever turned the device here.
+bool _isBelowLine(BuildContext context) {
+  final room = Room.of(context);
+  return !room.isTight && !room.isBesidePlaces;
+}
+
 class _Title extends StatelessWidget {
   const _Title();
 
+  static const _space = 14.0;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: Room.marginsOf(context).add(const EdgeInsets.symmetric(vertical: 14)),
-    child: Text(t('libraries'), style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-  );
+  Widget build(BuildContext context) {
+    final top = _isBelowLine(context) ? Room.of(context).headTop : _space;
+    return Padding(
+      padding: Room.marginsOf(context).add(EdgeInsets.only(top: top, bottom: _space)),
+      child: Text(t('libraries'), style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
 }
 
 /// Libraries side by side, as one stop for the keys.

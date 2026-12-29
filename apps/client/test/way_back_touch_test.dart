@@ -32,7 +32,7 @@ void main() {
     Rect? buttons,
   }) async {
     final ctx = TestContext(tester, const {});
-    ctx.platform.windowRegions.value = (buttons: buttons, fold: null);
+    ctx.platform.windowRegions.value = (buttons: buttons, fold: null, bars: null);
     await ctx.start(phone: phone, window: window, edges: edges);
     push(ctx, page, hasCorner: hasCorner);
     await ctx.settle();

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../platform/platform.dart';
+import 'edges.dart';
 import 'room.dart';
 import 'room_text.dart';
 
@@ -65,7 +67,12 @@ class Pane extends StatelessWidget {
     final gestures = media.systemGestureInsets;
     final size = padding.deflateSize(media.size);
     final whole = padding == EdgeInsets.zero;
-    final room = whole && spine == null ? Room.of(context) : Room.on(Size(spine?.left ?? size.width, size.height));
+    final bars = _barsIn(context);
+    // One of two facing pages may be without that side. The way back stands there all the same.
+    final hasUprightBars = Room.of(context).hasUprightBars && (bars != null || Fold.spineOf(context) != null);
+    final room = whole && spine == null
+        ? Room.of(context)
+        : Room.on(Size(spine?.left ?? size.width, size.height), hasUprightBars: hasUprightBars);
     final data = whole && spine == null
         ? media
         : media
@@ -81,10 +88,19 @@ class Pane extends StatelessWidget {
         clipBehavior: whole ? Clip.none : Clip.hardEdge,
         child: MediaQuery(
           data: data,
-          child: RoomScope(room: room, spine: spine, child: child),
+          child: BarSide(
+            bars: bars,
+            child: RoomScope(room: room, spine: spine, child: child),
+          ),
         ),
       ),
     );
+  }
+
+  UprightBars? _barsIn(BuildContext context) {
+    final bars = BarSide.of(context);
+    final isPastThem = bars != null && (bars.isLeft ? padding.left : padding.right) > 0;
+    return isPastThem ? null : BarSide.below(bars, padding.top);
   }
 }
 

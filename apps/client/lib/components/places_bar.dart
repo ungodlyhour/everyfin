@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
 import '../theme.dart';
+import 'lower_edge.dart';
 import 'pressable.dart';
-import 'room.dart';
 
 /// One of the places in a [PlacesBar].
 class BarPlace {
@@ -39,8 +39,8 @@ class BarPlace {
   final VoidCallback? onHold;
 }
 
-/// The places of the app, within reach of a thumb. A `LowerEdge` puts them at the foot of a page, or down the start of one
-/// that is low.
+/// The places of the app, within reach of a thumb. A [LowerEdge] puts them at the foot of a page or beside it, see
+/// [PlacesSide].
 class PlacesBar extends StatefulWidget {
   const PlacesBar({super.key, required this.places, this.focusNode});
 
@@ -103,7 +103,8 @@ class _PlacesBarState extends State<PlacesBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isRail = Room.of(context).isLow;
+    final isRail = PlacesSide.of(context) != PlacesSide.foot;
+    final height = PlacesSide.heightIn(context);
     return RemoteArea(
       focusNode: widget.focusNode,
       onPress: (press) => _onPress(press, isRail: isRail),
@@ -111,21 +112,37 @@ class _PlacesBarState extends State<PlacesBar> {
       onFocusChange: _onFocus,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: _mostGrowth,
-        child: Flex(
-          direction: isRail ? Axis.vertical : Axis.horizontal,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, place) in widget.places.indexed)
-              Expanded(child: _buildPlace(index, place, isRail: isRail)),
-          ],
+        child: SizedBox(
+          height: height == null ? null : height * widget.places.length,
+          child: Flex(
+            direction: isRail ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, place) in widget.places.indexed)
+                Expanded(
+                  child: _buildPlace(
+                    index,
+                    place,
+                    isRail: isRail,
+                    isBare: height != null && height < PlacesSide.height,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPlace(int index, BarPlace place, {required bool isRail}) {
+  Widget _buildPlace(int index, BarPlace place, {required bool isRail, required bool isBare}) {
     final isLit = _hasFocus && index == _index;
     final color = isLit ? Palette.onFocus : (place.isOpen ? Palette.text : Palette.textMuted);
+    final word = Text(
+      place.caption ?? place.label,
+      style: TextStyles.small.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Pressable(
       onHighlight: ({required isPointed}) => _highlight(index),
       onPress: place.onSelect,
@@ -176,12 +193,8 @@ class _PlacesBarState extends State<PlacesBar> {
                     PositionedDirectional(end: -11, top: -5, child: _Sign(icon: icon)),
                 ],
               ),
-              Text(
-                place.caption ?? place.label,
-                style: TextStyles.small.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              // Upright there is less room for a word. A name of somebody can be of any length.
+              if (!isBare) isRail && place.picture == null ? FittedBox(fit: BoxFit.scaleDown, child: word) : word,
             ],
           ),
         ),

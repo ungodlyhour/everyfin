@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../input/back.dart';
 import '../input/hands.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
@@ -100,8 +101,8 @@ class BackForKeys extends StatelessWidget {
 }
 
 /// A page with the way back at its top, which stays there while the page scrolls. It is in the margin where that has room
-/// for it. Else it has a line above the title, or a column beside a page that is low, see [Room.hasColumn]. Across the room
-/// there is none, because the remote has a key for it.
+/// for it. Else it has a line above the title, or a column beside a page that is low, see [Room.hasColumn]. Where bars stand
+/// upright it is the first of them. Across the room there is none, because the remote has a key for it.
 class WithWayBack extends StatefulWidget {
   const WithWayBack({super.key, this.isPassing = false, this.isDown = false, required this.child});
 
@@ -140,22 +141,24 @@ class _WithWayBackState extends State<WithWayBack> {
     }
 
     final room = Room.of(context);
-    final edges = WithinEdges.of(context);
+    final bars = BarSide.of(context);
     return Observe(
       platform.atHand,
       builder: (context, _) {
         final arrow = BackArrow(isBare: widget.isDown && Hands.canTouch(context), isDown: widget.isDown);
-        final (:start, :top) = BackArrow.placeIn(context, hasColumn: _hasColumn(room));
         return Stack(
           fit: StackFit.expand,
           children: [
-            widget.isPassing ? widget.child : _buildPage(room),
+            BarSide(
+              bars: bars == null ? null : BarSide.leave(bars),
+              child: widget.isPassing ? widget.child : _buildPage(room),
+            ),
             if (room.hasLine && !widget.isPassing)
               FadeUnderTop(isShown: _isOver, height: _lineHeight + _fade, length: _fade),
             if (!widget.isPassing || Fold.of(context).across == null)
-              PositionedDirectional(
-                top: top + edges.top,
-                start: start + edges.start,
+              BackArrow.place(
+                context,
+                hasColumn: _hasColumn(room),
                 child: switch (hands) {
                   final Hands hands when widget.isPassing => Observe(
                     hands.inUse,
@@ -198,11 +201,8 @@ class PassingArrow extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final (:start, :top) = BackArrow.placeIn(context);
-    final edges = WithinEdges.of(context);
-    return PositionedDirectional(
-      start: start + edges.start,
-      top: top + edges.top,
+    return BackArrow.place(
+      context,
       child: Observe(
         hands.inUse,
         builder: (context, hand) =>
@@ -214,7 +214,14 @@ class PassingArrow extends StatelessWidget {
 
 /// The arrow, lit while it [isOn].
 class BackSign extends StatelessWidget {
-  const BackSign({super.key, required this.size, required this.isOn, this.isBare = false, this.isDown = false});
+  const BackSign({
+    super.key,
+    required this.size,
+    required this.isOn,
+    this.ground = Palette.scrim,
+    this.isBare = false,
+    this.isDown = false,
+  });
 
   static const iconSize = 22.0;
 
@@ -226,6 +233,7 @@ class BackSign extends StatelessWidget {
 
   final double size;
   final bool isOn;
+  final Color ground;
 
   /// See [BackArrow.isBare].
   final bool isBare;
@@ -237,10 +245,7 @@ class BackSign extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      color: isOn ? Palette.focus : (isBare ? Palette.clear : Palette.scrim),
-      shape: BoxShape.circle,
-    ),
+    decoration: BoxDecoration(color: isOn ? Palette.focus : (isBare ? Palette.clear : ground), shape: BoxShape.circle),
     child: Icon(
       isDown ? AppIcons.down : AppIcons.back,
       size: switch (this) {
@@ -263,7 +268,7 @@ class BackArrow extends StatefulWidget {
   /// See [WithWayBack.isDown]. Only for a finger.
   final bool isDown;
 
-  static double sizeIn(BuildContext context) => Hands.canTouch(context) ? 48 : 40;
+  static double sizeIn(BuildContext context) => Hands.canTouch(context) || BarSide.holds(context) ? BarSide.button : 40;
 
   /// Beside what the system has there. A low page [hasColumn] unless it fills the screen.
   static ({double start, double top}) placeIn(BuildContext context, {bool hasColumn = false}) {
@@ -277,6 +282,17 @@ class BackArrow extends StatefulWidget {
     };
   }
 
+  /// Puts the [child] there in a [Stack], or first where bars stand upright.
+  static Widget place(BuildContext context, {bool hasColumn = false, required Widget child}) {
+    if (BarSide.of(context) case final UprightBars bars) {
+      return BarSide.place(bars, child: child);
+    }
+
+    final (:start, :top) = placeIn(context, hasColumn: hasColumn);
+    final edges = WithinEdges.of(context);
+    return PositionedDirectional(top: top + edges.top, start: start + edges.start, child: child);
+  }
+
   /// In line with what is in the corner of the screen.
   static const _middle = 47.0;
 
@@ -288,27 +304,31 @@ class _BackArrowState extends State<BackArrow> {
   bool _isPointed = false;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: t('back'),
-    child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isPointed = true),
-      onExit: (_) => setState(() => _isPointed = false),
-      child: FingerHold(
-        onHold: () => goHome(context),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: goBack,
-          child: BackSign(
-            size: BackArrow.sizeIn(context),
-            isOn: _isPointed,
-            isBare: widget.isBare,
-            isDown: widget.isDown && Hands.canTouch(context),
+  Widget build(BuildContext context) {
+    final isUpright = BarSide.holds(context);
+    return Semantics(
+      container: true,
+      button: true,
+      label: t('back'),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _isPointed = true),
+        onExit: (_) => setState(() => _isPointed = false),
+        child: FingerHold(
+          onHold: () => goHome(context),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: goBack,
+            child: BackSign(
+              size: BackArrow.sizeIn(context),
+              isOn: _isPointed,
+              ground: isUpright ? BarSide.ground : Palette.scrim,
+              isBare: widget.isBare && !isUpright,
+              isDown: widget.isDown && Hands.canTouch(context),
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

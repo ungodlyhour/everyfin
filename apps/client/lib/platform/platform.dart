@@ -592,7 +592,12 @@ abstract interface class IconChoice {
   Future<bool> choose(AppIcon icon);
 }
 
-typedef WindowRegions = ({Rect? buttons, DisplayFeature? fold});
+typedef WindowRegions = ({Rect? buttons, DisplayFeature? fold, UprightBars? bars});
+
+/// Where the system has bars stand upright beside the page, one button below the other, as beside the camera of a closed
+/// iPhone Duo. That is on a side of the device, whichever way people read. [middle] is from that side to the middle of the
+/// buttons. Between [top] and [bottom], both from the top of the window, nothing of the system is in their way.
+typedef UprightBars = ({bool isLeft, double middle, double top, double bottom});
 
 /// A device that goes from a small screen in the hand to a TV through a dock.
 abstract interface class WithDock {

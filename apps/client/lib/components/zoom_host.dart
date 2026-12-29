@@ -70,13 +70,17 @@ class _ZoomHostState extends State<ZoomHost> {
     _ => false,
   };
 
-  DisplayZoom get _room => TvCanvas.roomOn(
-    context.size!,
-    isNear: _isNear,
-    canDock: _canDock,
-    textScale: MediaQuery.textScalerOf(context).scale(1),
-    features: TvCanvas.withFold(MediaQuery.displayFeaturesOf(context), _services.platform.windowRegions.value?.fold),
-  );
+  DisplayZoom get _room {
+    final regions = _services.platform.windowRegions.value;
+    return TvCanvas.roomOn(
+      context.size!,
+      isNear: _isNear,
+      canDock: _canDock,
+      textScale: MediaQuery.textScalerOf(context).scale(1),
+      features: TvCanvas.withFold(MediaQuery.displayFeaturesOf(context), regions?.fold),
+      bars: regions?.bars,
+    );
+  }
 
   @override
   void initState() {

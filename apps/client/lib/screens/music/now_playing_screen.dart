@@ -420,7 +420,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   double get _castTop => WithinEdges.of(context).top + BackArrow.placeIn(context).top;
 
   /// How far what is beside the cover has to go down for it.
-  double get _belowCast => _hasCastButton ? max(0, _castTop + BackArrow.sizeIn(context) - _margins.top) : 0;
+  double get _belowCast =>
+      _hasCastButton && BarSide.of(context) == null ? max(0, _castTop + BackArrow.sizeIn(context) - _margins.top) : 0;
 
   @override
   Widget build(BuildContext context) => RemoteArea(
@@ -431,7 +432,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       children: [
         CoverGlow(artwork: _song.poster),
         if (_form == PlayingForm.beside) ..._buildBeside() else _buildForThumb(),
-        if (_form == PlayingForm.beside && _hasCastButton) _buildCastButton(),
+        if (BarSide.of(context) case final UprightBars bars when _hasCastButton)
+          BarSide.place(bars, child: const CastButton())
+        else if (_form == PlayingForm.beside && _hasCastButton)
+          _buildCastButton(),
         if (_offer case final SleepOffer offer when !_onStand)
           Positioned(
             top: _form == PlayingForm.upright
@@ -441,7 +445,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             // The buttons stay in reach.
             right: switch (_form) {
               PlayingForm.halves => MediaQuery.sizeOf(context).width / 2,
-              PlayingForm.beside when _hasCastButton => _margins.right + Sizes.corner,
+              PlayingForm.beside when _hasCastButton && BarSide.of(context) == null => _margins.right + Sizes.corner,
               _ => _margins.right,
             },
             child: OfferView(
@@ -510,7 +514,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       tilesNode: _tilesNode,
       tools: [
         if (_hasVolume) VolumeControl(player: _player),
-        if (_hasCastButton) const CastButton(),
+        if (_hasCastButton && BarSide.of(context) == null) const CastButton(),
       ],
       onFavorite: () => unawaited(_music.toggleFavorite()),
     );

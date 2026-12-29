@@ -4,6 +4,7 @@ import 'dart:ui' show DisplayFeature;
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../platform/platform.dart';
 import '../theme.dart';
 import 'room.dart';
 
@@ -18,6 +19,69 @@ class WindowButtons extends InheritedWidget {
 
   @override
   bool updateShouldNotify(WindowButtons old) => place != old.place;
+}
+
+/// Where the buttons of a page stand one below the other instead of in a line above it, in units of the canvas. Null almost
+/// everywhere, see [UprightBars]. Whoever puts something there [leaves] the rest to what is in the page.
+class BarSide extends InheritedWidget {
+  const BarSide({super.key, required this.bars, required super.child});
+
+  /// Of a button there.
+  static const button = 48.0;
+  static const gap = 12.0;
+
+  /// Beside it at the edge of the screen, in points of that.
+  static const _leastMargin = 12.0;
+
+  /// Of whatever stands there, because rows of the page run through behind it.
+  static const ground = Color(0xE6232A38);
+
+  final UprightBars? bars;
+
+  static UprightBars? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<BarSide>()?.bars;
+
+  /// How many points of the screen a unit can take before a button is too large for it.
+  static double fit(UprightBars bars) => 2 * (bars.middle - _leastMargin) / button;
+
+  /// What is left of it below something of that [height].
+  static UprightBars leave(UprightBars bars, {double height = button}) =>
+      (isLeft: bars.isLeft, middle: bars.middle, top: bars.top + height + gap, bottom: bars.bottom);
+
+  /// The same, but no part of it above [top].
+  static UprightBars from(UprightBars bars, double top) =>
+      (isLeft: bars.isLeft, middle: bars.middle, top: max(bars.top, top), bottom: bars.bottom);
+
+  /// The same for what begins that much further down the screen.
+  static UprightBars? below(UprightBars? bars, double height) => bars == null
+      ? null
+      : (isLeft: bars.isLeft, middle: bars.middle, top: bars.top - height, bottom: bars.bottom - height);
+
+  /// Goes into a [Stack] that reaches that side of the screen.
+  static Widget place(UprightBars bars, {required Widget child}) => Positioned(
+    top: bars.top,
+    left: bars.isLeft ? bars.middle - button / 2 : null,
+    right: bars.isLeft ? null : bars.middle - button / 2,
+    child: _Standing(child: child),
+  );
+
+  /// The same for several, one below the other.
+  static Widget placeAll(UprightBars bars, List<Widget> buttons) => place(
+    bars,
+    child: Column(spacing: gap, children: buttons),
+  );
+
+  /// Whether this is something that stands there.
+  static bool holds(BuildContext context) => context.getInheritedWidgetOfExactType<_Standing>() != null;
+
+  @override
+  bool updateShouldNotify(BarSide old) => bars != old.bars;
+}
+
+class _Standing extends InheritedWidget {
+  const _Standing({required super.child});
+
+  @override
+  bool updateShouldNotify(_Standing old) => false;
 }
 
 /// Keeps a page clear of what the system has in front of it: a notch, a bar, the buttons of the window. Inside, the page
@@ -90,7 +154,10 @@ class WithinEdges extends StatelessWidget {
           ),
           child: _Above(
             height: edges.top,
-            child: WindowButtons(place: null, child: child),
+            child: WindowButtons(
+              place: null,
+              child: BarSide(bars: _isBelow ? BarSide.below(BarSide.of(context), edges.top) : null, child: child),
+            ),
           ),
         ),
       ),

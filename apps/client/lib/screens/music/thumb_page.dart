@@ -252,9 +252,9 @@ class ThumbPage extends StatelessWidget {
       padding: margins,
       child: LayoutBuilder(
         builder: (context, space) {
-          // The way back has a column of its own, or a line above the cover.
+          // The way back has a column of its own, a line above the cover, or no room of this at all.
           final start = room.hasColumn ? Room.column - room.margin : 0.0;
-          final above = room.hasColumn ? 0.0 : Room.lineTop + Sizes.corner;
+          final above = room.hasColumn || room.hasUprightBars ? 0.0 : Room.lineTop + Sizes.corner;
           final cover = min(space.maxHeight - above, space.maxWidth * 0.4);
           final stage = lyrics == null
               ? cover
@@ -310,17 +310,22 @@ class ThumbPage extends StatelessWidget {
     );
   }
 
-  /// The way back stands in it as well, see `WithWayBack`.
+  /// The way back stands in it as well, see `WithWayBack`, unless that stands beside the page.
   Widget _buildHead(BuildContext context) => SizedBox(
     height: Sizes.corner,
-    child: Row(
-      children: [
-        const SizedBox(width: _side + fingerRoom),
-        Expanded(child: place),
-        ...tools,
-        const SizedBox(width: _side),
-      ],
-    ),
+    child: Room.of(context).hasUprightBars
+        ? Padding(
+            padding: Room.sidesOf(context),
+            child: Center(child: place),
+          )
+        : Row(
+            children: [
+              const SizedBox(width: _side + fingerRoom),
+              Expanded(child: place),
+              ...tools,
+              const SizedBox(width: _side),
+            ],
+          ),
   );
 
   Widget _switch(Widget child) => AnimatedSwitcher(

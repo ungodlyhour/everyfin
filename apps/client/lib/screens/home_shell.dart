@@ -13,6 +13,7 @@ import '../components/highlight.dart';
 import '../components/item_card.dart';
 import '../components/kept_page.dart';
 import '../components/load_view.dart';
+import '../components/lower_edge.dart';
 import '../components/observe.dart';
 import '../components/places_bar.dart';
 import '../components/pull_to_load.dart';
@@ -62,7 +63,10 @@ class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
   /// Whether the places are in a bar. That has only some of them, and the way to the others.
-  static bool hasBar(BuildContext context) => ServicesScope.of(context).platform.isNear && Room.of(context).isTight;
+  static bool hasBar(BuildContext context) {
+    final Room(:isTight, :hasUprightBars) = Room.of(context);
+    return ServicesScope.of(context).platform.isNear && (isTight || hasUprightBars);
+  }
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -249,6 +253,10 @@ class _TabsState extends State<_Tabs> {
   late int _highlighted = _index;
   bool _hasBar = false;
 
+  /// Whether all places of the bar stay as they were left. Whoever turns or folds the device can be back in a moment, so
+  /// that lasts until they go elsewhere from the line. It has no place of its own for Libraries.
+  bool _keepsPlaces = false;
+
   /// Whether somebody has gone to a place themselves.
   bool _hasChosen = false;
   late bool _hasHere = _session.here?.hasAny ?? false;
@@ -383,9 +391,7 @@ class _TabsState extends State<_Tabs> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _hasBar = HomeShell.hasBar(context);
-    if (!_hasBar && _tabs[_index].id == _librariesId) {
-      _index = _highlighted = _homeIndex;
-    }
+    _keepsPlaces = _keepsPlaces || _hasBar;
     _dropPages();
   }
 
@@ -435,7 +441,7 @@ class _TabsState extends State<_Tabs> {
     _openId = open;
     final kept = {
       open,
-      if (_hasBar)
+      if (_keepsPlaces)
         for (final tab in _barTabs) tab.id,
     };
     final gone = [for (final id in _pages.keys.toSet().difference(kept)) _pages.remove(id)!];
@@ -576,6 +582,7 @@ class _TabsState extends State<_Tabs> {
       ScreenCorner.showCast(context, isShown: _tabs[index].id != _settingsId);
       setState(() {
         _index = index;
+        _keepsPlaces = _hasBar;
         _dropPages();
       });
       _place?.value = index == _homeIndex ? null : _tabs[index].id;
@@ -715,7 +722,10 @@ class _TabsState extends State<_Tabs> {
     final named = switch (Room.of(context)) {
       _ when !_hasBar => content,
       // Its name stands beside it.
-      final Room room when room.isLow && _barTabs.contains(tab) => RoomScope(room: room.besidePlaces, child: content),
+      final Room room when PlacesSide.of(context) != PlacesSide.foot && _barTabs.contains(tab) => RoomScope(
+        room: room.besidePlaces,
+        child: content,
+      ),
       _ when tab.hasName => UnderTitle(
         tab.label,
         node: page.node,
@@ -738,7 +748,7 @@ class _TabsState extends State<_Tabs> {
         : named;
   }
 
-  Widget _buildPages() => _hasBar
+  Widget _buildPages() => _keepsPlaces
       ? Stack(
           fit: StackFit.expand,
           children: [
