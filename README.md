@@ -10,6 +10,8 @@ A native client for Jellyfin: one app for TVs, phones, tablets, computers and br
 
 It runs on [Android TV and Fire TV](#trying-it-on-a-fire-tv-or-android-tv), [Apple TV](#trying-it-on-an-apple-tv), [iPhone and iPad](#trying-it-on-an-iphone-or-ipad), [Android](#trying-it-on-an-android-phone-or-tablet), [Android Auto](#trying-it-in-a-car), [Windows](#trying-it-on-windows), [Mac](#trying-it-on-a-mac), [Linux](#trying-it-on-linux), in [browsers](#in-a-browser), on [Samsung TVs](#trying-it-on-a-samsung-tv) and [LG TVs](#trying-it-on-an-lg-tv).
 
+On a computer you can also use a [game controller](docs/design.md#a-game-controller). The lower button is OK and the one on the right goes back.
+
 It plays films, series, live TV, recordings, music, photos and books, for everyone in the house. What it does and does not do yet, next to the official app, is in [docs/parity.md](docs/parity.md).
 
 **Everyfin's code is mostly written by AI.** A person sets the direction, makes the design decisions, and tests it on real TVs, phones and computers. Every version has to pass thousands of automated tests before it goes out. Changes by others are welcome, however they are written.

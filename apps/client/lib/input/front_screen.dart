@@ -8,10 +8,15 @@ import 'hands.dart';
 /// Keeps the remote on the screen in front. One behind it may still be loading, or lose what the remote was on. Where
 /// it then wants the remote counts once someone comes back to it, and not before.
 class FrontScreen extends StatefulWidget {
-  const FrontScreen({super.key, required this.navigator, required this.child});
+  const FrontScreen({super.key, required this.navigator, this.onPageChanged, required this.child});
 
   final GlobalKey<NavigatorState> navigator;
+  final VoidCallback? onPageChanged;
   final Widget child;
+
+  /// A route has come to the front, or the first route has changed its open place.
+  static void pageChanged(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<FrontScreen>()?.onPageChanged?.call();
 
   /// Notes that select went down, or that a mouse or a finger has pressed something [at] a place of the window. Returns
   /// whether that is left over from a double press, whose first half has opened another page already. Someone who presses

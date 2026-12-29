@@ -4,10 +4,12 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../constants.dart';
+import '../../input/gamepad.dart';
 import '../../theme.dart';
 import '../platform.dart';
 import '../shared/computer.dart';
@@ -18,6 +20,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import '../shared/read_gamepads.dart';
 import '../shared/window_icon.dart';
 import 'account_seal.dart';
 import 'closed_files.dart';
@@ -26,8 +29,9 @@ import 'mpv_library.dart';
 import 'video_layer.dart';
 import 'windows_clock.dart';
 import 'windows_discovery.dart';
+import 'windows_gamepads.dart';
 
-class WindowsPlatform extends ComputerPlatform {
+class WindowsPlatform extends ComputerPlatform implements WithGamepads {
   WindowsPlatform._({
     required super.computer,
     required super.iconChoice,
@@ -72,6 +76,20 @@ class WindowsPlatform extends ComputerPlatform {
       isComingBack: isComingBack,
     );
   }
+
+  late final _changes = _deviceChanges();
+
+  Stream<void> _deviceChanges() {
+    final changes = StreamController<void>.broadcast();
+    ServicesBinding.instance.defaultBinaryMessenger.setMessageHandler('client/devices', (_) async {
+      changes.add(null);
+      return null;
+    });
+    return changes.stream;
+  }
+
+  @override
+  Stream<PadReading> get gamepads => readGamepads(listenWindowsGamepads, changes: _changes);
 
   final VideoLayer _layer;
 

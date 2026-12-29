@@ -50,6 +50,7 @@ final class MainWindow: NSWindow {
     Links.shared.listen(to: messenger)
     parts = [
       FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger),
+      Gamepads(messenger, window: self),
       MediaControls(messenger), CastSearch(messenger), VoiceInput(messenger),
     ]
   }

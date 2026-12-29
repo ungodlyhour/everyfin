@@ -19,6 +19,8 @@ import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
+import 'input/gamepad.dart';
+import 'input/gamepad_input.dart';
 import 'input/hands.dart';
 import 'input/menus.dart';
 import 'input/scrolling.dart';
@@ -57,6 +59,19 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
 
+  late final GamepadInput _pads;
+
+  PadUse _padUse() {
+    final session = _session;
+    if (session == null || session.player.isIdle) {
+      return PadUse.browsing;
+    }
+    if (session.watch.channel.value != null) {
+      return PadUse.channel;
+    }
+    return session.player.hasVideo ? PadUse.video : PadUse.sound;
+  }
+
   /// Whether something on the pages has a use for Back.
   bool _hasWayBack = false;
 
@@ -64,6 +79,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _enter();
+    _pads = GamepadInput(_services, _padUse);
     _stops = [
       widget.running.session.listen((_) => _change()),
       _services.accounts.question.listen((_) => _findSession() == _session ? null : _change()),
@@ -75,6 +91,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _pads.dispose();
     WidgetsBinding.instance.removeObserver(this);
     for (final stop in _stops) {
       stop();
@@ -238,6 +255,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
+    onPageChanged: _pads.pageChanged,
     child: LinkHost(
       navigator: _navigator,
       child: KeyboardRoom(
@@ -248,7 +266,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             observers: [
               if (devBridgeUrl.isNotEmpty) PageObserver(),
               if (_services.hands case final Hands hands) HandsOnPages(hands),
-              if (_services.platform.wayOut != null) _WayBackOfPages(_setWayBack),
+              _TopPage(_services.platform.wayOut == null ? null : _setWayBack),
               ?_services.pages?.observe(),
             ],
             // What the first page has at its lower edge, it puts there itself.
@@ -262,14 +280,16 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
 /// Hears whether a page has a use for Back as soon as it is in front. [NavigationNotification] waits until it is drawn, and
 /// someone may press Back before that.
-class _WayBackOfPages extends NavigatorObserver {
-  _WayBackOfPages(this._onChange);
+class _TopPage extends NavigatorObserver {
+  _TopPage(this._onChange);
 
-  final ValueChanged<bool> _onChange;
+  final ValueChanged<bool>? _onChange;
 
   @override
-  void didChangeTop(Route<Object?> top, Route<Object?>? previous) =>
-      _onChange(top.popDisposition != RoutePopDisposition.bubble);
+  void didChangeTop(Route<Object?> top, Route<Object?>? previous) {
+    FrontScreen.pageChanged(navigator!.context);
+    _onChange?.call(top.popDisposition != RoutePopDisposition.bubble);
+  }
 }
 
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that

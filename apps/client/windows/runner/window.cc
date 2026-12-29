@@ -1,6 +1,7 @@
 #include "window.h"
 
 #include <commctrl.h>
+#include <dbt.h>
 #include <dwmapi.h>
 
 #include <string>
@@ -238,6 +239,11 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
     const auto& parcel = *reinterpret_cast<const COPYDATASTRUCT*>(low);
     links_->Open(std::string(static_cast<const char*>(parcel.lpData), parcel.cbData));
     return TRUE;
+  }
+
+  // Windows broadcasts changes in the device tree to every top-level window.
+  if (message == WM_DEVICECHANGE && wide == DBT_DEVNODES_CHANGED) {
+    flutter_->engine()->messenger()->Send("client/devices", nullptr, 0);
   }
 
   // Before Flutter, which would close it in another way.

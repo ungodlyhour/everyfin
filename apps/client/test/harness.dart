@@ -14,6 +14,7 @@ import 'package:client/components/places_bar.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/input/back.dart';
+import 'package:client/input/gamepad.dart';
 import 'package:client/input/hands.dart';
 import 'package:client/platform/browser_page.dart';
 import 'package:client/platform/platform.dart';
@@ -1015,7 +1016,7 @@ class FakeCastSearch implements CastSearch {
   }
 }
 
-class FakePlatform implements ClientPlatform, ServerDiscovery {
+class FakePlatform implements ClientPlatform, ServerDiscovery, WithGamepads {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
   /// Who answers a search that begins from now on.
@@ -1028,6 +1029,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   final FakeDeviceClock clock;
+
+  @override
+  Stream<PadReading> gamepads = const Stream.empty();
 
   FakePictures pictures = FakePictures();
 

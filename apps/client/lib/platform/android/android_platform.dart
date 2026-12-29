@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
 import '../../i18n.dart';
+import '../../input/gamepad.dart';
 import '../browser_page.dart';
 import '../platform.dart';
 import '../shared/claiming_player.dart';
@@ -29,6 +30,7 @@ import 'android_capabilities.dart';
 import 'android_car.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
+import 'android_gamepads.dart';
 import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
@@ -38,7 +40,7 @@ import 'android_titles.dart';
 import 'host_google_cast.dart';
 import 'joint_cast_search.dart';
 
-class AndroidPlatform implements ClientPlatform {
+class AndroidPlatform implements ClientPlatform, WithGamepads {
   AndroidPlatform._(
     this._logger, {
     required this.store,
@@ -67,6 +69,9 @@ class AndroidPlatform implements ClientPlatform {
   };
 
   static const _device = AndroidDevice();
+
+  @override
+  late final Stream<PadReading> gamepads = androidGamepads();
 
   /// [http] fetches the pictures.
   static Future<AndroidPlatform> load(Logger logger, {required HttpClient http, required DeviceKind kind}) async {

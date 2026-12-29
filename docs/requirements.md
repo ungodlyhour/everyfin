@@ -1920,6 +1920,15 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 **Check:** over a long row, start a little sideways and go slowly down. Slant a little more, then turn along the row and back down without lifting. Try to turn past the start of a row. Throw a row and rest two fingers on the trackpad. The page stays put. Turn back quickly, then try it again and pause before lifting. Leave the window while scrolling. Scroll along a long server address without moving the cursor.
 
+### DSK-19: a game controller
+
+- On Linux, Windows and a Mac, and in a browser that knows the controller, the cross and the left stick move the highlight as the arrows do. Holding either goes on after a short pause. The pointer goes away.
+- The lower button is OK. Hold it for the menu. The button on the right goes back, the one on the left pauses and plays, and the top one opens Search outside a video. On Android and Android TV a controller with a stick uses the same buttons, cross and left stick. A TV remote keeps its usual keys.
+- The shoulders jump back and ahead, change channels on live TV and turn pages where Page Up and Page Down do. The triggers go to the previous and next title. Start reaches the controls of a video or opens the menu of a title. View goes on as Tab does.
+- Several controllers can be used together. Only the window in front listens. When a controller goes away or the window loses focus, nothing stays pressed. On returning to the window or changing pages, let go before pressing again.
+
+**Check:** open a film from home, play it, pause it and go back, all with a controller. Hold the lower button on another film. Try the shoulders there, in a film and on a channel. Plug in another controller, hold the stick and unplug it. Change windows while holding OK. Nothing opens and the first controller still works on coming back. Hold a shoulder as you close the channel list. The channel stays the same until the next press. Hold Right on the names at the top of Home: it goes along all of them. Hold Down on Home and open Search. The highlight stays still until the next press.
+
 ### DSK-5: typing
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.

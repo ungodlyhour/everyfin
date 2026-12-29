@@ -44,6 +44,12 @@ generated() {
   for file in lib/src/*.g.dart; do cmp "$file" "$logs/$(basename "$file")" || return 1; done
 }
 
+browser_gamepads() {
+  command -v node >/dev/null || { echo "the Gamepad API, as Node.js is missing."; return 77; }
+  cd "$root/apps/client" && "$dart" compile js -o "$logs/gamepads.js" test/browser_gamepads.dart &&
+    node -e 'globalThis.self = globalThis; require(process.argv[1])' "$logs/gamepads.js"
+}
+
 get_packages "$root" "$dart" "$flutter_tizen" >"$logs/packages.log" 2>&1 || { cat "$logs/packages.log"; echo "FAIL packages differ from the lock files, or are missing"; exit 1; }
 generated >"$logs/generated.log" 2>&1 || { cat "$logs/generated.log"; echo "FAIL generated code was out of date"; exit 1; }
 # The two longest come first, so that the others fill the time beside them.
@@ -106,6 +112,7 @@ run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-
 run test-with-google bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --dart-define=GOOGLE_CAST=yes \
   test/android_hand_test.dart test/host_google_cast_test.dart"
 run test-players "$root/tool/test_players.sh"
+run test-browser-gamepads browser_gamepads
 run test-web-player "$root/tool/test_web_player.sh"
 run test-swift "$root/tool/test_swift.sh"
 run test-webos-program "$root/tool/test_webos_program.sh"

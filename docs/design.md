@@ -199,6 +199,33 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 
 **Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `Hands` is null there, and the highlight belongs to the remote alone.
 
+### A game controller
+
+`Gamepads` turns the buttons and axes of all the controllers into the keys of one remote. `GamepadInput` puts the resulting presses through the same shortcuts and focus as the keyboard. So the usual rules for holding OK and going back apply. Only the window with focus listens. Losing a controller cancels its presses, so letting go of OK this way opens nothing. When a page opens or closes, or the window comes back to the front, held buttons must come up and the stick must return to the centre.
+
+On Android only a device with a [joystick source and both X and Y ranges](https://developer.android.com/reference/android/view/InputDevice#getMotionRange(int,%20int)) counts as a controller. A TV remote can report game buttons too. Its A still means OK and Select is left to [Android, which can open the menu](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/data/keyboards/Generic.kcm#570). The activity takes the stick and hat before Android makes arrow keys from them. Dart keeps them and the buttons together by device number so that each controller can let go or [cancel](https://developer.android.com/reference/android/view/KeyEvent#isCanceled()) its own presses.
+
+| Where | What it does |
+| --- | --- |
+| Cross or left stick | Arrows. The stronger axis wins. The stick counts from 55% and lets go below 35%. A held arrow repeats after 400 ms, then every 50 ms. |
+| Bottom (A), right (B) | OK, including holding for the menu, and Back |
+| Left (X), top (Y) | Play or pause, and Search outside a video, as with Ctrl+F |
+| L1, R1 | Rewind and forward by the usual steps, channel down and up on live TV, otherwise Page Up and Page Down |
+| L2, R2 | Previous and next |
+| Start, View or Select | Start reaches the controls over a video or opens the menu of a title. View goes to the next stop as Tab does. |
+
+The buttons go by position. Nintendo prints B on the lower button and A on the right. Linux calls them `BTN_SOUTH` and `BTN_EAST`. The [Linux gamepad specification](https://docs.kernel.org/input/gamepad.html) gives us the buttons and axes through evdev, with no other library or special rights. Where available, the [capabilities in sysfs](https://docs.kernel.org/input/event-codes.html) rule out keyboards and mice before opening anything. In a separate isolate the reader checks for `BTN_GAMEPAD` on the open device too, asks how far its axes go, then reads events. With no pad only a watch on the directory remains.
+
+The driver link in sysfs tells us which pads use the older `BTN_X` and `BTN_Y` for left and top. These include [xpad](https://github.com/torvalds/linux/blob/master/drivers/input/joystick/xpad.c), [hid-steam](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-steam.c), [xpadneo](https://github.com/atar-axis/xpadneo/blob/master/hid-xpadneo/src/xpadneo/mappings.c) and [xone-gip-gamepad](https://github.com/medusalix/xone/blob/master/driver/gamepad.c). Without a driver link we recognise the virtual Xbox 360 (`045e:028e`) and Steam (`28de:11ff`) devices.
+
+On Linux the triggers of a [wired Xbox pad](https://github.com/torvalds/linux/blob/master/drivers/input/joystick/xpad.c) and a [PlayStation pad](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c) use Z and RZ. With [BRAKE and GAS](https://github.com/libsdl-org/SDL/blob/main/test/testevdev.c#L1472-L1493) those are the [left and right triggers](https://github.com/mdqinc/SDL_GameControllerDB/blob/master/gamecontrollerdb.txt#L1950-L1959) and Z and RZ belong to the right stick. The [Switch Pro](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-nintendo.c) has buttons for triggers. On a Deck outside Steam, `hid-steam` uses HAT2 for the triggers and HAT0 and HAT1 for the touchpads, which we ignore.
+
+**Steam Deck.** On the desktop [add the AppImage to Steam as a non-Steam game](https://help.steampowered.com/en/faqs/view/671A-4453-E8D2-323C). Launch that shortcut in Gaming Mode with a Gamepad layout. [Steam Input emulates an Xbox controller](https://partner.steamgames.com/doc/features/steam_controller/steam_input_gamepad_emulation_bestpractices) through a virtual Linux input device (uinput). The same reader sees it. A layout that sends keyboard keys or mouse movements will reach those parts of the app instead.
+
+Valve documents the shortcut and emulation. [Reports from a Deck](https://forums.unrealengine.com/t/steam-deck-and-ue4-ue5-a-guide/503473/10) show `SteamDeck=1` even on the desktop and `SteamGamepadUI=1` in Gaming Mode. The [Steam runtime notes](https://gitlab.steamos.cloud/steamrt/steam-runtime-tools/-/blob/main/docs/steam-compat-tool-interface.md#non-steam-games) describe `SteamAppId` for a store game. For a shortcut they say it is unset and `STEAM_COMPAT_APP_ID=0`. None of these variables tells us whether a controller is there.
+
+Windows asks [XInput](https://learn.microsoft.com/windows/win32/xinput/getting-started-with-xinput) about empty slots on starting and when [Windows reports a change of devices](https://learn.microsoft.com/windows/win32/devio/dbt-devnodes-changed). XInput may still be assigning a slot, so we try again for up to a second and a half after the notice. Only occupied slots are polled continuously. A Mac listens to [extended gamepads](https://developer.apple.com/documentation/gamecontroller/gcextendedgamepad). A [browser](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/getGamepads) checks each frame only while it sees a controller with the standard layout. It may wait for a press before showing one. A [disconnect](https://www.w3.org/TR/gamepad/#event-gamepaddisconnected) cancels the press immediately because another controller can have the same number by the next frame.
+
 ## Structure
 
 ```

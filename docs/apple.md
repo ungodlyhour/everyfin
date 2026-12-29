@@ -122,6 +122,8 @@ tool/test_mac_sandbox.sh
 
 The check signs the app and packs it, the package without a signature because `productbuild` takes only a certificate that the Mac trusts. Then it starts a copy under a separate ID. An [App Store distribution build cannot be run locally](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles). The copy has the sandbox rights alone and an ad hoc signature. It has no team for hardened library validation. It must draw the page for connecting, find both folders in its container, read back its settings and play at least a second of the sample video from an HTTP server on the Mac. Nothing looks around the network. This cannot check the real certificates, permission prompts, other devices, hardware decoding or what the picture looks like on a screen.
 
+Try a paired controller in the sandboxed copy too. [Game Controller](https://developer.apple.com/documentation/gamecontroller) uses `GCSupportsControllerUserInteraction` and the `ExtendedGamepad` profile in `Info.plist`. Apple lists no separate sandbox entitlement for that. The app leaves pairing to the system and asks for no direct [Bluetooth or USB access](https://developer.apple.com/documentation/xcode/configuring-the-macos-app-sandbox).
+
 ## The certificate for Macs
 
 This is what the image for Macs in a release is signed with. It ends after a year as well, and is made in two runs with the same empty folder outside of this repository. No Mac is needed for it, and no key of Apple's API.

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
@@ -143,8 +144,13 @@ class MainActivity : FlutterActivity() {
         moveTaskToBack(true)
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        program.gamepads.take(event) || super.dispatchGenericMotionEvent(event)
+
     /** Android repeats a held key twice as often as that. What Flutter had no use for comes by a second time. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (program.gamepads.take(event)) return true
+
         if (event.repeatCount > 0 && event.eventTime - lastPress in 1 until REPEAT_MS) {
             return true
         }

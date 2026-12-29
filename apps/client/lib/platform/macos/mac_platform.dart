@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../../input/gamepad.dart';
 import '../../theme.dart';
 import '../platform.dart';
 import '../shared/apple_clock.dart';
@@ -25,7 +27,7 @@ import 'mac_menus.dart';
 import 'mpv_library.dart';
 import 'video_layer.dart';
 
-class MacPlatform extends ComputerPlatform {
+class MacPlatform extends ComputerPlatform implements WithGamepads {
   MacPlatform._({
     required this.deviceName,
     required MacComputer computer,
@@ -69,6 +71,9 @@ class MacPlatform extends ComputerPlatform {
       logger: logger,
     );
   }
+
+  @override
+  Stream<PadReading> get gamepads => const EventChannel('client/gamepads').receiveBroadcastStream().map(macReading);
 
   final MacComputer _mac;
   final VideoLayer _video;
@@ -121,4 +126,21 @@ class MacPlatform extends ComputerPlatform {
     ),
     null => const ColoredBox(color: Palette.background, child: SizedBox.expand()),
   };
+}
+
+/// Gamepads.swift sends only the number when a controller goes away.
+PadReading macReading(Object? event) {
+  if (event is int) {
+    return PadReading.gone(event);
+  }
+  final values = event! as List<Object?>;
+  return PadReading(
+    values[0]! as int,
+    (values[1]! as List<Object?>).cast<String>().map(PadButton.values.byName).toSet(),
+    x: values[2]! as double,
+    y: values[3]! as double,
+    leftTrigger: values[4]! as double,
+    rightTrigger: values[5]! as double,
+    isInitial: values[6]! as bool,
+  );
 }

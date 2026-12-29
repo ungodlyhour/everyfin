@@ -6,11 +6,13 @@ import 'package:jellyfin_api/web.dart';
 import 'package:web/web.dart' as web;
 
 import '../../i18n.dart';
+import '../../input/gamepad.dart';
 import '../platform.dart';
 import 'ask_browser.dart';
 import 'browser_clock.dart';
 import 'browser_controls.dart';
 import 'browser_files.dart';
+import 'browser_gamepads.dart';
 import 'browser_name.dart';
 import 'browser_note.dart';
 import 'browser_relay.dart';
@@ -23,7 +25,7 @@ import 'server_page.dart';
 import 'web_player.dart';
 
 /// Any browser, on a computer or on a phone.
-class WebPlatform implements ClientPlatform {
+class WebPlatform implements ClientPlatform, WithGamepads {
   WebPlatform._({
     required this.store,
     required this.page,
@@ -52,6 +54,9 @@ class WebPlatform implements ClientPlatform {
     ).wait;
     return WebPlatform._(store: store, page: page, relay: BrowserRelay(), abilities: abilities, logger: logger);
   }
+
+  @override
+  Stream<PadReading> get gamepads => browserGamepads();
 
   final BrowserAbilities _abilities;
   final ScreenLight _light;

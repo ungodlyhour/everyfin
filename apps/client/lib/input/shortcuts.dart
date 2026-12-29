@@ -8,11 +8,15 @@ import '../components/desk_text.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'gamepad_input.dart';
 import 'tab_stops.dart';
 
 /// Whether a key that goes down now belongs to a shortcut, and not to what has focus. With Alt, a key can also type
 /// what is third on it.
 bool isShortcut(KeyEvent event) {
+  if (fromGamepad(event)) {
+    return false;
+  }
   final keyboard = HardwareKeyboard.instance;
   if (keyboard.isAltPressed) {
     return (event.character ?? '').trim().isEmpty;
@@ -61,7 +65,7 @@ class _ShortcutHostState extends State<ShortcutHost> {
     }
 
     if (event is! KeyUpEvent && _isTab(event)) {
-      goToTabStop(isForward: !HardwareKeyboard.instance.isShiftPressed);
+      goToTabStop(isForward: fromGamepad(event) || !HardwareKeyboard.instance.isShiftPressed);
       return KeyEventResult.handled;
     }
 
@@ -71,7 +75,8 @@ class _ShortcutHostState extends State<ShortcutHost> {
     return action == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
-  bool _isTab(KeyEvent event) => event.logicalKey == LogicalKeyboardKey.tab && !isShortcut(event) && _hasKeyboard;
+  bool _isTab(KeyEvent event) =>
+      event.logicalKey == LogicalKeyboardKey.tab && !isShortcut(event) && (_hasKeyboard || fromGamepad(event));
 
   /// As in a browser, and in the server's own page there.
   VoidCallback? _findAction(KeyDownEvent event) {
@@ -79,6 +84,9 @@ class _ShortcutHostState extends State<ShortcutHost> {
     final platform = widget.services.platform;
     final fullScreen = platform.fullScreen;
     return switch (event.logicalKey) {
+      LogicalKeyboardKey.goBack when fromGamepad(event) => goBack,
+      LogicalKeyboardKey.browserSearch when fromGamepad(event) => _search,
+      _ when fromGamepad(event) => null,
       LogicalKeyboardKey.escape when fullScreen?.isOn.value ?? false => fullScreen!.toggle,
       // The remote of a Samsung TV has Escape for its Back key. The TV answers that by itself, once it is let go.
       LogicalKeyboardKey.escape || LogicalKeyboardKey.browserBack when _hasKeyboard => goBack,

@@ -24,6 +24,7 @@ import '../components/while_in_front.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../platform/platform.dart';
@@ -221,6 +222,7 @@ class _TabsState extends State<_Tabs> {
   final _pages = <String, _Page>{};
   late List<_Tab> _tabs = _newTabs();
   late int _index = _firstIndex;
+  String? _openId;
   late int _highlighted = _index;
   bool _hasBar = false;
 
@@ -386,8 +388,14 @@ class _TabsState extends State<_Tabs> {
   }
 
   void _dropPages() {
+    final open = _tabs[_index].id;
+    // While the names have focus the page behind them is only a preview.
+    if (_openId != null && _openId != open && !_navigation.hasFocus && ModalRoute.isCurrentOf(context) == true) {
+      FrontScreen.pageChanged(context);
+    }
+    _openId = open;
     final kept = {
-      _tabs[_index].id,
+      open,
       if (_hasBar)
         for (final tab in _barTabs) tab.id,
     };
@@ -558,6 +566,9 @@ class _TabsState extends State<_Tabs> {
     }
 
     _change?.cancel();
+    if (_navigation.hasFocus) {
+      FrontScreen.pageChanged(context);
+    }
     _hasChosen = true;
     _highlighted = index;
     // A finger finds it as it was, without the keyboard of the device over it. A search for nothing has only begun.

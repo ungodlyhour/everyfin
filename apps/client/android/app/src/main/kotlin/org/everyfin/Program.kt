@@ -33,6 +33,7 @@ class Program private constructor(
                 .setDartEntrypoint(findStart(work)),
         )
     private val messenger = engine.dartExecutor.binaryMessenger
+    val gamepads = Gamepads(app, messenger)
     private val sound = Sound(app, messenger)
     private val controls = if (isInHand) null else Controls(app, messenger)
 
@@ -161,6 +162,7 @@ class Program private constructor(
     fun end() {
         now = null
         hand?.close()
+        gamepads.close()
         castSearch.close()
         car?.close()
         videos.close()

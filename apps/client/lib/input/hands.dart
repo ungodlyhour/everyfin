@@ -9,6 +9,7 @@ import '../components/observe.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'gamepad_input.dart';
 import 'reach.dart';
 import 'remote.dart';
 import 'scrolling.dart';
@@ -200,7 +201,9 @@ class _HandsHostState extends State<HandsHost> with WidgetsBindingObserver {
 
   bool _onKey(KeyEvent event) {
     final hands = widget.hands!;
-    if (hands.hasMouse && event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
+    if (fromGamepad(event) && event is! KeyUpEvent && !isForHighlight(event.logicalKey)) {
+      hands.useKeys();
+    } else if (hands.hasMouse && event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
       hands.useKeys();
     } else if (event is KeyDownEvent) {
       hands.endScroll();

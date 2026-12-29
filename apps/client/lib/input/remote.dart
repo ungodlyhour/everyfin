@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../components/desk_text.dart';
 import '../constants.dart';
 import 'front_screen.dart';
+import 'gamepad_input.dart';
 import 'hands.dart';
 import 'shortcuts.dart';
 import 'tab_stops.dart';
@@ -57,9 +58,9 @@ final _keys = {
   LogicalKeyboardKey.arrowLeft: RemoteKey.left,
   LogicalKeyboardKey.arrowRight: RemoteKey.right,
   LogicalKeyboardKey.select: RemoteKey.select,
+  LogicalKeyboardKey.gameButtonA: RemoteKey.select,
   LogicalKeyboardKey.enter: RemoteKey.select,
   LogicalKeyboardKey.numpadEnter: RemoteKey.select,
-  LogicalKeyboardKey.gameButtonA: RemoteKey.select,
   LogicalKeyboardKey.mediaPlayPause: RemoteKey.playPause,
   LogicalKeyboardKey.mediaPlay: RemoteKey.play,
   LogicalKeyboardKey.mediaPause: RemoteKey.pause,
@@ -336,6 +337,9 @@ class _RemoteAreaState extends State<RemoteArea> {
     }
     if (event is KeyUpEvent && (_hold?.isActive ?? false)) {
       _hold!.cancel();
+      if (event.synthesized && fromGamepad(event)) {
+        return true;
+      }
       return _press(const RemotePress(RemoteKey.select, isRepeat: false));
     }
 

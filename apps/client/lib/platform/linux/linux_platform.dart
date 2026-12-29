@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../../input/gamepad.dart';
 import '../../theme.dart';
 import '../platform.dart';
 import '../shared/computer.dart';
@@ -15,13 +16,15 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import '../shared/read_gamepads.dart';
 import '../shared/window_icon.dart';
 import 'linux_discovery.dart';
+import 'linux_gamepads.dart';
 import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';
 
-class LinuxPlatform extends ComputerPlatform {
+class LinuxPlatform extends ComputerPlatform implements WithGamepads {
   LinuxPlatform._({
     required super.computer,
     required super.files,
@@ -62,6 +65,9 @@ class LinuxPlatform extends ComputerPlatform {
   /// Whether anyone sees the icon of a window. On Wayland, which has no [windowManager], and in GNOME that of the installed
   /// app is all there is.
   static bool _showsIcons(String? windowManager) => windowManager != null && windowManager != 'GNOME Shell';
+
+  @override
+  Stream<PadReading> get gamepads => readGamepads((send, _) => listenLinuxGamepads(send));
 
   final VideoTexture _texture;
   final MpvPlayer? _player;

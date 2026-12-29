@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/app_icon.dart';
 import 'package:client/i18n.dart';
+import 'package:client/input/gamepad.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/system_cast_search.dart';
@@ -58,6 +60,139 @@ void main() {
   });
 
   Future<AndroidPlatform> load() => AndroidPlatform.load(MemoryLogger(), http: HttpClient(), kind: DeviceKind.tv);
+
+  group('game controllers on Android TV', () {
+    const pads = MethodChannel('client/gamepads');
+    final sent = <(PadAction, PadChange)>[];
+    late Gamepads rules;
+    late Stream<PadReading> readings;
+    late StreamSubscription<PadReading> subscription;
+
+    void listen() {
+      subscription = readings.listen((reading) => rules.read(reading, PadUse.browsing));
+    }
+
+    setUp(() async {
+      sent.clear();
+      rules = Gamepads(now: () => Duration.zero, send: (key, change) => sent.add((key, change)));
+      readings = (await load()).gamepads;
+      listen();
+      addTearDown(() => subscription.cancel());
+    });
+
+    Future<void> send(String method, Object value) async {
+      await messenger.handlePlatformMessage(pads.name, pads.codec.encodeMethodCall(MethodCall(method, value)), (_) {});
+      // One message can put several readings on the stream.
+      await pumpEventQueue();
+    }
+
+    Future<void> motion(int id, double x, double y, {double hat = 0, double right = 0}) =>
+        send('motion', [id, x, y, hat, 0.0, 0.0, right]);
+
+    test('returning keeps held axes quiet but hears the first new cross press', () async {
+      await motion(4, 0.9, 0, right: 0.9);
+      await motion(5, 0, 0, hat: 1);
+      await subscription.cancel();
+      rules.clear();
+      sent.clear();
+      listen();
+      await motion(4, 0.8, 0, hat: -1, right: 0.8);
+      expect(sent, [(PadAction.left, PadChange.down)]);
+      await motion(5, 0, 0, hat: 1, right: 1);
+      expect(sent, [(PadAction.left, PadChange.down), (PadAction.next, PadChange.down)]);
+      await motion(4, 0, 0);
+      await motion(5, 0, 0);
+      expect(rules.nextRepeat, isNull);
+      sent.clear();
+      await motion(4, 1, 0, right: 1);
+      expect(sent, [(PadAction.right, PadChange.down), (PadAction.next, PadChange.down)]);
+    });
+
+    test('a release while away lets the same hat direction act on the first report back', () async {
+      await motion(4, 0, 0, hat: -1);
+      await subscription.cancel();
+      rules.clear();
+      sent.clear();
+      await motion(4, 0, 0);
+      listen();
+      await motion(4, 0, 0, hat: -1);
+      expect(sent, [(PadAction.left, PadChange.down)]);
+    });
+
+    test('a pad removed out of focus leaves its number free for a fresh press', () async {
+      await motion(4, 0.8, 0);
+      await subscription.cancel();
+      rules.clear();
+      sent.clear();
+      await send('cancel', 4);
+      listen();
+      await motion(4, 1, 0);
+      expect(sent, [(PadAction.right, PadChange.down)]);
+    });
+
+    test('one Android batch keeps a hat tap and a second press after a release', () async {
+      const down = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+      const neutral = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+      await send('motion', [4, ...down, ...neutral, ...down, ...down, ...neutral]);
+      expect(sent, [
+        (PadAction.down, PadChange.down),
+        (PadAction.down, PadChange.up),
+        (PadAction.down, PadChange.down),
+        (PadAction.down, PadChange.up),
+      ]);
+      expect(rules.nextRepeat, isNull);
+    });
+
+    test('a trigger that only moves an axis counts, and once where the pad sends a key as well', () async {
+      await motion(4, 0, 0, right: 0.9);
+      await send('down', [4, 105]);
+      await send('up', [4, 105]);
+      await motion(4, 0, 0);
+      expect(sent, [(PadAction.next, PadChange.down), (PadAction.next, PadChange.up)]);
+    });
+
+    test('each stick and hat belongs to its pad, even while a button stays down', () async {
+      await motion(4, 0.8, 0);
+      await motion(5, 0, -1);
+      await send('down', [4, 96]);
+      await motion(4, 0, 0);
+      await motion(5, 0, -1, hat: -1);
+      await send('up', [4, 96]);
+      await send('cancel', 5);
+      expect(sent, [
+        (PadAction.right, PadChange.down),
+        (PadAction.up, PadChange.down),
+        (PadAction.select, PadChange.down),
+        (PadAction.right, PadChange.up),
+        (PadAction.left, PadChange.down),
+        (PadAction.select, PadChange.up),
+        (PadAction.up, PadChange.cancel),
+        (PadAction.left, PadChange.cancel),
+      ]);
+    });
+
+    test('an Android cancellation before the ordinary release cancels OK', () async {
+      await send('down', [4, 96]);
+      await send('cancel', 4);
+      await send('up', [4, 96]);
+      expect(sent, [(PadAction.select, PadChange.down), (PadAction.select, PadChange.cancel)]);
+    });
+
+    test('two controllers hold OK independently and only the removed one lets go', () async {
+      await send('down', [4, 96]);
+      await send('down', [5, 96]);
+      await send('up', [4, 96]);
+      await send('down', [4, 109]);
+      await send('cancel', 4);
+      expect(sent, [
+        (PadAction.select, PadChange.down),
+        (PadAction.tab, PadChange.down),
+        (PadAction.tab, PadChange.cancel),
+      ]);
+      await send('up', [5, 96]);
+      expect(sent.last, (PadAction.select, PadChange.up));
+    });
+  });
 
   test('keeps what it knows where the system never copies it from', () async {
     final sut = await load();
