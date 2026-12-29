@@ -99,6 +99,13 @@ If you made the certificate of your server yourself, add the authority behind it
 
 The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. If Everyfin is open then, Setup has one page more, on which Next closes it. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
+**With [Scoop](https://scoop.sh)** there is no warning, and `scoop update everyfin` brings new versions:
+
+```sh
+scoop bucket add everyfin https://github.com/zackpollard/scoop-everyfin
+scoop install everyfin
+```
+
 If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
 
 On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store. If you switch to the Store copy, close the other copy first and sign in once more. The Store copy keeps its own settings and sign-ins.
@@ -115,9 +122,42 @@ It is for Macs with Apple silicon (M1 and later) and macOS 12 or later. So far i
 
 The app says when a new version is there, and opens the page to download it from. Drag that one over the old one. Everybody stays signed in. After version 0.2.0 macOS asks once more about your local network, and then no more.
 
+**With [Homebrew](https://brew.sh)** it is one line, and `brew upgrade --cask everyfin` brings new versions:
+
+```sh
+brew install --cask zackpollard/everyfin/everyfin
+```
+
 ## Trying it on Linux
 
 For 64-bit Intel and AMD PCs with Ubuntu 22.04, Debian 12, Fedora 36, Arch or newer.
+
+**From our own repository** Everyfin installs like any other package, and new versions come with those of your system.
+
+Debian and Ubuntu:
+
+```sh
+sudo curl -fsSL https://everyfin.org/linux/everyfin.sources -o /etc/apt/sources.list.d/everyfin.sources
+sudo apt update && sudo apt install everyfin
+```
+
+Fedora:
+
+```sh
+sudo curl -fsSL https://everyfin.org/linux/everyfin.repo -o /etc/yum.repos.d/everyfin.repo
+sudo dnf install everyfin
+```
+
+openSUSE:
+
+```sh
+sudo curl -fsSL https://everyfin.org/linux/everyfin.repo -o /etc/zypp/repos.d/everyfin.repo
+sudo zypper install everyfin
+```
+
+dnf and zypper ask whether to trust our key. Its fingerprint is `F910 C5CF 797C F5CB 469C F1D5 1CE4 0AD9 9E4C C3A8`.
+
+**As one file**, for every other system and for the Steam Deck:
 
 1. Download [`everyfin-x86_64.AppImage`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage).
 2. Right-click it, open Properties and tick "Is executable" or "Executable as Program".
@@ -125,7 +165,7 @@ For 64-bit Intel and AMD PCs with Ubuntu 22.04, Debian 12, Fedora 36, Arch or ne
 
 **Steam Deck** · Do this in Desktop Mode and say yes to Steam. Back in Game Mode, look under Non-Steam in your library.
 
-The menu opens a copy in `~/Applications/Everyfin.AppImage`. Once that works you can delete the download, unless an older Steam shortcut still uses it. When a new version is there, press Install. Everyfin opens again in its place, even in Game Mode. If it runs unpacked, cannot replace the file or another program looks after the menu entry, it offers the download page instead.
+The menu opens a copy in `~/Applications/Everyfin.AppImage`. Once that works you can delete the download, unless an older Steam shortcut still uses it. After version 0.7.0 you press Install when a new one is there, and Everyfin opens again in its place, even in Game Mode. If it runs unpacked, cannot replace the file or another program looks after the menu entry, it offers the download page instead.
 
 If the new one fails to open, show hidden files in the same folder. The earlier one is in a folder beginning with `.everyfin-update-`. Move it back to the old name. To remove Everyfin, take it out of the menu in Settings and out of your Steam library, then delete the copy. Settings and sign-ins are in `~/.local/share/org.everyfin`, saved pictures in `~/.cache/org.everyfin`.
 
