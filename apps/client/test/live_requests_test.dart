@@ -404,6 +404,20 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a screen reader hears at once that it was approved, and that it is on its way', (tester) async {
+    final server = OutsideServer(film: newMedia(2, requests: [newRequestAnswer(1)]));
+    final ctx = await openOutside(tester, server);
+    String heard(String text) => tester.getSemantics(find.textContaining(text)).label;
+    expect(heard('waiting for approval'), contains('waiting for approval'));
+    server.film = newMedia(3, requests: [newRequestAnswer(2)]);
+    await ctx.settle(requestRefresh);
+    expect(heard('Approved'), contains('Approved'));
+    server.film = newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]);
+    await ctx.settle(requestRefresh);
+    expect(heard('On its way:'), contains('40%'));
+    await ctx.finish();
+  });
+
   testWidgets('a decision and a download can both come while a question covers the page', (tester) async {
     final server = OutsideServer(film: newMedia(2, requests: [newRequestAnswer(1)]));
     final ctx = await openOutside(tester, server);

@@ -346,6 +346,10 @@ class _Standing extends StatefulWidget {
   final Download? download;
   final bool wasLoading;
 
+  /// Only the numbers of a download go on by themselves. Whatever else changes is news.
+  bool _isNewsAfter(_Standing old) =>
+      download == null && !wasLoading || (download == null) != (old.download == null) || wasLoading != old.wasLoading;
+
   @override
   State<_Standing> createState() => _StandingState();
 
@@ -362,26 +366,35 @@ class _StandingState extends State<_Standing> {
   late final DateTime Function() _now = ServicesScope.of(context).now;
   late String _text;
   late String _spoken;
-  late DateTime _saidAt;
+
+  /// A screen reader hears of numbers once a minute at most.
+  late DateTime _quietUntil;
 
   @override
   void initState() {
     super.initState();
-    _spoken = _text = widget.describe();
-    _saidAt = _now();
+    _text = widget.describe();
+    _speak();
+  }
+
+  void _speak() {
+    _spoken = _text;
+    _quietUntil = _now().add(const Duration(minutes: 1));
   }
 
   void _update() {
     _text = widget.describe();
-    if (_text != _spoken && _now().difference(_saidAt) >= const Duration(minutes: 1)) {
-      _spoken = _text;
-      _saidAt = _now();
+    if (_text != _spoken && !_now().isBefore(_quietUntil)) {
+      _speak();
     }
   }
 
   @override
   void didUpdateWidget(_Standing old) {
     super.didUpdateWidget(old);
+    if (widget._isNewsAfter(old)) {
+      _quietUntil = _now();
+    }
     _update();
   }
 
