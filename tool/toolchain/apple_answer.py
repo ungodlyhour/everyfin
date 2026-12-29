@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""apple_answer.py <ipa|pkg> <ios|tvos|macos>   Waits until Apple has gone through a build that altool has sent, and ends well only when it can be
-tried. The manual of altool lets its own --wait end as soon as Apple begins with that.
+"""apple_answer.py <upload ID>   Waits for Apple to accept the upload with the Delivery UUID that altool printed.
 
-KEY_ID, ISSUER and API_PRIVATE_KEYS_DIR are the ones that altool got. What Apple is asked:
-https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-builduploads"""
-import base64, http.client, json, os, pathlib, plistlib, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
+KEY_ID, ISSUER and API_PRIVATE_KEYS_DIR give access to the same key as for altool."""
+import base64, http.client, json, os, pathlib, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://api.appstoreconnect.apple.com"
-PLATFORMS = {"ios": "IOS", "tvos": "TV_OS", "macos": "MAC_OS"}
 # In seconds. A token is made for one question.
-PATIENCE = 30 * 60
+PATIENCE = 60 * 60
 PAUSE = 30
 TOKEN_LIFETIME = 2 * 60
 
@@ -45,38 +42,16 @@ def ask(path, filters={}, wanted=None):
         return json.load(answer)["data"]
 
 
-def get_state(facts, system):
-    """Returns nothing for as long as Apple does not list the build."""
-    name = facts["CFBundleIdentifier"]
-    # A number that Apple has turned down may be sent once more, so there can be older ones.
-    newest = {"filter[cfBundleVersion]": facts["CFBundleVersion"], "filter[platform]": PLATFORMS[system], "sort": "-uploadedDate", "limit": 1}
-    for app in ask("/v1/apps", {"filter[bundleId]": name}):
-        if app["attributes"]["bundleId"] == name:
-            for upload in ask(f"/v1/apps/{app['id']}/buildUploads", newest):
-                return upload["attributes"]["state"]
-    return {}
-
-
 def fail(reason):
     sys.exit(f"::error::{reason}")
 
 
-def read_facts(package, system):
-    # productbuild wraps this exact app. A pkg is not a zip file.
-    if system == "macos":
-        return plistlib.loads(pathlib.Path(package).with_name("Everyfin.app").joinpath("Contents/Info.plist").read_bytes())
-    with zipfile.ZipFile(package) as files:
-        [file] = [name for name in files.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)]
-        return plistlib.loads(files.read(file))
-
-
-def wait(package, system):
-    facts = read_facts(package, system)
+def wait(upload):
     deadline = time.monotonic() + PATIENCE
     while True:
         state = {}
         try:
-            state = get_state(facts, system)
+            state = ask(f"/v1/buildUploads/{upload}")["attributes"]["state"]
         except urllib.error.HTTPError as error:
             with error:
                 print(f"Apple answers {error.code}: {error.read().decode(errors='replace')}", flush=True)
@@ -97,4 +72,6 @@ def wait(package, system):
 
 
 if __name__ == "__main__":
-    wait(*sys.argv[1:])
+    if len(sys.argv) != 2 or not sys.argv[1]:
+        sys.exit("Usage: apple_answer.py <upload ID>")
+    wait(sys.argv[1])

@@ -64,7 +64,11 @@ jobs:
     runs-on: ${{ vars.APPLE_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
     environment: release
-    strategy:
+    outputs:
+      ios: ${{ steps.send.outputs.ios }}
+      tvos: ${{ steps.send.outputs.tvos }}
+      macos: ${{ steps.send.outputs.macos }}
+    strategy: &systems
       fail-fast: false
       matrix:
         system: ${{ fromJSON(inputs.system == 'all' && '["ios", "tvos", "macos"]' || inputs.system == 'both' && '["ios", "tvos"]' || format('["{0}"]', inputs.system)) }}
@@ -101,10 +105,9 @@ jobs:
       - name: Take the certificate away
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
-      # Apple looks through it for some minutes, which begins when altool is done. What it finds is in the log, and in a mail to
-      # the owner of the account.
       - name: Send it
-        env:
+        id: send
+        env: &upload
           KEY: ${{ secrets.APPLE_UPLOAD_KEY }}
           KEY_ID: ${{ secrets.APPLE_UPLOAD_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
@@ -115,3 +118,28 @@ jobs:
           mkdir "$API_PRIVATE_KEYS_DIR"
           printf '%s\n' "$KEY" >"$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_ID.p8"
           tool/apple_app.py --send "$SYSTEM"
+
+  # Each Mac reports its own upload ID. Wait for it even if another upload failed.
+  answer:
+    needs: send
+    if: github.triggering_actor == github.repository_owner && !cancelled() && needs.send.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    environment: release
+    strategy: *systems
+    env:
+      SYSTEM: ${{ matrix.system }}
+      UPLOAD: ${{ needs.send.outputs[matrix.system] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for Apple
+        env: *upload
+        run: |
+          [[ -n $UPLOAD ]] || { echo "::error::No upload ID for $SYSTEM. Check the send job."; exit 1; }
+          umask 077
+          trap 'rm -rf "$API_PRIVATE_KEYS_DIR"' EXIT
+          mkdir "$API_PRIVATE_KEYS_DIR"
+          printf '%s\n' "$KEY" >"$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_ID.p8"
+          tool/toolchain/apple_answer.py "$UPLOAD"

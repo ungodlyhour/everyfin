@@ -617,9 +617,10 @@ class Workflow(unittest.TestCase):
     def test_only_the_owner_sends(self):
         """GitHub lets everybody who may write in the repository start a job by hand, and any part of a finished one again."""
         jobs = read_jobs("testflight")
-        self.assertEqual([job.partition(":")[0] for job in jobs], ["keys", "send"])
-        for job in jobs:
+        self.assertEqual([job.partition(":")[0] for job in jobs], ["keys", "send", "answer"])
+        for job in jobs[:2]:
             self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", job)
+        self.assertIn("\n    if: github.triggering_actor == github.repository_owner && !cancelled() && needs.send.result != 'skipped'\n", jobs[2])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """apple_app.py <app>   Says what Apple's shop would turn a finished app down for, before it goes there.
 
-apple_app.py --send <ios|tvos|macos>   Sends the package we just signed and waits for App Store Connect.
+apple_app.py --send <ios|tvos|macos>   Sends the package we just signed.
 
 Some functions could tell one device from another, so Apple takes an app that uses one of them only with the reason in a file
 PrivacyInfo.xcprivacy. The app has one, and so has every library in it that uses any, because the one of the app does not count
@@ -63,20 +63,33 @@ def mac_faults(contents):
         yield "The Mac app has no icon"
 
 
-def send(system):
-    from toolchain import apple_answer
+def upload(command):
+    delivery = None
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as tool:
+        for line in tool.stdout:
+            print(line, end="", flush=True)
+            if match := re.search(r"\bDelivery UUID:\s*([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\s*$", line, re.I):
+                delivery = match[1]
+    if tool.returncode:
+        sys.exit("altool could not upload the build")
+    if not delivery:
+        sys.exit("altool gave no Delivery UUID for the upload.")
+    return delivery
 
+
+def send(system):
     suffix = "pkg" if system == "macos" else "ipa"
     packages = list((BUILD / system).glob(f"everyfin-*.{suffix}"))
     if len(packages) != 1:
         sys.exit(f"Expected one {system} package ending in .{suffix}, found {len(packages)}")
     [package] = packages
     platform = ["--platform", "macos"] if system == "macos" else []
-    command = ["xcrun", "altool", "--upload-package", package, *platform, "--wait",
+    command = ["xcrun", "altool", "--upload-package", package, *platform,
                "--api-key", os.environ["KEY_ID"], "--api-issuer", os.environ["ISSUER"]]
-    if subprocess.run(command).returncode:
-        sys.exit("altool could not upload the build")
-    apple_answer.wait(package, system)
+    delivery = upload(command)
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a") as file:
+            print(f"{system}={delivery}", file=file)
 
 
 if __name__ == "__main__":

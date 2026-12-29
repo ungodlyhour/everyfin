@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks what apple_app.py finds in a finished app, and that both of ours say what Apple wants to know. Only a Mac builds for
 Apple, and its shop would be late to find out."""
-import pathlib, plistlib, re, subprocess, sys, tempfile, unittest
+import contextlib, io, pathlib, plistlib, re, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import apple_app
@@ -133,6 +133,14 @@ class Mac(unittest.TestCase):
                                        "CFBundleVersion", "ITSAppUsesNonExemptEncryption"}:
             with self.subTest(key):
                 self.assertTrue(self.check(**{key: ""}))
+
+
+class TestFlight(unittest.TestCase):
+    def test_sending_fails_when_altool_gives_no_delivery_uuid(self):
+        for line in ("Upload successful.", "Delivery UUID: unknown", "Other UUID: 12345678-1234-1234-1234-123456789abc"):
+            with self.subTest(line), contextlib.redirect_stdout(io.StringIO()) as said, self.assertRaisesRegex(SystemExit, "Delivery UUID"):
+                apple_app.upload([sys.executable, "-c", f"print({line!r})"])
+            self.assertEqual(said.getvalue(), line + "\n")
 
 
 class OurCode(unittest.TestCase):

@@ -108,7 +108,7 @@ The download keeps its own [Developer ID certificate](#the-certificate-for-macs)
    | `APPLE_MAC_INSTALLER` | `installer/distribution.p12` in base64 | yes |
    | `APPLE_MAC_INSTALLER_PASSWORD` | `installer/password` | yes |
 
-5. Once **check for apple** passes on the Mac, run `gh workflow run testflight.yml --ref main -f system=macos`. The job [uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) the signed `.pkg` and waits for [that build on `MAC_OS`](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-builduploads). Check the Mac build in **TestFlight** and its testing group. Test a sign-in across two starts, discovery, voice, casting and video on a Mac before inviting others. Only then add instructions for testers to the README.
+5. Once **check for apple** passes on the Mac, run `gh workflow run testflight.yml --ref main -f system=macos`. The workflow [uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) the signed `.pkg` and waits for Apple to accept that upload. Check the Mac build in **TestFlight** and its testing group. Test a sign-in across two starts, discovery, voice, casting and video on a Mac before inviting others. Only then add instructions for testers to the README.
 
 ### Trying the sandbox
 
@@ -195,7 +195,7 @@ App Store Connect has a field for whoever looks at the app at Apple (**App Revie
 
 ## Sending a build
 
-On GitHub choose **Actions**, **testflight**, **Run workflow** from `main`. Leave `all` for all three systems, choose one, or use `both` for iOS and tvOS together. Each choice needs only the keys for those systems. It builds what goes to the shop, signs it, sends it, and waits up to half an hour for what Apple finds. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
+On GitHub choose **Actions**, **testflight**, **Run workflow** from `main`. Leave `all` for all three systems, choose one, or use `both` for iOS and tvOS together. Each choice needs only the keys for those systems. For each system a Mac builds, signs and sends the package, then hands the upload ID to a job on Ubuntu. That job waits up to an hour for Apple's answer about that upload. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
 
 The first time, make a group for yourself at App Store Connect: the app, **TestFlight**, the **+** beside **Internal Testing**, with **Enable automatic distribution** ticked. Invite yourself, and open TestFlight on the device. From then on each build is there by itself, for 90 days. Such a group takes no review.
 
@@ -224,7 +224,7 @@ No device and no shop takes what comes of that.
 
 ## Lending GitHub a Mac of one's own
 
-GitHub has few Macs, and a job gives up when it gets none within 15 minutes. While this runs, the jobs of a release and of TestFlight go to a Mac of one's own instead:
+GitHub has few Macs, and a job gives up when it gets none within 15 minutes. While this runs, the Mac jobs of a release and of TestFlight go to a Mac of one's own instead:
 
 ```sh
 MAC=<name as ssh knows it> tool/lend_mac.sh 3
