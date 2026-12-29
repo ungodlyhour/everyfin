@@ -10,9 +10,11 @@ import 'web_player.dart';
 /// What browsers call picture in picture. It has the picture and nothing of the page, so also none of the subtitles.
 class BrowserSmallWindow implements SmallWindow {
   BrowserSmallWindow._(this._player) {
-    _player
-      ..listen('enterpictureinpicture', _look)
-      ..listen('leavepictureinpicture', _look);
+    for (final video in _player.videos) {
+      video
+        ..addEventListener('enterpictureinpicture', _look.toJS)
+        ..addEventListener('leavepictureinpicture', _look.toJS);
+    }
   }
 
   /// Null in a browser that has none, or lets no page open it.
@@ -24,7 +26,7 @@ class BrowserSmallWindow implements SmallWindow {
   @override
   final Observable<bool> isOn = Observable(false);
 
-  void _look() => isOn.value = web.document.pictureInPictureElement == _player.video;
+  void _look(web.Event _) => isOn.value = web.document.pictureInPictureElement == _player.video;
 
   @override
   bool get takesApp => false;
@@ -32,7 +34,9 @@ class BrowserSmallWindow implements SmallWindow {
   /// Chromium asks for it when somebody goes to another tab, and Safari does so by itself.
   @override
   Future<void> offer(Size? picture) async {
-    _player.video.goesSmall = picture != null;
+    for (final video in _player.videos) {
+      video.goesSmall = picture != null;
+    }
     try {
       web.window.navigator.mediaSession.setActionHandler(
         'enterpictureinpicture',

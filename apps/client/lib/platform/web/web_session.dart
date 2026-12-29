@@ -109,8 +109,6 @@ class WebSession implements PlayerSession {
 
   Uri get uri => _wanted.uri;
 
-  web.HTMLVideoElement get video => _video;
-
   /// Whether nothing more comes of this, so that it has to be opened anew.
   bool get isDone => _calls.isClosed || _problem != null;
 

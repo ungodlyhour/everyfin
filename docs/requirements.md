@@ -2817,8 +2817,9 @@ What a computer, a phone and a tablet have to do counts here as well, each at it
 - The browser shows what plays, with its picture, where it does so for other pages. The keys of a keyboard and the buttons of headphones pause it, go on, jump, and go to the next title, also from another tab. One press counts once, although some browsers hand it on in two ways.
 - The player has a button for the small window that a browser keeps in front of everything else. The page says meanwhile that the picture is there, and brings it back. Subtitles stay out of it, because it shows nothing but the picture. Where a browser has no such window, there is no button.
 - Somebody who pauses or goes on with the browser's own buttons does the same to the film on the server. It stays paused for as long as they like.
+- A pause for the film that just closed leaves the next one playing.
 
-**Check:** play an album and a film, go to another tab, and use the keys for play, pause and next, and the browser's own list of what plays. Take the film to the small window, pause it there, and bring it back. Leave the film while it is there: the window goes too.
+**Check:** `tool/test_web_player.sh` pauses the old film just after the new one starts, then pauses the new one. Play an album and a film, go to another tab, and use the keys for play, pause and next, and the browser's own list of what plays. Take the film to the small window, pause it there, and bring it back. Leave the film while it is there: the window goes too.
 
 ### WEB-10: trying it out without a server
 

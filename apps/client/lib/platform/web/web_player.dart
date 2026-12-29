@@ -27,7 +27,7 @@ class WebPlayer implements VideoPlayer {
 
   final PlaylistRelay _relay;
 
-  /// The first is for what plays, and the other for what comes after it.
+  /// They take turns so that a late pause for one film cannot stop the next.
   final _videos = [_make(), _make()];
   final _picture = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
@@ -52,12 +52,8 @@ class WebPlayer implements VideoPlayer {
   /// What plays now.
   web.HTMLVideoElement get video => _video;
 
-  /// Hears an [event] of what plays now.
-  void listen(String event, void Function() onEvent) {
-    for (final video in _videos) {
-      video.addEventListener(event, ((web.Event _) => video == _video ? onEvent() : null).toJS);
-    }
-  }
+  /// What plays now and what can follow it.
+  Iterable<web.HTMLVideoElement> get videos => _videos;
 
   /// Safari only lets those play with sound that did something while somebody pressed, and a film takes a moment to begin.
   void _unlock() {
@@ -112,12 +108,10 @@ class WebPlayer implements VideoPlayer {
     _next = null;
     await _session?.close();
     _video.remove();
+    _videos.add(_videos.removeAt(0));
     final session = isExpected
         ? next
         : (_begin(_video, (uri: uri, isGrowing: isGrowing, hasPicture: picture != null, hasSound: hasSound))..begin());
-    if (session.video != _video) {
-      _videos.add(_videos.removeAt(0));
-    }
     web.document.body!.prepend(_video);
     return _session = session;
   }

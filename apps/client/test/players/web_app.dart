@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:client/platform/web/browser_relay.dart';
+import 'package:client/platform/web/browser_small_window.dart';
 import 'package:client/platform/web/web_player.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -236,6 +237,45 @@ Future<void> _try() async {
       expect(piece.address, server.find('missing.ts'));
     });
   });
+
+  test('Only a pause for the new film stops it', () async {
+    final server = await FarVideos.serve();
+    addTearDown(server.close);
+    final last = await open(server, 'film.$kind');
+    await last.prepare();
+    await last.play();
+    final previous = sut.video;
+    unawaited(last.close());
+
+    final next = await open(server, 'short.$kind');
+    await next.prepare();
+    await next.play();
+
+    previous.pause();
+    expect(sut.video.paused, isFalse);
+
+    final news = next.events.first;
+    sut.video.pause();
+    expect(await news, isA<PlayerInterrupted>());
+  });
+
+  if (BrowserSmallWindow.find(sut) case final window?) {
+    test('The small window can close for the last film and open for the next', () async {
+      final server = await FarVideos.serve();
+      addTearDown(server.close);
+      await open(server, 'film.$kind');
+      final previous = sut.video;
+      await window.offer(const Size(320, 180));
+      addTearDown(() => window.offer(null));
+      window.isOn.value = true;
+
+      await open(server, 'short.$kind');
+      previous.dispatchEvent(web.Event('leavepictureinpicture'));
+
+      expect(window.isOn.value, isFalse);
+      expect((sut.video['autoPictureInPicture'] as JSBoolean).toDart, isTrue);
+    });
+  }
 
   /// Longer than a film that plays may stand still.
   const longBreak = Duration(seconds: 13);
