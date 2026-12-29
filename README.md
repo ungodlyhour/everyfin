@@ -234,7 +234,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for iPhones and iPads, on a Mac with Xcode | `tool/setup.sh ios`, then `tool/build_ios.sh` |
 | The same from another computer, on a Mac that `ssh` reaches | `MAC=<name@address> tool/build_ios.sh` |
 | Build the app for the Apple TV, on a Mac with Xcode or with `MAC=<name@address>` from another computer | `tool/setup.sh tvos`, then `tool/build_tvos.sh` |
-| Send the app for iPhone, iPad and Apple TV to TestFlight, once Apple's keys are there | The job `testflight` on GitHub, started by hand: [docs/apple.md](docs/apple.md) |
+| Send the app for iPhone, iPad, Apple TV and Mac to TestFlight, once Apple's keys are there | The job `testflight` on GitHub, started by hand: [docs/apple.md](docs/apple.md) |
 | Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |

@@ -97,15 +97,14 @@ class MacPlatform extends ComputerPlatform {
   PlaybackCapabilities get capabilities => mpvCapabilities(_abilities, hdr: _video.hdr);
 
   /// Each build is another app to a Mac, which would ask every time whether this one may look around at home.
+  static const _onlyHere = devBridgeUrl != '' || String.fromEnvironment('TRY_SIGNING') == 'yes';
+
   @override
-  ServerDiscovery get discovery => devBridgeUrl.isEmpty ? super.discovery : const NoDiscovery();
+  ServerDiscovery get discovery => !_onlyHere ? super.discovery : const NoDiscovery();
 
   /// The system looks, as on an iPhone, and says so when the owner of the Mac does not want that.
   @override
-  late final CastSearch castSearch = SystemCastSearch(
-    isHereOnly: devBridgeUrl.isNotEmpty,
-    openSettings: _mac.openSettings,
-  );
+  late final CastSearch castSearch = SystemCastSearch(isHereOnly: _onlyHere, openSettings: _mac.openSettings);
 
   @override
   GoogleCast? get googleCast => null;

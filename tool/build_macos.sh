@@ -5,10 +5,22 @@
 # its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
 # APPLE_KEYS=<folder> signs both with a "Developer ID Application" of Apple, see tool/toolchain/sign_apple.sh. After that
 # tool/toolchain/notarise.py has Apple look through the image. Without such a folder nobody has signed it, and macOS warns about it.
+# FOR_SHOPS=yes makes a sandboxed app and a signed package for TestFlight with the separate keys in docs/apple.md.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 name=Everyfin
-if [[ -n ${DEV_BRIDGE:-} ]]; then
+target=lib/main_macos.dart
+if [[ ${FOR_SHOPS:-} == yes ]]; then
+  check_apple_keys
+  [[ -n ${APPLE_KEYS:-} ]] || { echo "The Mac shop needs APPLE_KEYS. See docs/apple.md for a certificate to try"; exit 1; }
+  number=$(build_number)
+  export FLUTTER_XCODE_SWIFT_ACTIVE_COMPILATION_CONDITIONS=FOR_SHOPS
+  set -- --dart-define=FOR_SHOPS=yes --build-number "$number" "$@"
+  if [[ ${TRY_SIGNING:-} == yes ]]; then
+    target=lib/dev/mac_sandbox.dart
+    set -- --dart-define=TRY_SIGNING=yes "$@"
+  fi
+elif [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
   name="$name ($suffix)"
   # Flutter hands these on to Xcode.
@@ -26,7 +38,7 @@ rm -rf "$copy/apps/client/build/macos/Build/Products"
 (
   cd "$copy/apps/client"
   "${flutter[@]}" pub get --enforce-lockfile
-  "${flutter[@]}" build macos --no-pub --release --target lib/main_macos.dart "$@"
+  "${flutter[@]}" build macos --no-pub --release --target "$target" "$@"
 )
 
 folder=$root/apps/client/build/macos
@@ -44,6 +56,17 @@ if grep -rlF "$root" "$app"; then
   exit 1
 fi
 check_without_google "$app"
+if [[ ${FOR_SHOPS:-} == yes ]]; then
+  check_for_shops "$app"
+  info=$app/Contents/Info.plist
+  plutil -insert ITSAppUsesNonExemptEncryption -bool NO "$info"
+  [[ $(plutil -extract CFBundleVersion raw "$info") == "$number" ]] || { echo "The Mac app needs build number $number"; exit 1; }
+  python3 "$root/tool/apple_app.py" "$app"
+  version=$(plutil -extract CFBundleShortVersionString raw "$info")
+  "$root/tool/toolchain/sign_apple.sh" "$app" macos "$folder/everyfin-$version.pkg"
+  du -sh "$folder"/*
+  exit
+fi
 image=
 if [[ -z ${DEV_BRIDGE:-} ]]; then
   version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")

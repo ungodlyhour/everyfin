@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks what sign_apple.sh takes for Apple's shop, in which order it signs, and that nothing of the keys stays behind. Apple's tools
 are pretended, and the certificate is made for each run. On a Mac .github/workflows/check-apple.yml does the same with the real ones."""
-import datetime, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, unittest, unittest.mock
+import datetime, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, textwrap, unittest, unittest.mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 HERE = pathlib.Path(__file__).resolve().parent
@@ -56,6 +56,8 @@ if (here / "fails").exists() and (here / "fails").read_text() in words:
     sys.exit(1)
 if "--sign" in words:
     who, signed = words[words.index("--sign") + 1], pathlib.Path(words[-1])
+    if name == "productbuild":
+        signed.touch()
     if signed.is_dir():
         (signed / "signature").write_text(who)
     else:
@@ -89,7 +91,7 @@ class Tools(unittest.TestCase):
         self.tools, self.rest, self.keys, self.app = (self.folder / name for name in ("tools", "rest", "keys", "Everyfin.app"))
         for folder in (self.tools, self.rest, self.keys):
             folder.mkdir()
-        for tool, content in (dict.fromkeys(("security", "codesign", "ditto", "hdiutil"), PRETENDED) | TIME).items():
+        for tool, content in (dict.fromkeys(("security", "codesign", "ditto", "hdiutil", "productbuild", "pkgutil"), PRETENDED) | TIME).items():
             (self.tools / tool).write_text(content)
             (self.tools / tool).chmod(0o755)
         self.set_clock("y")
@@ -383,6 +385,95 @@ class SigningForMac(Signing):
         self.assertFalse(any("--timestamp" in words or "anchor apple" in word for _, words in self.read_asked("codesign") for word in words))
 
 
+class MacShop(Tools):
+    def setUp(self):
+        super().setUp()
+        make_app_for_mac(self.app)
+        self.package = self.folder / "everyfin-1.0.0.pkg"
+        (self.app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": keys.NAME}))
+        keys.write_certificate(self.keys)
+        keys.write_profile(self.keys, "macos", rights={"com.apple.security.cs.allow-jit": True})
+        self.installer = self.keys / "installer"
+        self.installer.mkdir()
+        keys.write_certificate(self.installer, keys.INSTALLER)
+
+    def sign(self, **names):
+        return self.run_script(SIGN, self.app, "macos", self.package, FOR_SHOPS="yes", **names)
+
+    def test_the_app_and_all_its_libraries_have_one_signature_and_the_package_another(self):
+        code, said = self.sign()
+
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("Nobody", said)
+        self.assertNotIn(keys.PASSWORD, self.read_seen())
+        signatures = read_signatures(self.app)
+        self.assertEqual(sorted(signatures), Packing.PARTS)
+        self.assertEqual(len(set(signatures.values())), 1)
+        self.assertNotIn("-", signatures.values())
+        self.assertEqual((self.app / "Contents/embedded.provisionprofile").read_bytes(), (self.keys / "macos.provisionprofile").read_bytes())
+        rights = plistlib.loads((self.tools / "rights.plist").read_bytes())
+        self.assertEqual(rights, {
+            "com.apple.application-identifier": f"{keys.TEAM}.{keys.NAME}",
+            "com.apple.developer.team-identifier": keys.TEAM,
+            "beta-reports-active": True,
+            "com.apple.security.app-sandbox": True,
+            "com.apple.security.network.client": True,
+            "com.apple.security.network.server": True,
+            "com.apple.security.device.microphone": True,
+            "com.apple.security.device.audio-input": True,
+        })
+        [(_, words)] = self.read_asked("productbuild")
+        self.assertTrue(words[words.index("--sign") + 1].startswith(keys.INSTALLER))
+        self.assertEqual(words[-4:], ["--component", str(self.app), "/Applications", str(self.package)])
+        self.assertTrue(self.read_asked("pkgutil"))
+        self.assertEqual(list(self.rest.iterdir()), [])
+
+    def test_a_try_keeps_the_sandbox_without_exceptions_and_packs_without_a_signature(self):
+        code, said = self.sign(TRY_SIGNING="yes")
+        self.assertEqual(code, 0, said)
+        rights = plistlib.loads((self.tools / "rights.plist").read_bytes())
+        self.assertTrue(rights["com.apple.security.app-sandbox"])
+        self.assertFalse(any("security.cs." in name for name in rights))
+        # It would refuse a certificate that no Mac trusts.
+        self.assertEqual(self.read_asked("productbuild")[0][1], ["--quiet", "--component", str(self.app), "/Applications", str(self.package)])
+        self.assertIn("without a signature", said)
+
+    def test_no_installer_from_another_team_or_of_another_kind(self):
+        for kind, team, why in ((keys.DOWNLOAD, keys.TEAM, "Mac Installer Distribution"), (keys.INSTALLER, "OTHER", "same team")):
+            with self.subTest(kind), unittest.mock.patch.object(keys, "TEAM", team):
+                keys.write_certificate(self.installer, kind)
+                code, said = self.sign()
+                self.assertEqual((code, self.read_asked("codesign")), (1, []))
+                self.assertIn(why, said)
+
+    def test_the_profile_must_allow_this_mac_app(self):
+        for changes, why in (
+            ({"Platform": ["iOS"]}, "is for iOS"),
+            ({"Entitlements": {"application-identifier": f"{keys.TEAM}.{keys.NAME}"}}, "has no com.apple.application-identifier"),
+            ({"Entitlements": {"com.apple.application-identifier": f"{keys.TEAM}.{keys.NAME}"}}, "has no com.apple.developer.team-identifier"),
+            ({"rights": {"com.apple.application-identifier": "other"}}, "is for other"),
+            ({"rights": {"com.apple.security.get-task-allow": True}}, "is not for the App Store"),
+            ({"rights": {"com.apple.security.network.server": False}}, "does not allow com.apple.security.network.server"),
+            ({"rights": {"com.apple.developer.team-identifier": "other"}}, "does not match the team"),
+            ({"DeveloperCertificates": []}, "does not know the certificate"),
+        ):
+            with self.subTest(why):
+                keys.write_profile(self.keys, "macos", **changes)
+                code, said = self.sign()
+                self.assertEqual((code, self.read_asked("security")), (1, []))
+                self.assertIn(why, said)
+
+    def test_the_package_cannot_go_unsigned(self):
+        (self.tools / "fails").write_text("/Applications")
+        code, said = self.sign()
+        self.assertEqual((code, list(self.rest.iterdir())), (1, []))
+        self.assertIn("productbuild", said)
+        (self.installer / "password").unlink()
+        code, said = self.sign()
+        self.assertEqual(code, 1)
+        self.assertIn("has no installer/password", said)
+
+
 def read_signatures(folder):
     """Who has signed what, by its name."""
     of_folders = {file.parent.name: file.read_text() for file in folder.rglob("signature")}
@@ -504,6 +595,21 @@ class Workflow(unittest.TestCase):
                     self.assertNotIn("pull_request", content)
                 for job in read_jobs(file.stem):
                     self.assertLessEqual("secrets." in job, "\n    environment: release\n" in job, job.partition(":")[0])
+
+    def test_sending_one_system_needs_only_its_own_keys(self):
+        job = read_jobs("testflight")[0]
+        check = textwrap.dedent(job.partition("run: |")[2])
+        common = {"APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_UPLOAD_KEY", "APPLE_UPLOAD_KEY_ID", "APPLE_ISSUER_ID"}
+        mac = {"APPLE_PROFILE_MACOS", "APPLE_MAC_INSTALLER", "APPLE_MAC_INSTALLER_PASSWORD"}
+        mobile = {"APPLE_PROFILE_IOS", "APPLE_PROFILE_TVOS"}
+        for system, own in (("ios", {"APPLE_PROFILE_IOS"}), ("tvos", {"APPLE_PROFILE_TVOS"}), ("both", mobile), ("macos", mac), ("all", mobile | mac)):
+            for missing in (None, *own, *common):
+                with self.subTest(system=system, missing=missing):
+                    given = {key: "present" for key in common | own if key != missing}
+                    done = subprocess.run(["bash", "-e", "-c", check], env={"SYSTEM": system} | given, capture_output=True, text=True)
+                    self.assertEqual(done.returncode, int(missing is not None), done.stderr)
+                    if missing:
+                        self.assertIn(missing, done.stdout)
 
     def test_only_the_owner_sends(self):
         """GitHub lets everybody who may write in the repository start a job by hand, and any part of a finished one again."""

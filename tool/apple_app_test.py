@@ -4,6 +4,8 @@ Apple, and its shop would be late to find out."""
 import pathlib, plistlib, re, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
+import apple_app
+
 TOOL = pathlib.Path(__file__).with_name("apple_app.py")
 CLIENT = TOOL.parent.parent / "apps/client"
 # The folders that each app is made of, as its project has them.
@@ -106,6 +108,31 @@ class FinishedApp(unittest.TestCase):
         self.write(self.app, "Everyfin", "_statistics", "our_stat", "the systemUptime")
 
         self.assertEqual(self.check(), (0, ""))
+
+
+class Mac(unittest.TestCase):
+    def setUp(self):
+        self.build = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.contents = self.build / "macos/Everyfin.app/Contents"
+        self.resources = self.contents / "Resources"
+        self.resources.mkdir(parents=True)
+        self.facts = plistlib.loads((CLIENT / "macos/Info.plist").read_bytes()) | {
+            "CFBundleIdentifier": "org.everyfin", "LSMinimumSystemVersion": "12.0", "CFBundleVersion": "31190400",
+            "ITSAppUsesNonExemptEncryption": False, "CFBundleIconFile": "AppIcon",
+        }
+
+    def check(self, **changes):
+        (self.contents / "Info.plist").write_bytes(plistlib.dumps(self.facts | changes))
+        return list(apple_app.mac_faults(self.contents))
+
+    def test_checks_the_finished_mac_app_before_signing(self):
+        self.assertIn("no icon", self.check()[0])
+        (self.resources / "AppIcon.icns").touch()
+        self.assertEqual(self.check(), [])
+        for key in self.facts.keys() & {"CFBundleIdentifier", "LSApplicationCategoryType", "LSMinimumSystemVersion",
+                                       "CFBundleVersion", "ITSAppUsesNonExemptEncryption"}:
+            with self.subTest(key):
+                self.assertTrue(self.check(**{key: ""}))
 
 
 class OurCode(unittest.TestCase):

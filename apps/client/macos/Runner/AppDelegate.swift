@@ -80,7 +80,9 @@ final class AppDelegate: FlutterAppDelegate {
   }
 
   private func openOnceGone() {
-    let wait = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.1; done; open \"$0\""
-    _ = try? Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", wait, Bundle.main.bundlePath])
+    #if !FOR_SHOPS
+      let wait = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.1; done; open \"$0\""
+      _ = try? Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", wait, Bundle.main.bundlePath])
+    #endif
   }
 }

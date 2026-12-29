@@ -106,19 +106,20 @@ class Server(http.server.HTTPServer):
             return wanted
         thing = {"type": wanted["type"], "id": f"{wanted['type']}-{len(self.has[path])}", "attributes": dict(wanted["attributes"])}
         if path == CERTIFICATES:
-            thing["attributes"] |= self.sign(wanted["attributes"]["csrContent"])
+            thing["attributes"] |= self.sign(wanted["attributes"]["csrContent"], wanted["attributes"]["certificateType"])
         if path == PROFILES:
             [signed] = [each for each in self.has[CERTIFICATES] if each["id"] == wanted["relationships"]["certificates"]["data"][0]["id"]]
             [system] = [system for system, kind in make_apple_keys.PROFILES.items() if kind == wanted["attributes"]["profileType"]]
             keys.write_profile(self.folder, system, domains=self.domains, DeveloperCertificates=[base64.b64decode(signed["attributes"]["certificateContent"])])
-            content = base64.b64encode((self.folder / f"{system}.mobileprovision").read_bytes()).decode()
+            content = base64.b64encode((self.folder / keys.profile_file(system)).read_bytes()).decode()
             thing["attributes"] |= {"profileContent": content, "profileState": "ACTIVE", "expirationDate": NEXT_YEAR}
         self.has[path].append(thing)
         return thing
 
-    def sign(self, request):
+    def sign(self, request, kind):
+        name = keys.INSTALLER if kind == "MAC_INSTALLER_DISTRIBUTION" else keys.SHOP
         content = keys.openssl("x509", "-req", "-CA", self.folder / "certificate.pem", "-CAkey", self.folder / "key.pem", "-CAcreateserial", "-days", 2,
-                               "-subj", f"/CN=Apple Distribution: Nobody ({keys.TEAM})", "-outform", "der", given=request.encode())
+                               "-subj", f"/CN={name}: Nobody ({keys.TEAM})/OU={keys.TEAM}", "-outform", "der", given=request.encode())
         serial = keys.openssl("x509", "-inform", "der", "-noout", "-serial", given=content).decode().strip().partition("=")[2]
         return {"certificateContent": base64.b64encode(content).decode(), "serialNumber": serial, "expirationDate": NEXT_YEAR}
 
@@ -165,7 +166,7 @@ class Making(unittest.TestCase):
         return done.returncode, said
 
     def read_secrets(self):
-        texts = [self.given["APPLE_SETUP_KEY"], *(self.read(name) for name in ("key.pem", "password", "APPLE_SETUP_KEY"))]
+        texts = [self.given["APPLE_SETUP_KEY"], *(self.read(name) for name in ("key.pem", "password", "APPLE_SETUP_KEY", "installer/key.pem", "installer/password"))]
         # All of them begin alike, and each is another one after that.
         tokens = [authorization.split()[1].partition(".")[0] for *_, authorization in self.apple.asked]
         return [line for text in texts for line in text.splitlines() if line and not line.startswith("-----")] + tokens
@@ -196,7 +197,7 @@ class Making(unittest.TestCase):
         code, said = self.run_command()
 
         self.assertEqual((code, self.read_made()), (0, [IDS, CERTIFICATES, CAPABILITIES, PROFILES, PROFILES]), said)
-        for system in keys.PLATFORMS:
+        for system in ("ios", "tvos"):
             done = self.sign_app(system)
             self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual({file.name for file in self.folder.iterdir()}, {"key.pem", *make_apple_keys.MADE})
@@ -205,6 +206,46 @@ class Making(unittest.TestCase):
         inside = keys.openssl("pkcs12", "-in", self.folder / "distribution.p12", "-passin", f"file:{self.folder / 'password'}", "-nokeys").decode()
         self.assertEqual(inside.count("BEGIN CERTIFICATE"), 2)
         self.assertIn(keys.openssl("x509", "-in", self.apple.folder / "certificate.pem").decode(), inside)
+
+    def test_adds_only_the_mac_and_uses_the_existing_certificate_for_the_app(self):
+        self.assertEqual(self.run_command()[0], 0)
+        (self.folder / "key.pem").unlink()
+        saved = {file: file.read_bytes() for file in self.folder.iterdir()}
+        self.apple.asked.clear()
+
+        code, said = self.run_command("--macos", self.folder)
+
+        self.assertEqual((code, self.read_made()), (0, [CERTIFICATES, PROFILES]), said)
+        [app, installer] = self.apple.has[CERTIFICATES]
+        self.assertEqual(installer["attributes"]["certificateType"], "MAC_INSTALLER_DISTRIBUTION")
+        self.assertNotEqual(installer["attributes"]["csrContent"], app["attributes"]["csrContent"])
+        [profile] = self.read_wanted(PROFILES)
+        self.assertEqual(profile["attributes"]["profileType"], "MAC_APP_STORE")
+        self.assertEqual(profile["relationships"]["certificates"]["data"], [{"type": "certificates", "id": app["id"]}])
+        self.assertTrue((self.folder / "macos.provisionprofile").exists())
+        self.assertEqual({file: file.read_bytes() for file in saved}, saved)
+        self.assertNotEqual(self.read("password"), self.read("installer/password"))
+        (self.folder / "installer/key.pem").unlink()
+        self.apple.asked.clear()
+        self.assertEqual(self.run_command("--macos", self.folder)[0], 0)
+        self.assertEqual(self.read_made(), [])
+
+    def test_a_lost_answer_makes_neither_another_installer_nor_another_profile(self):
+        self.assertEqual(self.run_command()[0], 0)
+        self.apple.asked.clear()
+        for path in (CERTIFICATES, PROFILES):
+            self.apple.refuses = {("POST", path): MAKES_IT_AND_HANGS_UP}
+            self.assertEqual(self.run_command("--macos", self.folder)[0], 1)
+        self.apple.refuses.clear()
+        self.assertEqual(self.run_command("--macos", self.folder)[0], 0)
+        self.assertEqual(self.read_made(), [CERTIFICATES, PROFILES])
+
+    def test_the_mac_alone_never_registers_an_app_or_replaces_its_certificate(self):
+        for app in (None, new_id(keys.NAME)):
+            if app:
+                self.apple.has[IDS].append(app)
+            code, said = self.run_command("--macos", self.folder)
+            self.assertEqual((code, self.read_made()), (1, []), said)
 
     def test_asks_for_no_more_than_the_app_needs(self):
         self.run_command()

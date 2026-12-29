@@ -187,11 +187,16 @@ static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
 - (nullable NSString *)startDrawing {
   // There is no other way to hand pictures from the graphics chip over to OpenGL, which is all that mpv draws with for
   // others. macOS makes Metal of it.
-  const CGLPixelFormatAttribute wishes[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_3_2_Core,
-                                            kCGLPFAAccelerated, kCGLPFAAllowOfflineRenderers, 0};
+  CGLPixelFormatAttribute wishes[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_3_2_Core,
+                                      kCGLPFAAllowOfflineRenderers, kCGLPFAAccelerated, 0};
   CGLPixelFormatObj format = NULL;
   GLint count;
   CGLChoosePixelFormat(wishes, &format, &count);
+  if (format == NULL) {
+    // A Mac inside another one has no chip for OpenGL. macOS then draws by itself, slowly.
+    wishes[3] = 0;
+    CGLChoosePixelFormat(wishes, &format, &count);
+  }
   if (format == NULL || _layer.device == nil) {
     return @"No graphics chip to draw with";
   }

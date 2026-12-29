@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""apple_answer.py <ipa> <ios|tvos>   Waits until Apple has gone through a build that altool has sent, and ends well only when it can be
+"""apple_answer.py <ipa|pkg> <ios|tvos|macos>   Waits until Apple has gone through a build that altool has sent, and ends well only when it can be
 tried. The manual of altool lets its own --wait end as soon as Apple begins with that.
 
 KEY_ID, ISSUER and API_PRIVATE_KEYS_DIR are the ones that altool got. What Apple is asked:
@@ -7,7 +7,7 @@ https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-bu
 import base64, http.client, json, os, pathlib, plistlib, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
 
 API = "https://api.appstoreconnect.apple.com"
-PLATFORMS = {"ios": "IOS", "tvos": "TV_OS"}
+PLATFORMS = {"ios": "IOS", "tvos": "TV_OS", "macos": "MAC_OS"}
 # In seconds. A token is made for one question.
 PATIENCE = 30 * 60
 PAUSE = 30
@@ -61,10 +61,17 @@ def fail(reason):
     sys.exit(f"::error::{reason}")
 
 
-def wait(package, system):
+def read_facts(package, system):
+    # productbuild wraps this exact app. A pkg is not a zip file.
+    if system == "macos":
+        return plistlib.loads(pathlib.Path(package).with_name("Everyfin.app").joinpath("Contents/Info.plist").read_bytes())
     with zipfile.ZipFile(package) as files:
         [file] = [name for name in files.namelist() if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)]
-        facts = plistlib.loads(files.read(file))
+        return plistlib.loads(files.read(file))
+
+
+def wait(package, system):
+    facts = read_facts(package, system)
     deadline = time.monotonic() + PATIENCE
     while True:
         state = {}

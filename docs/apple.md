@@ -1,6 +1,6 @@
 # The keys of Apple
 
-What it takes for Everyfin to get to TestFlight, and later to Apple's shop, for iPhone, iPad and Apple TV, and for a Mac to open it without a warning. The first two parts are for the owner of the account at Apple, the rest is for whoever makes the builds. Until all of it is there, everything else goes on as before: the file for iPhones on GitHub has no signature, macOS warns about the one for Macs, and a build never asks for a key.
+What it takes for Everyfin to get to TestFlight, and later to Apple's shop, for iPhone, iPad, Apple TV and Mac, and for a Mac to open the separate download without a warning. For the existing account start with [adding the Mac](#adding-the-mac-to-testflight). The first two parts are for the owner of the account at Apple, the rest is for whoever makes the builds.
 
 ## What only you can do
 
@@ -18,7 +18,7 @@ Everything is at [App Store Connect](https://appstoreconnect.apple.com), once Ap
    Then say that the keys are there. We make the rest with `setup`.
 4. **Make the app**, once we say that its ID is registered. No key can do this. **Apps**, the **+**, **New App**: tick iOS and tvOS, name `Everyfin`, language English, bundle ID `org.everyfin`, SKU `everyfin`, Full Access. If the name is taken, it says so here.
 
-   **Not in France at first,** as decided on 27 December 2026, because France alone [wants a declaration about encryption](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/). So when the app is offered in the shop: the app, **Pricing and Availability**, **App Availability**, [**Set Up Availability**](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/), **Specific Countries or Regions**, and tick all of them but France. Both `Info.plist` files say that Apple needs no papers about encryption, and that is only right without France. TestFlight needs nothing for this: Apple wants that paper only from an app that is on the App Store in France.
+   **Not in France at first,** as decided on 27 December 2026, because France alone [wants a declaration about encryption](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/). So when the app is offered in the shop: the app, **Pricing and Availability**, **App Availability**, [**Set Up Availability**](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/), **Specific Countries or Regions**, and tick all of them but France. All three shop builds say that Apple needs no papers about encryption, and that is only right without France. TestFlight needs nothing for this: Apple wants that paper only from an app that is on the App Store in France.
 
 5. **Make the certificate for Macs**, once we send you a file called `Everyfin.certSigningRequest`. No key can do this either. It is no secret, and neither is what you get for it, so both may go through a chat or a mail.
    1. Open [the page for new certificates](https://developer.apple.com/account/resources/certificates/add). Under **Software** choose **Developer ID Application**, not Installer, and press **Continue**.
@@ -83,6 +83,44 @@ To renew just the profiles, put the saved `APPLE_CERTIFICATE` decoded from base6
    | `APPLE_UPLOAD_KEY`, `APPLE_UPLOAD_KEY_ID`, `APPLE_ISSUER_ID` | As above | yes |
    | `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` | As above | **no** |
 4. Delete the folder. The key of the certificate was made in there, and is now only in Infisical and on GitHub.
+
+## Adding the Mac to TestFlight
+
+The download keeps its own [Developer ID certificate](#the-certificate-for-macs) and disk image. The Mac app in TestFlight has the same ID as the download and the apps for iPhone, iPad and Apple TV.
+
+1. In App Store Connect open **Apps**, **Everyfin**, then [**Add Platform**](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/) in the sidebar. Choose **macOS**, press **Add**, check the version (Apple starts it at 1.0) and the details, and save. This takes the Account Holder, an Admin or an App Manager. Do this once on the existing record for `org.everyfin`. Apple keeps its Apple ID, SKU and bundle ID.
+
+   The [API for the same step](https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversions) is `POST /v1/appStoreVersions` with `attributes.platform` set to [`MAC_OS`](https://developer.apple.com/documentation/appstoreconnectapi/platform), `attributes.versionString` set to the app version and `relationships.app.data` pointing to the existing app by its Apple ID. Use either route once. The keys command and the workflow leave the record alone.
+2. In a private folder outside this repository put the existing `APPLE_CERTIFICATE` decoded from base64 in `distribution.p12`, and `APPLE_CERTIFICATE_PASSWORD` in `password`. Have the three setup values [above](#what-we-make-with-it) at hand in that folder or the environment. Use the Apple Distribution certificate here. The one for the disk image cannot sign for the shop.
+3. Run these in order on the computer with that folder.
+
+   ```sh
+   tool/toolchain/make_apple_keys.py --look <folder>
+   tool/toolchain/make_apple_keys.py --macos <folder>
+   ```
+
+   The first only reads. The second uses the registered ID and existing certificate for the [`MAC_APP_STORE` profile](https://developer.apple.com/documentation/appstoreconnectapi/profilecreaterequest/data-data.dictionary/attributes-data.dictionary). It uses a separate key in `installer` to request [`MAC_INSTALLER_DISTRIBUTION`](https://developer.apple.com/documentation/appstoreconnectapi/certificatetype). Both certificates use [WWDR G3](https://developer.apple.com/help/account/certificates/wwdr-intermediate-certificates/). Nothing changes for iOS, tvOS or the download. If a run breaks off, use the same folder again. If the installer certificate already exists, restore its two files below first. When renewing Apple Distribution, run the Mac step again for the new profile.
+4. Save these three secrets in Infisical and in the GitHub environment `release`. Keep the existing upload key and its two IDs. Check the saved values before deleting the private folder.
+
+   | Secret | What goes in | On GitHub |
+   | --- | --- | --- |
+   | `APPLE_PROFILE_MACOS` | `macos.provisionprofile` in base64 | yes |
+   | `APPLE_MAC_INSTALLER` | `installer/distribution.p12` in base64 | yes |
+   | `APPLE_MAC_INSTALLER_PASSWORD` | `installer/password` | yes |
+
+5. Once **check for apple** passes on the Mac, run `gh workflow run testflight.yml --ref main -f system=macos`. The job [uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) the signed `.pkg` and waits for [that build on `MAC_OS`](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-builduploads). Check the Mac build in **TestFlight** and its testing group. Test a sign-in across two starts, discovery, voice, casting and video on a Mac before inviting others. Only then add instructions for testers to the README.
+
+### Trying the sandbox
+
+On a Mac after `tool/setup.sh macos`, **check for apple** does this with throwaway keys and no account.
+
+```sh
+tool/toolchain/try_apple_keys.py <new folder>
+TRY_SIGNING=yes FOR_SHOPS=yes APPLE_KEYS=<new folder> tool/build_macos.sh
+tool/test_mac_sandbox.sh
+```
+
+The check signs the app and packs it, the package without a signature because `productbuild` takes only a certificate that the Mac trusts. Then it starts a copy under a separate ID. An [App Store distribution build cannot be run locally](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles). The copy has the sandbox rights alone and an ad hoc signature. It has no team for hardened library validation. It must draw the page for connecting, find both folders in its container, read back its settings and play at least a second of the sample video from an HTTP server on the Mac. Nothing looks around the network. This cannot check the real certificates, permission prompts, other devices, hardware decoding or what the picture looks like on a screen.
 
 ## The certificate for Macs
 
@@ -155,7 +193,7 @@ App Store Connect has a field for whoever looks at the app at Apple (**App Revie
 
 ## Sending a build
 
-On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits up to half an hour for what Apple finds. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
+On GitHub choose **Actions**, **testflight**, **Run workflow** from `main`. Leave `all` for all three systems, choose one, or use `both` for iOS and tvOS together. Each choice needs only the keys for those systems. It builds what goes to the shop, signs it, sends it, and waits up to half an hour for what Apple finds. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
 
 The first time, make a group for yourself at App Store Connect: the app, **TestFlight**, the **+** beside **Internal Testing**, with **Enable automatic distribution** ticked. Invite yourself, and open TestFlight on the device. From then on each build is there by itself, for 90 days. Such a group takes no review.
 
@@ -170,6 +208,7 @@ The folder from above is all it takes. `tool/toolchain/sign_apple.sh` says what 
 ```sh
 FOR_SHOPS=yes APPLE_KEYS=<folder> tool/build_ios.sh
 FOR_SHOPS=yes APPLE_KEYS=<folder> tool/build_tvos.sh
+FOR_SHOPS=yes APPLE_KEYS=<folder> tool/build_macos.sh
 ```
 
 The certificate goes into a keychain of its own for as long as signing takes. The keychains of whoever uses that Mac stay as they are. All of it can be tried without an account:

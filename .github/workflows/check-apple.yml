@@ -38,6 +38,13 @@ jobs:
         run: |
           tool/toolchain/try_apple_keys.py "$RUNNER_TEMP/keys" macos
           TRY_SIGNING=yes APPLE_KEYS="$RUNNER_TEMP/keys" tool/toolchain/pack_mac.sh apps/client/build/macos/{Everyfin.app,everyfin-*.dmg}
+      - name: Open the Mac shop build in the sandbox and play from a local server
+        if: matrix.system == 'macos'
+        timeout-minutes: 15
+        run: |
+          tool/toolchain/try_apple_keys.py "$RUNNER_TEMP/shop"
+          TRY_SIGNING=yes FOR_SHOPS=yes APPLE_KEYS="$RUNNER_TEMP/shop" tool/build_macos.sh
+          tool/test_mac_sandbox.sh
       - name: Sign it for the shop, with a certificate that is thrown away
         if: matrix.system != 'macos'
         env:

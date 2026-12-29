@@ -100,6 +100,18 @@ class Answer(unittest.TestCase):
                 self.assertEqual(path, "/v1/apps/ours/buildUploads")
                 self.assertEqual(query, {"filter[cfBundleVersion]": NUMBER, "filter[platform]": platform, "sort": "-uploadedDate", "limit": "1"})
 
+    def test_asks_about_the_mac_build_inside_the_package(self):
+        self.package = self.folder / "everyfin-1.0.0.pkg"
+        self.package.touch()
+        app = self.folder / "Everyfin.app/Contents"
+        app.mkdir(parents=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": NAME, "CFBundleVersion": NUMBER}))
+
+        self.assertIsNone(self.wait(new_state("COMPLETE"), system="macos")[0])
+        self.assertEqual(self.read_asked_uploads(), [("/v1/apps/ours/buildUploads", {
+            "filter[cfBundleVersion]": NUMBER, "filter[platform]": "MAC_OS", "sort": "-uploadedDate", "limit": "1",
+        })])
+
     def test_fails_with_the_reasons_of_apple(self):
         errors = [{"code": "90683", "description": "A purpose string is missing."}, {"code": "90035", "description": "Invalid signature."}]
 
@@ -179,25 +191,37 @@ class Step(unittest.TestCase):
     def test_sending_is_over_when_the_wait_is(self):
         workflow = (HERE.parent / ".github/workflows/testflight.yml").read_text()
         [step] = re.findall(r"- name: Send it\n.*?run: \|\n((?: {10}.*\n)+)", workflow, re.S)
-        for upload, wait, ends in ((0, 0, 0), (0, 1, 1), (1, 0, 1)):
-            with self.subTest(upload=upload, wait=wait), tempfile.TemporaryDirectory() as name:
-                folder = pathlib.Path(name)
-                tools, package, keys = folder / "tool/toolchain", folder / "apps/client/build/ios/everyfin-1.0.0.ipa", folder / "upload"
-                for each in (tools, package.parent):
-                    each.mkdir(parents=True)
-                package.touch()
-                for tool, code in (("xcrun", upload), ("apple_answer.py", wait)):
-                    (tools / tool).write_text(f'#!/bin/sh\ncat "$API_PRIVATE_KEYS_DIR"/* >>said\necho "{tool} $*" >>said\nexit {code}\n')
-                    (tools / tool).chmod(0o755)
-                environment = {"PATH": f"{tools}:{os.environ['PATH']}", "SYSTEM": "ios", "KEY": "secret", "KEY_ID": KEY_ID, "ISSUER": ISSUER, "API_PRIVATE_KEYS_DIR": str(keys)}
+        for system in ("ios", "tvos", "macos"):
+            for upload, wait, ends in ((0, 0, 0), (0, 1, 1), (1, 0, 1)):
+                with self.subTest(system=system, upload=upload, wait=wait), tempfile.TemporaryDirectory() as name:
+                    self.try_step(textwrap.dedent(step), pathlib.Path(name), system, upload, wait, ends)
 
-                done = subprocess.run([shutil.which("bash"), "-e", "-c", textwrap.dedent(step)], cwd=folder, env=environment, capture_output=True, text=True, timeout=60)
+    def try_step(self, step, folder, system, upload, wait, ends):
+        tools, keys = folder / "tool/toolchain", folder / "upload"
+        ending = "pkg" if system == "macos" else "ipa"
+        package = folder / f"apps/client/build/{system}/everyfin-1.0.0.{ending}"
+        for each in (tools, package.parent):
+            each.mkdir(parents=True)
+        package.touch()
+        package.with_suffix(".dmg").touch()
+        shutil.copy(HERE / "apple_app.py", tools.parent)
+        (tools / "xcrun").write_text(f'#!/bin/sh\ncat "$API_PRIVATE_KEYS_DIR"/* >>said\necho "xcrun $*" >>said\nexit {upload}\n')
+        (tools / "xcrun").chmod(0o755)
+        (tools / "apple_answer.py").write_text(f"""def wait(package, system):
+    with open("said", "a") as log:
+        print("wait", package, system, file=log)
+    raise SystemExit({wait})
+""")
+        environment = {"PATH": f"{tools}:{os.environ['PATH']}", "SYSTEM": system, "KEY": "secret", "KEY_ID": KEY_ID, "ISSUER": ISSUER, "API_PRIVATE_KEYS_DIR": str(keys)}
 
-                self.assertEqual(done.returncode, ends, done.stderr)
-                said = (folder / "said").read_text().splitlines()
-                self.assertTrue(said[1].startswith(f"xcrun altool --upload-package {package.relative_to(folder)} "))
-                self.assertEqual(said[2:], [] if upload else ["secret", f"apple_answer.py {package.relative_to(folder)} ios"])
-                self.assertFalse(keys.exists())
+        done = subprocess.run([shutil.which("bash"), "-e", "-c", step], cwd=folder, env=environment, capture_output=True, text=True, timeout=60)
+
+        self.assertEqual(done.returncode, ends, done.stderr)
+        said = (folder / "said").read_text().splitlines()
+        platform = " --platform macos" if system == "macos" else ""
+        self.assertEqual(said[:2], ["secret", f"xcrun altool --upload-package {package}{platform} --wait --api-key {KEY_ID} --api-issuer {ISSUER}"])
+        self.assertEqual(said[2:], [] if upload else [f"wait {package} {system}"])
+        self.assertFalse(keys.exists())
 
 
 if __name__ == "__main__":

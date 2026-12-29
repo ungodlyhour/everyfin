@@ -9,7 +9,7 @@ on:
       system:
         description: For what
         type: choice
-        options: [both, ios, tvos]
+        options: [all, ios, tvos, macos, both]
 
 permissions:
   contents: read
@@ -28,18 +28,30 @@ jobs:
     steps:
       - name: See whether the keys are there
         env:
-          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          IOS: ${{ secrets.APPLE_PROFILE_IOS }}
-          TVOS: ${{ secrets.APPLE_PROFILE_TVOS }}
-          KEY: ${{ secrets.APPLE_UPLOAD_KEY }}
-          KEY_ID: ${{ secrets.APPLE_UPLOAD_KEY_ID }}
-          ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SYSTEM: ${{ inputs.system }}
+          APPLE_PROFILE_IOS: ${{ secrets.APPLE_PROFILE_IOS }}
+          APPLE_PROFILE_TVOS: ${{ secrets.APPLE_PROFILE_TVOS }}
+          APPLE_PROFILE_MACOS: ${{ secrets.APPLE_PROFILE_MACOS }}
+          APPLE_MAC_INSTALLER: ${{ secrets.APPLE_MAC_INSTALLER }}
+          APPLE_MAC_INSTALLER_PASSWORD: ${{ secrets.APPLE_MAC_INSTALLER_PASSWORD }}
+          APPLE_UPLOAD_KEY: ${{ secrets.APPLE_UPLOAD_KEY }}
+          APPLE_UPLOAD_KEY_ID: ${{ secrets.APPLE_UPLOAD_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
         run: |
-          if [[ -z $CERTIFICATE || -z $PASSWORD || -z $IOS || -z $TVOS || -z $KEY || -z $KEY_ID || -z $ISSUER ]]; then
-            echo "::error::Nothing can go to TestFlight yet, because the environment \"release\" does not have all seven keys of Apple that docs/apple.md names."
-            exit 1
-          fi
+          need() {
+            for name in "$@"; do
+              if [[ -z ${!name} ]]; then
+                echo "::error::The environment release needs $name for this build. See docs/apple.md."
+                exit 1
+              fi
+            done
+          }
+          need APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_UPLOAD_KEY APPLE_UPLOAD_KEY_ID APPLE_ISSUER_ID
+          case "$SYSTEM" in all|both|ios) need APPLE_PROFILE_IOS ;; esac
+          case "$SYSTEM" in all|both|tvos) need APPLE_PROFILE_TVOS ;; esac
+          case "$SYSTEM" in all|macos) need APPLE_PROFILE_MACOS APPLE_MAC_INSTALLER APPLE_MAC_INSTALLER_PASSWORD ;; esac
 
   send:
     needs: keys
@@ -50,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ${{ fromJSON(inputs.system == 'both' && '["ios", "tvos"]' || format('["{0}"]', inputs.system)) }}
+        system: ${{ fromJSON(inputs.system == 'all' && '["ios", "tvos", "macos"]' || inputs.system == 'both' && '["ios", "tvos"]' || format('["{0}"]', inputs.system)) }}
     env:
       SYSTEM: ${{ matrix.system }}
     steps:
@@ -64,12 +76,21 @@ jobs:
         env:
           CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          PROFILE: ${{ matrix.system == 'ios' && secrets.APPLE_PROFILE_IOS || secrets.APPLE_PROFILE_TVOS }}
+          PROFILE: ${{ matrix.system == 'macos' && secrets.APPLE_PROFILE_MACOS || matrix.system == 'ios' && secrets.APPLE_PROFILE_IOS || secrets.APPLE_PROFILE_TVOS }}
+          INSTALLER: ${{ matrix.system == 'macos' && secrets.APPLE_MAC_INSTALLER || '' }}
+          INSTALLER_PASSWORD: ${{ matrix.system == 'macos' && secrets.APPLE_MAC_INSTALLER_PASSWORD || '' }}
         run: |
           umask 077
           mkdir "$RUNNER_TEMP/keys"
           base64 -d <<<"$CERTIFICATE" >"$RUNNER_TEMP/keys/distribution.p12"
-          base64 -d <<<"$PROFILE" >"$RUNNER_TEMP/keys/$SYSTEM.mobileprovision"
+          if [[ $SYSTEM == macos ]]; then
+            base64 -d <<<"$PROFILE" >"$RUNNER_TEMP/keys/macos.provisionprofile"
+            mkdir "$RUNNER_TEMP/keys/installer"
+            base64 -d <<<"$INSTALLER" >"$RUNNER_TEMP/keys/installer/distribution.p12"
+            printf '%s\n' "$INSTALLER_PASSWORD" >"$RUNNER_TEMP/keys/installer/password"
+          else
+            base64 -d <<<"$PROFILE" >"$RUNNER_TEMP/keys/$SYSTEM.mobileprovision"
+          fi
           printf '%s\n' "$PASSWORD" >"$RUNNER_TEMP/keys/password"
       - run: FOR_SHOPS=yes APPLE_KEYS="$RUNNER_TEMP/keys" "tool/build_$SYSTEM.sh"
       - name: Take the certificate away
@@ -88,5 +109,4 @@ jobs:
           trap 'rm -rf "$API_PRIVATE_KEYS_DIR"' EXIT
           mkdir "$API_PRIVATE_KEYS_DIR"
           printf '%s\n' "$KEY" >"$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_ID.p8"
-          xcrun altool --upload-package "apps/client/build/$SYSTEM"/everyfin-*.ipa --wait --api-key "$KEY_ID" --api-issuer "$ISSUER"
-          tool/toolchain/apple_answer.py "apps/client/build/$SYSTEM"/everyfin-*.ipa "$SYSTEM"
+          tool/apple_app.py --send "$SYSTEM"

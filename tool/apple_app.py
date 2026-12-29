@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """apple_app.py <app>   Says what Apple's shop would turn a finished app down for, before it goes there.
 
+apple_app.py --send <ios|tvos|macos>   Sends the package we just signed and waits for App Store Connect.
+
 Some functions could tell one device from another, so Apple takes an app that uses one of them only with the reason in a file
 PrivacyInfo.xcprivacy. The app has one, and so has every library in it that uses any, because the one of the app does not count
 for them. What a program uses is among the names that it asks the system for, and nothing but names is read here. The list is
 Apple's: https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api"""
-import pathlib, plistlib, sys
+import os, pathlib, plistlib, re, subprocess, sys
 
+sys.dont_write_bytecode = True
+BUILD = pathlib.Path(__file__).resolve().parent.parent / "apps/client/build"
 FILE = "PrivacyInfo.xcprivacy"
 NAMES = {
     "FileTimestamp": """_stat _fstat _lstat _fstatat _getattrlist _getattrlistbulk _fgetattrlist _getattrlistat _NSFileCreationDate
@@ -39,7 +43,50 @@ def find_faults(bundle, is_ours):
             yield f"{program} gives a reason for {category}, and uses nothing of it"
 
 
-app = pathlib.Path(sys.argv[1])
-faults = [*find_faults(app, True), *(fault for part in sorted(app.glob("Frameworks/*.framework")) for fault in find_faults(part, False))]
-if faults:
-    sys.exit("\n".join(faults))
+def mac_faults(contents):
+    # Apple's list of required reason APIs does not apply to macOS.
+    facts = plistlib.loads((contents / "Info.plist").read_bytes())
+    for key, value in {
+        "CFBundleIdentifier": "org.everyfin",
+        "LSApplicationCategoryType": "public.app-category.entertainment",
+        "LSMinimumSystemVersion": "12.0",
+        "ITSAppUsesNonExemptEncryption": False,
+    }.items():
+        if facts.get(key) != value:
+            yield f"The Mac app needs {key} set to {value}"
+    if not re.fullmatch(r"[1-9][0-9]*", facts.get("CFBundleVersion", "")):
+        yield "The Mac app has no build number"
+    icon = facts.get("CFBundleIconFile", "")
+    resources = contents / "Resources"
+    if not ((icon and (resources / icon).with_suffix(".icns").is_file()) or
+            (facts.get("CFBundleIconName") and (resources / "Assets.car").is_file())):
+        yield "The Mac app has no icon"
+
+
+def send(system):
+    from toolchain import apple_answer
+
+    suffix = "pkg" if system == "macos" else "ipa"
+    packages = list((BUILD / system).glob(f"everyfin-*.{suffix}"))
+    if len(packages) != 1:
+        sys.exit(f"Expected one {system} package ending in .{suffix}, found {len(packages)}")
+    [package] = packages
+    platform = ["--platform", "macos"] if system == "macos" else []
+    command = ["xcrun", "altool", "--upload-package", package, *platform, "--wait",
+               "--api-key", os.environ["KEY_ID"], "--api-issuer", os.environ["ISSUER"]]
+    if subprocess.run(command).returncode:
+        sys.exit("altool could not upload the build")
+    apple_answer.wait(package, system)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--send":
+        send(sys.argv[2])
+    else:
+        app = pathlib.Path(sys.argv[1])
+        if (app / "Contents").is_dir():
+            faults = list(mac_faults(app / "Contents"))
+        else:
+            faults = [*find_faults(app, True), *(fault for part in sorted(app.glob("Frameworks/*.framework")) for fault in find_faults(part, False))]
+        if faults:
+            sys.exit("\n".join(faults))

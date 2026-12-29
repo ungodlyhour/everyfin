@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """make_apple_keys.py [--look] <folder>   Makes what a build for TestFlight and for Apple's shop is signed with. It registers the ID of
 the app at Apple, makes a certificate and two profiles there, and leaves them in the folder under the names that sign_apple.sh wants.
+make_apple_keys.py --macos <folder>   Adds only the Mac profile and the certificate for the installer, using that ID and certificate.
 
 To renew the profiles alone, put distribution.p12 and password in the folder. Otherwise start with an empty folder outside of
 this repository, or one that does not exist yet. APPLE_SETUP_KEY, APPLE_SETUP_KEY_ID and APPLE_ISSUER_ID
@@ -23,9 +24,11 @@ TITLE = "Everyfin"
 # https://developer.apple.com/documentation/appstoreconnectapi/bundleidplatform
 ALL_SYSTEMS = "UNIVERSAL"
 KIND = "DISTRIBUTION"
+INSTALLER = "MAC_INSTALLER_DISTRIBUTION"
 LINKS = "ASSOCIATED_DOMAINS"
 REPLACED = "replaced"
-PROFILES = {"ios": "IOS_APP_STORE", "tvos": "TVOS_APP_STORE"}
+MOBILE = ("ios", "tvos")
+PROFILES = {"ios": "IOS_APP_STORE", "tvos": "TVOS_APP_STORE", "macos": "MAC_APP_STORE"}
 # Lies between a certificate and Apple's own.
 BETWEEN = "https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer"
 # As many as Apple names at once.
@@ -35,7 +38,7 @@ GIVEN = {
     "APPLE_SETUP_KEY_ID": r"[A-Z0-9]+",
     "APPLE_ISSUER_ID": r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}",
 }
-MADE = ("distribution.p12", "password", *(f"{system}.mobileprovision" for system in PROFILES))
+MADE = ("distribution.p12", "password", *(f"{system}.mobileprovision" for system in MOBILE))
 KEY = "key.pem"
 HALF = ".half"
 # Is there from the moment a certificate is asked for until Apple has answered. For so many seconds one that is not there may still come.
@@ -150,9 +153,9 @@ def get_end(thing):
     return thing["attributes"]["expirationDate"][:10]
 
 
-def get_certificates():
+def get_certificates(kind=KIND):
     today = f"{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d}"
-    found = ask("a look at the certificates", "/v1/certificates", {"filter[certificateType]": KIND, "limit": MOST})
+    found = ask("a look at the certificates", "/v1/certificates", {"filter[certificateType]": kind, "limit": MOST})
     return [each for each in found if get_end(each) >= today]
 
 
@@ -189,12 +192,13 @@ def look(folder):
     print("The key works, and Apple asks for no agreement.")
     print(f"ID: {NAME} is {'registered, for ' + app['attributes']['platform'] if app else 'not registered'}")
     print(f"{LINKS} is {'on' if app and has_links(app) else 'off'}.")
-    certificates = get_certificates()
-    ours = find_ours(certificates, folder)
-    for each in certificates:
-        print(f"Certificate: {describe(each)}, {'made' if each is ours else 'not made'} with the key in this folder")
-    if not certificates:
-        print("Certificate: none")
+    for kind, where, title in ((KIND, folder, "Certificate"), (INSTALLER, folder / "installer", "Installer")):
+        certificates = get_certificates(kind)
+        ours = find_ours(certificates, where)
+        for each in certificates:
+            print(f"{title}: {describe(each)}, {'made' if each is ours else 'not made'} with the key in this folder")
+        if not certificates:
+            print(f"{title}: none")
     for system in PROFILES:
         profiles = get_profiles(system, f"{TITLE} {system} ")
         for each in profiles:
@@ -213,9 +217,9 @@ def get_id():
     return app
 
 
-def get_certificate(folder):
+def get_certificate(folder, kind=KIND):
     asked = folder / ASKED
-    certificates = get_certificates()
+    certificates = get_certificates(kind)
     ours = find_ours(certificates, folder)
     if ours:
         asked.unlink(missing_ok=True)
@@ -225,7 +229,7 @@ def get_certificate(folder):
         fail("Apple has no current certificate matching distribution.p12. See docs/apple.md")
     if certificates:
         fail("\n".join((
-            "Apple has a certificate for the shop already, and its key is not in this folder:",
+            f"Apple has a {kind} certificate already, and its key is not in this folder:",
             *(f"  {describe(each)}" for each in certificates),
             "So no other was made. If its folder is still there, run this with that one. If its key is lost, the owner of the account has to",
             "revoke it at https://developer.apple.com/account/resources/certificates/list first. What is in the shop stays there.")))
@@ -236,7 +240,7 @@ def get_certificate(folder):
     request = make_request(folder).decode()
     asked.touch()
     try:
-        ours = ask("the certificate", "/v1/certificates", wanted={"type": "certificates", "attributes": {"certificateType": KIND, "csrContent": request}})
+        ours = ask("the certificate", "/v1/certificates", wanted={"type": "certificates", "attributes": {"certificateType": kind, "csrContent": request}})
     except Refused:
         asked.unlink()
         raise
@@ -269,7 +273,7 @@ def pack(folder, certificate, between):
     if not password.exists():
         write_whole(password, f"{secrets.token_hex(24)}\n".encode())
     both = b"".join(openssl("x509", "-inform", "der", given=each) for each in (certificate, between))
-    (folder / "distribution.p12").write_bytes(openssl("pkcs12", "-export", "-inkey", folder / KEY, "-passout", f"file:{password}", given=both))
+    write_whole(folder / "distribution.p12", openssl("pkcs12", "-export", "-inkey", folder / KEY, "-passout", f"file:{password}", given=both))
 
 
 def profile_name(system, certificate):
@@ -308,18 +312,42 @@ def get_profile(system, app, certificate, before, replaced):
     return checked_content(system, profile, certificate)
 
 
-def make(folder):
-    # Before anything is made that could be in vain.
-    between = fetch_between(BETWEEN)
-    app = get_id()
-    certificate = get_certificate(folder)
+def make_mac(folder):
+    app = find_id()
+    if not app or app["attributes"]["platform"] != ALL_SYSTEMS:
+        fail(f"Register {NAME} for all platforms first. See docs/apple.md")
+    certificate = find_ours(get_certificates(), folder)
+    if not certificate:
+        fail("Apple has no current Apple Distribution certificate for this folder. Put distribution.p12 and password in it first. See docs/apple.md")
+    installer = folder / "installer"
+    make_folder(installer, (KEY, ASKED, "distribution.p12", "password").__contains__)
+    prepare_certificate(installer, fetch_between(BETWEEN), INSTALLER)
+    before = get_profiles("macos", profile_name("macos", certificate))
+    file = folder / "macos.provisionprofile"
+    try:
+        write_whole(file, get_profile("macos", app, certificate, before, set()))
+    except ValueError as error:
+        fail(f"{file} {error}")
+    print(f"{folder} has {file.name}, installer/distribution.p12 and installer/password. See docs/apple.md")
+
+
+def prepare_certificate(folder, between, kind):
+    certificate = get_certificate(folder, kind)
     content = get_content(certificate)
     if not is_signed_by(content, between):
         fail(f"Apple has signed the certificate with another one than {BETWEEN}. Look for it at https://www.apple.com/certificateauthority/, "
              "write its address into make_apple_keys.py, and run this again with the same folder.")
     if (folder / KEY).exists():
         pack(folder, content, between)
-    profiles = {system: get_profiles(system, profile_name(system, certificate)) for system in PROFILES}
+    return certificate
+
+
+def make(folder):
+    # Before anything is made that could be in vain.
+    between = fetch_between(BETWEEN)
+    app = get_id()
+    certificate = prepare_certificate(folder, between, KIND)
+    profiles = {system: get_profiles(system, profile_name(system, certificate)) for system in MOBILE}
     replaced = enable_links(app, profiles, folder)
     for system, before in profiles.items():
         file = folder / f"{system}.mobileprovision"
@@ -362,15 +390,18 @@ def make_folder(folder, is_ours):
 
 
 def main(words):
-    folder = find_folder([word for word in words if word != "--look"], __doc__)
-    only_look = len(words) > 1
-    if only_look:
+    option = words[0] if words and words[0] in ("--look", "--macos") else None
+    folder = find_folder(words[1:] if option else words, __doc__)
+    if option == "--look":
         with sign_in(folder):
             look(folder)
         return
-    make_folder(folder, (*GIVEN, *MADE, KEY, ASKED, REPLACED).__contains__)
+    make_folder(folder, (*GIVEN, *MADE, KEY, ASKED, REPLACED, "macos.provisionprofile", "installer").__contains__)
     with hold(folder), sign_in(folder):
-        make(folder)
+        if option == "--macos":
+            make_mac(folder)
+        else:
+            make(folder)
 
 
 if __name__ == "__main__":
