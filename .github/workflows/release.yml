@@ -12,6 +12,10 @@ permissions:
 
 concurrency: release-${{ github.ref }}
 
+env:
+  # Apple wants the SDK of 27 from April 2027 on, and the iPhone Duo that of 27.1. The one that machine starts with is older.
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
 jobs:
   # Everything that is built on Linux, by the script that also looks through what is in the packages.
   televisions-and-linux:
@@ -98,7 +102,7 @@ jobs:
           if-no-files-found: error
 
   mac:
-    runs-on: macos-26
+    runs-on: xcode-27
     # Forty minutes of it are for Apple: ten for its clock, and half an hour for looking through the image.
     timeout-minutes: 100
     # Has the certificate for Macs, see docs/apple.md, and lets in nothing but main and version tags.
@@ -150,7 +154,7 @@ jobs:
           overwrite: true
 
   iphone-and-ipad:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,7 +171,7 @@ jobs:
           if-no-files-found: error
 
   apple-tv:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     # Flutter for the Apple TV comes from others, and no fault of theirs holds back the rest.
     continue-on-error: true

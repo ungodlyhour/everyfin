@@ -16,6 +16,10 @@ permissions:
 
 concurrency: testflight
 
+env:
+  # Apple wants the SDK of 27 from April 2027 on, and the iPhone Duo that of 27.1. The one that machine starts with is older.
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
 jobs:
   # Before anything waits for a Mac.
   keys:
@@ -56,7 +60,7 @@ jobs:
   send:
     needs: keys
     if: github.triggering_actor == github.repository_owner
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: release
     strategy:
