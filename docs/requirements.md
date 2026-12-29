@@ -1009,7 +1009,7 @@ People who sit together in front of one device, each signed in on it, get films 
 - On a device where the client cannot open other apps there is no button, only the address in what the page has to say about the title.
 - Whoever comes back from such a trailer within 15 minutes is not asked for a PIN, or who is watching. When nothing opened, going away counts as usual (PPL-1).
 
-**Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Press the button without the internet.
+**Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Then go home and play something else: nothing of the page with the trailer is on the screen any more. Press the button without the internet.
 
 ### TTL-9: what the file is
 

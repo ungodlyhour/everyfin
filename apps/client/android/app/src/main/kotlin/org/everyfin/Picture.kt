@@ -68,6 +68,7 @@ class Picture {
                 }
             }
         })
+        next.leavesNoLayer()
         if (before != null) {
             onSurface(null)
         }

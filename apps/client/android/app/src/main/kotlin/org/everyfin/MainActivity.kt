@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
 
@@ -47,6 +48,8 @@ class MainActivity : FlutterActivity() {
     private fun isAskedTo(draw: String) = isForDevelopment && intent.hasExtra(draw)
 
     override fun getTransparencyMode() = TransparencyMode.transparent
+
+    override fun onFlutterSurfaceViewCreated(view: FlutterSurfaceView) = view.leavesNoLayer()
 
     /** Android keeps a state of what it ends out of sight, and of nothing that somebody closed. */
     override fun onCreate(savedInstanceState: Bundle?) {
