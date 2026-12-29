@@ -230,7 +230,7 @@ GitHub has few Macs, and a job gives up when it gets none within 15 minutes. Whi
 MAC=<name as ssh knows it> tool/lend_mac.sh 3
 ```
 
-The number is how many jobs it takes, one after the other. Start it first and the workflow right after. The Mac has to be awake and on power, with the lid open. When it falls away in the middle, start the job again: GitHub's Macs are asked then.
+The number is how many jobs it takes, one after the other. Start it first and the workflow right after. The Mac has to be awake, with the lid open. On its battery it takes no further job below 40%. When it falls away in the middle, start the job again: GitHub's Macs are asked then.
 
 **This repository is public, so never leave a runner standing.** Whoever may start a job here could then run anything on that Mac. The script makes one for a single job, under a name nobody can know before, and pull requests never get there. As a second lock, **Settings**, **Actions**, **General**, "Approval for running fork pull request workflows" stays on "all external contributors".
 

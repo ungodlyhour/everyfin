@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lend_mac.sh <jobs>   Lends a Mac of one's own to GitHub for the next jobs that build for Apple, for when it has none free.
-# MAC=name@address, as ssh knows it. It has to be awake and on power, with the Xcode that the workflows name.
+# MAC=name@address, as ssh knows it. It has to be awake, with the Xcode that the workflows name. On its
+# battery it takes no further job below 40%.
 #
 # This repository is public, so no Mac waits here for whoever sends a job. Each runner takes one job and is gone then. It answers
 # to a name made up for this time, which release.yml and testflight.yml read from the variable APPLE_RUNNER while this runs. What
@@ -15,11 +16,20 @@ xcode=$(sed -n 's|.*/Applications/Xcode_\([0-9.]*\)\.app.*|\1|p' "$root/.github/
 
 on_mac() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$MAC" /bin/bash -s -- "$@"; }
 
+check_power() {
+  on_mac <<'THERE'
+said=$(pmset -g batt)
+[[ $said == *"AC Power"* ]] && exit
+left=$(sed -n 's/.*[^0-9]\([0-9]*\)%.*/\1/p' <<<"$said")
+((left >= 40)) || { echo "The Mac is on its battery, which has $left% left" >&2; exit 1; }
+THERE
+}
+
+check_power
 on_mac "$version" "$checksum" "$xcode" <<'THERE'
 set -euo pipefail
 version=$1 checksum=$2 xcode=$3
 stop() { echo "$1" >&2; exit 1; }
-[[ $(pmset -g batt) == *"AC Power"* ]] || stop "The Mac is not on power"
 found=$(DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -version | sed -n 's/^Xcode //p')
 [[ $found == "$xcode" ]] || stop "The Mac needs Xcode $xcode as /Applications/Xcode.app, and has $found"
 (($(df -g ~ | awk 'NR == 2 { print $4 }') >= 25)) || stop "The Mac has less than 25 GB free"
@@ -74,6 +84,7 @@ trap tidy EXIT
 gh variable set APPLE_RUNNER --repo "$repo" --body "$label"
 echo "Lent as $label"
 for ((job = 1; job <= jobs; job++)); do
+  check_power
   # As good as a password until the runner has used it, so it is in no list of programs.
   gh api -X POST "repos/$repo/actions/runners/generate-jitconfig" -f "name=$label-$job" -F runner_group_id=1 \
     -f "labels[]=$label" -f work_folder=_work --jq .encoded_jit_config |
