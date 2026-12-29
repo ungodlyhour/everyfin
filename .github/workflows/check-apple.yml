@@ -60,6 +60,8 @@ jobs:
       # What Apple's systems only say at the start, such as about a job in the background that the app does not name.
       - name: Start it on a simulated device
         if: matrix.system != 'macos'
+        # A simulated device that does not come up would keep a scarce Mac for an hour, and then nothing is left of what it said.
+        timeout-minutes: 20
         env:
           SYSTEM: ${{ matrix.system }}
         run: |

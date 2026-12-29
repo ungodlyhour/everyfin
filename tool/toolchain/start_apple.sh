@@ -14,15 +14,20 @@ app=$2
 # In seconds. The first start of a build for development takes longest.
 patience=30
 
-device=$(xcrun simctl list devices available | sed -nE "s/^ +$kind.* \(([0-9A-F-]{36})\) .*/\1/p" | sed -n 1p)
+line=$(grep -m 1 -E "^ +$kind" <<<"$(xcrun simctl list devices available)" || true)
+device=$(sed -nE 's/.* \(([0-9A-F-]{36})\) .*/\1/p' <<<"$line")
 if [[ -z $device ]]; then
   echo "This Mac has no simulated $kind"
   exit 1
 fi
 trap 'xcrun simctl shutdown "$device" || true' EXIT
+echo "Starting${line%%(*}"
 xcrun simctl boot "$device"
-xcrun simctl bootstatus "$device" >/dev/null
+# It says what it waits for.
+xcrun simctl bootstatus "$device"
+echo "Installing"
 xcrun simctl install "$device" "$app"
+echo "Opening"
 began=$(mktemp)
 # It answers with the ID of the app and the number of its process, which is one of this Mac.
 started=$(xcrun simctl launch "$device" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")")
