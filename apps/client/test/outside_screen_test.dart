@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/item_card.dart';
-import 'package:client/constants.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/details/person_screen.dart';
@@ -133,7 +132,7 @@ void main() {
         OutsideServer(
           film: newMedia(3, requests: [newRequestAnswer(2)], downloads: [halfThere]),
         ),
-        'On its way: 40%. It should be here about 00:15.',
+        'On its way: 40%. You can watch it in about 8 minutes, at 00:09.',
         null,
       ),
       (
@@ -158,13 +157,13 @@ void main() {
       (
         'arrived a moment ago',
         OutsideServer(film: newMedia(5)),
-        "It has arrived. It'll be in your library in a few minutes.",
+        "It has arrived. It's being added to your library.",
         null,
       ),
       (
         'arrived a moment ago, for someone with tags',
         OutsideServer(film: newMedia(5), policy: withTags),
-        "It has arrived. If it's shared with you, it'll be in your library in a few minutes.",
+        "It has arrived. It'll appear in your library if it's shared with you.",
         null,
       ),
       (
@@ -411,7 +410,7 @@ void main() {
     final ctx = await openOutside(tester, server, item: newOutsideSeries());
     final request = Completer<Object?>();
     ctx.server.answers['PUT /api/v1/request/7'] = request;
-    await ctx.settle(titleRefresh - moment);
+    await ctx.settle(requestRefresh - moment);
     await ctx.press([right, select, select, right, select]);
     await ctx.back();
     final page = ctx.server.answers[path]! as Object? Function(ApiRequest);
@@ -424,8 +423,10 @@ void main() {
     expect(ctx.askedSeerr.last, 'GET /tv/12');
     server.series = asked([1, 2, 3]);
     ctx.server.answers[path] = page;
+    final reads = ctx.server.to('/api/v1/tv/12').length;
     request.complete(newRequestAnswer(1, seasons: [1, 2, 3]));
     await ctx.settle();
+    expect(ctx.server.to('/api/v1/tv/12'), hasLength(reads));
     answer.complete(before);
     await ctx.settle();
 
@@ -734,12 +735,9 @@ void main() {
       server.film = newMedia(3, requests: [newRequestAnswer(2)]);
       await ctx.settle(titleRefresh);
       expect(asked(ctx), first + 1);
-      expect(
-        find.text("The download has ended. If all went well, it'll be in your library in a few minutes."),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Getting ready. You can watch it in about 2 minutes'), findsOneWidget);
       await ctx.settle(titleRefresh);
-      expect(find.textContaining('The download has ended.'), findsOneWidget);
+      expect(find.textContaining('Getting ready.'), findsOneWidget);
 
       await ctx.press([select]);
       final before = asked(ctx);
@@ -770,11 +768,11 @@ void main() {
       server.film = newMedia(3, requests: [newRequestAnswer(2)]);
 
       await ctx.settle(importLimit - titleRefresh);
-      expect(find.textContaining('The download has ended.'), findsOneWidget);
+      expect(find.textContaining('Getting ready.'), findsOneWidget);
       await ctx.settle(titleRefresh * 3);
 
       expect(find.byType(OutsideScreen), findsOneWidget);
-      expect(find.textContaining('The download has ended.'), findsNothing);
+      expect(find.textContaining('Getting ready.'), findsNothing);
       await ctx.finish();
     });
 
@@ -797,7 +795,7 @@ void main() {
         server.film = newMedia(3, requests: [newRequestAnswer(2)]);
         await ctx.settle(titleRefresh);
 
-        expect(find.textContaining('The download has ended.'), findsNothing);
+        expect(find.textContaining('Getting ready.'), findsNothing);
         expect(find.byType(ProgressLine), findsNothing);
         await ctx.finish();
       });

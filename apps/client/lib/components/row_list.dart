@@ -463,6 +463,7 @@ class PictureRow extends StatelessWidget {
     required this.title,
     required this.isFocused,
     this.detail,
+    this.detailBuilder,
     this.sign,
     this.text,
     this.trailing,
@@ -487,6 +488,7 @@ class PictureRow extends StatelessWidget {
   /// Whether the title is still on its way. A bar holds its place.
   final bool isLoading;
   final String? detail;
+  final Widget Function(Widget Function(String) line)? detailBuilder;
 
   /// Stands before that.
   final Widget? sign;
@@ -580,6 +582,12 @@ class PictureRow extends StatelessWidget {
           ],
         );
 
+  Widget _line(int lines) {
+    Widget line(String text) =>
+        DetailText(text, style: TextStyles.small, maxLines: lines, overflow: TextOverflow.ellipsis);
+    return detailBuilder?.call(line) ?? line(detail!);
+  }
+
   Widget _buildWords({int titleLines = 1, int detailLines = 1, int textLines = 2, bool isTight = false}) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,10 +604,7 @@ class PictureRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-      if (detail case final String detail when detail.isNotEmpty)
-        _buildDetail(
-          DetailText(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis),
-        ),
+      if (detailBuilder != null || (detail?.isNotEmpty ?? false)) _buildDetail(_line(detailLines)),
       if (text case final String text when text.isNotEmpty && textLines > 0)
         DetailText(
           text,

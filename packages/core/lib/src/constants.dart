@@ -1132,9 +1132,20 @@ const recentRequestAge = Duration(days: 14);
 /// TMDB has no more pages of a list than this, whatever it says.
 const tmdbPageLimit = 500;
 
-/// How long it takes from the end of a download until it is in the library. Radarr and Sonarr look once a minute what has
-/// ended, and Jellyfin waits a minute before it looks at a new file.
-const importTime = Duration(minutes: 5);
+/// Seerr updates once a minute, at an unknown point between two looks.
+const titleRefresh = Duration(seconds: 15);
+const requestRefresh = Duration(seconds: 30);
+const searchRefresh = Duration(minutes: 1);
+
+/// How long Radarr and Sonarr may take to find what was approved.
+const searchTime = Duration(hours: 1);
+
+/// Up to a minute for Radarr or Sonarr to notice and link or move the file, then Jellyfin's minute before scanning.
+const importTime = Duration(minutes: 2);
+
+/// Within the last ten minutes a minute matters. Earlier a change of less than five minutes says little.
+const nearArrival = Duration(minutes: 10);
+const arrivalMargin = Duration(minutes: 5);
 
 /// After how long something seems to keep it from getting there.
 const importLimit = Duration(minutes: 30);

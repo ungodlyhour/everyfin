@@ -49,6 +49,15 @@ class _WhileInFrontState extends State<WhileInFront> {
     _app = widget.needsSight ? SightListener(ServicesScope.of(context).platform, onShow: _catchUp) : null;
   }
 
+  @override
+  void didUpdateWidget(WhileInFront old) {
+    super.didUpdateWidget(old);
+    if (old.every != widget.every) {
+      _turns.cancel();
+      _turns = _begin();
+    }
+  }
+
   Timer _begin() => Timer.periodic(widget.every, (_) => _turn());
 
   bool get _isSeen => _isInFront && (_app?.isInSight ?? true);

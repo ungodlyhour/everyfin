@@ -1,8 +1,8 @@
 import 'package:client/components/item_card.dart';
-import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/requests/outside_screen.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -90,7 +90,7 @@ void main() {
         expect(find.text('Season 1, on its way'), findsOneWidget);
         expect(find.text('Season 2, on its way'), findsOneWidget);
         expect(find.text('Episode 1 · Night 1'), findsNWidgets(2));
-        expect(find.text('On its way · 40% · about 00:15'), findsOneWidget);
+        expect(find.text('On its way · 40% · in about 8 minutes'), findsOneWidget);
         expect(find.text('Paused · 40%'), findsOneWidget);
         expect(find.byType(ProgressLine), findsNWidgets(4));
         await ctx.shoot('coming-outside $where');
@@ -122,7 +122,7 @@ void main() {
     testWidgets('follows them also when some of it is there already', (tester) async {
       final server = OutsideServer(series: newMedia(4, downloads: [_coming(1, 2)]));
       final ctx = await openOutside(tester, server, item: newOutsideSeries());
-      expect(find.text('On its way · 40% · about 00:15'), findsOneWidget);
+      expect(find.text('On its way · 40% · in about 8 minutes'), findsOneWidget);
 
       server.series = newMedia(4, downloads: [_coming(1, 2, status: 'paused')]);
       await ctx.settle(titleRefresh);
@@ -143,8 +143,27 @@ void main() {
   group('the page of a series of the library', () {
     final some = [_coming(1, 2), _coming(1, 4, status: 'queued', timeLeft: '00:00:00'), _coming(1, 5), _coming(3, 1)];
 
+    for (final (where, phone) in [('a TV', null), ('a phone', _phone)]) {
+      testWidgets('the minutes beside an episode go down on $where', (tester) async {
+        final ctx = await openOutside(
+          tester,
+          serverWith([_coming(1, 2, timeLeft: '00:00:08')]),
+          item: const BaseItemDto(_series),
+          answers: ownSeries([_episode(1)]),
+          phone: phone,
+        );
+        if (phone == null) {
+          await ctx.press([down, down]);
+        }
+        expect(find.textContaining('in about 3 minutes'), findsOneWidget);
+        await ctx.settle(const Duration(seconds: 58));
+        expect(find.textContaining('in about 2 minutes'), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
     for (final (where, phone, name) in [
-      ('a TV', null, 'S1 E7 · On its way · about 00:15'),
+      ('a TV', null, 'S1 E7 · On its way · in about 8 minutes'),
       ('a phone', _phone, 'Episode 7'),
     ]) {
       testWidgets('calls one without a name by its number on $where', (tester) async {
@@ -171,16 +190,16 @@ void main() {
       );
 
       expect(cards(tester), ['Night 1', 'Night 2', 'Night 3', 'Night 4', 'Night 5']);
-      expect(find.text('S1 E2 · On its way · about 00:15'), findsOneWidget);
+      expect(find.text('S1 E2 · On its way · in about 8 minutes'), findsOneWidget);
       expect(find.text('S1 E4 · Waits its turn'), findsOneWidget);
-      expect(find.text('S1 E5 · On its way · about 00:15'), findsOneWidget);
+      expect(find.text('S1 E5 · On its way · in about 8 minutes'), findsOneWidget);
       expect(find.text('Missing'), findsNothing);
       expect(find.byIcon(AppIcons.onItsWay), findsNWidgets(3));
       await ctx.shoot('coming-series a TV');
 
       await ctx.press([down, down, right, select]);
       expect(find.text('Season 1 · Episode 2'), findsOneWidget);
-      expect(find.text('On its way: 40%. It should be here about 00:15.'), findsOneWidget);
+      expect(find.text('On its way: 40%. You can watch it in about 8 minutes, at 00:09.'), findsOneWidget);
       await ctx.hold(select);
       expect(find.text('Season 1 · Episode 2'), findsOneWidget);
       await ctx.press([down]);
@@ -198,7 +217,7 @@ void main() {
       );
 
       expect(find.text('2. Night 2'), findsOneWidget);
-      expect(find.text('On its way · about 00:15'), findsNWidgets(2));
+      expect(find.text('On its way · in about 8 minutes'), findsNWidgets(2));
       expect(
         tester.getTopLeft(find.text('2. Night 2')).dy,
         inExclusiveRange(tester.getTopLeft(find.text('1. Night 1')).dy, tester.getTopLeft(find.text('3. Night 3')).dy),
@@ -220,7 +239,7 @@ void main() {
       server.series = newMedia(4, downloads: [_coming(1, 2, status: 'completed')]);
       await ctx.settle(titleRefresh);
       expect(asked(ctx), first + 1);
-      expect(find.text('S1 E2 · Getting ready · in a few minutes'), findsOneWidget);
+      expect(find.text('S1 E2 · Getting ready · in about 2 minutes'), findsOneWidget);
 
       episodes.add(_episode(2));
       server.series = newMedia(5);
@@ -244,7 +263,7 @@ void main() {
         item: const BaseItemDto(_series),
         answers: ownSeries([_episode(1), _episode(3)]),
       );
-      expect(find.text('S1 E2 · On its way · about 00:15'), findsOneWidget);
+      expect(find.text('S1 E2 · On its way · in about 8 minutes'), findsOneWidget);
       expect(cards(tester), ['Night 1', 'Night 2', 'Night 3']);
 
       server.series = newMedia(4, status4k: 4, downloads4k: [_coming(1, 2, status: 'paused')]);
@@ -309,7 +328,7 @@ void main() {
 
       expect(find.byType(SeasonScreen), findsOneWidget);
       expect(find.text('2. Night 2'), findsOneWidget);
-      expect(find.text('On its way · about 00:15'), findsOneWidget);
+      expect(find.text('On its way · in about 8 minutes'), findsOneWidget);
       expect(find.textContaining('2 episodes'), findsOneWidget);
       await ctx.shoot('coming-season a TV');
 

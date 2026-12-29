@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
@@ -30,13 +31,15 @@ class EpisodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final picture = pictureIn(context);
+    final arrival = ComingScope.find(context, episode)?.firstArrival;
     return PictureRow(
       pictureSize: picture,
       picture: ItemPicture(item: episode, artwork: episode.wide, width: picture.width),
       title: episode.isComing && episode.name == null
           ? nameByNumber(episode.indexNumber!)
           : [?episode.indexNumber?.toString(), ?episode.name].join('. '),
-      detail: _describe(context),
+      detail: arrival == null ? _describe(context) : null,
+      detailBuilder: arrival == null ? null : (line) => EveryMinute(builder: (context, _) => line(_describe(context))),
       sign: SessionScope.of(context).here == null
           ? null
           : HereSign(episode.id, padding: const EdgeInsetsDirectional.only(top: 1, end: 6)),

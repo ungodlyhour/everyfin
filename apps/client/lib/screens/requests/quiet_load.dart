@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/while_seen.dart';
-import '../../constants.dart';
 import '../../scope.dart';
 
 /// Asks the service for requests for something a page can do without. Without an answer nobody hears of it.
@@ -41,6 +40,7 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
   late final void Function() _stop;
   T? _answer;
   int _question = 0;
+  bool _isAsking = false;
 
   @override
   void initState() {
@@ -78,6 +78,7 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
   }
 
   Future<void> _ask(int question) async {
+    _isAsking = true;
     final logger = ServicesScope.of(context).logger;
     try {
       final answer = await widget.load();
@@ -86,11 +87,15 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
       }
     } on Exception catch (error) {
       logger.debug('The page does without the service for requests: $error');
+    } finally {
+      if (question == _question) {
+        _isAsking = false;
+      }
     }
   }
 
   void _keepUp() {
-    if (_answer case final answer? when widget.keepsUp!(answer)) {
+    if (_answer case final answer? when !_isAsking && widget.keepsUp!(answer)) {
       _load();
     }
   }

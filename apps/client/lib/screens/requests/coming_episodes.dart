@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/picture_card.dart';
 import '../../components/room.dart';
@@ -121,7 +122,7 @@ class _ComingCard extends StatelessWidget {
     size: size,
     isFocused: isFocused,
     title: [_nameEpisode(episode), ?episode.name].join(' · '),
-    detail: describeComing(download, now: ServicesScope.of(context).now()).join(' · '),
+    detailBuilder: (line) => EveryMinute(builder: (_, now) => line(describeComing(download, now: now).join(' · '))),
     picture: ColoredBox(
       color: Palette.surfaceRaised,
       child: Stack(

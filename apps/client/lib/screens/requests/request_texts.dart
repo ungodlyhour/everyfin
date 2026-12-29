@@ -2,7 +2,6 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/item_card.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import 'arrival_texts.dart';
@@ -93,15 +92,13 @@ List<_AskedSeasons> _findAsked(Report report, {required SeerrPerson me}) {
   ];
 }
 
-/// The sentence above the buttons, or two where that leaves out what someone would look for. [wasLoading] when the answer
-/// before this one still had a download.
+/// The sentence above the buttons, or two where that leaves out what someone would look for.
 String describeStanding(
   OutsideTitle title, {
   required SeerrPerson me,
   required Allowance allowance,
   required bool canAsk,
   required DateTime today,
-  bool wasLoading = false,
 }) {
   final report = title.normal;
   final isSeries = title.item.type == BaseItemKind.series;
@@ -112,7 +109,9 @@ String describeStanding(
   final usedUp = canAsk && !allowance.allows(1) ? _describeUsedUp(allowance, isSeries: isSeries, today: today) : null;
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
   final asked = _findAsked(report, me: me);
+  final endedAt = report.endedAt;
   final in4k = switch (title.in4k) {
+    Report(endedAt: final ended?) => [t('in_4k'), describeImport(ended, now: today)].join(' · '),
     Report(standing: Standing.loading, :final download) => [
       t('in_4k'),
       describeDownload(download, what: countEpisodes(download), now: today),
@@ -127,7 +126,7 @@ String describeStanding(
       ...asked.where((some) => some.request?.askerId == me.id).take(1).map(describe),
     ].join(' '),
     Standing.blocked => _join([t('request_blocked')]),
-    Standing.approved when wasLoading => t('request_download_ended'),
+    Standing.approved when endedAt != null => describeImport(endedAt, now: today),
     _ when asked.length > 1 => asked.take(2).map(describe).join(' '),
     _ when asked.isNotEmpty => [
       describe(asked.single),

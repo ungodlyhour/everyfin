@@ -18,6 +18,7 @@ class PictureCard extends StatelessWidget {
     required this.isFocused,
     this.detail,
     this.spoken,
+    this.detailBuilder,
     this.onPlay,
     this.hasTitle = true,
     this.isRound = false,
@@ -35,6 +36,9 @@ class PictureCard extends StatelessWidget {
 
   /// What a screen reader says in place of [title], where the picture has a name on it.
   final String? spoken;
+
+  /// For a line that changes by itself while the picture stays.
+  final Widget Function(Widget Function(String) line)? detailBuilder;
 
   /// For a card whose picture plays at once, while the rest of it opens a page.
   final VoidCallback? onPlay;
@@ -96,7 +100,8 @@ class PictureCard extends StatelessWidget {
         isFocused: isFocused,
       ),
     ),
-    if (detail case final String detail)
-      TextLine(detail, style: TextStyles.small.copyWith(fontSize: 13), isFocused: isFocused),
+    if (detailBuilder case final build?) build(_line) else if (detail case final String detail) _line(detail),
   ];
+
+  Widget _line(String words) => TextLine(words, style: TextStyles.small.copyWith(fontSize: 13), isFocused: isFocused);
 }

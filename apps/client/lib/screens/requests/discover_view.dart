@@ -3,11 +3,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
+import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelves_with_heading.dart';
 import '../../components/while_seen.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../input/hands.dart';
 import '../../scope.dart';
@@ -45,8 +45,15 @@ class _DiscoverViewState extends State<DiscoverView> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      WhileSeen(every: titleRefresh, onTurn: _session.discover.keepUp, child: _buildRows());
+  Widget build(BuildContext context) {
+    final discover = _session.discover;
+    final rows = _buildRows();
+    return Observe(
+      discover.shelves.revision,
+      builder: (_, _) =>
+          WhileSeen(every: discover.refreshAfter ?? requestRefresh, onTurn: discover.keepUp, child: rows),
+    );
+  }
 
   Widget _buildRows() => LoadView(
     load: _session.discover.load,

@@ -67,6 +67,20 @@ class Requests {
   /// service answers from now on.
   final acts = Observable(0);
 
+  /// An open page takes care of refreshing its title after a change, including one made from a menu.
+  final _pagesOf = <OutsideRef, Set<void Function(OutsideRef, TitleRequest?)>>{};
+
+  void Function() watchTitle(OutsideRef title, void Function(OutsideRef, TitleRequest?) refresh) {
+    final pages = _pagesOf[title] ??= {};
+    pages.add(refresh);
+    return () {
+      pages.remove(refresh);
+      if (pages.isEmpty) {
+        _pagesOf.remove(title);
+      }
+    };
+  }
+
   /// What became of those that waited until someone here decided or took them back, which a list on its way may not know
   /// yet. Null where someone else was quicker.
   final _settled = <_RequestKey, Standing?>{};
@@ -386,7 +400,11 @@ class Requests {
       );
     }
 
-    return title.foundAs(await findInLibrary(title.item, asked: asked), canBeKept: _canBeKept);
+    return title.foundAs(
+      await findInLibrary(title.item, asked: asked),
+      canBeKept: _canBeKept,
+      previous: shown == null ? null : (shown, now()),
+    );
   }
 
   /// Who could not ask for anything may have been given the right since.
@@ -593,8 +611,20 @@ class Requests {
     return (await _getTitle((kind: OutsideKind.series, number: number))).coming;
   }
 
+  /// Pages sharing a limit ask once. A change while waiting needs a fresh answer afterwards.
+  final _allowances = <OutsideKind, Future<Allowance>>{};
+
+  Future<Allowance> getAllowance(OutsideKind kind) =>
+      _allowances[kind] ??= _latestAllowance(kind).whenComplete(() => unawaited(_allowances.remove(kind)));
+
+  Future<Allowance> _latestAllowance(OutsideKind kind) async {
+    final asked = _turn;
+    final allowance = await _askAllowance(kind);
+    return asked == _turn ? allowance : _latestAllowance(kind);
+  }
+
   /// Without an answer as many as they like, because the service itself refuses what is too much.
-  Future<Allowance> getAllowance(OutsideKind kind) async {
+  Future<Allowance> _askAllowance(OutsideKind kind) async {
     final Allowance allowance;
     try {
       final (:films, :seasons) = await _connection.runWithoutPictures(
@@ -669,7 +699,7 @@ class Requests {
   }
 
   /// More seasons go into their request that still waits, so that whoever decides sees one.
-  Future<void> _send(
+  Future<TitleRequest> _send(
     SeerrClient service,
     OutsideTitle title, {
     required bool is4k,
@@ -682,14 +712,17 @@ class Requests {
       try {
         await _requireSame(service, waiting);
         final changed = await service.changeSeasons(waiting, {...waiting.seasons, ...seasons}.toList()..sort());
-        return _compare(changed, seasons);
+        _compare(changed, seasons);
+        return changed;
       } on SeerrRefused catch (error) {
         if (error.reason != Refusal.decided && error.reason != Refusal.gone) {
           rethrow;
         }
       }
     }
-    _compare(await service.ask(ref, is4k: is4k, seasons: seasons, match: match), seasons);
+    final sent = await service.ask(ref, is4k: is4k, seasons: seasons, match: match);
+    _compare(sent, seasons);
+    return sent;
   }
 
   /// It leaves out what someone else has asked for meanwhile, without a word.
@@ -762,6 +795,7 @@ class Requests {
   Future<void> retry(TitleRequest request) => _change(request.title, (service) async {
     await _requireSame(service, request);
     await service.retry(request.id);
+    return null;
   });
 
   /// Another service can have the number of [request] for something else. So once one has taken over, it is looked at
@@ -795,16 +829,28 @@ class Requests {
       rethrow;
     }
     _settled[key] = becomes;
+    return null;
   });
 
   /// Whatever was asked before this is out of date by then, also when it was refused.
-  Future<void> _change(OutsideRef title, Future<void> Function(SeerrClient service) change) async {
+  Future<void> _change(OutsideRef title, Future<TitleRequest?> Function(SeerrClient service) change) async {
+    TitleRequest? sent;
     try {
-      await _connection.runWithoutPictures(change);
+      sent = await _connection.runWithoutPictures(change);
     } finally {
       _changed[outsideId(title.kind, title.number)] = _turn + 1;
       _askAnew();
-      unawaited(_getTitle(title).then<void>((_) {}, onError: (Object error) => _logger.debug('Not renewed: $error')));
+      // Other films share this film's limit, and other series this series' limit.
+      for (final MapEntry(:key, value: pages) in _pagesOf.entries) {
+        if (key.kind == title.kind) {
+          for (final refresh in pages) {
+            refresh(title, sent);
+          }
+        }
+      }
+      if (!_pagesOf.containsKey(title)) {
+        unawaited(_getTitle(title).then<void>((_) {}, onError: (Object error) => _logger.debug('Not renewed: $error')));
+      }
     }
   }
 
@@ -842,6 +888,9 @@ class Requests {
         limit: limit,
       ),
     );
+    if (filter == RequestFilter.waiting && asked == _turn && (_connection.person?.canDecide ?? false)) {
+      waiting.value = answer.total;
+    }
     final entries = [for (final (:request, :report) in answer.entries) (request: request, report: _tell(report))];
     _learn(_summarizeTitles(entries), asked: asked);
     _followKept(entries.map((entry) => entry.report));

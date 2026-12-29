@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/row_list.dart';
-import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
@@ -85,20 +84,45 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a request line counts down before the next refresh', (tester) async {
+    final server = DiscoverServer([
+      Wish(
+        1,
+        status: 2,
+        downloads: [
+          {...halfThere, 'timeLeft': '00:00:08'},
+        ],
+      ),
+    ]);
+    final ctx = await startWith(tester, server);
+    openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.all);
+    await ctx.settle();
+    expect(find.text('On its way · 40% · in about 3 minutes'), findsOneWidget);
+    await ctx.settle(const Duration(seconds: 58));
+    expect(find.text('On its way · 40% · in about 2 minutes'), findsOneWidget);
+    await ctx.finish();
+  });
+
   for (final (where, phone, textScale, states, sign) in [
     (
       'a TV',
       null,
       1.0,
-      ['On its way · 40% · about 00:15', 'Paused · 40%', 'On its way · 40% · the first about 00:15'],
+      ['On its way · 40% · in about 8 minutes', 'Paused · 40%', 'On its way · 40% · the first in about 8 minutes'],
       null,
     ),
-    ('a phone', const Size(390, 844), 1.0, ['40% · about 00:15', 'Paused · 40%', '40% · about 00:15'], 'On its way'),
+    (
+      'a phone',
+      const Size(390, 844),
+      1.0,
+      ['40% · in about 8 minutes', 'Paused · 40%', '40% · in about 8 minutes'],
+      'On its way',
+    ),
     (
       'a phone with large texts',
       const Size(390, 844),
       2.0,
-      ['about 00:15', 'Paused · 40%', 'about 00:15'],
+      ['in about 8 minutes', 'Paused · 40%', 'in about 8 minutes'],
       'On its way · 40%',
     ),
   ]) {
@@ -151,7 +175,28 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('follows a download, but not what waits for a yes, nor what is over', (tester) async {
+  for (final available in [false, true]) {
+    testWidgets(
+      'another decision empties the waiting list and count for a film ${available ? 'already here' : 'outside'}',
+      (tester) async {
+        final wish = Wish(1, mediaStatus: available ? 5 : 2);
+        final ctx = await startWith(tester, DiscoverServer([wish]));
+        openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.waiting);
+        await ctx.settle();
+        expect(ctx.tabs.first, 'Waiting 1');
+        expect(find.text(available ? 'Arrived' : 'Waiting for approval'), findsOneWidget);
+        final counts = ctx.server.to('/api/v1/request/count').length;
+        wish.status = 2;
+        await ctx.settle(requestRefresh);
+        expect(find.text('Nothing is waiting'), findsOneWidget);
+        expect(ctx.tabs.first, 'Waiting');
+        expect(ctx.server.to('/api/v1/request/count'), hasLength(counts));
+        await ctx.finish();
+      },
+    );
+  }
+
+  testWidgets('checks what waits every thirty seconds, a download every fifteen and then stops', (tester) async {
     final wish = Wish(2, status: 2, downloads: [halfThere]);
     final server = DiscoverServer([Wish(1), wish]);
     final ctx = await startWith(tester, server);
@@ -159,8 +204,10 @@ void main() {
     await ctx.settle();
     int asked() => ctx.askedSeerr.where((path) => path == 'GET /request').length;
     final before = asked();
-    await ctx.settle(titleRefresh * 2);
+    await ctx.settle(titleRefresh);
     expect(asked(), before);
+    await ctx.settle(titleRefresh);
+    expect(asked(), before + 1);
 
     await ctx.press([up, right, down]);
     await ctx.press([down]);
@@ -169,7 +216,7 @@ void main() {
       {...halfThere, 'sizeLeft': 10, 'timeLeft': '00:01:00'},
     ];
     await ctx.settle(titleRefresh);
-    expect(find.text('On its way · 90% · in a few minutes'), findsOneWidget);
+    expect(find.text('On its way · 90% · in about 3 minutes'), findsOneWidget);
     expect(ctx.line, 'Wish 2');
 
     server.wishes.removeAt(0);

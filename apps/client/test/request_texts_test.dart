@@ -51,11 +51,7 @@ void main() {
         ),
         "It was on your server, but isn't there any more.",
       ),
-      (
-        'arrived a moment ago',
-        standingAt(Standing.there),
-        "It has arrived. It'll be in your library in a few minutes.",
-      ),
+      ('arrived a moment ago', standingAt(Standing.there), "It has arrived. It's being added to your library."),
       ('blocked', standingAt(Standing.blocked), "This can't be requested on your server."),
       ('loading, and nobody knows how far', standingAt(Standing.loading), 'On its way.'),
       (
@@ -315,18 +311,17 @@ void main() {
 
     test('knows a download that has ended from one that was never found', () {
       String describe({required bool wasLoading}) => describeStanding(
-        standingAt(Standing.approved),
+        OutsideTitle(
+          item: film,
+          normal: Report(standing: Standing.approved, endedAt: wasLoading ? today : null),
+        ),
         me: me,
         allowance: const Allowance(),
         canAsk: true,
         today: today,
-        wasLoading: wasLoading,
       );
 
-      expect(
-        describe(wasLoading: true),
-        "The download has ended. If all went well, it'll be in your library in a few minutes.",
-      );
+      expect(describe(wasLoading: true), "Getting ready. You can watch it in about 2 minutes, at 20:02.");
       expect(describe(wasLoading: false), 'Approved. Whoever runs your server takes care of it.');
     });
 

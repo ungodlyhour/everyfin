@@ -31,8 +31,15 @@ typedef OutsideFacts = ({OutsideTitle title, SeerrPerson me, Allowance allowance
 Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item, {OutsideTitle? shown}) async {
   final session = SessionScope.of(context);
   final asked = session.requests.getAllowance(item.outside!.kind);
-  final title = await session.requests.getTitle(item, shown: shown);
-  return _complete(session, title, await asked);
+  final OutsideTitle title;
+  final Allowance allowance;
+  try {
+    title = await session.requests.getTitle(item, shown: shown);
+  } finally {
+    // Also finish the other half of a failed refresh before trying again.
+    allowance = await asked;
+  }
+  return _complete(session, title, allowance);
 }
 
 /// The same for a film or series of ours. Null when there can be nothing more to ask for.

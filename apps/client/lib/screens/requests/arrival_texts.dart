@@ -33,19 +33,37 @@ bool _saysHowFar(DownloadStage stage, double progress) => switch (stage) {
   _ => progress > 0,
 };
 
-/// `about 9:40 pm`, `in a few minutes`, `about 1:00 am tomorrow` or `on Thursday`: the further away, the rougher. Null
+/// Rounded up. Null from an hour on.
+int? _minutesUntil(DateTime arrival, {required DateTime now}) {
+  final left = arrival.difference(now);
+  if (left <= Duration.zero || left >= const Duration(hours: 1)) {
+    return null;
+  }
+  final step = left <= nearArrival ? 1 : 5;
+  return (left.inMicroseconds / Duration.microsecondsPerMinute / step).ceil() * step;
+}
+
+/// `in about 4 minutes`, `about 9:40 pm`, `about 1:00 am tomorrow` or `on Thursday`: the further away, the rougher. Null
 /// when that should have been by [now].
-String? describeArrival(DateTime? arrival, {required DateTime now}) {
-  if (arrival == null || arrival.isBefore(now)) {
+String? describeArrival(DateTime? arrival, {required DateTime now, bool withClock = false}) {
+  if (arrival == null || !arrival.isAfter(now)) {
     return null;
   }
 
-  final left = arrival.difference(now);
-  if (left < soonArrival) {
-    return t('arrival_soon');
+  if (_minutesUntil(arrival, now: now) case final minutes?) {
+    final when = plural('arrival_minutes', minutes);
+    if (!withClock) {
+      return when;
+    }
+    final time = _roundUp(arrival.toLocal(), step: const Duration(minutes: 1));
+    final clock = formatTime(time);
+    return t('arrival_at', {
+      'when': when,
+      'time': daysBetween(now.toLocal(), time) == 0 ? clock : t('ready_tomorrow', {'time': clock}),
+    });
   }
 
-  final time = _roundUp(arrival.toLocal(), step: _stepAt(left));
+  final time = _roundUp(arrival.toLocal(), step: _stepAt(arrival.difference(now)));
   return switch (daysBetween(now.toLocal(), time)) {
     0 => t('arrival_about', {'time': formatTime(time)}),
     // Few would know which day a midnight of tomorrow belongs to.
@@ -95,9 +113,13 @@ List<String> captionComing(Download? download, {required DateTime now}) => switc
   null => [nameStage(download), ?describeShareOf(download)],
 };
 
-/// Only of what is being loaded. Of all else, what happens to it matters more.
-String? _firstToWatch(Download? download, {required DateTime now}) =>
-    download?.stage == DownloadStage.loading ? describeArrival(download!.firstArrival, now: now) : null;
+/// Of all else, what happens to it matters more.
+String? _firstToWatch(Download? download, {required DateTime now}) => describeArrival(briefArrival(download), now: now);
+
+DateTime? briefArrival(Download? download) => switch (download?.stage) {
+  DownloadStage.loading || DownloadStage.importing => download!.firstArrival,
+  _ => null,
+};
 
 /// What happens to it and how far it is, for a screen reader, as far as [said] leaves that to a sign and a line.
 String? describeUnsaid(Download? download, {required List<String> said}) {
@@ -111,13 +133,22 @@ List<String> describeComingShortly(Download download, {required DateTime now}) =
   ?describeArrival(download.firstArrival, now: now),
 ];
 
+/// When the last thing we heard was that a file was complete or close to it.
+String describeImport(DateTime endedAt, {required DateTime now}) {
+  final when = describeArrival(endedAt.add(importTime), now: now, withClock: true);
+  return [
+    '${t('coming_importing')}.',
+    if (when != null) plural('coming_watch', 1, {'when': when}),
+  ].join(' ');
+}
+
 /// In sentences, for the page of a title: what happens to it, how far it is, and about when it is here, or else why nobody
 /// knows. It names [what] is on its way, where that is not all of it.
 String describeDownload(Download? download, {String? what, required DateTime now}) {
   final facts = [?what, ?describeShareOf(download)].join(', ');
   return [
     '${[nameStage(download), if (facts.isNotEmpty) facts].join(': ')}.',
-    if (download != null) _describeArrivals(download, now: now) ?? _explain(download),
+    if (download != null) ?_describeArrivals(download, now: now) ?? _explain(download),
   ].join(' ');
 }
 
@@ -135,21 +166,22 @@ String? countEpisodes(Download? download, {String? seasons}) {
 
 /// Null when that is not known of any.
 String? _describeArrivals(Download download, {required DateTime now}) {
-  final first = describeArrival(download.firstArrival, now: now);
-  final last = describeArrival(download.lastArrival, now: now);
+  final first = describeArrival(download.firstArrival, now: now, withClock: true);
+  final last = describeArrival(download.lastArrival, now: now, withClock: true);
+  final isNear = (download.firstArrival?.difference(now) ?? longestArrival) < const Duration(hours: 1);
+  final count = max(1, download.episodes.length);
   return switch ((first, last)) {
     (null, _) => null,
     (final first?, null) => t('coming_first_arrives', {'when': first}),
-    (final first?, final last?) when first == last => plural('coming_arrives', max(1, download.episodes.length), {
-      'when': first,
-    }),
+    (final first?, final last?) when first == last && isNear => plural('coming_watch', count, {'when': first}),
+    (final first?, final last?) when first == last => plural('coming_arrives', count, {'when': first}),
     (final first?, final last?) => t('coming_first_and_last', {'first': first, 'last': last}),
   };
 }
 
-String _explain(Download download) => switch (download.stage) {
-  DownloadStage.loading || DownloadStage.importing when !download.isLate => t('coming_no_telling'),
-  DownloadStage.loading || DownloadStage.importing => t('coming_late_detail'),
+String? _explain(Download download) => switch (download.stage) {
+  DownloadStage.loading => t('coming_no_telling'),
+  DownloadStage.importing => download.isLate ? t('coming_late_detail') : null,
   DownloadStage.waiting => t('coming_waiting_detail'),
   DownloadStage.delayed => t('coming_delayed_detail'),
   DownloadStage.stalled => t('coming_stalled_detail'),

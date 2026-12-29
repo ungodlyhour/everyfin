@@ -112,15 +112,7 @@ const calmTurn = Duration(seconds: 15);
 /// How long nobody may have pressed anything for that, so that no press meant for the page answers a question.
 const calmDelay = Duration(seconds: 4);
 
-/// How often the page of a title that is under way asks how it stands. Seerr itself asks Radarr and Sonarr once a minute.
-const titleRefresh = Duration(minutes: 1);
-
-/// How long Radarr and Sonarr may take to find what was approved. Then it is not to be had just now.
-const searchTime = Duration(hours: 1);
-
-/// To which times it is rounded up when something from outside arrives, by how far away that is, as nobody knows it to the
-/// minute. Whatever is nearer than the shortest time is only soon.
-const soonArrival = Duration(minutes: 10);
+/// From an hour away the time of day gets rougher, always rounded up.
 const arrivalSteps = [
   (within: Duration(hours: 1), step: Duration(minutes: 5)),
   (within: Duration(hours: 4), step: Duration(minutes: 15)),

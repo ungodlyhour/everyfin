@@ -125,9 +125,23 @@ class Discover {
     await shelves.reload(const {ShelfKind.ownRequests});
   }
 
+  Duration? get refreshAfter {
+    final now = _now();
+    Duration? after;
+    for (final entry in _ownEntries) {
+      final wait = entry.refreshAfter(now);
+      if (wait != null && (after == null || wait < after)) {
+        after = wait;
+      }
+    }
+    return after;
+  }
+
+  bool _isAsking = false;
+
   /// Asks again for what this person requested, as long as some of it can stand otherwise by now.
   void keepUp() {
-    if (_own != null && _ownEntries.any((entry) => entry.standing.isUnderWay)) {
+    if (!_isAsking && _own != null && refreshAfter != null) {
       unawaited(_reloadOwn());
     }
   }
@@ -135,6 +149,7 @@ class Discover {
   /// Without an answer the row stays, or stays away.
   Future<void> _askForOwn() async {
     final question = ++_question;
+    _isAsking = true;
     try {
       final own = await _getOwn();
       if (question == _question) {
@@ -142,6 +157,10 @@ class Discover {
       }
     } on Exception catch (error) {
       _logger.debug('Nobody knows what they asked for: $error');
+    } finally {
+      if (question == _question) {
+        _isAsking = false;
+      }
     }
   }
 

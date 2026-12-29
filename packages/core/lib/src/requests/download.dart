@@ -25,9 +25,6 @@ enum DownloadStage {
 /// Those that lead into the library by themselves.
 const _moving = {DownloadStage.loading, DownloadStage.importing, DownloadStage.waiting};
 
-/// Those that can come to their end between two answers.
-const _ending = {DownloadStage.loading, DownloadStage.importing};
-
 typedef EpisodeRef = ({int season, int number, String? name});
 
 /// One file, or a whole season in one.
@@ -39,6 +36,7 @@ class ComingFile {
     this.left = 0,
     this.timeLeft,
     this.arrivesAt,
+    this.completedAt,
     this.isLate = false,
     this.episodes = const [],
   });
@@ -57,6 +55,9 @@ class ComingFile {
   /// About when it is in the library. Null where that is not worth saying. See [ArrivalTimes].
   final DateTime? arrivesAt;
 
+  /// When first seen whole, even after the estimate has passed.
+  final DateTime? completedAt;
+
   /// Whether it takes longer to get into the library than it should.
   final bool isLate;
 
@@ -74,16 +75,18 @@ class ComingFile {
   /// What somebody sees of it.
   Object get _look => (id, stage, size, left, arrivesAt, isLate, episodes.length);
 
-  ComingFile _with({DateTime? arrivesAt, bool? isLate, List<EpisodeRef>? episodes}) => ComingFile(
-    id: id,
-    stage: stage,
-    size: size,
-    left: left,
-    timeLeft: timeLeft,
-    arrivesAt: arrivesAt ?? this.arrivesAt,
-    isLate: isLate ?? this.isLate,
-    episodes: episodes ?? this.episodes,
-  );
+  ComingFile _with({required DateTime? arrivesAt, DateTime? completedAt, bool? isLate, List<EpisodeRef>? episodes}) =>
+      ComingFile(
+        id: id,
+        stage: stage,
+        size: size,
+        left: left,
+        timeLeft: timeLeft,
+        arrivesAt: arrivesAt,
+        completedAt: completedAt ?? this.completedAt,
+        isLate: isLate ?? this.isLate,
+        episodes: episodes ?? this.episodes,
+      );
 }
 
 /// What is on its way into the library of a title, or of some episodes of it.
@@ -112,6 +115,9 @@ class Download {
 
   /// See [ComingFile.isLate], where nothing else is on its way.
   bool get isLate => stage == DownloadStage.importing && files.any((file) => file.isLate);
+
+  /// When the first complete file was seen.
+  DateTime? get firstComplete => ([for (final file in files) ?file.completedAt]..sort()).firstOrNull;
 
   /// When the first of it is in the library.
   DateTime? get firstArrival => _arrivals.firstOrNull;
@@ -144,7 +150,7 @@ class Download {
     final some = [
       for (final file in files)
         if (file.episodes.where(isWanted).toList() case final episodes when episodes.isNotEmpty)
-          file._with(episodes: episodes),
+          file._with(episodes: episodes, arrivesAt: file.arrivesAt),
     ];
     return some.isEmpty ? null : Download(some, isCut: isCut);
   }
@@ -165,10 +171,13 @@ class Download {
 
   /// Whether it can have come to its end when nothing is heard of it any more. One in the middle of it, or that was not
   /// moving, was rather taken back, or pushed out of a full list.
-  bool canBeOver(DateTime now) => switch (firstArrival) {
-    final DateTime arrival => arrival.difference(now) <= importLimit,
-    null => files.any((file) => _ending.contains(file.stage) && (file.size == 0 || file.left < file.size)),
-  };
+  bool canBeOver(DateTime now) => files.any(
+    (file) =>
+        file.stage == DownloadStage.importing ||
+        (file.stage == DownloadStage.loading &&
+            (file.size == 0 || file.left < file.size) &&
+            (file.arrivesAt == null || file.arrivesAt!.difference(now) <= importLimit)),
+  );
 
   /// Whether nobody would see a difference to [other].
   bool isLike(Download? other) =>
@@ -185,8 +194,7 @@ class ArrivalTimes {
 
   final DateTime Function() _now;
 
-  /// What was told of each file.
-  final _told = <String, DateTime>{};
+  final _estimates = <String, _Estimate>{};
 
   /// Since when each is known to be here as a whole. How long it has been before that nobody says.
   final _whole = <String, DateTime>{};
@@ -199,24 +207,68 @@ class ArrivalTimes {
 
   ComingFile _tellFile(ComingFile file, {required DateTime now}) {
     if (file.stage == DownloadStage.importing) {
-      final isLate = now.difference(_whole[file.id] ??= now) > importLimit;
-      return isLate ? file._with(isLate: true) : file._with(arrivesAt: now.add(importTime));
+      _estimates.remove(file.id);
+      final since = _whole[file.id] ??= now;
+      final ready = since.add(importTime);
+      return file._with(
+        completedAt: since,
+        arrivesAt: ready.isAfter(now) ? ready : null,
+        isLate: now.difference(since) > importLimit,
+      );
     }
 
     _whole.remove(file.id);
     if (!file._hasGuess) {
+      _estimates.remove(file.id);
       return file;
     }
 
-    final guess = now.add(file.timeLeft! + importTime);
-    final told = _told[file.id];
-    final isKept = told != null && told.isAfter(now) && guess.difference(told).abs() <= _slackUntil(told, now: now);
-    return file._with(arrivesAt: isKept ? told : _told[file.id] = guess);
+    final estimate = _estimates[file.id] ??= _Estimate();
+    final arrival = estimate.update(file, now: now);
+    return file._with(arrivesAt: arrival.isAfter(now) ? arrival : null);
   }
+}
 
-  /// The nearer it is, the closer it has to be.
-  static Duration _slackUntil(DateTime told, {required DateTime now}) {
-    final slack = told.difference(now) * arrivalSlack;
-    return slack < importTime ? importTime : slack;
+/// A second look at the same figures from Seerr is neither a new guess nor confirmation of a change of speed.
+class _Estimate {
+  (DownloadStage, int, int, Duration?)? _sample;
+  DateTime? _told;
+  int _direction = 0;
+  bool _reversing = false;
+
+  DateTime update(ComingFile file, {required DateTime now}) {
+    final sample = (file.stage, file.size, file.left, file.timeLeft);
+    final told = _told;
+    if (told != null && _sample == sample) {
+      return told;
+    }
+    _sample = sample;
+    final guess = now.add(file.timeLeft! + importTime);
+    if (told == null || !told.isAfter(now)) {
+      _direction = 0;
+      _reversing = false;
+      return _told = guess;
+    }
+
+    final change = guess.difference(told);
+    final left = told.difference(now);
+    final near = left < nearArrival || guess.difference(now) < nearArrival;
+    final small = near
+        ? change.abs() < const Duration(minutes: 1)
+        : change.abs() <= arrivalMargin || change.abs() <= left * arrivalSlack;
+    if (small) {
+      _reversing = false;
+      return told;
+    }
+
+    // Take the first correction. Before going back the other way, wait for a second distinct reading.
+    final direction = change.isNegative ? -1 : 1;
+    if (near && direction == -_direction && !_reversing) {
+      _reversing = true;
+      return told;
+    }
+    _reversing = false;
+    _direction = direction;
+    return _told = guess;
   }
 }

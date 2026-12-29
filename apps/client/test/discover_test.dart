@@ -4,7 +4,6 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/spinner.dart';
-import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
@@ -219,10 +218,30 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('the row follows an approval, a long search and then a download', (tester) async {
+      final wish = Wish(1, askerId: 1);
+      final ctx = await openDiscover(tester, DiscoverServer([wish], permissions: 32));
+      int asked() => ctx.server.to('/api/v1/user/1/requests').length;
+      final before = asked();
+      wish.status = 2;
+      await ctx.settle(const Duration(seconds: 15));
+      expect(asked(), before);
+      await ctx.settle(const Duration(seconds: 15));
+      expect(asked(), before + 1);
+      wish.downloads = [halfThere];
+      await ctx.settle(const Duration(seconds: 45));
+      expect(asked(), before + 1);
+      await ctx.settle(const Duration(seconds: 15));
+      expect(find.text('in about 8 minutes'), findsOneWidget);
+      await ctx.settle(const Duration(seconds: 15));
+      expect(asked(), before + 3);
+      await ctx.finish();
+    });
+
     testWidgets('follows what is on its way for them, and about when it ends', (tester) async {
       final wish = Wish(1, askerId: 1, status: 2, downloads: [halfThere]);
       final ctx = await openDiscover(tester, DiscoverServer([wish], permissions: 32, rows: const [4]));
-      expect(find.text('about 00:15'), findsOneWidget);
+      expect(find.text('in about 8 minutes'), findsOneWidget);
       expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).progress, 0.4);
       expect(find.bySemanticsLabel(RegExp('On its way · 40%')), findsWidgets);
       await ctx.shoot('discover-loading');

@@ -70,6 +70,7 @@ class Report {
     this.serverId,
     this.isAvailableOrBlockedInSeerr,
     this.lastArrival,
+    this.endedAt,
   });
 
   final Standing standing;
@@ -93,6 +94,23 @@ class Report {
   /// When a season of it was last complete.
   final DateTime? lastArrival;
 
+  /// When a download that could have ended disappeared from this quality while the page was open.
+  final DateTime? endedAt;
+
+  Report _after(Report previous, DateTime now) {
+    if (standing != Standing.approved) {
+      return this;
+    }
+    final ended = switch (previous) {
+      Report(standing: Standing.loading, download: final download?) when download.canBeOver(now) =>
+        download.firstComplete ?? now,
+      _ => previous.endedAt,
+    };
+    return ended == null || now.difference(ended) > importLimit
+        ? this
+        : _with(download: download, seasons: seasons, endedAt: ended);
+  }
+
   /// The same with what is known of its download by now.
   Report withDownload(Download? download) => _with(download: download, seasons: seasons);
 
@@ -105,7 +123,12 @@ class Report {
     },
   );
 
-  Report _with({required Download? download, required Map<int, Standing> seasons, String? serverId}) => Report(
+  Report _with({
+    required Download? download,
+    required Map<int, Standing> seasons,
+    String? serverId,
+    DateTime? endedAt,
+  }) => Report(
     standing: standing,
     download: download,
     requests: requests,
@@ -113,6 +136,7 @@ class Report {
     serverId: serverId ?? this.serverId,
     isAvailableOrBlockedInSeerr: isAvailableOrBlockedInSeerr,
     lastArrival: lastArrival,
+    endedAt: endedAt ?? this.endedAt,
   );
 }
 
@@ -152,6 +176,13 @@ extension RequestStanding on RequestEntry {
       RequestStatus.approved => isLoading ? Standing.loading : Standing.approved,
     };
   }
+
+  Duration? refreshAfter(DateTime now) => switch (standing) {
+    Standing.loading => titleRefresh,
+    _ when request.status == RequestStatus.waiting => requestRefresh,
+    Standing.approved => now.difference(request.changedAt) > searchTime ? searchRefresh : requestRefresh,
+    _ => null,
+  };
 
   /// Of what was asked for alone.
   Download? get download => request.seasons.isEmpty ? report.download : report.download?.ofSeasons(request.seasons);
@@ -267,6 +298,55 @@ class OutsideTitle {
       (coming != null ||
           [normal, in4k].any((report) => [report.standing, ...report.seasons.values].any((one) => one.isUnderWay)));
 
+  /// Seerr can mark it available before the library can open it.
+  bool get awaitsLibrary =>
+      inLibrary == null && [normal, in4k].any((report) => report.isThere && report.serverId == null);
+
+  /// The last answer may still be about an earlier request or other seasons.
+  bool stillWaitingFor(TitleRequest sent) {
+    final answer = report(is4k: sent.is4k);
+    if (inLibrary != null || answer.standing == Standing.blocked) {
+      return false;
+    }
+
+    bool confirms(TitleRequest request) =>
+        request.isSame(sent) &&
+        !request.changedAt.isBefore(sent.changedAt) &&
+        (request.status == RequestStatus.declined || sent.seasons.every(request.seasons.contains));
+
+    final open = sent.seasons.isEmpty
+        ? _isOpen(answer.standing)
+        : sent.seasons.any((number) => _isOpen(answer.seasons[number]));
+    return open && !answer.requests.any(confirms);
+  }
+
+  Duration? refreshAfter(DateTime now, {TitleRequest? pending}) {
+    if (inLibrary != null) {
+      return null;
+    }
+    if (awaitsLibrary || coming != null || normal.endedAt != null || in4k.endedAt != null) {
+      return titleRefresh;
+    }
+    var after = pending != null && stillWaitingFor(pending) ? requestRefresh : null;
+    for (final report in [normal, in4k]) {
+      final states = [report.standing, ...report.seasons.values];
+      if (states.contains(Standing.loading)) {
+        return titleRefresh;
+      }
+      if (states.contains(Standing.waiting)) {
+        after = requestRefresh;
+      }
+      if (states.contains(Standing.approved)) {
+        after ??= searchRefresh;
+        final approved = report.requests.where((request) => request.status == RequestStatus.approved);
+        if (approved.isEmpty || approved.any((request) => now.difference(request.changedAt) <= searchTime)) {
+          after = requestRefresh;
+        }
+      }
+    }
+    return after;
+  }
+
   /// The same with what is known of both downloads by now.
   OutsideTitle withDownloads({required Download? normal, required Download? in4k}) => OutsideTitle(
     item: item,
@@ -282,19 +362,29 @@ class OutsideTitle {
 
   /// With our own item for it, and the numbers of the seasons we have. The service can be behind on those, but it knows
   /// best when only some episodes are there.
-  OutsideTitle foundAs(BaseItemDto? ours, {Iterable<int> ownSeasons = const [], bool canBeKept = false}) =>
-      OutsideTitle(
-        item: item,
-        normal: normal._having(ownSeasons),
-        in4k: in4k,
-        seasons: seasons,
-        outlook: outlook,
-        collection: collection,
-        isMatched: isMatched,
-        isAnswered: isAnswered,
-        inLibrary: ours,
-        canBeKept: canBeKept,
-      );
+  OutsideTitle foundAs(
+    BaseItemDto? ours, {
+    Iterable<int> ownSeasons = const [],
+    bool canBeKept = false,
+    (OutsideTitle, DateTime)? previous,
+  }) {
+    Report follow(Report report, {required bool is4k}) => switch (previous) {
+      (final shown, final now) when ours == null => report._after(shown.report(is4k: is4k), now),
+      _ => report,
+    };
+    return OutsideTitle(
+      item: item,
+      normal: follow(normal._having(ownSeasons), is4k: false),
+      in4k: follow(in4k, is4k: true),
+      seasons: seasons,
+      outlook: outlook,
+      collection: collection,
+      isMatched: isMatched,
+      isAnswered: isAnswered,
+      inLibrary: ours,
+      canBeKept: canBeKept,
+    );
+  }
 
   /// The seasons that can be asked for.
   List<int> openSeasons({required bool is4k}) => [

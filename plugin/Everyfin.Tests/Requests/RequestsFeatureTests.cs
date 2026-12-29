@@ -734,6 +734,27 @@ public sealed class RequestsFeatureTests : IAsyncLifetime
         return says!["mediaInfo"]!;
     }
 
+    [Theory]
+    [InlineData("movie")]
+    [InlineData("tv")]
+    public async Task With_Plex_the_download_changes_between_two_reads_of_the_library(string kind)
+    {
+        await MatchAnna();
+        var path = kind + "/19";
+        var episode = kind == "tv" ? new { seasonNumber = 1, episodeNumber = 2 } : null;
+        foreach (var left in new[] { 100, 77, 40, 0 })
+        {
+            var file = new { downloadId = "a", status = "downloading", size = 100, sizeLeft = left, timeLeft = "00:02:00", episode };
+            var mediaInfo = new { status = 3, downloadStatus = new[] { file } };
+            _seerr.Answers["GET " + path] = (200, JsonSerializer.Serialize(new { id = 19, mediaInfo }));
+            var media = await Media(path);
+            Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(file), media["downloadStatus"]![0]));
+            Assert.Null(media["jellyfinMediaId"]);
+            Assert.Equal(1, _reads);
+            _sut.Clock.Pass(TimeSpan.FromSeconds(15));
+        }
+    }
+
     [Fact]
     public async Task A_film_request_keeps_Seerrs_own_status_for_each_quality_alongside_the_local_one()
     {

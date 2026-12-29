@@ -541,7 +541,7 @@ void main() {
       final (:server, :sut, connection: _, logger: _) = newContext({trending: loadingFor(60, timeLeft: '01:00:00')});
       await sut.newList(SeerrList.trending).take(20);
       final told = sut.reportOf(newOutside(2)).download!;
-      expect((told.progress, told.firstArrival), (0.4, DateTime.utc(2026, 12, 22, 1, 5)));
+      expect((told.progress, told.firstArrival), (0.4, DateTime.utc(2026, 12, 22, 1, 2)));
       final before = sut.revision.value;
 
       await sut.newList(SeerrList.trending).take(20);
@@ -775,6 +775,36 @@ void main() {
   });
 
   group('a title', () {
+    final sent = TitleRequest(
+      id: 7,
+      title: (kind: OutsideKind.film, number: 2),
+      status: RequestStatus.waiting,
+      is4k: false,
+      askerId: 1,
+      askerName: 'Zed',
+      askedAt: DateTime(2015),
+      changedAt: DateTime(2015),
+    );
+    for (final (name, standing, pending, expected) in [
+      ('free', Standing.free, null, null),
+      ('declined', Standing.declined, null, null),
+      ('still free after asking', Standing.free, sent, requestRefresh),
+      ('still declined after asking again', Standing.declined, sent, requestRefresh),
+      ('waiting for a decision', Standing.waiting, sent, requestRefresh),
+      ('downloading', Standing.loading, sent, titleRefresh),
+      ('blocked', Standing.blocked, sent, null),
+      ('failed', Standing.failed, sent, null),
+      ('waiting for the library', Standing.there, sent, titleRefresh),
+    ]) {
+      test('how often to look when $name', () {
+        final title = OutsideTitle(
+          item: newOutside(2),
+          normal: Report(standing: standing),
+        );
+        expect(title.refreshAfter(DateTime(2015), pending: pending), expected);
+      });
+    }
+
     test('comes with our own item, by number and never by name', () async {
       final (:server, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/movie/2': {...newTitle(2), 'originalTitle': 'Zwei'},
@@ -1625,6 +1655,28 @@ void main() {
 
       expect((await free.getAllowance(OutsideKind.film)).left, isNull);
       expect((await silent.getAllowance(OutsideKind.film)).left, isNull);
+    });
+
+    test('two film pages share the new limit after a slow answer from before a request', () async {
+      final late = Completer<Object?>();
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/user/2/quota': Sequence([
+          late,
+          {'movie': newQuota(limit: 2, used: 2, days: null)},
+        ]),
+        _ask: ApiResponse(201, newRequest(1)),
+        'GET /api/v1/movie/9': newTitle(9, status: 2, requests: [newRequest(1)]),
+      });
+      final first = sut.getAllowance(OutsideKind.film);
+      await pumpEventQueue();
+      await sut.ask(OutsideTitle(item: newOutside(9)), is4k: false);
+      final second = sut.getAllowance(OutsideKind.film);
+      await pumpEventQueue();
+      expect(server.to('/api/v1/user/2/quota'), hasLength(1));
+      late.complete({'movie': newQuota(limit: 2, used: 1)});
+      expect((await first).left, 0);
+      expect((await second).left, 0);
+      expect(server.to('/api/v1/user/2/quota'), hasLength(2));
     });
 
     test('that is used up still counts when nobody can say until when', () async {

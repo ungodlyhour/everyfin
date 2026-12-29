@@ -13,6 +13,7 @@ import '../screens/requests/arrival_texts.dart';
 import '../screens/requests/coming_episodes.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
+import 'clock.dart';
 import 'focus_frame.dart';
 import 'kept.dart';
 import 'picture_card.dart';
@@ -95,6 +96,18 @@ class ItemCard extends StatelessWidget {
       ? caption(item)
       : (title: item.name ?? '', detail: _join([formatAiring(item, now: now), item.channelName]));
 
+  DateTime? _arrival(BuildContext context) {
+    if (!item.isOutside) {
+      return ComingScope.find(context, item)?.firstArrival;
+    }
+    final entry = AskedFor.find(context, item);
+    if (entry != null) {
+      return entry.standing == Standing.loading ? briefArrival(entry.download) : null;
+    }
+    final report = SessionScope.of(context).requests.reportOf(item);
+    return report.standing == Standing.loading ? briefArrival(report.download) : null;
+  }
+
   /// Genres of music seldom have a picture, so their name becomes one.
   bool get _isNamePicture => item.type == BaseItemKind.musicGenre && item.poster == null;
 
@@ -103,6 +116,7 @@ class ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = item.isProgramme || item.isRecordingNow ? SessionScope.of(context).liveTv.now() : null;
     final caption = _caption(now);
+    final arrival = hasTitle && caption.detail != null ? _arrival(context) : null;
     // The time itself is another one with every press, and rows of what is on are only renewed every minute.
     final minute = now == null ? null : now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     final isUnaired = item.isMissing && item.isUnaired(ServicesScope.of(context).now());
@@ -115,22 +129,26 @@ class ItemCard extends StatelessWidget {
         hasTitle,
         isCountingNew,
         caption,
+        arrival,
         artwork,
         minute,
         isUnaired,
         onPlay != null,
         isChosen,
       ),
-      builder: () => _card(caption),
+      builder: () => _card(context, caption, arrival),
     );
   }
 
-  Widget _card(Caption caption) {
-    final (:title, :detail) = caption;
+  Widget _card(BuildContext context, Caption words, DateTime? arrival) {
+    final (:title, :detail) = words;
     return PictureCard(
       size: size,
       title: title,
       detail: detail,
+      detailBuilder: arrival == null
+          ? null
+          : (line) => EveryMinute(builder: (_, _) => line(caption(item).detail ?? '')),
       onPlay: onPlay,
       hasTitle: hasTitle && !_isNamePicture,
       isFocused: isFocused,

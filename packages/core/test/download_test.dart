@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 const _gigabyte = 1000000000;
@@ -77,7 +78,56 @@ void main() {
       tell(newFile(timeLeft: const Duration(minutes: 1)));
       now = start.add(const Duration(minutes: 7));
 
-      expect(tell(newFile(timeLeft: const Duration(minutes: 1))), now.add(const Duration(minutes: 6)));
+      expect(tell(newFile(done: 0.8, timeLeft: const Duration(minutes: 1))), now.add(const Duration(minutes: 3)));
+    });
+
+    test('the same figures from Seerr never put the clock back', () {
+      final file = newFile(timeLeft: const Duration(minutes: 2));
+      final first = tell(file);
+      expect(first, start.add(const Duration(minutes: 4)));
+      now = start.add(const Duration(seconds: 75));
+      expect(tell(file), first);
+      now = start.add(const Duration(minutes: 5));
+      expect(tell(file), isNull);
+    });
+
+    test('near the end a minute counts, but a change of direction has to last', () {
+      DateTime? at(int second, int left) {
+        now = start.add(Duration(seconds: second));
+        return tell(
+          newFile(
+            done: 0.4 + second / 1000,
+            timeLeft: Duration(seconds: left),
+          ),
+        );
+      }
+
+      final first = at(0, 240);
+      expect(at(15, 284), first); // 59 seconds later.
+      final later = start.add(const Duration(minutes: 7));
+      expect(at(30, 270), later); // A whole minute later.
+      expect(at(45, 180), later);
+      expect(at(60, 240), later);
+      expect(at(75, 150), later);
+      expect(at(75, 150), later); // A second reader of the same answer.
+      expect(at(90, 150), start.add(const Duration(minutes: 6)));
+    });
+
+    test('at ten minutes the wider margin still applies', () {
+      final first = tell(newFile(timeLeft: const Duration(minutes: 8)));
+      expect(tell(newFile(timeLeft: const Duration(minutes: 10))), first);
+      now = start.add(const Duration(seconds: 1));
+      expect(tell(newFile(timeLeft: const Duration(minutes: 11))), now.add(const Duration(minutes: 13)));
+    });
+
+    test('getting ready counts down from the first complete answer, then loses the time', () {
+      final whole = newFile(stage: DownloadStage.importing, done: 1);
+      final first = tell(whole);
+      now = start.add(const Duration(seconds: 90));
+      expect(tell(whole), first);
+      now = start.add(const Duration(minutes: 2));
+      expect(tell(whole), isNull);
+      expect(sut.tell(Download([whole])).isLate, isFalse);
     });
 
     test('of one file say nothing about another', () {
@@ -98,6 +148,32 @@ void main() {
       expect(late.isLate, isTrue);
       expect(late.firstArrival, isNull);
     });
+
+    for (final minutes in [5, 31]) {
+      test('leaving the queue after $minutes minutes keeps the original half-hour limit', () {
+        const item = BaseItemDto({});
+        final whole = Download([newFile(stage: DownloadStage.importing, done: 1)]);
+        sut.tell(whole);
+        now = start.add(Duration(minutes: minutes));
+        final download = sut.tell(whole);
+        expect(download.firstArrival, isNull);
+        expect(download.isLate, minutes > 30);
+        final shown = OutsideTitle(
+          item: item,
+          normal: Report(standing: Standing.loading, download: download),
+        );
+        final approved = OutsideTitle(
+          item: item,
+          normal: const Report(standing: Standing.approved),
+        );
+        final gone = approved.foundAs(null, previous: (shown, now));
+        expect(gone.normal.endedAt, minutes > 30 ? null : start);
+        now = start.add(importLimit + const Duration(seconds: 1));
+        final later = approved.foundAs(null, previous: (gone, now));
+        expect(later.normal.endedAt, isNull);
+        expect(later.refreshAfter(now), requestRefresh);
+      });
+    }
 
     test('begin anew when what was here is loaded once more', () {
       final whole = newFile(stage: DownloadStage.importing, done: 1);
@@ -168,6 +244,17 @@ void main() {
     expect(Download([file, other]).episodes, [newRef(1, 1), newRef(1, 2)]);
   });
 
+  test('a queued file with a short estimate says nothing about whether a download ended', () {
+    final download = ArrivalTimes(() => start).tell(
+      Download([
+        newFile(stage: DownloadStage.waiting, done: 0, timeLeft: const Duration(minutes: 3)),
+        newFile(id: 'b', timeLeft: hour),
+      ]),
+    );
+    expect(download.firstArrival, start.add(const Duration(minutes: 5)));
+    expect(download.canBeOver(start), isFalse);
+  });
+
   for (final (name, file, canBeOver) in [
     (
       'that was about to end',
@@ -178,6 +265,7 @@ void main() {
     ('of which nobody knew when', newFile(), true),
     ('that had not begun', newFile(stage: DownloadStage.waiting, done: 0), false),
     ('of which nobody knew anything', newFile(size: 0), true),
+    ('marked complete before the figures caught up', newFile(stage: DownloadStage.importing, done: 0), true),
     ('that was held up', newFile(stage: DownloadStage.importing, done: 1), true),
     for (final stage in [DownloadStage.paused, DownloadStage.stalled, DownloadStage.failed, DownloadStage.waiting])
       ('that was ${stage.name} in the middle of it', newFile(stage: stage), false),

@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:client/components/item_card.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/requests/outside_list.dart';
 import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/requests/request_actions.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +37,7 @@ void main() {
       ('something free', null, null, '2019'),
       ('something that waits', newMedia(2), AppIcons.schedule, 'Requested · 2019'),
       ('something approved', newMedia(3), AppIcons.schedule, 'Approved · 2019'),
-      ('a download', newMedia(3, downloads: [halfThere]), AppIcons.onItsWay, 'about 00:15'),
+      ('a download', newMedia(3, downloads: [halfThere]), AppIcons.onItsWay, 'in about 8 minutes'),
       ('something partly there', newMedia(4), AppIcons.partlyThere, 'Partly there · 2019'),
       ('something there', newMedia(5), AppIcons.play, '2019'),
       ('something declined', newMedia(1, requests: [newRequestAnswer(3)]), null, '2019'),
@@ -53,6 +56,35 @@ void main() {
         await ctx.finish();
       });
     }
+  });
+
+  testWidgets('a grid counts down without a new answer or rebuilding the pictures', (tester) async {
+    final server = OutsideServer(
+      film: newMedia(
+        3,
+        downloads: [
+          {...halfThere, 'timeLeft': '00:00:20'},
+        ],
+      ),
+    );
+    final ctx = TestContext(tester, server.answers);
+    await ctx.connectSeerr();
+    await ctx.start();
+    final item = newOutsideFilm();
+    await ctx.session.requests.getTitle(item);
+    openOutsideList(tester.element(find.byType(HomeShell)), title: 'Films', items: PagedList.of([item]));
+    await ctx.settle();
+    expect(find.text('in about 3 minutes'), findsOneWidget);
+    final picture = tester.widget<ItemPicture>(find.byType(ItemPicture));
+    for (final shown in ['in about 2 minutes', 'in about a minute']) {
+      await ctx.settle(const Duration(minutes: 1));
+      expect(find.text(shown), findsOneWidget);
+    }
+    await ctx.settle(const Duration(minutes: 1));
+    expect(find.text('On its way · 40%'), findsOneWidget);
+    expect(tester.widget<ItemPicture>(find.byType(ItemPicture)), same(picture));
+    expect(ctx.server.to('/api/v1/movie/11'), hasLength(1));
+    await ctx.finish();
   });
 
   group('for someone with tags, a card of something', () {

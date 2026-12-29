@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/artwork_image.dart';
+import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
@@ -18,7 +19,6 @@ import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/tabbed_view.dart';
 import '../../components/while_seen.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -223,13 +223,15 @@ class _RequestLinesState extends State<_RequestLines> {
       ..want(this, _titlesInSight);
   }
 
-  /// Asks again for the lines in sight, as long as one of them can stand otherwise by now. Not for those that wait for
-  /// somebody here to decide: for that list the service asks everything that downloads for it each time.
-  void _keepUp() {
-    bool canChange(RequestEntry entry) => _session.requests.standingOf(entry)?.isUnderWay ?? true;
-    if (widget.filter != RequestFilter.waiting && widget.list.find(canChange, near: _index) != null) {
-      _session.requests.renewList(widget.list, widget.filter);
+  /// The fastest changing request in the pages around the highlight sets the pace.
+  Duration? get _refreshAfter {
+    final now = ServicesScope.of(context).now();
+    for (final after in [titleRefresh, requestRefresh, searchRefresh]) {
+      if (widget.list.find((entry) => entry.refreshAfter(now) == after, near: _index) != null) {
+        return after;
+      }
     }
+    return null;
   }
 
   BaseItemDto? _cardAt(int index) => switch (widget.list[index]) {
@@ -263,8 +265,18 @@ class _RequestLinesState extends State<_RequestLines> {
   };
 
   @override
-  Widget build(BuildContext context) =>
-      WhileSeen(every: titleRefresh, onTurn: _keepUp, child: _count == 0 ? _buildEmpty() : _buildLines(context));
+  Widget build(BuildContext context) {
+    final after = _refreshAfter;
+    return WhileSeen(
+      every: after ?? requestRefresh,
+      onTurn: () {
+        if (after != null) {
+          _session.requests.renewList(widget.list, widget.filter);
+        }
+      },
+      child: _count == 0 ? _buildEmpty() : _buildLines(context),
+    );
+  }
 
   Widget _buildEmpty() => QuietPanel(
     focusNode: widget.focusNode,
@@ -343,8 +355,14 @@ class _State extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Room(:isNarrow) = Room.of(context);
     final now = ServicesScope.of(context).now();
+    return standing == Standing.loading
+        ? EveryMinute(builder: (context, now) => _build(context, now: now))
+        : _build(context, now: now);
+  }
+
+  Widget _build(BuildContext context, {required DateTime now}) {
+    final Room(:isNarrow) = Room.of(context);
     final coming = isNarrow ? describeComingBriefly(download, now: now) : describeComing(download, now: now);
     // Large texts have room for the time alone, and the line says how far it is.
     final shown = isNarrow && RoomText.isLarge(context) ? captionComing(download, now: now) : coming;

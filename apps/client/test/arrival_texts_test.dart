@@ -25,11 +25,17 @@ void main() {
 
   group('describeArrival', () {
     for (final (arrival, text) in [
-      (at(20, 0), 'in a few minutes'),
-      (at(20, 9), 'in a few minutes'),
-      (at(20, 11), 'about 8:15 pm'),
-      (at(20, 41), 'about 8:45 pm'),
-      (at(20, 55), 'about 8:55 pm'),
+      (at(20, 0), null),
+      (at(20, 0).add(const Duration(milliseconds: 1)), 'in about a minute'),
+      (at(20, 1), 'in about a minute'),
+      (at(20, 1).add(const Duration(milliseconds: 1)), 'in about 2 minutes'),
+      (at(20, 9), 'in about 9 minutes'),
+      (at(20, 10), 'in about 10 minutes'),
+      (at(20, 11), 'in about 15 minutes'),
+      (at(20, 41), 'in about 45 minutes'),
+      (at(20, 55), 'in about 55 minutes'),
+      (at(20, 59), 'in about 60 minutes'),
+      (at(21, 0), 'about 9:00 pm'),
       (at(21, 37), 'about 9:45 pm'),
       (at(23, 50), 'about midnight'),
       (at(0, 20, days: 1), 'about 12:30 am tomorrow'),
@@ -45,6 +51,19 @@ void main() {
         expect(describeArrival(arrival, now: now), text);
       });
     }
+
+    test('only the page has both times, also over midnight and on a 24-hour clock', () {
+      final download = newDownload(progress: 0.23, arrivals: [at(0, 1, days: 1).toUtc()]);
+      final late = at(23, 57);
+      expect(
+        describeDownload(download, now: late),
+        'On its way: 23%. You can watch it in about 4 minutes, at 12:01 am tomorrow.',
+      );
+      expect(captionComing(download, now: late), ['in about 4 minutes']);
+      addTearDown(() => showTimes(is24Hour: false));
+      showTimes(is24Hour: true);
+      expect(describeDownload(download, now: late), endsWith('in about 4 minutes, at 00:01 tomorrow.'));
+    });
 
     test('says the time as everywhere else', () {
       addTearDown(() => showTimes(is24Hour: false));
@@ -69,7 +88,8 @@ void main() {
       test('never says $name', () {
         final now = again!.subtract(Duration(minutes: before));
 
-        expect(describeArrival(now.add(Duration(minutes: left)), now: now), 'about ${formatTime(again.add(hour))}');
+        final time = now.add(Duration(minutes: left));
+        expect(describeDownload(newDownload(arrivals: [time]), now: now), contains(formatTime(again.add(hour))));
       }, skip: skip);
     }
 
@@ -77,8 +97,8 @@ void main() {
       final now = again!.subtract(const Duration(minutes: 50));
 
       expect(
-        describeArrival(now.add(const Duration(minutes: 20)), now: now),
-        'about ${formatTime(again.subtract(const Duration(minutes: 30)))}',
+        describeDownload(newDownload(arrivals: [now.add(const Duration(minutes: 20))]), now: now),
+        contains(formatTime(again.subtract(const Duration(minutes: 30)))),
       );
     }, skip: skip);
   });
@@ -124,9 +144,9 @@ void main() {
       (
         'getting ready',
         newDownload(stage: DownloadStage.importing, progress: 1, arrivals: [at(20, 5)]),
-        'Getting ready. It should be here in a few minutes.',
-        'Getting ready · in a few minutes',
-        'Getting ready',
+        'Getting ready. You can watch it in about 5 minutes, at 8:05 pm.',
+        'Getting ready · in about 5 minutes',
+        'in about 5 minutes',
       ),
       (
         'held up',

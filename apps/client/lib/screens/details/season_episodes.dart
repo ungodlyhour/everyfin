@@ -67,14 +67,14 @@ class SeasonEpisodes extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, List<BaseItemDto>? loaded) {
-    final now = ServicesScope.of(context).now();
+    final now = ServicesScope.of(context).now;
     final coming = ComingScope.of(context);
     final episodes = loaded == null ? null : withComing(loaded, coming, season: season);
     return ShelfRow(
       title: t('episodes'),
       items: episodes,
       shape: CardShape.wide,
-      caption: (episode) => captionEpisode(episode, now, coming: ComingScope.find(context, episode)),
+      caption: (episode) => captionEpisode(episode, now(), coming: ComingScope.find(context, episode)),
       focusNode: focusNode,
       initialIndex: switch ((episodes, place.line)) {
         (null, _) => 0,

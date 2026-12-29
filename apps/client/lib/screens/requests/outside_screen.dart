@@ -12,8 +12,8 @@ import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
+import '../../components/steady_height.dart';
 import '../../components/while_seen.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -42,6 +42,8 @@ class OutsideScreen extends StatefulWidget {
   State<OutsideScreen> createState() => _OutsideScreenState();
 }
 
+enum _Refresh { title, allowance }
+
 class _OutsideScreenState extends State<OutsideScreen> {
   late final Session _session = SessionScope.of(context);
   final _reload = Observable(0);
@@ -50,16 +52,25 @@ class _OutsideScreenState extends State<OutsideScreen> {
   /// What is on the page.
   OutsideFacts? _facts;
 
-  /// Whether something has changed since then.
-  bool _isOld = true;
+  /// What has changed since then.
+  _Refresh? _needed;
 
-  /// When the download has ended while the page was open.
-  DateTime? _endedAt;
+  /// The request the service accepted but has not yet shown on the page.
+  TitleRequest? _pending;
+  Future<OutsideFacts>? _asking;
   bool _isMakingWay = false;
 
-  /// Goes up whenever the page asks.
-  int _question = 0;
-  bool _isAsking = false;
+  /// A new answer must not put another button under a finger.
+  final _pointers = <int>{};
+  Completer<void>? _released;
+
+  void _lift(int pointer) {
+    _pointers.remove(pointer);
+    if (_pointers.isEmpty) {
+      _released?.complete();
+      _released = null;
+    }
+  }
 
   @override
   void initState() {
@@ -68,13 +79,28 @@ class _OutsideScreenState extends State<OutsideScreen> {
       _session.requests.revision.listen((_) => _compare()),
       _session.seerr.state.listen((state) => state == SeerrState.on ? _askAgain() : null),
       // It can end long after someone stopped waiting for it. After a no the page may have been behind.
-      if (widget.item.type != BaseItemKind.person) _session.requests.acts.listen((_) => _askAgain()),
+      if (widget.item.type != BaseItemKind.person) ...[
+        _session.requests.watchTitle(widget.item.outside!, (changed, sent) {
+          if (changed == widget.item.outside) {
+            _pending = sent;
+            _askAgain();
+          } else if (_facts?.allowance.limit != null) {
+            _needed ??= _Refresh.allowance;
+            _reload.value++;
+          }
+        }),
+        _session.seerr.moves.listen((_) {
+          _pending = null;
+          _askAgain();
+        }),
+      ],
       ?ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {})),
     ];
   }
 
   @override
   void dispose() {
+    _released?.complete();
     for (final stop in _stops) {
       stop();
     }
@@ -82,12 +108,15 @@ class _OutsideScreenState extends State<OutsideScreen> {
   }
 
   void _askAgain() {
-    _isOld = true;
+    _needed = _Refresh.title;
     _reload.value++;
   }
 
+  Duration? _every(OutsideTitle title) =>
+      title.refreshAfter(_now(), pending: _pending) ?? (_needed == _Refresh.title ? requestRefresh : null);
+
   void _keepUp() {
-    if (_facts case final facts? when facts.title.isUnderWay) {
+    if (_asking == null && _every(_facts!.title) != null) {
       _askAgain();
     }
   }
@@ -97,7 +126,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
   void _compare() {
     final shown = _facts?.title;
     if (shown != null &&
-        !_isAsking &&
+        _asking == null &&
         summarize(shown.normal, shown.in4k).standing != _session.requests.reportOf(widget.item).standing) {
       _askAgain();
     }
@@ -107,41 +136,53 @@ class _OutsideScreenState extends State<OutsideScreen> {
 
   bool get _isInFront => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
-  static Download? _loadingIn(OutsideFacts? facts) => switch (facts?.title.normal) {
-    Report(standing: Standing.loading, :final download) => download,
-    _ => null,
-  };
+  Future<OutsideFacts> _loadTitle() => _asking ??= _readTitle().whenComplete(() => _asking = null);
 
-  Future<OutsideFacts> _loadTitle() async {
+  Future<OutsideFacts> _readTitle() async {
     final shown = _facts;
-    if (shown != null && !_isOld && !shown.title.isUnderWay) {
-      return shown;
-    }
-
-    final question = ++_question;
-    _isAsking = true;
-    final OutsideFacts facts;
-    try {
-      facts = await loadOutside(context, widget.item, shown: shown?.title);
-    } finally {
-      if (question == _question) {
-        _isAsking = false;
+    // Only a change while waiting needs a second look. Each network call has its own deadline.
+    while (true) {
+      final turn = _reload.value;
+      final OutsideFacts facts;
+      try {
+        if (shown != null && _needed == _Refresh.allowance) {
+          final allowance = await _session.requests.getAllowance(widget.item.outside!.kind);
+          facts = (title: shown.title, me: shown.me, allowance: allowance);
+        } else {
+          facts = await loadOutside(context, widget.item, shown: shown?.title);
+        }
+      } on Exception {
+        if (mounted && turn != _reload.value) {
+          continue;
+        }
+        rethrow;
       }
-    }
-    // The page is gone, or has asked again since then.
-    if (!mounted || question != _question) {
-      return facts;
-    }
+      if (mounted && _pointers.isNotEmpty) {
+        await (_released ??= Completer<void>()).future;
+      }
+      if (!mounted) {
+        return facts;
+      }
+      if (turn != _reload.value) {
+        continue;
+      }
 
-    if (shown == null) {
-      _makeWay(facts.title.inLibrary);
+      final title = facts.title;
+      if (shown == null) {
+        _makeWay(title.inLibrary);
+      }
+      if (_pending case final sent? when !title.stillWaitingFor(sent)) {
+        _pending = null;
+      }
+      // Check an unexplained gap once even when the request was made elsewhere.
+      final gap =
+          (shown?.title.isUnderWay ?? false) &&
+          title.inLibrary == null &&
+          title.normal.standing == Standing.free &&
+          title.in4k.standing == Standing.free;
+      _needed = gap ? _Refresh.title : null;
+      return _facts = facts;
     }
-    final hasEnded = _loadingIn(shown)?.canBeOver(_now()) ?? false;
-    _endedAt = facts.title.normal.standing == Standing.approved ? (hasEnded ? _now() : _endedAt) : null;
-    _isOld = false;
-    _facts = facts;
-    _compare();
-    return facts;
   }
 
   Future<BaseItemDto> _loadPerson() async {
@@ -169,15 +210,22 @@ class _OutsideScreenState extends State<OutsideScreen> {
               onFailure: explainOutside,
               builder: (_, person) => _isMakingWay ? const LoadingPanel() : _buildPerson(person),
             )
-          : WhileSeen(
-              every: titleRefresh,
-              onTurn: _keepUp,
-              child: LoadView(
-                load: _loadTitle,
-                reloadOn: _reload,
-                onFailure: explainOutside,
-                builder: (_, facts) => _isMakingWay ? const LoadingPanel() : _buildTitle(facts),
-              ),
+          : LoadView(
+              load: _loadTitle,
+              reloadOn: _reload,
+              onFailure: explainOutside,
+              builder: (_, facts) => _isMakingWay
+                  ? const LoadingPanel()
+                  : WhileSeen(
+                      every: _every(facts.title) ?? requestRefresh,
+                      onTurn: _keepUp,
+                      child: Listener(
+                        onPointerDown: (event) => _pointers.add(event.pointer),
+                        onPointerUp: (event) => _lift(event.pointer),
+                        onPointerCancel: (event) => _lift(event.pointer),
+                        child: _buildTitle(facts),
+                      ),
+                    ),
             ),
     ),
   );
@@ -198,7 +246,13 @@ class _OutsideScreenState extends State<OutsideScreen> {
         heading: (node) => DetailsHeading(item: item, focusNode: node),
         canOpenHeading: hasAbout(item),
         noteHeight: _Standing.height,
-        note: _Standing(text: _describe(facts), progress: _findDownload(facts.title)?.progress),
+        note: SteadyHeight(
+          child: _Standing(
+            describe: () => _describe(facts),
+            download: _findDownload(facts.title),
+            wasLoading: facts.title.normal.endedAt != null || facts.title.in4k.endedAt != null,
+          ),
+        ),
         onPlay: () => _onPlay(facts.title),
         actions: _actions(facts),
         sections: [
@@ -226,8 +280,6 @@ class _OutsideScreenState extends State<OutsideScreen> {
     allowance: facts.allowance,
     canAsk: _session.requests.canAsk(facts.title.item),
     today: _now(),
-    // It was rather taken back when it is not there after that.
-    wasLoading: _endedAt != null && _now().difference(_endedAt!) <= importLimit,
   );
 
   /// There always is one, so that the highlight has a place.
@@ -287,25 +339,67 @@ class _OutsideScreenState extends State<OutsideScreen> {
 }
 
 /// How it stands in a sentence or two, with a line for a download. On a TV it has two lines of text and no more.
-class _Standing extends StatelessWidget {
-  const _Standing({required this.text, required this.progress});
+class _Standing extends StatefulWidget {
+  const _Standing({required this.describe, required this.download, required this.wasLoading});
+
+  final String Function() describe;
+  final Download? download;
+  final bool wasLoading;
+
+  @override
+  State<_Standing> createState() => _StandingState();
 
   /// With room for the line below two of text, so that nothing moves when a download begins.
   static const height = 70.0;
+}
+
+class _StandingState extends State<_Standing> {
   static const _width = 760.0;
 
   /// So that hardly any text needs a second line.
   static const _widthAbove = 1180.0;
 
-  final String text;
-  final double? progress;
+  late final DateTime Function() _now = ServicesScope.of(context).now;
+  late String _text;
+  late String _spoken;
+  late DateTime _saidAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _spoken = _text = widget.describe();
+    _saidAt = _now();
+  }
+
+  void _update() {
+    _text = widget.describe();
+    if (_text != _spoken && _now().difference(_saidAt) >= const Duration(minutes: 1)) {
+      _spoken = _text;
+      _saidAt = _now();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_Standing old) {
+    super.didUpdateWidget(old);
+    _update();
+  }
+
+  void _countDown() {
+    final before = (_text, _spoken);
+    _update();
+    if ((_text, _spoken) != before) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final progress = widget.download?.progress;
     final Room(:isAmple) = Room.of(context);
     // Closer together, the line for the download has room below both.
     final isTight = isAmple && progress != null;
-    return SizedBox(
+    final line = SizedBox(
       width: isTight ? _widthAbove : _width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -313,18 +407,25 @@ class _Standing extends StatelessWidget {
         spacing: isTight ? 5 : 10,
         children: [
           Text(
-            text,
+            _text,
             style: isTight ? TextStyles.body.copyWith(height: 1.25) : TextStyles.body,
             maxLines: isAmple ? 2 : null,
             overflow: isAmple ? TextOverflow.ellipsis : null,
           ),
-          if (progress case final double progress)
+          if (progress != null)
             SizedBox(
               width: _width,
               child: ProgressLine(progress: progress),
             ),
         ],
       ),
+    );
+    final needsClock = _text != _spoken || widget.download?.firstArrival != null || widget.wasLoading;
+    return Semantics(
+      liveRegion: true,
+      label: _spoken,
+      excludeSemantics: true,
+      child: needsClock ? WhileSeen(every: const Duration(seconds: 1), onTurn: _countDown, child: line) : line,
     );
   }
 }
