@@ -240,19 +240,44 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .login-list .name { margin-bottom: var(--cardGap); }
 .settings .panel { top: var(--topBar); width: var(--settingsWidth); transform: translateX(-50%); }
 
-.tools .button.on, .button.on { background: var(--marked); color: var(--accent); }
+.button.on { background: var(--marked); color: var(--accent); }
 .button.selected { background: var(--focus); color: var(--onFocus); }
-.tools { position: absolute; top: calc(var(--topBar) + var(--navHeight) + var(--navPad)); left: var(--gutter); right: var(--gutter); display: flex; align-items: center; }
+.tools { position: absolute; top: calc(var(--topBar) + var(--navHeight) + var(--buttonGap)); left: var(--gutter); right: var(--gutter); display: flex; align-items: center; }
+.frame.all { background: var(--surface); color: var(--textMuted); flex-direction: column; }
+.selected .frame.all, .frame.all .type-label { color: inherit; }
+.frame.all .glyph { font-size: var(--allIcon); margin-bottom: var(--allGap); }
+.grid .badge.watched { min-width: var(--tick); line-height: var(--tick); background: var(--scrim); }
+.library.shelves .viewport { top: calc(var(--topBar) + var(--navHeight) + var(--buttonGap)); }
+.library .sub-bar .button + .button { margin-left: var(--smallGap); }
+.tool-buttons { display: flex; }
 .tools .name { position: absolute; bottom: calc(100% + var(--navHeight) / 2); font-size: var(--label-fontSize); }
 .tools .button { margin-right: var(--buttonGap); flex: none; }
 .tools .symbol { font-size: 0; padding: calc((var(--navHeight) - var(--icon)) / 2) var(--navPad); }
+.tools .button { display: flex; align-items: center; height: var(--navHeight); }
+.tools .highlighted { flex: 1; min-width: 0; text-align: right; padding-right: var(--cardGap); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pictures-only .grid .caption, .pictures-only .grid .note { display: none; }
 .count { margin-left: auto; color: var(--textMuted); white-space: nowrap; }
-.grid { position: absolute; left: 0; right: 0; top: calc(var(--topBar) + 2 * var(--navHeight) + var(--navPad)); bottom: 0; overflow: hidden; }
-.grid .track { margin: var(--tick) 0 0 var(--gutter); }
-.alphabet { position: absolute; z-index: 1; top: var(--topBar); right: var(--lineInset); width: var(--navHeight); text-align: center; background: var(--surface); }
-.letter { font: var(--label-fontWeight) var(--small-fontSize)/var(--icon) Figtree, sans-serif; color: var(--textMuted); }
-.letter.selected { background: var(--focus); color: var(--onFocus); border-radius: var(--radius); }
-.library .empty { background: var(--surface); border-radius: var(--radius); }
+.grid { position: absolute; left: 0; right: 0; top: calc(var(--topBar) + 2 * (var(--navHeight) + var(--buttonGap)) - var(--overlap) / 2); bottom: 0; overflow: hidden; }
+.grid .track { margin: var(--gridTop) 0 0 var(--gutter); }
+.alphabet {
+  position: absolute; z-index: 1; top: calc(var(--topBar) + 2 * (var(--navHeight) + var(--buttonGap)));
+  bottom: var(--letterBottom); right: var(--smallGap); width: calc(var(--gutter) - 2 * var(--smallGap));
+  display: flex; flex-direction: column; align-items: center;
+}
+.alphabet[hidden] { display: none; }
+.letter {
+  flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; color: var(--textMuted);
+  font: var(--small-fontWeight) var(--letterFont)/1 Figtree, sans-serif;
+}
+.letter.current, .letter.selected { color: var(--accent); font-size: var(--letterLarge); font-weight: var(--title-fontWeight); }
+.letter.selected { position: relative; color: var(--onFocus); z-index: 1; }
+.letter.selected::before {
+  content: ''; position: absolute; z-index: -1; width: var(--letterSize); height: var(--letterSize);
+  background: var(--focus); border-radius: 50%;
+}
+.library.shelves .empty { top: calc((var(--canvas-h) + var(--topBar) + var(--navHeight) + var(--buttonGap)) / 2); }
+.library .empty:not(.selected) { color: var(--textMuted); }
+.library .empty.selected { box-shadow: none; }
 .empty:not(:empty) { padding: var(--buttonPad); }
 .empty.selected { box-shadow: 0 0 0 var(--border) var(--focus); }
 .search .field, .keyboard { position: absolute; left: var(--gutter); width: calc(var(--keyboard) - var(--gutter)); }
@@ -323,6 +348,21 @@ video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .drawer .name { margin: 0 var(--buttonPad) var(--cardGap); font-size: var(--title-fontSize); }
 .drawer .clip { overflow: hidden; height: calc((var(--navHeight) + var(--lineInset)) * 9); }
 .drawer .button { height: var(--navHeight); margin-bottom: var(--lineInset); }
+.live-options .choices, .library-options .choices { position: relative; }
+.live-options .button, .library-options .button { position: absolute; left: 0; right: 0; }
+.live-options .option-label { display: inline; }
+.library-options { z-index: 5; width: var(--panel); padding: var(--panelTop) var(--panelInset) var(--panelInset); }
+.library-options .name { margin-left: var(--optionInset); font: var(--title-fontWeight) var(--title-fontSize)/var(--title-height) Figtree; }
+.library-options .clip { height: calc(9 * var(--optionHeight)); }
+.library-options .button {
+  display: flex; flex-direction: column; justify-content: center; margin: var(--overlap) 0;
+  height: calc(var(--optionHeight) - var(--smallGap)); padding: 0 var(--optionInset);
+}
+.library-options .button:not(.selected) { background: var(--clear); }
+.library-options .chosen { padding-right: calc(var(--optionInset) + var(--tick) + var(--buttonGap)); }
+.library-options .chosen::before { position: absolute; right: var(--optionInset); margin: 0; font-size: var(--tick); }
+.library-options .selected .option-detail { color: var(--surfaceRaised); }
+.option-label, .option-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer .chosen::before { content: var(--icon-check); display: inline-block; font: var(--icon)/1 Icons; vertical-align: middle; margin-right: var(--gap); color: var(--accent); }
 .drawer .chosen.selected::before { color: var(--onFocus); }
 .has-list .transport, .has-list .watch-info { display: none; }

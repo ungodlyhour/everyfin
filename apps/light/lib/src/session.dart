@@ -105,18 +105,6 @@ class Session {
     ),
   );
 
-  // Mixed libraries and recording folders have the same place in the bar.
-  // Only opening one needs to tell them apart.
-  Set<String?>? _recordingFolders;
-  Future<bool> isRecordingFolder(String id) async {
-    try {
-      _recordingFolders ??= (await liveTv.getRecordingFolders()).map((folder) => folder.id).toSet();
-      return _recordingFolders!.contains(id);
-    } on ApiException {
-      return false;
-    }
-  }
-
   Future<List<Shelf>> loadHome() async {
     if (_kept?.readLeft() != null) playback.returnLeft();
     if (home.shelves.failure != null) {
@@ -126,13 +114,21 @@ class Session {
       unawaited(profile.load());
       views = await home.loadViews();
       await home.shelves.answer;
-      if (home.shelves.visible.value?.any((shelf) => shelf.items.value?.isNotEmpty == true) != true) {
+      // The first rows are in order already. Wait for the rest only if
+      // nothing here can be opened on this TV.
+      if (home.shelves.visible.value?.any((row) => itemsOnHome(row).isNotEmpty) != true) {
         await home.shelves.ensure();
       }
     }
     if (home.shelves.failure case final Exception error) throw error;
     return home.shelves.visible.value ?? [];
   }
+
+  Iterable<BaseItemDto> itemsOnHome(Shelf row) => (row.items.value ?? const <BaseItemDto>[]).where(
+    (item) => row.kind == ShelfKind.onNow
+        ? item.channelId != null && profile.canPlayMedia
+        : platform.canOpen(item) || canListen(item),
+  );
 
   late final preferences = PersonPreferences(platform.store, account.id);
   static final _byServer = <String, OpenStreams>{};

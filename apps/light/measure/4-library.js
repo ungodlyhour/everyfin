@@ -43,10 +43,11 @@ lightTrial('library', async ({ until, sleep, memory }) => {
   times.sort((a, b) => a - b);
   const moving = memory();
   await until('Right', () => document.querySelector('.letter.selected'));
-  for (const letter of 'BCDEFGHIJKLM') {
+  for (const letter of 'ABCDEFGHIJKLM') {
     await until('Down', () => document.querySelector('.letter.selected').textContent === letter);
   }
-  const jump = await until('Enter', selected);
+  const jump = await until('Enter', () => Array.from(document.querySelectorAll('.grid .card')).some(card => /^M/.test(card.textContent)));
+  await until('Left', selected);
   const cards = document.querySelectorAll('.grid .card').length;
   await until('Back', () => document.querySelector('.home .card.selected'));
   return { size, open, presses: times.length, p95: times[56], worst: times[59], moving, jump, cards };

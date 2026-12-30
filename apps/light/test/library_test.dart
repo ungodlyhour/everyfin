@@ -24,6 +24,7 @@ void main() {
     expect(grid.index, 4999);
     grid.move(Key.right, 4);
     expect(grid.part, GridPart.letters);
+    grid.move(Key.down, 4);
     grid.move(Key.up, 4);
     expect(LibraryGrid.alphabet[grid.letter], '#');
     grid.move(Key.left, 4);
@@ -37,6 +38,31 @@ void main() {
     expect(grid.part, GridPart.tools);
     final waiting = LibraryGrid()..move(Key.right, 4);
     expect(waiting.index, 0);
+  });
+
+  test('The chosen row goes to the top until the last screen, and the channel keys move two rows', () {
+    final grid = LibraryGrid()..total = 31;
+    grid.move(Key.down, 1);
+    expect(grid.first, 1);
+    grid.page(-1);
+    expect(grid.index, 21);
+    grid.page(-1);
+    expect(grid.index, 30);
+    expect(grid.first, 3);
+    expect(grid.offset(300, 480), 1020);
+    grid.page(1);
+    expect(grid.index, 16);
+    grid.page(1);
+    grid.page(1);
+    expect(grid.index, 2);
+    grid.jump(6);
+    grid.move(Key.right, 1, repeat: true);
+    expect(grid.part, GridPart.covers);
+    grid.move(Key.right, 1, letters: false);
+    expect(grid.part, GridPart.covers);
+    grid.move(Key.right, 1);
+    grid.move(Key.up, 1);
+    expect(grid.part, GridPart.tools);
   });
 
   test('What plays becomes small after five minutes, moves every half minute and consumes the wake-up key', () {

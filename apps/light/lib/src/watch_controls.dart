@@ -2,8 +2,6 @@ part of 'pages.dart';
 
 enum _Menu { live, audio, subtitles, shape, information }
 
-typedef _Choice = ({String name, bool on, Action choose});
-
 class _Controls {
   _Controls(this.page, this.session, this.mark) {
     bar = add(page.root, 'transport')..concealed = true;

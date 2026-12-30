@@ -1,16 +1,9 @@
 part of 'pages.dart';
 
 /// A side panel leaves the guide and the playing channel in place.
-class _LiveOptions {
-  _LiveOptions(this.live);
+class _LiveOptions extends _Options {
+  _LiveOptions(this.live) : super(live.page, 'live-options');
   final _LivePage live;
-  web.HTMLElement? root;
-  bool get open => root != null;
-  List<_Choice> choices = [];
-  final lines = <web.HTMLElement>[];
-  late int at;
-  Action? back;
-
   bool submitting = false;
   Timer? timeout;
   web.HTMLElement? notice;
@@ -95,47 +88,10 @@ class _LiveOptions {
     ];
   }
 
-  void show(String title, List<_Choice> options, {int? focus, Action? onBack}) {
-    clear();
-    final panel = root = add(live.page.root, 'drawer live-options');
-    add(panel, 'name', title);
-    final list = add(add(panel, 'clip'), 'choices');
-    choices = options;
-    back = onBack;
-    for (final choice in choices) {
-      lines.add(add(list, choice.on ? 'button chosen' : 'button', choice.name));
-    }
-    select(focus ?? choices.indexWhere((c) => c.on).clamp(0, choices.length - 1));
-  }
-
-  void select(int index) {
-    at = index;
-    final first = (index - 4).clamp(0, lines.length > 9 ? lines.length - 9 : 0);
-    (lines[index].parentElement as web.HTMLElement).style.transform =
-        'translateY(-${first * (size('navHeight') + size('lineInset'))}px)';
-    live.page.select(lines[at]);
-  }
-
-  void clear() {
-    root?.remove();
-    root = null;
-    choices = [];
-    lines.clear();
-    back = null;
-  }
-
-  void press(Key key) {
-    if (key == Key.up || key == Key.down) {
-      select((at + (key == Key.down ? 1 : -1)).clamp(0, lines.length - 1));
-    } else if (key == Key.back || key == Key.left || key == Key.ok) {
-      final action = key == Key.ok ? choices[at].choose : back;
-      clear();
-      action?.call();
-      if (!open) {
-        live.listing?.draw();
-        if (live.listing == null) live.strip?.show(select: live.strip?.button);
-      }
-    }
+  @override
+  void closed() {
+    live.listing?.draw();
+    if (live.listing == null) live.strip?.show(select: live.strip?.button);
   }
 }
 

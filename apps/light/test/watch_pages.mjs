@@ -96,6 +96,17 @@ async function checkHome() {
   assert.ok(await run("underMenu === document.querySelector('.card.selected')"));
   await see('.home .card.selected');
   assert.equal(await text('.spotlight .heading'), 'Spring');
+  const lists = () => server.requests.filter(path => path === '/UserViews').length;
+  const initial = lists();
+  await advance(29999 - await run('performance.now()'));
+  await press('Right');
+  await advance(131);
+  assert.notEqual(await text('.spotlight .heading'), 'Spring');
+  assert.equal(lists(), initial, 'The search index waits while somebody moves through Home');
+  await press('Left');
+  await advance(5000);
+  await wait(() => lists() > initial);
+  assert.equal(await text('.spotlight .heading'), 'Spring');
   console.log('Passed delayed library previews, releasing the backdrop and holding OK');
 }
 

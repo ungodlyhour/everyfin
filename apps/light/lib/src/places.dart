@@ -10,7 +10,7 @@ class Places {
       (name: session.account.userName, open: app.people),
       (name: t('search'), open: (back) => app.searchPage(session, back)),
       (name: t('home'), open: (_) => showHome()),
-      for (final view in session.views.where(_canVisit)) (name: view.name ?? '', open: (back) => _visit(view, back)),
+      for (final view in session.views.where(canBrowse)) (name: view.name ?? '', open: (back) => _visit(view, back)),
       (name: t('favorites'), open: (back) => app.favorites(session, back)),
       (name: t('settings'), open: (back) => app.settings(session, back)),
     ]);
@@ -26,25 +26,10 @@ class Places {
   bool preview = false;
   bool down = false;
 
-  bool _canVisit(BaseItemDto view) =>
-      canBrowse(view) ||
-      view.id != null &&
-          (view.collectionType == CollectionType.boxsets || view.collectionType == CollectionType.playlists);
-
   void _visit(BaseItemDto view, Action back) {
     switch (view.collectionType) {
-      case CollectionType.boxsets || CollectionType.playlists:
-        app.placeLibrary(session, view, back);
       case CollectionType.music:
         app.musicSuggestions(session, view, back);
-      case CollectionType.unknown || null when session.profile.policy?.enableLiveTvAccess == true:
-        app.load(() => session.isRecordingFolder(view.id!), (recordings) {
-          if (recordings) {
-            app.placeLibrary(session, view, back);
-          } else {
-            app.libraryPage(session, view, back);
-          }
-        }, back);
       default:
         app.libraryPage(session, view, back);
     }
@@ -58,7 +43,7 @@ class Places {
 
   void addLive(Place live) {
     final index = session.views.indexWhere((v) => v.collectionType == CollectionType.livetv);
-    final place = index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(_canVisit).length;
+    final place = index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(canBrowse).length;
     if (current >= place) current++;
     if (at >= place) at++;
     tabs.insert(place, live);

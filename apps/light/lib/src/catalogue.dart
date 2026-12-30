@@ -12,11 +12,63 @@ class Titles {
     this.seasons = false,
     this.credits,
     this.shared,
-    this.id,
+    this.shelf,
+    this.showAll,
   });
 
+  factory Titles.fromShelf(Session session, Shelf shelf, List<BaseItemDto> items, {bool showAll = false}) {
+    final kind = switch (shelf.kind) {
+      ShelfKind.itemKind => shelf.all!.kinds.first,
+      ShelfKind.pinned => items.firstOrNull?.type,
+      _ => null,
+    };
+    final square = switch (shelf.kind) {
+      ShelfKind.continueListening => true,
+      ShelfKind.latest => const {CollectionType.music, CollectionType.homevideos}.contains(shelf.view?.collectionType),
+      _ => const {
+        BaseItemKind.playlist,
+        BaseItemKind.musicArtist,
+        BaseItemKind.musicAlbum,
+        BaseItemKind.audio,
+        BaseItemKind.liveTvChannel,
+      }.contains(kind),
+    };
+    final wide =
+        shelf.isWatching ||
+        switch (shelf.kind) {
+          ShelfKind.onNow ||
+          ShelfKind.programmes ||
+          ShelfKind.recordings ||
+          ShelfKind.recorded ||
+          ShelfKind.recordingFolders ||
+          ShelfKind.day => true,
+          _ => const {
+            BaseItemKind.episode,
+            BaseItemKind.video,
+            BaseItemKind.studio,
+            BaseItemKind.liveTvProgram,
+          }.contains(kind),
+        };
+    final at = shelf.kind == ShelfKind.genre ? 0 : items.length;
+    if (showAll) {
+      items = [...items]..insert(at, BaseItemDto.of(name: t('show_all')));
+    }
+    return Titles(
+      describeShelf(shelf, today: session.platform.clock.now()),
+      items,
+      shelf: shelf,
+      square: square,
+      wide: wide,
+      seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
+      latest: shelf.kind == ShelfKind.latest,
+      showAll: showAll ? at : null,
+    );
+  }
+
   final String name;
-  final String? id;
+  final Shelf? shelf;
+  String? get id => shelf?.id;
+  final int? showAll;
   final bool square;
   final List<BaseItemDto> items;
   final bool wide;
@@ -293,7 +345,13 @@ class _Card {
     root.style.width = '${titles.width}px';
     root.style.setProperty('--frameHeight', '${titles.height}px');
     frame = add(root, 'frame');
-    final now = item.isProgramme ? session.liveTv.now() : null;
+    if (titles.showAll == index) {
+      frame.classList.add('all');
+      add(frame, 'glyph look');
+      add(frame, 'type-label', item.name);
+      return;
+    }
+    final now = item.isProgramme || item.isRecordingNow ? session.liveTv.now() : null;
     final shared = titles.shared?[index];
     if (shared != null) {
       final kind = switch (shared.kind) {
@@ -319,9 +377,18 @@ class _Card {
         ? captionInSeries(item)
         : captionAnywhere(item);
     final label = add(frame, 'placeholder type-small', caption.title);
-    if (titles.id == ShelfKind.recordingFolders.name) {
+    final icon = titles.shelf?.kind == ShelfKind.recordingFolders
+        ? 'folder'
+        : switch (item.type) {
+            BaseItemKind.boxSet => 'collection',
+            BaseItemKind.playlist => 'queue',
+            BaseItemKind.folder => 'folder',
+            BaseItemKind.studio => 'movie',
+            _ => null,
+          };
+    if (icon != null && item.poster == null) {
       label.classList.add('missing-cover');
-      add(label, 'glyph folder');
+      add(label, 'glyph $icon');
     }
     if (item.timerId != null || item.seriesTimerId != null || item.isRecordingNow) {
       _planMark(frame, RecordingPlan.single);

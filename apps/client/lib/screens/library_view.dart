@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/library_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -11,6 +12,8 @@ import '../scope.dart';
 import 'item_list_view.dart';
 import 'search_view.dart';
 import 'shelves_page.dart';
+
+export 'package:core/library_words.dart' show describeSection;
 
 /// A library with a tab for each way to look at it, opening on the one its viewer chose.
 class LibraryView extends StatelessWidget {
@@ -48,25 +51,6 @@ class LibraryView extends StatelessWidget {
     );
   }
 }
-
-String describeSection(LibrarySection section, BaseItemDto view) => switch (section) {
-  LibrarySection.films => t('films'),
-  LibrarySection.series => t('series'),
-  LibrarySection.musicVideos => t('music_videos'),
-  LibrarySection.folders => t('folders'),
-  LibrarySection.suggestions => t('suggestions'),
-  LibrarySection.upcoming => t('upcoming'),
-  LibrarySection.mixed => t('films_and_series'),
-  LibrarySection.favorites => t('favorites'),
-  LibrarySection.episodes => t('episodes'),
-  LibrarySection.collections => t('collections'),
-  LibrarySection.genres => t('genres'),
-  LibrarySection.studios when view.collectionType == CollectionType.tvshows => t('networks'),
-  LibrarySection.studios => t('studios'),
-  LibrarySection.playlists => t('playlists'),
-  LibrarySection.books => t('books'),
-  LibrarySection.authors => t('authors'),
-};
 
 class _SectionView extends StatelessWidget {
   const _SectionView({required this.view, required this.section, required this.focusNode, this.top = 0});

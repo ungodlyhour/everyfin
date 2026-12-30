@@ -4,9 +4,25 @@ import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 
-const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin');
+const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin', 0, {
+  prepare({ items, views }) {
+    const films = views.find(view => view.CollectionType === 'movies');
+    const collection = items.find(item => item.Type === 'BoxSet');
+    const playlist = items.find(item => item.Type === 'Playlist' && item.MediaType === 'Video');
+    items.push(
+      { ...collection, ParentId: films.Id, Id: 'b'.repeat(32), Name: 'Film collection' },
+      { ...playlist, ParentId: films.Id, Id: 'c'.repeat(32), Name: 'Film playlist' },
+    );
+  },
+});
 const fake = readFileSync(new URL('player/fake_av_play.js', import.meta.url), 'utf8');
-const tv = 'const send = window.fetch;\n' + fake + '\nwindow.fetch = send;';
+const tv = 'const send = window.fetch;\n' + fake + `
+window.fetch = send;
+function skip(ms) {
+  elapsed += ms;
+  for (const timer of timers.values()) timer.due += ms;
+}
+`;
 const browser = process.env.BROWSER || 'chromium';
 const keys = { ok: 13, back: 27, left: 37, up: 38, right: 39, down: 40, pause: 10252 };
 let page;
@@ -82,6 +98,83 @@ async function find() {
   console.log('Home retries its failed rows, also without AVPlay or Array.at');
   await checkPlaces({ bar, press, see, text, includes, run });
 
+  await press('up', 'right', 'right', 'down');
+  await see('.library');
+  assert.equal(await text('.sub-bar .selected'), 'Films');
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.sub-bar .button'), b => b.textContent)"),
+    ['Films', 'Suggestions', 'Favourites', 'Collections', 'Genres', 'Studios', 'Playlists']);
+  await press('right', 'down');
+  await see('.library .row .card.selected');
+  await press('up', 'right', 'ok');
+  await includes('.grid .card.selected', 'Big Buck Bunny');
+  assert.equal(await text('.sub-bar .current'), 'Favourites');
+  await press('ok');
+  await includes('.detail .heading', 'Big Buck Bunny');
+  await press('back');
+  await includes('.grid .card.selected', 'Big Buck Bunny');
+  await press('ok');
+  await see('.detail .actions .favorite');
+  const toHeart = await run("Array.from(document.querySelectorAll('.actions .button')).findIndex(b => b.querySelector('.favorite'))");
+  await press(...repeat(toHeart, 'right'), 'ok');
+  await see('.detail .actions .favoriteBorder');
+  await press('back');
+  await includes('.grid .card.selected', 'Spring');
+  await press('up', 'up', 'right', 'ok');
+  await includes('.grid .card.selected', 'Film collection');
+  await press('ok');
+  await includes('.collection-head .heading', 'Film collection');
+  await press('back');
+  await includes('.grid .card.selected', 'Film collection');
+  await press('up', 'up', 'right', 'ok');
+  await see('.library .row .card.selected');
+  assert.equal(await text(), 'Show all');
+  await press('ok');
+  await see('.grid .card.selected');
+  assert.ok(server.queries.some(q => q.has('genreIds')));
+  await press('back');
+  await see('.library .row .card.selected');
+  await press('up', 'right', 'down');
+  await see('.grid .card.selected');
+  assert.equal(await text('.sub-bar .current'), 'Studios');
+  await press('ok');
+  await see('.grid .card.selected');
+  assert.ok(server.queries.some(q => q.has('studioIds')));
+  await press('back');
+  await see('.grid .card.selected');
+  const studio = await text('.grid .card.selected .caption');
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
+  await see('.item-menu .selected');
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
+  await press('down', 'down');
+  assert.equal(await text(), 'Add to favourites');
+  await press('ok');
+  await see('.grid .card.selected');
+  await press('up', 'up', 'right', 'ok');
+  await includes('.grid .card.selected', 'Film playlist');
+  assert.ok(await run("document.querySelector('.selected .frame').clientWidth === document.querySelector('.selected .frame').clientHeight"));
+  await press('ok');
+  await includes('.playlist .entry.selected', 'Spring');
+  await press('back');
+  await includes('.grid .card.selected', 'Film playlist');
+  await press('back');
+  await bar('Favourites');
+  await see('.favorites .card.selected');
+  await press('down');
+  assert.equal(await text('.favorites .card.selected .caption'), studio);
+  assert.ok(await run('document.querySelector(".selected .frame").clientWidth > document.querySelector(".selected .frame").clientHeight'));
+  await press('ok');
+  await see('.grid .card.selected');
+  assert.equal(await text('.tools .name'), studio);
+  await press('back');
+  await see('.favorites .card.selected');
+  assert.equal(await text('.favorites .card.selected .caption'), studio);
+  await press('back');
+  await bar('Series');
+  await see('.grid .card.selected');
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.sub-bar .button'), b => b.textContent)"),
+    ['Series', 'Suggestions', 'Upcoming', 'Favourites', 'Episodes', 'Genres', 'Networks', 'Collections', 'Playlists']);
+  await press('back');
+  console.log('Films opens its own favourite, collection and playlist. Series has all nine tabs');
   await bar('Films');
   await see('.grid .card.selected img');
   assert.equal(await text('.count'), '5,000 items');
@@ -93,9 +186,16 @@ async function find() {
   assert.equal(await text('.count'), '5,000 items');
   assert.ok(await run('!firstImage.isConnected && !firstImage.hasAttribute("src")'));
   assert.ok(await run('document.querySelectorAll(".grid .card").length <= 28'));
-  await press('right', ...repeat(12, 'down'));
+  await run("document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',keyCode:39,repeat:true}))");
+  await see('.grid .card.selected');
+  await press('right');
+  assert.equal(await text(), '#');
+  await press(...repeat(13, 'down'));
   assert.equal(await text(), 'M');
   await press('ok');
+  await wait("Array.from(document.querySelectorAll('.grid .card')).some(card => /^M/.test(card.textContent))");
+  assert.equal(await text(), 'M');
+  await press('left');
   await see('.grid .card.selected');
   assert.match(await text(), /^M/);
   await press('up');
@@ -108,14 +208,59 @@ async function find() {
   await press('back');
   await bar('Films');
   await see('.grid .card.selected');
-  await press('up', 'right', 'ok');
-  await see('.grid .card.selected');
+  await see('.tools .surprise');
+  await press('up', 'ok');
+  assert.match(await text(), /^Name/);
+  await press('ok');
+  await see('.tools .selected .descending');
+  await see('.grid .card');
+  assert.ok(server.queries.some(q => q.get('sortBy')?.includes('SortName') && q.get('sortOrder') === 'Descending'));
+  await press('ok', 'down', 'ok');
+  await see('.grid .card');
+  assert.equal(await text(), 'Sort: Recently added');
+  await wait(() => Object.entries(server.live.preferences || {}).some(([key, value]) =>
+    key.endsWith('-movies') && JSON.parse(value).SortBy.includes('DateCreated')));
   assert.ok(server.queries.some(q => q.get('sortBy')?.includes('DateCreated') && q.get('sortOrder') === 'Descending'));
-  await press('up', 'right', 'ok');
-  await see('.grid .card.selected');
-  assert.ok(server.queries.some(q => q.get('filters') === 'IsUnplayed'));
+  await press('down', ...repeat(7, 'right'), 'down', 'down', 'ok');
+  await wait(() => server.queries.some(q => q.get('nameStartsWith') === 'B'));
+  await see('.grid .card');
+  await press('ok', 'left', 'up', 'right', 'ok');
+  assert.match(await text(), /^Watched and favourites/);
+  await press('ok', 'down', 'ok');
+  await see('.drawer .chosen.selected');
+  assert.equal(await text(), 'Unwatched');
+  await press('back');
+  await wait(() => server.queries.some(q => q.get('filters') === 'IsUnplayed'));
+  await see('.grid .card');
   assert.doesNotMatch(await text('.count'), /5,000/);
-  await press('up', 'right', 'right', 'ok');
+  await press(...repeat(5, 'down'));
+  assert.match(await text(), /^Years/);
+  await press('ok');
+  await wait("/^\\d{4}$/.test(document.querySelector('.selected').textContent)");
+  await press('ok', 'back');
+  await wait(() => server.queries.some(q => q.get('years') && q.get('filters') === 'IsUnplayed'));
+  await press(...repeat(12, 'down'));
+  assert.equal(await text(), 'Clear filters');
+  await press('ok', 'back');
+  await see('.tools .selected');
+  await includes('.count', '5,000');
+  await press('right', 'ok');
+  assert.equal(await text('.selected .option-label'), 'Wide pictures');
+  assert.equal(await text('.selected .option-detail'), 'Off');
+  await press('ok', 'down', 'ok', 'back');
+  await see('.grid .card');
+  assert.ok(await run("document.querySelector('.grid .frame').clientWidth > document.querySelector('.grid .frame').clientHeight"));
+  assert.equal(await run("document.querySelector('.grid .caption').offsetHeight"), 0);
+  await wait(() => Object.entries(server.live.preferences || {}).some(([key, value]) =>
+    key.endsWith('-movies-_view') && value === 'Thumb'));
+  await press('ok', 'ok', 'up', 'ok', 'back');
+  await see('.tools .surprise');
+  await press('right', 'right', 'right', 'ok');
+  await see('.detail');
+  assert.ok(server.queries.some(q => q.get('sortBy') === 'Random'));
+  await press('back');
+  await see('.tools .selected .surprise');
+  await press('right', 'ok');
   await see('.keyboard .selected');
   const scoped = server.queries.length;
   await press(...spring);
@@ -172,10 +317,39 @@ async function find() {
   console.log('A revoked sign-in offers the same person a fresh sign-in');
 }
 
+const videoTV = tv + "\nwebapis.avplay.setDisplayMethod = mode => check(/AUTO_ASPECT_RATIO|FULL_SCREEN/.test(mode));";
+
+async function playLibrary() {
+  onTV = true;
+  page = await openBrowser(browser, server.origin, { early: videoTV });
+  await signIn();
+  await bar('Shorts');
+  await see('.grid .card.selected');
+  assert.equal(await run("getComputedStyle(document.querySelector('.alphabet')).display"), 'none');
+  await press('right', 'right', 'right');
+  await see('.grid .card.selected');
+  await press('up', 'right', 'right', 'right');
+  assert.equal(await text(), 'Play all');
+  const first = await text('.grid .caption');
+  await press('ok');
+  await wait('state === "PLAYING"');
+  await press('up');
+  await includes('.watch-title .name', first);
+  await press('back');
+  await see('.tools .selected .play');
+  const start = server.queries.length;
+  await press('right', 'ok');
+  await wait('state === "PLAYING"');
+  assert.ok(server.queries.slice(start).some(q => q.get('sortBy') === 'Random'));
+  await press('back');
+  await see('.tools .selected .shuffle');
+  console.log('A short list has no letters, plays in order and can be shuffled');
+}
+
 async function play() {
   onTV = true;
   // The sample episode also uses a full-screen display rectangle.
-  page = await openBrowser(browser, server.origin, { early: tv + "\nwebapis.avplay.setDisplayMethod = mode => check(/AUTO_ASPECT_RATIO|FULL_SCREEN/.test(mode));" });
+  page = await openBrowser(browser, server.origin, { early: videoTV });
   await signIn();
   await see('.home .card.selected');
   await press('right', 'right');
@@ -241,9 +415,9 @@ async function play() {
   await wait('state === "PLAYING"');
   await press('pause');
   await wait('state === "PAUSED"');
-  await run('elapsed += 300001; for (const timer of timers.values()) timer.due += 300001');
+  await run('skip(300001)');
   await see('.black .place-0');
-  await run('elapsed += 30001; for (const timer of timers.values()) timer.due += 30001');
+  await run('skip(30001)');
   await see('.black .place-1');
   const before = await text();
   await press('left');
@@ -304,7 +478,7 @@ async function play() {
   await see('.home .card.selected');
   await press('ok');
   await see('.detail');
-  await run('document.dispatchEvent(new Event("hide")); elapsed += 601000; document.dispatchEvent(new Event("show"))');
+  await run('document.dispatchEvent(new Event("hide")); skip(601000); document.dispatchEvent(new Event("show"))');
   await see('.people');
   assert.equal(await run('!!document.querySelector(".detail")'), false);
   await press('left', 'ok');
@@ -364,7 +538,7 @@ async function lateMusic(dismiss = false) {
 }
 
 try {
-  for (const test of [find, play, lateMusic, () => lateMusic(true)]) {
+  for (const test of [find, play, playLibrary, lateMusic, () => lateMusic(true)]) {
     try {
       await test();
       assert.deepEqual(page.problems, []);

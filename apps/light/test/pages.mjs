@@ -71,20 +71,22 @@ try {
     finishViews();
   }
   try {
+    await wait(() => server.requests.includes('/LiveTv/Programs/Recommended'));
     await see('.home .card.selected');
     await wait("document.querySelector('.selected img').naturalWidth > 0");
     assert.ok(!server.requests.some(path => path.startsWith('/LiveTv/Recordings') || path.startsWith('/Playlists/')));
-    assert.ok(!server.queries.some(q => q.get('isFavorite') === 'true'));
-    await run("window.firstCover = document.querySelector('.selected img')");
+    assert.ok(!server.queries.some(q => q.get('isFavorite') === 'true' || q.get('filters')?.includes('IsFavorite')));
+    await run("window.firstTitle = document.querySelector('.home .selected'); window.firstCover = firstTitle.querySelector('img')");
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     await see('.item-menu .selected');
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   } finally {
     finishOnNow();
   }
-  await wait("document.querySelector('.home').innerText.includes('On now')");
+  await wait("Array.from(document.querySelectorAll('.home .row-title')).some(title => title.textContent === 'On now')");
   await see('.item-menu .selected');
   await press('Escape');
+  assert.ok(await run("firstTitle === document.querySelector('.home .selected')"), 'Late rows keep the first card in place');
   assert.ok(await run("firstCover === document.querySelector('.selected img')"), 'Late rows leave the first cover in place');
   console.log('Home opens before On now answers and keeps the menu and selected cover');
   const bright = () => run(`Array.from(document.querySelectorAll('.home .card .caption'))
@@ -179,7 +181,7 @@ try {
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
   await press('Up', 'Left', 'Left', 'Enter', 'Enter');
-  await see('.home .row + .row .card');
+  await see('.home .row + .row .card img');
   await press('Down');
   await run("window.firstCover = document.querySelector('.card.selected img')");
   assert.ok(await run("firstCover && firstCover.hasAttribute('src')"));

@@ -23,7 +23,7 @@ extension Favorites on App {
           _LivePage(open('live-tv', resume), session, fromCard: true).tune(item);
         } else if (item.id == null) {
           final row = rows[remote.row - 1];
-          final query = shelves.firstWhere((s) => s.id == row.id).all!;
+          final query = row.shelf!.all!;
           libraryPage(session, BaseItemDto.of(name: row.name), resume, query: query);
         } else {
           title(session, item, resume);
@@ -52,14 +52,6 @@ extension Favorites on App {
     await Future.wait(shelves.map((s) => s.ensure()));
     final rows = <Titles>[];
     for (final shelf in shelves) {
-      final kind = shelf.all!.kinds.first;
-      final name = switch (kind) {
-        BaseItemKind.season => t('seasons'),
-        BaseItemKind.boxSet => t('collections'),
-        BaseItemKind.liveTvChannel => t('channels'),
-        _ => _kindName(kind),
-      };
-      if (name == null) continue;
       final items = shelf.items.value
           ?.where(
             (item) =>
@@ -69,16 +61,7 @@ extension Favorites on App {
           )
           .toList();
       if (items == null || items.isEmpty) continue;
-      if (shelf.hasMore) items.add(BaseItemDto.of(name: t('show_all')));
-      rows.add(
-        Titles(
-          name,
-          items,
-          id: shelf.id,
-          square: items.first.isMusic || kind == BaseItemKind.playlist || kind == BaseItemKind.liveTvChannel,
-          wide: kind == BaseItemKind.episode || kind == BaseItemKind.video,
-        ),
-      );
+      rows.add(Titles.fromShelf(session, shelf, items, showAll: shelf.hasMore));
     }
     if (rows.isEmpty && shelves.every((s) => s.failure.value != null)) throw shelves.first.failure.value!;
     return rows;

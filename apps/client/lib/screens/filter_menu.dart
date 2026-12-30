@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/library_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/button_tiles.dart';
@@ -13,7 +14,6 @@ import '../components/room.dart';
 import '../components/setting_list.dart';
 import '../components/sheet.dart';
 import '../components/single_stop.dart';
-import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
@@ -175,7 +175,7 @@ class _FilterMenuState extends State<_FilterMenu> {
     var chosen = _choices;
     final isDone = await _open(
       context,
-      title: t('filter_${keyOf(group)}'),
+      title: describeGroup(group),
       count: widget.count,
       builder: (node) => _FilterGroupList(
         group: group,
@@ -200,21 +200,14 @@ class _FilterMenuState extends State<_FilterMenu> {
     }
   }
 
-  String _describe(FilterGroup group) {
-    final chosen = group.isFromServer
-        ? _choices[group]
-        : FilterChoice.of(group).where(_choices.has).map((choice) => t('filter_is_${keyOf(choice)}'));
-    return chosen.isEmpty ? t('any') : chosen.join(', ');
-  }
-
   @override
   Widget build(BuildContext context) => SettingList(
     focusNode: widget.focusNode,
     rows: [
       for (final group in widget.groups)
         SettingRow(
-          label: t('filter_${keyOf(group)}'),
-          detail: () => _describe(group),
+          label: describeGroup(group),
+          detail: () => describeFilters(group, _choices),
           onSelect: (context) => _openGroup(context, group),
         ),
       if (!_choices.isEmpty) SettingRow(label: t('filter_reset'), icon: AppIcons.replay, onSelect: (_) => _reset()),
@@ -258,8 +251,7 @@ class _FilterGroupListState extends State<_FilterGroupList> {
               options.isEmpty ? MessagePanel(message: t('filter_nothing'), isFocused: true) : _list(options),
         )
       : _list([
-          for (final choice in FilterChoice.of(widget.group))
-            (value: choice.name, label: t('filter_is_${keyOf(choice)}')),
+          for (final choice in FilterChoice.of(widget.group)) (value: choice.name, label: describeChoice(choice)),
         ]);
 
   Widget _list(List<FilterOption> options) => OptionList<String>(

@@ -8,7 +8,7 @@ export function recordingFixture(sample) {
     TranscodingUrl: '/Videos/recording/live.m3u8?VideoCodec=h264&PlaySessionId=recording',
     MediaStreams: [{ Type: 'Video', Index: 0, Codec: 'h264', Width: 1280, Height: 720 }] };
   const start = new Date(Date.now() - 120000).toISOString();
-  const item = { Id: id, Type: 'Recording', Name: 'This morning', TimerId: 'timer', Status: 'InProgress', MediaType: 'Video',
+  const item = { Id: id, Type: 'Recording', Name: 'This morning', ChannelName: 'Harbour One', TimerId: 'timer', Status: 'InProgress', MediaType: 'Video',
     DateCreated: start, StartDate: start, EndDate: new Date(Date.now() + 480000).toISOString(),
     UserData: { PlaybackPositionTicks: 450000000 }, MediaSources: [source] };
   return ({path, search, json, send}) => {
@@ -36,7 +36,10 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await press(...Array(index - 2).fill('Right'), 'Enter');
   await see('.grid .card.selected');
   assert.match(await text('.selected'), /This morning/);
-  await see('.grid .selected .frame[data-plan=single]');
+  await see('.grid .card.selected .frame[data-plan=single]');
+  assert.match(await text('.grid .card.selected .note'), /Harbour One/);
+  const progress = await run("parseFloat(document.querySelector('.grid .card.selected .done').style.width)");
+  assert.ok(progress > 15 && progress < 25, 'The card shows the part recorded so far');
   await press('Enter');
   await wait("tv.state === 'playing'");
   assert.equal(await run('tv.time'), 0);
@@ -54,7 +57,7 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await advance(500);
   await wait('tv.time > 95000');
   await press('Escape');
-  await see('.grid .selected');
+  await see('.grid .card.selected');
   await press('Escape');
   await see('.home .card.selected');
   live.running = { TimerId: 'timer', Status: 'InProgress' };

@@ -244,6 +244,15 @@ class ItemQuery {
   /// Whether any one of these, at random, is something to watch tonight.
   bool get canSurprise => term == null && kinds.isNotEmpty && kinds.every(_titles.contains);
 
+  /// Choosing the same order turns it around. In name order the letters
+  /// are places in the whole list instead of a filter.
+  ItemQuery sortedBy(ItemSort choice) {
+    final next = choice == sort
+        ? copyWith(order: direction == SortOrder.ascending ? SortOrder.descending : SortOrder.ascending)
+        : copyWith(sort: choice);
+    return next.isInNameOrder ? next.copyWith(startsWith: () => null) : next;
+  }
+
   /// The direction starts over with another [sort]. [startsWith] is a function so that null can clear it.
   ItemQuery copyWith({
     ItemSort? sort,

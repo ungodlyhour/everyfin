@@ -1,18 +1,5 @@
 part of 'pages.dart';
 
-String? _kindName(BaseItemKind? kind) => switch (kind) {
-  BaseItemKind.liveTvProgram => t('programmes'),
-  BaseItemKind.movie => t('films'),
-  BaseItemKind.series => t('series'),
-  BaseItemKind.episode => t('episodes'),
-  BaseItemKind.video => t('videos'),
-  BaseItemKind.musicArtist => t('artists'),
-  BaseItemKind.musicAlbum => t('albums'),
-  BaseItemKind.playlist => t('playlists'),
-  BaseItemKind.audio => t('songs'),
-  _ => null,
-};
-
 extension Find on App {
   void searchPage(Session session, Action back, {BaseItemDto? view}) {
     final prefs = session.preferences;
@@ -159,10 +146,7 @@ extension Find on App {
               )
               .toList();
           if (items == null || items.isEmpty) continue;
-          final name = shelf.kind == ShelfKind.bestMatches
-              ? t('best_matches')
-              : _kindName(shelf.all?.kinds.firstOrNull) ?? t('suggestions');
-          rows.add(Titles(name, items, square: items.first.isMusic, wide: items.first.isProgramme));
+          rows.add(Titles.fromShelf(session, shelf, items));
         }
         results?.dispose();
         results = null;
@@ -195,9 +179,17 @@ extension Find on App {
           final term = typed.trim();
           final found = term.isEmpty ? await search.getSuggestions() : await search.find(term, guess: guess);
           if (!current()) return;
-          final rows = found
-              .where((s) => s.kind != ShelfKind.itemKind || _kindName(s.all?.kinds.firstOrNull) != null)
-              .toList();
+          final rows = found.where((shelf) {
+            if (shelf.kind != ShelfKind.itemKind) return true;
+            final kind = shelf.all!.kinds.first;
+            return LightPlatform.titles.contains(kind) ||
+                const {
+                  BaseItemKind.liveTvProgram,
+                  BaseItemKind.audio,
+                  BaseItemKind.musicAlbum,
+                  BaseItemKind.musicArtist,
+                }.contains(kind);
+          }).toList();
           await Future.wait(rows.map((s) => s.ensure()));
           if (current()) display(rows, complete: true);
         } on Exception catch (error) {

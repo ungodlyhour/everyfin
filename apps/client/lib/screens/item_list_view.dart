@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/library_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -21,7 +22,6 @@ import '../components/spoken_heading.dart';
 import '../components/tabbed_view.dart';
 import '../components/toasts.dart';
 import '../constants.dart';
-import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
@@ -213,7 +213,7 @@ class _ItemListViewState extends State<ItemListView> {
         for (final sort in _query.sorts)
           Option(
             value: sort,
-            label: t('sort_${keyOf(sort)}'),
+            label: describeSort(sort),
             detail: sort == _query.sort && sort != ItemSort.random ? t('sort_turn') : null,
           ),
       ],
@@ -222,11 +222,7 @@ class _ItemListViewState extends State<ItemListView> {
       return;
     }
 
-    final query = choice.value == _query.sort
-        ? _query.copyWith(order: _isAscending ? SortOrder.descending : SortOrder.ascending)
-        : _query.copyWith(sort: choice.value);
-    // In the order of names, letters are places in the whole list.
-    _show(query.isInNameOrder ? query.copyWith(startsWith: () => null) : query);
+    _show(_query.sortedBy(choice.value));
     _settings?.saveOrder(_query);
   }
 
@@ -527,9 +523,9 @@ class _ItemListViewState extends State<ItemListView> {
       return null;
     }
 
-    final order = t('sort_${keyOf(_query.sort)}');
+    final order = describeSort(_query.sort);
     return RowAction(
-      label: '${t('sort')}: $order',
+      label: sortLabel(_query.sort),
       word: Room.of(context).isTight ? order : null,
       icon: _query.sort == ItemSort.random ? AppIcons.sort : (_isAscending ? AppIcons.ascending : AppIcons.descending),
       onSelect: () => unawaited(_chooseSort()),
@@ -541,7 +537,7 @@ class _ItemListViewState extends State<ItemListView> {
     return _query.filterGroups.isEmpty
         ? null
         : RowAction(
-            label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+            label: filterLabel(filters),
             icon: AppIcons.filter,
             isOn: filters > 0,
             onSelect: () => unawaited(_chooseFilters()),

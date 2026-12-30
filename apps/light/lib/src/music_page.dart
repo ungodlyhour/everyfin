@@ -1,7 +1,5 @@
 part of 'pages.dart';
 
-bool canListen(BaseItemDto item) => item.id != null && item.isMusic && !item.isMissing;
-
 void albumArt(web.HTMLElement parent, BaseItemDto item, Session session, int size) {
   parent.textContent = '';
   if (item.poster case final art?) picture(parent, art, session, size, size);

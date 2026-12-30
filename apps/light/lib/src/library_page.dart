@@ -5,15 +5,14 @@ bool canBrowse(BaseItemDto view) =>
     switch (view.collectionType) {
       CollectionType.movies ||
       CollectionType.tvshows ||
+      CollectionType.boxsets ||
+      CollectionType.playlists ||
       CollectionType.music ||
       CollectionType.homevideos ||
       CollectionType.unknown ||
       null => true,
       _ => false,
     };
-
-FilterChoices _watchFilter(bool unseen) =>
-    unseen ? const FilterChoices().toggle(FilterGroup.status, FilterChoice.unplayed.name) : const FilterChoices();
 
 extension Libraries on App {
   void libraryPage(
@@ -25,233 +24,318 @@ extension Libraries on App {
     MusicKind initial = MusicKind.albums,
   }) {
     final music = view.collectionType == CollectionType.music || artist != null;
-    final space = widthOf('canvas') - 2 * size('gutter') + size('cardGap');
-    final format = Titles('', [], square: music);
-    final grid = LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: music ? 3 : 2);
-    var kind = initial;
-    if (music) grid.tool = [MusicKind.albums, MusicKind.artists, MusicKind.playlists].indexOf(kind);
-    final inside = query ?? ItemQuery.inside(view);
-    final base = inside.kinds.isEmpty
-        ? ItemQuery(parentId: view.id, kinds: const [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.video])
-        : inside;
-    final section = switch (view.collectionType) {
-      CollectionType.movies => LibrarySection.films,
-      CollectionType.tvshows => LibrarySection.series,
-      _ => LibrarySection.mixed,
-    };
-    final settings = music || query != null
-        ? null
-        : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
-    final saved = settings?.restore(base);
-    var recent = saved?.sort == ItemSort.added;
-    var unseen = saved?.choices.has(FilterChoice.unplayed) ?? false;
-    String? prefix;
-    late PagedList<BaseItemDto> list;
-    late Future<int> Function(String) findLetter;
-    var played = session.played;
-    late Action openList;
-    void show() {
-      final page = open('library', back);
-      if (music) page.root.classList.add('music');
-      final bar = add(page.root, 'tools');
-      add(bar, 'name type-label', artist?.name ?? view.name);
-      final buttons = <web.HTMLElement>[];
-      final actions = <Action>[];
-      final rail = add(page.root, 'alphabet');
-      final letters = [for (final letter in LibraryGrid.alphabet.split('')) add(rail, 'letter', letter)];
-      final track = add(add(page.root, 'grid'), 'track');
-      final note = add(page.root, 'empty');
-      final count = add(bar, 'count type-small');
-      final cards = Window<_Card>();
-      Timer? rest;
-      final height = format.height + size('labelHeight') + size('gridGap');
-      final columns = grid.columns;
+    if (query == null && !music && LibrarySection.of(view).length > 1) {
+      return _LibrarySections(this, session, view, back).open();
+    }
+    final inside = ItemQuery.inside(view);
+    final base =
+        query ??
+        (inside.kinds.isEmpty
+            ? ItemQuery(parentId: view.id, kinds: const [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.video])
+            : inside);
+    _LibraryList(
+      this,
+      session,
+      view,
+      back,
+      base,
+      artist: artist,
+      kind: music ? initial : null,
+      nested: query != null,
+    ).open();
+  }
+}
 
-      void pictures() {
-        for (var i = grid.start; i < grid.end; i++) {
-          if (list[i] != null) cards[i].load(session);
-        }
-      }
+class _LibraryList {
+  _LibraryList(
+    this.app,
+    this.session,
+    this.view,
+    this.back,
+    this.base, {
+    this.sections,
+    this.artist,
+    this.kind,
+    this.nested = false,
+  });
 
-      void waitForRest() {
-        rest?.cancel();
-        rest = Timer(delay('focusDuration'), pictures);
-      }
+  final App app;
+  final Session session;
+  final BaseItemDto view;
+  final Action back;
+  final _LibrarySections? sections;
+  final BaseItemDto? artist;
+  MusicKind? kind;
+  bool get music => kind != null;
+  final bool nested;
+  final ItemQuery base;
+  late final section = sections?.section ?? LibrarySection.mixed;
+  late final settings = music || nested
+      ? null
+      : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
+  late ItemQuery query = settings?.restore(base) ?? base;
+  late final filters = session.library.filterOptions(base);
+  late bool wide = settings?.isWide ?? (section == LibrarySection.episodes || section == LibrarySection.studios);
+  late bool titles = settings?.hasTitles.value ?? true;
+  late PagedList<BaseItemDto> list;
+  late Future<int> Function(String) findLetter;
+  late var shown = (session.played, session.library.revision.value);
+  final space = widthOf('canvas') - 2 * size('gutter') + size('cardGap');
+  static const musicTabs = [MusicKind.albums, MusicKind.artists, MusicKind.playlists];
+  late LibraryGrid grid = layout()..tool = music ? musicTabs.indexOf(kind!) : 0;
 
-      void draw() {
-        grid.total = list.total ?? 0;
-        if (grid.index >= grid.total && list.total != null && grid.part != GridPart.letters) grid.jump(grid.index);
-        count.textContent = grid.total == 0 ? '' : plural('items', grid.total);
-        rail.concealed = grid.part != GridPart.letters;
-        final missing = list[grid.index] == null;
-        note.textContent = !missing
-            ? ''
-            : list.failure != null
-            ? '${problem(list.failure!)}   ·   ${t('try_again')}'
-            : list.total == 0
-            ? t('library_empty')
-            : '…';
-        track.style.transform = 'translateY(-${height * grid.first}px)';
-        cards.show(grid.kept.where((i) => list[i] != null), (i) {
-          final card = _Card(session, track, format, list[i]!, i, space / columns, columns: columns);
-          card.root.style.top = '${height * (i ~/ columns)}px';
-          return card;
-        }, (card) => card.remove());
-        page.select(switch (grid.part) {
-          GridPart.tools => buttons[grid.tool],
-          GridPart.letters => letters[grid.letter],
-          GridPart.covers => missing ? note : cards[grid.index].root,
-        });
-        if (rest?.isActive != true) pictures();
-        if (missing && list.failure == null) unawaited(list.ensure(grid.index));
-      }
+  bool get square => music || !wide && query.kinds.singleOrNull == BaseItemKind.playlist;
+  Titles get format => Titles('', [], wide: wide, square: square);
+  LibraryGrid layout() =>
+      LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: square || wide || !titles ? 3 : 2);
 
-      void visit() {
-        unawaited(list.visit(grid.index));
-        draw();
-      }
+  void open() {
+    if (music) {
+      final request = MusicQuery(
+        kind!,
+        parentId: kind == MusicKind.playlists || artist != null ? null : view.id,
+        artistId: artist?.id,
+      );
+      list = session.music.list(request);
+      findLetter = (letter) => session.music.findLetter(request, letter);
+    } else {
+      list = session.library.list(query);
+      findLetter = (letter) => session.library.findLetter(query, letter);
+    }
+    show();
+  }
 
-      void reset() {
-        grid.index = 0;
-        grid.part = GridPart.covers;
-        openList();
-      }
+  void change(ItemQuery next) {
+    query = next;
+    grid.index = 0;
+    if (grid.part != GridPart.letters) grid.part = GridPart.tools;
+    open();
+  }
 
-      void button(String label, Action action, {bool on = false, String? icon, bool symbol = false}) {
-        final button = add(bar, on ? 'button on' : 'button');
-        if (icon != null) add(button, 'glyph $icon');
-        button.appendChild(web.Text(label));
-        if (symbol) button.classList.add('symbol');
-        buttons.add(button);
-        actions.add(action);
-      }
+  bool gathering = false;
+  late _Options menu;
+  late Page page;
+  late web.HTMLElement count;
+  void show() {
+    final here = page = app.open('library', back);
+    final drawer = menu = _Options(here, 'library-options');
+    if (music) here.root.classList.add('music');
+    if (!titles) here.root.classList.add('pictures-only');
+    final bar = add(here.root, 'tools');
+    if (sections == null) add(bar, 'name type-label', artist?.name ?? view.name);
+    final buttons = add(bar, 'tool-buttons');
+    final highlighted = add(bar, 'highlighted type-label');
+    count = add(bar, 'count type-small');
+    final rail = add(here.root, 'alphabet');
+    final letters = [for (final letter in LibraryGrid.alphabet.split('')) add(rail, 'letter', letter)];
+    final area = add(here.root, 'grid');
+    final track = add(area, 'track');
+    final note = add(area, 'empty type-heading');
+    final cards = Window<_Card>();
+    final shape = format;
+    final height = shape.height + (titles ? size('labelHeight') : 0) + size('gridGap');
+    final viewport =
+        heightOf('canvas') -
+        size('topBar') -
+        2 * (size('navHeight') + size('buttonGap')) -
+        size('gridTop') -
+        size('gridBottom') +
+        size('gridGap');
+    final columns = grid.columns;
+    var hasLetters = false;
+    var turn = 0;
+    Timer? rest;
+    final tools = <({web.HTMLElement button, Action run})>[];
+    (bool, bool)? availability;
 
-      if (music && artist == null) {
-        void tab(MusicKind tab, String label) => button(label, () {
-          kind = tab;
-          reset();
-        }, on: kind == tab);
-        tab(MusicKind.albums, t('albums'));
-        tab(MusicKind.artists, t('artists'));
-        tab(MusicKind.playlists, t('playlists'));
-      } else if (!music && query == null) {
-        void order(bool newest, String label) => button(
-          label,
-          () {
-            recent = newest;
-            settings!.saveOrder(base.copyWith(sort: recent ? ItemSort.added : ItemSort.name));
-            prefix = null;
-            reset();
-          },
-          on: recent == newest,
-          icon: newest ? 'descending' : 'ascending',
-        );
-        order(false, "${t('sort')}: ${t('sort_name')}");
-        order(true, t('sort_added'));
-        button(
-          t('filter_is_unplayed'),
-          () {
-            unseen = !unseen;
-            settings!.saveChoices(base.copyWith(choices: _watchFilter(unseen)));
-            reset();
-          },
-          on: unseen,
-          icon: 'filter',
-        );
+    void pictures() {
+      if (!here.active) return;
+      for (var i = grid.start; i < grid.end; i++) {
+        if (cards.has(i)) cards[i].load(session);
       }
-      button(prefix ?? t('letters'), () {
-        grid.part = GridPart.letters;
-        draw();
-      }, on: prefix != null);
-      if (artist == null && query == null)
-        button(t('search'), () => searchPage(session, show, view: view), icon: 'search', symbol: true);
-
-      bar.appendChild(count);
-      page.hold = () {
-        final item = list[grid.index];
-        if (item != null) itemMenu(session, item, show);
-      };
-      final stop = list.revision.listen((_) {
-        if (cards.values.any((card) => !identical(list[card.index], card.item))) {
-          cards.clear((card) => card.remove());
-        }
-        draw();
-      });
-      page.leave = () {
-        stop();
-        rest?.cancel();
-        cards.clear((card) => card.remove());
-      };
-      var turn = 0;
-      page.press = (key) async {
-        final request = ++turn;
-        if (key == Key.back && grid.part != GridPart.letters) return back();
-        if (key == Key.up && grid.part == GridPart.tools) return page.upToMusic();
-        if (key == Key.ok) {
-          switch (grid.part) {
-            case GridPart.tools:
-              return actions[grid.tool]();
-            case GridPart.covers:
-              final item = list[grid.index];
-              if (item == null) return visit();
-              if (item.type == BaseItemKind.musicArtist) return libraryPage(session, view, show, artist: item);
-              return title(session, item, show);
-            case GridPart.letters:
-              final letter = LibraryGrid.alphabet[grid.letter];
-              if (recent) {
-                prefix = prefix == letter ? null : letter;
-                return reset();
-              }
-              try {
-                final to = await findLetter(letter);
-                if (!page.active || turn != request) return;
-                grid.jump(to);
-                waitForRest();
-                visit();
-              } on Exception catch (error) {
-                if (page.active && turn == request) note.textContent = problem(error);
-              }
-              return;
-          }
-        }
-        final before = grid.index;
-        grid.move(key, buttons.length);
-        if (before != grid.index) {
-          waitForRest();
-          visit();
-        } else {
-          draw();
-        }
-      };
-      if (played != session.played) {
-        played = session.played;
-        list.refresh(firstOnly: true);
-      }
-      waitForRest();
-      visit();
     }
 
-    openList = () {
-      if (music) {
-        final query = MusicQuery(
-          kind,
-          parentId: kind == MusicKind.playlists || artist != null ? null : view.id,
-          artistId: artist?.id,
+    void waitForRest() {
+      rest?.cancel();
+      rest = Timer(delay('focusDuration'), pictures);
+    }
+
+    void draw() {
+      if (!here.active) return;
+      grid.total = list.total ?? 0;
+      final playable = query.playable != null && grid.total > 0 && session.profile.canPlayMedia;
+      final surprise = query.canSurprise && grid.total > 1;
+      if (availability != (playable, surprise)) {
+        availability = (playable, surprise);
+        buttons.textContent = '';
+        tools.clear();
+        addTools(
+          (label, run, {bool on = false, String? icon, bool symbol = false}) {
+            final button = add(buttons, on ? 'button on' : 'button');
+            if (icon != null) add(button, 'glyph $icon');
+            button.appendChild(web.Text(label));
+            if (symbol) button.classList.add('symbol');
+            tools.add((button: button, run: run));
+          },
+          playable: playable,
+          surprise: surprise,
         );
-        list = session.music.list(query);
-        findLetter = (letter) => session.music.findLetter(query, letter);
-      } else {
-        final query = base.copyWith(
-          sort: recent ? ItemSort.added : ItemSort.name,
-          choices: _watchFilter(unseen),
-          startsWith: () => prefix,
-        );
-        list = session.library.list(query);
-        findLetter = (letter) => session.library.findLetter(query, letter);
+        if (list.total != null) grid.tool = grid.tool.clamp(0, tools.length - 1);
       }
-      show();
+      if (grid.index >= grid.total && list.total != null && grid.part == GridPart.covers && grid.total > 0)
+        grid.jump(grid.index);
+      final reset = query.startsWith != null || !query.choices.isEmpty;
+      if (list.total == 0 && !reset && list.failure == null && grid.part == GridPart.covers) grid.part = GridPart.tools;
+      count.textContent = grid.total == 0 ? '' : plural('items', grid.total);
+      hasLetters =
+          (grid.total >= 40 || query.startsWith != null || grid.part == GridPart.letters) &&
+          query.term == null &&
+          query.kinds.singleOrNull != BaseItemKind.episode;
+      rail.concealed = !hasLetters;
+      if (query.startsWith case final String first) {
+        letters[LibraryGrid.alphabet.indexOf(first)].classList.add('current');
+      }
+      final item = list[grid.index];
+      if (!titles && item != null) {
+        final caption = captionAnywhere(item);
+        highlighted.textContent = [caption.title, ?caption.detail].join(' · ');
+      }
+      note.textContent = item != null
+          ? ''
+          : list.failure != null
+          ? '${problem(list.failure!)}   ·   ${t('try_again')}'
+          : list.total == 0
+          ? reset
+                ? '${t('list_no_match')}   ·   ${t('filter_reset')}'
+                : query.filters.contains(ItemFilter.isFavorite)
+                ? t('favorites_hint')
+                : t('library_empty')
+          : '…';
+      track.style.transform = 'translateY(-${grid.offset(height, viewport)}px)';
+      cards.show(grid.kept.where((i) => list[i] != null), (i) {
+        final card = _Card(session, track, shape, list[i]!, i, space / columns, columns: columns);
+        card.root.style.top = '${height * (i ~/ columns)}px';
+        return card;
+      }, (card) => card.remove());
+      if (!drawer.open && sections?.above != true) {
+        here.select(switch (grid.part) {
+          GridPart.tools => tools[grid.tool.clamp(0, tools.length - 1)].button,
+          GridPart.letters => letters[grid.letter],
+          GridPart.covers => item == null ? note : cards[grid.index].root,
+        });
+      }
+      if (rest?.isActive != true) pictures();
+      if (item == null && list.failure == null) unawaited(list.ensure(grid.index));
+    }
+
+    void visit() {
+      unawaited(list.visit(grid.index));
+      draw();
+    }
+
+    here.hold = () {
+      final item = list[grid.index];
+      if (item != null) app.itemMenu(session, item, show);
+    };
+    final stop = list.revision.listen((_) {
+      if (cards.values.any((card) => !identical(list[card.index], card.item))) {
+        cards.clear((card) => card.remove());
+      }
+      draw();
+    });
+    here.leave = () {
+      stop();
+      rest?.cancel();
+      cards.clear((card) => card.remove());
     };
 
-    openList();
+    void press(Key key, {bool repeat = false}) async {
+      final request = ++turn;
+      if (drawer.open) {
+        drawer.press(key);
+        if (here.active && !drawer.open) draw();
+        return;
+      }
+      if (key == Key.back) return back();
+      if (key == Key.up && grid.part == GridPart.tools) {
+        if (sections != null) return sections!.focus();
+        return here.upToMusic();
+      }
+      if (key == Key.ok) {
+        switch (grid.part) {
+          case GridPart.tools:
+            return tools[grid.tool.clamp(0, tools.length - 1)].run();
+          case GridPart.covers:
+            final item = list[grid.index];
+            if (item == null) {
+              if (list.failure != null) return unawaited(list.retry(grid.index));
+              if (list.total == 0) reset();
+              return;
+            }
+            if (item.type == BaseItemKind.musicArtist) return app.libraryPage(session, view, show, artist: item);
+            return app.title(session, item, show);
+          case GridPart.letters:
+            final letter = LibraryGrid.alphabet[grid.letter];
+            if (!music && !query.isInNameOrder) {
+              return change(query.copyWith(startsWith: () => query.startsWith == letter ? null : letter));
+            }
+            try {
+              final to = await findLetter(letter);
+              if (!here.active || turn != request) return;
+              if (grid.total > 0) grid.index = to.clamp(0, grid.total - 1);
+              waitForRest();
+              visit();
+            } on Exception catch (error) {
+              if (here.active && turn == request) note.textContent = problem(error);
+            }
+            return;
+        }
+      }
+      if (key == Key.down && grid.part == GridPart.tools && grid.total == 0) {
+        if (list.failure != null || query.startsWith != null || !query.choices.isEmpty) {
+          grid.part = GridPart.covers;
+          draw();
+        }
+        return;
+      }
+      final before = grid.index;
+      grid.move(key, tools.length, letters: hasLetters, repeat: repeat);
+      if (before != grid.index) {
+        waitForRest();
+        visit();
+      } else {
+        draw();
+      }
+    }
+
+    here.press = press;
+    here.repeat = (key) {
+      if (sections?.above == true) return here.press(key);
+      press(key, repeat: true);
+    };
+    here.onChannel = (direction) {
+      if (here.focus?.matches('.grid .card') != true) return;
+      grid.page(direction);
+      waitForRest();
+      visit();
+    };
+    here.control = (request) {
+      if (request case ControlPress(
+        button: ControlButton.play || ControlButton.playPause,
+      ) when here.focus?.matches('.grid .card') == true) {
+        app.playCard(session, list[grid.index]!, show);
+      }
+    };
+    sections?.attach(here, () {
+      grid.part = GridPart.covers;
+      draw();
+    });
+    final latest = (session.played, session.library.revision.value);
+    if (shown != latest) {
+      shown = latest;
+      list.refresh(firstOnly: true);
+    }
+    waitForRest();
+    visit();
   }
 }

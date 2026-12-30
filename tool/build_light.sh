@@ -15,6 +15,7 @@ english = json.loads(pathlib.Path('../client/assets/i18n/en.json').read_text())
 paths = [*pathlib.Path('lib').rglob('*.dart'), *pathlib.Path('../../packages/core/lib').glob('*.dart')]
 keys = {key for path in paths
         for key in re.findall(r"\bt\(\s*'([a-z0-9_]+)'", path.read_text())}
+keys.update(key for key in english if key.startswith(('sort_', 'filter_')))
 keys.update(['time_am', 'time_pm', *(f'weekday_{n}' for n in range(1, 8)), *(f'month_{n}' for n in range(1, 13))])
 for path in paths:
     for key in re.findall(r"\bplural\(\s*'([a-z0-9_]+)'", path.read_text()):

@@ -5,6 +5,10 @@ extension DetailsPage on App {
     if (item.type == BaseItemKind.playlist) return playlist(session, item, back);
     if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
     if (item.type == BaseItemKind.boxSet) return collection(session, item, back);
+    if (item.type == BaseItemKind.studio || item.type == BaseItemKind.genre) {
+      return libraryPage(session, item, back, query: ItemQuery.about(item));
+    }
+    if (item.type == BaseItemKind.folder) return libraryPage(session, item, back, query: ItemQuery.inside(item));
     if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);
     if (item.type == BaseItemKind.season) {
@@ -146,10 +150,7 @@ extension DetailsPage on App {
           button('shuffle', t('shuffle'), () {
             load(() => Lineups(client: session.client, library: session.library).shuffled(item), (lineup) {
               if (lineup.items.isEmpty) return show();
-              _Watch(
-                open('watch', watched),
-                session,
-              ).start(lineup.items.first, position: Duration.zero, lineup: lineup.items);
+              watchAll(session, lineup, watched, shuffle: true);
             }, show);
           });
         }

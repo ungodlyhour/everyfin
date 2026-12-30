@@ -126,11 +126,16 @@ export async function checkLive({ live, reload, run, press, wait, see, selected,
   await see('.programmes .card.selected');
   await press('Up', 'Right', 'Right', 'Enter');
   await see('.recordings .card.selected');
-  await press('Down', 'Down', 'Enter');
+  await press('Down', 'Down');
+  await see('.recordings .card.selected .glyph.folder');
+  await press('Enter');
   await see('.library .grid .card.selected');
   await press('Escape');
-  await see('.recordings .card.selected');
-  await press('Up', 'Up', 'Right', 'Enter');
+  await see('.recordings .card.selected .glyph.folder');
+  // A recording in progress adds a row above the finished ones.
+  for (let i = 0; i < 3 && !await run("!!document.querySelector('.recordings .sub-bar .selected')"); i++) await press('Up');
+  assert.equal(await selected(), 'Recordings');
+  await press('Right', 'Enter');
   await see('.schedule .planned.selected .plan[data-plan]');
   await press('Enter');
   await see('.programme .actions .selected');

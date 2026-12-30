@@ -22,6 +22,8 @@ external _Application _application();
 @JS('tizen')
 external JSObject? get _tizen;
 
+bool canListen(BaseItemDto item) => item.id != null && item.isMusic && !item.isMissing;
+
 class LightPlatform {
   LightPlatform(this.playing);
 
@@ -36,6 +38,7 @@ class LightPlatform {
     BaseItemKind.recording,
     BaseItemKind.boxSet,
     BaseItemKind.playlist,
+    BaseItemKind.studio,
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {

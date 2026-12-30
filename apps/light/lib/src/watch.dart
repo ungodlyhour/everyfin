@@ -1,8 +1,19 @@
 part of 'pages.dart';
 
 extension Watch on App {
-  void watch(Session session, BaseItemDto target, Action back, {Duration? position}) =>
-      _Watch(open('watch', back), session).start(target, position: position ?? target.resumePosition);
+  void watch(Session session, BaseItemDto target, Action back, {Duration? position}) {
+    _Watch(
+      open('watch', back),
+      session,
+    ).start((player) => player.play(target, from: player.getResumePoint(target, position ?? target.resumePosition)));
+  }
+
+  void watchAll(Session session, Lineup lineup, Action back, {required bool shuffle}) {
+    _Watch(
+      open('watch', back),
+      session,
+    ).start((player) => player.playAll(lineup.items, start: lineup.start, from: lineup.from, isShuffled: shuffle));
+  }
 }
 
 class _Watch {
@@ -30,7 +41,7 @@ class _Watch {
   bool get _busy => player.hasFailed || _next;
   bool get _winding => mark.target.value != null;
 
-  void start(BaseItemDto target, {required Duration position, List<BaseItemDto>? lineup, int start = 0}) {
+  void start(Future<bool> Function(QueuePlayer) play) {
     page
       ..control = _media
       ..press = _press
@@ -66,11 +77,7 @@ class _Watch {
       }),
     ]);
     _startClock();
-    unawaited(
-      lineup != null
-          ? player.playAll(lineup, start: start, from: position)
-          : player.play(target, from: player.getResumePoint(target, position)),
-    );
+    unawaited(play(player));
   }
 
   void _startClock() {

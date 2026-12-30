@@ -1,41 +1,14 @@
 part of 'pages.dart';
 
-String heading(Shelf shelf) => switch (shelf.kind) {
-  ShelfKind.latest => t('latest_in', {'library': shelf.view?.name ?? ''}),
-  ShelfKind.continueWatching || ShelfKind.keepWatching => t('continue_watching'),
-  ShelfKind.nextUp => t('next_up'),
-  ShelfKind.onNow => t('on_now'),
-  ShelfKind.recordings => t('recording_now'),
-  ShelfKind.continueListening => t('continue_listening'),
-  _ => shelf.name ?? t('suggestions'),
-};
-
 extension HomePage on App {
   void home(Session session) {
     var rows = <Titles>[];
     Remote? previous;
     Iterable<Titles> titles(Iterable<Shelf> shelves) sync* {
       for (final shelf in shelves) {
-        final live = shelf.kind == ShelfKind.onNow;
-        final items = shelf.items.value
-            ?.where(
-              (item) => live
-                  ? item.channelId != null && session.profile.canPlayMedia
-                  : platform.canOpen(item) || canListen(item),
-            )
-            .toList();
-        if (items == null || items.isEmpty) continue;
-        yield Titles(
-          heading(shelf),
-          items,
-          id: shelf.id,
-          wide: shelf.isWatching || live || shelf.kind == ShelfKind.recordings,
-          square:
-              shelf.kind == ShelfKind.continueListening ||
-              const {CollectionType.music, CollectionType.homevideos}.contains(shelf.view?.collectionType),
-          seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
-          latest: shelf.kind == ShelfKind.latest,
-        );
+        final items = session.itemsOnHome(shelf).toList();
+        if (items.isEmpty) continue;
+        yield Titles.fromShelf(session, shelf, items);
       }
     }
 
@@ -73,8 +46,9 @@ extension HomePage on App {
       late final Places tabs;
       void show() {
         final pending = session.refreshingHome;
-        if ((played != session.played || revision != home.revision.value) && pending == null)
-          return present(session.home.shelves.visible.value ?? []);
+        if ((played != session.played || revision != home.revision.value) && pending == null) {
+          return present(home.visible.value ?? []);
+        }
         final page = open('home', askExit);
         final backdrop = Backdrop(page, session);
         final head = _Heading(page.root);
@@ -84,10 +58,9 @@ extension HomePage on App {
         }
         final cards = Cards(page, session, remote, rows, []);
         cards.onTitle = (item) => title(session, item, show);
-        Timer? focus;
         var first = true;
         cards.onHighlight = (item) {
-          focus?.cancel();
+          page.settling?.cancel();
           void highlight() {
             head.update(item, session);
             backdrop.show(item.backdrop ?? item.wide);
@@ -103,9 +76,9 @@ extension HomePage on App {
             enlarge();
           } else {
             backdrop.pause();
-            focus = Timer(delay('focusDuration'), () {
+            page.settling = Timer(delay('focusDuration'), () {
               highlight();
-              focus = Timer(delay('backdropDelay'), enlarge);
+              page.settling = Timer(delay('backdropDelay'), enlarge);
             });
           }
         };
@@ -145,7 +118,7 @@ extension HomePage on App {
         page.leave = () {
           stop();
           refresh?.cancel();
-          focus?.cancel();
+          page.settling?.cancel();
           tick.cancel();
           cards.dispose();
           backdrop.dispose();

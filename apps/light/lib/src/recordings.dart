@@ -7,19 +7,6 @@ extension Recordings on App {
       back();
     }, position: Duration.zero);
   }
-
-  void playQuery(Session session, ItemQuery query, Action back) {
-    load(() => session.library.getPlayable(query), (items) {
-      if (items.isEmpty) return back();
-      _Watch(
-        open('watch', () {
-          session.watched();
-          back();
-        }),
-        session,
-      ).start(items.first, position: Duration.zero, lineup: items);
-    }, back);
-  }
 }
 
 extension on _Controls {

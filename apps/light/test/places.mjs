@@ -6,7 +6,7 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   await press('up', 'up', 'right', 'ok');
   await see('.library .tools .selected');
   await press('up', 'left', 'ok');
-  await see('.grid .selected');
+  await see('.grid .card.selected');
   await press('ok');
   await includes('.detail .heading', 'Animals with Plans');
   await press('down', 'right');
@@ -27,13 +27,13 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   await press('left');
   assert.equal(await text(), 'Play');
   await press('right', 'back');
-  await see('.grid .selected');
+  await see('.grid .card.selected');
   await press('right', 'ok');
   await includes('.entry.selected', 'Spring');
   await press('down');
   await includes('.entry.selected', 'Coffee Run');
   await press('back');
-  await includes('.grid .selected', 'Short Films for Tonight');
+  await includes('.grid .card.selected', 'Short Films for Tonight');
   await press('back');
   await bar('Recordings');
   await see('.library .grid .card.selected');

@@ -79,10 +79,10 @@ class _LivePlaces {
     void empty(String text, {bool retry = false}) {
       note.textContent = text;
       bar.focus();
-      bar.enter = (_) => retry ? refresh() : bar.focus();
+      bar.enter = () => retry ? refresh() : bar.focus();
     }
 
-    bar.enter = (_) => bar.focus();
+    bar.enter = () => bar.focus();
     page.press = (key) {
       if (key == Key.back) return back();
       if (bar.focused) bar.press(key);
@@ -97,15 +97,7 @@ class _LivePlaces {
       for (final shelf in shelves) {
         final items = shelf.items.value;
         if (items == null || items.isEmpty) continue;
-        final name = switch (shelf.kind) {
-          ShelfKind.recordings => t('recording_now'),
-          ShelfKind.recorded => t('recorded'),
-          ShelfKind.recordingFolders => t('folders'),
-          _ => describeProgrammes(shelf.programmes!),
-        };
-        titles.add(
-          Titles(name, [...items, if (shelf.hasMore) BaseItemDto.of(name: t('show_all'))], wide: true, id: shelf.id),
-        );
+        titles.add(Titles.fromShelf(session, shelf, items, showAll: shelf.hasMore));
       }
       if (titles.isEmpty) {
         final error = shelves.map((s) => s.failure.value).nonNulls.firstOrNull;
@@ -117,11 +109,11 @@ class _LivePlaces {
       remote.remember(remote.row, column);
       final cards = Cards(page, session, remote, titles, [], bind: false);
       remove = cards.dispose;
-      bar.enter = (_) => cards.draw();
+      bar.enter = () => cards.draw();
       cards.onTitle = (item) {
         final title = titles[remote.row - 1];
         if (item.id == null) {
-          final shelf = shelves.firstWhere((s) => s.id == title.id);
+          final shelf = title.shelf!;
           return app.coming(
             session,
             title.name,
@@ -129,18 +121,18 @@ class _LivePlaces {
             resume,
           );
         }
-        if (title.id == ShelfKind.recordingFolders.name) {
-          return app.placeLibrary(session, item, resume);
+        if (title.shelf?.kind == ShelfKind.recordingFolders) {
+          return app.libraryPage(session, item, resume);
         }
         app.title(session, item, resume);
       };
       page.hold = () {
-        if (cards.selected.id != null && titles[remote.row - 1].id != ShelfKind.recordingFolders.name)
+        if (cards.selected.id != null && titles[remote.row - 1].shelf?.kind != ShelfKind.recordingFolders)
           app.itemMenu(session, cards.selected, resume);
       };
       page.control = (request) {
         if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when !bar.focused) {
-          if (cards.selected.id == null || titles[remote.row - 1].id == ShelfKind.recordingFolders.name)
+          if (cards.selected.id == null || titles[remote.row - 1].shelf?.kind == ShelfKind.recordingFolders)
             return cards.onTitle(cards.selected);
           app.playCard(session, cards.selected, resume);
         }
@@ -166,7 +158,7 @@ class _LivePlaces {
       if (!series && shows.isEmpty) return empty(tv.canRecord ? t('schedule_empty') : t('schedule_none'));
       note.remove();
       final list = _Schedule(page, session, shows: shows, rules: rules, index: row);
-      bar.enter = (_) => list.draw();
+      bar.enter = () => list.draw();
       page.onChannel = (by) {
         if (!bar.focused) list.jump(by);
         row = list.index;

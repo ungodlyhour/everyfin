@@ -1,6 +1,5 @@
 .missing-cover { flex-direction: column-reverse; }
 .missing-cover .glyph { margin-bottom: var(--gap); font-size: var(--cardTop); }
-.no-titles .caption, .no-titles .note { display: none; }
 .favorites .card:not(.selected) .caption, .library .card:not(.selected) .caption { color: var(--textMuted); }
 .collection-head .copy { padding-bottom: var(--gap); }
 .collection-head .overview { color: var(--textMuted); }

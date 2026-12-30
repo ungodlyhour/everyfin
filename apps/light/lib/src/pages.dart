@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:core/file_words.dart';
+import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
@@ -29,6 +30,9 @@ part 'details.dart';
 part 'favorites.dart';
 part 'home.dart';
 part 'library_page.dart';
+part 'library_sections.dart';
+part 'library_tools.dart';
+part 'options.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
 part 'live_menus.dart';
@@ -312,6 +316,7 @@ class Page {
 
   Action leave = () {};
   web.HTMLElement? focus;
+  Timer? settling;
   web.Element? _activeRow;
 
   void select(web.HTMLElement? next) {

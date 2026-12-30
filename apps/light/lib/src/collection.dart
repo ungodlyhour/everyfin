@@ -60,7 +60,7 @@ extension CollectionPage on App {
       final rows = [
         for (final group in contents.groups)
           Titles(
-            _kindName(group.kind) ?? (group.kind == BaseItemKind.boxSet ? t('collections') : t('other')),
+            group.kind == null ? t('other') : describeKind(group.kind!),
             group.items,
             square: group.kind == BaseItemKind.musicAlbum,
             wide: group.kind == BaseItemKind.episode || group.kind == BaseItemKind.video,
@@ -198,13 +198,10 @@ extension CollectionPage on App {
           unawaited(session.listening.playAll(items, start: lineup.start));
           return strip.open();
         }
-        _Watch(
-          open('watch', () {
-            session.watched();
-            back();
-          }),
-          session,
-        ).start(items[lineup.start], position: lineup.from, lineup: items, start: lineup.start);
+        watchAll(session, lineup, () {
+          session.watched();
+          back();
+        }, shuffle: shuffle);
       },
       back,
     );
