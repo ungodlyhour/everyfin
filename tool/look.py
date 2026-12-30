@@ -306,6 +306,46 @@ def read(client=CLIENT):
         songMain=measure(transport, r"mainSize = (\d+)\.0;", "pause button"),
         songButton=measure(transport, r"usualSize = (\d+)\.0;", "song buttons"),
     )
+    album = "screens/music/album_screen"
+    artist = "screens/music/artist_screen"
+    songs = "screens/music/song_list"
+    sizes.update(
+        albumTop=measure(album, r"_top = (\d+)\.0;", "album top"),
+        albumCover=measure(album, r"_coverSize = (\d+)\.0;", "album cover"),
+        albumSide=measure(album, r"_sideWidth = (\d+)\.0;", "album column"),
+        albumHeight=measure(album, r"_height = (\d+)\.0;", "album height"),
+        albumGap=measure(album, r"top: _top, end: (\d+)\)", "space beside an album"),
+        albumPicture=measure(album, r"SizedBox\(height: (\d+)\),\s+Text\(_album.name", "space below the cover"),
+        albumArtist=measure(album, r"SizedBox\(height: (\d+)\),\s+Text\(\s+_album.artistLine", "space above the artist"),
+        albumFacts=measure(album, r"SizedBox\(height: (\d+)\),\s+Text\(_facts", "space above the facts of an album"),
+        albumBadges=measure(album, r"EdgeInsets.only\(top: (\d+)\), child: FileBadges", "space above the sound"),
+        albumActions=measure(album, r"SizedBox\(height: (\d+)\),\s+ButtonRow", "space above the buttons of an album"),
+        albumEnd=measure(album, r"top: _top, bottom: (\d+)\)", "space below the songs"),
+        recordPeek=measure(album, r"_peek = (\d+)\.0;", "what stays of an album"),
+        artistPhoto=measure(artist, r"_photoSize = (\d+)\.0;", "photo of an artist"),
+        artistHeight=measure(artist, r"_headingHeight = (\d+)\.0;", "heading of an artist"),
+        artistSongs=measure(artist, r"_shownSongs = (\d+);", "songs of an artist"),
+        artistTop=measure(artist, r"copyWith\(top: (\d+)\)", "artist top"),
+        artistGap=measure(artist, r"spacing: (\d+),\s+children: \[\s+_photo", "space beside a photo"),
+        artistActions=measure(artist, r"spacing: (\d+),\s+children: \[\s+SizedBox\(\s+height: _photoSize", "space above the buttons of an artist"),
+        artistWords=measure(artist, r"SizedBox\(\s+width: (\d+),", "words beside a photo"),
+        artistGenres=measure(artist, r"SizedBox\(height: (\d+)\),\s+Text\(_genres", "space above the genres"),
+        artistStory=measure(artist, r"SizedBox\(height: (\d+)\),\s+Text\(overview", "space above the story of an artist"),
+        artistEnd=measure(artist, r"SongList.rowHeightOf\(context\) \+ (\d+)", "space below the songs of an artist"),
+        songRow=measure(songs, r"isNarrow \? \d+ : (\d+)\) \*", "song row"),
+        songHeading=measure(songs, r"=> (\d+) \* RoomText", "heading of a disc"),
+        songHeadingEnd=measure(songs, r"start: SongRow.inset, bottom: (\d+)\)", "space below the heading of a disc"),
+        songInset=measure(songs, r"inset = (\d+)\.0;", "margin of a song"),
+        songMargin=measure(songs, r"margin: const EdgeInsets.symmetric\(vertical: (\d+)\)", "space between songs"),
+        songPicture=measure(songs, r"_cover = Size.square\((\d+)\)", "cover of a song"),
+        songWords=measure(songs, r"SizedBox\(width: isTight \? \d+ : (\d+)\)", "words beside a cover"),
+        songAlbum=measure(songs, r"width: (\d+),\s+padding: const EdgeInsetsDirectional.only\(start: \d+\)", "album of a song"),
+        songAlbumInset=measure(songs, r"width: \d+,\s+padding: const EdgeInsetsDirectional.only\(start: (\d+)\)", "margin of the album of a song"),
+        songHeart=measure(songs, r"width: room.isTight \? \d+ : (\d+)", "heart of a song"),
+        songLength=measure(songs, r"width: room.isTight \? null : (\d+)", "length of a song"),
+        songRadius=measure(songs, r"ClipRRect\(\s+borderRadius: BorderRadius.circular\((\d+)\)", "corners of a small cover"),
+        shelfTitle=measure("components/shelf_row", r"heightOf\(BuildContext context\) => (\d+) \*", "heading of a shelf"),
+    )
     timeline = "screens/player/timeline"
     sizes.update(
         playerHead=measure(controls, r"_headRoom = (\d+)\.0;", "player heading"),
@@ -392,6 +432,13 @@ def read(client=CLIENT):
                       extent=high + sizes["listExtra"], h=high + sizes["listExtra"] - sizes["pictureGap"])
            for name, high in (("songList", sizes["songEntry"]), ("filmList", sizes["filmEntry"]["h"]))},
     )
+    row = dict(inset=0, extent=sizes["songRow"], h=sizes["songRow"] - 2 * sizes["songMargin"])
+    end = right + sizes["songInset"]
+    start = sizes["gutter"] + sizes["albumSide"] + sizes["albumGap"]
+    sizes.update(
+        albumSongs=dict(row, x=start, w=end - start),
+        songRows=dict(row, x=sizes["gutter"] - sizes["songInset"], w=end - sizes["gutter"] + sizes["songInset"]),
+    )
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
     durations["holdDelay"] = measure("constants", r"const holdDelay = Duration\(milliseconds: (\d+)\);", "press and hold")
@@ -435,6 +482,10 @@ def read(client=CLIENT):
     typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
     typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))
+    typefaces["cover"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"_ => (\d+),\s+\};", "icon of a large picture"), color=palette["textMuted"])
+    typefaces["track"] = dict(typefaces["small"], fontSize=measure(songs, r"faint.copyWith\(fontSize: (\d+)\)", "number of a song"))
+    typefaces["playing"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.playing, size: (\d+)", "sign of what plays"), color=palette["accent"])
+    typefaces["heart"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.favorite,\s+size: (\d+)", "heart in a row"), color=palette["textMuted"])
     typefaces["person"] = dict(typefaces["icon"], fontSize=38, color=palette["textMuted"])
     return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons)
 

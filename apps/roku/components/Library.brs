@@ -90,6 +90,7 @@ end function
 
 sub openLibrary(index as integer)
     m.turn++
+    m.music = invalid
     if index < 2
         m.grid = invalid
         m.bar = 1

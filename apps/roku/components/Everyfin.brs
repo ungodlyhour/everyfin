@@ -17,6 +17,7 @@ sub init()
     m.refresh = false
     m.turn = 0
     m.menuSerial = 0
+    m.tileSerial = 0
     m.systemTwelve = m.info.getClockFormat() = "12h"
     m.trail = []
     m.details = invalid
@@ -81,6 +82,8 @@ sub forgetAccount()
     m.current = invalid
     m.sync = invalid
     m.options = invalid
+    m.music = invalid
+    m.gathering = invalid
     m.token = ""
     m.user = invalid
     m.trail = []
@@ -203,6 +206,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             showSearch()
         else if m.grid <> invalid
             showLibrary()
+        else if m.music <> invalid
+            showMusic()
         else if m.rows.count() > 0
             drawHome()
         else if m.token = ""

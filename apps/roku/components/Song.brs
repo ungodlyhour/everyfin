@@ -7,6 +7,51 @@ sub listenToSong(item as object, playKey as boolean)
     startQueue(musicCards([item],true),0,not playKey)
 end sub
 
+' Songs from the server that play now, as they are or mixed, or that join what plays.
+sub gather(path as string, way as string)
+    m.gatherSerial = nextSerial(m.gatherSerial)
+    m.gathering = {serial:m.gatherSerial,way:way}
+    ask("gather",path,invalid,m.gatherSerial)
+end sub
+
+sub gathered(reply as object, ok as boolean)
+    if m.gathering = invalid or m.gathering.serial <> reply.index then return
+    way = m.gathering.way
+    m.gathering = invalid
+    songs = musicCards(reply.data,true)
+    if songs.count() = 0
+        message = m.words.nothing_to_play
+        if not ok then message = m.words.page_failed
+        notify(message)
+    else if way = "mixed"
+        startMixed(songs)
+    else if way = ""
+        startQueue(songs,0,true)
+    else
+        joinSongs(songs,way)
+    end if
+end sub
+
+sub startMixed(songs as object)
+    queue = songQueue(songs,rnd(songs.count())-1)
+    shuffleSongs(queue)
+    stopSong()
+    m.mix = queue
+    playSong(0,true)
+end sub
+
+sub joinSongs(songs as object, way as string)
+    if m.mix = invalid
+        startQueue(songs,0,false)
+        return
+    end if
+    joinQueue(m.mix,songs,way = "next")
+    message = m.words.notice_queued
+    if way = "next" then message = m.words.notice_plays_next
+    notify(message)
+    if m.nowPlaying <> invalid then paintSong()
+end sub
+
 sub startQueue(items as object, index as integer, open = true as boolean, source = invalid as dynamic)
     stopSong()
     m.mix = songQueue(items,index,source)
@@ -70,6 +115,7 @@ sub playSong(index as integer, open as boolean)
     ask("lyrics","/Audio/"+item.id+"/Lyrics",invalid,m.trackSerial)
     if queueRunsOut(m.mix) then askQueue(50)
     songSign()
+    paintSongs()
     if open then showSong()
 end sub
 
@@ -107,7 +153,9 @@ end sub
 
 sub stopSong()
     m.mix = invalid
+    m.gathering = invalid
     detachSong()
+    paintSongs()
 end sub
 
 sub detachSong()

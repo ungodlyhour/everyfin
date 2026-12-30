@@ -7,6 +7,8 @@ sub leaveTitle()
             showSearch()
         else if m.grid <> invalid
             showLibrary()
+        else if m.music <> invalid
+            showMusic()
         else
             drawHome()
         end if
@@ -58,8 +60,13 @@ sub titleReply(reply as object, ok as boolean)
             openMenu(m.words.page_failed, [])
             return
         end if
-        applyMark(m.item, request)
+        applyMark(request.item, request)
         if entryList(m.item) then return
+        if request.item.type = "Audio"
+            numberEntry(request.item)
+            paintSongs()
+            return
+        end if
         if seriesTitle(m.item) and request.key = "watched"
             markEpisodes(page, m.item)
             if m.item.type = "Season"
@@ -87,7 +94,7 @@ sub titleReply(reply as object, ok as boolean)
         else
             matches = []
             for each item in itemsOf(reply.data)
-                if validCard(item) and (playable(item) or seriesTitle(item) or item.type = "Audio" or item.type = "Program" or item.type = "MusicAlbum") then matches.push(item)
+                if validCard(item) and (playable(item) or seriesTitle(item) or item.type = "Audio" or item.type = "Program" or recordPage(item)) then matches.push(item)
             end for
             if matches.count() = 0
                 openMenu(m.words.nothing_found, [])
@@ -167,7 +174,7 @@ sub openRelated(card as object, play as boolean)
         enterLive(0,card,play)
         return
     end if
-    if playable(card) or seriesTitle(card) or entryList(card)
+    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card)
         m.opened = CreateObject("roTimespan")
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return
@@ -278,9 +285,11 @@ function menuKey(key as string) as boolean
                 applyLibraryOption(selected)
             else if selected.track <> invalid
                 selectTrack(selected)
+            else if selected.entry <> invalid
+                useSong(selected,menu.about)
             else if selected.key <> invalid
                 showAbout(selected.key = "file")
-            else if playable(selected) or seriesTitle(selected) or selected.type = "Audio" or selected.type = "Program" or selected.type = "MusicAlbum"
+            else if playable(selected) or seriesTitle(selected) or selected.type = "Audio" or selected.type = "Program" or recordPage(selected)
                 openRelated(selected, key = "play")
             end if
         end if

@@ -1,9 +1,22 @@
 sub enterMusic(index as integer)
     m.grid = invalid
+    m.music = {place:index,id:m.libraries[index-2].id,focus:"bar",tab:0,columns:gridColumns("square")}
+    drawMusicPage()
+    loadMusic(0)
+end sub
+
+' Back from a page that was opened here.
+sub showMusic()
+    drawMusicPage()
+    drawMusic()
+end sub
+
+sub drawMusicPage()
     newPage("music")
     s = m.s
-    music = {place:index,id:m.libraries[index-2].id,focus:"bar",tabs:[],tab:0,shelves:[],columns:int((s.canvas.w-2*s.gutter+s.cardGap)/(s.square.w+s.cardGap))}
-    m.music = music
+    music = m.music
+    music.tabs = []
+    music.shelves = []
     drawNavigation()
     x = s.gutter-s.actionInset
     for each name in musicSections(m.words)
@@ -15,7 +28,6 @@ sub enterMusic(index as integer)
     for i = 0 to 2
         music.shelves.push(newShelf(m.page,i))
     end for
-    loadMusic(0)
 end sub
 
 sub loadMusic(offset as integer, returning = false as boolean)
@@ -130,7 +142,7 @@ end sub
 sub openRecord(item as object, play as boolean, offset = 0 as integer)
     m.music.album = {item:item,play:play,offset:offset}
     openMenu(item.name,[{name:m.words.music_loading}])
-    ask("tracks",musicTracks(item,m.user,offset),invalid,m.menuSerial)
+    ask("tracks",genreSongs(item,m.user,offset),invalid,m.menuSerial)
 end sub
 
 function musicKey(key as string) as boolean
@@ -204,8 +216,10 @@ function musicKey(key as string) as boolean
             row.column++
         else if key = "OK" or key = "play"
             item = row.items[row.column]
-            if item.type <> "Audio"
+            if item.type = "MusicGenre" or item.type = "Genre"
                 openRecord(item,key = "play")
+            else if item.type <> "Audio"
+                openTitle(item.id,key = "play")
             else if music.tab = 5
                 startQueue(music.parts[0],music.row*music.columns+row.column,true)
             else

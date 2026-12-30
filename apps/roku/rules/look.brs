@@ -181,6 +181,41 @@ function clientLook() as object
             "songGap": 14
             "songMain": 72
             "songButton": 54
+            "albumTop": 80
+            "albumCover": 300
+            "albumSide": 360
+            "albumHeight": 640
+            "albumGap": 30
+            "albumPicture": 22
+            "albumArtist": 4
+            "albumFacts": 6
+            "albumBadges": 8
+            "albumActions": 20
+            "albumEnd": 30
+            "recordPeek": 60
+            "artistPhoto": 190
+            "artistHeight": 400
+            "artistSongs": 5
+            "artistTop": 90
+            "artistGap": 32
+            "artistActions": 26
+            "artistWords": 640
+            "artistGenres": 8
+            "artistStory": 10
+            "artistEnd": 20
+            "songRow": 58
+            "songHeading": 46
+            "songHeadingEnd": 8
+            "songInset": 16
+            "songMargin": 2
+            "songPicture": 42
+            "songWords": 16
+            "songAlbum": 330
+            "songAlbumInset": 24
+            "songHeart": 44
+            "songLength": 60
+            "songRadius": 5
+            "shelfTitle": 40
             "playerHead": 90
             "playerLine": 42
             "playerButtons": 45
@@ -249,6 +284,8 @@ function clientLook() as object
             "seriesList": {"x": 56.0, "w": 1168.0, "inset": 12, "extent": 96, "h": 86}
             "songList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 98, "h": 88}
             "filmList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 114, "h": 104}
+            "albumSongs": {"inset": 0, "extent": 58, "h": 54, "x": 446.0, "w": 794.0}
+            "songRows": {"inset": 0, "extent": 58, "h": 54, "x": 40.0, "w": 1200.0}
             "gridButton": 43
         }
         styles: {
@@ -288,6 +325,10 @@ function clientLook() as object
             "badge": {"color": "#F1F4F9", "height": 1.25, "fontSize": 15.0, "fontWeight": 600}
             "songTitle": {"color": "#F1F4F9", "height": 1.25, "fontSize": 26, "fontWeight": 700}
             "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}
+            "cover": {"color": "#9BA6B8", "height": 1, "fontSize": 96, "fontWeight": 0}
+            "track": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
+            "playing": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
+            "heart": {"color": "#9BA6B8", "height": 1, "fontSize": 18, "fontWeight": 0}
             "person": {"color": "#9BA6B8", "height": 1, "fontSize": 38, "fontWeight": 0}
         }
         durations: {

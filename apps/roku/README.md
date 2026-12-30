@@ -107,7 +107,9 @@ check of what the person can see. A rare name may need several requests.
 ## Music
 
 Music opens with suggestions. Browse albums, artists, playlists, songs and genres.
-Play on an album starts the first song. OK opens its list. A queue begins with
+An album and an artist have pages of their own in `components/Records.brs`, with their songs as rows from
+`components/Songs.brs`. Songs from an instant mix, an artist or for the queue are fetched by `gather` in
+`components/Song.brs` and arrive on whatever page is open by then. Play on an album starts the first song. A queue begins with
 the songs already loaded and asks for the next part ten songs before the end. Back leaves it playing. Options or Replay brings it back.
 A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
 Seeking starts a new response from that time in the same play session. The TV adds
@@ -264,7 +266,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Entries,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Entries,Songs,Records,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists}.brs apps/roku/test/session.brs
 ```
 

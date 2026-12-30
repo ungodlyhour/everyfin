@@ -174,10 +174,7 @@ end function
 
 function searchGroupPath(item as object, user as string) as string
     suffix = "&userId=" + user + "&limit=50&enableTotalRecordCount=false"
-    if item.type = "Playlist" then return "/Playlists/" + item.id + "/Items?" + mid(suffix,2)
     if item.type = "TvChannel" then return "/LiveTv/Programs?channelIds=" + item.id + "&hasAired=false&sortBy=StartDate&fields=Overview" + suffix
-    if item.type = "MusicArtist" then return "/Items?artistIds=" + item.id + "&recursive=true&includeItemTypes=Audio" + suffix
-    if item.type = "MusicAlbum" then return "/Items?parentId=" + item.id + "&sortBy=ParentIndexNumber,IndexNumber&includeItemTypes=Audio" + suffix
     if item.type = "BoxSet" then return "/Items?parentId=" + item.id + suffix
     return ""
 end function

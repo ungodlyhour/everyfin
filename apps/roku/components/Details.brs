@@ -14,24 +14,32 @@ sub showTitle()
     else if entryList(m.item)
         drawEntries()
         return
+    else if recordPage(m.item)
+        drawRecord()
+        return
     end if
     if m.details.castReady <> true
         m.details.castReady = true
         cast = castCards(m.item.people, m.words)
         if cast.count() > 0 then m.details.rows.push(titleRow("cast", m.words.cast_and_crew, "portrait", cast))
     end if
-    wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
-    if setting(m.current,"backdrops") = "on" then loadPicture(wall, pictureOf(m.item, true, true))
-    backdropFades()
+    titleWall()
     stack = place(m.page, "Group", 0, 0)
     stack.id = "details"
     content = place(stack, "Group", 0, 0)
-    m.detailsView = {stack:stack, content:content, scroll:motion(stack.id), shelves:[]}
+    m.detailsView = {stack:stack, content:content, scroll:motion(stack.id), shelves:[], actionsTop:s.headingHeight, head:s.headingHeight + s.actionHeight + s.sectionGap, peek:s.peek}
     drawHeading(content)
     drawActions()
     layoutTitle()
     titleFace(content)
     requestRelated()
+end sub
+
+sub titleWall()
+    s = m.s
+    wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
+    if setting(m.current,"backdrops") = "on" then loadPicture(wall, pictureOf(m.item, true, true))
+    backdropFades()
 end sub
 
 sub titleFace(content as object)
@@ -72,19 +80,14 @@ sub drawHeading(parent as object)
     if setting(m.current,"file_badges") = "on" then badges = fileBadges(item, m.words)
     if badges.count() > 0
         y -= s.badgeHeight - s.factHeight
-        x = s.gutter
+        tones = []
         for each text in badges
-            w = textWidth(text, m.t.badge) + 2 * s.lineInset
-            if x + w > s.canvas.w - s.gutter then exit for
             tone = "surface"
             if instr(1, text, "HDR") > 0 or text = "DolbyVision" then tone = "behindHdr"
             if instr(1, text, "Atmos") > 0 then tone = "behindCinemaSound"
-            cap = capsule(parent, x, y, w, s.badgeHeight, s.badgeRadius, tone)
-            caption = label(cap.group, text, s.lineInset, s.smallGap, w - s.lineInset, m.t.badge)
-            if tone = "behindHdr" then caption.color = m.c.hdr
-            if tone = "behindCinemaSound" then caption.color = m.c.cinemaSound
-            x += w + s.badgeGap
+            tones.push({text:text, tone:tone})
         end for
+        drawBadges(parent, tones, s.gutter, y, s.canvas.w - s.gutter)
         y -= s.factHeight + s.lineInset
     end if
     view.facts = label(parent, "", s.gutter, y, width, m.t.fact)
@@ -133,6 +136,19 @@ sub drawHeading(parent as object)
     end if
 end sub
 
+sub drawBadges(parent as object, badges as object, x as float, y as float, right as float)
+    s = m.s
+    for each badge in badges
+        w = textWidth(badge.text, m.t.badge) + 2 * s.lineInset
+        if x + w > right then return
+        cap = capsule(parent, x, y, w, s.badgeHeight, s.badgeRadius, badge.tone)
+        caption = label(cap.group, badge.text, s.lineInset, s.smallGap, w - s.lineInset, m.t.badge)
+        if badge.tone = "behindHdr" then caption.color = m.c.hdr
+        if badge.tone = "behindCinemaSound" then caption.color = m.c.cinemaSound
+        x += w + s.badgeGap
+    end for
+end sub
+
 sub logoReady(event as object)
     view = m.detailsView
     if view = invalid or view.logo = invalid or not event.getRoSGNode().isSameNode(view.logo) then return
@@ -149,7 +165,7 @@ sub logoReady(event as object)
 end sub
 
 sub updateEnding()
-    if m.pageName <> "title" or m.item.type = "Season" then return
+    if m.pageName <> "title" or m.detailsView.facts = invalid then return
     seconds = 0
     if m.item.runTimeTicks <> invalid then seconds = int((m.item.runTimeTicks - resumeAt(m.item)) / 10000000#)
     m.detailsView.facts.text = filmFacts(m.item, m.words, clockTime(invalid, seconds))
@@ -162,10 +178,16 @@ sub drawActions(selected = "" as string)
     end if
     view = m.detailsView
     if view.actions <> invalid then view.content.removeChild(view.actions)
-    view.actions = place(view.content, "Group", 0, m.s.headingHeight)
+    view.actions = place(view.content, "Group", 0, view.actionsTop)
     view.buttons = []
     x = m.s.gutter
-    for each action in titleActions(m.item, m.words, m.details.target)
+    if recordPage(m.item)
+        actions = recordActions(m.item, m.details.songs.count() > 0, m.words)
+        if recordChoices().count() > 0 then actions.push({key:"more", icon:"more", label:""})
+    else
+        actions = titleActions(m.item, m.words, m.details.target)
+    end if
+    for each action in actions
         if action.key = selected then m.details.action = view.buttons.count()
         control = actionButton(view.actions, action, x, 0)
         view.buttons.push(control)
@@ -178,9 +200,10 @@ end sub
 sub highlightTitle()
     view = m.detailsView
     for i = 0 to view.buttons.count() - 1
-        focusAction(view.buttons[i], m.details.section = 0 and i = m.details.action)
+        focusAction(view.buttons[i], m.details.section = 0 and m.details.inSongs <> true and i = m.details.action)
     end for
-    view.highlight.visible = m.details.section < 0
+    if view.highlight <> invalid then view.highlight.visible = m.details.section < 0
+    paintSongs()
 end sub
 
 sub layoutTitle()
@@ -190,21 +213,23 @@ sub layoutTitle()
     for each row in m.details.rows
         if row.kind = "seasons"
             heights.push(s.seasonHeight)
+        else if row.kind = "songs"
+            heights.push(s.shelfTitle + row.items.count() * s.songRow + s.artistEnd)
         else
             heights.push(s[row.shape].h + s.rowExtra)
         end if
     end for
-    offset = sectionOffset(heights, m.details.section, s)
+    offset = sectionOffset(heights, m.details.section, view.head, view.peek)
     view.content.translation = [0, -offset * m.scale]
     if view.offset <> invalid and offset <> view.offset then glide(view.stack, view.scroll, 0, offset - view.offset)
     view.offset = offset
-    y = s.headingHeight + s.actionHeight + s.sectionGap
+    y = view.head
     below = false
     for i = 0 to heights.count() - 1
         row = m.details.rows[i]
-        if row.kind = "seasons"
-            drawTabs()
-            if view.shelves.count() = 0 then view.shelves.push(invalid)
+        if row.kind = "seasons" or row.kind = "songs"
+            if row.kind = "seasons" then drawTabs()
+            if view.shelves.count() = i then view.shelves.push(invalid)
             y += heights[i]
             continue for
         end if
@@ -238,6 +263,7 @@ function titleKey(key as string) as boolean
     if key = "OK" and m.opened <> invalid and m.opened.totalMilliseconds() < 400 then return true
     if m.item.type = "Season" then return seasonKey(key)
     if page.section = 1 and page.tabs <> invalid and tabKey(key) then return true
+    if recordPage(m.item) and recordKey(key) then return true
     if key = "OK" or key = "play"
         if page.section > 0
             row = page.rows[page.section - 1]
@@ -271,7 +297,9 @@ function titleKey(key as string) as boolean
 end function
 
 sub runAction(key as string)
-    if key = "play" or key = "restart"
+    if recordPage(m.item) and key <> "favorite"
+        recordAction(key)
+    else if key = "play" or key = "restart"
         startFilm(key = "restart", m.details.target)
     else if key = "shuffle"
         shuffleEpisodes()
@@ -280,11 +308,17 @@ sub runAction(key as string)
         if m.detailsView.hasStory then choices.push({name:m.words.about_title, key:"about"})
         if fileBadges(m.item, m.words).count() > 0 then choices.push({name:m.words.media_info, key:"file"})
         openMenu(m.words.more, choices)
-    else if m.detailsView.mark = invalid
-        change = markRequest(m.item, key)
-        m.detailsView.mark = change
-        body = invalid
-        if change.method = "POST" then body = {}
-        ask("mark", change.path + "?userId=" + m.user, body, 0, change)
+    else
+        markTitle(m.item, key)
     end if
+end sub
+
+sub markTitle(item as object, key as string)
+    if m.detailsView.mark <> invalid then return
+    change = markRequest(item, key)
+    change.item = item
+    m.detailsView.mark = change
+    body = invalid
+    if change.method = "POST" then body = {}
+    ask("mark", change.path + "?userId=" + m.user, body, 0, change)
 end sub

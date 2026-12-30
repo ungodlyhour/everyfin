@@ -196,7 +196,7 @@ sub bindTile(tile as object, item as object, row as object)
     tile.poster.height = tile.fill.height
     noFace = (item.type = "Person" or item.type = "MusicArtist") and item.primary = invalid
     tile.fill.color = m.c.surface
-    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "music") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and row.shape <> "wide"
+    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "music" or (m.pageName = "title" and recordPage(m.item))) and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and row.shape <> "wide"
     if item.folder = true then missing = true
     if noFace or missing
         tile.fill.color = m.c.surfaceRaised
@@ -228,8 +228,10 @@ sub bindTile(tile as object, item as object, row as object)
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]
     tile.detail.text = ""
     if item.productionYear <> invalid then tile.detail.text = item.productionYear.toStr()
-    if item.type = "Audio" or item.type = "MusicAlbum"
-        tile.detail.text = itemsOf(item.artists).join(", ")
+    tile.name.horizAlign = "left"
+    if row.shape = "round" then tile.name.horizAlign = "center"
+    if item.type = "Audio" or (item.type = "MusicAlbum" and row.kind <> "albums")
+        tile.detail.text = artistLine(item)
     else if item.type = "Person" or item.type = "MusicArtist"
         tile.detail.text = item.caption
     else if item.type = "Group"
@@ -247,7 +249,7 @@ sub bindTile(tile as object, item as object, row as object)
         tile.detail.text = seasonPart(item) + " · " + item.name
     end if
     tile.tick.translation = [(w - s.lineInset - s.tick) * m.scale, s.lineInset * m.scale]
-    tile.tick.visible = row.kind <> "music" and row.kind <> "latest_in" and isMap(item.userData) and item.userData.played = true
+    tile.tick.visible = row.kind <> "music" and row.kind <> "albums" and row.kind <> "latest_in" and isMap(item.userData) and item.userData.played = true
     tile.badge.translation = [(w - s.lineInset - s.count) * m.scale, s.lineInset * m.scale]
     tile.badge.visible = row.kind = "latest_in" and item.count <> invalid and item.count > 1
     if row.kind = "library"

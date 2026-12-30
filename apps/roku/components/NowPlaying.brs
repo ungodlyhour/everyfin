@@ -17,6 +17,20 @@ sub hideSong()
     m.top.removeChild(m.nowPlaying.root)
     m.nowPlaying = invalid
     m.song.sign.visible = true
+    ' More has other choices while something plays.
+    if m.pageName = "title" and recordPage(m.item) then drawActions()
+end sub
+
+' The colours of a cover behind a whole page. The server does the blurring.
+sub coverGlow(parent as object, item as object)
+    s = m.s
+    if not m.smooth or setting(m.current,"backdrops") = "off" then return
+    wall = picture(parent,0,0,s.canvas.w,s.canvas.h)
+    wall.loadDisplayMode = "scaleToZoom"
+    wall.loadWidth = s.glowWidth
+    wall.loadHeight = s.glowWidth
+    wall.uri = m.server+pictureOf(item,false)+"format=Jpg&maxWidth="+s.glowWidth.toStr()+"&blur="+s.glowBlur.toStr()
+    wall.opacity = val(mid(m.c.coverShade,2,2),16)/255
 end sub
 
 sub showSong()
@@ -26,14 +40,7 @@ sub showSong()
     song.sign.visible = false
     root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
     root.color = m.c.background
-    if m.smooth and setting(m.current,"backdrops") <> "off"
-        wall = picture(root,0,0,s.canvas.w,s.canvas.h)
-        wall.loadDisplayMode = "scaleToZoom"
-        wall.loadWidth = s.glowWidth
-        wall.loadHeight = s.glowWidth
-        wall.uri = m.server+pictureOf(song.item,false)+"format=Jpg&maxWidth="+s.glowWidth.toStr()+"&blur="+s.glowBlur.toStr()
-        wall.opacity = val(mid(m.c.coverShade,2,2),16)/255
-    end if
+    coverGlow(root,song.item)
     view = {root:root,button:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
     m.nowPlaying = view
     frame = "Group"

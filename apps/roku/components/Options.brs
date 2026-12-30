@@ -94,6 +94,7 @@ sub paintLit()
     if lit.lit <> true then return
     if lit.area <> invalid
         lit.edges.visible = m.menu = invalid
+        if lit.songs <> invalid then inkSongs(lit)
     else if lit.slots = invalid
         focusAction(lit,true)
     else

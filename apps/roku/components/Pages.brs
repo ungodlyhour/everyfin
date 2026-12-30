@@ -104,7 +104,6 @@ sub newPage(name as string)
     m.nav = invalid
     m.navRoot = m.page
     m.catalog = invalid
-    m.music = invalid
     m.backdrop = invalid
     m.delay = invalid
     m.focus = invalid
@@ -119,7 +118,6 @@ sub newPage(name as string)
     m.menu = invalid
     m.lit = invalid
     m.pageName = name
-    m.tileSerial = 0
     m.detailsView = invalid
     m.keyboard = invalid
     m.buttons = []

@@ -29,14 +29,7 @@ function musicCards(data as dynamic, tracks = false as boolean) as object
         kind = item.type
         if kind <> "Audio" and (tracks or (kind <> "MusicAlbum" and kind <> "MusicArtist" and kind <> "Playlist" and kind <> "MusicGenre" and kind <> "Genre")) then continue for
         if isMap(item.imageTags) then item.primary = item.imageTags.primary
-        if kind = "Audio" or kind = "MusicAlbum"
-            names = []
-            for each name in itemsOf(item.artists)
-                if usableText(name) then names.push(name)
-            end for
-            if names.count() = 0 and usableText(item.albumArtist) then names.push(item.albumArtist)
-            item.artists = names
-        end if
+        cleanChildren(item,"artists","text")
         item.caption = ""
         cards.push(item)
     end for
@@ -63,10 +56,8 @@ function musicRows(parts as object, words as object, section as integer, columns
     return rows
 end function
 
-function musicTracks(item as object, user as string, offset as integer) as string
-    path = searchGroupPath(item,user)
-    if item.type = "MusicGenre" or item.type = "Genre" then path = "/Items?genreIds="+item.id+"&includeItemTypes=Audio&recursive=true&userId="+user+"&sortBy=Album,ParentIndexNumber,IndexNumber&limit=50"
-    return path.replace("&enableTotalRecordCount=false","")+"&startIndex="+offset.toStr()
+function genreSongs(genre as object, user as string, offset as integer) as string
+    return "/Items?genreIds="+genre.id+"&includeItemTypes=Audio&recursive=true&userId="+user+"&sortBy=Album,"+albumOrder()+"&limit=50&startIndex="+offset.toStr()
 end function
 
 function songAddress(song as object, device as string) as string
@@ -82,7 +73,11 @@ end function
 
 ' A queue holds what is near. A longer list has a source, which says where the rest comes from.
 function songQueue(items as object, index as integer, source = invalid as dynamic) as object
-    return {items:items,index:index,loop:0,failures:0,source:source}
+    if source <> invalid then source.at = items.count()
+    ' Songs that join it do not join the page that these come from.
+    songs = []
+    songs.append(items)
+    return {items:songs,index:index,loop:0,failures:0,source:source}
 end function
 
 function queueHasMore(queue as object) as boolean
@@ -92,7 +87,7 @@ end function
 
 ' The next part comes well before the last song that is here. A shuffled queue stays as it is.
 function queueRunsOut(queue as object) as boolean
-    return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.items.count()
+    return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.source.at
 end function
 
 sub extendQueue(queue as object, songs as object, received as integer)
@@ -100,12 +95,40 @@ sub extendQueue(queue as object, songs as object, received as integer)
     source.asked = false
     source.next += received
     if received = 0 then source.total = source.next
-    queue.items.append(songs)
+    putSongs(queue.items,songs,source.at)
+    source.at += songs.count()
     if queue.items.count() <= 300 or queue.index < 150 then return
     for i = 1 to 100
         queue.items.shift()
     end for
     queue.index -= 100
+    source.at -= 100
+end sub
+
+sub putSongs(items as object, songs as object, at as integer)
+    after = []
+    while items.count() > at
+        after.unshift(items.pop())
+    end while
+    items.append(songs)
+    items.append(after)
+end sub
+
+' Next, or at the end. When the queue is mixed, they stand at the end of its own order.
+sub joinQueue(queue as object, songs as object, comesNext as boolean)
+    at = queue.items.count()
+    if comesNext then at = queue.index+1
+    if queue.original <> invalid
+        places = []
+        for i = 0 to songs.count()-1
+            places.push(queue.original.count()+i)
+        end for
+        queue.original.append(songs)
+        putSongs(queue.order,places,at)
+    else if comesNext and queue.source <> invalid and at <= queue.source.at
+        queue.source.at += songs.count()
+    end if
+    putSongs(queue.items,songs,at)
 end sub
 
 function nextSongIndex(queue as object, by as integer, automatic = false as boolean,failed = false as boolean) as integer

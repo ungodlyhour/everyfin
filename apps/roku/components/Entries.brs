@@ -213,6 +213,10 @@ end function
 ' OK was let go on an entry.
 sub entryChosen()
     page = m.details
+    if m.pageName = "title" and recordPage(m.item)
+        songChosen()
+        return
+    end if
     if m.pageName <> "title" or page = invalid or page.book = invalid or m.menu <> invalid then return
     part = page.book.pages[pageKey(page.book,page.agenda.index)]
     if part <> invalid and part.failed = true
@@ -226,6 +230,10 @@ end sub
 
 sub entryHeld()
     page = m.details
+    if m.pageName = "title" and recordPage(m.item)
+        songHeld()
+        return
+    end if
     if m.pageName <> "title" or page = invalid or page.book = invalid or page.side or page.placing = true then return
     entry = gridCard(page.book,page.agenda.index)
     if entry = invalid then return
@@ -244,12 +252,8 @@ sub useEntry(page as object, action as string)
         heart = {entry:"favorite",name:m.words.favorite_add,icon:"favoriteBorder"}
         if m.item.userData.isFavorite = true then heart = {entry:"favorite",name:m.words.favorite_remove,icon:"favorite"}
         openMenu(m.item.name,[heart])
-    else if action = "favorite" and m.detailsView.mark = invalid
-        change = markRequest(m.item,"favorite")
-        m.detailsView.mark = change
-        body = invalid
-        if change.method = "POST" then body = {}
-        ask("mark",change.path+"?userId="+m.user,body,0,change)
+    else if action = "favorite"
+        markTitle(m.item,"favorite")
     else if action = "play"
         playEntries(index)
     else if action = "open"
@@ -336,15 +340,13 @@ sub lineupReply(page as object, reply as object, ok as boolean)
         return
     end if
     if page.mixed
+        if songs
+            startMixed(items)
+            return
+        end if
         queue = songQueue(items,rnd(items.count())-1)
         shuffleSongs(queue)
         items = queue.items
-        if songs
-            stopSong()
-            m.mix = queue
-            playSong(0,true)
-            return
-        end if
     end if
     startFilm(page.mixed,items.shift(),items)
 end sub

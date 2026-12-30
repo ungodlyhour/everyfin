@@ -5,9 +5,9 @@ function clockLabel(seconds as integer) as string
     return int(minutes / 60).toStr() + ":" + right("0" + (minutes mod 60).toStr(), 2) + tail
 end function
 
-function sectionOffset(heights as object, section as integer, s as object) as integer
+function sectionOffset(heights as object, section as integer, head as integer, peek as integer) as integer
     if section <= 0 then return 0
-    y = s.headingHeight + s.actionHeight + s.sectionGap - s.peek
+    y = head - peek
     for i = 0 to section - 2
         y += heights[i]
     end for
@@ -71,11 +71,7 @@ function fileBadges(item as object, words as object) as object
     parts = []
     if file.container <> invalid then parts.push(ucase(file.container.split(",")[0]))
     if file.bitrate <> invalid and file.bitrate > 0
-        if file.bitrate >= 1000000
-            parts.push((int(file.bitrate / 100000 + 0.5) / 10).toStr() + " Mbps")
-        else
-            parts.push(int(file.bitrate / 1000).toStr() + " kbps")
-        end if
+        parts.push(rateText(file.bitrate))
     end if
     if parts.count() > 0 then badges.push(parts.join(" · "))
     return badges

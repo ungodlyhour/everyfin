@@ -147,7 +147,7 @@ end function
 function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "songMark" or kind = "entryChange" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
-    if kind = "queue" or kind = "records" or kind = "tracks" or kind = "public" or kind = "row" or kind = "segments"
+    if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "records" or kind = "tracks" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
@@ -181,7 +181,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "title"
         if not validCard(data) or not usableText(data.type) then return false
         if data.type = "Season" and not usableText(data.seriesId) then return false
-        for each key in ["people","studios","genreItems"]
+        for each key in ["people","studios","genreItems","albumArtists","artistItems"]
             cleanChildren(data,key,"name")
         end for
         for each key in ["taglines","genres","productionLocations","tags"]

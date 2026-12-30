@@ -188,6 +188,7 @@ sub main()
     choicesChecks()
     libraryChecks()
     searchChecks()
+    recordRules()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -256,7 +257,7 @@ sub detailsChecks()
     end for
     check(sharedQueries({type:"Episode", genres:["Animals"]}).count() = 0, "episodes have no Find more row")
     check(filmFacts({runTimeTicks:480000000, productionYear:2019}, words, "11:23") = "2019     1m     Ends at 11:23", "the heading says when the film ends")
-    check(sectionOffset([276,327,255], 2, clientLook().sizes) = 670, "More like this leaves the last caption in sight")
+    check(sectionOffset([276,327,255], 2, 500, 80) = 696, "More like this leaves the last caption in sight")
 end sub
 
 sub seriesChecks()
@@ -887,11 +888,11 @@ sub musicChecks()
     c = {id:"c",name:"C",type:"Audio"}
     album = {id:"album",name:"Album",type:"MusicAlbum"}
     tracks = musicCards([a,b,c,album,{name:"no id"},invalid],true)
-    check(tracks.count() = 3 and a.artists.count() = 1,"an album queue contains only named songs")
+    check(tracks.count() = 3 and a.artists.count() = 1,"a queue contains only named songs")
     shelves = musicRows([[album],tracks,invalid,[],[],[]],words,0,6)
     check(shelves.count() = 2 and shelves[1].title = "played","a missing shelf leaves the others in place")
     check(musicRows([tracks],words,5,2).count() = 2,"the last partial row is shown")
-    check(instr(1,musicTracks(album,"person",50),"startIndex=50") > 0,"an album continues after the first fifty songs")
+    check(instr(1,genreSongs({id:"g"},"person",50),"startIndex=50") > 0,"a genre continues after the first fifty songs")
     song = {server:"server",rate:"192000",plan:{session:"same"},item:b,offset:28,node:{position:5}}
     check(instr(1,songAddress(song,"device"),"playSessionId=same&startTimeTicks=280000000") > 0,"a jump continues the same song at the requested time")
     check(songPoint(song) = 33,"the reported position includes the part before the jump")
@@ -1314,4 +1315,77 @@ sub growingChecks()
         end if
         checkedReturns(d,"no recording tuner during "+stage)
     end for
+end sub
+
+function albumSong(name as string, disc as integer, artist = "a" as string) as object
+    return {id:name,name:name,type:"Audio",parentIndexNumber:disc,runTimeTicks:600000000#,artists:["Ann"],artistItems:[{id:artist,name:"Ann"}],
+        mediaStreams:[{type:"Audio",codec:"flac",channels:2,bitDepth:24,sampleRate:44100,bitRate:900500}]}
+end function
+
+sub recordRules()
+    words = {more_like_this:"like",albums:"albums",appears_on:"on",more_from:"from {artist}",music_videos:"clips",song_count_one:"{count} song",song_count_other:"{count} songs",
+        runtime_minutes:"{minutes}m",runtime_hours:"{hours}h {minutes}m",runtime_whole_hours:"{hours}h",disc:"Disc {number}",play:"Play",shuffle:"Shuffle",instant_mix:"Mix",
+        play_after_this:"next",queue_add:"queue",favorite_add:"like",favorite_remove:"unlike",go_to_album:"album",go_to_artist:"to {name}"}
+    album = {id:"x",name:"X",type:"MusicAlbum",productionYear:1999,albumArtists:[{id:"a",name:"Ann"}],genres:["Folk","Pop"]}
+    artist = {id:"a",name:"Ann",type:"MusicArtist"}
+    parts = recordPaths(album,"me",words)
+    check(parts.count() = 4 and parts[1].title = "from Ann" and instr(1,parts[1].path,"albumArtistIds=a&excludeItemIds=x") > 0,"an album is followed by the others of its artist")
+    check(instr(1,parts[0].path,"parentId=x&sortBy=ParentIndexNumber,IndexNumber,SortName&fields=MediaStreams") > 0 and instr(1,parts[0].path,"&limit=") = 0,"all songs of an album come in its order")
+    check(recordPaths({id:"y",name:"Y",type:"MusicAlbum"},"me",words).count() = 3,"an album of nobody has no such row")
+    parts = recordPaths(artist,"me",words)
+    check(parts.count() = 5 and parts[1].kind = "albums" and parts[4].shape = "round","an artist has albums, and artists like them in round pictures")
+    check(instr(1,holderPath(artist,"me",true),"artistIds=a&sortBy=Random&limit=300") > 0 and instr(1,holderPath(artist,"me"),"sortBy=Album,Parent") > 0,"the server mixes the songs of an artist")
+    check(instr(1,holderPath({id:"p",name:"P",type:"Playlist"},"me"),"/Playlists/p/Items") = 1 and instr(1,mixPath(album,"me"),"/Items/x/InstantMix?limit=200") = 1,"a playlist keeps its order")
+    songs = [albumSong("1",1),albumSong("2",1),albumSong("3",2),albumSong("4",2)]
+    check(recordFacts(album,songs,words) = "1999   4 songs   4m   Folk","an album says how long it is")
+    check(artistLine(album) = "Ann" and artistLine({type:"MusicAlbum",albumArtist:"Bo"}) = "Bo" and artistLine({type:"Audio",artists:["Ann","Cy"],albumArtists:[{name:"Bo"}]}) = "Ann, Cy","a song names its own artists")
+    check(not hasGuests(album,songs),"songs by the artist of the album need no name")
+    songs[3].artistItems.push({id:"b",name:"Bo"})
+    check(hasGuests(album,songs) and hasGuests({id:"y"},songs),"one with a guest does")
+    s = clientLook().sizes
+    discs = discHeadings(songs,words)
+    check(discs.count() = 2 and discs[1].index = 2 and discs[1].name = "Disc 2","each disc has a heading")
+    check(discHeadings([songs[0],songs[1]],words).count() = 0 and discHeadings([songs[2]],words).count() = 1,"a single disc has none, unless it is a later one")
+    check(songPlace(1,discs,s) = 58+46 and songPlace(2,discs,s) = 2*58+2*46,"rows make room for the headings")
+    list = {top:80,index:0,height:640,songs:{headings:[],below:30}}
+    check(songsOffset(list,20,s) = 0,"a list begins at its top")
+    list.index = 10
+    offset = songsOffset(list,20,s)
+    check(offset mod 58 = 0 and offset > 0,"without headings it moves by whole rows")
+    check(firstSong(offset,20,list,s) = int((offset-80)/58),"only rows in sight are bound")
+    list.index = 19
+    check(songsOffset(list,20,s) = 80+20*58+30-640,"it ends with its last row")
+    list.songs.headings = discs
+    list.index = 3
+    check(songsOffset(list,4,s) = 0 and firstSong(300,4,list,s) = 2,"headings count in where the first row stands")
+    badges = songBadges(songs)
+    check(badges.count() = 3 and badges[0].text = "FLAC" and badges[1].text = "24-bit / 44.1 kHz" and badges[2].text = "900 kbps","an album says how all of it sounds")
+    songs[1].mediaStreams[0].sampleRate = 48000
+    songs[2].mediaStreams[0].bitRate = 1200000
+    check(songBadges(songs).count() = 2 and songBadges(songs)[1].text = "24-bit","what differs is left out")
+    songs[3].mediaStreams = invalid
+    check(songBadges(songs).count() = 0 and songBadges([]).count() = 0,"a song without facts shares none")
+    atmos = {type:"Audio",codec:"eac3",audioSpatialFormat:"DolbyAtmos",channels:6,bitRate:1540000}
+    check(songBadges([{mediaStreams:[atmos]}])[0].special and songBadges([{mediaStreams:[atmos]}])[1].text = "1.5 Mbps","sound of cinemas has a colour")
+    check(soundName({codec:"pcm_s16le"}) = "PCM" and soundName({codec:"dts",profile:"DTS-HD MA",channels:8}) = "DTS-HD MA 7.1" and soundName({}) = "","kinds of sound are called what people call them")
+    check(recordActions(album,true,words).count() = 4 and recordActions(album,true,words)[1].label = "" and recordActions(artist,true,words)[1].label = "Shuffle" and recordActions(artist,false,words).count() = 1,"without songs only the heart is left")
+    song = songs[0]
+    song.albumId = "x"
+    song.userData = {isFavorite:true}
+    check(songChoices(song,false,"x",words).count() = 4 and songChoices(song,true,"q",words).count() = 7,"the menu of a song leads anywhere but to its own page")
+    check(songChoices(song,true,"a",words)[4].name = "unlike" and songChoices(song,true,"a",words)[5].id = "x","on the page of its artist only the album is left")
+    check(artistChoices({albumArtists:[artist,{id:"b",name:"B"}],artistItems:[artist,{id:"c",name:"C"},{id:"d",name:"D"}]},"",words).count() = 3,"no menu has more than three artists")
+    q = songQueue([1,2,3],1,{path:"/x",next:3,total:9})
+    joinQueue(q,[8,9],true)
+    joinQueue(q,[7],false)
+    check(formatJson(q.items) = "[1,2,8,9,3,7]","songs go after this one or to the end")
+    extendQueue(q,[4,5],2)
+    check(formatJson(q.items) = "[1,2,8,9,3,4,5,7]","the rest of a long list stands before what was added")
+    q = songQueue([1,2,3],0)
+    shuffleSongs(q)
+    before = q.items[1]
+    joinQueue(q,[8],true)
+    check(q.items[0] = 1 and q.items[1] = 8 and q.items[2] = before,"in a mixed queue it is next as well")
+    shuffleSongs(q)
+    check(formatJson(q.items) = "[1,2,3,8]" and q.index = 0,"turned off, it stands at the end")
 end sub

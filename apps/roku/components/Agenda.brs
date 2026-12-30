@@ -35,11 +35,14 @@ sub paintAgenda(list as object, active as boolean)
     list.edges.visible = list.lit and m.menu = invalid
     if count = 0 then return
     if list.index >= count then list.index = count-1
+    songs = list.songs <> invalid
     needed = int(list.height/area.extent)+2
     if needed > count then needed = count
     while list.slots.count() < needed
         root = place(list.content,"Group",0,0)
-        if list.book <> invalid
+        if songs
+            list.slots.push(songSlot(root,list))
+        else if list.book <> invalid
             list.slots.push(entrySlot(root,list))
         else if list.shape = "seriesList"
             list.slots.push(ruleSlot(root,area))
@@ -47,8 +50,13 @@ sub paintAgenda(list as object, active as boolean)
             list.slots.push(showingSlot(root,area,list.shape <> "channelList"))
         end if
     end while
-    offset = agendaOffset(list.index,count,area.extent,list.top,list.height)
-    first = int((offset-list.top)/area.extent)
+    if songs
+        offset = songsOffset(list,count,m.s)
+        first = firstSong(offset,count,list,m.s)
+    else
+        offset = agendaOffset(list.index,count,area.extent,list.top,list.height)
+        first = int((offset-list.top)/area.extent)
+    end if
     if first > count-needed then first = count-needed
     if first < 0 then first = 0
     for each slot in list.slots
@@ -63,8 +71,10 @@ sub paintAgenda(list as object, active as boolean)
         slot.index = i
         slot.entry = entry.serial
         slot.carried = carried
-        slot.root.translation = [0,(list.top+i*area.extent)*m.scale]
-        if list.book <> invalid
+        slot.root.translation = [0,agendaPlace(list,i)*m.scale]
+        if songs
+            bindSong(slot,list,i,entry)
+        else if list.book <> invalid
             bindEntry(slot,list,entry)
         else if list.shape = "seriesList"
             bindRule(slot,entry)
@@ -72,11 +82,21 @@ sub paintAgenda(list as object, active as boolean)
             bindShowing(slot,list,i)
         end if
     end for
-    list.edges.translation = [-area.inset*m.scale,(list.top+list.index*area.extent)*m.scale]
+    edge = agendaPlace(list,list.index)
+    if songs
+        inkSongs(list)
+        edge += m.s.songMargin
+    end if
+    list.edges.translation = [-area.inset*m.scale,edge*m.scale]
     list.content.translation = [0,-offset*m.scale]
     if list.offset <> invalid then glide(list.strip,list.slide,0,offset-list.offset)
     list.offset = offset
 end sub
+
+function agendaPlace(list as object, index as integer) as float
+    if list.songs <> invalid then return list.top+songPlace(index,list.songs.headings,m.s)
+    return list.top+index*list.area.extent
+end function
 
 ' Up and down go row by row, the channel keys about a screen at once.
 function moveAgenda(list as object, key as string) as boolean

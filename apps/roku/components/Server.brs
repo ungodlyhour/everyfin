@@ -66,6 +66,8 @@ sub signedIn(account as object)
     m.find = invalid
     m.libraries = []
     m.grid = invalid
+    m.music = invalid
+    m.gathering = invalid
     m.face = account.face
     m.current = account
     m.sync = {serial:m.turn}
@@ -207,6 +209,10 @@ sub onReply()
         queueReply(reply,ok)
         return
     end if
+    if kind = "gather"
+        gathered(reply,ok)
+        return
+    end if
     if kind = "lyrics" or kind = "songMark"
         songReply(reply,ok)
         return
@@ -314,6 +320,8 @@ sub onReply()
         titleReply(reply, ok)
     else if kind = "entries" or kind = "entryRight" or kind = "lineup" or kind = "entryChange"
         if m.item <> invalid and entryList(m.item) then entriesReply(reply,ok)
+    else if kind = "songs" or kind = "recordPart"
+        if recordPage(m.item) then recordReply(reply,ok)
     else if kind = "home"
         m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
@@ -389,6 +397,10 @@ sub onReply()
         m.retry = invalid
         m.item = editableTitle(data)
         prepareEntries()
+    else if kind = "title" and recordPage(data)
+        m.retry = invalid
+        m.item = editableTitle(data)
+        prepareRecord()
     else if kind = "title" and (playable(data) or seriesTitle(data))
         m.retry = invalid
         m.item = editableTitle(data)

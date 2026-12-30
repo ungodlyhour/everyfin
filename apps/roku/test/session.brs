@@ -8,7 +8,19 @@ sub main()
     m.user = "one"
     m.boot = {device:"test",version:"1"}
     m.top = {}
-    m.words = {people_save_failed:"save", page_failed:"failed", error_signed_out:"expired"}
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    m.words.append({people_save_failed:"save", page_failed:"failed", error_signed_out:"expired"})
+    m.look = clientLook()
+    m.s = m.look.sizes
+    m.c = m.look.palette
+    m.t = m.look.styles
+    m.icons = m.look.icons
+    m.scale = 1
+    m.density = "hd"
+    m.smooth = false
+    m.tileSerial = 0
+    m.menuSerial = 0
+    m.page = anyNode()
     m.shelves = []
     m.trail = []
     m.launched = true
@@ -49,6 +61,7 @@ sub main()
     liveRowChecks()
     entryPageChecks()
     longQueueChecks()
+    recordPageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -114,7 +127,7 @@ sub liveChecks()
 end sub
 
 sub liveExitChecks()
-    m.page = {removeChild:removeSound}
+    m.page = anyNode()
     m.look = {durations:{controlsTimeout:1000}}
     m.top = {setFocus:ignoreFocus,request:{}}
     node = {state:"stopped",isSameNode:sameNode,unobserveField:ignoreField}
@@ -378,10 +391,6 @@ sub check(value as boolean, description as string)
     m.total++
 end sub
 
-sub showTitle()
-    m.pageName = "title"
-end sub
-
 sub registryChecks()
     registry = {saved:"", legacy:true, writable:false, commits:false}
     registry.read = function(key)
@@ -417,7 +426,7 @@ end function
 
 sub controlChecks()
     m.pageName = "video"
-    m.icons = {play:1,pause:2}
+    m.icons = clientLook().icons
     m.video = {}
     line = seekLine(100, true, [])
     watch = {now:100,totalMilliseconds:keyTime}
@@ -456,7 +465,8 @@ sub controlChecks()
     check(bar.wanted = invalid, "the player stops asking once playback resumes")
     m.plan = {source:"episode"}
     m.scale = 1
-    m.s = {playerPreview:250}
+    m.s = clientLook().sizes
+    m.s.playerPreview = 250
     m.playItem = {id:"episode",type:"Episode"}
     info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
     playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
@@ -647,7 +657,7 @@ sub directEpisodeChecks()
     m.trail = []
     m.item = {id:"film",type:"Movie",name:"Film"}
     returnToTitle()
-    check(m.details = invalid, "a directly played title cannot reuse a temporary episode row as its page")
+    check(m.details.episodes = invalid, "a directly played title cannot reuse a temporary episode row as its page")
 end sub
 
 sub filteredLibraryChecks()
@@ -803,7 +813,7 @@ function panel(parent as object,x as float,y as float,w as float,h as float) as 
 end function
 
 function anyNode() as object
-    return {createChild:childNode,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+    return {createChild:childNode,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
 end function
 
 function childNode(kind as string) as object
@@ -827,15 +837,19 @@ end function
 sub glide(node as object,effect as dynamic,dx as float,dy as float)
 end sub
 
-sub titleFace(content as object)
+sub backdropFades()
 end sub
+
+function capsule(parent as object,x as float,y as float,width as float,height as float,radius as float,tone as string) as object
+    return {group:anyNode()}
+end function
 
 function textWidth(words as string,style as object) as integer
     return len(words)*10
 end function
 
 function storyLines(text as dynamic,width as integer,limit as integer,style = invalid as dynamic) as object
-    if text = "" then return []
+    if not usableText(text) then return []
     return [text]
 end function
 
@@ -881,7 +895,7 @@ sub recoveryChecks()
     m.t = look.styles
     m.c = look.palette
     m.icons = look.icons
-    m.page = {}
+    m.page = anyNode()
     m.density = "hd"
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     legacy = {server:"gone",userId:"me",name:"Viewer",token:"expired"}
@@ -910,7 +924,7 @@ end sub
 
 sub rowChoiceChecks()
     m.current = {userId:"a"}
-    m.page = {removeChild:removeSound}
+    m.page = anyNode()
     m.user = "a"
     m.sync = {serial:77}
     for each value in ["smalllibrarytiles","librarybuttons","activerecordings","future","none"]
@@ -1407,6 +1421,163 @@ sub entryPageChecks()
     check(m.details.side and m.details.choices.count() = 1 and m.details.empty.text = m.words.nothing_in_it,"an empty list has only More")
     m.item = invalid
     m.details = invalid
+end sub
+
+sub openAlbum(kind as string)
+    openLiveFixture(false)
+    m.tv = invalid
+    m.top.removeChild = removeSound
+    m.top.createChild = childNode
+    m.info = {getRandomUUID:oneSession}
+    m.pageName = "music"
+    m.item = invalid
+    m.trail = []
+    m.find = invalid
+    m.music = {place:3,tab:0,focus:"cards",rows:[],row:0,remaining:0,failed:0}
+    m.opened = invalid
+    openTitle("x",false)
+    onReplyOf("title",{id:"x",name:"X",type:kind,albumArtists:[{id:"a",name:"Ann"}],genres:["Folk"]})
+end sub
+
+function oneSession() as string
+    return "a-session"
+end function
+
+sub onReplyOf(kind as string, data as dynamic, index = 0 as integer)
+    status = 200
+    if data = invalid then status = 500
+    m.top.reply = {kind:kind,turn:m.turn,status:status,index:index,data:data}
+    onReply()
+end sub
+
+function songsFixture(count as integer) as object
+    songs = []
+    for i = 1 to count
+        songs.push({id:"s"+i.toStr(),name:"S"+i.toStr(),type:"Audio",albumId:"x",artistItems:[{id:"a",name:"Ann"}]})
+    end for
+    return {items:songs}
+end function
+
+' What the page would do with a song, without a player.
+function queued() as string
+    if m.mix = invalid then return ""
+    names = []
+    for each song in m.mix.items
+        names.push(song.id)
+    end for
+    return names.join(" ")+" @"+m.mix.index.toStr()
+end function
+
+sub recordPageChecks()
+    openAlbum("MusicAlbum")
+    check(m.top.request.kind = "recordPart" and m.pageName = "loading","an album asks for its songs and for what stands below them")
+    onReplyOf("recordPart",{items:[{id:"y",name:"Y",type:"MusicAlbum"}]},1)
+    onReplyOf("songs",songsFixture(3))
+    page = m.details
+    view = m.detailsView
+    check(m.pageName = "title" and page.rows.count() = 0 and view.buttons.count() = 5,"the page comes with its songs")
+    onReplyOf("recordPart",{items:[]},2)
+    onReplyOf("recordPart",invalid,3)
+    check(page.rows.count() = 1 and page.rows[0].items[0].id = "y","the rows below come together, without those that are empty or lost")
+    titleKey("down")
+    check(page.section = 1,"down leads from the buttons to the rows")
+    titleKey("up")
+    for i = 1 to 5
+        titleKey("right")
+    end for
+    check(page.inSongs and view.list.lit and view.list.index = 0,"right of the last button are the songs")
+    titleKey("up")
+    check(page.section = 0 and page.inSongs,"nothing is above the first one")
+    titleKey("down")
+    titleKey("down")
+    check(page.at = 2,"down goes through them")
+    titleKey("down")
+    check(page.section = 1 and not view.list.lit,"and on to what stands below")
+    titleKey("up")
+    check(page.inSongs and page.at = 2 and view.list.lit,"up leads back to the same song")
+    titleKey("options")
+    check(m.menu <> invalid and m.menu.choices.count() = 4 and m.menu.about.id = "s3","a song has a menu")
+    m.menu.index = 2
+    m.top.request = {}
+    menuKey("OK")
+    check(m.top.request.url = m.server+"/UserFavoriteItems/s3?userId=one" and m.top.request.method = "POST","the heart of a song goes to the server")
+    before = page.songs[2].serial
+    onReplyOf("mark",{})
+    check(page.songs[2].userData.isFavorite and page.songs[2].serial <> before and m.item.userData.isFavorite = invalid,"only that song has it then")
+    holdOK()
+    letGo("OK")
+    check(queued() = "s1 s2 s3 @2" and m.song.item.id = "s3","OK plays the album from there")
+    songHeld()
+    check(m.menu.choices.count() = 6,"while it plays, more songs can join")
+    m.menu.index = 1
+    menuKey("OK")
+    check(queued() = "s1 s2 s3 s3 @2" and m.notice <> invalid,"one of them does")
+    titleKey("left")
+    check(not page.inSongs and m.details.action = 4,"left leads back to the buttons")
+    titleKey("OK")
+    check(m.menu.choices.count() = 3 and m.menu.choices[2].id = "a","More has the artist and the queue")
+    menuKey("down")
+    menuKey("OK")
+    onReplyOf("gather",songsFixture(2),m.gatherSerial)
+    check(queued() = "s1 s2 s3 s3 s1 s2 @2","all of an album joins at the end")
+    m.menu = invalid
+    page.action = 2
+    titleKey("OK")
+    check(m.top.request.kind = "gather" and instr(1,m.top.request.url,"/Items/x/InstantMix") > 0,"a mix begins with this album")
+    serial = m.gatherSerial
+    recordAction("mix")
+    onReplyOf("gather",songsFixture(1),serial)
+    check(m.mix.items.count() = 6,"an older request is forgotten")
+    m.turn++
+    onReplyOf("gather",songsFixture(1),m.gatherSerial)
+    check(queued() = "s1 @0","the mix plays, on whatever page someone is by then")
+    recordAction("mix")
+    onReplyOf("gather",invalid,m.gatherSerial)
+    check(queued() = "s1 @0" and m.gathering = invalid,"music goes on when that fails")
+    recordAction("shuffle")
+    check(m.mix.items.count() = 3 and m.mix.index = 0 and m.mix.original <> invalid,"Shuffle mixes the album")
+    openTitle("y",false)
+    check(m.trail.count() = 1,"another album comes over this one")
+    m.item = invalid
+    leaveTitle()
+    check(m.item.id = "x" and m.details.section = 0 and m.pageName = "title","Back leads to this one")
+    leaveTitle()
+    check(m.pageName = "music" and m.music.place = 3,"and then to the music")
+    openAlbum("MusicAlbum")
+    onReplyOf("songs",invalid)
+    check(m.pageName = "error","an album without its songs is an error")
+    openAlbum("MusicArtist")
+    onReplyOf("songs",songsFixture(9))
+    page = m.details
+    view = m.detailsView
+    check(page.rows[0].kind = "songs" and page.rows[0].items.count() = 5 and view.buttons.count() = 4,"an artist shows five songs")
+    titleKey("down")
+    check(page.section = 1 and view.list.lit,"they are below the buttons")
+    titleKey("left")
+    titleKey("right")
+    titleKey("down")
+    check(page.section = 1 and page.at = 1,"the highlight moves in them")
+    titleKey("play")
+    check(m.mix.items.count() = 9 and m.mix.index = 1,"one of them plays, and the others after it")
+    titleKey("up")
+    titleKey("up")
+    check(page.section = 0,"up leads to the buttons again")
+    m.top.request = {}
+    titleKey("play")
+    check(instr(1,m.top.request.url,"artistIds=x&sortBy=Album") > 0,"Play takes everything of an artist")
+    openAlbum("MusicArtist")
+    onReplyOf("songs",invalid)
+    check(m.pageName = "title" and m.detailsView.buttons.count() = 1,"an artist without songs still has a page")
+    openAlbum("MusicAlbum")
+    m.autoPlay = true
+    onReplyOf("songs",songsFixture(2))
+    check(queued() = "s1 s2 @0","the play key plays an album at once")
+    m.mix = invalid
+    m.song = invalid
+    m.item = invalid
+    m.details = invalid
+    m.detailsView = invalid
+    m.music = invalid
 end sub
 
 sub longQueueChecks()

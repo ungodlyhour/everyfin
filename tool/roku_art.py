@@ -83,9 +83,15 @@ def pictures():
                 alpha = min(d, sizes["pinStroke"] * scale - d) if state != "filled" else d
                 return *colour, round(255 * min(1, max(0, alpha + .5)))
             art[f"images/pin-{state}-{suffix}.png"] = png(diameter, diameter, dot)
-        for key in ("songCover", "songSide"):
+        for key, radius in (("songCover", "radius"), ("songSide", "radius"), ("albumCover", "radius"), ("songPicture", "songRadius")):
             w = round(scale * sizes[key])
-            art[f"images/mask-{key}-{suffix}.png"] = rounded(w, w, scale * sizes["radius"], 0, white, None)
+            art[f"images/mask-{key}-{suffix}.png"] = rounded(w, w, scale * sizes[radius], 0, white, None)
+        w = round(scale * sizes["artistPhoto"])
+        art[f"images/mask-artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, white, None)
+        art[f"images/artistPhoto-{suffix}.png"] = rounded(w, w, w / 2, 0, black, black)
+        for key in ("albumSongs", "songRows"):
+            art[f"images/{key}-{suffix}.png"] = rounded(
+                round(scale * sizes[key]["w"]), round(scale * sizes[key]["h"]), scale * sizes["radius"], 0, white, None)
         art[f"images/music-sign-{suffix}.png"] = rounded(
             round(scale * sizes["songSign"]), round(scale * sizes["corner"]), scale * sizes["radius"], 0, rgb("surface"), None)
         for key in ("songMain", "songButton"):
