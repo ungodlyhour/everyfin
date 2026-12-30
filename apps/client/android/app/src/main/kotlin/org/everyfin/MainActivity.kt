@@ -40,9 +40,8 @@ class MainActivity : FlutterActivity() {
 
     override fun getRenderMode() = if (isAskedTo("texture")) RenderMode.texture else FLUTTER_IS
 
-    /** Old is how Flutter drew before Impeller. */
     override fun getFlutterEngineFlags(): List<String> =
-        super.getFlutterEngineFlags() + if (isAskedTo("old")) listOf("--enable-impeller=false") else emptyList()
+        super.getFlutterEngineFlags() + if (isAskedTo("old")) listOf(WITH_SKIA) else emptyList()
 
     /** Only a build for development. tool/device/android.sh asks. */
     private fun isAskedTo(draw: String) = isForDevelopment && intent.hasExtra(draw)

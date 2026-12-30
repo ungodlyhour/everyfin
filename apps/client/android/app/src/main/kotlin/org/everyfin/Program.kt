@@ -3,6 +3,7 @@ package org.everyfin
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.view.WindowManager
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,7 +28,7 @@ class Program private constructor(
     private val isInHand = kind != Kind.TV
     val front = Front(app)
     val picture = Picture()
-    val engine: FlutterEngine = FlutterEngineGroup(app, flags.toTypedArray())
+    val engine: FlutterEngine = FlutterEngineGroup(app, (findEngineFlags(Build.MANUFACTURER) + flags).toTypedArray())
         .createAndRunEngine(
             FlutterEngineGroup.Options(app).setAutomaticallyRegisterPlugins(false).setDartEntrypointArgs(listOfNotNull(kind.word, "car".takeIf { app.isCarApp }))
                 .setDartEntrypoint(findStart(work)),
