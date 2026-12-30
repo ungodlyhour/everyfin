@@ -16,3 +16,10 @@ resource "cloudflare_workers_custom_domain" "site" {
   hostname   = "everyfin.org"
   service    = cloudflare_worker.site.name
 }
+
+# Whoever asks for http is sent to https.
+resource "cloudflare_zone_setting" "always_https" {
+  zone_id    = local.everyfin_org
+  setting_id = "always_use_https"
+  value      = "on"
+}
