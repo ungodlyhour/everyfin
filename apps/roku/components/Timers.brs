@@ -3,15 +3,24 @@ sub programmeActions()
     detail = tv.detail
     if detail.recordButton <> invalid then detail.root.removeChild(detail.recordButton.group)
     detail.recordButton = invalid
+    if detail.fromStart <> invalid then detail.root.removeChild(detail.fromStart.group)
+    detail.fromStart = invalid
+    x = m.s.gutter+detail.watch.width+m.s.actionSpace
+    if onRecorder(detail.cell,tv.now)
+        detail.fromStart = actionButton(detail.root,{label:m.words.watch_from_start,icon:"replay"},x,m.s.rowsTop+m.s.gap)
+        x += detail.fromStart.width+m.s.actionSpace
+        focusAction(detail.fromStart,detail.beginning = true)
+    else
+        detail.beginning = false
+    end if
     choice = recordChoice(tv,detail.cell)
     if choice = invalid
         detail.record = false
     else
-        x = m.s.gutter+detail.watch.width+m.s.actionSpace
         detail.recordButton = actionButton(detail.root,choice,x,m.s.rowsTop+m.s.gap)
         focusAction(detail.recordButton,detail.record)
     end if
-    focusAction(detail.watch,not detail.record)
+    focusAction(detail.watch,not detail.record and detail.beginning <> true)
 end sub
 
 sub requestTimer(cell as object)
@@ -23,10 +32,7 @@ sub requestTimer(cell as object)
     else if cell.first > tv.now
         cancelTimer(cell)
     else
-        openMenu(m.words.recording_stop_question,[{name:m.words.cancel},{name:m.words.recording_stop}])
-        m.menu.action = "endRecording"
-        m.menu.cell = cell
-        label(m.menu.root,m.words.recording_stop_detail,m.s.canvas.w-m.s.menuWidth+m.s.actionInset,m.s.topBar+2*m.s.menuRow,m.s.side,m.t.body,3)
+        liveQuestion(m.words.recording_stop_question,m.words.recording_stop_detail,m.words.cancel,m.words.recording_stop,"endRecording",cell)
     end if
 end sub
 

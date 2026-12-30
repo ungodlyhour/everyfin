@@ -25,6 +25,11 @@ sub showListing()
         x += section.width + s.quietGap
     end for
     y = s.topBar+s.navHeight+s.guideLeft
+    if tv.tab = 3
+        startShelves(view,y)
+        drawListing()
+        return
+    end if
     filterName = m.words.all_channels
     if tv.filter then filterName = m.words.favorites
     tools = [{key:"filter",label:filterName,icon:"filter"},{key:"number",label:m.words.channel_number,icon:"number"}]
@@ -119,6 +124,10 @@ sub drawListing()
         focusAction(view.tools[i],tv.focus = "tools" and tv.tool = i)
     end for
     view.message.text = ""
+    if view.shelves <> invalid
+        paintLiveRows(view)
+        return
+    end if
     if tv.channels.count() = 0 then view.message.text = m.words.channels_none
     if tv.tab <> 0
         drawChannels(view,false)

@@ -15,6 +15,15 @@ sub main()
     retryChecks()
     homeChecks()
     discoveryChecks()
+    for each kind in ["find","numbers","hints"]
+        call = {kind:kind,turn:9}
+        for each background in ["timerChange","liveOpen","livePulse","claim","document","find"]
+            check(not supersedesSearch({kind:background,turn:8},call),"an old "+background+" cannot cancel a new "+kind)
+        end for
+        check(supersedesSearch({kind:"find",turn:10},call),"a later search cancels obsolete "+kind)
+    end for
+    list = {kind:"liveList",timeout:8000}
+    check(transferExpired(list,8000) and not transferExpired(list,7999),"a stalled playlist has a deadline on the message port")
     deliveryChecks()
     programmeChecks()
     peopleChecks()
@@ -73,6 +82,29 @@ sub liveChecks()
     p.video.position = 5
     watchTick(4500)
     check(p.landing = invalid and p.behind = 18,"the strip follows the picture when the seek arrives")
+    p.recording = {id:"file",dateCreated:guideIso(10000)}
+    p.plan = {session:"only",source:"file",method:"Transcode"}
+    p.firstPlay = 0
+    p.media = "playlist"
+    p.lastList = 4000
+    p.complete = false
+    m.tv.now = 10300
+    p.landing = 7000
+    p.paused = true
+    goLive()
+    check(p.seek = 23 and p.landing = invalid and p.video.control = "resume","Go to live supersedes an earlier jump and resumes")
+    watchTick(5000)
+    p.video.position = 23
+    watchReply({kind:"liveList",index:3,data:{length:150,first:0}},true)
+    watchTick(7100)
+    check(p.seek = 147 and p.catchUp,"Go to live follows new segments while the first video catches up")
+    p.video.position = 147
+    watchTick(7500)
+    watchTick(9600)
+    watchReply({kind:"liveList",index:3,data:{length:300,first:0,finished:true}},true)
+    check(p.complete and not p.catchUp and p.edge = 300,"only an end marker turns the growing video into a finished one")
+    liveReport(false)
+    check(m.top.request.body.itemId = "file" and m.top.request.body.liveStreamId = invalid,"progress belongs to the recording alone")
     m.tv = invalid
 end sub
 

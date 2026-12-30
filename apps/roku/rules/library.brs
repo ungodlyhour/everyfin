@@ -1,3 +1,7 @@
+function completePlaces(data as object) as boolean
+    return data.allLibraries = true and type(data.libraries) = "roArray"
+end function
+
 function rokuLibraries(answer as dynamic) as object
     places = []
     for each view in itemsOf(answer)
@@ -74,7 +78,7 @@ function gridCard(grid as object, index as integer) as dynamic
     page = grid.pages[pageKey(grid,index)]
     if page = invalid or page.items = invalid then return invalid
     item = page.items[index mod grid.size]
-    if not libraryCard(item) then return invalid
+    if not validCard(item) or not usableText(item.type) then return invalid
     return item
 end function
 
@@ -94,11 +98,19 @@ sub libraryChanging(grid as dynamic, field as string, kind as string, turn as in
 end sub
 
 function librarySettled(grid as dynamic, kind as string, turn as dynamic) as boolean
-    if grid = invalid or grid.changes = invalid or turn = invalid then return false
+    if turn = invalid then return false
     key = kind + turn.toStr()
-    if not grid.changes.doesExist(key) then return false
-    grid.changes.delete(key)
-    return grid.changes.count() = 0
+    visible = true
+    origin = grid
+    while origin <> invalid
+        if origin.changes <> invalid and origin.changes.doesExist(key)
+            origin.changes.delete(key)
+            return origin.changes.count() = 0 and visible
+        end if
+        origin = origin.parent
+        visible = false
+    end while
+    return false
 end function
 
 function pageWindow(grid as object) as object

@@ -30,7 +30,7 @@ end function
 function validLibraryPage(cards as dynamic) as boolean
     if type(cards) <> "roArray" then return false
     for each card in cards
-        if not libraryCard(card) then return false
+        if not validCard(card) or not usableText(card.type) then return false
     end for
     return true
 end function
@@ -68,6 +68,15 @@ function playableLiveSource(answer as dynamic) as dynamic
     if source = invalid or not usableText(answer.playSessionId) or not usableText(source.id) then return invalid
     if not usableText(source.transcodingUrl) or left(source.transcodingUrl,1) <> "/" then return invalid
     return source
+end function
+
+function recordingSource(answer as dynamic) as dynamic
+    if not isMap(answer) or not usableText(answer.playSessionId) then return invalid
+    for each source in itemsOf(answer.mediaSources)
+        if not isMap(source) or not usableText(source.id) or usableText(source.liveStreamId) then continue for
+        if usableText(source.transcodingUrl) and left(source.transcodingUrl,1) = "/" then return source
+    end for
+    return invalid
 end function
 
 sub cleanMedia(item as object)
@@ -126,7 +135,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "configuration" then return isMap(data) and completeConfiguration(data)
     if kind = "choices" then return isMap(data) and completePreferences(data,"everyfin")
     if kind = "sections" then return isMap(data) and completePreferences(data,"emby")
-    if kind = "mark" or kind = "videoMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
+    if kind = "mark" or kind = "videoMark" or kind = "recordMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
     if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
@@ -134,6 +143,9 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
+    if kind = "folders" or kind = "recorded" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" then return type(data.items) = "roArray"
+    if kind = "recordedVersion" then return usableText(data.id) and usableText(data.timerId)
+    if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
     if kind = "signIn" then return validCard(data.user) and usableText(data.accessToken)

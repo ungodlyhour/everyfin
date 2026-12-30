@@ -258,6 +258,10 @@ sub onReply()
         return
     end if
     if reply.turn <> m.turn then return
+    if kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "recordedVersion"
+        recordingAnswer(reply)
+        return
+    end if
     if kind = "liked"
         if m.pageName = "favorites" then favoriteReply(reply,ok)
         return
@@ -310,7 +314,7 @@ sub onReply()
         '@trial if not ok and reply.status <> 404 then recordError(kind, reply.status)
         if m.pageName = "home" and reply.status <> 404 and not ok then return
         m.plugin = ok
-        if m.plugin and type(data.libraries) = "roArray"
+        if m.plugin and completePlaces(data)
             m.viewsTurn = invalid
             m.libraries = rokuLibraries(data.libraries)
             if m.pageName = "home" and m.nav <> invalid then drawPlaces()

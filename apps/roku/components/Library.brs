@@ -124,6 +124,12 @@ sub openLibrary(index as integer)
 end sub
 
 sub showLibrary()
+    if m.grid.returnToRecordings = true
+        placeIndex = m.grid.place
+        m.grid = invalid
+        enterLive(placeIndex,invalid,false,3)
+        return
+    end if
     if m.grid.heart = true
         showFavorites()
         return
@@ -143,7 +149,6 @@ sub showLibrary()
     if g.view.kind <> invalid or g.view.mixed = true then first = g.view.name
     names = [first,m.words.favorites]
     if g.parent <> invalid then names = [left(g.view.name,32)]
-    if g.view.recordings = true then names = liveSections(m.words,true)
     for each name in names
         entry = actionButton(m.page, {key:"section",label:name},x,s.topBar,true)
         tabs.push(entry)
@@ -266,6 +271,7 @@ sub drawGrid()
         if tile.id <> item.id
             if item.type = "Series" and isMap(item.userData) then item.count = item.userData.unplayedItemCount
             bindTile(tile,item,{kind:"library",shape:"poster"})
+            if not libraryCard(item) then tile.detail.text = m.words.nothing_to_play
         end if
         tile.root.translation = [(s.gutter + (index mod g.columns) * stepX) * m.scale,(s.gridTop + int(index / g.columns) * stepY - scroll) * m.scale]
         tile.name.visible = g.names
@@ -443,11 +449,6 @@ function libraryKey(key as string) as boolean
         if key = "up" then g.focus = "bar"
         if key = "down" then g.focus = "tools"
         if key = "OK" then g.focus = "cards"
-        if key = "left" and g.view.recordings = true
-            m.grid = invalid
-            enterLive(g.place,invalid,false,2)
-            return true
-        end if
         if (key = "left" and g.section = 1) or (key = "right" and g.section = 0 and m.catalog.tabs.count() > 1)
             g.section = 1 - g.section
             g.starts = invalid
@@ -488,7 +489,9 @@ function libraryKey(key as string) as boolean
 end function
 
 sub openLibraryCard(item as object, play as boolean)
-    if item.type = "BoxSet" or item.type = "Playlist"
+    if not libraryCard(item)
+        openMenu(item.name,[{name:m.words.nothing_to_play}])
+    else if item.type = "BoxSet" or item.type = "Playlist"
         m.turn++
         m.grid = contentGrid(m.grid,item)
         showLibrary()

@@ -1,5 +1,6 @@
 {
   "libraries": [],
+  "allLibraries": true,
   "rows": [
     {
       "kind": "continue_watching",

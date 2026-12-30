@@ -39,6 +39,7 @@ sub disposeLive()
     tv = m.tv
     tv.tick.control = "stop"
     tv.tick.unobserveField("fire")
+    m.finding = invalid
     leaveWatch()
     m.turn++
     m.tv = invalid
@@ -72,7 +73,15 @@ end sub
 sub liveReply(reply as object, ok as boolean)
     tv = m.tv
     data = reply.data
-    if reply.kind = "tvAccess"
+    if reply.kind = "recorded" or reply.kind = "folders"
+        view = tv.list
+        if view = invalid or view.serial <> reply.index then return
+        if reply.kind = "recorded"
+            finishLiveRow(view,1,recordedCards(data,false),not ok)
+        else
+            finishLiveRow(view,2,recordedCards(data,true),not ok)
+        end if
+    else if reply.kind = "tvAccess"
         tv.canRecord = ok and isMap(data) and isMap(data.policy) and (data.policy.enableLiveTvManagement = true or data.policy.isAdministrator = true)
         if tv.detail <> invalid then programmeActions()
         updateStrip()
@@ -158,6 +167,14 @@ sub liveReply(reply as object, ok as boolean)
             tv.hold.text = m.words.programme_gone
         end if
         if tv.list <> invalid then drawBand()
+    else if reply.kind = "recordMark"
+        tv.marking = false
+        if ok and tv.player <> invalid and tv.player.ticket = reply.index and tv.player.recording <> invalid
+            item = tv.player.recording
+            if not isMap(item.userData) then item.userData = {}
+            item.userData.isFavorite = item.userData.isFavorite <> true
+            updateStrip()
+        end if
     else if reply.kind = "stationMark"
         if ok and tv.all[reply.index] <> invalid then tv.all[reply.index].favorite = not tv.all[reply.index].favorite
         tv.marking = false
@@ -186,7 +203,11 @@ sub launchStation(card as object, play as boolean)
     end if
     tv.row = index
     cell = programmeCell(card)
-    if not play and cell <> invalid and (cell.first > tv.now or cell.last <= tv.now)
+    if card.growing = true
+        chooseStation(tv.all[index],false,false,card)
+    else if onRecorder(cell,tv.now)
+        watchProgramme(cell)
+    else if not play and cell <> invalid and (cell.first > tv.now or cell.last <= tv.now)
         programmePage(cell)
     else
         chooseStation(tv.all[index],false)
@@ -219,7 +240,7 @@ end sub
 sub planGuide()
     tv = m.tv
     keep = {}
-    if tv.list <> invalid or tv.side <> invalid
+    if (tv.list <> invalid and tv.list.shelves = invalid) or tv.side <> invalid
         start = tv.now
         if tv.list <> invalid and tv.tab = 0 then start = tv.start
         last = start + guideSpan() - 1
@@ -251,6 +272,7 @@ sub liveTick(event as object)
         tv.reading = tv.readId
         ask("synopsis","/LiveTv/Programs/" + tv.readId)
     end if
+    if tv.arrival <> invalid then awaitRecording(millis)
     if tv.player <> invalid then watchTick(millis)
     if millis - tv.lastTick >= 15000
         tv.lastTick = millis
@@ -282,19 +304,38 @@ function liveKey(key as string) as boolean
         numberKey(key)
     else if tv.lookup = true and key = "back"
         exitLive()
+    else if tv.arrival <> invalid
+        if key = "back"
+            tv.arrival = invalid
+            m.finding = invalid
+            closeMenu()
+            if tv.list = invalid and tv.player = invalid and tv.detail = invalid then exitLive()
+        end if
     else if m.menu <> invalid
         listingMenuKey(key)
     else if tv.detail <> invalid
         if key = "back"
             closeProgramme()
+        else if key = "OK" and tv.detail.beginning = true
+            fromBeginning(tv.detail.cell)
         else if key = "OK" and tv.detail.record
             requestTimer(tv.detail.cell)
         else if key = "OK" or key = "play"
             chooseStation(tv.channels[tv.row],key = "play")
-        else if (key = "right" or key = "left") and tv.detail.recordButton <> invalid
-            tv.detail.record = key = "right"
-            focusAction(tv.detail.recordButton,tv.detail.record)
-            focusAction(tv.detail.watch,not tv.detail.record)
+        else if key = "right" or key = "left"
+            detail = tv.detail
+            if key = "right"
+                if detail.fromStart <> invalid and detail.beginning <> true and not detail.record
+                    detail.beginning = true
+                else if detail.recordButton <> invalid
+                    detail.record = true
+                    detail.beginning = false
+                end if
+            else
+                detail.beginning = detail.record and detail.fromStart <> invalid
+                detail.record = false
+            end if
+            programmeActions()
         end if
     else if channelKey(key) <> ""
         showNumber(false)

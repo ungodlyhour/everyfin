@@ -88,8 +88,12 @@ end function
 sub listingKey(key as string)
     tv = m.tv
     tv.moved = true
-    if key = "play" and tv.channels.count() > 0
-        chooseStation(tv.channels[tv.row],true)
+    if tv.list.shelves <> invalid and tv.focus = "cells"
+        liveRowKey(key)
+        return
+    end if
+    if key = "play" and tv.list.shelves = invalid and tv.channels.count() > 0
+        watchSelection(true)
         return
     end if
     if key = "back"
@@ -110,16 +114,7 @@ sub listingKey(key as string)
     else if tv.focus = "tabs"
         old = tv.tab
         if key = "left" and tv.tab > 0 then tv.tab--
-        if key = "right" and tv.tab = 2 and tv.player = invalid and tv.place > 0
-            disposeLive()
-            m.grid = libraryList({recordings:true,series:false},posterColumns())
-            m.grid.place = tv.place
-            m.grid.section = 3
-            m.grid.focus = "tabs"
-            showLibrary()
-            return
-        end if
-        if key = "right" and tv.tab < 2 then tv.tab++
+        if key = "right" and tv.tab < tv.list.tabs.count()-1 then tv.tab++
         if old <> tv.tab
             tv.tool = 0
             liveNow(tv)
@@ -129,7 +124,7 @@ sub listingKey(key as string)
         if key = "up" and tv.player = invalid then tv.focus = "bar"
         if key = "down" or key = "OK"
             tv.focus = "tools"
-            if tv.tab = 0 or key = "OK" then tv.focus = "cells"
+            if tv.list.shelves <> invalid or tv.tab = 0 or key = "OK" then tv.focus = "cells"
         end if
     else if tv.focus = "tools"
         if key = "left" and tv.tool > 0 then tv.tool--
@@ -166,7 +161,7 @@ sub listingKey(key as string)
             if cell <> invalid and (cell.first > tv.now or tv.tab = 1)
                 programmePage(cell)
             else
-                chooseStation(tv.channels[tv.row],false)
+                watchSelection(false)
             end if
             return
         end if
@@ -227,11 +222,31 @@ end sub
 sub listingMenuKey(key as string)
     tv = m.tv
     menu = m.menu
+    if menu.action = "watchRecording" and key = "back"
+        closeMenu()
+        if tv.list = invalid and tv.player = invalid and tv.detail = invalid then exitLive()
+        return
+    end if
+    if menu.answers <> invalid and key <> "OK"
+        if key = "back"
+            closeMenu()
+            return
+        end if
+        if key = "left" then menu.index = 0
+        if key = "right" then menu.index = 1
+        focusAction(menu.answers[0],menu.index = 0)
+        focusAction(menu.answers[1],menu.index = 1)
+        return
+    end if
     if key <> "OK"
         menuKey(key)
         return
     end if
     closeMenu()
+    if menu.action = "watchRecording"
+        if menu.index = 1 then fromBeginning(menu.cell) else chooseStation(tv.channels[tv.row],false)
+        return
+    end if
     if menu.action = "endRecording"
         if menu.index = 1 then cancelTimer(menu.cell)
         return

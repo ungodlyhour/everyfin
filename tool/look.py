@@ -160,6 +160,15 @@ def read(client=CLIENT):
             raise ValueError(f"Cannot read {key} in {file}.dart.")
         sizes[key] = dict(w=int(found[1]), h=int(found[2])) if key == "backdrop" else float(found[1])
     measure = partial(measurement, client)
+    question = "components/question"
+    sizes.update(
+        questionWidth=measure(question, r"const _width = (\d+)\.0;", "question width"),
+        questionRadius=measure(question, r"const _radius = (\d+)\.0;", "question radius"),
+        questionInset=measure(question, r"horizontal: (\d+), vertical:", "question inset"),
+        questionTop=measure(question, r"horizontal: \d+, vertical: (\d+)", "question top"),
+        questionGap=measure(question, r"spacing: (\d+),\s+children: \[\s+MarkableLine", "question text spacing"),
+        questionActions=measure(question, r"SizedBox\(height: (\d+)\),\s+below", "question actions"),
+    )
     people = "screens/people_screen"
     door = "screens/sign_in_screen"
     play = "components/play_picture"

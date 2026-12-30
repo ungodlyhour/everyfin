@@ -78,7 +78,7 @@ sub main()
         for each key in pending.keys()
             call = pending[key]
             if closing <> invalid and call.kind = "progress" then call.timeout = 500
-            if call.kind <> "liveOpen" and call.kind <> "liveList" and call.clock.totalMilliseconds() >= call.timeout
+            if transferExpired(call,call.clock.totalMilliseconds())
                 call.transfer.asyncCancel()
                 pending.delete(key)
                 deliver(scene, delivery, call, 0, invalid)

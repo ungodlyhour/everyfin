@@ -15,6 +15,7 @@ sub main()
     answerChecks()
     guideChecks()
     tunerChecks()
+    growingChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -542,6 +543,7 @@ end sub
 
 sub tunerChecks()
     tunerOrderChecks()
+    leaseChecks()
     path = liveAddress("/master.m3u8?api_key=secret&AllowAudioStreamCopy=true&LiveStreamId=test",true)
     check(path = "/master.m3u8?LiveStreamId=test&AllowAudioStreamCopy=false&AllowVideoStreamCopy=false","a retry keeps the stream number, drops credentials and converts both tracks")
     lf = chr(10)
@@ -566,6 +568,17 @@ sub answerChecks()
     check(not acceptAnswer("numbers",dialPage({}, {term:"2",mask:"d"})),"a failed number lookup does not become an empty success")
     check(not acceptAnswer("signIn",{user:{id:"a"},accessToken:"token"}),"a sign-in without a name cannot leave a broken face")
     check(not acceptAnswer("title",{id:"a",type:"Season",name:"One"}),"a season without a series cannot build an episode address")
+    for each views in [[],[{id:"a",name:"Films",collectionType:"movies"}]]
+        check(not completePlaces({libraries:views}) and completePlaces({libraries:views,allLibraries:true}),"an older plugin always needs UserViews")
+    end for
+    parent = libraryList({},7)
+    parent.heart = true
+    libraryChanging(parent,"favorite","songMark",7)
+    child = contentGrid(parent,{id:"one",name:"Playlist",type:"Playlist"})
+    check(not librarySettled(child,"songMark",7) and parent.changes.count() = 0,"a song reply releases the retained heart without refreshing its child")
+    entries = [{id:"one",name:"One",type:"Audio"},{id:"other",name:"Other",type:"UnknownKind"},{id:"three",name:"Three",type:"Movie"}]
+    child.pages["0"] = {items:entries}
+    check(acceptAnswer("library",{totalRecordCount:3,items:entries}) and gridCard(child,1) <> invalid and gridCard(child,2).id = "three","an unsupported entry has its own place and preserves later offsets")
     check(not acceptAnswer("library",{items:[{name:"Missing"}],totalRecordCount:1}),"a broken card cannot shift a library page")
     title = {id:"a",name:"Test",type:"Movie",mediaSources:[invalid,{id:"source",mediaStreams:[invalid,{type:"Video"}]}],people:[invalid,{}],taglines:[invalid],chapters:[invalid]}
     check(acceptAnswer("title",title) and title.people.count() = 0 and title.chapters.count() = 0 and title.taglines.count() = 0,"a missing credit or chapter leaves the film available")
@@ -654,6 +667,8 @@ end function
 
 sub musicChecks()
     words = {sort_added:"albums",sort_heard:"played",sort_most_heard:"often",favorite_artists:"artists",favorite_albums:"liked",favorite_songs:"songs"}
+    genre = musicQueries("room","person",6,48)[0]
+    check(instr(1,genre,"/Genres?") = 1 and instr(1,genre,"&parentId=room&") > 0,"genres use the music folder on both servers")
     paths = musicQueries("room","person",0,0)
     check(paths.count() = 6 and instr(1,paths[0],"/Items/Latest") = 1 and instr(1,paths[1],"DatePlayed") > 0,"music suggestions start with the new albums and recently played songs")
     check(instr(1,paths[3],"/Artists?") = 1 and instr(1,paths[4],"isFavorite=true") > 0,"the last three shelves are favourites")
@@ -682,10 +697,14 @@ sub musicChecks()
     shuffleSongs(q)
     check(q.items[q.index].id = playing and q.items[0].id = "a","turning Shuffle off keeps the song and restores the order")
     q.index = 2
+    check(nextSongIndex(q,1,false,true) = -1,"a broken last song ends the queue instead of restarting")
     check(nextSongIndex(q,1,true) = -1 and nextSongIndex(q,1) = 0,"the queue ends unless somebody asks for another song")
     q.loop = 1
     check(nextSongIndex(q,1,true) = 0,"repeat all starts over")
     q.loop = 2
+    q.index = 1
+    check(nextSongIndex(q,1,false,true) = 2,"a broken song is skipped even with repeat one")
+    q.index = 2
     check(nextSongIndex(q,1,true) = 2 and nextSongIndex(q,-1) = 1,"repeat one still lets the listener go back")
     lines = songLines({lyrics:[invalid,{text:"first",start:0},{text:"next",start:20000000}]})
     check(lines.count() = 2 and sungLine(lines,1) = 0 and sungLine(lines,2) = 1,"lyrics move on the beat supplied by Jellyfin")
@@ -917,5 +936,176 @@ sub tunerOrderChecks()
     d.time += 1
     leftChannel(d)
     noRequest(d,"after fifty seconds of silence only Jellyfin may return the conversion")
-    check(d.tuner = invalid and d.waitUntil > d.time,"no attempt to take a recording's seat while the converter expires")
+    check(d.tuner = invalid and d.waitUntil = d.time+130,"no attempt to take a recording's seat while the converter expires")
+end sub
+
+' State at departure       Answers still due              One counted return
+' opening                  PlaybackInfo                   Close if acquired
+' claim                    connect failure / uncertain   Close / Stopped
+' handover, start          success / failure              Stopped
+' playing, ping, progress  success / failure              end then Stopped
+' list                     before, during, after return   as playing, then end late encoder alone
+' returning                unsent / uncertain / success   retry / leave to server / done
+' abandoned                any late answer                server only, wait 130 s
+sub leaseChecks()
+    stages = ["liveOpen","claim","handover","liveStart","liveList","ping","livePulse"]
+    for each stage in stages
+        for each status in [204,-7,-28,503]
+            for each leave in ["Back","replacement","exit"]
+                d = tunerFixture()
+                queueChannel(d,1)
+                for each kind in stages
+                    if kind = "liveList" or kind = "liveStart" or kind = "livePulse" then tunerMessage(d,{kind:kind,index:1})
+                    if kind = "ping" then d.time += 10
+                    task = outgoing(d,kind)
+                    if kind = stage then exit for
+                    settled(d,task)
+                end for
+                if leave = "exit" then closeTuner(d) else leftChannel(d)
+                if leave = "replacement" then queueChannel(d,2)
+                if stage <> "liveList" then noRequest(d,"wait for the outstanding "+stage)
+                settled(d,task,status)
+                release = outgoing(d,"released")
+                byNumber = stage = "liveOpen" or (stage = "claim" and status = -7)
+                check((release.tag = "ours") = byNumber,stage+" "+status.toStr()+" on "+leave+" returns by the right route")
+                settled(d,release)
+                if leave = "replacement" then tunerMessage(d,{kind:"liveLeave",index:2})
+                noRequest(d,"one counted return at "+stage)
+                check(d.tuner = invalid and d.returns = 1,"no retained tuner after "+stage)
+            end for
+        end for
+    end for
+
+    for each status in [-7,-28,204,503]
+        d = preparedChannel()
+        settled(d,outgoing(d,"liveList"),200)
+        queueChannel(d,2)
+        r = outgoing(d,"released")
+        settled(d,r,status)
+        if status = -7
+            r = outgoing(d,"released")
+            check(r.body.liveStreamId = "ours","retry just the undelivered stop")
+            settled(d,r)
+        else if status <> 204
+            d.time += 129
+            noRequest(d,"never repeat a possibly delivered stop or replace it early")
+            d.time++
+            d.count = 0
+        end if
+        check(outgoing(d,"liveOpen").index = 2,"an acknowledged stop or full recovery releases the next tuning")
+    end for
+    for each status in [204,-28]
+        d = preparedChannel(true)
+        list = outgoing(d,"liveList")
+        d.time += 10
+        ping = outgoing(d,"ping")
+        d.time += 50
+        queueChannel(d,2)
+        noRequest(d,"abandon ownership after sleep with requests outstanding")
+        settled(d,ping,status)
+        settled(d,list,status)
+        d.time += 129
+        noRequest(d,"no late report or conversion end can reclaim an abandoned input")
+        d.time++
+        d.count = 0
+        check(outgoing(d,"liveOpen").index = 2,"the full recovery runs from abandonment, including time asleep")
+    end for
+
+    ' The list can finish in any slot in each row. DELETE and the temporary
+    ' session claim run concurrently. A slow DELETE also overlaps withdrawal.
+    orders = [
+        ["released"]
+        ["endConversion","released"]
+        ["endConversion","lend","released"]
+        ["lend","endConversion","released"]
+        ["lend","endConversion","withdraw","released"]
+        ["lend","withdraw","endConversion","released"]
+    ]
+    for each order in orders
+        for slot = 0 to order.count()
+            for each status in [200,0]
+                for each leave in ["Back","replacement","exit"]
+                    d = preparedChannel(order.count() > 1)
+                    list = outgoing(d,"liveList")
+                    if slot = 0 then settled(d,list,status)
+                    leftChannel(d)
+                    if leave = "replacement" then queueChannel(d,2)
+                    if leave = "exit" and order.count() = 1 then closeTuner(d)
+                    awaiting = {}
+                    if order.count() > 1 then awaiting.endConversion = outgoing(d,"endConversion")
+                    if order.count() > 2 then awaiting.lend = outgoing(d,"lend")
+                    if leave = "exit" then closeTuner(d)
+                    for i = 0 to order.count()-1
+                        kind = order[i]
+                        if kind = "released" then awaiting.released = outgoing(d,"released")
+                        if slot = i+1 then settled(d,list,status)
+                        settled(d,awaiting.lookupCI(kind))
+                        if kind = "lend" and order.count() = 4
+                            d.time += 2
+                            awaiting.withdraw = outgoing(d,"withdraw")
+                        end if
+                    end for
+                    if slot > 0 then settled(d,outgoing(d,"lateEnd"))
+                    if leave = "replacement" then tunerMessage(d,{kind:"liveLeave",index:2})
+                    noRequest(d,"no double return after "+order.join(" "))
+                    check(d.tuner = invalid and d.returns = 1,"one counted stop in every order")
+                end for
+            end for
+        end for
+    end for
+end sub
+
+sub growingChecks()
+    cell = {timer:"new",first:12100,last:14500}
+    check(onRecorder(cell,12100) and not onRecorder(cell,14500),"a planned recording offers both choices only while on air")
+    options = recordingVersions([{id:"main",mediaSources:[invalid,{id:"main"},{id:"old",runTimeTicks:300},{id:"file"}]}])
+    check(options.join("/") = "file","only another version without a length needs checking")
+    file = recordingItem({id:"file",name:"duplicate",timerId:"new"},{name:"Film",channelId:"one",startDate:guideIso(12100),endDate:guideIso(14500)})
+    check(activeRecording([file],"new").name = "Film" and activeRecording([file],"old") = invalid,"the timer identifies and names the new recording")
+    span = recordingSpan(file,12700,30,false)
+    check(span.total = 2400 and abs(span.available-.0125)<.0001,"the whole programme is visible even before all the segments arrive")
+    check(recordingSpan(file,12700,600,true).total = 600,"an interrupted recording keeps its actual length")
+    check(recordingPoint({seek:12,landing:24,requested:42,position:6}) = 12,"the last skip wins even when still paused")
+    playlist = "#EXTM3U"+chr(10)+"#EXTINF:10,"+chr(10)+"seg"+chr(10)
+    check(liveList(playlist,"host/a").finished <> true and liveList(playlist+"#EXT-X-ENDLIST","host/a").finished,"only the last playlist ends the recording")
+    answer = {playSessionId:"conversion",mediaSources:[{id:"file",transcodingUrl:"/list"}]}
+    check(acceptAnswer("recordOpen",answer) and not acceptAnswer("liveOpen",answer),"opening a file does not require a stream")
+    for each stage in ["opening","ready","starting","playing","listing"]
+        d = tunerFixture()
+        queueChannel(d,1)
+        d.wanted.recording = "file"
+        d.wanted.user = "viewer"
+        d.wanted.wasPlayed = stage = "starting"
+        task = nextTuner(d,0)
+        if stage = "opening" then leftChannel(d)
+        settled(d,task,200,answer)
+        if stage = "ready" then leftChannel(d)
+        if stage <> "opening" and stage <> "ready"
+            tunerMessage(d,{kind:"liveStart",index:1,body:{itemId:"file",playSessionId:"conversion"}})
+            start = outgoing(d,"liveStart")
+            if stage = "starting" then closeTuner(d)
+            settled(d,start)
+            if stage = "listing"
+                tunerMessage(d,{kind:"liveList",index:1})
+                list = outgoing(d,"liveList")
+            end if
+            tunerMessage(d,{kind:"liveLeave",index:1,atEnd:stage = "playing",finalReport:{itemId:"file",playSessionId:"conversion"}})
+            release = outgoing(d,"released")
+            check(release.body.liveStreamId = invalid and release.body.itemId = "file" and release.url = "base/Sessions/Playing/Stopped","only the playback session ends while "+stage)
+            tunerAnswer(d,release,204,invalid,d.time)
+            if stage = "listing"
+                settled(d,list,200)
+                settled(d,outgoing(d,"lateEnd"))
+            end if
+            if stage <> "starting"
+                read = outgoing(d,"readPlayed")
+                check(read.url = "base/Items/file?userId=viewer","only check watched after the stop")
+                settled(d,read,200,{id:"file",userData:{played:stage <> "playing"}})
+                mark = outgoing(d,"setPlayed")
+                check((mark.method = "DELETE") = (stage <> "playing"),"restore an unwatched recording when left early and mark at the end")
+                settled(d,mark)
+            end if
+        end if
+        checkedReturns(d,"no recording tuner during "+stage)
+    end for
 end sub

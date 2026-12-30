@@ -1,4 +1,4 @@
-sub chooseStation(station as object, playKey as boolean, delayed = false as boolean)
+sub chooseStation(station as object, playKey as boolean, delayed = false as boolean, recording = invalid as dynamic)
     if m.song <> invalid then stopSong()
     tv = m.tv
     tv.lookup = false
@@ -12,12 +12,21 @@ sub chooseStation(station as object, playKey as boolean, delayed = false as bool
         buildStrip()
     end if
     p = tv.player
-    if p.station <> invalid and p.station.id = station.id and p.error <> true
+    if p.recording = invalid and recording = invalid and p.station <> invalid and p.station.id = station.id and p.error <> true
         if playKey then toggleStation()
         showStrip()
         return
     end if
     if p.tuned <> invalid and p.tuned.id <> station.id then p.previous = p.tuned
+    if p.recording <> invalid or recording <> invalid
+        detachStation()
+        p.tuned = invalid
+        p.recording = recording
+        p.complete = false
+        p.resumeAt = 0
+        p.resumePaused = false
+        p.catchUp = false
+    end if
     p.active = false
     p.station = station
     p.button = -1
@@ -43,7 +52,13 @@ sub detachStation()
         p.video = invalid
     end if
     if p.ticket <> invalid
-        m.top.request = {kind:"liveLeave",index:p.ticket}
+        request = {kind:"liveLeave",index:p.ticket}
+        if p.recording <> invalid and p.plan <> invalid
+            request.finalReport = progressBody(p.plan,p.recording.id,p.position,p.paused)
+            request.atEnd = p.complete and p.edge > 0 and p.position >= .9*p.edge
+            if not request.atEnd then request.finalReport.failed = true
+        end if
+        m.top.request = request
         p.ticket = invalid
     end if
     p.played = false
@@ -101,15 +116,31 @@ sub tuneStation()
     m.tuneNumber++
     p.ticket = m.tuneNumber
     if tv.codecs = invalid then tv.codecs = capabilities(m.info)
-    m.top.request = {kind:"liveOpen",index:p.ticket,turn:m.turn,server:m.server,device:m.boot.device,auth:authorization(),
-        url:m.server + "/Items/" + p.station.id + "/PlaybackInfo?userId=" + m.user,
-        body:channelRequest(tv.codecs,m.user,p.attempt >= 3)}
+    id = p.station.id
+    body = channelRequest(tv.codecs,m.user,p.attempt >= 3)
+    if p.recording <> invalid
+        id = p.recording.id
+        body.autoOpenLiveStream = false
+    end if
+    request = {kind:"liveOpen",index:p.ticket,turn:m.turn,server:m.server,device:m.boot.device,auth:authorization(),
+        url:m.server + "/Items/" + id + "/PlaybackInfo?userId=" + m.user,body:body}
+    if p.recording <> invalid
+        request.recording = id
+        request.user = m.user
+        request.wasPlayed = isMap(p.recording.userData) and p.recording.userData.played = true
+    end if
+    m.top.request = request
     showStrip()
 end sub
 
 sub tuneFailed()
     tv = m.tv
     p = tv.player
+    if p.recording <> invalid and p.played
+        if tv.watch.totalMilliseconds()-p.firstPlay >= 10000 then p.attempt = 0
+        p.resumeAt = recordingPoint(p)
+        p.resumePaused = p.paused
+    end if
     detachStation()
     if p.pending then return
     if p.attempt >= 3 or tv.watch.totalMilliseconds()-p.changed >= 180000
@@ -124,7 +155,9 @@ end sub
 
 sub liveReport(first as boolean)
     p = m.tv.player
-    body = progressBody(p.plan,p.tuned.id,p.position,p.paused)
+    id = p.tuned.id
+    if p.recording <> invalid then id = p.recording.id
+    body = progressBody(p.plan,id,p.position,p.paused)
     kind = "livePulse"
     path = "/Sessions/Playing/Progress"
     if first
@@ -139,9 +172,9 @@ sub watchReply(reply as object, ok as boolean)
     tv = m.tv
     p = tv.player
     if p = invalid or p.ticket = invalid or reply.index <> p.ticket or p.pending then return
-    if reply.kind = "liveOpen"
+    if reply.kind = "liveOpen" or reply.kind = "recordOpen"
         info = reply.data
-        source = playableLiveSource(info)
+        if p.recording <> invalid then source = recordingSource(info) else source = playableLiveSource(info)
         if ok and source <> invalid
             p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,p.attempt >= 3)}
             liveReport(true)
@@ -170,10 +203,15 @@ sub watchReply(reply as object, ok as boolean)
             readPlaylist(p.media)
         else if info.length > 0
             if p.media = invalid then p.media = p.plan.url
-            p.edge = info.length
+            if info.length > p.edge then p.edge = info.length
+            if p.recording <> invalid
+                p.complete = info.finished = true
+                if p.complete then p.catchUp = false
+            end if
             p.first = info.first
             p.lastList = tv.watch.totalMilliseconds()
             if p.video = invalid then playStation()
+            if p.catchUp = true and p.played then catchRecording()
             if p.wantLive = true then goLive()
         else if p.video = invalid
             tuneFailed()
@@ -193,7 +231,12 @@ sub playStation()
     content.title = p.tuned.name
     content.url = p.media
     content.streamFormat = "hls"
-    content.live = true
+    content.live = p.recording = invalid
+    if p.recording <> invalid
+        content.title = p.recording.name
+        content.playStart = int(p.resumeAt)
+        if p.resumeAt >= p.edge then content.playStart = 0
+    end if
     video = CreateObject("roSGNode","Video")
     m.page.insertChild(video,0)
     p.video = video
@@ -213,12 +256,23 @@ sub stationState(event as object)
     if p.video = invalid or not event.getRoSGNode().isSameNode(p.video) then return
     state = p.video.state
     if state = "error" or state = "finished" or (state = "stopped" and p.played)
-        tuneFailed()
+        if p.recording <> invalid and p.complete and p.edge > 0 and (state = "finished" or p.position >= p.edge-3)
+            p.position = p.edge
+            stopStation()
+        else
+            tuneFailed()
+        end if
     else if state = "playing" or state = "paused"
         if not p.played
-            p.attempt = 0
+            if p.recording = invalid then p.attempt = 0
             p.changed = m.tv.watch.totalMilliseconds()
             p.firstPlay = p.changed
+            if p.recording <> invalid
+                p.seek = p.resumeAt
+                p.seekAt = p.changed
+                p.openingSeek = true
+                if p.resumePaused = true then p.video.control = "pause"
+            end if
             showStrip()
         end if
         p.played = true
@@ -231,6 +285,10 @@ end sub
 function shownTime(tv as object) as integer
     p = tv.player
     if p.pending then return tv.now
+    if p.recording <> invalid
+        span = recordingSpan(p.recording,tv.now,p.edge,p.complete)
+        return span.first+int(recordingPoint(p))
+    end if
     return tv.now-int(p.behind)
 end function
 
@@ -252,9 +310,20 @@ sub windStation(by as integer)
     p = m.tv.player
     if not p.played or p.pending then return
     p.wantLive = false
+    p.openingSeek = false
+    p.catchUp = false
     from = p.position
     if p.landing <> invalid then from = p.requested
     if p.seek <> invalid then from = p.seek
+    if p.recording <> invalid and by > 0 and from+by >= p.edge
+        if p.complete
+            p.position = p.edge
+            stopStation()
+            return
+        end if
+        goLive()
+        return
+    end if
     p.landing = invalid
     p.seek = liveTarget(from,p.first,p.edge,by)
     p.seekAt = m.tv.watch.totalMilliseconds()+400
@@ -273,6 +342,17 @@ end sub
 sub goLive()
     p = m.tv.player
     if not p.played then return
+    if p.recording <> invalid
+        if p.complete then return
+        p.landing = invalid
+        p.seek = invalid
+        p.catchUp = true
+        p.openingSeek = false
+        catchRecording()
+        if not p.probing then readPlaylist(p.media)
+        if p.paused then p.video.control = "resume"
+        return
+    end if
     if p.wantLive <> true and m.tv.watch.totalMilliseconds()-p.lastList > 2000
         p.wantLive = true
         if not p.probing then readPlaylist(p.media)
@@ -298,7 +378,7 @@ sub watchTick(now as integer)
         if p.ticket <> invalid and now-p.changed >= 180000 then tuneFailed()
         return
     end if
-    if p.paused and now-p.pauseAt >= 3600000
+    if p.recording = invalid and p.paused and now-p.pauseAt >= 3600000
         detachStation()
         p.sleeping = true
         p.message = m.words.pause
@@ -317,22 +397,29 @@ sub watchTick(now as integer)
     if p.drawn <> invalid and now-p.drawn < 500 then return
     p.drawn = now
     p.position = p.video.position
-    if p.video.duration > p.edge then p.edge = p.video.duration
+    if p.recording = invalid and p.video.duration > p.edge then p.edge = p.video.duration
+    if p.recording <> invalid and not p.complete and not p.probing and now-p.lastList >= 2000
+        p.lastList = now
+        readPlaylist(p.media)
+    end if
     if p.seek = invalid and (p.landing = invalid or now >= p.landing)
         if p.landing <> invalid
-            if abs(p.position-p.requested) > 8
-                if now < p.giveUp
+            if abs(p.position-p.requested) > 5
+                if now < p.giveUp and (p.openingSeek <> true or now < p.giveUp-5000)
                     p.video.seek = p.requested
                     p.landing = now+2000
                     return
                 end if
                 p.message = m.words.live_cannot_wind
+                if p.openingSeek = true then p.message = m.words.player_notice_start
+                p.catchUp = false
             end if
             p.landing = invalid
+            if p.catchUp = true then catchRecording()
         end if
         p.behind = intAtLeast(int(p.edge-p.position-3),0)
     end if
-    if not p.probing and (p.paused or p.video.duration <= 0) and now-p.lastList > 10000
+    if p.recording = invalid and not p.probing and (p.paused or p.video.duration <= 0) and now-p.lastList > 10000
         p.lastList = now
         readPlaylist(p.media)
     end if

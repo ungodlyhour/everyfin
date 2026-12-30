@@ -54,6 +54,12 @@ function clientLook() as object
             "zoom": 1.06
             "border": 3.0
             "sign": 34
+            "questionWidth": 820
+            "questionRadius": 16
+            "questionInset": 44
+            "questionTop": 40
+            "questionGap": 14
+            "questionActions": 30
             "face": 150
             "faceGap": 44
             "faceWords": 80

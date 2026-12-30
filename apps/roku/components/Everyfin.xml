@@ -43,10 +43,12 @@
   <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/guide.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/live.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/recordings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Live.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Guide.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Channels.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Watch.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Recordings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveBar.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Numbers.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Timers.brs"/>

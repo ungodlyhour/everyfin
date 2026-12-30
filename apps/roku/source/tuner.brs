@@ -7,7 +7,13 @@ sub tunerMessage(d as object, request as object)
         if lease <> invalid then lease.left = true
     else if request.kind = "liveLeave"
         if d.wanted <> invalid and d.wanted.index = request.index then d.wanted = invalid
-        if lease <> invalid and lease.index = request.index then lease.left = true
+        if lease <> invalid and lease.index = request.index
+            lease.left = true
+            if lease.recording <> invalid and lease.report <> invalid and request.finalReport <> invalid
+                lease.report = request.finalReport
+                lease.atEnd = request.atEnd
+            end if
+        end if
     else if lease <> invalid and lease.index = request.index and not lease.left
         if request.kind = "liveList"
             lease.playlist = request
@@ -59,7 +65,25 @@ function giveBack(lease as object, goodbye as boolean, now as double) as dynamic
             lease.late = false
             return endEncoding(lease,"lateEnd")
         end if
+        ' Jellyfin may mark a file of unknown length played as soon as it
+        ' stops. Check the resulting mark before changing it, even on exit.
+        if lease.checkPlayed = true
+            lease.checkPlayed = false
+            lease.busy = true
+            return {kind:"readPlayed",index:lease.index,auth:lease.auth,url:lease.server+"/Items/"+lease.recording+"?userId="+lease.user}
+        end if
+        if lease.setPlayed = true
+            lease.setPlayed = false
+            request = tunerPost(lease,"setPlayed","/UserPlayedItems/"+lease.recording+"?userId="+lease.user,{})
+            if lease.atEnd <> true then request.method = "DELETE"
+            return request
+        end if
         return invalid
+    end if
+    ' Growing files have a conversion but never a tuner of their own.
+    if lease.recording <> invalid and lease.report <> invalid
+        lease.releasing = true
+        return tunerPost(lease,"released","/Sessions/Playing/Stopped",lease.report)
     end if
     if lease.stream = invalid or lease.expired = true
         lease.returned = true
@@ -103,11 +127,11 @@ end function
 function nextTuner(d as object, now as double) as dynamic
     lease = d.tuner
     if lease <> invalid
-        if lease.heard <> invalid and lease.endAt = invalid and not lease.returned and (now-lease.heard >= 50 or now < lease.heard)
+        if lease.recording = invalid and lease.heard <> invalid and lease.expired <> true and lease.endAt = invalid and not lease.returned and (now-lease.heard >= 50 or now < lease.heard)
             if not lease.left then d.expired = {kind:"liveStart",turn:lease.turn,index:lease.index,status:408}
             lease.expired = true
             lease.left = true
-            d.waitUntil = lease.heard+120
+            d.waitUntil = now+130
         end if
         if lease.left
             task = giveBack(lease,d.closing = true,now)
@@ -122,7 +146,7 @@ function nextTuner(d as object, now as double) as dynamic
         request = d.wanted
         d.wanted = invalid
         d.tuner = {index:request.index,turn:request.turn,server:request.server,auth:request.auth,device:request.device,
-            busy:true,listing:false,ending:false,returned:false,left:false,stage:"opening",retries:0}
+            user:request.user,wasPlayed:request.wasPlayed,recording:request.recording,busy:true,listing:false,ending:false,returned:false,left:false,stage:"opening",retries:0}
         return request
     end if
     if lease.busy then return invalid
@@ -130,6 +154,7 @@ function nextTuner(d as object, now as double) as dynamic
     if lease.stage = "handover" then return reportClaim(lease,false)
     if lease.start <> invalid
         request = lease.start
+        if lease.recording <> invalid then lease.report = request.body
         lease.start = invalid
         lease.busy = true
         return request
@@ -146,6 +171,7 @@ function nextTuner(d as object, now as double) as dynamic
     end if
     if lease.pulse <> invalid
         request = lease.pulse
+        if lease.recording <> invalid then lease.report = request.body
         lease.pulse = invalid
         lease.busy = true
         return request
@@ -159,6 +185,13 @@ function nextTuner(d as object, now as double) as dynamic
     return invalid
 end function
 
+' roUrlEvent returns negative curl codes. DNS, connection and TLS setup
+' cannot have delivered an HTTP body. A timeout or a lost response could.
+function couldHaveArrived(call as object,status as integer) as boolean
+    if not call.sent or (status >= -7 and status <= -1) then return false
+    return status <> -35 and status <> -51 and status <> -58 and status <> -59 and status <> -60 and status <> -77
+end function
+
 ' The result says whether the page that issued the request still needs a reply.
 function tunerAnswer(d as object, call as object, status as integer, data as dynamic, now as double) as boolean
     lease = d.tuner
@@ -168,16 +201,34 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
     if kind = "endConversion" or kind = "lateEnd"
         lease.ending = false
         if kind = "endConversion" then lease.endFailed = not ok
-        if kind = "lateEnd" and not ok then d.waitUntil = now+120
+        if kind = "lateEnd" and not ok and lease.recording = invalid then d.waitUntil = now+130
         return false
     end if
     if kind = "liveList"
         lease.listing = false
-        if lease.left and (lease.returned or lease.endAt <> invalid or lease.releasing = true) and call.sent and lease.expired <> true then lease.late = true
+        if lease.left and (lease.returned or lease.endAt <> invalid or lease.releasing = true) and couldHaveArrived(call,status) and lease.expired <> true then lease.late = true
         return not lease.left
     end if
     lease.busy = false
-    if kind = "liveOpen"
+    if kind = "readPlayed"
+        if ok and isMap(data) and data.id = lease.recording and isMap(data.userData)
+            played = data.userData.played
+            if type(played) = "Boolean" or type(played) = "roBoolean" then lease.setPlayed = played <> (lease.atEnd = true)
+        end if
+        return false
+    else if kind = "setPlayed"
+        return false
+    else if kind = "liveOpen" and lease.recording <> invalid
+        call.kind = "recordOpen"
+        source = recordingSource(data)
+        if not ok or source = invalid
+            call.failed = true
+        else
+            lease.session = data.playSessionId
+            lease.shared = false
+            lease.stage = "ready"
+        end if
+    else if kind = "liveOpen"
         source = openedStream(data)
         if source <> invalid
             lease.stream = source.liveStreamId
@@ -190,7 +241,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
             lease.stage = "claim"
         end if
     else if kind = "claim" or kind = "handover"
-        if kind = "claim" then lease.claimed = call.sent
+        if kind = "claim" then lease.claimed = couldHaveArrived(call,status)
         if ok
             if kind = "claim" then lease.stage = "handover" else lease.stage = "ready"
             return false
@@ -201,12 +252,13 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
         if kind = "lend" then lease.stage = "lent" else lease.stage = "withdrawn"
         return false
     else if kind = "released"
-        if not call.sent and lease.retries < 2
+        if not couldHaveArrived(call,status) and lease.retries < 2
             lease.retries++
             return false
         end if
         lease.returned = true
-        if not ok then d.waitUntil = now+120
+        if lease.recording <> invalid and lease.wasPlayed <> true and usableText(lease.user) then lease.checkPlayed = true
+        if not ok and lease.recording = invalid then d.waitUntil = now+130
         return false
     else if kind = "ping" or kind = "livePulse"
         if ok and lease.heard <> invalid and call.sentAt-lease.heard < 50
@@ -227,6 +279,7 @@ function liveList(text as string, url as string) as object
     master = false
     for each line in text.split(chr(10))
         line = line.trim()
+        if line = "#EXT-X-ENDLIST" then result.finished = true
         if left(line,17) = "#EXT-X-STREAM-INF" then master = true
         if left(line,8) = "#EXTINF:" then result.length += val(mid(line,9))
         if master and line <> "" and left(line,1) <> "#"

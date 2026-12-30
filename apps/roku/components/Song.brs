@@ -112,7 +112,7 @@ sub songState(event as object)
         if m.mix <> invalid and state <> "stopped"
             if state = "error" then m.mix.failures++
             if m.mix.failures < 3
-                index = nextSongIndex(m.mix,1,state = "finished")
+                index = nextSongIndex(m.mix,1,state = "finished",state = "error")
                 if index >= 0 and (index <> m.mix.index or state = "finished")
                     playSong(index,m.nowPlaying <> invalid)
                     return

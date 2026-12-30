@@ -256,6 +256,6 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
             }
         }
 
-        return Results.Json(new { rows, libraries, face = user.ProfileImage is null ? null : pictures.GetImageCacheTag(user) }, Json);
+        return Results.Json(new { rows, libraries, allLibraries = true, face = user.ProfileImage is null ? null : pictures.GetImageCacheTag(user) }, Json);
     }
 }

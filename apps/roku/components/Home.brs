@@ -197,6 +197,7 @@ sub bindTile(tile as object, item as object, row as object)
     noFace = (item.type = "Person" or item.type = "MusicArtist") and item.primary = invalid
     tile.fill.color = m.c.surface
     missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "music") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and row.shape <> "wide"
+    if item.folder = true then missing = true
     if noFace or missing
         tile.fill.color = m.c.surfaceRaised
         tile.poster.uri = ""
@@ -470,6 +471,7 @@ sub emptyPicture(tile as object, item as object, w as integer, h as integer, sha
     if item.type = "Person" or item.type = "MusicArtist" then glyph = m.icons.person
     if item.type = "MusicAlbum" then glyph = m.icons.album
     if item.type = "BoxSet" then glyph = m.icons.collection
+    if item.folder = true then glyph = m.icons.folder
     if item.type = "Playlist" then glyph = m.icons.queue
     if item.type = "Audio" then glyph = m.icons.music
     if item.type = "TvChannel" then glyph = m.icons.liveTv

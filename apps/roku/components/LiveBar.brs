@@ -9,10 +9,11 @@ sub buildStrip()
     bar.x = s.gutter+s.playerBefore
     bar.width = s.canvas.w-2*s.gutter-s.playerBefore-s.playerAfter
     height = s.playerHead+s.playerLine+s.playerGap+s.playerButtons+s.playerBottom+s.programmeBand
-    picture(root,0,s.canvas.h-height,s.canvas.w,height,"player-"+m.density)
+    bar.fade = picture(root,0,s.canvas.h-height,s.canvas.w,height,"player-"+m.density)
     bar.station = label(root,"",s.gutter,y-s.channelRow-s.playerLine,s.titleWidth,m.t.heading)
     bar.logo = picture(root,0,0,s.stripLogo,s.stripLogoHeight)
     bar.title = label(root,"",s.gutter,y-s.channelRow-s.smallGap,s.titleWidth,m.t.title)
+    bar.notice = label(root,"",s.gutter,y-s.channelRow-s.playerLine,s.titleWidth,m.t.small)
     bar.next = label(root,"",s.gutter,y-s.playerLine-s.badgeGap,s.titleWidth,m.t.small)
     bar.clock = label(root,"",s.canvas.w-s.gutter-s.side,y-s.playerLine-s.badgeGap,s.side,m.t.label)
     bar.clock.horizAlign = "right"
@@ -22,6 +23,9 @@ sub buildStrip()
     bar.after.horizAlign = "right"
     bar.base = panel(root,bar.x,y-s.playerThickness/2,bar.width,s.playerThickness)
     bar.base.color = m.c.track
+    bar.available = panel(root,bar.x,y-s.playerThickness/2,bar.width,s.playerThickness)
+    bar.available.color = m.c.textMuted
+    bar.available.visible = false
     bar.fill = panel(root,bar.x,y-s.playerThickness/2,bar.width,s.playerThickness)
     bar.fill.color = m.c.accent
     bar.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
@@ -49,6 +53,24 @@ sub updateStrip()
     if p = invalid or tv.list <> invalid or not p.bar.root.visible then return
     bar = p.bar
     s = m.s
+    growing = p.recording <> invalid
+    if bar.growing <> growing
+        bar.growing = growing
+        bar.logo.visible = not growing
+        bar.station.visible = not growing
+        bar.next.visible = not growing
+        bar.notice.visible = growing
+        heading = s.channelRow+s.smallGap
+        height = s.programmeBand
+        if growing
+            height = s.playerTitleGap+m.t.title.height*m.t.title.fontSize
+            heading = s.playerLine/2+height
+        end if
+        height += s.playerHead+s.playerLine+s.playerGap+s.playerButtons+s.playerBottom
+        bar.fade.height = height*m.scale
+        bar.fade.translation = [0,(s.canvas.h-height)*m.scale]
+        bar.title.translation = [s.gutter*m.scale,(bar.middle-heading)*m.scale]
+    end if
     at = shownTime(tv)
     row = stationIndex(tv.channels,p.station.id)
     if bar.id <> p.station.id
@@ -82,7 +104,7 @@ sub updateStrip()
     behind = not p.pending and (p.behind > 1 or p.paused)
     if behind then bar.after.text = "-" + clockLabel(int(p.behind))
     bar.sign.text = chr(m.icons.play)
-    if p.paused then bar.sign.text = chr(m.icons.pause)
+    if (p.paused and not growing) or (growing and not p.paused) then bar.sign.text = chr(m.icons.pause)
     thick = s.playerThin
     if p.button < 0 and p.active = true and tv.side = invalid then thick = s.playerThickness
     bar.base.height = thick*m.scale
@@ -94,18 +116,48 @@ sub updateStrip()
         began = (p.openedAt-cell.first)/(cell.last-cell.first)
         if began > fraction then began = fraction
     end if
+    if p.recording <> invalid
+        span = recordingSpan(p.recording,tv.now,p.edge,p.complete)
+        bar.title.text = p.recording.name
+        bar.notice.text = p.message
+        bar.clock.text = slotTime(tv.now)+"   "+m.words.ends_at.replace("{time}",slotTime(tv.now+int(span.total-recordingPoint(p))))
+        bar.available.visible = not p.complete
+        bar.available.height = bar.base.height
+        bar.available.translation = bar.base.translation
+        bar.available.width = bar.width*span.available*m.scale
+        behind = (p.paused or p.edge > recordingPoint(p)+4 or span.first+p.edge < tv.now-5) and not p.complete
+        began = 0
+        fraction = recordingPoint(p)/span.total
+        bar.before.text = clockLabel(int(recordingPoint(p)))
+        bar.after.text = clockLabel(int(span.total))
+        bar.after.color = m.c.text
+        if not behind and not p.complete
+            bar.after.text = m.words.live
+            bar.after.color = m.c.accent
+        end if
+    else
+        bar.after.color = m.c.text
+        bar.available.visible = false
+    end if
     bar.fill.translation = [(bar.x+bar.width*began)*m.scale,(bar.middle-thick/2)*m.scale]
     bar.fill.width = bar.width*(fraction-began)*m.scale
     bar.dot.translation = [(bar.x+bar.width*fraction-s.playerDot)*m.scale,(bar.middle-s.playerDot)*m.scale]
     choices = [{key:"list",icon:"channels",label:m.words.channels},{key:"number",icon:"number",label:""}]
+    if growing then choices = []
     if p.error then choices.unshift({key:"retry",icon:"refresh",label:m.words.try_again})
     if behind then choices.unshift({key:"live",icon:"now",label:m.words.go_to_live})
+    if onRecorder(cell,tv.now) and p.recording = invalid then choices.push({key:"begin",icon:"replay",label:m.words.watch_from_start})
     recording = recordChoice(tv,cell)
+    if growing then recording = invalid
     if recording <> invalid then choices.push(recording)
-    choices.push({key:"guide",icon:"guide",label:m.words.guide})
-    if p.previous <> invalid then choices.push({key:"last",icon:"lastChannel",label:m.words.last_channel})
+    if not growing then choices.push({key:"guide",icon:"guide",label:m.words.guide})
+    if not growing and p.previous <> invalid then choices.push({key:"last",icon:"lastChannel",label:m.words.last_channel})
     heart = "favoriteBorder"
-    if p.station.favorite then heart = "favorite"
+    if growing
+        if isMap(p.recording.userData) and p.recording.userData.isFavorite = true then heart = "favorite"
+    else if p.station.favorite
+        heart = "favorite"
+    end if
     choices.push({key:"favorite",icon:heart,label:""})
     choices.push({key:"about",icon:"more",label:m.words.more})
     signature = formatJson(choices)
@@ -140,6 +192,10 @@ sub stationAction(key as string)
         tv.row = intAtLeast(stationIndex(tv.channels,p.station.id),0)
         p.button = -1
         drawListing()
+    else if key = "begin"
+        cell = atTime(showsBetween(tv,tv.row,tv.now,1),tv.now)
+        if onRecorder(cell,tv.now) then fromBeginning(cell)
+        return
     else if key = "record"
         cell = atTime(showsBetween(tv,tv.row,shownTime(tv),1),shownTime(tv))
         if cell <> invalid then requestTimer(cell)
@@ -155,6 +211,12 @@ sub stationAction(key as string)
     else if key = "number"
         showNumber(true)
     else if key = "favorite" and tv.marking <> true
+        if p.recording <> invalid
+            change = markRequest(p.recording,"favorite")
+            tv.marking = true
+            ask("recordMark",change.path+"?userId="+m.user,{},p.ticket,change)
+            return
+        end if
         change = markRequest({id:p.station.id,userData:{isFavorite:p.station.favorite}},"favorite")
         tv.marking = true
         ask("stationMark",change.path+"?userId="+m.user,{},stationIndex(tv.all,p.station.id),change)
@@ -187,7 +249,7 @@ sub watchKey(key as string)
             tv.row = stationIndex(tv.channels,p.station.id)
             showStrip()
         else if key = "OK" or key = "play"
-            chooseStation(tv.channels[tv.row],key = "play")
+            watchSelection(key = "play")
         else
             drawListing()
         end if
@@ -241,5 +303,5 @@ sub watchKey(key as string)
     else if key = "right" or key = "fastforward"
         windStation(30)
     end if
-    showStrip()
+    if m.tv <> invalid and m.tv.player <> invalid then showStrip()
 end sub

@@ -32,6 +32,7 @@ def check(jellyfin):
     path = "/everyfin/api/home/1"
     status, home = app.ask("GET", path)
     expect("reading home", status, 200)
+    expect("complete library list", home.get("allLibraries"), True)
     status, views = app.ask("GET", "/UserViews")
     expect("reading libraries", status, 200)
     kinds = {"movies", "tvshows", "music", "boxsets", "playlists"}
@@ -47,7 +48,7 @@ def check(jellyfin):
     preferences = app.ask("GET", settings)[1]
     preferences["CustomPrefs"].update({f"homesection{i}": "none" for i in range(10)})
     expect("choosing no rows", app.ask("POST", settings, preferences)[0], 204)
-    expect("no rows", app.ask("GET", path), (200, {"rows": [], "libraries": home["libraries"]}))
+    expect("no rows", app.ask("GET", path), (200, {"rows": [], "allLibraries": True, "libraries": home["libraries"]}))
     preferences["CustomPrefs"]["homesection0"] = "latestmedia"
     expect("choosing only new titles", app.ask("POST", settings, preferences)[0], 204)
     expect("the chosen library", "Home films" in [row["library"] for row in app.ask("GET", path)[1]["rows"]], True)
@@ -60,7 +61,7 @@ def check(jellyfin):
     expect("choosing watching and latest", app.ask("POST", settings, preferences)[0], 204)
     compare_home(app, movies, shows, jellyfin.version)
     jellyfin.call("POST", f"/Users/{app.id}/Policy", policy | {"EnableAllFolders": False, "EnabledFolders": []})
-    expect("no libraries", app.ask("GET", path), (200, {"rows": [], "libraries": []}))
+    expect("no libraries", app.ask("GET", path), (200, {"rows": [], "allLibraries": True, "libraries": []}))
 
     jellyfin.call("DELETE", f"/Users/{app.id}")
     for directory, title, _ in folders:

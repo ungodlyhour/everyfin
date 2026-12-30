@@ -1,9 +1,21 @@
+function searchRequest(kind as string) as boolean
+    return kind = "find" or kind = "numbers" or kind = "hints"
+end function
+
+function supersedesSearch(request as object,call as object) as boolean
+    return searchRequest(request.kind) and searchRequest(call.kind) and request.turn > call.turn
+end function
+
+function transferExpired(call as object,elapsed as integer) as boolean
+    return (call.kind <> "liveOpen" or call.recording <> invalid) and elapsed >= call.timeout
+end function
+
 ' Every transfer stays on the main thread until its own event or deadline.
 sub sendRequest(request as object, port as object, pending as object, scene as dynamic, delivery as object)
-    if request.turn <> invalid and request.kind <> "progress" and request.kind <> "document"
+    if searchRequest(request.kind)
         for each key in pending.keys()
             call = pending[key]
-            if call.turn <> request.turn and (call.kind = "find" or call.kind = "numbers" or call.kind = "hints")
+            if supersedesSearch(request,call)
                 call.transfer.asyncCancel()
                 pending.delete(key)
             end if
@@ -33,6 +45,7 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
         transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000
         kind: request.kind, turn: request.turn, index: request.index, dial:request.dial
     }
+    if request.recording <> invalid then call.recording = request.recording
     if request.kind = "timerDefaults"
         call.timer = request.timer
         call.auth = request.auth
@@ -52,7 +65,7 @@ function waitingForChanges(pending as object) as boolean
     for each key in pending
         kind = pending[key].kind
         if kind = "timerDefaults" or kind = "timerChange" then return true
-        if kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
+        if kind = "recordMark" or kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
         if kind = "document" then return true
     end for
     return false

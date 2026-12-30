@@ -56,6 +56,9 @@ def pictures():
     if not stop:
         raise ValueError("Cannot read the player fade in player_controls.dart.")
     for suffix, scale in (("hd", 1), ("fhd", 1.5)):
+        art[f"images/question-{suffix}.png"] = rounded(
+            round(scale * sizes["questionWidth"]), round(scale * sizes["questionWidth"] / 4),
+            scale * sizes["questionRadius"], 0, rgb("surface"), None)
         for key in ("subject", "option"):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes["optionWidth"]), round(scale * (sizes[key + "Height"] - sizes["smallGap"])),

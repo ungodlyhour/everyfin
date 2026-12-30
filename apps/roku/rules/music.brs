@@ -10,7 +10,7 @@ function musicQueries(view as string, user as string, section as integer, offset
     songs = "/Items?includeItemTypes=Audio&"+local
     artists = "/Artists?"+local
     if section > 0
-        paths = ["",albums,"/Artists/AlbumArtists?"+local,artists,"/Items?includeItemTypes=Playlist&mediaTypes=Audio&"+options,songs,"/MusicGenres?"+local]
+        paths = ["",albums,"/Artists/AlbumArtists?"+local,artists,"/Items?includeItemTypes=Playlist&mediaTypes=Audio&"+options,songs,"/Genres?"+local]
         return [paths[section]+"&sortBy=SortName&startIndex="+offset.toStr()+"&limit=48"]
     end if
     played = songs+"&filters=IsPlayed&sortOrder=Descending&sortBy="
@@ -84,13 +84,13 @@ function songQueue(items as object, index as integer) as object
     return {items:items,index:index,loop:0,failures:0}
 end function
 
-function nextSongIndex(queue as object, by as integer, automatic = false as boolean) as integer
+function nextSongIndex(queue as object, by as integer, automatic = false as boolean,failed = false as boolean) as integer
     if automatic and queue.loop = 2 then return queue.index
     target = queue.index+by
     count = queue.items.count()
     if count = 0 then return -1
     if target < 0 or target >= count
-        if queue.loop = 0 and automatic then return -1
+        if (queue.loop = 0 and automatic) or (failed and queue.loop <> 1) then return -1
         return (target+count) mod count
     end if
     return target
