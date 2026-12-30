@@ -1,0 +1,111 @@
+function isMap(value as dynamic) as boolean
+    return type(value) = "roAssociativeArray"
+end function
+
+function itemsOf(answer as dynamic) as object
+    if isMap(answer) then answer = answer.items
+    if type(answer) = "roArray" then return answer
+    return []
+end function
+
+function usableText(value as dynamic) as boolean
+    return getInterface(value,"ifString") <> invalid and value.trim() <> ""
+end function
+
+function validCard(item as dynamic) as boolean
+    return isMap(item) and usableText(item.id) and usableText(item.name)
+end function
+
+function libraryTitle(item as dynamic) as boolean
+    return validCard(item) and (item.type = "Movie" or item.type = "Series")
+end function
+
+function validLibraryPage(cards as dynamic) as boolean
+    if type(cards) <> "roArray" then return false
+    for each card in cards
+        if not libraryTitle(card) then return false
+    end for
+    return true
+end function
+
+' Keep optional metadata optional. Drop a broken child without shifting a
+' paged collection or mistaking an empty success for a lost connection.
+sub cleanChildren(parent as object, field as string, required as string)
+    list = parent[field]
+    if list = invalid then return
+    if type(list) <> "roArray"
+        parent.delete(field)
+        return
+    end if
+    for i = list.count()-1 to 0 step -1
+        child = list[i]
+        if required = "text"
+            good = usableText(child)
+        else
+            good = isMap(child) and (required = "" or usableText(child[required]))
+        end if
+        if not good then list.delete(i)
+    end for
+end sub
+
+sub cleanMedia(item as object)
+    cleanChildren(item,"mediaSources","id")
+    cleanChildren(item,"mediaStreams","type")
+    for each source in itemsOf(item.mediaSources)
+        cleanChildren(source,"mediaStreams","type")
+    end for
+    cleanChildren(item,"chapters","")
+end sub
+
+function acceptAnswer(kind as string, data as dynamic) as boolean
+    if kind = "public" or kind = "row" or kind = "segments"
+        if type(data) = "roArray" then return true
+        return isMap(data) and type(data.items) = "roArray"
+    end if
+    if kind = "saveChoices" or kind = "saveConfiguration" or kind = "saveSections" then return true
+    if kind = "configuration" then return isMap(data) and isMap(data.configuration) and data.configuration.count() > 0 and usableText(data.id)
+    if kind = "choices" or kind = "sections" then return isMap(data) and isMap(data.customPrefs)
+    if kind = "mark" or kind = "videoMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
+    if not isMap(data) then return false
+    if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
+    if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
+    if kind = "poll" then return data.authenticated <> invalid
+    if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
+    if kind = "tvClock" then return usableText(data.responseTransmissionTime)
+    if kind = "tvEnd" then return usableText(data.endDate)
+    if kind = "liveList" then return data.length <> invalid and data.first <> invalid
+    if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
+    if kind = "signIn" then return validCard(data.user) and usableText(data.accessToken)
+    if kind = "code" then return usableText(data.code) and usableText(data.secret)
+    if kind = "home" then return type(data.rows) = "roArray"
+    if kind = "library" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
+    if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
+    if kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "browse" or kind = "soon" or kind = "similar" or kind = "example"
+        return type(data.items) = "roArray"
+    end if
+    if kind = "title"
+        if not validCard(data) or not usableText(data.type) then return false
+        if data.type = "Season" and not usableText(data.seriesId) then return false
+        for each key in ["people","studios","genreItems"]
+            cleanChildren(data,key,"name")
+        end for
+        for each key in ["taglines","genres","productionLocations","tags"]
+            cleanChildren(data,key,"text")
+        end for
+        cleanMedia(data)
+        return true
+    else if kind = "stream" or kind = "liveOpen"
+        cleanMedia(data)
+        return itemsOf(data.mediaSources).count() > 0
+    else if kind = "timeline" or kind = "version"
+        cleanMedia(data)
+        return usableText(data.id)
+    else if kind = "cut"
+        return usableText(data.start) and (data.version = invalid or (isMap(data.version) and usableText(data.version.id)))
+    else if kind = "programmeInfo"
+        return validCard(data) and usableText(data.channelId)
+    else if kind = "timerDefaults"
+        return usableText(data.programId)
+    end if
+    return false
+end function

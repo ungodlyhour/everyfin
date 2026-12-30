@@ -18,7 +18,7 @@ sub showTitle()
         if cast.count() > 0 then m.details.rows.push(titleRow("cast", m.words.cast_and_crew, "portrait", cast))
     end if
     wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
-    loadPicture(wall, pictureOf(m.item, true, true))
+    if setting(m.current,"backdrops") = "on" then loadPicture(wall, pictureOf(m.item, true, true))
     backdropFades()
     stack = place(m.page, "Group", 0, 0)
     stack.id = "details"
@@ -27,6 +27,12 @@ sub showTitle()
     drawHeading(content)
     drawActions()
     layoutTitle()
+    titleFace(content)
+    requestRelated()
+end sub
+
+sub titleFace(content as object)
+    s = m.s
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
     if m.face <> invalid
@@ -37,7 +43,6 @@ sub showTitle()
     else
         label(content, chr(m.icons.person), x, y, s.avatar, m.t.icon)
     end if
-    requestRelated()
 end sub
 
 sub drawHeading(parent as object)
@@ -60,7 +65,8 @@ sub drawHeading(parent as object)
     y = storyTop - s.factHeight - s.sectionGap + s.border
     label(parent, creditsLine(item, m.words), s.gutter, y, width, m.t.credit)
     y -= s.factHeight + s.lineInset
-    badges = fileBadges(item, m.words)
+    badges = []
+    if setting(m.current,"file_badges") = "on" then badges = fileBadges(item, m.words)
     if badges.count() > 0
         y -= s.badgeHeight - s.factHeight
         x = s.gutter

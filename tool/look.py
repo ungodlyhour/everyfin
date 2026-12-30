@@ -212,6 +212,10 @@ def read(client=CLIENT):
         seasonHeight=measure("screens/details_screen", r"id: 'seasons',\s+height: (\d+),", "season line"),
         side=measure("components/split_page", r"_sideWidth = (\d+)\.0;", "season column"),
         splitGap=measure("components/split_page", r"copyWith\(start: (\d+)\)", "column gap"),
+        optionWidth=measure("screens/settings/settings_page", r"static const width = (\d+)\.0;", "settings width"),
+        subjectHeight=measure("screens/settings/settings_view", r"static const _rowHeight = (\d+)\.0;", "settings step"),
+        optionIcon=measure("components/option_menu", r"static const iconSize = (\d+)\.0;", "option icon"),
+        optionGap=measure("components/option_menu", r"static const _gap = (\d+)\.0;", "option icon gap"),
         optionHeight=measure("components/option_menu", r"defaultRowHeight = (\d+)\.0;", "option height"),
         optionInset=measure("components/option_menu", r"const inset = (\d+)\.0;", "option inset"),
         listExtra=measure("components/row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)\)", "episode spacing"),
@@ -332,6 +336,7 @@ def read(client=CLIENT):
     typefaces["key"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), color", "key letters"))
     typefaces["digit"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.1", "key digits"), height=1.1)
     typefaces["alphabet"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.2", "pad letters"), height=1.2)
+    typefaces["optionIcon"] = dict(typefaces["icon"], fontSize=sizes["optionIcon"])
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
     typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))
     typefaces["playerIcon"] = dict(typefaces["icon"], fontSize=sizes["playerIcon"])

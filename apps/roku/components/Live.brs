@@ -13,7 +13,6 @@ sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as 
     tv.tick.observeField("fire","liveTick")
     tv.tick.control = "start"
     tv.watch = CreateObject("roTimespan")
-    tv.twelve = m.info.getClockFormat() = "12h"
     tv.clock = CreateObject("roTimespan")
     tv.now = CreateObject("roDateTime").asSeconds()
     tv.base = tv.now

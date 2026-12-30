@@ -17,6 +17,7 @@ sub init()
     m.refresh = false
     m.turn = 0
     m.menuSerial = 0
+    m.systemTwelve = m.info.getClockFormat() = "12h"
     m.trail = []
     m.details = invalid
     m.rows = []
@@ -44,6 +45,7 @@ sub begin()
     m.bar = -1
     m.people = m.boot.people
     if type(m.people) <> "roArray" then m.people = []
+    m.people = savedFaces(m.people)
     '@trial if beginTrial() then return
     if m.people.count() > 1
         showPeople()
@@ -77,6 +79,8 @@ sub forgetAccount()
     m.viewsTurn = invalid
     m.awaitingLibraries = false
     m.current = invalid
+    m.sync = invalid
+    m.options = invalid
     m.token = ""
     m.user = invalid
     m.trail = []
@@ -131,6 +135,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "title" then return titleKey(key)
     if m.pageName = "search" then return searchKey(key)
     if m.pageName = "library" then return libraryKey(key)
+    if m.pageName = "settings" then return settingsKey(key)
     if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)
     if key = "back"
         m.retry = invalid

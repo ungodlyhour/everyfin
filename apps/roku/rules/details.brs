@@ -50,6 +50,7 @@ function fileBadges(item as object, words as object) as object
     video = invalid
     audio = invalid
     for each track in itemsOf(file.mediaStreams)
+        if not isMap(track) then continue for
         if track.type = "Video" and video = invalid then video = track
         if track.type = "Audio" and (audio = invalid or track.index = file.defaultAudioStreamIndex) then audio = track
     end for

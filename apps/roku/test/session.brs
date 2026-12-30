@@ -26,7 +26,10 @@ sub main()
     directEpisodeChecks()
     filteredLibraryChecks()
     focusChecks()
+    searchFailureChecks()
     liveChecks()
+    songChecks()
+    preferenceChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -388,7 +391,41 @@ sub searchSessionChecks()
     check(m.top.request.index = 150, "a later page can name the title without keeping the first page")
 end sub
 
+sub searchFailureChecks()
+    m.pageName = "search"
+    m.find = {term:"94",mask:"dd",focus:"words",choice:1,choices:["wing","white"],failed:true,history:[],loaded:false,started:true,rows:[],waiting:2}
+    f = m.find
+    before = m.turn
+    enterResults()
+    check(f.choice = 1 and f.choices.count() = 2 and f.waiting = 2 and f.enter,"a partial failure keeps the last word usable while other rows load")
+    f.loaded = true
+    f.failed = true
+    f.waiting = 0
+    enterResults()
+    check(m.turn > before and f.focus = "keys" and f.choices.count() = 0,"retry leaves the word strip and ignores answers from the failed search")
+    m.top.reply = {turn:before,kind:"find",index:0,status:200,data:{items:[]}}
+    onReply()
+    check(f.parts.count() = 0 and f.waiting = 0,"a late answer cannot fill a row during a new number search")
+end sub
+
 sub legacyChecks()
+    legacy = {server:"first",userId:"a",name:"Viewer",token:"original"}
+    m.people = [legacy]
+    m.server = "second"
+    m.persist = true
+    m.door = {proof:true}
+    answer("signIn",200,{serverId:"stable",user:{id:"a",name:"Viewer"},accessToken:"replacement"})
+    check(m.top.request.kind = "pinIdentity" and m.top.request.url = "first/Users/Me","an unlocked legacy face is checked before another address is saved")
+    if m.top.request.kind = "pinIdentity" then answer("pinIdentity",200,{id:"a",serverId:"stable"})
+    check(m.change.people.count() = 1 and m.change.people[0].token = "replacement","unlocking at another address leaves one face before a PIN is set")
+    second = {server:"second",serverId:"stable",userId:"a",token:"replacement",name:"Viewer"}
+    m.people = [legacy,second]
+    m.guard = {person:legacy,action:"save",mark:"lock",salt:"salt"}
+    allowPerson()
+    if m.top.request.kind = "pinIdentity" then answer("pinIdentity",200,{id:"a",serverId:"stable"})
+    check(m.change.people.count() = 1 and m.change.people[0].pin = "lock","setting a PIN leaves no unlocked duplicate at another address")
+    check(identityFor([second,m.change.people[0]],{serverId:"stable",server:"third",userId:"a"}).pin = "lock","a locked record wins even when an unlocked alias comes first")
+    m.change = invalid
     old = {userId:"a",server:"old",token:"oldSession",name:"Viewer"}
     m.people = [old]
     m.current = invalid
@@ -510,4 +547,103 @@ sub focusChecks()
     m.position = 17
     startVideo()
     check(m.video.focused = true and m.video.control = "play" and m.video.seek = 17, "the Video node owns focus for Roku Options during playback")
+end sub
+
+function eventNode() as object
+    return m.node
+end function
+
+function sameNode(node as object) as boolean
+    return true
+end function
+
+sub ignoreField(field as string)
+end sub
+
+sub removeSound(node as object)
+end sub
+
+sub songChecks()
+    for each reason in ["finished","replacement","person","video","exit"]
+        node = {state:"playing",position:0,isSameNode:sameNode,unobserveField:ignoreField}
+        event = {getRoSGNode:eventNode,node:node}
+        m.top = {removeChild:removeSound,request:{}}
+        m.menu = invalid
+        m.song = {item:{id:"song"},node:node,server:"original",auth:"owner",plan:{session:"session",source:"song",method:"Transcode"}}
+        m.server = "another"
+        songState(event)
+        first = m.top.request
+        check(first.path = "" and first.auth = "owner" and first.url = "original/Sessions/Playing","a song has an owner before "+reason)
+        if first.path = invalid then continue for
+        d = {reports:[]}
+        rememberPlayback(d,first)
+        m.top.request = {}
+        songState(event)
+        check(m.top.request.kind = invalid,"playing twice sends only one start")
+        node.position = 7
+        songPosition(event)
+        check(m.top.request.path = "/Progress" and m.top.request.body.positionTicks = positionTicks(7),"a song reports its position")
+        node.state = "paused"
+        songState(event)
+        check(m.top.request.body.isPaused,"a song reports pause")
+        node.state = "playing"
+        songState(event)
+        check(not m.top.request.body.isPaused,"a song reports carrying on")
+        node.position = 8
+        songPosition(event)
+        rememberPlayback(d,m.top.request)
+        if reason = "exit"
+            closePlayback(d)
+        else
+            if reason = "finished"
+                node.state = "finished"
+                node.position = 0
+                songState(event)
+            else if reason = "person"
+                forgetAccount()
+            else
+                stopSong()
+            end if
+            rememberPlayback(d,m.top.request)
+            m.top.request = {}
+            stopSong()
+            check(m.top.request.kind = invalid,"a song can be stopped only once")
+            closePlayback(d)
+        end if
+        check(d.reports.count() = 2 and d.reports[1].path = "/Stopped" and d.reports[1].body.itemId = "song" and d.reports[1].auth = "owner" and d.reports[1].body.positionTicks = positionTicks(8),"one final report for the old person on "+reason)
+    end for
+end sub
+
+sub preferenceChecks()
+    m.persist = false
+    m.pageName = "home"
+    m.time = invalid
+    m.user = "a"
+    m.sync = {serial:77,busy:false}
+    m.current = {userId:"a"}
+    m.rows = []
+    m.top = {}
+    readChoices()
+    data = {customPrefs:{settings:formatJson({clock:["hours12",1830000000000&]})}}
+    choicesReply({index:76,kind:"choices",data:data},true)
+    check(setting(m.current,"clock") = "automatic" and m.sync.busy,"the previous person's clock never reaches this Home")
+    choicesReply({index:77,kind:"choices",data:data},true)
+    check(setting(m.current,"clock") = "hours12" and not m.sync.busy,"this person's newer clock reaches the TV")
+    saveChoice("clock","hours24")
+    choicesReply({index:77,kind:"choices",data:data},true)
+    check(m.top.request.kind = "saveChoices" and m.sync.busy,"a clock change first reads the other settings before sending")
+    saveChoice("backdrops","off")
+    check(m.top.request.kind = "saveChoices" and m.sync.again,"a second change waits for the first to be saved")
+    choicesReply({index:77,kind:"saveChoices"},true)
+    check(m.top.request.kind = "choices","the next edit refreshes other devices' changes")
+    choicesReply({index:77,kind:"choices"},false)
+    check(not m.sync.busy and setting(m.current,"backdrops") = "off","a failed sync leaves local settings in force")
+    m.options = {page:"home",configuration:parseJson("{""HidePlayedInLatest"":true,""SubtitleMode"":""Smart""}")}
+    saveOption({key:"latest"},"off")
+    body = m.top.request.body
+    check(body.count() = 2 and body.hidePlayedInLatest = false and body.subtitleMode = "Smart","one changed field replaces the original spelling without a conflicting copy")
+    check(m.options.configuration.hidePlayedInLatest,"no confirmation means the old choice is still visible")
+    m.options.page = "subtitles"
+    saveOption({key:"subtitleMode"},"Always")
+    check(m.top.request.body.count() = 2 and m.top.request.body.subtitleMode = "Always","a new subtitle mode replaces the old one")
 end sub

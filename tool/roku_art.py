@@ -56,6 +56,10 @@ def pictures():
     if not stop:
         raise ValueError("Cannot read the player fade in player_controls.dart.")
     for suffix, scale in (("hd", 1), ("fhd", 1.5)):
+        for key in ("subject", "option"):
+            art[f"images/{key}-{suffix}.png"] = rounded(
+                round(scale * sizes["optionWidth"]), round(scale * (sizes[key + "Height"] - sizes["smallGap"])),
+                scale * sizes["radius"], 0, white, None)
         side = sizes["searchSide"] - sizes["gutter"]
         for name, cols, high in (("key", 6, "keyHeight"), ("long", 3, "keyHeight"), ("pad", 3, "padHeight")):
             width = round(scale * ((side + sizes["keyGap"]) / cols - sizes["keyGap"]))

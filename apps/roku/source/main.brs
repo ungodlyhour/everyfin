@@ -43,7 +43,7 @@ sub main()
                 end if
             else if request.kind = "snapshot" or request.kind = "progress"
                 rememberPlayback(delivery, request)
-            else if request.kind = "searchPreferences"
+            else if request.kind = "preferences"
                 if not storePeople(registry, request.people) and scene <> invalid then scene.reply = {kind:"preferencesFailed", turn:request.turn, status:500}
             else if request.kind = "remember"
                 status = 500

@@ -9,6 +9,8 @@ end sub
 sub main()
     m.total = 0
     m.failed = 0
+    settingsChecks()
+    answerChecks()
     guideChecks()
     tunerChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
@@ -84,6 +86,10 @@ sub main()
     plan = streamPlan(answer, "https://example.org/base", "f")
     check(plan.method = "DirectPlay" and plan.format = "mkv", "original file")
     check(plan.tracks.count() = 1 and plan.tracks[0].trackName = "https://example.org/base/Videos/f/s/Subtitles/1/0/Stream.srt", "text tracks only")
+    source.defaultSubtitleStreamIndex = 1
+    check(streamPlan(answer,"base","f").subtitle = "base/Videos/f/s/Subtitles/1/0/Stream.srt","Jellyfin's preferred text track reaches the player")
+    source.defaultSubtitleStreamIndex = 2
+    check(streamPlan(answer,"base","f").subtitle = invalid,"an unsupported default track does not select the first text track")
     source.supportsDirectPlay = false
     check(streamPlan(answer, "", "f") = invalid, "no stream")
     source.transcodingUrl = "https://elsewhere.example.org"
@@ -382,6 +388,19 @@ sub searchChecks()
     check(dialReading("Dárk","d275","lddd") = "dark", "mixed keys ignore accents")
     check(dialReading("Dark","3275","llll") = "", "numbers among the letters are literal")
     titles = [{name:"A trip west"},{name:"Willow"},{name:"White"},{name:"Wild",userData:{playbackPositionTicks:12}},{name:"The Wig"},{name:"Wi"}]
+    for each title in titles
+        title.id = title.name
+        title.type = "Movie"
+    end for
+    bad = [{name:"Will",id:"a"},{name:"White",id:"b",type:"BoxSet"},{id:"",name:"Wind",type:"Movie"},{name:"Wing",type:"Series"}]
+    check(dialPage({items:bad},{term:"94",mask:"dd"}).items.count() = 0,"only named films and series with an ID can suggest a word")
+    check(resultRows([{kind:"numbers",items:bad}],"wi",words,0).count() = 0,"an untyped number match never becomes a selectable card")
+    for each start in [0,150]
+        path = searchPath("numbers",{id:"library",series:false},"one",start)
+        grouped = [{id:"set",type:"BoxSet",name:"Animation"}]
+        if instr(1,path,"collapseBoxSetItems=false") > 0 then grouped = [{id:"film",type:"Movie",name:"Wing It!"}]
+        check(dialPage({items:grouped},{term:"94",mask:"dd"}).items.count() = 1,"a grouped film is found by its own digits on every page")
+    end for
     matches = dialPage({items:titles},{term:"94",mask:"dd"})
     ranked = rankedNumbers(matches.items)
     check(ranked[0].name = "Wi" and ranked[1].name = "Wild" and ranked[2].name = "Willow", "exact names lead, then unfinished titles, then how often they played")
@@ -398,6 +417,12 @@ sub searchChecks()
     check(searchKinds({series:false},true).count() = 1 and instr(1,searchPath("suggestions",{id:"films",series:false},"one"),"Movie,Series") = 0, "a films library asks for film suggestions alone")
     film = {Name:"Wing It!",Id:"w",Type:"Movie"}
     other = {Name:"Spring",Id:"s",Type:"Movie"}
+    f = {focus:"history",recent:2,history:["one","two"],reading:"",parts:[{kind:"suggestions",items:[film]}]}
+    collectSearch(f,words,0)
+    check(f.recent = 2 and f.focus = "history","a late suggestion leaves Forget these selected")
+    for each focus in ["bar","tabs","tools","letters","cards"]
+        check(retryGridPage({focus:focus},{failed:true}) = (focus = "cards"),"a broken page leaves OK with the focused control in "+focus)
+    end for
     row = {kind:"Movie",items:[other,film]}
     rows = resultRows([row,{kind:"Series",items:[]}],"wi",words,0)
     check(rows.count() = 2 and rows[0].title = words.best_matches and rows[0].items[0].id = "w" and rows[1].items.count() = 1, "best matches lead, and occur just once")
@@ -488,4 +513,59 @@ sub tunerChecks()
     check(liveList("Not ready",base).length = 0, "an empty channel can be tried again before handing it to the player")
     places = videoLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
     check(places[1].live and places[2].series,"Live TV keeps its place between the person's libraries")
+end sub
+
+sub answerChecks()
+    for each kind in ["title","signIn","code","views","home","stream","liveOpen","stations","library","schedule","find","numbers","timeline","cut","version","programmeInfo","probe","pinIdentity","poll","hints","tvEnd","tvClock","liveList","synopsis","timerRefresh","tvAccess","saveMissing","choices","sections","configuration"]
+        check(not acceptAnswer(kind,{}) and not acceptAnswer(kind,invalid),"a missing answer or required field is a failure for "+kind)
+    end for
+    check(not acceptAnswer("numbers",dialPage({}, {term:"2",mask:"d"})),"a failed number lookup does not become an empty success")
+    check(not acceptAnswer("signIn",{user:{id:"a"},accessToken:"token"}),"a sign-in without a name cannot leave a broken face")
+    check(not acceptAnswer("title",{id:"a",type:"Season",name:"One"}),"a season without a series cannot build an episode address")
+    check(not acceptAnswer("library",{items:[{name:"Missing"}],totalRecordCount:1}),"a broken card cannot shift a library page")
+    title = {id:"a",name:"Test",type:"Movie",mediaSources:[invalid,{id:"source",mediaStreams:[invalid,{type:"Video"}]}],people:[invalid,{}],taglines:[invalid],chapters:[invalid]}
+    check(acceptAnswer("title",title) and title.people.count() = 0 and title.chapters.count() = 0 and title.taglines.count() = 0,"a missing credit or chapter leaves the film available")
+    check(title.mediaSources.count() = 1 and title.mediaSources[0].mediaStreams.count() = 1,"broken entries cannot hide the other tracks")
+    check(not acceptAnswer("stream",{mediaSources:[invalid,{}]}),"a stream without an ID is not opened")
+    check(not acceptAnswer("code",{code:"",secret:"secret"}),"an empty confirmation code cannot be shown")
+end sub
+
+sub settingsChecks()
+    who = {}
+    check(setting(who,"clock_shown") = "on" and setting(who,"resume_step_back") = "0","a new viewer sees the clock and resumes at the exact position")
+    setChoice(who,"backdrops","off",1700000000000&)
+    setChoice(who,"clock","hours12",150&)
+    data = {Id:"a",CustomPrefs:{other:"safe",settings:formatJson({backdrops:["on",1600000000000&],clock:["hours24",200],music:["off",123]})}}
+    check(exchangeChoices(who,data),"a newer local change has to reach the server")
+    kept = parseJson(data.customPrefs.settings)
+    check(setting(who,"clock") = "hours24" and kept.backdrops[0] = "off","two TVs can change different settings at once")
+    check(kept.music[1] = 123 and data.customPrefs.other = "safe","settings only other apps know survive a save")
+    setChoice(who,"backdrops","on",5&)
+    check(who.settings.backdrops[0] = invalid and who.settings.backdrops[1] > 1700000000000&,"resetting a setting travels even if the clock went back")
+    check(not exchangeChoices(who,{customPrefs:{settings:"broken"}}),"a damaged server record is left alone")
+    check(not acceptAnswer("configuration",{id:"a"}) and not acceptAnswer("sections",{}),"a missing configuration is never used to replace another TV's choices")
+    data = {CustomPrefs:{homesection0:"resume",homesection1:"nextup"}}
+    swapSection(data,1,"resume")
+    check(sectionAt(data,0) = "nextup" and sectionAt(data,1) = "resume" and sectionAt(data,2) = "resumeaudio","moving a row swaps two places and leaves the other rows alone")
+    host = parseJson("{""LatestItemsExcludes"":[""other""]}")
+    toggleLibrary(host,"films")
+    check(host.count() = 1 and host.latestItemsExcludes.count() = 2 and libraryHidden(host,"films"),"hiding this library leaves other hidden libraries alone")
+    toggleLibrary(host,"films")
+    check(not libraryHidden(host,"films") and libraryHidden(host,"other"),"the library can return to Home")
+    one = {id:"a",seriesId:"show"}
+    other = {id:"b",seriesId:"show"}
+    movie = {id:"f"}
+    rows = [{kind:"next_up",items:[other,movie]},{kind:"on_now"},{kind:"continue_watching",items:[one]}]
+    combined = watchingRows(rows,"Keep")
+    check(combined.count() = 2 and combined[0].items.count() = 2 and combined[0].items[0].id = "a" and combined[1].kind = "on_now","the episode in progress wins in the first watching row")
+    check(right(songStream("test","t","d","192000"),6) = "192000","music uses the selected rate")
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    o = {page:"home",failed:false,plugin:false}
+    rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
+    check(rows.count() = 1 and rows[0].key = "merged_next_up","a server without the Home plugin offers only a choice it can show")
+    o.plugin = true
+    o.configuration = {hidePlayedInLatest:true}
+    rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
+    check(rows.count() = 4 and rows[3].detail = words.on,"a plugin server can change all four Home options")
+    check(resumeTicks(25000000&,"10") = 0 and resumeTicks(500000000&,"10") = 400000000&,"resuming earlier never seeks before the beginning")
 end sub

@@ -3,7 +3,7 @@
 function openedStream(answer as dynamic) as dynamic
     if type(answer) <> "roAssociativeArray" or type(answer.mediaSources) <> "roArray" then return invalid
     for each source in answer.mediaSources
-        if source.liveStreamId <> invalid and source.liveStreamId <> "" then return source
+        if isMap(source) and usableText(source.liveStreamId) then return source
     end for
     return invalid
 end function

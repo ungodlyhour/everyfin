@@ -43,12 +43,15 @@ end sub
 
 sub startSearch()
     f = m.find
+    m.turn++
+    if f.focus = "words" then f.focus = "keys"
     f.parts = []
     f.waiting = 0
     f.failed = false
     f.started = true
     f.choices = []
     f.choice = 0
+    if m.keyboardView <> invalid and m.keyboardView.choices <> invalid then drawReadings()
     f.reading = f.term
     if instr(1,f.mask,"d") > 0
         f.numbers = []
@@ -96,6 +99,7 @@ sub searchReply(reply as object, ok as boolean)
     if reply.kind = "numbers"
         if ok and isMap(reply.data)
             for each hit in itemsOf(reply.data)
+                if not libraryTitle(hit) or not usableText(hit.reading) or not usableText(hit.word) then continue for
                 f.numbers.push(hit)
                 if f.numbers.count() = 40 then exit for
             end for
@@ -111,6 +115,8 @@ sub searchReply(reply as object, ok as boolean)
                 f.parts.push({kind:"numbers",items:f.numbers})
                 paintSearchLine()
             end if
+        else
+            f.failed = true
         end if
         askMatches()
         return
@@ -123,12 +129,7 @@ sub searchReply(reply as object, ok as boolean)
     f.waiting--
     nextKind()
     if f.waiting > 0 then return
-    f.rows = resultRows(f.parts,f.reading,m.words,CreateObject("roDateTime").asSeconds())
-    f.parts = []
-    f.numbers = invalid
-    f.selected = 0
-    f.recent = 0
-    f.loaded = true
+    collectSearch(f,m.words,CreateObject("roDateTime").asSeconds())
     keyHints()
     if f.enter = true and f.rows.count() > 0 then enterResults()
     layoutResults()
@@ -173,10 +174,7 @@ sub saveSearch()
     f = m.find
     m.current.searches = f.history
     m.current.pad = f.pad
-    if m.persist and personIndex(m.people,m.current) >= 0
-        m.people = rememberPerson(m.people,m.current)
-        m.top.request = {kind:"searchPreferences",turn:m.turn,people:m.people}
-    end if
+    cacheChoices()
 end sub
 
 sub layoutHistory(view as object)
@@ -259,10 +257,11 @@ sub enterResults()
     f = m.find
     f.enter = false
     if showsHistory()
+        if f.focus <> "history" then f.recent = 0
         f.focus = "history"
     else if f.rows.count() > 0
         f.focus = "results"
-    else if f.failed
+    else if f.loaded and f.failed
         f.loaded = false
         f.enter = true
         startSearch()
@@ -382,6 +381,10 @@ function searchKey(key as string) as boolean
         end if
         if key = "OK"
             word = f.choices[f.choice]
+            if not usableText(word)
+                f.focus = "keys"
+                return true
+            end if
             typeSearch(word,string(len(word),"l"))
             return true
         end if

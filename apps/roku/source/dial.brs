@@ -48,12 +48,12 @@ end function
 
 ' Only matching cards cross from the network thread to the screen.
 function dialPage(answer as dynamic, dial as object) as object
-    items = []
-    if type(answer) = "roAssociativeArray" and type(answer.items) = "roArray" then items = answer.items
+    if not acceptAnswer("numbers",answer) then return {}
+    items = answer.items
     patterns = dialPatterns()
     hits = []
     for each item in items
-        if type(item) <> "roAssociativeArray" or getInterface(item.name,"ifString") = invalid then continue for
+        if not libraryTitle(item) then continue for
         reading = dialReading(item.name,dial.term,dial.mask,item,patterns)
         if reading <> ""
             item.reading = reading

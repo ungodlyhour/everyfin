@@ -6,6 +6,10 @@
     <field id="reply" type="assocarray" alwaysNotify="true" onChange="onReply"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/rules/address.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/settings.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Settings.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Preferences.brs"/>
+  <script type="text/brightscript" uri="pkg:/source/answers.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/home.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/profile.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>

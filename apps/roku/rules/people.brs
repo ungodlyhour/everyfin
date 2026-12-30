@@ -2,14 +2,53 @@ function knownServer(person as object) as boolean
     return getInterface(person.serverId,"ifString") <> invalid and person.serverId.trim() <> ""
 end function
 
+function samePerson(a as object, b as object) as boolean
+    if a.userId <> b.userId then return false
+    if knownServer(a) and knownServer(b) then return a.serverId = b.serverId
+    return a.server = b.server
+end function
+
+function personIndex(people as object, account as dynamic) as integer
+    if account = invalid then return -1
+    for i = 0 to people.count()-1
+        if samePerson(people[i],account) then return i
+    end for
+    return -1
+end function
+
 function identityFor(people as object, account as object) as object
+    for each previous in people
+        if not samePerson(previous,account) then continue for
+        for each key in ["serverId","pad","searches","settings","serverName","musicRate"]
+            if account[key] = invalid and previous[key] <> invalid then account[key] = previous[key]
+        end for
+        if account.pin = invalid and previous.pin <> invalid
+            account.pin = previous.pin
+            account.salt = previous.salt
+        end if
+    end for
+    return account
+end function
+
+function rememberPerson(people as object, account as object) as object
     index = personIndex(people,account)
-    if index >= 0
-        for each key in ["pin","salt","pad","searches"]
-            if people[index][key] <> invalid then account[key] = people[index][key]
+    if index < 0
+        people.push(account)
+    else
+        people[index] = account
+        for i = people.count()-1 to index+1 step -1
+            if samePerson(people[i],account) then people.delete(i)
         end for
     end if
-    return account
+    return people
+end function
+
+function savedFaces(people as object) as object
+    result = []
+    for each person in people
+        result = rememberPerson(result,identityFor(result,person))
+    end for
+    return result
 end function
 
 function manageActions(person as object, words as object) as object

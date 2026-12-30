@@ -98,7 +98,7 @@ sub listingKey(key as string)
     else if tv.focus = "bar"
         index = tv.place
         if key = "left" then index--
-        if key = "right" and index < m.libraries.count()+1 then index++
+        if key = "right" and index < m.libraries.count()+2 then index++
         if index <> tv.place
             exitLive(index)
             return

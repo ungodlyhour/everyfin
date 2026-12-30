@@ -174,6 +174,13 @@ sub videoAdvanced()
     if bar.jump <> invalid and (abs(m.position - bar.jump) < 2 or bar.watch.totalMilliseconds() - bar.seekTime > 10000) then bar.jump = invalid
     intro = bar.line.intro
     if intro <> invalid and m.position >= intro.first and m.position < intro.last
+        action = setting(m.current,"segment_intro")
+        if action = "skip" and bar.jump = invalid then seekVideo(intro.last)
+        if action <> "ask" then intro = invalid
+    else
+        intro = invalid
+    end if
+    if intro <> invalid
         if bar.skip = invalid
             bar.skip = actionButton(m.page, {key:"intro", icon:"next", label:m.words.skip_intro}, m.s.canvas.w - m.s.gutter - m.s.buttonWidth, bar.y)
             focusAction(bar.skip,true)

@@ -1,18 +1,3 @@
-function isMap(value as dynamic) as boolean
-    return type(value) = "roAssociativeArray"
-end function
-
-function itemsOf(answer as dynamic) as object
-    if isMap(answer) then answer = answer.items
-    if type(answer) = "roArray" then return answer
-    return []
-end function
-
-function validCard(item as dynamic) as boolean
-    if not isMap(item) or getInterface(item.id, "ifString") = invalid or getInterface(item.name, "ifString") = invalid then return false
-    return true
-end function
-
 function playable(item as dynamic) as boolean
     return validCard(item) and (item.type = "Movie" or item.type = "Episode")
 end function
@@ -153,7 +138,7 @@ function quality(item as object, sd as string) as string
     video = item
     if type(item.mediaStreams) = "roArray"
         for each track in item.mediaStreams
-            if track.type = "Video" then video = track
+            if isMap(track) and track.type = "Video" then video = track
         end for
     end if
     if video.width = invalid or video.height = invalid then return ""
@@ -166,29 +151,6 @@ end function
 function seasonPart(item as object) as string
     if item.parentIndexNumber = invalid or item.indexNumber = invalid then return ""
     return "S" + item.parentIndexNumber.toStr() + " E" + item.indexNumber.toStr()
-end function
-
-function personIndex(people as object, account as dynamic) as integer
-    if account <> invalid
-        for i = 0 to people.count() - 1
-            other = people[i]
-            if other.userId = account.userId
-                if other.server = account.server then return i
-                if knownServer(account) and other.serverId = account.serverId then return i
-            end if
-        end for
-    end if
-    return -1
-end function
-
-function rememberPerson(people as object, account as object) as object
-    index = personIndex(people, account)
-    if index < 0
-        people.push(account)
-    else
-        people[index] = account
-    end if
-    return people
 end function
 
 ' Match the shelf first, then the title. If it disappeared keep the nearest slot.

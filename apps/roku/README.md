@@ -36,7 +36,8 @@ The TV saves the session. It never saves the password.
 With several people, choose a face. The star on Home or the face in the bar opens that choice.
 Down offers PIN management and removal. A new PIN needs four digits twice. A locked face
 asks again on startup, on switching, before changing or removing its PIN and before removal.
-For an older sign-in the TV checks the saved session with `/Users/Me` before storing a PIN.
+The TV checks each matching older sign-in at its own address with `/Users/Me` before
+adding an address or setting a PIN. A lock on either copy protects the one remaining face.
 The server ID and user ID identify the same person at a second address. If verification
 fails, retry or go back. Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
 It offers little protection against someone who can read the app's registry.
@@ -48,7 +49,8 @@ Up from the first row or Back from a row leads to the bar. Down on Home opens th
 Right in the bar reaches film and series libraries. OK goes to the grid. Down goes to the
 sections and tools. Right from the last card in a row reaches the letters in a long list.
 The grid keeps at most three pages of three rows each, with at most four rows of posters.
-The poster and letter queries both expand collections. A change that can affect membership
+A failed page can be retried from the grid. The other controls stay available.
+Poster, letter and number searches all expand collections. A change that can affect membership
 clears the filtered pages. The grid waits for the server and reloads at the nearest position.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
@@ -97,6 +99,25 @@ check of what the person can see. A rare name may need several requests.
 
 OK on a song starts it and opens the controls. Select it again to reopen them.
 One song can play while browsing. A video or a change of person stops the song.
+Its own playback session reports the start, position, pause, resume and stop to Jellyfin.
+Incomplete replies pass through `source/answers.brs` before dispatch. A missing required
+field fails the request. Lists drop individual broken entries unless that would move
+the rest of a numbered page. The network thread checks number matches before filtering.
+
+## Settings
+
+Move to the gear after the libraries, then press Down or OK. Back returns to the
+previous list and then to the bar. Profile opens the choice of people.
+Display, the combined Home row and playback choices follow each person. The app
+reads Jellyfin display preferences for `settings` with client `everyfin` at sign-in
+and before writes. The newer timestamp wins per choice, including resets to a default.
+Only those choices are cached here. A failed sync can catch up at the next sign-in.
+
+With the plugin, Home also edits Jellyfin’s ten row slots, the libraries to leave
+out of new titles and whether to hide watched items. Subtitles uses the same Jellyfin
+configuration. Its default text track still depends on Roku’s caption mode. Music
+sets the MP3 rate for the next song on this TV. Server shows the address and About
+shows the installed version. Roku handles its own screensaver.
 
 ## Live TV
 
@@ -200,9 +221,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers}.brs \
-  apps/roku/source/{http,reports,registry,dial,tuner}.brs apps/roku/test/session.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers,Song,Preferences,Settings}.brs \
+  apps/roku/source/{http,reports,registry,dial,tuner,answers}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

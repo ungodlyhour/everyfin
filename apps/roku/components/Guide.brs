@@ -71,13 +71,7 @@ sub showListing()
 end sub
 
 function slotTime(stamp as integer) as string
-    text = clockTime(guideIso(stamp))
-    if not m.tv.twelve then return text
-    parts = text.split(":")
-    hour = int(val(parts[0]))
-    suffix = " am"
-    if hour >= 12 then suffix = " pm"
-    return ((hour+11) mod 12+1).toStr() + ":" + parts[1] + suffix
+    return clockTime(guideIso(stamp))
 end function
 
 function dayName(stamp as integer) as string

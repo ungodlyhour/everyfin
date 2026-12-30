@@ -34,7 +34,7 @@ sub chooseServer(reply as object)
         m.servers[reply.index.toStr()] = data.serverName
         m.serverIds[reply.index.toStr()] = data.id
     end if
-    m.probes[reply.index.toStr()] = isMap(data) and getInterface(data.id,"ifString") <> invalid and data.id.trim() <> "" and data.version <> invalid and data.startupWizardCompleted = true
+    m.probes[reply.index.toStr()] = isMap(data)
     for i = 0 to m.candidates.count() - 1
         answer = m.probes[i.toStr()]
         if answer = invalid then return
@@ -67,6 +67,9 @@ sub signedIn(account as object)
     m.grid = invalid
     m.face = account.face
     m.current = account
+    m.sync = {serial:m.turn, busy:false}
+    m.options = invalid
+    if m.persist = true then readChoices()
     m.address = m.server
     if m.dialogOpen
         m.top.signalBeacon("AppDialogComplete")
@@ -120,6 +123,7 @@ end sub
 
 sub useRows(lists as object, complete = true as boolean)
     rows = homeRows(lists, m.headings)
+    if setting(m.current,"merged_next_up") = "on" then rows = watchingRows(rows,m.words.keep_watching)
     m.refresh = not complete
     if complete then m.parts = invalid
     if rows.count() = 0
@@ -193,6 +197,15 @@ sub onReply()
     data = reply.data
     ok = reply.status >= 200 and reply.status < 300
     if librarySettled(m.grid,kind,reply.turn) and m.pageName = "library" then refreshLibrary()
+    if kind <> "progress" and (not ok or not acceptAnswer(kind,data))
+        reply.data = invalid
+        data = invalid
+        ok = false
+    end if
+    if kind = "choices" or kind = "saveChoices"
+        choicesReply(reply,ok)
+        return
+    end if
     if kind = "progress"
         '@trial if not ok then recordError("progress", reply.status)
         m.sending = reply.busy
@@ -217,6 +230,8 @@ sub onReply()
             if m.pageName = "home" and m.nav <> invalid
                 drawPlaces()
                 focusNavigation(m.bar)
+            else if m.pageName = "settings" and m.nav <> invalid
+                drawSettings()
             else if m.pageName = "search" and m.nav <> invalid
                 drawPlaces()
                 layoutResults()
@@ -228,13 +243,21 @@ sub onReply()
         end if
         return
     end if
-    if reply.turn <> m.turn then return
+    if reply.turn <> m.turn then
+        if (kind = "saveConfiguration" or kind = "saveSections") and ok and m.sync <> invalid and reply.index = m.sync.serial
+            m.refresh = true
+            refreshAfterStop()
+        end if
+        return
+    end if
     if m.tv <> invalid
         liveReply(reply,ok)
         return
     end if
     if kind = "preferencesFailed"
-        if m.pageName = "search" then openMenu(m.words.people_save_failed,[])
+        if m.pageName = "search" or m.pageName = "settings" then openMenu(m.words.people_save_failed,[])
+    else if kind = "configuration" or kind = "sections" or kind = "saveConfiguration" or kind = "saveSections"
+        if m.pageName = "settings" then settingsReply(reply,ok)
     else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"
         if m.pageName = "library" then libraryReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline"
@@ -247,7 +270,7 @@ sub onReply()
         chooseServer(reply)
     else if kind = "public" or kind = "code" or kind = "poll"
         doorReply(reply,ok)
-    else if kind = "signIn" and (not ok or not isMap(data) or data.accessToken = invalid or not isMap(data.user) or data.user.id = invalid)
+    else if kind = "signIn" and not ok
         if m.door <> invalid
             signInFailed(reply.status)
         else
@@ -271,8 +294,8 @@ sub onReply()
         m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
         '@trial if not ok and reply.status <> 404 then recordError(kind, reply.status)
-        if m.pageName = "home" and reply.status <> 404 and (not ok or not isMap(data) or type(data.rows) <> "roArray") then return
-        m.plugin = ok and isMap(data) and type(data.rows) = "roArray"
+        if m.pageName = "home" and reply.status <> 404 and not ok then return
+        m.plugin = ok
         if m.plugin and type(data.libraries) = "roArray"
             m.viewsTurn = invalid
             m.libraries = videoLibraries(data.libraries)
@@ -331,6 +354,7 @@ sub onReply()
         if knownServer(data.user) then account.serverId = data.user.serverId
         if knownServer(data) then account.serverId = data.serverId
         account.name = data.user.name
+        account.serverName = m.serverName
         account.face = data.user.primaryImageTag
         if m.persist
             savePeople({account:account,login:true})

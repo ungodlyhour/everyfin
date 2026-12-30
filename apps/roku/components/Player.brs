@@ -7,7 +7,7 @@ sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid
     m.turn++
     m.capped = false
     m.decoders = capabilities(m.info)
-    ticks = playAt(m.playItem, fromStart)
+    ticks = resumeTicks(playAt(m.playItem, fromStart),setting(m.current,"resume_step_back"))
     m.position = ticks / 10000000#
     '@trial trialStarting()
     ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem.sourceId))
@@ -68,6 +68,7 @@ sub onVideoState()
     '@trial trialState(state)
     if state = "playing" and not m.playing
         m.playing = true
+        if m.plan.subtitle <> invalid then m.video.subtitleTrack = m.plan.subtitle
         reportProgress("")
         ' Season and shuffle lists omit chapters and preview sheets. Fetch just the episode in use.
         if m.playItem.type = "Episode" and m.playItem.trickplay = invalid and m.playItem.chapters = invalid

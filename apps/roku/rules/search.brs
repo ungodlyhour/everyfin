@@ -65,7 +65,7 @@ function searchPath(kind as string, scope as dynamic, user as string, start = 0 
             path += "&sortBy=IsFavoriteOrLiked,Random&sortOrder=Descending,Ascending"
         else
             limit = 150
-            path += "&sortBy=PlayCount,SortName&sortOrder=Descending,Ascending&startIndex=" + start.toStr()
+            path += "&collapseBoxSetItems=false&sortBy=PlayCount,SortName&sortOrder=Descending,Ascending&startIndex=" + start.toStr()
         end if
     else if kind = "Program"
         limit = 200
@@ -130,7 +130,9 @@ function resultRows(parts as object, term as string, words as object, now as int
             if not validCard(item) or seen[item.id] = true then continue for
             if part.kind = "suggestions"
                 if item.type <> "Movie" and item.type <> "Series" and item.type <> "MusicArtist" then continue for
-            else if item.type <> part.kind and part.kind <> "numbers"
+            else if part.kind = "numbers"
+                if not libraryTitle(item) then continue for
+            else if item.type <> part.kind
                 continue for
             end if
             seen[item.id] = true
@@ -176,8 +178,8 @@ function searchGroupPath(item as object, user as string) as string
     return ""
 end function
 
-function songStream(server as string, id as string, device as string) as string
-    return server + "/Audio/" + id + "/stream.mp3?deviceId=" + device + "&audioCodec=mp3&maxAudioChannels=2&audioBitRate=320000"
+function songStream(server as string, id as string, device as string, rate = "320000" as string) as string
+    return server + "/Audio/" + id + "/stream.mp3?deviceId=" + device + "&audioCodec=mp3&maxAudioChannels=2&audioBitRate=" + rate
 end function
 
 ' Jellyfin already returns each group in play count order.
@@ -210,3 +212,12 @@ function dialWords(hits as object) as object
     if choices.count() < 2 then return []
     return choices
 end function
+
+sub collectSearch(f as object, words as object, now as integer)
+    f.rows = resultRows(f.parts,f.reading,words,now)
+    f.parts = []
+    f.numbers = invalid
+    f.selected = 0
+    if f.focus <> "history" then f.recent = 0
+    f.loaded = true
+end sub

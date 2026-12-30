@@ -51,7 +51,7 @@ sub drawHome(initial = false as boolean)
     refreshHome()
     if not initial then refreshAfterStop()
     if not m.launched
-        m.posters.push(m.backdrop)
+        if setting(m.current,"backdrops") = "on" then m.posters.push(m.backdrop)
         if m.face <> invalid then m.posters.push(m.avatar)
     end if
 end sub
@@ -97,6 +97,7 @@ end sub
 
 sub loadBackdrop()
     if m.pageName <> "home" or m.backdrop = invalid then return
+    if setting(m.current,"backdrops") = "off" then return
     if m.loadingWall or m.wanted = m.loadedWall then return
     m.wallPath = m.wanted
     m.loadingWall = true
@@ -438,7 +439,7 @@ sub navigate(key as string)
             openSearch()
             return
         end if
-        if key = "right" and m.bar = 1 and m.libraries.count() > 0
+        if key = "right" and m.bar = 1
             openLibrary(2)
             return
         end if

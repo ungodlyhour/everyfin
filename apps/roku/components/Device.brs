@@ -42,7 +42,15 @@ function clockTime(stamp = invalid as dynamic, ahead = 0 as integer) as string
     if stamp <> invalid then now.fromISO8601String(stamp)
     if ahead > 0 then now.fromSeconds(now.asSeconds() + ahead)
     now.toLocalTime()
-    return now.getHours().toStr() + ":" + right("0" + now.getMinutes().toStr(), 2)
+    hour = now.getHours()
+    minutes = ":" + right("0" + now.getMinutes().toStr(), 2)
+    format = setting(m.current,"clock")
+    if format = "hours12" or (format = "automatic" and m.systemTwelve = true)
+        pattern = m.words.time_am
+        if hour >= 12 then pattern = m.words.time_pm
+        return pattern.replace("{time}",((hour+11) mod 12+1).toStr()+minutes)
+    end if
+    return hour.toStr()+minutes
 end function
 
 function airing(item as object) as string

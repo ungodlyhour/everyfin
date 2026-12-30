@@ -40,18 +40,6 @@ function gridCard(grid as object, index as integer) as dynamic
     return item
 end function
 
-function libraryTitle(item as dynamic) as boolean
-    return validCard(item) and item.id.trim() <> "" and item.name.trim() <> "" and (item.type = "Movie" or item.type = "Series")
-end function
-
-function validLibraryPage(cards as dynamic) as boolean
-    if type(cards) <> "roArray" then return false
-    for each card in cards
-        if not libraryTitle(card) then return false
-    end for
-    return true
-end function
-
 sub libraryChanging(grid as dynamic, field as string, kind as string, turn as integer)
     if grid = invalid then return
     if field = "favorite"
@@ -132,4 +120,8 @@ function libraryTools(grid as object, words as object) as object
         {key:"look",label:"",icon:"look"}
         {key:"search",label:"",icon:"search"}
     ]
+end function
+
+function retryGridPage(grid as object, page as dynamic) as boolean
+    return grid.focus = "cards" and page <> invalid and page.failed = true
 end function

@@ -2,21 +2,38 @@ sub savePeople(change as object)
     m.change = change
     m.turn++
     waiting()
+    if change.pending = invalid
+        change.pending = []
+        for each original in m.people
+            copy = {}
+            copy.append(original)
+            change.pending.push(copy)
+        end for
+    end if
     if change.account <> invalid
         account = change.account
         if change.managed = true and account.pin <> invalid and not knownServer(account)
             checkPinIdentity(account)
             return
         end if
-        if change.login = true
-            for each previous in m.people
-                if previous.userId = account.userId and previous.pin <> invalid and not knownServer(previous)
+        for each previous in change.pending
+            if previous.userId <> account.userId then continue for
+            if previous.server = account.server and knownServer(account)
+                if not knownServer(previous) then previous.serverId = account.serverId
+            else if previous.server <> account.server
+                if not knownServer(account)
+                    checkPinIdentity(account)
+                    return
+                end if
+                if not knownServer(previous)
                     checkPinIdentity(previous)
                     return
                 end if
-            end for
-            account = identityFor(m.people,account)
-            if account.pin <> invalid and m.door <> invalid and not m.door.proof
+            end if
+        end for
+        if change.login = true or change.resumeAction <> invalid
+            account = identityFor(change.pending,account)
+            if change.login = true and account.pin <> invalid and m.door <> invalid and not m.door.proof
                 m.change = invalid
                 choosePerson("login",account)
                 return
@@ -24,7 +41,7 @@ sub savePeople(change as object)
         end if
     end if
     people = []
-    people.append(m.people)
+    people.append(change.pending)
     if change.account <> invalid
         people = rememberPerson(people, change.account)
     else
@@ -64,7 +81,10 @@ sub savedPeople(ok as boolean)
     m.change = invalid
     if change.remove = personIndex(m.people, m.current) then forgetAccount()
     m.people = change.people
-    if change.managed = true
+    if change.resumeAction <> invalid
+        m.person = personIndex(m.people,change.account)
+        choosePerson(change.resumeAction)
+    else if change.managed = true
         if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
         showPeople()
     else if change.account <> invalid

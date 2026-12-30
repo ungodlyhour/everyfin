@@ -9,7 +9,7 @@ end function
 
 sub addChapters(line as object, chapters as dynamic)
     for each chapter in itemsOf(chapters)
-        if chapter.startPositionTicks <> invalid then line.edges.push(chapter.startPositionTicks / 10000000#)
+        if isMap(chapter) and chapter.startPositionTicks <> invalid then line.edges.push(chapter.startPositionTicks / 10000000#)
     end for
 end sub
 
@@ -195,7 +195,7 @@ end function
 
 sub addSegments(line as object, answer as dynamic)
     for each part in itemsOf(answer)
-        if part.startTicks = invalid or part.endTicks = invalid or part.endTicks <= part.startTicks then continue for
+        if not isMap(part) or part.startTicks = invalid or part.endTicks = invalid or part.endTicks <= part.startTicks then continue for
         first = part.startTicks / 10000000#
         last = part.endTicks / 10000000#
         line.edges.push(first)

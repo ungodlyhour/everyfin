@@ -99,7 +99,7 @@ sub titleReply(reply as object, ok as boolean)
         page.tvReady = true
         programmes = []
         for each programme in itemsOf(reply.data)
-            if validCard(programme) and programme.startDate <> invalid and programme.endDate <> invalid then programmes.push(programme)
+            if validCard(programme) and programme.type = "Program" and hasAirtime(programme) then programmes.push(programme)
         end for
         if programmes.count() > 0 then page.rows.push(titleRow("soon", m.words.on_tv, "wide", programmes))
     else if reply.kind = "similar"
@@ -181,8 +181,10 @@ sub openRelated(card as object, play as boolean)
             return
         end if
     end if
-    query = card.query
+    query = invalid
+    if card.type = "Group" or card.type = "Studio" then query = card.query
     if card.type = "Person" then query = "personIds=" + card.id
+    if not usableText(query) then return
     openMenu(card.name, [{name:m.words.connecting}])
     ask("browse", relatedPath(50, "sortBy=SortName&" + query), invalid, m.menuSerial, card)
 end sub

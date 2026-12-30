@@ -11,6 +11,7 @@ sub drawNavigation(parent = invalid as dynamic)
     end if
     drawPlaces()
     m.time = label(m.navRoot, clockTime(), s.canvas.w - s.gutter - s.navWidth, s.navTop + s.gap, s.navWidth, m.t.fact)
+    m.time.visible = setting(m.current,"clock_shown") = "on"
     m.time.horizAlign = "right"
     m.time.color = m.c.textMuted
     timer = m.navRoot.createChild("Timer")
@@ -44,6 +45,9 @@ sub drawPlaces()
         m.nav.places.push(entry)
         x += entry.width + s.quietGap
     end for
+    gear = actionButton(strip,{key:"settings",icon:"settings",label:""},x,0,true)
+    gear.x = x
+    m.nav.places.push(gear)
 end sub
 
 sub focusNavigation(active as integer)
@@ -53,6 +57,7 @@ sub focusNavigation(active as integer)
     current = 1
     if m.grid <> invalid then current = m.grid.place
     if m.tv <> invalid then current = m.tv.place
+    if m.pageName = "settings" then current = nav.places.count()
     focusAction(nav.search,active = -2)
     if m.pageName = "search"
         current = -2
@@ -61,8 +66,11 @@ sub focusNavigation(active as integer)
     for i = 0 to nav.places.count() - 1
         entry = nav.places[i]
         focusAction(entry,active = i + 1)
-        if active <> i + 1 and i + 1 = current then entry.caption.color = m.c.text
         if i + 1 = current
+            if active <> current
+                if entry.caption <> invalid then entry.caption.color = m.c.text
+                if entry.glyph <> invalid then entry.glyph.color = m.c.text
+            end if
             if entry.x + entry.width > nav.width + nav.offset then nav.offset = entry.x + entry.width - nav.width
             if entry.x < nav.offset then nav.offset = entry.x
         end if
@@ -76,6 +84,11 @@ sub openLibrary(index as integer)
         m.grid = invalid
         m.bar = 1
         if m.rows.count() > 0 then drawHome() else showPeople()
+        return
+    end if
+    if index = m.libraries.count()+2
+        m.grid = invalid
+        enterSettings()
         return
     end if
     if m.libraries[index-2].live = true
@@ -269,11 +282,10 @@ end sub
 sub libraryReply(reply as object, ok as boolean)
     g = m.grid
     data = reply.data
-    ok = ok and isMap(data) and data.totalRecordCount <> invalid
     if reply.kind = "library"
         key = pageKey(g,reply.index)
         if g.pages[key] = invalid then return
-        if ok and validLibraryPage(data.items)
+        if ok
             g.total = data.totalRecordCount
             if g.index >= g.total then g.index = intAtLeast(g.total - 1,0)
             if g.total = 0 and g.focus = "cards" then g.focus = "tabs"
@@ -375,10 +387,10 @@ function libraryKey(key as string) as boolean
             return true
         end if
         g.focus = "bar"
-    else if key = "OK" and page <> invalid and page.failed = true
+    else if key = "OK" and retryGridPage(g,page)
         g.pages.delete(pageKey(g,g.index))
     else if g.focus = "bar"
-        if key = "left" or (key = "right" and g.place < m.libraries.count() + 1)
+        if key = "left" or (key = "right" and g.place < m.libraries.count() + 2)
             index = g.place - 1
             if key = "right" then index = g.place + 1
             openLibrary(index)

@@ -86,6 +86,10 @@ function clientLook() as object
             "seasonHeight": 66
             "side": 360
             "splitGap": 30
+            "optionWidth": 680
+            "subjectHeight": 60
+            "optionIcon": 24
+            "optionGap": 14
             "optionHeight": 62
             "optionInset": 16
             "listExtra": 34
@@ -209,6 +213,7 @@ function clientLook() as object
             "key": {"color": "#F1F4F9", "height": 1.25, "fontSize": 19, "fontWeight": 600}
             "digit": {"color": "#F1F4F9", "height": 1.1, "fontSize": 22, "fontWeight": 600}
             "alphabet": {"color": "#F1F4F9", "height": 1.2, "fontSize": 15, "fontWeight": 600}
+            "optionIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
             "numberIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "playerIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 26, "fontWeight": 0}

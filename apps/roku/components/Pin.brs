@@ -1,5 +1,15 @@
 sub choosePerson(action as string, account = invalid as dynamic)
-    if account = invalid then account = m.people[m.person]
+    if account = invalid
+        account = m.people[m.person]
+        for each other in m.people
+            if other.userId = account.userId and other.server <> account.server and (not knownServer(account) or not knownServer(other))
+                selected = {}
+                selected.append(account)
+                savePeople({account:selected,resumeAction:action})
+                return
+            end if
+        end for
+    end if
     m.guard = {action:action, person:account}
     if account.pin <> invalid
         pinPage("verify")
