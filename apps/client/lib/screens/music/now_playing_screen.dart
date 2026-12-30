@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -635,11 +636,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   String _describeSound() {
     final playing = _player.playback.state.value;
-    final audio = playing.audioStreams.firstOrNull;
-    return [
-      if (audio != null) ...formatAudio(audio),
-      if (playing.method == PlayMethod.transcode) t('music_converted'),
-    ].join('   ');
+    return playingSound(playing);
   }
 }
 

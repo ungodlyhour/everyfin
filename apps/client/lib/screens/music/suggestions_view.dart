@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -39,7 +40,7 @@ class SuggestionsView extends StatelessWidget {
                     id: shelf.kind,
                     height: ShelfRow.heightFor(context, _shape(shelf)),
                     builder: (node, {required isAutofocused}) => ShelfRow(
-                      title: _title(shelf),
+                      title: musicHeading(shelf),
                       items: shelf.items,
                       shape: _shape(shelf),
                       focusNode: node,
@@ -56,13 +57,4 @@ class SuggestionsView extends StatelessWidget {
 
   CardShape _shape(MusicShelf shelf) =>
       shelf.kind == MusicShelfKind.favoriteArtists ? CardShape.round : CardShape.square;
-
-  String _title(MusicShelf shelf) => switch (shelf.kind) {
-    MusicShelfKind.latest => t('sort_added'),
-    MusicShelfKind.recent => t('sort_heard'),
-    MusicShelfKind.frequent => t('sort_most_heard'),
-    MusicShelfKind.favoriteArtists => t('favorite_artists'),
-    MusicShelfKind.favoriteAlbums => t('favorite_albums'),
-    MusicShelfKind.favoriteSongs => t('favorite_songs'),
-  };
 }

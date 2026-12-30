@@ -613,7 +613,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('waits for the app to be seen before it takes the player', (tester) async {
+    testWidgets('opens a film that loaded out of sight paused and waits for OK', (tester) async {
       final ctx = TestContext(tester, const {});
       await ctx.start();
       await ctx.press([down, right, select]);
@@ -629,6 +629,8 @@ void main() {
       showApp(tester);
       await ctx.settle();
 
+      expect(ctx.platform.player.sessions.single.log, isEmpty);
+      await ctx.press([select]);
       expect(ctx.platform.player.sessions.single.log, ['play']);
       await ctx.finish();
     });
@@ -755,7 +757,7 @@ void main() {
 
   test('every text used in the app exists, and every text is used', () {
     final strings = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map<String, Object?>).keys.toSet();
-    final source = ['lib', '../light/lib']
+    final source = ['lib', '../light/lib', '../../packages/core/lib']
         .expand((path) => Directory(path).listSync(recursive: true))
         .whereType<File>()
         .where((file) => file.path.endsWith('.dart'))

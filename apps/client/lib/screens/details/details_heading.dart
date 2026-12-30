@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -18,14 +19,14 @@ import '../../components/server_picture.dart';
 import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
 import '../../file_words.dart';
-import '../../format.dart';
-import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../requests/request_texts.dart';
 import 'about_page.dart';
 import 'story.dart';
 import 'under_sky.dart';
+
+export 'package:core/title_words.dart' show describeFacts;
 
 /// What an item is: its name, the facts worth knowing first, and the start of its story. Select shows the rest.
 ///
@@ -278,12 +279,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   bool get _hasStory => (_story?.isNotEmpty ?? false) || !widget.isWaiting && hasAbout(_item);
 
   /// Genres and who made it, in one line.
-  String get _credits => [
-    if (_item.genres.isNotEmpty) _item.genres.take(3).join(', '),
-    if (_item.namesOf(PersonKind.director) case final List<String> names when names.isNotEmpty)
-      t('directed_by', {'names': names.take(2).join(', ')}),
-    if (_item.authors.isNotEmpty && _item.isBook) t('written_by', {'names': _item.authors.take(3).join(', ')}),
-  ].join('   ·   ');
+  String get _credits => describeCredits(_item);
 
   Widget _title() {
     final artwork = _item.logo;
@@ -321,49 +317,4 @@ class _DetailsHeadingState extends State<DetailsHeading> {
             child: Text(_name, style: style, maxLines: 3),
           );
   }
-}
-
-const _lists = {BaseItemKind.boxSet, BaseItemKind.playlist};
-
-/// The facts under a title, leaving out whatever is unknown. While [isWaiting], [item] is what a card knows: that may be
-/// older, and in a row of what is new it counts the new episodes as if they were seasons. What comes with the rest
-/// follows at the end, so that nothing makes room for it. When it ends is the first to go where there is little room, see
-/// [hasEnd]. How good the picture is, is left out where [FileBadges] say it.
-List<ShortFact> describeFacts(
-  BaseItemDto item, {
-  required DateTime now,
-  BaseItemDto? version,
-  bool isWaiting = false,
-  bool hasRatings = true,
-  bool hasEnd = true,
-  bool hasPicture = true,
-}) {
-  final file = version ?? item;
-  final video = item.isMissing || !hasPicture
-      ? null
-      : file.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
-  // The server counts how far someone has read in time too, but a book takes as long as it takes.
-  final hasRuntime = !item.isHolder && !item.isMissing && item.type != BaseItemKind.book;
-  final runtime = hasRuntime ? file.runtime : null;
-  return [
-    if (item.episodeCode case final String code) ShortFact(code),
-    if (_describeAge(item) case final String age) ShortFact(age),
-    if (runtime != null) ShortFact(formatRuntime(runtime)),
-    if (item.officialRating case final String age when age.isNotEmpty) ShortFact(age),
-    if (hasRatings) ...describeRatings(item),
-    if (item.childCount case final int count when !isWaiting) ...[
-      if (item.type == BaseItemKind.series) ShortFact(plural('season_count', count)),
-      if (_lists.contains(item.type)) ShortFact(plural('items', count)),
-    ],
-    if (video != null) ...[...formatPicture(video), if (file.video3DFormat != null) const ShortFact('3D')],
-    if (item.isMissing) ShortFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
-    if (runtime != null && !item.isOutside && !isWaiting && hasEnd)
-      ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
-  ];
-}
-
-/// The day for an episode, the years for a series, and the year for anything else.
-String? _describeAge(BaseItemDto item) {
-  final date = item.premiereDate;
-  return item.type == BaseItemKind.episode && date != null ? formatDate(date) : item.years;
 }

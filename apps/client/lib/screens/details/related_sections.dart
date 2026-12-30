@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/title_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -17,6 +18,8 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+
+export 'package:core/title_words.dart' show describeCredit;
 
 /// A row of items on a page about something else. Select opens one, unless told otherwise, and so does its name: a wide
 /// picture plays it for a mouse and a finger.
@@ -66,32 +69,6 @@ Section creditSection(
     caption: (item) => (title: item.name ?? '', detail: describeCredit(byId[item.id]!)),
   );
 }
-
-String? describeCredit(Credit credit) {
-  final all = [...credit.characters, ...credit.jobs.map(_describeJob).nonNulls];
-  return all.isEmpty ? null : all.join(' / ');
-}
-
-String? _describeJob(PersonKind job) => switch (job) {
-  PersonKind.director => t('job_director'),
-  PersonKind.writer => t('job_writer'),
-  PersonKind.producer => t('job_producer'),
-  PersonKind.composer => t('job_composer'),
-  PersonKind.creator => t('job_creator'),
-  PersonKind.author => t('job_author'),
-  PersonKind.editor => t('job_editor'),
-  PersonKind.conductor => t('job_conductor'),
-  PersonKind.lyricist => t('job_lyricist'),
-  PersonKind.arranger => t('job_arranger'),
-  PersonKind.engineer => t('job_engineer'),
-  PersonKind.mixer || PersonKind.remixer => t('job_mixer'),
-  PersonKind.illustrator || PersonKind.penciller || PersonKind.inker || PersonKind.coverArtist => t('job_illustrator'),
-  PersonKind.colorist => t('job_colourist'),
-  PersonKind.letterer => t('job_letterer'),
-  PersonKind.translator => t('job_translator'),
-  PersonKind.narrator => t('job_narrator'),
-  _ => null,
-};
 
 /// Pictures from along the video, or just numbers where there are none. Select starts there.
 Section chapterSection(BuildContext context, BaseItemDto item, {required ValueChanged<Duration> onSelect}) {

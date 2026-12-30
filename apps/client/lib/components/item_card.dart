@@ -1,10 +1,10 @@
 import 'dart:math';
 
+import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -19,6 +19,8 @@ import 'kept.dart';
 import 'picture_card.dart';
 import 'request_mark.dart';
 import 'room.dart';
+
+export 'package:core/captions.dart';
 
 enum CardShape {
   poster,
@@ -92,9 +94,7 @@ class ItemCard extends StatelessWidget {
   /// See [PictureCard.isChosen].
   final bool? isChosen;
 
-  Caption _caption(DateTime? now) => now == null
-      ? caption(item)
-      : (title: item.name ?? '', detail: _join([formatAiring(item, now: now), item.channelName]));
+  Caption _caption(DateTime? now) => now == null ? caption(item) : captionOnAir(item, now);
 
   DateTime? _arrival(BuildContext context) {
     if (!item.isOutside) {
@@ -318,36 +318,7 @@ IconData iconOf(BaseItemDto item) => switch (item.collectionType) {
   },
 };
 
-typedef Caption = ({String title, String? detail});
-typedef Captioner = Caption Function(BaseItemDto item);
 typedef ArtworkPicker = Artwork? Function(BaseItemDto item);
-
-/// Says which series an episode is from.
-Caption captionAnywhere(BaseItemDto item) {
-  final name = item.name ?? '';
-  return switch (item.type) {
-    BaseItemKind.episode => (title: item.seriesName ?? name, detail: _join([item.episodeCode, item.name])),
-    BaseItemKind.musicVideo => (title: name, detail: item.albumArtist ?? item.artists.firstOrNull),
-    BaseItemKind.book ||
-    BaseItemKind.audioBook => (title: name, detail: item.wholeName ?? item.albumArtist ?? item.years),
-    BaseItemKind.tvChannel => (title: name, detail: item.channelNumber),
-    _ when item.isMusic => (title: name, detail: item.artistLine.isEmpty ? null : item.artistLine),
-    _ => (title: name, detail: _join([item.years, _versions(item)])),
-  };
-}
-
-String? _versions(BaseItemDto item) {
-  final count = item.mediaSourceCount ?? 1;
-  return count > 1 ? t('versions', {'count': count}) : null;
-}
-
-String? _join(List<String?> facts) => facts.nonNulls.isEmpty ? null : facts.nonNulls.join(' · ');
-
-/// For an episode among others of the same series.
-Caption captionInSeries(BaseItemDto item) => (
-  title: item.name ?? '',
-  detail: [?item.episodeCode, if (item.runtime case final Duration runtime) formatRuntime(runtime)].join(' · '),
-);
 
 class _WatchedMark extends StatelessWidget {
   const _WatchedMark({required this.word});
