@@ -19,7 +19,7 @@ sub main()
     scene.boot = boot
 
     pending = {}
-    delivery = {sending:false, reports:[], clock:CreateObject("roTimespan")}
+    delivery = {documents:[], sending:false, reports:[], clock:CreateObject("roTimespan")}
     closing = invalid
     while true
         timeout = 0
@@ -39,6 +39,8 @@ sub main()
                 if closing = invalid then tunerMessage(delivery,request)
             else if request.kind = "snapshot" or request.kind = "progress"
                 rememberPlayback(delivery, request)
+            else if request.kind = "document"
+                delivery.documents.push(request)
             else if request.kind = "preferences"
                 if not storePeople(registry, request.people) and scene <> invalid then scene.reply = {kind:"preferencesFailed", turn:request.turn, status:500}
             else if request.kind = "remember"
@@ -97,6 +99,11 @@ sub main()
             sendRequest(delivery.recording,port,pending,scene,delivery)
             delivery.recording = invalid
         end if
+        while true
+            task = nextDocument(delivery)
+            if task = invalid then exit while
+            sendRequest(task,port,pending,scene,delivery)
+        end while
         report = nextReport(delivery, delivery.clock.totalMilliseconds())
         if report <> invalid then sendRequest(report, port, pending, scene, delivery)
         if closing <> invalid and delivery.tuner = invalid and not waitingForChanges(pending) and mayLeave(delivery, closing.totalMilliseconds()) then return

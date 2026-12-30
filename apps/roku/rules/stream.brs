@@ -65,10 +65,6 @@ function progressBody(plan as object, id as string, seconds as double, paused as
     }
 end function
 
-function sameSource(a as string, b as string) as boolean
-    return lcase(a.replace("-", "")) = lcase(b.replace("-", ""))
-end function
-
 function streamPath(path as string) as string
     start = instr(1, path, "?")
     if start = 0 then return path

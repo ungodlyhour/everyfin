@@ -39,7 +39,9 @@ asks again on startup, on switching, before changing or removing its PIN and bef
 The TV checks each matching older sign-in at its own address with `/Users/Me` before
 adding an address or setting a PIN. A lock on either copy protects the one remaining face.
 The server ID and user ID identify the same person at a second address. If verification
-fails, retry or go back. Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
+fails, retry or go back. A face with an expired sign-in can still be removed.
+Removal checks that face’s PIN locally and asks for confirmation. It leaves other
+faces alone. Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
 It offers little protection against someone who can read the app's registry.
 On a failed or empty Home, use Back or the star to
 change people or servers. OK retries. Adding or removing a person waits for the TV to
@@ -108,6 +110,7 @@ page of up to 50 songs. Back leaves it playing. Options or Replay brings it back
 A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
 Seeking starts a new response from that time in the same play session. The TV adds
 that offset to positions it sends for progress, pause, resume and stop.
+
 ## Server replies
 
 Incomplete replies pass through `source/answers.brs` before dispatch. A missing required
@@ -121,6 +124,7 @@ previous list and then to the bar. Profile opens the choice of people.
 Display, the combined Home row and playback choices follow each person. The app
 reads Jellyfin display preferences for `settings` with client `everyfin` at sign-in
 and before writes. The newer timestamp wins per choice, including resets to a default.
+Joining two addresses of the same person uses that same rule.
 Only those choices are cached here. A failed sync can catch up at the next sign-in.
 
 With the plugin, Home also edits Jellyfin’s ten row slots, the libraries to leave
@@ -128,6 +132,13 @@ out of new titles and whether to hide watched items. Subtitles uses the same Jel
 configuration. Its default text track still depends on Roku’s caption mode. Music
 sets the MP3 rate for the next song on this TV. Server shows the address and About
 shows the installed version. Roku handles its own screensaver.
+
+Jellyfin accepts whole settings documents. The network thread in
+`source/documents.brs` queues reads and edits across pages. Each edit starts
+with a fresh, checked copy for that account. If a write loses its reply, a
+second read checks what arrived before the queue moves on. A failed or
+incomplete read offers Try again. Nothing clears even an unfamiliar Home row.
+Two clients can still write between one another’s read and save.
 
 ## Live TV
 
@@ -150,7 +161,9 @@ The [Roku clock setting](https://developer.roku.com/dev/docs/ifdeviceinfo) sets 
 
 The message loop owns one tuner. It keeps the latest choice while waiting for the
 previous return, including unanswered openings. An opening that comes too late
-or whose claim could not be sent goes back through LiveStreams/Close. A progress
+or whose claim could not be sent goes back through LiveStreams/Close. Playback
+uses the same source that supplied the tuner ID. If that source is incomplete
+the app returns it without starting another source. A progress
 report claims the stream, then a second clears it from the session before HLS
 conversion. Playback reports leave out the stream ID. See [the server behaviour](../../docs/design.md).
 
@@ -244,9 +257,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers,Song,Music,NowPlaying,Preferences,Settings}.brs \
-  apps/roku/source/{http,reports,registry,dial,tuner,answers}.brs apps/roku/test/session.brs
+  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

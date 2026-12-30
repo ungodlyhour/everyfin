@@ -55,6 +55,21 @@ sub cleanChildren(parent as object, field as string, required as string)
     end for
 end sub
 
+function openedStream(answer as dynamic) as dynamic
+    if type(answer) <> "roAssociativeArray" or type(answer.mediaSources) <> "roArray" then return invalid
+    for each source in answer.mediaSources
+        if isMap(source) and usableText(source.liveStreamId) then return source
+    end for
+    return invalid
+end function
+
+function playableLiveSource(answer as dynamic) as dynamic
+    source = openedStream(answer)
+    if source = invalid or not usableText(answer.playSessionId) or not usableText(source.id) then return invalid
+    if not usableText(source.transcodingUrl) or left(source.transcodingUrl,1) <> "/" then return invalid
+    return source
+end function
+
 sub cleanMedia(item as object)
     cleanChildren(item,"mediaSources","id")
     cleanChildren(item,"mediaStreams","type")
@@ -64,6 +79,43 @@ sub cleanMedia(item as object)
     cleanChildren(item,"chapters","")
 end sub
 
+function requiredFlags(data as object, keys as object) as boolean
+    for each key in keys
+        if type(data.lookupCI(key)) <> "Boolean" and type(data.lookupCI(key)) <> "roBoolean" then return false
+    end for
+    return true
+end function
+
+' These fields are present even at their defaults on both supported servers.
+' Language preferences and custom display values can legitimately be null.
+function completeConfiguration(data as object) as boolean
+    config = data.configuration
+    if not usableText(data.id) or not isMap(config) or not usableText(config.subtitleMode) then return false
+    for each key in ["GroupedFolders","LatestItemsExcludes","MyMediaExcludes","OrderedViews"]
+        if type(config.lookupCI(key)) <> "roArray" then return false
+        for each id in config.lookupCI(key)
+            if not usableText(id) then return false
+        end for
+    end for
+    for each key in ["AudioLanguagePreference","SubtitleLanguagePreference","CastReceiverId"]
+        if config.lookupCI(key) <> invalid and getInterface(config.lookupCI(key),"ifString") = invalid then return false
+    end for
+    return requiredFlags(config,["PlayDefaultAudioTrack","DisplayMissingEpisodes","DisplayCollectionsView","EnableLocalPassword",
+        "HidePlayedInLatest","RememberAudioSelections","RememberSubtitleSelections","EnableNextEpisodeAutoPlay"])
+end function
+
+function completePreferences(data as object, client as string) as boolean
+    if not usableText(data.id) or data.client <> client or not isMap(data.customPrefs) then return false
+    if not usableText(data.sortBy) or not usableText(data.sortOrder) or not usableText(data.scrollDirection) then return false
+    for each key in ["PrimaryImageWidth","PrimaryImageHeight"]
+        if getInterface(data.lookupCI(key),"ifInt") = invalid then return false
+    end for
+    for each key in data.customPrefs
+        if data.customPrefs[key] <> invalid and getInterface(data.customPrefs[key],"ifString") = invalid then return false
+    end for
+    return requiredFlags(data,["RememberIndexing","RememberSorting","ShowBackdrop","ShowSidebar"])
+end function
+
 function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "songMark" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
@@ -71,9 +123,9 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
-    if kind = "saveChoices" or kind = "saveConfiguration" or kind = "saveSections" then return true
-    if kind = "configuration" then return isMap(data) and isMap(data.configuration) and data.configuration.count() > 0 and usableText(data.id)
-    if kind = "choices" or kind = "sections" then return isMap(data) and isMap(data.customPrefs)
+    if kind = "configuration" then return isMap(data) and completeConfiguration(data)
+    if kind = "choices" then return isMap(data) and completePreferences(data,"everyfin")
+    if kind = "sections" then return isMap(data) and completePreferences(data,"emby")
     if kind = "mark" or kind = "videoMark" or kind = "stationMark" or kind = "timerChange" or kind = "remember" or kind = "liveStart" or kind = "livePulse" then return true
     if not isMap(data) then return false
     if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
@@ -103,7 +155,12 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         end for
         cleanMedia(data)
         return true
-    else if kind = "stream" or kind = "liveOpen"
+    else if kind = "liveOpen"
+        source = playableLiveSource(data)
+        if source = invalid then return false
+        data.mediaSources = [source]
+        return true
+    else if kind = "stream"
         cleanMedia(data)
         return itemsOf(data.mediaSources).count() > 0
     else if kind = "timeline" or kind = "version"

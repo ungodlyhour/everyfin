@@ -32,6 +32,8 @@ sub main()
     channelKeyChecks()
     recordingChecks()
     songChecks()
+    recoveryChecks()
+    rowChoiceChecks()
     preferenceChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
@@ -156,7 +158,7 @@ sub recordingChecks()
         check(delivery.recording = invalid,"a reply for a different programme cannot create a timer")
         deliver(invalid,delivery,request,503,{programId:"news"})
         check(delivery.recording = invalid,"a failed answer does not create a recording")
-        for each kind in ["timerDefaults","timerChange","stationMark","songMark","mark","videoMark","saveChoices","saveSections","saveConfiguration"]
+        for each kind in ["timerDefaults","timerChange","stationMark","songMark","mark","videoMark","document"]
             check(waitingForChanges({one:{kind:kind}}),"closing waits for "+kind)
         end for
         check(not waitingForChanges({one:{kind:"schedule"}}),"the guide cannot keep the app open")
@@ -733,36 +735,265 @@ sub songChecks()
     end for
 end sub
 
+sub newPage(name as string)
+    m.pageName = name
+end sub
+
+function centred(words as string,y as integer,style as object) as object
+    return {}
+end function
+
+function button(words as string,x as float,y as float) as object
+    return {}
+end function
+
+sub selectButton(index as integer)
+    m.selected = index
+end sub
+
+function picture(parent as object,x as float,y as float,w as float,h as float,path as string) as object
+    return {}
+end function
+
+function panel(parent as object,x as float,y as float,w as float,h as float) as object
+    return {}
+end function
+
+function label(parent as object,words as string,x as float,y as float,w as float,style as object) as object
+    return {}
+end function
+
+sub highlight(action as object,selected as boolean)
+end sub
+
+sub recoveryChecks()
+    m.persist = true
+    look = clientLook()
+    m.s = look.sizes
+    m.t = look.styles
+    m.c = look.palette
+    m.icons = look.icons
+    m.page = {}
+    m.density = "hd"
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    legacy = {server:"gone",userId:"me",name:"Viewer",token:"expired"}
+    good = {server:"here",userId:"me",serverId:"known",name:"Viewer",pin:"lock",salt:"salt"}
+    m.people = [legacy,good]
+    m.person = 0
+    m.top = {}
+    m.change = invalid
+    choosePerson("remove")
+    check(m.pageName = "remove" and m.change = invalid and m.top.request = invalid,"removing the expired face does not contact either server")
+    if m.pageName = "remove"
+        peopleKey("right")
+        peopleKey("OK")
+        check(m.top.request.kind = "remember" and m.top.request.people.count() = 1 and m.top.request.people[0].pin = "lock","removing one face leaves the other face and its PIN untouched")
+    end if
+    m.change = invalid
+    m.person = 1
+    m.top = {}
+    choosePerson("remove")
+    check(m.pageName = "pin" and m.guard.stage = "verify" and m.top.request = invalid,"even offline the locked face asks for its own PIN before removal")
+    m.guard = invalid
+    choosePerson("watch")
+    check(m.top.request.kind = "pinIdentity","watching through another address still checks for a lock")
+    m.change = invalid
+end sub
+
+sub rowChoiceChecks()
+    m.current = {userId:"a"}
+    m.page = {removeChild:removeSound}
+    m.user = "a"
+    m.sync = {serial:77}
+    for each value in ["smalllibrarytiles","librarybuttons","activerecordings","future","none"]
+        m.top = {}
+        m.options = {page:"rows",failed:false,sections:{id:"display",customPrefs:{homesection0:value}}}
+        row = settingsRows(m.options,{},[],m.words)[0]
+        m.menu = {setting:row,choices:row.choices,index:0,root:{}}
+        settingsKey("OK")
+        check((m.top.request <> invalid) = (value <> "none"),"choosing Nothing clears "+value+" only when it is different")
+    end for
+end sub
+
+function configurationFixture() as object
+    config = parseJson("{""HidePlayedInLatest"":true,""SubtitleMode"":""Always""}")
+    config.append({groupedFolders:["g"],latestItemsExcludes:["x"],myMediaExcludes:[],orderedViews:["x"],
+        playDefaultAudioTrack:true,displayMissingEpisodes:false,displayCollectionsView:false,enableLocalPassword:false,
+        rememberAudioSelections:true,rememberSubtitleSelections:false,enableNextEpisodeAutoPlay:true,extra:"future"})
+    return {id:"a",serverId:"srv",configuration:config}
+end function
+
+function preferencesFixture(client as string) as object
+    return {id:"display",client:client,sortBy:"SortName",sortOrder:"Ascending",scrollDirection:"Horizontal",
+        primaryImageWidth:200,primaryImageHeight:300,rememberIndexing:true,rememberSorting:false,showBackdrop:true,
+        showSidebar:false,customPrefs:{other:"unchanged",empty:invalid}}
+end function
+
 sub preferenceChecks()
     m.persist = false
     m.pageName = "home"
     m.time = invalid
     m.user = "a"
-    m.sync = {serial:77,busy:false}
-    m.current = {userId:"a"}
+    m.server = "here"
+    m.sync = {serial:77}
+    m.current = {userId:"a",serverId:"srv"}
     m.rows = []
     m.top = {}
     readChoices()
-    data = {customPrefs:{settings:formatJson({clock:["hours12",1830000000000&]})}}
-    choicesReply({index:76,kind:"choices",data:data},true)
-    check(setting(m.current,"clock") = "automatic" and m.sync.busy,"the previous person's clock never reaches this Home")
-    choicesReply({index:77,kind:"choices",data:data},true)
-    check(setting(m.current,"clock") = "hours12" and not m.sync.busy,"this person's newer clock reaches the TV")
+    data = preferencesFixture("everyfin")
+    data.customPrefs.settings = formatJson({clock:["hours12",1830000000000&],other:["keep",1]})
+    m.top.reply = {index:76,kind:"choices",status:200,data:data}
+    onReply()
+    check(setting(m.current,"clock") = "automatic","the previous person's clock never reaches this Home")
+    m.top.reply.index = 77
+    onReply()
+    check(setting(m.current,"clock") = "hours12","this person's newer clock reaches the TV")
     saveChoice("clock","hours24")
-    choicesReply({index:77,kind:"choices",data:data},true)
-    check(m.top.request.kind = "saveChoices" and m.sync.busy,"a clock change first reads the other settings before sending")
+    d = {documents:[parseJson(formatJson(m.top.request))]}
+    request = nextDocument(d)
+    check(request.body = invalid and request.url = "here/DisplayPreferences/settings?client=everyfin&userId=a","a clock change first reads the other settings")
     saveChoice("backdrops","off")
-    check(m.top.request.kind = "saveChoices" and m.sync.again,"a second change waits for the first to be saved")
-    choicesReply({index:77,kind:"saveChoices"},true)
-    check(m.top.request.kind = "choices","the next edit refreshes other devices' changes")
-    choicesReply({index:77,kind:"choices"},false)
-    check(not m.sync.busy and setting(m.current,"backdrops") = "off","a failed sync leaves local settings in force")
-    m.options = {page:"home",configuration:parseJson("{""HidePlayedInLatest"":true,""SubtitleMode"":""Smart""}")}
+    d.documents.push(m.top.request)
+    check(nextDocument(d) = invalid,"no second read overtakes a clock change")
+    result = documentAnswer(d,200,data)
+    request = nextDocument(d)
+    synced = parseJson(request.body.customPrefs.settings)
+    check(synced.clock[0] = "hours24" and synced.other[0] = "keep" and synced.backdrops = invalid,"the first write keeps other clients' choices")
+    check(nextDocument(d) = invalid,"the second read waits during the write too")
+    result = documentAnswer(d,204,invalid)
+    choicesReply(result,true)
+    request = nextDocument(d)
+    check(request.body = invalid and setting(m.current,"backdrops") = "off","the next edit refreshes other devices' changes without losing a newer local choice")
+    result = documentAnswer(d,503,invalid)
+    choicesReply(result,false)
+    check(d.documents.count() = 0 and setting(m.current,"backdrops") = "off","a failed sync leaves local settings in force")
+    for each key in configurationFixture().configuration
+        if key = "extra" then continue for
+        partial = configurationFixture()
+        partial.configuration.delete(key)
+        check(not acceptAnswer("configuration",partial),"no replacement configuration without "+key)
+    end for
+    for each key in preferencesFixture("emby")
+        partial = preferencesFixture("emby")
+        partial.delete(key)
+        check(not acceptAnswer("sections",partial),"no replacement display preferences without "+key)
+    end for
+    configurationChecks()
+    sectionChecks()
+end sub
+
+sub configurationChecks()
+    m.options = {page:"home",configuration:{hidePlayedInLatest:true,subtitleMode:"Smart"}}
     saveOption({key:"latest"},"off")
-    body = m.top.request.body
-    check(body.count() = 2 and body.hidePlayedInLatest = false and body.subtitleMode = "Smart","one changed field replaces the original spelling without a conflicting copy")
+    check(m.top.request.body = invalid,"a save reads the current server document before posting an edit")
+    d = {documents:[m.top.request]}
+    first = nextDocument(d)
+    check(first.url = "here/Users/Me" and first.body = invalid,"the fresh read belongs to the signed-in person")
+    fresh = configurationFixture()
+    size = fresh.configuration.count()
+    deliver(m.top,d,first,200,fresh)
+    posted = nextDocument(d)
+    body = posted.body
+    check(posted.url = "here/Users/Configuration?userId=a" and body.count() = size and not body.hidePlayedInLatest,"only one copy of the changed field goes to Jellyfin")
+    check(body.subtitleMode = "Always" and body.groupedFolders[0] = "g" and body.extra = "future","other devices' changes since opening the page survive")
     check(m.options.configuration.hidePlayedInLatest,"no confirmation means the old choice is still visible")
+    m.turn++
     m.options.page = "subtitles"
-    saveOption({key:"subtitleMode"},"Always")
-    check(m.top.request.body.count() = 2 and m.top.request.body.subtitleMode = "Always","a new subtitle mode replaces the old one")
+    saveOption({key:"subtitleMode"},"None")
+    d.documents.push(m.top.request)
+    check(nextDocument(d) = invalid,"Back and opening another page cannot overtake the previous write")
+    deliver(m.top,d,posted,0,invalid)
+    reread = nextDocument(d)
+    check(reread.turn = first.turn and reread.body = invalid and nextDocument(d) = invalid,"a timed out write is checked before any further edit")
+    deliver(m.top,d,reread,200,fresh)
+    check(m.top.reply.edited and not m.top.reply.refused,"a committed edit with a lost reply is recognised")
+    m.pageName = "settings"
+    m.refresh = false
+    onReply()
+    check(m.refresh and m.options.busy,"a late save refreshes Home without releasing another page's controls")
+    second = nextDocument(d)
+    fresh.configuration.orderedViews.push("more")
+    deliver(m.top,d,second,200,fresh)
+    posted = nextDocument(d)
+    check(second.body = invalid and posted.body.subtitleMode = "None" and not posted.body.hidePlayedInLatest and posted.body.orderedViews[1] = "more","a later save preserves both the timed out edit and a new change elsewhere")
+    deliver(invalid,d,posted,500,invalid)
+    reread = nextDocument(d)
+    deliver(m.top,d,reread,200,configurationFixture())
+    check(m.top.reply.refused and m.top.reply.data.configuration.subtitleMode = "Always" and nextDocument(d) = invalid,"an uncommitted edit shows the actual value without repeating the write")
+    m.options.page = "libraries"
+    saveOption({key:"x",hidden:false},"")
+    d.documents.push(parseJson(formatJson(m.top.request)))
+    get = nextDocument(d)
+    deliver(m.top,d,get,200,configurationFixture())
+    check(nextDocument(d) = invalid and m.top.reply.status = 200,"another device has already hidden the same library so it stays hidden")
+    saveOption({key:"y",hidden:false},"")
+    d.documents.push(parseJson(formatJson(m.top.request)))
+    get = nextDocument(d)
+    deliver(invalid,d,get,200,configurationFixture())
+    posted = nextDocument(d)
+    check(libraryHidden(posted.body,"x") and libraryHidden(posted.body,"y"),"hiding another library keeps the latest exclusions even after leaving")
+    deliver(invalid,d,posted,204,invalid)
+    for each bad in ["partial","other user","other server","bad list","wrong flag"]
+        data = configurationFixture()
+        if bad = "partial" then data.configuration = {subtitleMode:"Default"}
+        if bad = "other user" then data.id = "b"
+        if bad = "other server" then data.serverId = "different"
+        if bad = "bad list" then replaceField(data.configuration,"OrderedViews",[1])
+        if bad = "wrong flag" then replaceField(data.configuration,"RememberAudioSelections","yes")
+        d.documents.push(parseJson(formatJson(m.top.request)))
+        get = nextDocument(d)
+        deliver(m.top,d,get,200,data)
+        check(m.top.reply.status >= 400 and nextDocument(d) = invalid,"no configuration write after "+bad)
+    end for
+    fetchOptions()
+    check(m.options.configuration = invalid and m.top.request.edit = invalid,"retry discards the old exclusions and asks for a new copy")
+    d.documents.push(m.top.request)
+    get = nextDocument(d)
+    deliver(m.top,d,get,200,configurationFixture())
+    check(m.top.reply.status = 200 and not m.top.reply.edited and nextDocument(d) = invalid,"retry reads without changing any preferences")
+    m.refresh = false
+    m.top.reply.edited = true
+    m.top.reply.index = 76
+    onReply()
+    check(not m.refresh and m.options.busy,"the previous person's library edit cannot replace the current person's page")
+end sub
+
+sub sectionChecks()
+    m.options = {page:"rows",sections:{id:"display",customPrefs:{homesection0:"old"}}}
+    saveOption({key:"section",slot:0},"nextup")
+    d = {documents:[parseJson(formatJson(m.top.request))]}
+    get = nextDocument(d)
+    data = preferencesFixture("emby")
+    data.customPrefs.homesection0 = "resume"
+    data.customPrefs.homesection5 = "nextup"
+    deliver(invalid,d,get,200,data)
+    post = nextDocument(d)
+    check(post.body.customPrefs.homesection0 = "nextup" and post.body.customPrefs.homesection5 = "resume" and post.body.customPrefs.other = "unchanged","Home swaps rows using the latest order, preserving unrelated settings")
+    deliver(invalid,d,post,204,invalid)
+    m.options.sections.customPrefs.homesection0 = "unsupported"
+    saveOption({key:"section",slot:0},"none")
+    d.documents.push(parseJson(formatJson(m.top.request)))
+    get = nextDocument(d)
+    data = preferencesFixture("emby")
+    data.customPrefs.homesection0 = "unsupported"
+    deliver(m.top,d,get,200,data)
+    post = nextDocument(d)
+    check(post.body.customPrefs.homesection0 = "none","clearing an unfamiliar row sends Nothing to Jellyfin")
+    deliver(m.top,d,post,0,invalid)
+    reread = nextDocument(d)
+    deliver(m.top,d,reread,200,{customPrefs:{}})
+    check(m.top.reply.data = invalid and m.top.reply.status >= 400 and nextDocument(d) = invalid,"an incomplete read after a lost reply cannot be used or replayed")
+    for each bad in ["wrong id","wrong client","wrong user","bad width","bad preference","missing sort"]
+        data = preferencesFixture("emby")
+        if bad = "wrong id" then data.id = "other"
+        if bad = "wrong client" then data.client = "everyfin"
+        if bad = "wrong user" then data.userId = "b"
+        if bad = "bad width" then replaceField(data,"PrimaryImageWidth","wide")
+        if bad = "bad preference" then data.customPrefs.extra = [1]
+        if bad = "missing sort" then data.delete("sortBy")
+        d.documents.push(parseJson(formatJson(m.top.request)))
+        get = nextDocument(d)
+        deliver(m.top,d,get,200,data)
+        check(m.top.reply.status >= 400 and nextDocument(d) = invalid,"no Home rows write after "+bad)
+    end for
 end sub

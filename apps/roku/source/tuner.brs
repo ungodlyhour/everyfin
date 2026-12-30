@@ -1,13 +1,5 @@
 ' A playback answer is a counted claim on a tuner, even if no picture was
 ' requested. Its owner lives on the message port, beyond the lifetime of a page.
-function openedStream(answer as dynamic) as dynamic
-    if type(answer) <> "roAssociativeArray" or type(answer.mediaSources) <> "roArray" then return invalid
-    for each source in answer.mediaSources
-        if isMap(source) and usableText(source.liveStreamId) then return source
-    end for
-    return invalid
-end function
-
 sub tunerMessage(d as object, request as object)
     lease = d.tuner
     if request.kind = "liveOpen"
@@ -192,7 +184,7 @@ function tunerAnswer(d as object, call as object, status as integer, data as dyn
             lease.session = data.playSessionId
             lease.shared = usableText(source.path) and instr(1,source.path,"/LiveTv/LiveStreamFiles/") > 0
         end if
-        if not ok or source = invalid or not usableText(lease.session) or not usableText(source.id) or not usableText(source.transcodingUrl) or left(source.transcodingUrl,1) <> "/"
+        if not ok or playableLiveSource(data) = invalid
             call.failed = true
         else
             lease.stage = "claim"

@@ -85,7 +85,8 @@ sub settingsPage(row as object)
     o.name = row.name
     o.index = 0
     o.failed = false
-    if o.page = "rows" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" then fetchOptions()
+    m.turn++
+    if o.page = "rows" or o.page = "libraries" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" then fetchOptions()
     drawSettings()
 end sub
 
@@ -118,7 +119,7 @@ function settingsKey(key as string) as boolean
             menu = m.menu
             closeMenu()
             row = menu.setting
-            if row <> invalid and row.index <> menu.index
+            if row <> invalid and row.value <> menu.choices[menu.index].value
                 value = menu.choices[menu.index].value
                 if row.key = "section" or row.key = "subtitleMode" or row.key = "latest"
                     saveOption(row,value)
@@ -133,10 +134,11 @@ function settingsKey(key as string) as boolean
     end if
     if key = "back"
         if o.trail.count() > 0
-            if o.pending = invalid then m.turn++
+            m.turn++
             o.append(o.trail.pop())
             o.failed = false
-            if o.busy and o.pending = invalid then o.busy = false
+            o.busy = false
+            if o.page = "home" and o.plugin = true then fetchOptions()
             drawSettings()
         else if o.index >= 0
             o.index = -1

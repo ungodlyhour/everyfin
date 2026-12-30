@@ -1,8 +1,3 @@
-' Same string values and per-setting UTC milliseconds as FollowingSettings.
-function settingDefaults() as object
-    return {backdrops:"on", clock_shown:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", resume_step_back:"0", segment_intro:"ask"}
-end function
-
 function setting(who as dynamic, key as string) as string
     if isMap(who) and isMap(who.settings)
         pair = who.settings[key]
@@ -17,71 +12,6 @@ sub setChoice(who as object, key as string, value as dynamic, stamp as longinteg
     if prior <> invalid and prior[1] >= stamp then stamp = prior[1]+1&
     if value = settingDefaults()[key] then value = invalid
     who.settings[key] = [value,stamp]
-end sub
-
-function exchangeChoices(who as object, data as object) as boolean
-    if not isMap(data.customPrefs) then return false
-    saved = {}
-    if data.customPrefs.settings <> invalid
-        if not usableText(data.customPrefs.settings) or left(data.customPrefs.settings.trim(),1) <> "{" then return false
-        saved = parseJson(data.customPrefs.settings)
-        if not isMap(saved) then return false
-    end if
-    if not isMap(who.settings) then who.settings = {}
-    changed = false
-    for each key in settingDefaults()
-        here = who.settings[key]
-        there = saved[key]
-        if there <> invalid
-            if type(there) <> "roArray" or there.count() <> 2 then continue for
-            if there[0] <> invalid and not usableText(there[0]) then continue for
-            if getInterface(there[1],"ifInt") = invalid and getInterface(there[1],"ifLongInt") = invalid then continue for
-            if here = invalid or there[1] >= here[1]
-                who.settings[key] = there
-                continue for
-            end if
-        end if
-        if here <> invalid
-            saved[key] = here
-            changed = true
-        end if
-    end for
-    if changed then data.customPrefs.settings = formatJson(saved)
-    return changed
-end function
-
-function sectionDefaults() as object
-    return ["none","resume","resumeaudio","resumebook","livetv","nextup","latestmedia","none","none","none"]
-end function
-
-function sectionAt(data as object, index as integer) as string
-    value = data.customPrefs["homesection"+index.toStr()]
-    if usableText(value) then return value
-    return sectionDefaults()[index]
-end function
-
-sub swapSection(data as object, index as integer, value as string)
-    before = sectionAt(data,index)
-    for i = 0 to sectionDefaults().count()-1
-        if i <> index and value <> "none" and sectionAt(data,i) = value then data.customPrefs["homesection"+i.toStr()] = before
-    end for
-    data.customPrefs["homesection"+index.toStr()] = value
-end sub
-
-function libraryHidden(config as object, id as string) as boolean
-    for each excluded in itemsOf(config.latestItemsExcludes)
-        if usableText(excluded) and sameSource(excluded,id) then return true
-    end for
-    return false
-end function
-
-sub toggleLibrary(config as object,id as string)
-    kept = []
-    for each excluded in itemsOf(config.latestItemsExcludes)
-        if usableText(excluded) and not sameSource(excluded,id) then kept.push(excluded)
-    end for
-    if not libraryHidden(config,id) then kept.push(id)
-    config.addReplace("LatestItemsExcludes",kept)
 end sub
 
 ' The small Home answer has order within each list but no last-played dates.
@@ -135,7 +65,7 @@ function settingSubjects(words as object, server as string, version as string) a
 end function
 
 function choiceRow(key as string, icon as string, name as string, value as string, choices as object) as object
-    row = {key:key,icon:icon,name:name,choices:choices,detail:value,index:0}
+    row = {key:key,icon:icon,name:name,choices:choices,value:value,detail:value,index:0}
     for i = 0 to choices.count()-1
         if choices[i].value = value
             row.detail = choices[i].name
@@ -180,6 +110,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         if o.plugin <> true then return [merged]
         rows.push({key:"rows",name:words.home_rows,icon:"look"})
         for each lib in libraries
+            if o.failed or o.configuration = invalid then exit for
             if lib.live <> true and lib.music <> true and lib.kind = invalid and lib.mixed <> true
                 rows.push({key:"libraries",name:words.libraries,icon:"folder",detail:words.roku_libraries})
                 exit for
@@ -214,7 +145,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
                 if lib.live = true or lib.music = true or lib.kind <> invalid or lib.mixed = true then continue for
                 icon = "ticked"
                 if libraryHidden(o.configuration,lib.id) then icon = "unticked"
-                rows.push({key:lib.id,icon:icon,name:lib.name})
+                rows.push({key:lib.id,icon:icon,name:lib.name,hidden:icon = "unticked"})
             end for
         else if o.page = "subtitles"
             modes = [

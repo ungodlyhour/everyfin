@@ -9,6 +9,7 @@ end sub
 sub main()
     m.total = 0
     m.failed = 0
+    identitySettingsChecks()
     settingsChecks()
     musicChecks()
     answerChecks()
@@ -569,8 +570,25 @@ sub answerChecks()
     title = {id:"a",name:"Test",type:"Movie",mediaSources:[invalid,{id:"source",mediaStreams:[invalid,{type:"Video"}]}],people:[invalid,{}],taglines:[invalid],chapters:[invalid]}
     check(acceptAnswer("title",title) and title.people.count() = 0 and title.chapters.count() = 0 and title.taglines.count() = 0,"a missing credit or chapter leaves the film available")
     check(title.mediaSources.count() = 1 and title.mediaSources[0].mediaStreams.count() = 1,"broken entries cannot hide the other tracks")
+    broken = {playSessionId:"p",mediaSources:[{liveStreamId:"mine"},{id:"later",liveStreamId:"other",transcodingUrl:"/other"}]}
+    check(not acceptAnswer("liveOpen",broken),"a later source cannot replace the one with the acquired tuner")
     check(not acceptAnswer("stream",{mediaSources:[invalid,{}]}),"a stream without an ID is not opened")
     check(not acceptAnswer("code",{code:"",secret:"secret"}),"an empty confirmation code cannot be shown")
+end sub
+
+sub identitySettingsChecks()
+    for each newerFirst in [true,false]
+        early = {server:"old",userId:"me",serverId:"same",settings:{clock:["hours12",4],backdrops:["off",7],file_badges:["off",6]}}
+        later = {server:"new",userId:"me",serverId:"same",settings:{clock:["hours24",5],backdrops:[invalid,9],merged_next_up:["on",11]}}
+        faces = [early,later]
+        if newerFirst then faces = [later,early]
+        joined = savedFaces(faces)
+        who = joined[0]
+        check(joined.count() = 1 and setting(who,"clock") = "hours24","a newer clock survives either alias order")
+        check(setting(who,"backdrops") = "on" and who.settings.backdrops[1] = 9,"a timestamped reset survives joining two faces")
+        check(setting(who,"merged_next_up") = "on" and setting(who,"file_badges") = "off","the joined face keeps settings from both addresses")
+        check(early.settings.backdrops[0] = "off" and later.settings.file_badges = invalid,"preparing a merge leaves the saved maps alone")
+    end for
 end sub
 
 sub settingsChecks()
@@ -585,8 +603,13 @@ sub settingsChecks()
     check(kept.music[1] = 123 and data.customPrefs.other = "safe","settings only other apps know survive a save")
     setChoice(who,"backdrops","on",5&)
     check(who.settings.backdrops[0] = invalid and who.settings.backdrops[1] > 1700000000000&,"resetting a setting travels even if the clock went back")
+    tie = {settings:{clock:["hours12",500]}}
+    sameTime = {customPrefs:{settings:formatJson({clock:[invalid,500]})}}
+    check(not exchangeChoices(tie,sameTime) and setting(tie,"clock") = "automatic","the server wins a tie even for a reset")
     check(not exchangeChoices(who,{customPrefs:{settings:"broken"}}),"a damaged server record is left alone")
     check(not acceptAnswer("configuration",{id:"a"}) and not acceptAnswer("sections",{}),"a missing configuration is never used to replace another TV's choices")
+    check(not acceptAnswer("configuration",{id:"a",configuration:{subtitleMode:"Always"}}),"one subtitle choice cannot replace the whole user configuration")
+    check(not acceptAnswer("sections",{customPrefs:{}}) and not acceptAnswer("choices",{customPrefs:{}}),"a fragment of display preferences cannot be written back")
     data = {CustomPrefs:{homesection0:"resume",homesection1:"nextup"}}
     swapSection(data,1,"resume")
     check(sectionAt(data,0) = "nextup" and sectionAt(data,1) = "resume" and sectionAt(data,2) = "resumeaudio","moving a row swaps two places and leaves the other rows alone")
@@ -612,6 +635,13 @@ sub settingsChecks()
     o.configuration = {hidePlayedInLatest:true}
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
     check(rows.count() = 4 and rows[3].detail = words.on,"a plugin server can change all four Home options")
+    o.failed = true
+    for each row in settingsRows(o,who,[{id:"a",name:"A"}],words)
+        check(row.key <> "libraries" and row.key <> "latest","a failed read cannot expose old library choices")
+    end for
+    check(settingsRows(o,who,[],words).peek().key = "retry","a failed read offers another try")
+    o.page = "libraries"
+    check(settingsRows(o,who,[{id:"a",name:"A"}],words)[0].key = "retry","Libraries itself can recover from a failed read")
     check(resumeTicks(25000000&,"10") = 0 and resumeTicks(500000000&,"10") = 400000000&,"resuming earlier never seeks before the beginning")
 end sub
 
@@ -743,6 +773,19 @@ function preparedChannel(shared = false as boolean) as object
 end function
 
 sub tunerOrderChecks()
+    d = tunerFixture()
+    queueChannel(d,1)
+    later = {id:"next",liveStreamId:"next",transcodingUrl:"/next"}
+    broken = {playSessionId:"play",mediaSources:[{liveStreamId:"ours"},later]}
+    opening = outgoing(d,"liveOpen")
+    settled(d,opening,200,broken)
+    check(opening.failed = true and not acceptAnswer("liveOpen",broken),"a malformed acquisition fails before either source can play")
+    unused = outgoing(d,"released")
+    check(unused.tag = "ours" and unused.url = "base/LiveStreams/Close?liveStreamId=","only the acquired stream is returned after a malformed answer")
+    settled(d,unused)
+    checkedReturns(d,"broken first source")
+    valid = {playSessionId:"play",mediaSources:[invalid,{id:"unclaimed"},{id:"first",liveStreamId:"ours",transcodingUrl:"/first"},later]}
+    check(acceptAnswer("liveOpen",valid) and valid.mediaSources.count() = 1 and valid.mediaSources[0].id = "first","the scene only receives the source chosen by the network thread")
     for each why in ["Back","Home","change","error","app close","late list","busy report"]
         d = preparedChannel(why <> "error")
         list = outgoing(d,"liveList")

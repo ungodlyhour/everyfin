@@ -5,53 +5,39 @@ sub cacheChoices()
     end if
 end sub
 
-' Read before writing. Coalesce edits during a POST, even across pages.
+sub requestDocument(kind as string,edit = invalid as dynamic)
+    job = {kind:"document",document:kind,turn:m.turn,index:m.sync.serial,auth:authorization(),
+        server:m.server,serverId:m.current.serverId,user:m.user,edit:edit}
+    if kind = "choices" then job.settings = m.current.settings
+    m.top.request = job
+end sub
+
 sub readChoices()
-    if m.sync.busy
-        m.sync.again = true
-        return
-    end if
-    m.sync.busy = true
-    m.sync.again = false
-    m.sync.path = "/DisplayPreferences/settings?client=everyfin&userId="+m.user
-    ask("choices",m.sync.path,invalid,m.sync.serial)
+    requestDocument("choices")
 end sub
 
 sub choicesReply(reply as object, ok as boolean)
-    if m.sync = invalid or reply.index <> m.sync.serial or m.current = invalid then return
-    if m.change <> invalid
-        m.sync.busy = false
-        return
-    end if
-    if reply.kind = "choices" and ok
-        before = formatJson(m.current.settings)
-        merged = setting(m.current,"merged_next_up")
-        update = exchangeChoices(m.current,reply.data)
-        if before <> formatJson(m.current.settings) and m.current.settings.count() > 0
-            cacheChoices()
-            if m.pageName = "home" and m.backdrop <> invalid
-                m.backdrop.visible = setting(m.current,"backdrops") = "on"
-                if m.overlay <> invalid then m.overlay.visible = m.backdrop.visible
-                if m.backdrop.visible then loadBackdrop()
-            end if
-            if m.time <> invalid
-                m.time.text = clockTime()
-                m.time.visible = setting(m.current,"clock_shown") = "on"
-            end if
-            if m.pageName = "settings" and m.menu = invalid then drawSettings()
-            if merged <> setting(m.current,"merged_next_up") and m.rows.count() > 0
-                m.refresh = true
-                refreshAfterStop()
-            end if
+    if not ok or m.current = invalid or m.change <> invalid then return
+    before = formatJson(m.current.settings)
+    merged = setting(m.current,"merged_next_up")
+    exchangeChoices(m.current,reply.data)
+    if before <> formatJson(m.current.settings) and m.current.settings.count() > 0
+        cacheChoices()
+        if m.pageName = "home" and m.backdrop <> invalid
+            m.backdrop.visible = setting(m.current,"backdrops") = "on"
+            if m.overlay <> invalid then m.overlay.visible = m.backdrop.visible
+            if m.backdrop.visible then loadBackdrop()
         end if
-        if update
-            m.sync.again = false
-            ask("saveChoices",m.sync.path,reply.data,m.sync.serial)
-            return
+        if m.time <> invalid
+            m.time.text = clockTime()
+            m.time.visible = setting(m.current,"clock_shown") = "on"
+        end if
+        if m.pageName = "settings" and m.menu = invalid then drawSettings()
+        if merged <> setting(m.current,"merged_next_up") and m.rows.count() > 0
+            m.refresh = true
+            refreshAfterStop()
         end if
     end if
-    m.sync.busy = false
-    if m.sync.again = true then readChoices()
 end sub
 
 sub saveChoice(key as string,value as string)
@@ -66,63 +52,41 @@ sub saveChoice(key as string,value as string)
     cacheChoices()
 end sub
 
-function sectionsPath() as string
-    return "/DisplayPreferences/usersettings?client=emby&userId="+m.user
-end function
-
 sub fetchOptions()
     o = m.options
     o.failed = false
     o.busy = true
     if o.page = "rows"
-        ask("sections",sectionsPath())
+        o.sections = invalid
+        requestDocument("sections")
     else
-        ask("configuration","/Users/Me")
+        o.configuration = invalid
+        requestDocument("configuration")
     end if
 end sub
 
-' Jellyfin writes the complete configuration. Only publish an acknowledged edit.
 sub saveOption(row as object, value as string)
     o = m.options
     o.busy = true
     if o.page = "rows"
-        data = parseJson(formatJson(o.sections))
-        swapSection(data,row.slot,value)
-        o.pending = data
-        ask("saveSections",sectionsPath(),data,m.sync.serial)
+        requestDocument("sections",{key:"section",id:o.sections.id,slot:row.slot,value:value})
+    else if o.page = "libraries"
+        requestDocument("configuration",{key:"library",id:row.key,value:not row.hidden})
+    else if row.key = "subtitleMode"
+        requestDocument("configuration",{key:row.key,value:value})
     else
-        config = parseJson(formatJson(o.configuration))
-        if o.page = "libraries"
-            toggleLibrary(config,row.key)
-        else if row.key = "subtitleMode"
-            config.addReplace("SubtitleMode",value)
-        else
-            config.addReplace("HidePlayedInLatest",value = "on")
-        end if
-        o.pending = config
-        ask("saveConfiguration","/Users/Configuration?userId="+m.user,config,m.sync.serial)
+        requestDocument("configuration",{key:"latest",value:value = "on"})
     end if
 end sub
 
 sub settingsReply(reply as object,ok as boolean)
     o = m.options
     o.busy = false
-    if reply.kind = "configuration"
-        if ok and reply.data.id = m.user
-            o.configuration = reply.data.configuration
-        else
-            o.failed = true
-        end if
-    else if reply.kind = "sections"
-        if ok then o.sections = reply.data else o.failed = true
-    else if not ok
-        o.pending = invalid
-        openMenu(m.words.page_failed,[])
-        return
-    else
-        if reply.kind = "saveSections" then o.sections = o.pending else o.configuration = o.pending
-        o.pending = invalid
-        m.refresh = true
+    o.failed = not ok
+    o[reply.kind] = invalid
+    if ok
+        if reply.kind = "configuration" then o.configuration = reply.data.configuration else o.sections = reply.data
     end if
     drawSettings()
+    if reply.refused = true then openMenu(m.words.page_failed,[])
 end sub

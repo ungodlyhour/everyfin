@@ -141,15 +141,11 @@ sub watchReply(reply as object, ok as boolean)
     if p = invalid or p.ticket = invalid or reply.index <> p.ticket or p.pending then return
     if reply.kind = "liveOpen"
         info = reply.data
-        if ok and isMap(info)
-            for each source in itemsOf(info.mediaSources)
-                if source.liveStreamId = invalid then continue for
-                path = source.transcodingUrl
-                if source.id = invalid or path = invalid or left(path,1) <> "/" then exit for
-                p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(path,p.attempt >= 3)}
-                liveReport(true)
-                return
-            end for
+        source = playableLiveSource(info)
+        if ok and source <> invalid
+            p.plan = {session:info.playSessionId,source:source.id,method:"Transcode",url:m.server+liveAddress(source.transcodingUrl,p.attempt >= 3)}
+            liveReport(true)
+            return
         end if
         tuneFailed()
     else if reply.kind = "liveStart"

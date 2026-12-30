@@ -68,7 +68,7 @@ sub signedIn(account as object)
     m.grid = invalid
     m.face = account.face
     m.current = account
-    m.sync = {serial:m.turn, busy:false}
+    m.sync = {serial:m.turn}
     m.options = invalid
     if m.persist = true then readChoices()
     m.address = m.server
@@ -207,8 +207,17 @@ sub onReply()
         songReply(reply,ok)
         return
     end if
-    if kind = "choices" or kind = "saveChoices"
-        choicesReply(reply,ok)
+    if kind = "choices" or kind = "configuration" or kind = "sections"
+        if m.sync = invalid or reply.index <> m.sync.serial then return
+        if kind = "choices"
+            choicesReply(reply,ok)
+        else
+            if reply.edited = true
+                m.refresh = true
+                refreshAfterStop()
+            end if
+            if reply.turn = m.turn and m.pageName = "settings" then settingsReply(reply,ok)
+        end if
         return
     end if
     if kind = "progress"
@@ -248,13 +257,7 @@ sub onReply()
         end if
         return
     end if
-    if reply.turn <> m.turn then
-        if (kind = "saveConfiguration" or kind = "saveSections") and ok and m.sync <> invalid and reply.index = m.sync.serial
-            m.refresh = true
-            refreshAfterStop()
-        end if
-        return
-    end if
+    if reply.turn <> m.turn then return
     if kind = "liked"
         if m.pageName = "favorites" then favoriteReply(reply,ok)
         return
@@ -269,8 +272,6 @@ sub onReply()
     end if
     if kind = "preferencesFailed"
         if m.pageName = "search" or m.pageName = "settings" then openMenu(m.words.people_save_failed,[])
-    else if kind = "configuration" or kind = "sections" or kind = "saveConfiguration" or kind = "saveSections"
-        if m.pageName = "settings" then settingsReply(reply,ok)
     else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"
         if m.pageName = "library" then libraryReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline"

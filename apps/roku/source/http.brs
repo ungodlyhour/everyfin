@@ -1,6 +1,6 @@
 ' Every transfer stays on the main thread until its own event or deadline.
 sub sendRequest(request as object, port as object, pending as object, scene as dynamic, delivery as object)
-    if request.turn <> invalid and request.kind <> "progress"
+    if request.turn <> invalid and request.kind <> "progress" and request.kind <> "document"
         for each key in pending.keys()
             call = pending[key]
             if call.turn <> request.turn and (call.kind = "find" or call.kind = "numbers" or call.kind = "hints")
@@ -53,12 +53,17 @@ function waitingForChanges(pending as object) as boolean
         kind = pending[key].kind
         if kind = "timerDefaults" or kind = "timerChange" then return true
         if kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
-        if kind = "saveChoices" or kind = "saveConfiguration" or kind = "saveSections" then return true
+        if kind = "document" then return true
     end for
     return false
 end function
 
 sub deliver(scene as dynamic, delivery as object, call as object, status as integer, answer as dynamic)
+    if call.kind = "document"
+        reply = documentAnswer(delivery,status,answer)
+        if scene <> invalid and reply <> invalid then scene.reply = reply
+        return
+    end if
     if call.sentAt <> invalid
         if not tunerAnswer(delivery,call,status,answer,tunerNow()) then return
         if call.failed = true then status = 502

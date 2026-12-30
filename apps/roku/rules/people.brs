@@ -19,7 +19,8 @@ end function
 function identityFor(people as object, account as object) as object
     for each previous in people
         if not samePerson(previous,account) then continue for
-        for each key in ["serverId","pad","searches","settings","serverName","musicRate"]
+        if isMap(previous.settings) then account.settings = newestChoices(previous.settings,account.settings)
+        for each key in ["serverId","pad","searches","serverName","musicRate"]
             if account[key] = invalid and previous[key] <> invalid then account[key] = previous[key]
         end for
         if account.pin = invalid and previous.pin <> invalid
@@ -46,7 +47,9 @@ end function
 function savedFaces(people as object) as object
     result = []
     for each person in people
-        result = rememberPerson(result,identityFor(result,person))
+        copy = {}
+        copy.append(person)
+        result = rememberPerson(result,identityFor(result,copy))
     end for
     return result
 end function

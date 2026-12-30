@@ -10,6 +10,7 @@
   <script type="text/brightscript" uri="pkg:/components/Settings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Preferences.brs"/>
   <script type="text/brightscript" uri="pkg:/source/answers.brs"/>
+  <script type="text/brightscript" uri="pkg:/source/documents.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/home.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/profile.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
