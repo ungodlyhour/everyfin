@@ -67,6 +67,7 @@ Page _overlay(Page source, String name, {Action? onClose}) {
     if (source.root.classList.contains('live-tv')) source.onShow?.call();
     if (source.root.className == 'home') focus?.classList.add('enlarged');
   });
+  overlay.onHide = () => source.onHide?.call();
   overlay.leave = () {
     source.bar?.dispose();
     source.leave();

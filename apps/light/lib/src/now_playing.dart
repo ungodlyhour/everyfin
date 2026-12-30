@@ -218,7 +218,7 @@ class NowPlaying {
       final verse = lyrics.verses[i];
       line.classList.toggle('reading', reading == i);
       line.style.setProperty('--distance', '${(i - sung).abs()}');
-      line.classList.toggle('timed', lyrics.isTimed);
+      line.classList.toggle('timed', lyrics.isTimed && verse.start != null);
       line.classList.toggle('current', i == sung);
       line.classList.toggle('dim', (i - sung).abs() >= size('dimAfter'));
       if (i == sung) {
@@ -303,7 +303,9 @@ class NowPlaying {
         ]);
       }
     } else if (key == Key.ok && words!.isTimed) {
-      unawaited(player.seekTo(words.verses[here].start!));
+      final start = words.verses[here].start;
+      if (start == null) return;
+      unawaited(player.playFrom(start));
       reading = null;
       focus = _SongFocus.buttons;
     }

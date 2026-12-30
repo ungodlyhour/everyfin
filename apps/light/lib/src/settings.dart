@@ -18,7 +18,6 @@ class _Settings {
   late final about = "${t('about')} $appName";
   late final build = t('about_version', {'version': version, 'name': t('device_on_tv')});
   int subject = 0;
-  bool librariesChanged = false;
 
   void show() => _list(
     null,
@@ -92,7 +91,6 @@ class _Settings {
       if (panel.open) return panel.press(key);
       if (page.handleBar(key)) return;
       if (key == Key.back) {
-        if (main && librariesChanged) return app.home(session);
         return previous();
       }
       if (key == Key.up && at == 0 && main) return page.upToMusic();
@@ -235,7 +233,6 @@ class _Settings {
   void _combine() {
     void again() => _toHome(at: 7);
     app.load(arrangement.getFolders, (folders) {
-      librariesChanged = true;
       _list(
         t('libraries_combine'),
         again,
@@ -256,7 +253,6 @@ class _Settings {
           for (final (i, library) in libraries.indexed)
             _option(library.name ?? '', () {
               index = i;
-              librariesChanged = true;
               final sections = LibrarySection.of(library);
               _list(
                 library.name ?? '',

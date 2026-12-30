@@ -106,18 +106,13 @@ class _RulePageState extends State<_RulePage> {
     return true;
   }
 
-  /// The server replaces the whole rule, so it gets back everything it said.
-  void _save(Map<String, Object?> json) =>
-      unawaited(attempt(context, () => _liveTv.saveSeriesRule(SeriesTimerInfoDto(json))));
+  void _save(String field, Object value) =>
+      unawaited(attempt(context, () => _liveTv.saveSeriesRule(widget.rule.id!, field, value)));
 
   List<SettingRow> _newRows() {
     final rule = widget.rule;
-    final json = {...rule.json};
-    Observable<T> field<T extends Object>(String name, T value) => Observable(value)
-      ..listen((value) {
-        json[name] = value;
-        _save(json);
-      });
+    Observable<T> field<T extends Object>(String name, T value) =>
+        Observable(value)..listen((value) => _save(name, value));
 
     final keepUpTo = rule.keepUpTo ?? 0;
     return [
@@ -149,7 +144,7 @@ class _RulePageState extends State<_RulePage> {
         choices: {...episodeLimits, keepUpTo}.toList()..sort(),
         describe: (count) => count == 0 ? t('rule_keep_all') : plural('episode_count', count),
       ),
-      ...paddingRows(json, onChanged: _save),
+      ...paddingRows(rule.json, onChanged: _save),
       SettingRow(label: t('series_recording_cancel'), icon: AppIcons.close, onSelect: (_) => _cancel()),
     ];
   }

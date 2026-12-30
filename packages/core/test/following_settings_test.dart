@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:core/core.dart';
@@ -214,6 +215,45 @@ void main() {
     expect(sut.person.nextUpDays.value, 30);
     expect(sut.logger.errors, isEmpty);
     expect(server.writes, 0);
+  });
+
+  test('signing out just after a choice lets the server keep it before the TV forgets it', () async {
+    final tv = _Tv(server);
+    final reply = Completer<Object?>();
+    server.answers['GET $_path'] = reply;
+    tv.person.nextUpDays.value = 30;
+    final leaving = tv.sut.flush().then((_) {
+      tv.isKnown = false;
+      tv.store.values.clear();
+    });
+    await pumpEventQueue();
+    expect(server.to(_path).single.method, 'GET');
+    reply.complete({'Id': 'x', 'Client': 'everyfin', 'CustomPrefs': server.kept});
+    await leaving;
+    await pumpEventQueue();
+
+    expect(server.writes, 1);
+    expect(server.settings['next_up_days'], ['30', tv.now.millisecondsSinceEpoch]);
+    expect(tv.store.values, isEmpty);
+  });
+
+  test('signing out waits only a moment for a server that is away', () async {
+    final tv = _Tv(server);
+    server.answers['GET $_path'] = Completer<Object?>();
+    tv.person.nextUpDays.value = 30;
+
+    final waits = <Duration>[];
+    await runZoned(
+      () => FollowingSettings.finish(tv.store, _account),
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, ring) {
+          waits.add(duration);
+          return parent.createTimer(zone, Duration.zero, ring);
+        },
+      ),
+    ).timeout(const Duration(seconds: 1));
+
+    expect(waits, [lastReportLimit]);
   });
 
   test('nothing comes back to a TV that the person was removed from meanwhile', () async {

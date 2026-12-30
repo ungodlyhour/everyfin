@@ -393,6 +393,7 @@ class Services {
     await theirs?.signOut().timeout(lastReportLimit, onTimeout: () {});
     // Nobody would ever fetch what the server makes for them.
     await downloads?.of(account).takeBackNights().timeout(lastReportLimit, onTimeout: () {});
+    await FollowingSettings.finish(platform.store, account.id);
     if (!account.isSignedOut) {
       unawaited(
         openStreamsOf(account)

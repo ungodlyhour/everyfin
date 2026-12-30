@@ -93,6 +93,17 @@ extension HomePage on App {
         };
         final tick = Timer.periodic(const Duration(minutes: 1), (_) => session.home.renew());
         Timer? refresh;
+        void replace() {
+          if (!page.active) return;
+          if (page.bar == null || page.root.querySelector('.side') != null || rows.isNotEmpty && page.bar!.focused) {
+            page.whenBrowsing = replace;
+            return;
+          }
+          page.whenBrowsing = null;
+          tabs.preview = false;
+          present(home.visible.value ?? []);
+        }
+
         final stop = home.revision.listen((_) {
           if (pending != null) return;
           refresh?.cancel();
@@ -110,9 +121,7 @@ extension HomePage on App {
               revision = home.revision.value;
               return;
             }
-            if (!page.active || rows.isNotEmpty && page.bar?.focused == true) return;
-            tabs.preview = false;
-            present(visible);
+            replace();
           });
         });
         page.leave = () {
@@ -123,12 +132,8 @@ extension HomePage on App {
           cards.dispose();
           backdrop.dispose();
         };
-        pending?.then((_) {
-          if (page.active && page.bar?.focused == false && page.root.querySelector('.side') == null) {
-            present(session.home.shelves.visible.value ?? []);
-          }
-        });
-        if (!tabs.tabs.any((place) => place.name == t('live_tv'))) {
+        pending?.then((_) => replace());
+        if (tabs._live == null) {
           offerLive(session, page, tabs.addLive);
         }
         if (const String.fromEnvironment('MEASURE') != '') _mark('home');

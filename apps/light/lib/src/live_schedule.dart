@@ -152,8 +152,7 @@ extension SchedulePages on App {
       void resume() => seriesRule(session, id, back, at: at, timer: onList ? schedule?.index : null);
       final choices = <({web.HTMLElement button, Action press})>[];
       void change(String key, Object value) {
-        final updated = SeriesTimerInfoDto({...rule.json, key: value});
-        _save(page, () => tv.saveSeriesRule(updated), resume);
+        _save(page, () => tv.saveSeriesRule(id, key, value), resume);
       }
 
       void option<T extends Object>(String key, String label, T value, List<T> values, String Function(T) describe) {

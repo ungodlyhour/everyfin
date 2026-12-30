@@ -50,6 +50,18 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
     if (path === '/Items') state.queries.push(new URLSearchParams(search));
     if (state.offline && (path.startsWith('/LiveTv/') || ['/UserItems/Resume', '/Items/Latest', '/Shows/NextUp'].includes(path))) return send(500);
     if (path === '/LiveTv/Programs/Recommended') await state.holdOnNow;
+    if (path === '/LiveTv/Recordings' && state.holdRecording) {
+      state.waitingForRecording = true;
+      await state.holdRecording;
+    }
+    if (request.method === 'DELETE' && path.startsWith('/Playlists/')) {
+      state.removing = true;
+      await state.holdRemoval;
+    }
+    if (path === '/Users/Configuration' && state.holdOrder) {
+      state.ordering = true;
+      await state.holdOrder;
+    }
     if (path === '/UserViews') await state.holdViews;
     if (path === '/UserItems/Resume') await state.holdResume;
     if (state.holdItem && /^\/Items\/[^/]+$/.test(path)) {
@@ -65,11 +77,23 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
     if (path.endsWith('/Lyrics')) return json({ Lyrics: [
       { Text: 'First line', Start: 0, Cues: [{ Start: 0, EndPosition: 5 }, { Start: 20000000, EndPosition: 10 }] },
       { Text: 'Second line', Start: 100000000 },
+      { Text: 'No time' },
     ] });
     if (path === '/silent/System/Info/Public') return;
     let raw = '';
     for await (const part of request) raw += part;
     const body = raw && JSON.parse(raw);
+    if (path === '/DisplayPreferences/settings' && state.followed) {
+      if (body) {
+        state.saved = JSON.parse(body.CustomPrefs.settings);
+        return send(204);
+      }
+      const hold = state.holdSettings;
+      state.holdSettings = null;
+      if (hold) state.readingSettings = true;
+      await hold;
+      return json({ Id: 'settings', CustomPrefs: { settings: JSON.stringify(state.followed) } });
+    }
     if (live?.answer(path, search, body, json, send)) return;
     if (reply?.({ path, search, body, send, json, server })) return;
     if (path === '/report') {

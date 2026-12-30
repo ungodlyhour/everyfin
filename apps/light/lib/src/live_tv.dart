@@ -5,7 +5,11 @@ extension LiveTvPages on App {
   Future<void> offerLive(Session session, Page page, void Function(Place) show) async {
     if (session.profile.policy?.enableLiveTvAccess != true || !session.profile.canPlayMedia) return;
 
-    void offer() => show((name: t('live_tv'), open: (back) => _LivePlaces(this, session, back).start()));
+    void offer() => show((
+      id: session.liveLibraryId ?? 'live_tv',
+      name: t('live_tv'),
+      open: (back) => _LivePlaces(this, session, back).start(),
+    ));
     final isKnown = session.hasChannels;
     if (isKnown) offer();
     try {

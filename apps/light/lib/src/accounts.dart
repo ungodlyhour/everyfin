@@ -18,6 +18,7 @@ extension Accounts on App {
     if (accounts.active.value case final Account account) {
       accounts.leave(Absence.idle);
       final next = session = Session(platform, account, begin);
+      next.followLibraries(() => places?.rearrange());
       next.updateReading();
       next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
       home(next);

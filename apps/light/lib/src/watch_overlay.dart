@@ -27,7 +27,10 @@ class _Captions {
           : 'var(--subtitle-${color.name})';
     top.style.background = background;
     bottom.style.background = background;
-    bottom.style.bottom = '${person.subtitleHeight.value}%';
+    final height = person.subtitleHeight.value;
+    bottom.style
+      ..bottom = '$height%'
+      ..transform = 'translate(-50%, $height%)';
   }
 
   late bool original;

@@ -126,7 +126,7 @@ extension PlaylistPage on App {
         }
 
         page.hold = () {
-          if (lifted != null) return;
+          if (lifted != null || page.saving) return;
           final entry = entries[index];
           if (entry == null) return;
           final form = _choices(page, entry.name ?? '');
@@ -148,8 +148,13 @@ extension PlaylistPage on App {
             form.button(
               t('remove_from_playlist'),
               () => form.submit(() async {
-                await lists.remove(id, itemId: entry.id!, index: index);
-                if (form.page.active) resume();
+                page.saving = true;
+                try {
+                  await lists.remove(id, itemId: entry.id!, index: index);
+                  if (form.page.active || page.active) resume();
+                } finally {
+                  page.saving = false;
+                }
               }),
             );
           }
@@ -167,6 +172,7 @@ extension PlaylistPage on App {
             lifted = null;
             return draw(renew: true);
           }
+          if (page.saving) return;
           if (side) {
             if (key == Key.ok) return buttons[action].invoke();
             if (key == Key.right && total > 0) side = false;
@@ -188,6 +194,7 @@ extension PlaylistPage on App {
           draw(renew: lifted != null);
         };
         page.control = (request) {
+          if (page.saving) return;
           if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when total > 0)
             start(side ? 0 : index);
         };

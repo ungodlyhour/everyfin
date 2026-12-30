@@ -23,6 +23,13 @@ class Session {
   final SignInCheck _signIn;
   JellyfinClient get client => _signIn.client;
   List<BaseItemDto> views = [];
+  String? liveLibraryId;
+
+  void _setViews(List<BaseItemDto> latest) {
+    views = latest;
+    liveLibraryId = views.where((v) => v.collectionType == CollectionType.livetv).firstOrNull?.id ?? liveLibraryId;
+  }
+
   LastPlayed? played;
   Future<void>? refreshingHome;
   bool hidden = false;
@@ -118,6 +125,21 @@ class Session {
     ),
   );
 
+  void Function()? _stopViews;
+
+  void followLibraries(void Function() update) {
+    _stopViews = home.viewsRevision.listen((revision) async {
+      try {
+        final latest = await home.loadViews();
+        if (!_known() || revision != home.viewsRevision.value) return;
+        _setViews(latest);
+        update();
+      } on ApiException catch (error) {
+        platform.log.debug('Could not refresh the libraries: $error');
+      }
+    });
+  }
+
   Future<List<Shelf>> loadHome() async {
     if (_kept?.readLeft() != null) playback.returnLeft();
     if (home.shelves.failure != null) {
@@ -125,7 +147,7 @@ class Session {
     } else {
       // Home needs both answers to arrange the shelves. Let them travel together.
       unawaited(profile.load());
-      views = await home.loadViews();
+      _setViews(await home.loadViews());
       await home.shelves.answer;
       // The first rows are in order already. Wait for the rest only if
       // nothing here can be opened on this TV.
@@ -148,7 +170,7 @@ class Session {
     client: client,
     accountId: account.id,
     now: platform.clock.now,
-    isKnown: _known,
+    isKnown: () => platform.accounts.find(account.id)?.token == account.token,
     logger: platform.log,
   );
   late final preferences = PersonPreferences(settings, account.id);
@@ -254,6 +276,7 @@ class Session {
   Future<void> close() => _ending ??= _close();
 
   Future<void> _close() async {
+    _stopViews?.call();
     _signIn.close();
     names.stop();
     home.shelves.dispose();
@@ -264,13 +287,27 @@ class Session {
   }
 
   Future<void> signOut() async {
+    final known = platform.accounts.find(account.id);
     await close();
-    unawaited(
-      _streams
-          .whenReturned(account.token)
-          .then((_) => client.session.reportSessionEnded())
-          .onError<Exception>((_, _) {}),
-    );
-    await platform.accounts.remove(account);
+    if (known != null && known.token == account.token) await forget(platform, known);
+  }
+
+  static Future<void> forget(LightPlatform platform, Account account) async {
+    await FollowingSettings.finish(platform.store, account.id);
+    final accounts = platform.accounts;
+    accounts.reread();
+    final current = accounts.find(account.id);
+    if (current == null || current.token != account.token || current.pin != account.pin) return;
+    final route = accounts.addressesOf(account.serverId);
+    if (route != null && !account.isSignedOut) {
+      final client = platform.client(route, token: account.token);
+      final streams = _byServer[account.serverId];
+      unawaited(
+        (streams?.whenReturned(account.token) ?? Future<void>.value())
+            .then((_) => client.session.reportSessionEnded())
+            .onError<Exception>((_, _) {}),
+      );
+    }
+    await accounts.remove(account);
   }
 }

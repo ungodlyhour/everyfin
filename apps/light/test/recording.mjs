@@ -28,7 +28,8 @@ export function recordingFixture(sample) {
   };
 }
 
-export async function checkRecording({run, press, wait, see, advance, text, live, keyEvent, shot}) {
+export async function checkRecording({run, press, wait, see, advance, text, server, keyEvent, shot}) {
+  const { live } = server;
   await see('.navigation [data-library=livetv]');
   for (let i = 0; i < 12 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
   const index = await run('Array.from(document.querySelectorAll(".navigation .button")).findIndex(b => b.textContent === "Recordings")');
@@ -52,7 +53,7 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await press('Right', 'Enter');
   await wait('tv.time > 1500');
   await press('Down');
-  assert.equal(await text('.options .selected'), 'Go to live');
+  assert.equal(await run("document.querySelector('.options .selected').title"), 'Go to live');
   await shot?.('go-to-live');
   await press('Enter');
   await advance(500);
@@ -85,6 +86,20 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await press('Enter');
   await see('.item-menu .selected');
   assert.equal(await text('.item-menu .selected'), 'Live');
+  let release;
+  server.holdRecording = new Promise(resolve => release = resolve);
+  await run('performance.clearResourceTimings()');
+  await press('Down', 'Enter');
+  await wait(() => server.waitingForRecording);
+  await run('visible(false)');
+  release();
+  await wait("performance.getEntriesByType('resource').some(r => r.name.includes('/LiveTv/Recordings?'))");
+  await run('new Promise(requestAnimationFrame)');
+  assert.ok(await run("!!document.querySelector('.guide')"), 'A late recording started while hidden');
+  await run('visible(true)');
+  await see('.guide .live-cell.selected');
+  await press('Enter');
+  await see('.item-menu .selected');
   await press('Down', 'Enter');
   await wait("tv.state === 'playing'");
   assert.equal(await run('tv.time'), 0);

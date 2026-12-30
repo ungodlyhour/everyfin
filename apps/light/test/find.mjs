@@ -5,6 +5,15 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 
 const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin', 0, {
+  reply({ path, search, server, json }) {
+    const query = new URLSearchParams(search);
+    if (path !== '/Items' || query.get('sortBy') !== 'Random') return;
+    const list = server.library.items.get(query.get('parentId'));
+    if (list?.Type !== 'Playlist') return;
+    const items = list.Holds.map(id => server.library.items.get(id)).reverse();
+    json({ Items: items, TotalRecordCount: items.length });
+    return true;
+  },
   prepare({ items, views }) {
     const films = views.find(view => view.CollectionType === 'movies');
     const collection = items.find(item => item.Type === 'BoxSet');
@@ -347,6 +356,26 @@ async function playLibrary() {
   console.log('A short list has no letters, plays in order and can be shuffled');
 }
 
+async function shufflePlaylist() {
+  onTV = true;
+  page = await openBrowser(browser, server.origin, { early: tv });
+  await signIn();
+  await bar('Music');
+  await see('.grid .card.selected');
+  await press('up', 'right', 'right', 'ok');
+  await includes('.grid .card.selected', 'Quiet Evening');
+  await press('ok');
+  await includes('.playlist .entry.selected', 'Morning Mood');
+  const songs = await run("Array.from(document.querySelectorAll('.entries .entry .name'), e => e.textContent)");
+  await press('left', 'down', 'ok');
+  await see('.listening .playPause.selected');
+  await wait("state === 'PLAYING'");
+  assert.ok(await run("!!document.querySelector('.controls .shuffle.on')"), 'Shuffle must be on for the playlist');
+  await press('left', 'left', 'ok', 'left', 'ok');
+  await see('.song-queue .option-label');
+  assert.deepEqual(await run("Array.from(document.querySelectorAll('.song-queue .option-label'), e => e.textContent)"), songs);
+}
+
 async function play() {
   onTV = true;
   // The sample episode also uses a full-screen display rectangle.
@@ -393,11 +422,19 @@ async function play() {
   await see('.listening.beside .controls .playPause.selected');
   assert.equal(await run("document.querySelectorAll('.controls .button').length"), 9);
   assert.match(await text('.sung'), /First/);
+  await press('pause');
+  await wait("state === 'PAUSED'");
   await press('up');
   await see('.song-timeline.selected');
   await press('up', 'down');
   assert.match(await text('.verse.reading'), /Second/);
-  await press('left', 'down', 'left', 'left', 'left', 'ok', 'up', 'up');
+  await press('down', 'ok');
+  assert.match(await text('.verse.reading'), /No time/);
+  assert.equal(await run('state'), 'PAUSED');
+  await press('up');
+  await press('ok');
+  await wait("state === 'PLAYING'");
+  await press('left', 'left', 'left', 'ok', 'up', 'up');
   await see('.song-queue .selected');
   await press('down', 'right');
   await see('.listening .drawer .selected');
@@ -570,7 +607,7 @@ async function play() {
     await see(switchPerson ? '.home .card.selected' : '.people');
     if (switchPerson) assert.equal(await text('.bar .button'), 'Sam');
   }
-  assert.ok(server.requests.includes('/Sessions/Logout'));
+  await wait(() => server.requests.includes('/Sessions/Logout'));
   console.log('Changing person and signing out stop music and wait for its report');
 }
 
@@ -601,7 +638,7 @@ async function lateMusic(dismiss = false) {
 }
 
 try {
-  for (const test of [find, play, playLibrary, lateMusic, () => lateMusic(true)]) {
+  for (const test of [find, play, shufflePlaylist, playLibrary, lateMusic, () => lateMusic(true)]) {
     try {
       await test();
       assert.deepEqual(page.problems, []);

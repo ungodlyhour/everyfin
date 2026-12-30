@@ -431,12 +431,25 @@ class LiveTv {
   /// Calls off everything a rule would record. What was recorded so far is kept.
   Future<void> cancelSeriesRule(String id) => _changing(() => _client.liveTv.cancelSeriesTimer(timerId: id));
 
-  /// Takes the whole timer, because the server replaces what it has.
-  Future<void> saveTimer(TimerInfoDto timer) =>
-      _changing(() => _client.liveTv.updateTimer(timerId: timer.id!, body: timer));
+  /// Jellyfin replaces the whole timer. Read it just before applying this one choice, including
+  /// any previous choice still on its way from this TV.
+  Future<void> saveTimer(String id, String field, Object value) => _edit(() async {
+    final timer = await getTimer(id);
+    await _client.liveTv.updateTimer(timerId: id, body: TimerInfoDto({...timer.json, field: value}));
+  });
 
-  Future<void> saveSeriesRule(SeriesTimerInfoDto rule) =>
-      _changing(() => _client.liveTv.updateSeriesTimer(timerId: rule.id!, body: rule));
+  Future<void> saveSeriesRule(String id, String field, Object value) => _edit(() async {
+    final rule = await getSeriesRule(id);
+    await _client.liveTv.updateSeriesTimer(timerId: id, body: SeriesTimerInfoDto({...rule.json, field: value}));
+  });
+
+  Future<void> _edits = Future.value();
+
+  Future<void> _edit(Future<void> Function() change) {
+    final saved = _edits.then((_) => _changing(change));
+    _edits = saved.then<void>((_) {}, onError: (_) {});
+    return saved;
+  }
 
   /// Also looks again after a failure, which often means that things were not as they seemed.
   Future<void> _changing(Future<void> Function() change) async {

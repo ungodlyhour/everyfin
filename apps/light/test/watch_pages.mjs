@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 import { television, watchAnswers, watchLibrary } from './watch_tv.mjs';
+import { checkSwitch, checkRows, checkOrder } from './interruptions.mjs';
 import { checkPlaylist } from './places.mjs';
 import { recordingFixture, checkRecording } from './recording.mjs';
 
@@ -221,9 +222,11 @@ async function checkFilm() {
   assert.match(await text('.watch-info'), /original file/);
   await more('Playback information');
   await press('Down', 'Right', 'Enter', 'Down', 'Enter');
-  await wait("document.querySelector('.lower').textContent === 'Across the river'");
+  await wait("document.querySelector('.lower').textContent === 'Across\\nthe river'");
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '40px');
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).color"), 'rgb(255, 228, 92)');
+  assert.ok(await run(`document.querySelector('.lower').getBoundingClientRect().top >=
+    document.querySelector('.captions').getBoundingClientRect().top - 1`), 'Top subtitles must stay inside the picture');
   await more('Subtitle timing and style');
   await press('Enter', 'Left');
   assert.match(await text('.drawer .selected'), /earlier/i);
@@ -244,7 +247,7 @@ async function checkFilm() {
   await advance(9000);
   assert.equal(await text('.lower'), 'In the valley');
   await press('Right', 'Enter');
-  assert.equal(await text('.lower'), 'Across the river');
+  assert.equal(await text('.lower'), 'Across\nthe river');
   await press('Down', 'Right', 'Enter', 'Up', 'Enter');
   assert.equal(await text('.lower'), '');
   await keyEvent('Right', 'keyDown');
@@ -405,13 +408,17 @@ try {
     }
   } else {
     await checkHome();
+    const controls = {run, press, see, text, server, wait, advance};
+    await checkRows(controls);
+    await checkOrder(controls);
     await checkFilm();
     await checkClose();
     await checkEpisodes();
     await press('Escape', 'Escape');
     await see('.home .card.selected');
-    await checkPlaylist({ run, press, wait, see, advance, text, keyEvent });
-    await checkRecording({ run, press, wait, see, advance, text, live: server.live, keyEvent, shot });
+    await checkPlaylist({ run, press, wait, see, advance, text, keyEvent, server });
+    await checkRecording({ run, press, wait, see, advance, text, server, keyEvent, shot });
+    await checkSwitch(controls);
   }
   assert.deepEqual(page.problems, []);
 } catch (error) {

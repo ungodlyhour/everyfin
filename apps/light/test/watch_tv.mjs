@@ -30,6 +30,7 @@ export function television(measuring, account) {
       return true;
     };
     localStorage.setItem(account + '/resume_step_back', '3');
+    localStorage.setItem(account + '/subtitle_height', '100');
     localStorage.setItem(account + '/subtitle_size', '125');
     localStorage.setItem(account + '/subtitle_color', 'yellow');
   }
@@ -135,7 +136,7 @@ export function watchAnswers(requests) {
       json({ TrackEvents: [
         { StartPositionTicks: 0, EndPositionTicks: 300000000, Text: '{\\an8}Above\\N{\\i1}the hills' },
         { StartPositionTicks: 0, EndPositionTicks: 300000000, Text: '<b>In the valley</b>' },
-        { StartPositionTicks: 300000000, EndPositionTicks: 72000000000, Text: 'Across the river' },
+        { StartPositionTicks: 300000000, EndPositionTicks: 72000000000, Text: 'Across\nthe river' },
       ] });
     } else if (path.startsWith('/MediaSegments/')) {
       json({ Items: [{ Type: 'Intro', StartTicks: 900000000, EndTicks: 1100000000 }] });

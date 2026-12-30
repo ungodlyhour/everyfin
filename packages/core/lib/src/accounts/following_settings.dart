@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../ports.dart';
 
 /// The settings that follow a person to every TV they sign in on. Kept on this TV, which is what the app goes by, and
@@ -21,7 +22,7 @@ class FollowingSettings implements KeyValueStore {
     required Logger logger,
   }) : _store = store,
        _client = client,
-       _prefix = '$accountId/',
+       _accountId = accountId,
        _now = now,
        _isKnown = isKnown,
        _logger = logger;
@@ -86,7 +87,18 @@ class FollowingSettings implements KeyValueStore {
 
   final KeyValueStore _store;
   final JellyfinClient _client;
-  final String _prefix;
+  final String _accountId;
+  String get _prefix => '$_accountId/';
+
+  /// What was chosen here and is on its way. Whoever is being removed may have left their session already.
+  static final _sending = <({KeyValueStore store, String id, Future<void> sent})>{};
+
+  /// Lets the server have what [accountId] chose, before their sign-in ends. One that is away keeps nobody waiting.
+  static Future<void> finish(KeyValueStore store, String accountId) => Future.wait([
+    for (final pending in _sending)
+      if (identical(pending.store, store) && pending.id == accountId) pending.sent,
+  ]).timeout(lastReportLimit, onTimeout: () => const []);
+
   final DateTime Function() _now;
 
   /// Whether the person is still on this TV. If not, nothing of theirs may come back to it.
@@ -119,15 +131,19 @@ class FollowingSettings implements KeyValueStore {
     final changes = _changes;
     // Newer than all this TV has seen, even when its clock is wrong.
     changes[name] = max(_now().millisecondsSinceEpoch, (changes[name] ?? 0) + 1);
-    await Future.wait([_store.write(key, value), _writeChanges(changes)]);
-    unawaited(sync());
+    final saved = Future.wait([_store.write(key, value), _writeChanges(changes)]);
+    final sent = saved.then<void>((_) => sync(), onError: (_) {});
+    final pending = (store: _store, id: _accountId, sent: sent);
+    _sending.add(pending);
+    unawaited(sent.whenComplete(() => _sending.remove(pending)));
+    await saved;
   }
 
   @override
   Future<void> removeAll(String prefix) => _store.removeAll(prefix);
 
   @override
-  Future<void> flush() => _store.flush();
+  Future<void> flush() => Future.wait([_store.flush(), finish(_store, _accountId)]);
 
   /// Calls [onChange] when the setting behind [key] was changed on another TV.
   void listen(String key, void Function() onChange) {

@@ -59,7 +59,7 @@ export async function checkPlaces({ bar, press, see, text, includes, run }) {
   assert.equal(await run('document.querySelectorAll(".selected").length'), 1);
 }
 
-export async function checkPlaylist({ run, press, wait, see, advance, text, keyEvent }) {
+export async function checkPlaylist({ run, press, wait, see, advance, text, keyEvent, server }) {
   await see('.home .card.selected');
   for (let i = 0; i < 12 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
   const index = await run('Array.from(document.querySelectorAll(".navigation .button")).findIndex(b => b.textContent === "Playlists")');
@@ -88,6 +88,22 @@ export async function checkPlaylist({ run, press, wait, see, advance, text, keyE
   await press('Escape');
   await see('.playlist .entry.selected');
   assert.match(await text('.entry.selected'), /Spring/);
+  let release;
+  server.holdRemoval = new Promise(resolve => release = resolve);
+  await keyEvent('Enter', 'keyDown');
+  await advance(500);
+  await keyEvent('Enter', 'keyUp');
+  await see('.item-menu .selected');
+  for (let i = 0; i < 6 && await text('.item-menu .selected') !== 'Remove from this playlist'; i++) await press('Down');
+  assert.equal(await text('.item-menu .selected'), 'Remove from this playlist');
+  await press('Enter');
+  await wait(() => server.removing);
+  await press('Escape');
+  await see('.playlist .entry.selected');
+  release();
+  await wait("document.querySelector('.playlist .facts') && document.querySelector('.playlist .facts').textContent.includes('3 items')");
+  await see('.playlist .entry.selected');
+  assert.doesNotMatch(await text('.entries'), /Spring/);
   await press('Escape');
   await see('.grid .card.selected');
   await press('Escape');

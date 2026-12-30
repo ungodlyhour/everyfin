@@ -123,6 +123,7 @@ extension People on App {
       page.press = previous;
       bar!.enter();
       bar.under = saved;
+      page.whenBrowsing?.call();
     }
 
     page.press = (key) {
@@ -175,7 +176,11 @@ extension People on App {
       t('pin_for', {'name': known.userName}),
       back,
       (_) => proceed(),
-      accepts: (typed) => accounts.find(known.id)?.pin == typed,
+      accepts: (typed) {
+        accounts.reread();
+        final current = accounts.find(known.id);
+        return current?.token == known.token && current?.pin == typed;
+      },
     );
   }
 
@@ -196,25 +201,28 @@ extension People on App {
   }
 
   void _remove(Account account, Action back) {
-    Future<void> remove() async {
+    Future<void> remove(Account account) async {
       if (session?.account.id == account.id) return begin(signOut: true);
       final waiting = open('loading', () {});
-      final route = accounts.addressesOf(account.serverId);
-      if (route != null && !account.isSignedOut) {
-        unawaited(
-          platform.client(route, token: account.token).session.reportSessionEnded().onError<Exception>((_, _) {}),
-        );
-      }
-      await accounts.remove(account);
+      await Session.forget(platform, account);
       if (!waiting.active) return;
       if (accounts.all.value.isEmpty) return begin();
       back();
     }
 
-    if (account.pin != null && !account.isSignedOut) return _checked(account, back, remove);
+    if (account.pin != null && !account.isSignedOut) return _checked(account, back, () => remove(account));
     final form = menu('remove-person', t('remove_question', {'name': account.userName}), back);
     form.button(t('cancel'), back);
-    form.button(t('remove'), remove);
+    form.button(t('remove'), () {
+      accounts.reread();
+      final current = accounts.find(account.id);
+      if (current == null || current.token != account.token) return lock();
+      if (current.isSignedOut) {
+        unawaited(remove(current));
+        return;
+      }
+      _checked(current, back, () => remove(current));
+    });
   }
 
   void _tell(String message, Action back) {

@@ -100,11 +100,14 @@ class MusicStrip {
     page.highlight(_bar);
   }
 
-  Future<void> playMix(BaseItemDto item) async {
-    final start = session.listening.playMix(item);
+  Future<void> playMix(BaseItemDto item) =>
+      _openAfter(session.listening.playMix(item).then((_) => song?.id == item.id));
+
+  Future<void> shuffle(BaseItemDto item) => _openAfter(session.listening.play(item, isShuffled: true));
+
+  Future<void> _openAfter(Future<bool> start) async {
     final request = _opening = session.player.asked.value;
-    await start;
-    if (_opening == request && session.player.asked.value == request && song?.id == item.id && page.active) open();
+    if (await start && _opening == request && session.player.asked.value == request && page.active) open();
   }
 
   void open() {

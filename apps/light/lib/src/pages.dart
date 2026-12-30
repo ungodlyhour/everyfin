@@ -105,6 +105,7 @@ class App {
   Places? places;
 
   bool away = false;
+  int absences = 0;
   bool noticePress() {
     if (away) return true;
     if (accounts.comeBack(Absence.idle, isPlaying: session?.isMoving ?? false)) {
@@ -209,6 +210,7 @@ class App {
       saver.idle.isInSight = !hidden;
       session?.hidden = hidden;
       if (hidden) {
+        absences++;
         accounts.leave(Absence.outOfSight);
         current?.cancelHold();
         current?.onHide?.call();
@@ -276,6 +278,7 @@ class App {
         page.highlight(focus);
         if (focus?.classList.contains('card') == true) focus!.classList.add('enlarged');
         page.press = previous;
+        page.whenBrowsing?.call();
       } else {
         final yes = key == Key.down || key == Key.right;
         exit.className = yes ? 'button selected' : 'button';
@@ -325,7 +328,7 @@ class Page {
   }
 
   bool saving = false;
-  Action? hold, enterContent;
+  Action? hold, enterContent, whenBrowsing;
   Timer? _held;
   void beginHold() {
     cancelHold();

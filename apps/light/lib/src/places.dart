@@ -1,18 +1,18 @@
 part of 'pages.dart';
 
-typedef Place = ({String name, void Function(Action back) open});
+typedef Place = ({String id, String name, void Function(Action back) open});
 
 /// The horizontal line outlives the pages it previews. A menu, in contrast,
 /// only opens on OK and leaves the last page underneath it.
 class Places {
   Places(this.app, this.session, this.showHome) {
     tabs.addAll([
-      (name: session.account.userName, open: app.people),
-      (name: t('search'), open: (back) => app.searchPage(session, back)),
-      (name: t('home'), open: (_) => showHome()),
-      for (final view in session.views.where(canBrowse)) (name: view.name ?? '', open: (back) => _visit(view, back)),
-      (name: t('favorites'), open: (back) => app.favorites(session, back)),
-      (name: t('settings'), open: (back) => app.settings(session, back)),
+      (id: 'person', name: session.account.userName, open: app.people),
+      (id: 'search', name: t('search'), open: (back) => app.searchPage(session, back)),
+      (id: 'home', name: t('home'), open: (_) => showHome()),
+      ..._libraries(),
+      (id: 'favorites', name: t('favorites'), open: (back) => app.favorites(session, back)),
+      (id: 'settings', name: t('settings'), open: (back) => app.settings(session, back)),
     ]);
   }
 
@@ -21,6 +21,27 @@ class Places {
   final Action showHome;
   static const home = 2;
   final tabs = <Place>[];
+  Place? _live;
+  _Bar? _mounted;
+
+  Iterable<Place> _libraries() => [
+    for (final view in session.views.where(canBrowse))
+      (id: view.id!, name: view.name ?? '', open: (back) => _visit(view, back)),
+  ];
+
+  void rearrange() {
+    final showing = tabs[current].id;
+    final focus = tabs[at].id;
+    tabs.replaceRange(home + 1, tabs.length - 2, _libraries());
+    if (_live case final live? when _showLive) tabs.insert(_liveIndex, live);
+    int find(String id) => tabs.indexWhere((place) => place.id == id);
+    current = find(showing);
+    if (current < 0) current = home;
+    at = find(focus);
+    if (at < 0) at = current;
+    _mounted?.rearrange();
+  }
+
   int current = home;
   int at = home;
   bool preview = false;
@@ -41,16 +62,26 @@ class Places {
     showHome();
   }
 
-  void addLive(Place live) {
+  // A server can offer channels without a separate library. Once a library
+  // has been offered, respect the person's choice to hide it.
+  bool get _showLive => session.profile.user.value?.configuration?.myMediaExcludes.contains(_live?.id) != true;
+
+  int get _liveIndex {
     final index = session.views.indexWhere((v) => v.collectionType == CollectionType.livetv);
-    final place = index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(canBrowse).length;
+    return index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(canBrowse).length;
+  }
+
+  void addLive(Place live) {
+    _live = live;
+    if (!_showLive) return;
+    final place = _liveIndex;
     if (current >= place) current++;
     if (at >= place) at++;
     tabs.insert(place, live);
-    app.current?.bar?.insert(place);
+    _mounted?.insert(place);
   }
 
-  _Bar mount(Page page) => _Bar(this, page);
+  _Bar mount(Page page) => _mounted = _Bar(this, page);
 }
 
 class _Bar {
@@ -102,13 +133,27 @@ class _Bar {
       add(button, 'glyph $icon');
       button.setAttribute('data-$icon', '');
     } else if (i > Places.home) {
-      final view = places.session.views.where((v) => v.name == place.name).firstOrNull;
+      final view = places.session.views.where((v) => v.id == place.id).firstOrNull;
       button.setAttribute('data-library', view?.collectionType?.value ?? '');
     }
     if (i == places.current && places.current == places.at) button.classList.add('current');
   }
 
+  void rearrange() {
+    for (final button in buttons.getRange(Places.home + 1, buttons.length - 2)) {
+      button.remove();
+    }
+    buttons.removeRange(Places.home + 1, buttons.length - 2);
+    for (var i = Places.home + 1; i < places.tabs.length - 2; i++) {
+      insert(i);
+    }
+    offset = 0;
+    _position(buttons[places.at]);
+    if (focused && page.bar == this) page.highlight(buttons[places.at]);
+  }
+
   void dispose() {
+    places._mounted = null;
     _stop();
     _minute.cancel();
     _change?.cancel();
@@ -124,6 +169,10 @@ class _Bar {
   void _select() {
     final button = buttons[places.at];
     page.highlight(button);
+    _position(button);
+  }
+
+  void _position(web.HTMLElement button) {
     final width = track.parentElement!.clientWidth;
     final left = button.offsetLeft;
     final right = left + button.offsetWidth;
@@ -140,6 +189,7 @@ class _Bar {
         page.select(under);
         if (!places.down) page.enterContent?.call();
         if (places.current == Places.home) under?.classList.add('enlarged');
+        page.whenBrowsing?.call();
       }
       return;
     }

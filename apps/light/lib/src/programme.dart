@@ -62,17 +62,20 @@ extension ProgrammePages on App {
   void fromBeginning(Session session, Programme show, Action back, Action live) {
     final tv = session.liveTv;
     final page = current!;
+    final before = absences;
+    bool wanted() => page.active && !away && absences == before;
     BaseItemDto? recording;
     _save(
       page,
       () async {
         recording = await tv.findRunningRecording(show);
-        if (recording == null && page.active) {
+        if (recording == null && wanted()) {
           _notice(page, t('recording_starting'));
-          recording = await tv.waitForRecording(show, isWanted: () => page.active);
+          recording = await tv.waitForRecording(show, isWanted: wanted);
         }
       },
       () {
+        if (!wanted()) return;
         if (recording != null) return watchRecording(session, recording!, back);
         live();
         _notice(current!, t('recording_no_start'));
@@ -196,7 +199,7 @@ extension ProgrammePages on App {
             menu.button('$label   ${_duration(seconds)}', () {
               _pick(menu.page, label, seconds, _seconds(seconds), _duration, (chosen) {
                 menu.page.back();
-                _save(page, () => tv.saveTimer(TimerInfoDto({...timer.json, key: chosen})), () => checkTimer(options));
+                _save(page, () => tv.saveTimer(show.timerId!, key, chosen), () => checkTimer(options));
               });
             });
           }

@@ -24,6 +24,51 @@ void main() {
       });
     }
 
+    for (final series in [true, false]) {
+      final path = '/LiveTv/${series ? 'SeriesTimers' : 'Timers'}/id';
+      test('changing the start of ${series ? 'a series' : 'one showing'} keeps choices from another TV', () async {
+        final other = series ? 'KeepUpTo' : 'PostPaddingSeconds';
+        final kept = <String, Object?>{'Id': 'id', other: 3, 'PrePaddingSeconds': 60};
+        final ctx = LiveTvContext(
+          answers: {
+            'GET $path': () => {...kept},
+            'POST $path': 204,
+          },
+        );
+        final tv = ctx.liveTv;
+        final original = series ? (await tv.getSeriesRule('id')).json : (await tv.getTimer('id')).json;
+        expect(original[other], 3);
+        kept[other] = 6;
+        if (series) {
+          await tv.saveSeriesRule('id', 'PrePaddingSeconds', 120);
+        } else {
+          await tv.saveTimer('id', 'PrePaddingSeconds', 120);
+        }
+
+        expect(ctx.bodies(path).single, {...kept, 'PrePaddingSeconds': 120});
+      });
+    }
+
+    test('two quick changes to one rule keep both choices', () async {
+      const path = '/LiveTv/SeriesTimers/id';
+      Map<String, Object?> kept = {'Id': 'id'};
+      final ctx = LiveTvContext(
+        answers: {
+          'GET $path': () => kept,
+          'POST $path': (ApiRequest request) {
+            kept = request.body! as Map<String, Object?>;
+            return null;
+          },
+        },
+      );
+      await Future.wait([
+        ctx.liveTv.saveSeriesRule('id', 'RecordNewOnly', true),
+        ctx.liveTv.saveSeriesRule('id', 'KeepUpTo', 3),
+      ]);
+
+      expect(kept, {'Id': 'id', 'RecordNewOnly': true, 'KeepUpTo': 3});
+    });
+
     for (final (name, policy, expected) in [
       ('nobody until the server says so', null, false),
       ('those who are allowed to', {'EnableLiveTvManagement': true}, true),

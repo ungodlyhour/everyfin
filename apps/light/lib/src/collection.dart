@@ -182,6 +182,12 @@ extension CollectionPage on App {
     int index = 0,
     BaseItemDto? entry,
   }) {
+    if (shuffle && item.type == BaseItemKind.playlist && item.isHeard) {
+      if (!session.profile.canPlayMedia) return;
+      final strip = music ??= MusicStrip(this, session);
+      unawaited(strip.shuffle(item));
+      return;
+    }
     final lineups = Lineups(client: session.client, library: session.library);
     load(
       () => shuffle

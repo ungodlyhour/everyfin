@@ -59,7 +59,7 @@ Future<void> showRecordingOptions(BuildContext context, String timerId) async {
       rows: [
         ...paddingRows(
           timer!.json,
-          onChanged: (changed) => unawaited(attempt(context, () => liveTv.saveTimer(TimerInfoDto(changed)))),
+          onChanged: (key, value) => unawaited(attempt(context, () => liveTv.saveTimer(timerId, key, value))),
         ),
         SettingRow(
           label: t('recording_cancel'),
@@ -74,9 +74,8 @@ Future<void> showRecordingOptions(BuildContext context, String timerId) async {
   );
 }
 
-/// The two rows a single recording and a rule for a series have in common. [json] is either of them,
-/// and is changed along with the choices.
-List<SettingRow> paddingRows(Map<String, Object?> json, {required ValueChanged<Map<String, Object?>> onChanged}) => [
+/// The two rows a single recording and a rule for a series have in common.
+List<SettingRow> paddingRows(Map<String, Object?> json, {required void Function(String, int) onChanged}) => [
   for (final (key, label) in [
     ('PrePaddingSeconds', t('recording_start_early')),
     ('PostPaddingSeconds', t('recording_stop_late')),
@@ -88,13 +87,10 @@ SettingRow _paddingRow(
   Map<String, Object?> json,
   String key, {
   required String label,
-  required ValueChanged<Map<String, Object?>> onChanged,
+  required void Function(String, int) onChanged,
 }) {
   final minutes = Observable(((json[key] as num?) ?? 0) ~/ Duration.secondsPerMinute)
-    ..listen((minutes) {
-      json[key] = minutes * Duration.secondsPerMinute;
-      onChanged(json);
-    });
+    ..listen((minutes) => onChanged(key, minutes * Duration.secondsPerMinute));
   return SettingRow.choice(
     minutes,
     label: label,
