@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/live_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -23,6 +24,8 @@ import 'programme_screen.dart';
 import 'programme_sheet.dart';
 import 'recording_options.dart';
 import 'series_rule_screen.dart';
+
+export 'package:core/live_words.dart' show describeChannelFilter;
 
 void openChannel(BuildContext context, String channelId) => unawaited(
   Navigator.of(context).push(
@@ -328,23 +331,6 @@ Future<void> _showRecordingMenu(BuildContext context, String timerId) {
 Future<void> showChannelMenu(BuildContext context, BaseItemDto channel) =>
     showActionMenu(context, title: channel.name ?? '', actions: channelActions(context, channel));
 
-/// Without sport and news. The server finds no channels for those.
-const _channelFilters = [
-  ChannelFilter.all,
-  ChannelFilter.favorites,
-  ChannelFilter.movies,
-  ChannelFilter.series,
-  ChannelFilter.kids,
-];
-
-String describeChannelFilter(ChannelFilter filter) => switch (filter) {
-  ChannelFilter.favorites => t('channels_favorites'),
-  ChannelFilter.movies => t('channels_movies'),
-  ChannelFilter.series => t('channels_series'),
-  ChannelFilter.kids => t('channels_kids'),
-  _ => t('channels_all'),
-};
-
 /// What stands where [filter] leaves no channels. A phone or a tablet keeps that choice, so there someone can come to an
 /// empty list long after choosing it.
 String describeNoChannels(BuildContext context, ChannelFilter filter) => switch (filter) {
@@ -357,5 +343,5 @@ Future<ChannelFilter?> chooseChannelFilter(BuildContext context, ChannelFilter s
   context,
   title: t('channels'),
   selected: selected,
-  options: [for (final filter in _channelFilters) Option(value: filter, label: describeChannelFilter(filter))],
+  options: [for (final filter in channelFilters) Option(value: filter, label: describeChannelFilter(filter))],
 ))?.value;

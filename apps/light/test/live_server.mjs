@@ -23,11 +23,13 @@ export function liveServer(library, server) {
   const state = { held: [], opens: [], returned: [], batches: [], reject: false, hold: false, channels: library.channels };
   state.denyAccess = () => library.policy.EnableLiveTvAccess = false;
   state.answer = (path, search, body, json, send) => {
+    if (path.startsWith('/DisplayPreferences/') && body.CustomPrefs) state.preferences = body.CustomPrefs;
     if (state.empty && path === '/LiveTv/Channels') {
       state.emptyAsked = true;
       json({ Items: [], TotalRecordCount: 0 });
       return true;
     }
+    if (path === '/LiveTv/Timers' && body.ProgramId) state.recorded = body.ProgramId;
     if (path === '/LiveTv/GuideInfo') {
       json({ EndDate: new Date(Date.now() + 48 * 3600000).toISOString() });
       return true;
@@ -37,7 +39,10 @@ export function liveServer(library, server) {
       const until = Math.min(Date.parse(body.MaxStartDate), Date.now() + 48 * 3600000);
       const shows = server.guide.list(body.ChannelIds, Date.parse(body.MinEndDate), until);
       for (const show of shows) programmes.set(show.id, show);
-      const reply = () => json({ Items: shows.map(show => server.guide.describe(show)) });
+      const reply = () => json({ Items: shows.map(show => ({
+        ...server.guide.describe(show),
+        ...(state.recorded === show.id && server.recordings.noteOf(show.id)),
+      })) });
       if (state.holdGuide) state.held.push(reply);
       else reply();
       return true;

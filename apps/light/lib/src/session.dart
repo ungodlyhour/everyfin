@@ -120,6 +120,8 @@ class Session {
     if (home.shelves.failure != null) {
       await home.shelves.load();
     } else {
+      // Home needs both answers to arrange the shelves. Let them travel together.
+      unawaited(profile.load());
       views = await home.loadViews();
       final folders = _recordings();
       await home.shelves.answer;

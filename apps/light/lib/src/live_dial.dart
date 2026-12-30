@@ -11,6 +11,7 @@ class _LiveDial {
   late web.HTMLElement text, choice;
   Action? cancel;
   bool get open => box != null;
+  bool get watch => live.listing == null || keys != null && !live.listing!.guideMode;
   Remote? keys;
   final buttons = <web.HTMLElement>[];
 
@@ -27,7 +28,7 @@ class _LiveDial {
     _begin();
     keys = Remote([3, 3, 3, 3]);
     final grid = add(box!, 'live-pad');
-    final confirm = live.listing == null ? t('watch') : t('go_to');
+    final confirm = watch ? t('watch') : t('go_to');
     for (final label in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', confirm]) {
       buttons.add(add(grid, 'button', label));
     }
@@ -40,8 +41,14 @@ class _LiveDial {
     final opened = box;
     dial.open(digit, goesByItself: keys == null).then((channel) {
       if (opened != box) return;
+      final tune = watch;
       close();
-      if (channel != null) live.choose(channel);
+      if (channel == null) return;
+      if (tune) {
+        live.tune(channel);
+      } else {
+        live.listing?.goTo(channel);
+      }
     });
   }
 
@@ -52,7 +59,7 @@ class _LiveDial {
     if (state.channel case final channel?) {
       if (channel.channelLogo case final art?)
         picture(add(choice, 'station-icon'), art, live.session, pixels(size('channelLogo')), pixels(size('logoLine')));
-      add(choice, 'station-name', _channelName(channel));
+      add(choice, 'station-name', describeChannel(channel));
       final matches = state.matches!;
       if (matches.length > 1) {
         final others = [for (final match in matches.take(4)) match.channelNumber].join('   ');
@@ -108,6 +115,6 @@ class _LiveDial {
     page.select(previous);
     previous = null;
     live.listing?.draw();
-    live.strip?.draw();
+    if (live.listing == null) live.strip?.show(select: live.strip?.button);
   }
 }

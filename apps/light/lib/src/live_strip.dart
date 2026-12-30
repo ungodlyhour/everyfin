@@ -4,12 +4,18 @@ class _LiveStrip {
   _LiveStrip(this.live, this.channel) {
     root = add(live.page.root, 'live-strip');
     final info = add(root, 'live-info');
+    station = add(info, 'eyebrow type-heading');
     icon = add(info, 'station-icon');
-    station = add(info, 'eyebrow');
-    delay = add(info, 'live-delay');
-    title = add(root, 'live-title');
-    progress = add(add(root, 'progress'), 'done');
-    next = add(root, 'facts');
+    clock = add(root, 'live-clock type-label');
+    title = add(root, 'live-title type-title');
+    next = add(root, 'facts type-small');
+    timeline = add(root, 'readout type-label');
+    stateIcon = add(timeline, 'state');
+    start = add(timeline, 'place');
+    final rail = add(timeline, 'rail');
+    progress = add(rail, 'elapsed');
+    marker = add(rail, 'marker');
+    end = add(timeline, 'length');
     message = add(root, 'live-message');
     actions = add(root, 'live-buttons');
     updates = [
@@ -30,7 +36,9 @@ class _LiveStrip {
   LiveWatch get watch => live.session.watching;
   QueuePlayer get player => live.session.player;
   Playback get playback => player.playback;
-  late final web.HTMLElement root, icon, station, delay, title, progress, next, message, actions;
+  late final web.HTMLElement root, icon, station, clock, title, progress, next, message, actions;
+  late final web.HTMLElement timeline, stateIcon, start, end, marker;
+  Record? layout;
   late final List<Action> updates;
   late final Timer tick;
   Timer? rest;
@@ -47,12 +55,14 @@ class _LiveStrip {
 
   void _change(BaseItemDto item) {
     channel = item;
+    favorite = item.isFavorite;
+    live.options.clear();
     hasPlayed = false;
     windingFailed = false;
     icon.textContent = '';
     if (item.channelLogo case final art?)
-      picture(icon, art, live.session, pixels(size('channelLogo')), pixels(size('logoLine')));
-    station.textContent = _channelName(item);
+      picture(icon, art, live.session, pixels(widthOf('stripLogo')), pixels(heightOf('stripLogo')));
+    station.textContent = describeChannel(item);
     final row = live.guide.knownIndexOf(item.id!);
     if (row != null) unawaited(live.guide.channels.value.visit(row));
     if (!live.guide.isBusy) unawaited(live.guide.loadNext([item.id!], live.now));
@@ -65,7 +75,8 @@ class _LiveStrip {
     visible = true;
     button = select;
     rest?.cancel();
-    rest = Timer(const Duration(seconds: 5), () {
+    rest = Timer(delay('controlsTimeout'), () {
+      if (live.listing != null || live.options.open || live.dial.open) return;
       if (playback.state.value.phase == PlaybackPhase.playing && !player.hasFailed) hide();
     });
     draw();
@@ -108,18 +119,24 @@ class _LiveStrip {
       case Key.back:
         if (button != null && !player.hasFailed) return hide();
         live.stop();
-      case Key.up:
-        step(-1);
-      case Key.down:
-        step(1);
+      case Key.up || Key.down:
+        if (button == null || button == LiveButton.pause && key == Key.up || player.hasFailed) {
+          show();
+          live.browse(guideMode: false, narrow: true);
+        } else if (key == Key.up) {
+          show(select: LiveButton.pause);
+        } else if (button == LiveButton.pause) {
+          show(select: LiveButton.channels);
+        }
       case Key.left || Key.right:
         final right = key == Key.right;
-        if (button == null) {
+        if (button == null || button == LiveButton.pause) {
           final profile = live.session.profile;
           wind(right ? profile.skipForwardLength : -profile.skipBackLength);
         } else {
-          final index = buttons.keys.toList().indexOf(button!) + (right ? 1 : -1);
-          show(select: buttons.keys.elementAt(index.clamp(0, buttons.length - 1)));
+          final options = buttons.keys.where((key) => key != LiveButton.pause).toList();
+          final index = options.indexOf(button!) + (right ? 1 : -1);
+          show(select: options[index.clamp(0, options.length - 1)]);
         }
       case Key.ok:
         switch (button) {
@@ -127,12 +144,25 @@ class _LiveStrip {
             show(select: LiveButton.pause);
           case LiveButton.pause:
             toggle();
+          case LiveButton.channels:
+            show();
+            live.browse(guideMode: false, narrow: true);
           case LiveButton.guide:
             live.browse(guideMode: true);
           case LiveButton.number:
             live.dial.pad();
           case LiveButton.last:
             if (watch.previous case final previous?) tune(previous);
+          case LiveButton.favorite:
+            live.options.favorite(channel, !favorite);
+          case LiveButton.record:
+            final programme = live.guide.lookAt(channel.id!, watch.shownAt).now.programme;
+            if (programme == null) return;
+            final choices = live.options.recordings(programme);
+            if (choices.length == 1) return choices.single.choose();
+            if (choices.isNotEmpty) live.options.show(programme.name, choices);
+          case LiveButton.more:
+            more();
           case LiveButton.live:
             windingFailed = false;
             unawaited(watch.catchUp());
@@ -142,6 +172,39 @@ class _LiveStrip {
             show();
         }
     }
+  }
+
+  bool favorite = false;
+  late final info = _Information(live.page.root, live.session);
+
+  void more() {
+    final session = live.session;
+    bool canChoose() => player.canSelectTracks && playback.state.value.item?.id == channel.id;
+    _Choice tracks(String label, _Menu menu) => (
+      name: label,
+      on: false,
+      choose: () {
+        if (!canChoose()) return;
+        final choices = _trackChoices(session, menu);
+        if (choices.isNotEmpty) live.options.show(label, choices, onBack: more);
+      },
+    );
+    final visible = session.preferences.isInfoShown;
+    live.options.show(t('more'), [
+      if (canChoose()) ...[
+        if (playback.state.value.audioStreams.isNotEmpty) tracks(t('audio'), _Menu.audio),
+        if (playback.state.value.subtitleStreams.isNotEmpty) tracks(t('subtitles'), _Menu.subtitles),
+        if (session.platform.playing.capabilities.pictureShapes.length > 1) tracks(t('picture_size'), _Menu.shape),
+      ],
+      (
+        name: t('playback_info'),
+        on: visible.value,
+        choose: () {
+          visible.value = !visible.value;
+          info.update();
+        },
+      ),
+    ]);
   }
 
   String _failure() {
@@ -156,7 +219,13 @@ class _LiveStrip {
   }
 
   void draw() {
-    if (live.strip != this || live.listing != null || live.dial.open) return;
+    if (live.strip != this || live.listing?.narrow == false || live.dial.open) return;
+    if (live.options.open) {
+      if (!player.hasFailed) return;
+      live.options.clear();
+      button = LiveButton.retry;
+    }
+    info.update();
     final state = playback.state.value;
     final current = player.state.value.item?.id == channel.id;
     final failed = current && player.hasFailed;
@@ -173,50 +242,84 @@ class _LiveStrip {
     final at = watch.shownAt;
     final showing = live.guide.lookAt(channel.id!, at);
     final programme = showing.now.programme;
-    if (!showing.now.isLoaded && !live.guide.isBusy) unawaited(live.guide.loadNext([channel.id!], at));
-    title.textContent = programme?.name ?? (showing.now.isLoaded ? t('no_guide') : '…');
-    progress.style.width = '${100 * (programme?.progressAt(at) ?? 0)}%';
+    if (!live.guide.isBusy) unawaited(live.guide.loadNext([channel.id!], at));
+    _write(title, programme?.name ?? (showing.now.isLoaded ? t('no_guide') : '…'));
+    final now = live.now;
+    final times = programme == null ? null : (start: programme.start, end: programme.end);
+    final span = TimelineSpan.of(playback, now: now, programme: times);
+    final first = current && player.canSeek ? span.shareOf(Duration.zero) : 0.0;
+    final fraction = programme?.progressAt(at) ?? span.shareOf(playback.position.value);
+    progress.style.transform = 'translateX(${first * 100}%) scaleX(${(fraction - first).clamp(0, 1)})';
+    marker.style.transform = 'translateX(${fraction * 100}%)';
     final behind = current && (watch.isBehind || paused);
-    delay.textContent = behind
-        ? '-${formatClock(watch.behind)}'
-        : programme == null
-        ? ''
-        : liveHours(programme);
-    final after = showing.next;
-    next.textContent = after == null ? '' : t('next_at', {'time': liveTime(after.start), 'name': after.name});
-    message.textContent = failed
-        ? _failure()
-        : windingFailed
-        ? t('live_cannot_wind')
-        : paused
-        ? t('pause')
-        : !playing || state.isStalled
-        ? '…'
-        : '';
-    if (button == null) {
-      actions.style.display = 'none';
-      live.page.select(null);
-      return;
-    }
-    actions.style.display = '';
-    final choices = liveButtons(failed: failed, previous: watch.previous != null, behind: behind);
-    if (!choices.contains(button)) button = choices.first;
-    if (buttons.length != choices.length || !choices.every(buttons.containsKey)) {
+    stateIcon.className = 'state glyph ${paused ? 'pause' : 'play'}';
+    _write(start, programme == null ? formatClock(playback.position.value) : liveTime(programme.start));
+    _write(
+      end,
+      behind
+          ? '-${formatClock(watch.behind)}'
+          : programme == null
+          ? t('live')
+          : liveTime(programme.end),
+    );
+    _write(clock, liveTime(now));
+    _write(next, liveFacts(programme, showing.next, live.session.liveTv.settings));
+    _write(
+      message,
+      failed
+          ? _failure()
+          : windingFailed
+          ? t('live_cannot_wind')
+          : !playing && !paused || state.isStalled
+          ? '…'
+          : '',
+    );
+    final choices = liveButtons(
+      failed: failed,
+      previous: watch.previous != null,
+      behind: behind,
+      favorite: channel.canFavorite,
+      record:
+          programme != null &&
+          recordingActions(
+            programme,
+            now: now,
+            canRecord: live.session.liveTv.canRecord,
+          ).any((action) => action == RecordingAction.record || action == RecordingAction.stop),
+    );
+    if (button != null && !choices.contains(button)) button = choices.first;
+    final stop = programme?.isRecordingAt(live.now) ?? false;
+    final last = watch.previous;
+    final stateKey = (last?.id, favorite, stop, failed, behind, choices.length);
+    if (layout != stateKey || !choices.every(buttons.containsKey)) {
+      layout = stateKey;
       buttons.clear();
       actions.textContent = '';
       for (final command in choices) {
-        buttons[command] = add(actions, 'button', switch (command) {
-          LiveButton.pause => '',
-          LiveButton.guide => t('guide'),
-          LiveButton.number => t('channel_number'),
-          LiveButton.last => t('last_channel'),
-          LiveButton.live => t('go_to_live'),
-          LiveButton.retry => t('try_again'),
-        });
+        if (command == LiveButton.pause) {
+          buttons[command] = timeline;
+          continue;
+        }
+        final (icon, name) = switch (command) {
+          LiveButton.channels => ('channels', t('channels')),
+          LiveButton.guide => ('guide', t('guide')),
+          LiveButton.number => ('number', t('channel_number')),
+          LiveButton.last => ('lastChannel', last?.name ?? t('last_channel')),
+          LiveButton.record => stop ? ('stop', t('recording_stop')) : ('record', t('record')),
+          LiveButton.favorite => favorite ? ('favorite', t('favorite_remove')) : ('favoriteBorder', t('favorite_add')),
+          LiveButton.more => ('more', t('more')),
+          LiveButton.live => ('now', t('go_to_live')),
+          LiveButton.retry => ('replay', t('try_again')),
+          LiveButton.pause => throw StateError('timeline'),
+        };
+        final symbol = command == LiveButton.favorite || command == LiveButton.number;
+        final control = buttons[command] = add(actions, symbol ? 'button symbol live-$icon' : 'button live-$icon')
+          ..title = name;
+        add(control, 'glyph $icon');
+        if (!symbol) add(control, 'tool-label', name);
       }
     }
-    buttons[LiveButton.pause]?.textContent = paused ? t('play') : t('pause');
-    live.page.select(buttons[button]);
+    if (live.listing == null) live.page.select(buttons[button]);
   }
 
   void remove() {
@@ -225,6 +328,7 @@ class _LiveStrip {
     }
     rest?.cancel();
     tick.cancel();
+    info.hide();
     root.remove();
   }
 }

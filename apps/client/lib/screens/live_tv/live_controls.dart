@@ -5,7 +5,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/room.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -90,7 +89,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final programme = now.programme;
-    final badge = programme == null ? null : badgeOf(programme, SessionScope.of(context).liveTv.settings);
+    final settings = SessionScope.of(context).liveTv.settings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -130,12 +129,7 @@ class _Heading extends StatelessWidget {
           ],
         ),
         Text(
-          [
-            ?badge,
-            if (programme != null) ?episodeOf(programme),
-            if (next case final Programme next)
-              t('next_at', {'time': formatTime(next.start.toLocal()), 'name': next.name}),
-          ].join('   '),
+          liveFacts(programme, next, settings),
           style: TextStyles.small,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

@@ -382,7 +382,7 @@ class GuidePainter extends CustomPainter {
       max(_leastText, room),
     );
     final badge = badgeOf(programme, scene.settings);
-    final hd = programme.isHd && scene.settings.isHdShown.value ? 'HD' : null;
+    final hd = hdBadgeOf(programme, scene.settings);
     final episode = episodeOf(programme);
     void paintName(double top) {
       if (edge == null || left + name.width <= edge) {

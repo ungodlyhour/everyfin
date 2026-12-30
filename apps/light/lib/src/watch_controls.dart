@@ -192,7 +192,7 @@ class _Controls {
         setting.value = !setting.value;
         return closeMenu();
       }
-      _choices = _options(menu);
+      _choices = _trackChoices(session, menu);
       if (_choices.isEmpty) return;
       page.root.classList.add('has-list');
       drawer.concealed = false;
@@ -211,39 +211,6 @@ class _Controls {
     page.select(_lines[index]);
   }
 
-  List<_Choice> _options(_Menu menu) {
-    final player = session.player;
-    final state = playback.state.value;
-    if (menu == _Menu.shape) {
-      return [
-        for (final shape in session.platform.playing.capabilities.pictureShapes)
-          (
-            name: switch (shape) {
-              PictureShape.fit => t('picture_fit'),
-              PictureShape.stretch => t('picture_stretch'),
-              PictureShape.zoom => t('picture_zoom'),
-            },
-            on: session.platform.device.pictureShape.value == shape,
-            choose: () => player.setPictureShape(shape),
-          ),
-      ];
-    }
-    final audio = menu == _Menu.audio;
-    final tracks = audio ? state.audioStreams : state.subtitleStreams;
-    final current = audio ? state.audioIndex : state.subtitleIndex;
-    return [
-      if (!audio) (name: t('off'), on: current == null, choose: () => player.selectSubtitle(null)),
-      for (final MapEntry(key: index, value: name) in nameTracks(tracks).entries)
-        (
-          name: describeTrack(name),
-          on: current == index,
-          choose: () => audio ? player.selectAudio(index) : player.selectSubtitle(index),
-        ),
-      if (!audio && playback.canDrawInSubtitles && session.profile.policy?.enableVideoPlaybackTranscoding != false)
-        (name: t('draw_in_subtitles'), on: false, choose: playback.drawInSubtitles),
-    ];
-  }
-
   void dispose() {
     _notice?.cancel();
     preview.clear();
@@ -257,4 +224,38 @@ void _write(web.Element element, String value) {
 extension on web.HTMLElement {
   bool get concealed => hasAttribute('hidden');
   set concealed(bool value) => hidden = value.toJS;
+}
+
+List<_Choice> _trackChoices(Session session, _Menu menu) {
+  final playback = session.playback;
+  final player = session.player;
+  final state = playback.state.value;
+  if (menu == _Menu.shape) {
+    return [
+      for (final shape in session.platform.playing.capabilities.pictureShapes)
+        (
+          name: switch (shape) {
+            PictureShape.fit => t('picture_fit'),
+            PictureShape.stretch => t('picture_stretch'),
+            PictureShape.zoom => t('picture_zoom'),
+          },
+          on: session.platform.device.pictureShape.value == shape,
+          choose: () => player.setPictureShape(shape),
+        ),
+    ];
+  }
+  final audio = menu == _Menu.audio;
+  final tracks = audio ? state.audioStreams : state.subtitleStreams;
+  final current = audio ? state.audioIndex : state.subtitleIndex;
+  return [
+    if (!audio) (name: t('off'), on: current == null, choose: () => player.selectSubtitle(null)),
+    for (final MapEntry(key: index, value: name) in nameTracks(tracks).entries)
+      (
+        name: describeTrack(name),
+        on: current == index,
+        choose: () => audio ? player.selectAudio(index) : player.selectSubtitle(index),
+      ),
+    if (!audio && playback.canDrawInSubtitles && session.profile.policy?.enableVideoPlaybackTranscoding != false)
+      (name: t('draw_in_subtitles'), on: false, choose: playback.drawInSubtitles),
+  ];
 }

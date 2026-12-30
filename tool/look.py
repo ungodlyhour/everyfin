@@ -369,8 +369,33 @@ def light(data):
         ("guideRow", "../screens/live_tv/guide_painter", r"const rowHeight = (\d+)"),
         ("guideHeader", "../screens/live_tv/guide_painter", r"const headerHeight = (\d+)"),
         ("station", "../screens/live_tv/guide_painter", r"const _usual = (\d+)"),
+        ("guideBand", "../screens/live_tv/programme_band", r"const height = (\d+)"),
+        ("guideTitle", "../screens/live_tv/programme_band", r"heading.copyWith\(fontSize: (\d+)"),
+        ("guideGutter", "../screens/live_tv/guide_view", r"const inset = (\d+)"),
+        ("guideNumber", "../screens/live_tv/guide_view", r"width: (\d+),\s*child: Text\(\s*channel.channelNumber"),
+        ("guideGap", "../screens/live_tv/guide_painter", r"const gap = (\d+)"),
+        ("guideInset", "../screens/live_tv/guide_painter", r"const _inset = (\d+)"),
+        ("guideRadius", "../screens/live_tv/guide_painter", r"Radius.circular\((\d+)\)"),
+        ("guideLeast", "../screens/live_tv/guide_painter", r"_leastText = (\d+)"),
+        ("guideName", "../screens/live_tv/guide_painter", r"_Ink.name: TextStyles.label.copyWith\(fontSize: (\d+)"),
+        ("guideTime", "../screens/live_tv/guide_painter", r"_Ink.time: TextStyles.small.copyWith\(fontSize: (\d+)"),
+        ("guideTextTop", "../screens/live_tv/guide_painter", r"paintName\(box.top \+ (\d+)"),
+        ("guideDetailTop", "../screens/live_tv/guide_painter", r"Offset\(at, box.top \+ (\d+)"),
+        ("guideMark", "../screens/live_tv/guide_painter", r"const radius = (\d+)"),
+        ("channelInset", "../screens/live_tv/channels_view", r"marginsOf\(context, inset: (\d+)"),
+        ("channelGap", "../screens/live_tv/channel_list", r"spacing: (\d+),\s*children: \[\s*Siz"),
+        ("channelNumber", "../screens/live_tv/channel_list", r"width: (\d+),\s*child: Text\(\s*channel.channelNumber"),
+        ("channelProgress", "../screens/live_tv/channel_list", r"width: (\d+), child: ProgressLine"),
+        ("channelBottom", "../screens/live_tv/channel_list", r"margin: const EdgeInsets.only\(bottom: (\d+)"),
+        ("liveExtra", "../screens/live_tv/live_controls", r"PlayerControls.height \+ (\d+)"),
+        ("liveSign", "../screens/player/timeline", r"AppIcons.pause, size: (\d+)"),
+        ("liveSpacing", "../screens/player/timeline", r"spacing: _isForFingers \? \d+ : (\d+)"),
+        ("liveStart", "../screens/player/timeline", r"_widthOf\(_isForFingers \? 0 : (\d+)"),
+        ("liveEnd", "../screens/player/timeline", r"_widthOf\(_isForFingers \? 0 : \d+\)[\s\S]+?_widthOf\(_isForFingers \? 0 : (\d+)"),
+        ("liveRail", "../screens/player/timeline", r"false => isForFingers \? \d+ : (\d+)"),
+        ("liveRailFocus", "../screens/player/timeline", r"_thickness => switch \(hasFocus\) \{\s*true => (\d+)"),
+        ("quietGap", "button_row", r"get _gap => widget.isQuiet \? (\d+)"),
         ("channelRow", "../screens/live_tv/channel_list", r"const extent = (\d+)"),
-        ("channelNumber", "../screens/live_tv/channel_line", r"_numberWidth = (\d+)"),
         ("channelLogo", "../screens/live_tv/channel_line", r"_logo = Size\((\d+)"),
         ("logoLine", "../screens/live_tv/channel_line", r"_logo = Size\(\d+, (\d+)"),
         ("keyboard", "../screens/search_view", r"_besideKeyboard\(\) => Row\([\s\S]+?width: (\d+)"),
@@ -416,6 +441,29 @@ def light(data):
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    tv = CLIENT / "screens/live_tv"
+    for name, file, pattern in (
+        ("guideLogo", "guide_view", r"size: const Size\((\d+), (\d+)\)"),
+        ("listLogo", "channel_list", r"size: const Size\((\d+), (\d+)\)"),
+        ("stripLogo", "live_controls", r"size: const Size\((\d+), (\d+)\)"),
+    ):
+        match = re.search(pattern, (tv / (file + ".dart")).read_text())
+        sizes[name] = dict(w=int(match[1]), h=int(match[2]))
+    painter = (tv / "guide_painter.dart").read_text()
+    timeline = (CLIENT / "screens/player/timeline.dart").read_text()
+    ink = re.search(r"drawRect\(line, Paint\(\)..color = const (Color\(0x\w+\))", timeline)
+    data["palette"]["liveTrack"] = colour(ink[1], data["palette"])
+    band = (tv / "programme_band.dart").read_text()
+    for name, value in re.findall(r"_Ink\.(\w+): .*?color: const (Color\(0x\w+\))", painter):
+        data["palette"]["guide-" + name] = colour(value, data["palette"])
+    data["palette"]["guideLine"] = float(re.search(r"Palette.accent.withValues\(alpha: ([\d.]+)", painter)[1])
+    data["palette"]["guideLoading"] = float(re.search(r"surface.withValues\(alpha: ([\d.]+)", painter)[1])
+    shades = re.search(r"alpha: isOn \? ([\d.]+) : ([\d.]+)", painter)
+    data["palette"].update(guideCurrent=float(shades[1]), guideLater=float(shades[2]))
+    data["styles"]["guideTitle"] = dict(data["styles"]["heading"], fontSize=sizes.pop("guideTitle"),
+                                       height=float(re.search(r"heading.copyWith\(.*height: ([\d.]+)", band)[1]))
+    data["styles"]["guideSummary"] = dict(data["styles"]["small"], height=float(re.search(r"small.copyWith\(height: ([\d.]+)", band)[1]),
+                                         fontWeight=int(re.search(r"height: [\d.]+, fontWeight: FontWeight.w(\d+)", band)[1]))
     cover = (CLIENT / "screens/music/cover.dart").read_text()
     shade = colour(re.search(r"shade = const (Color\(0x\w+\))", cover)[1], data["palette"])
     data["palette"]["coverOpacity"] = int(shade[1:3], 16) / 255
@@ -429,7 +477,7 @@ def light(data):
     constants = (CLIENT / "constants.dart").read_text()
     for name in ("holdDelay", "restDelay", "searchDelay"):
         data["durations"][name] = int(re.search(r"const " + name + r" = Duration\(milliseconds: (\d+)\)", constants)[1])
-    for name in ("controlsTimeout", "offerTimeout", "noticeDuration", "lyricsReturnDelay"):
+    for name in ("controlsTimeout", "offerTimeout", "noticeDuration", "lyricsReturnDelay", "guideTick"):
         data["durations"][name] = 1000 * int(re.search(r"const " + name + r" = Duration\(seconds: (\d+)\)", constants)[1])
     fade = (CLIENT / "components/backdrop.dart").read_text().split("class _FadeBesideWords")[1]
     for name, (colours, stops) in zip(("side", "down"), re.findall(r"colors: \[(.*?)\],\s*stops: \[(.*?)\]", fade)[:2], strict=True):
@@ -456,6 +504,10 @@ def css(data):
     for key, point in data["icons"].items():
         yield f'  --icon-{key}: "\\{point:x}";'
     yield "}"
+    if "guideRow" in data["sizes"]:
+        painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
+        for kind, index in re.findall(r"ProgrammeKind\.(\w+): Palette.people\[(\d+)\]", painter):
+            yield f".live-cell.{kind} {{--genre: var(--people-{index})}}"
     for weight in (400, 500, 600, 700):
         yield f"@font-face {{font-family:Figtree;src:url(figtree-{weight}.ttf);font-weight:{weight}}}"
     yield "@font-face {font-family:Icons;src:url(icons.otf)}"
@@ -479,7 +531,10 @@ if __name__ == "__main__":
             light(data)
             keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
             plain = re.search(r"_plain = (\[.+\]);", keyboard)[1]
-            print(json.dumps(dict(**data["sizes"], **data["durations"], letters=json.loads(plain.replace("'", '"')))))
+            painter = (CLIENT / "screens/live_tv/guide_painter.dart").read_text()
+            sample = re.search(r"_usualName = '(.+?)'", painter)[1]
+            print(json.dumps(dict(**data["sizes"], **data["durations"], guideSample=sample,
+                                  letters=json.loads(plain.replace("'", '"')))))
         elif args.check:
             if not OUTPUT.exists() or OUTPUT.read_bytes() != brs(data).encode():
                 sys.exit("The Roku look is out of date. Run python3 tool/look.py.")

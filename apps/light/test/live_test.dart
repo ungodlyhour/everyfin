@@ -55,8 +55,10 @@ void main() {
     expect(buttons(true), contains(LiveButton.last));
     expect(liveButtons(failed: false, previous: false, behind: false), [
       LiveButton.pause,
-      LiveButton.guide,
+      LiveButton.channels,
       LiveButton.number,
+      LiveButton.guide,
+      LiveButton.more,
     ]);
   });
 

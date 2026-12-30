@@ -60,9 +60,23 @@ try {
   await wait("document.body.innerText.includes(\"don't match\")");
   await see('input[type=password].selected');
   await type('films');
+  let finishViews;
+  server.holdViews = new Promise(resolve => { finishViews = resolve; });
   await press('Enter', 'Enter');
+  try {
+    await wait(() => server.requests.includes('/UserViews') && server.requests.some(path => path.startsWith('/DisplayPreferences/')));
+  } finally {
+    finishViews();
+  }
   await see('.home .card.selected');
   await wait("document.querySelector('.selected img').naturalWidth > 0");
+  const bright = () => run(`Array.from(document.querySelectorAll('.home .card .caption'))
+    .every(label => getComputedStyle(label).color === getComputedStyle(
+      document.querySelector(label.closest('.selected') ? '.row.active .row-title' : '.home .note')).color)`);
+  assert.ok(await bright(), 'Only the highlighted card has a bright title');
+  await press('Right');
+  assert.ok(await bright(), 'The bright title moves with the highlight');
+  await press('Left');
   await shot('home');
   assert.match(await selected(), /Spring/);
   assert.ok(server.requests.includes('/UserViews'));

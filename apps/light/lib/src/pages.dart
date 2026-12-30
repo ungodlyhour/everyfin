@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
 import 'package:core/file_words.dart';
+import 'package:core/live_words.dart';
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
 import 'package:core/web.dart';
@@ -29,6 +30,7 @@ part 'places.dart';
 part 'library_page.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
+part 'live_menus.dart';
 part 'live_strip.dart';
 part 'live_tv.dart';
 part 'music_page.dart';
@@ -147,7 +149,9 @@ class App {
         if (event.repeat && (key == Key.ok || key == Key.back)) return;
         if (music?.press(key) ?? false) return;
         if (page.handleBar(key)) return;
-        if (key == Key.ok && page.hold != null && page.focus?.classList.contains('card') == true) {
+        if (key == Key.ok &&
+            page.hold != null &&
+            page.focus?.matches('.card, .live-row, .live-cell, .station') == true) {
           page.beginHold();
           return;
         }

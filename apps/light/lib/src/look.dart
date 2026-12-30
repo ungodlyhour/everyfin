@@ -4,6 +4,7 @@ import 'dart:convert';
 /// visible cards and requests for artwork need measurements outside CSS.
 final _layout = jsonDecode(const String.fromEnvironment('LAYOUT')) as Map<String, dynamic>;
 final letters = (_layout['letters'] as List).cast<String>();
+final guideSample = _layout['guideSample'] as String;
 int size(String name) => _layout[name] as int;
 int widthOf(String name) => _layout[name]['w'] as int;
 int heightOf(String name) => _layout[name]['h'] as int;

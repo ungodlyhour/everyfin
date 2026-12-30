@@ -10,57 +10,85 @@ void _writeLabel(web.Element element, String text) {
   }
 }
 
+enum _Tool { day, now, filter, number, settings }
+
 class _Listing {
-  _Listing(this.live, this.guideMode) {
-    root = add(page.root, guideMode ? 'live-list guide' : 'live-list channels');
-    final bar = add(root, 'bar');
-    tabs = [
-      add(bar, 'button guide-tab', t('guide')),
-      add(bar, 'button channels-tab', t('channels')),
-      if (guideMode) add(bar, 'button now-tab', t('now')),
-      add(bar, 'button number-tab', t('channel_number')),
-    ];
-    tab = guideMode ? 0 : 1;
-    tabs[tab].classList.add('current');
-    add(tabs.last, 'glyph numberKeys');
-    title = add(root, 'live-title type-heading');
-    hours = add(root, 'facts live-hours type-small');
-    summary = add(root, 'live-summary type-small');
-    final scale = add(root, 'live-scale');
-    day = add(scale, 'live-day');
+  _Listing(this.live, this.guideMode, {required this.narrow, required this.bar}) {
+    root = add(
+      page.root,
+      narrow
+          ? 'live-list channels channel-list'
+          : guideMode
+          ? 'live-list guide'
+          : 'live-list channels',
+    );
+    if (narrow) {
+      add(root, 'type-title', t('channels'));
+    } else {
+      final line = add(root, 'sub-bar');
+      tabs = [add(line, 'button guide-tab', t('guide')), add(line, 'button channels-tab', t('channels'))];
+      tab = guideMode ? 0 : 1;
+      tabs[tab].classList.add('current');
+      final head = add(root, 'guide-head');
+      if (guideMode) {
+        final band = add(head, 'guide-band');
+        title = add(band, 'live-title type-guideTitle');
+        hours = add(band, 'live-hours type-small');
+        summary = add(band, 'live-summary type-guideSummary');
+      }
+      final actions = add(head, 'live-tools');
+      void tool(_Tool id, String icon, String label, {bool symbol = false}) {
+        final button = tools[id] = add(actions, symbol ? 'button symbol' : 'button')..title = label;
+        add(button, 'glyph $icon');
+        if (!symbol) add(button, 'tool-label', label);
+      }
+
+      if (guideMode) {
+        tool(_Tool.day, 'date', t('day'));
+        tool(_Tool.now, 'now', t('now'));
+      }
+      tool(_Tool.filter, 'filter', describeChannelFilter(guide.filter.value));
+      tool(_Tool.number, 'number', t('channel_number'), symbol: guideMode);
+      if (guideMode) tool(_Tool.settings, 'settings', t('guide_settings'), symbol: true);
+      selectedTool = tools.keys.first;
+    }
     if (guideMode) {
-      for (var offset = Duration.zero; offset < span; offset += guideStep) {
+      final scale = add(root, 'live-scale');
+      day = add(scale, 'live-day');
+      for (var offset = Duration.zero; offset < live.span; offset += guideStep) {
         times.add(add(scale, 'live-time'));
       }
-    } else {
-      add(scale, 'live-time', t('on_now'));
+      marker = add(root, 'live-now');
     }
     track = add(add(root, 'live-viewport'), 'live-track');
-    marker = add(root, 'live-now');
   }
 
-  static final span = guideStep * 6;
   final _LivePage live;
+  final bool guideMode, narrow;
   int get step => size(guideMode ? 'guideRow' : 'channelRow');
-  int get left => size('station') - size('gap');
-  Timer? change;
-  final bool guideMode;
   GuideCursor get cursor => live.cursor;
   Guide get guide => live.guide;
+  GuideSettings get settings => live.session.liveTv.settings;
   Page get page => live.page;
+  Timer? change, describe, rest;
   late final web.HTMLElement root, title, hours, summary, day, track, marker;
   String? described;
-  Timer? describe;
   final times = <web.HTMLElement>[];
   late final List<web.HTMLElement> tabs;
   late int tab;
-  bool bar = false;
+  bool bar;
+  bool inTools = false;
+  final tools = <_Tool, web.HTMLElement>{};
+  late _Tool selectedTool;
   final rows = Window<_LiveRow>();
+  _LiveRow? highlighted;
   LiveWindow? window;
-  Timer? rest;
-  web.HTMLElement? panel;
+  GuidePlace? drawn;
+  web.HTMLElement? panel, empty;
   Action? answer;
   int search = 0;
+  int look = 0;
+  final summaries = <String, String>{};
 
   void remove() {
     change?.cancel();
@@ -74,15 +102,19 @@ class _Listing {
   void goTo(BaseItemDto channel) {
     final request = ++search;
     closePanel();
-    bar = false;
+    bar = inTools = false;
     final row = guide.knownIndexOf(channel.id!);
     if (row != null) {
       cursor.goToRow(row);
     } else {
-      guide.indexOf(channel.id!).then((row) {
-        if (live.listing != this || search != request || row == null) return;
-        cursor.goToRow(row);
-        draw();
+      cursor.goToChannel(channel.id!).then((found) {
+        if (live.listing != this || search != request) return;
+        if (!found && guide.filter.value != ChannelFilter.all) {
+          guide.filter.value = ChannelFilter.all;
+          goTo(channel);
+        } else {
+          draw();
+        }
       });
     }
     draw();
@@ -90,9 +122,69 @@ class _Listing {
 
   void now() {
     closePanel();
-    bar = false;
+    bar = inTools = false;
     cursor.goToNow();
     draw();
+  }
+
+  void _useTool() {
+    switch (selectedTool) {
+      case _Tool.day:
+        final today = live.now.toLocal();
+        final shown = cursor.place.value.start.toLocal();
+        live.options.show(t('day'), [
+          for (final date in cursor.days)
+            (
+              name: describeDay(date, today: today),
+              on: date == dayOf(shown),
+              choose: () {
+                cursor.goTo(cursor.onDay(date));
+                inTools = false;
+                draw();
+              },
+            ),
+        ]);
+      case _Tool.now:
+        now();
+      case _Tool.filter:
+        live.options.show(t('channels'), [
+          for (final filter in channelFilters)
+            (
+              name: describeChannelFilter(filter),
+              on: guide.filter.value == filter,
+              choose: () {
+                inTools = false;
+                guide.filter.value = filter;
+                draw(refresh: true);
+              },
+            ),
+        ]);
+      case _Tool.number:
+        live.dial.pad();
+      case _Tool.settings:
+        live.guideSettings();
+    }
+  }
+
+  void hold() {
+    final channel = guide.channels.value[cursor.place.value.row];
+    if (channel == null) return;
+    final show = guideMode && !cursor.place.value.isOnChannel ? cursor.cell?.programme : null;
+    final options = live.options;
+    final isOn = show?.isOnAt(live.now) ?? true;
+    options.show(show?.name ?? channel.name ?? '', [
+      if (isOn) (name: t('watch'), on: false, choose: () => live.tune(channel)),
+      if (show == null)
+        (
+          name: channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
+          on: false,
+          choose: () => options.favorite(channel, !channel.isFavorite),
+        )
+      else ...[
+        ...options.recordings(show),
+        (name: t('open_details'), on: false, choose: () => details(channel, show)),
+      ],
+    ]);
   }
 
   void press(Key key) {
@@ -112,41 +204,58 @@ class _Listing {
     if (bar) {
       switch (key) {
         case Key.left:
-          tab = (tab - 1).clamp(0, tabs.length - 1);
+          tab = 0;
         case Key.right:
-          tab = (tab + 1).clamp(0, tabs.length - 1);
+          tab = 1;
         case Key.up:
           return page.upToMusic();
-        case Key.down:
-          if (tab < 2 && (tab == 0) != guideMode) return live.browse(guideMode: !guideMode);
-          bar = false;
-        case Key.ok:
-          if (tab == tabs.length - 1) return live.dial.pad();
-          if (tab == 2) return now();
+        case Key.down || Key.ok:
           if ((tab == 0) != guideMode) return live.browse(guideMode: !guideMode);
           bar = false;
         default:
           return;
       }
-      if (bar && tab < 2 && (tab == 0) != guideMode) {
+      if (bar && (tab == 0) != guideMode) {
         change = Timer(delay('backdropDelay'), () => live.browse(guideMode: !guideMode, bar: true));
+      }
+    } else if (inTools) {
+      switch (key) {
+        case Key.up:
+          inTools = false;
+          if (live.strip == null) bar = true;
+        case Key.down:
+          inTools = false;
+        case Key.ok:
+          return _useTool();
+        case Key.left || Key.right:
+          final visible = tools.keys.where((id) => !tools[id]!.concealed).toList();
+          selectedTool =
+              visible[(visible.indexOf(selectedTool) + (key == Key.right ? 1 : -1)).clamp(0, visible.length - 1)];
+        default:
+          return;
       }
     } else {
       switch (key) {
         case Key.up:
-          if (!cursor.moveBy(-1)) bar = true;
+          if (!cursor.moveBy(-1) && !narrow) inTools = true;
         case Key.down:
           cursor.moveBy(1);
         case Key.left:
-          if (!guideMode || cursor.place.value.isOnChannel) {
-            bar = true;
-          } else {
-            cursor.left();
-          }
+          if (narrow) return live.dismiss();
+          if (guideMode) cursor.left();
         case Key.right:
+          if (narrow) return;
           if (!guideMode) return live.browse(guideMode: true);
           cursor.right();
         case Key.ok:
+          if (empty != null) {
+            if (guide.filter.value != ChannelFilter.all) {
+              guide.filter.value = ChannelFilter.all;
+            } else {
+              unawaited(guide.channels.value.retry(0));
+            }
+            return;
+          }
           final channel = guide.channels.value[cursor.place.value.row];
           if (channel == null) {
             unawaited(guide.channels.value.retry(cursor.place.value.row));
@@ -154,8 +263,9 @@ class _Listing {
           }
           if (guideMode && !cursor.place.value.isOnChannel) {
             final cell = cursor.cell;
-            if (cell?.programme case final programme? when !programme.isOnAt(live.now))
+            if (cell?.programme case final programme? when !programme.isOnAt(live.now)) {
               return details(channel, programme);
+            }
             if (cell?.isLoaded == false && cursor.place.value.time != null) return;
           }
           return live.tune(channel);
@@ -168,9 +278,13 @@ class _Listing {
 
   void details(BaseItemDto channel, Programme show) {
     final box = panel = add(root, 'live-panel');
-    add(box, 'eyebrow', _channelName(channel));
+    add(box, 'eyebrow', describeChannel(channel));
     add(box, 'live-title', show.name);
-    add(box, 'facts', '${describeDay(show.start.toLocal(), today: live.now.toLocal())}   ${liveHours(show)}');
+    add(
+      box,
+      'facts',
+      '${describeDay(show.start.toLocal(), today: live.now.toLocal())}   ${formatSpan(show.start, show.end)}',
+    );
     final about = add(box, 'overview', show.episodeTitle);
     live.session.liveTv.getProgramme(show.id).then((item) {
       if (panel == box && item.overview != null) about.textContent = plainText(item.overview!);
@@ -192,33 +306,96 @@ class _Listing {
     draw();
   }
 
+  void _band(Programme? show, BaseItemDto? channel) {
+    _writeLabel(title, show?.name ?? channel?.name ?? '…');
+    final badge = show == null ? null : badgeOf(show, settings);
+    final plan = show == null ? null : describePlan(show, now: live.now);
+    final facts = guideFacts(show, channel);
+    if (hours.lastElementChild?.textContent != facts || hours.getAttribute('data-badge') != '$plan/$badge') {
+      hours.textContent = '';
+      hours.setAttribute('data-badge', '$plan/$badge');
+      if (plan != null) add(hours, 'plan', '$plan   ', 'span');
+      if (badge != null) add(hours, 'guide-badge', '$badge   ', 'span');
+      add(hours, '', facts, 'span');
+    }
+    if (show?.id == described) return;
+    describe?.cancel();
+    described = show?.id;
+    summary.textContent = summaries[described] ?? '';
+    if (show == null || summaries.containsKey(show.id)) return;
+    describe = Timer(delay('backdropDelay'), () {
+      live.session.liveTv.getProgramme(show.id).then((item) {
+        if (summaries.length >= guideBlockLimit) summaries.remove(summaries.keys.first);
+        final words = summaries[show.id] = plainText(item.overview ?? '');
+        if (described == show.id) summary.textContent = words;
+      }).ignore();
+    });
+  }
+
+  void select(web.HTMLElement? target) {
+    if (panel != null || live.dial.open || live.options.open) return;
+    page.select(
+      bar
+          ? tabs[tab]
+          : inTools
+          ? tools[selectedTool]
+          : target,
+    );
+  }
+
   void draw({bool refresh = false}) {
     final list = guide.channels.value;
-    final place = cursor.place.value;
+    final place = drawn = cursor.place.value;
     final now = live.now;
     final view = LiveWindow(
       cursor.top.toInt(),
       list.total ?? 0,
       guideMode ? place.start : cursor.earliest,
-      width: widthOf('canvas') - size('gutter') - left,
-      span: span,
+      width: live.guideWidth,
+      span: live.span,
     );
-    final scrolled = view.top != window?.top;
+    final scrolled = view.top != window?.top || view.total != window?.total;
     final shifted = view.start != window?.start;
     window = view;
-    if (shifted) {
-      _writeLabel(day, describeDay(view.start.toLocal(), today: now.toLocal()));
+    if (!narrow && (shifted || refresh)) {
+      final filter = tools[_Tool.filter]!;
+      filter.lastElementChild!.textContent = describeChannelFilter(guide.filter.value);
+      filter.classList.toggle('on', guide.filter.value != ChannelFilter.all);
+    }
+    if (guideMode && (shifted || refresh)) {
+      final date = describeDay(view.start.toLocal(), today: now.toLocal());
+      _writeLabel(day, date);
+      tools[_Tool.day]!.lastElementChild!.textContent = date;
+      final today = view.start == cursor.earliest;
+      tools[_Tool.now]!.concealed = today;
+      if (today && selectedTool == _Tool.now) selectedTool = _Tool.day;
       for (final (index, label) in times.indexed) {
-        _writeLabel(label, liveTime(view.start.add(guideStep * index)));
+        final time = view.start.add(guideStep * index).toLocal();
+        final midnight = time.hour == 0 && time.minute == 0;
+        label.classList.toggle('midnight', midnight);
+        _writeLabel(label, midnight ? describeDay(time, today: now.toLocal()) : formatTime(time));
       }
-    }
-    if (guideMode && (refresh || shifted)) {
       marker.concealed = now.isBefore(view.start) || !now.isBefore(view.end);
-      marker.style.transform = 'translateX(${size('gutter') + left + view.x(now)}px)';
+      marker.style.transform = 'translateX(${view.x(now)}px)';
     }
+    if (view.total == 0) {
+      rows.clear((row) => row.remove());
+      if (guideMode) _band(null, null);
+      final message = empty ??= add(root, 'live-empty button');
+      message.textContent = list.failure != null
+          ? t('try_again')
+          : list.total == null
+          ? '…'
+          : guide.filter.value == ChannelFilter.all
+          ? t('channels_none')
+          : "${t('list_no_match')}   ${t('channels_all')}";
+      return select(message);
+    }
+    empty?.remove();
+    empty = null;
+
     if (scrolled) {
       track.style.transform = 'translateY(-${view.top * step}px)';
-      // Move the row that just went out of sight to the other end.
       final spare = <_LiveRow>[];
       rows.show(view.kept, (i) => (spare.isEmpty ? _LiveRow(track) : spare.removeLast())..move(i, step), spare.add);
       for (final row in spare) {
@@ -230,43 +407,17 @@ class _Listing {
         if (refresh || shifted || row.channel == null) row.draw(this, view, now);
       }
     }
+    // The cursor follows its channel once the new order or filter has loaded.
+    if (place.row >= view.total) return select(null);
     final row = rows[place.row];
+    if (guideMode && row != highlighted) {
+      highlighted?.station.classList.remove('highlighted');
+      highlighted = row;
+      row.station.classList.add('highlighted');
+    }
     final time = guideMode ? place.time ?? now : now;
-    final show = row.at(time)?.programme;
-    final channel = list[place.row];
-    _writeLabel(title, show?.name ?? (channel == null ? '…' : _channelName(channel)));
-    _writeLabel(
-      hours,
-      show == null
-          ? ''
-          : [
-              liveHours(show),
-              ?channel?.name,
-              ?show.episodeTitle,
-              formatRuntime(show.end.difference(show.start)),
-            ].join('   ·   '),
-    );
-    if (guideMode && show?.id != described) {
-      describe?.cancel();
-      described = show?.id;
-      summary.textContent = '';
-      if (show != null) {
-        describe = Timer(delay('restDelay'), () {
-          live.session.liveTv.getProgramme(show.id).then((item) {
-            if (described == show.id) summary.textContent = plainText(item.overview ?? '');
-          }).ignore();
-        });
-      }
-    }
-    if (panel == null && !live.dial.open) {
-      page.select(
-        bar
-            ? tabs[tab]
-            : !guideMode
-            ? row.root
-            : row.focus(time, onChannel: place.isOnChannel),
-      );
-    }
+    if (guideMode) _band(place.isOnChannel ? null : row.at(time)?.programme, list[place.row]);
+    select(guideMode ? row.focus(time, onChannel: place.isOnChannel) : row.root);
     if (scrolled || shifted || refresh) {
       for (final i in view.ahead) {
         if (list[i] == null) unawaited(list.ensure(i));
@@ -288,7 +439,7 @@ class _Listing {
 
   void pictures() {
     for (final row in rows.values) {
-      row.logo(live.session);
+      row.logo(live.session, guideMode ? 'guideLogo' : 'listLogo');
     }
   }
 }
@@ -310,7 +461,8 @@ class _LiveRow {
   List<GuideCell> cells = const [];
   final boxes = Window<web.HTMLElement>();
   DateTime? start;
-  int? revision;
+  int? revision, look;
+  GuideCell? current;
 
   void move(int to, int step) {
     index = to;
@@ -326,6 +478,8 @@ class _LiveRow {
       image.removeAttribute('src');
       _writeLabel(name, item?.name ?? '…');
       _writeLabel(number, item?.channelNumber ?? '');
+      station.classList.toggle('favorite', item?.isFavorite == true);
+      station.classList.toggle('has-logo', item?.channelLogo != null);
     }
     if (item == null) {
       cells = const [];
@@ -334,29 +488,44 @@ class _LiveRow {
     }
     final guide = list.guide;
     final id = item.id!;
+    root.classList.toggle('playing', id == list.live.strip?.channel.id);
     if (!list.guideMode) {
       final showing = guide.lookAt(id, now);
       final cell = showing.now;
       cells = [cell];
-      boxes.show([0], (_) => add(root, 'live-current'), (e) => e.remove());
-      final current = boxes[0];
-      current.textContent = _label(cell);
+      boxes.show([0], (_) => add(root, 'programmes'), (e) => e.remove());
+      final programmes = boxes[0]..textContent = '';
+      final current = add(programmes, 'live-current');
+      if (list.narrow) add(current, 'station-name type-small', item.name);
+      add(current, cell.programme == null ? 'type-small' : 'type-label', _label(cell));
       if (cell.programme case final programme?) {
-        add(current, 'facts type-detail', t('until_time', {'time': liveTime(programme.end)}));
-        if (showing.next case final next?) add(current, 'coming type-small', '${liveTime(next.start)}    ${next.name}');
-        add(add(current, 'progress'), 'done').style.width = '${100 * programme.progressAt(now)}%';
+        final line = add(current, 'live-until type-detail');
+        add(add(line, 'progress'), 'done').style.transform = 'scaleX(${programme.progressAt(now)})';
+        if (!list.narrow) add(line, '', t('until_time', {'time': liveTime(programme.end)}));
+      }
+      if (!list.narrow) {
+        final coming = add(programmes, 'coming type-small');
+        if (showing.next case final next?) {
+          add(coming, '', '${liveTime(next.start)}   ', 'b');
+          add(coming, '', next.name, 'span');
+        }
       }
       return;
     }
-    if (start == view.start && revision == guide.revision.value) return;
+
+    if (start == view.start && revision == guide.revision.value && at(now) == current && look == list.look) return;
     revision = guide.revision.value;
     final latest = guide.cells(id, from: view.start, to: view.end);
-    // Another channel's programmes arrived. Leave this row alone.
-    if (start == view.start && cells.length == latest.length && latest.indexed.every((e) => cells[e.$1] == e.$2)) {
+    if (start == view.start &&
+        at(now) == current &&
+        look == list.look &&
+        cells.length == latest.length &&
+        latest.indexed.every((e) => cells[e.$1] == e.$2))
       return;
-    }
     start = view.start;
     cells = latest;
+    current = at(now);
+    look = list.look;
     final shown = view.visible(cells).toList();
     final spare = <web.HTMLElement>[];
     boxes.show(
@@ -369,16 +538,36 @@ class _LiveRow {
     }
     for (final (:cell, :left, :width) in shown) {
       final box = boxes[cell.start.millisecondsSinceEpoch];
-      box.style.left = '${list.left + left}px';
-      box.style.width = '${width}px';
-      _writeLabel(box, _label(cell));
       final programme = cell.programme;
-      final detail = [
-        if (programme?.isLive == true) t('live'),
-        ?programme?.episodeCode,
-        ?programme?.episodeTitle,
-      ].join(' · ');
-      box.setAttribute('data-detail', detail);
+      final settings = list.settings;
+      final gap = cell.end.isAfter(view.end) ? 0 : size('guideGap').clamp(0, width / 2);
+      box.style.left = '${size('station') + left}px';
+      box.style.width = '${width - gap}px';
+      box.className = [
+        'live-cell',
+        if (box == list.page.focus) 'selected',
+        if (cell.start.isBefore(view.start)) 'cut-left',
+        if (cell.end.isAfter(view.end)) 'cut-right',
+        if (programme == null) cell.isLoaded ? 'vacant' : 'pending',
+        if (programme != null && settings.isColored.value && programme.kind != ProgrammeKind.other)
+          'colored ${programme.kind.name}',
+        if (cell == current) 'on-air',
+        if (!cell.end.isAfter(now)) 'over',
+      ].join(' ');
+      box.textContent = '';
+      if (width - gap < size('guideLeast') + 2 * size('guideInset')) continue;
+      final text = add(box, 'guide-name', _label(cell));
+      if (programme == null) continue;
+      if (programme.plan != RecordingPlan.none) add(box, 'record-mark ${programme.plan.name}');
+      final badge = badgeOf(programme, settings);
+      final episode = episodeOf(programme);
+      final hd = hdBadgeOf(programme, settings);
+      if (badge == null && hd == null && episode == null) continue;
+      text.classList.add('above');
+      final second = add(box, 'guide-detail type-detail');
+      if (badge != null) add(second, 'guide-badge', badge);
+      if (hd != null) add(second, 'guide-badge', hd);
+      if (episode != null) add(second, 'guide-episode', episode);
     }
   }
 
@@ -391,11 +580,11 @@ class _LiveRow {
     return cell == null ? station : boxes[cell.start.millisecondsSinceEpoch];
   }
 
-  void logo(Session session) {
+  void logo(Session session, String shape) {
     if (image.hasAttribute('src')) return;
     if (channel?.channelLogo case final art?) {
       image.src = art
-          .uriWithin(session.client, width: pixels(size('channelLogo')), height: pixels(size('logoLine')))
+          .uriWithin(session.client, width: pixels(widthOf(shape)), height: pixels(heightOf(shape)))
           .toString();
     }
   }

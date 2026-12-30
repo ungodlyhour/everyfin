@@ -41,14 +41,22 @@ class LiveWindow {
 
 String liveTime(DateTime time) => formatTime(time.toLocal());
 
-String liveHours(Programme programme) => '${liveTime(programme.start)}–${liveTime(programme.end)}';
+enum LiveButton { pause, channels, number, last, record, guide, favorite, more, live, retry }
 
-enum LiveButton { pause, guide, number, last, live, retry }
-
-List<LiveButton> liveButtons({required bool failed, required bool previous, required bool behind}) => [
+List<LiveButton> liveButtons({
+  required bool failed,
+  required bool previous,
+  required bool behind,
+  bool record = false,
+  bool favorite = false,
+}) => [
   failed ? LiveButton.retry : LiveButton.pause,
-  LiveButton.guide,
+  LiveButton.channels,
   LiveButton.number,
   if (previous) LiveButton.last,
+  if (record) LiveButton.record,
+  LiveButton.guide,
+  if (favorite) LiveButton.favorite,
+  if (!failed) LiveButton.more,
   if (!failed && behind) LiveButton.live,
 ];

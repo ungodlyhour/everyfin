@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../constants.dart';
-import '../../format.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'live_tv_texts.dart';
@@ -76,26 +75,20 @@ class _ProgrammeBandState extends State<ProgrammeBand> {
   Widget build(BuildContext context) {
     final programme = widget.programme;
     final channel = widget.channel;
-    if (programme == null) {
-      return _texts(channel?.name ?? '', [?channel?.channelNumber]);
-    }
+    final facts = guideFacts(programme, channel);
+    if (programme == null) return _texts(channel?.name ?? '', facts);
 
     final liveTv = SessionScope.of(context).liveTv;
     return _texts(
       programme.name,
-      [
-        formatSpan(programme.start, programme.end),
-        ?channel?.name,
-        ?episodeOf(programme),
-        formatRuntime(programme.end.difference(programme.start)),
-      ],
+      facts,
       badge: badgeOf(programme, liveTv.settings),
       plan: describePlan(programme, now: liveTv.now()),
       summary: _summaries[programme.id],
     );
   }
 
-  Widget _texts(String title, List<String> facts, {String? badge, String? plan, String? summary}) => Column(
+  Widget _texts(String title, String facts, {String? badge, String? plan, String? summary}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
@@ -118,7 +111,7 @@ class _ProgrammeBandState extends State<ProgrammeBand> {
                 text: '$badge   ',
                 style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
               ),
-            TextSpan(text: facts.where((fact) => fact.isNotEmpty).join('   ')),
+            TextSpan(text: facts),
           ],
         ),
         style: TextStyles.small.copyWith(color: Palette.text),
