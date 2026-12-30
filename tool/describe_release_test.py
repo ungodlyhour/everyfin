@@ -134,7 +134,9 @@ class Workflow(unittest.TestCase):
         packages = {name: job for job, steps in jobs.items() for name, path in kept.findall(steps) if "/everyfin-" in path}
         self.assertIn("lg-tv", packages)
 
-        self.assertEqual(set(re.search(r"needs: \[(.+)\]", jobs["draft"])[1].split(", ")), set(packages.values()))
+        # And none before the version that people have has updated itself to this one.
+        updates = {"update-mac", "update-windows"}
+        self.assertEqual(set(re.search(r"needs: \[(.+)\]", jobs["draft"])[1].split(", ")), {*packages.values(), *updates})
         self.assertEqual(set(re.search(r"pattern: '\{(.+)\}'", jobs["draft"])[1].split(",")), set(packages))
 
     def test_makes_no_draft_without_a_package_but_for_the_apple_tv(self):

@@ -244,8 +244,51 @@ jobs:
           path: apps/client/build/windows/everyfin.msix
           if-no-files-found: error
 
+  # A broken updater cannot be mended by an update. So the version that people have replaces itself with this one before there is a draft.
+  update-mac:
+    needs: mac
+    if: github.ref_type == 'tag'
+    # Never a Mac that somebody lends: this changes which certificates it trusts.
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: new
+      - run: curl -fsSL --retry 3 -o old.dmg "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/everyfin.dmg"
+      - run: SHOTS="$RUNNER_TEMP/shots" tool/test_mac_update.sh old.dmg new/everyfin-*.dmg
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-mac-failed
+          path: ${{ runner.temp }}/shots
+          overwrite: true
+
+  update-windows:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: new
+      - shell: powershell
+        run: |
+          curl.exe -fsSL --retry 3 -o old-setup.exe "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/everyfin-windows-x64-setup.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          tool\test_windows_update.ps1 old-setup.exe (Get-Item new\everyfin-*-setup.exe).FullName
+
   draft:
-    needs: [televisions-and-linux, servers, lg-tv, mac, iphone-and-ipad, apple-tv, windows]
+    needs: [televisions-and-linux, servers, lg-tv, mac, iphone-and-ipad, apple-tv, windows, update-mac, update-windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
