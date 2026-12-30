@@ -319,7 +319,6 @@ sub liveTick(event as object)
         ask("synopsis","/LiveTv/Programs/" + tv.readId)
     end if
     if tv.arrival <> invalid then awaitRecording(millis)
-    endNotice(millis)
     if tv.player <> invalid then watchTick(millis)
     if millis - tv.lastTick >= 15000
         tv.lastTick = millis

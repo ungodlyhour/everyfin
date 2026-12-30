@@ -1175,6 +1175,7 @@ sub openLiveFixture(allowed as boolean)
     m.avatarEdge = anyNode()
     m.nav = {places:[],search:actionButton(anyNode(),{key:"search",icon:"search",label:""},0,0,true),strip:anyNode(),width:0,offset:0}
     m.top.request = {}
+    m.top.removeChild = removeSound
     stations = [{id:"one",name:"One",number:"1",favorite:false},{id:"two",name:"Two",number:"2",favorite:false}]
     m.tv = {words:m.words,place:2,tab:"guide",focus:"cells",pages:[],changes:0,places:{},filled:{},blocks:{},requests:{},serial:0,version:0,tool:0,
         channels:stations,all:stations,row:0,top:0,now:1767100000,canRecord:allowed,showNew:true,showLive:true,summaries:{},origin:"home",
@@ -1203,7 +1204,7 @@ sub livePageChecks()
     overKey("OK")
     check(m.top.request.kind = invalid,"a second press while it is being planned does nothing")
     liveReply({kind:"timerChange",index:0},true)
-    check(tv.notice <> invalid and tv.changing = invalid and tv.changes = 1 and m.top.request.kind = "showing","the page says that it worked and looks again")
+    check(m.notice <> invalid and tv.changing = invalid and tv.changes = 1 and m.top.request.kind = "showing","the page says that it worked and looks again")
     liveReply({kind:"showing",index:page.serial,data:showingFixture(later,{timerId:"t",seriesTimerId:"r"})},true)
     check(page.buttons[0].key = "cancel" and page.buttons[1].key = "options" and page.buttons[2].key = "rule","what is planned can be called off or changed")
     overKey("OK")
@@ -1280,7 +1281,7 @@ sub rulePageChecks()
     tv.tab = "channels"
     tv.player = {station:tv.all[0],pending:true,bar:{root:{visible:false}}}
     liveReply({kind:"timerChange",index:0},true)
-    check(tv.pages.count() = 0 and tv.notice <> invalid,"the page of a rule closes with it")
+    check(tv.pages.count() = 0 and m.notice <> invalid,"the page of a rule closes with it")
     timerPanel(planFixture("t"))
     check(m.menu.choices.count() = 3 and m.menu.choices[0].detail = m.words.minutes_one.replace("{count}","1"),"a single recording shows how early it starts")
     listingMenuKey("OK")

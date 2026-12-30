@@ -100,3 +100,28 @@ sub paintLit()
         paintOptions(lit,lit.rows,lit.index)
     end if
 end sub
+
+' A few words at the top right for a moment, over whatever is there.
+sub notify(words as string)
+    s = m.s
+    endNotice()
+    width = textWidth(words,m.t.label)+2*s.actionInset
+    height = m.t.label.fontSize*m.t.label.height+2*s.noticeInset
+    root = place(m.top,"Group",0,0)
+    picture(root,s.canvas.w-s.gutter-width,s.noticeTop,s.radius,height,"notice-left-"+m.density)
+    middle = panel(root,s.canvas.w-s.gutter-width+s.radius,s.noticeTop,width-2*s.radius,height)
+    middle.color = m.c.surfaceRaised
+    picture(root,s.canvas.w-s.gutter-s.radius,s.noticeTop,s.radius,height,"notice-right-"+m.density)
+    label(root,words,s.canvas.w-s.gutter-width+s.actionInset,s.noticeTop+s.noticeInset,width-s.actionInset,m.t.label)
+    m.notice = root
+    ending = root.createChild("Timer")
+    ending.duration = m.look.durations.noticeDuration/1000
+    ending.observeField("fire","endNotice")
+    ending.control = "start"
+end sub
+
+sub endNotice()
+    if m.notice = invalid then return
+    m.top.removeChild(m.notice)
+    m.notice = invalid
+end sub

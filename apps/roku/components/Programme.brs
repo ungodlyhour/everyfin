@@ -9,7 +9,6 @@ sub pushPage(page as object)
     page.serial = tv.serial
     page.changes = tv.changes
     tv.pages.push(page)
-    raiseNotice()
 end sub
 
 function topPage() as dynamic
@@ -365,36 +364,6 @@ end sub
 sub failedChange()
     plansChanged()
     notify(m.words.error_unexpected)
-end sub
-
-' A few words at the top right for a moment, over whatever is there.
-sub notify(words as string)
-    s = m.s
-    tv = m.tv
-    if tv.notice <> invalid then m.page.removeChild(tv.notice.root)
-    width = textWidth(words,m.t.label)+2*s.actionInset
-    height = m.t.label.fontSize*m.t.label.height+2*s.noticeInset
-    root = m.page.createChild("Group")
-    picture(root,s.canvas.w-s.gutter-width,s.noticeTop,s.radius,height,"notice-left-"+m.density)
-    middle = panel(root,s.canvas.w-s.gutter-width+s.radius,s.noticeTop,width-2*s.radius,height)
-    middle.color = m.c.surfaceRaised
-    picture(root,s.canvas.w-s.gutter-s.radius,s.noticeTop,s.radius,height,"notice-right-"+m.density)
-    label(root,words,s.canvas.w-s.gutter-width+s.actionInset,s.noticeTop+s.noticeInset,width-s.actionInset,m.t.label)
-    tv.notice = {root:root,untilAt:tv.watch.totalMilliseconds()+m.look.durations.noticeDuration}
-end sub
-
-' Whatever is drawn later would else cover it.
-sub raiseNotice()
-    if m.tv.notice = invalid then return
-    m.page.removeChild(m.tv.notice.root)
-    m.page.appendChild(m.tv.notice.root)
-end sub
-
-sub endNotice(now as integer)
-    notice = m.tv.notice
-    if notice = invalid or now < notice.untilAt then return
-    m.page.removeChild(notice.root)
-    m.tv.notice = invalid
 end sub
 
 ' What can be done changes when it begins and when it is over.

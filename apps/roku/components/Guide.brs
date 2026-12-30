@@ -23,7 +23,6 @@ sub showListing()
     view.changes = tv.changes
     if tv.tab <> "guide" and tv.tab <> "channels"
         if tv.tab = "programmes" or tv.tab = "recordings" then startShelves(view,y) else startPlans(view,y)
-        raiseNotice()
         drawListing()
         return
     end if
@@ -69,7 +68,6 @@ sub showListing()
         view.dot.blendColor = m.c.accent
     end if
     view.message = label(root,"",s.gutter,s.rowsTop,s.titleWidth,m.t.heading)
-    raiseNotice()
     drawListing()
 end sub
 
