@@ -45,11 +45,6 @@ function clockTime(stamp = invalid as dynamic, ahead = 0 as integer) as string
     return now.getHours().toStr() + ":" + right("0" + now.getMinutes().toStr(), 2)
 end function
 
-function hasAirtime(item as object) as boolean
-    if getInterface(item.startDate, "ifString") = invalid or getInterface(item.endDate, "ifString") = invalid then return false
-    return len(item.startDate) >= 16 and len(item.endDate) >= 16
-end function
-
 function airing(item as object) as string
     if not hasAirtime(item) then return ""
     return clockTime(item.startDate) + "–" + clockTime(item.endDate)
@@ -75,4 +70,23 @@ function pinMark(salt as string, digits as string) as string
     bytes = CreateObject("roByteArray")
     bytes.fromAsciiString(salt + ":" + digits)
     return digest.process(bytes)
+end function
+
+function voiceField(parent as object, width as float) as dynamic
+    remote = CreateObject("roRemoteInfo")
+    if remote = invalid or not remote.hasFeature("voicecapture",-1) then return invalid
+    field = parent.createChild("VoiceTextEditBox")
+    if field = invalid then return invalid
+    field.width = width * m.scale
+    field.height = m.s.searchLine * m.scale
+    field.textColor = m.c.text
+    field.hintTextColor = m.c.textMuted
+    field.backgroundUri = "pkg:/images/search-line-" + m.density + ".png"
+    field.hintText = m.words.search
+    field.maxTextLength = 96
+    field.clearOnDownKey = false
+    field.active = true
+    field.voiceEntryType = "generic"
+    field.voiceEnabled = true
+    return field
 end function

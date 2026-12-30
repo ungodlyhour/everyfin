@@ -83,6 +83,10 @@ end sub
 
 sub newPage(name as string)
     m.top.setFocus(true)
+    if m.keyboardView <> invalid
+        m.keyboardView.delay.control = "stop"
+        m.keyboardView = invalid
+    end if
     m.poll.control = "stop"
     if m.page.getChildCount() > 0 then m.page.removeChildrenIndex(m.page.getChildCount(), 0)
     if m.launched then m.posters = []

@@ -33,6 +33,14 @@ class Theme(unittest.TestCase):
         for name in re.findall(r"glyph (\w+)", code):
             self.assertIn(name, data["icons"])
 
+    def test_even_text_on_cards_without_pictures_can_be_measured(self):
+        data = look.read()
+        generated = look.brs(data)
+        for style in data["styles"].values():
+            weight = style["fontWeight"]
+            if weight:
+                self.assertIn(f'"{weight}": [', generated)
+
     def test_a_new_form_cannot_silently_disappear(self):
         with self.assertRaisesRegex(ValueError, "Palette"):
             list(look.fields("abstract final class Palette { static Color get black => something; }", "Palette"))
@@ -41,6 +49,7 @@ class Theme(unittest.TestCase):
 
     def test_both_outputs_follow_the_same_declarations(self):
         data = look.read()
+        self.assertIn("sign", data["sizes"])
         data["palette"]["focus"] = "#FEDCBA"
         self.assertIn('"focus": "#FEDCBA"', look.brs(data))
         self.assertIn("  --focus: #FEDCBA;", list(look.css(data)))

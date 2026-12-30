@@ -172,6 +172,7 @@ sub main()
     playerChecks()
     choicesChecks()
     libraryChecks()
+    searchChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -312,9 +313,11 @@ end sub
 
 sub choicesChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
-    audio = trackChoices([{Track:"0", Language:"eng"}, {Track:"1", Description:"Commentary"}], true, words)
+    audio = trackChoices([{Track:"0", Language:"eng",Name:"Original"}, {Track:"1", Language:"eng",Name:"Commentary"}], true, words)
+    duplicate = trackChoices([{Track:"0",Language:"eng"},{Track:"1",Language:"eng"},{Track:"2"}],true,words)
+    check(duplicate[0].name <> duplicate[1].name and duplicate[2].name <> "", "tracks with identical or absent language labels have distinct choices")
     subs = trackChoices([{TrackName:"captions", Description:"English"}, {}], false, words)
-    check(audio[0].name = "eng" and audio[1].name = "Commentary" and audio[1].track = "1", "the audio panel selects the player's track identifier")
+    check(audio[0].name = "Original" and audio[1].name = "Commentary" and audio[1].track = "1", "the audio panel selects the player's track identifier")
     check(subs.count() = 2 and subs[0].track = "" and subs[1].name = "English", "subtitles can be switched off and broken entries are left out")
     a = {type:"Episode",id:"a",userData:{}}
     b = {type:"Episode",id:"b",userData:{}}
@@ -342,16 +345,73 @@ sub libraryChecks()
     for i = 0 to 4999 step 7
         grid.index = i
         for each start in pageWindow(grid)
-            grid.pages[pageKey(grid,start)] = {items:[{id:start}]}
+            grid.pages[pageKey(grid,start)] = {items:[{id:start.toStr(),name:"Title",type:"Movie"}]}
         end for
         if grid.pages.count() > 3 then exit for
     end for
-    check(grid.index = 4998 and grid.pages.count() = 2 and gridCard(grid,4998).id = 4998, "five thousand films keep at most three pages")
+    check(grid.index = 4998 and grid.pages.count() = 2 and gridCard(grid,4998).id = "4998", "five thousand films keep at most three pages")
     grid.section = 1
     grid.filter = "IsUnplayed"
     path = listPath(grid,"one",4998)
+    check(instr(1,path,"collapseBoxSetItems=false") > 0 and instr(1,listPath(grid,"one",0,"nameLessThan=C"),"collapseBoxSetItems=false") > 0, "collections expand for both posters and letter counts")
+    grid.pages["0"] = {items:[{id:"bad",type:"Movie"},{name:"Missing ID",type:"Movie"},{id:"x",name:"Good",type:"Movie"}]}
+    check(not validLibraryPage(grid.pages["0"].items) and not validLibraryPage([{id:" ",name:"Title",type:"Movie"}]), "a malformed library page offers a retry without compacting its offsets")
+    check(validLibraryPage([grid.pages["0"].items[2]]) and validLibraryPage([]), "a named film and an empty library are valid answers")
+    check(gridCard(grid,0) = invalid and gridCard(grid,1) = invalid and gridCard(grid,2).id = "x", "missing names and IDs never reach letters or Play and later cards keep their positions")
     check(instr(1,path,"startIndex=4998&limit=21") > 0 and instr(1,path,"isFavorite=true&filters=IsUnplayed") > 0, "a page is sorted and filtered on the server")
     check(letterPlace(grid, 938, 12) = 938 and letterPlace(grid,5000,0) = 4999, "a letter jumps by count even when the letter is absent")
     grid.descending = true
     check(letterPlace(grid,938,12) = 4050 and instr(1,listPath(grid,"one",0,"nameLessThan=H"),"limit=1&enableImages=false&nameLessThan=H") > 0, "letters run backwards too without fetching earlier pages")
+end sub
+
+sub searchChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    keys = {row:5,col:3,pad:false}
+    moveSearchKey(keys,"down")
+    check(keys.row = 6 and keys.col = 1, "Down from 2 reaches the middle of Space")
+    moveSearchKey(keys,"up")
+    check(keys.row = 5 and keys.col = 2, "Up from Space reaches 7 in a tie")
+    keys.pad = true
+    keys.row = 1
+    keys.col = 1
+    check(searchKeyValue(keys) = "5" and dialLetters("5") = "jkl", "the pad begins in the middle")
+    check(dialReading("The Dark Knight","3275","dddd") = "dark", "telephone keys find a name past the article")
+    check(dialReading("8 Mile","86453","ddddd") = "8 mile", "a digit itself also counts")
+    check(dialReading("Dárk","d275","lddd") = "dark", "mixed keys ignore accents")
+    check(dialReading("Dark","3275","llll") = "", "numbers among the letters are literal")
+    titles = [{name:"A trip west"},{name:"Willow"},{name:"White"},{name:"Wild",userData:{playbackPositionTicks:12}},{name:"The Wig"},{name:"Wi"}]
+    matches = dialPage({items:titles},{term:"94",mask:"dd"})
+    ranked = rankedNumbers(matches.items)
+    check(ranked[0].name = "Wi" and ranked[1].name = "Wild" and ranked[2].name = "Willow", "exact names lead, then unfinished titles, then how often they played")
+    check(dialWords(ranked).join(",") = "wi,wild,willow,white,wig", "choose another complete word when the same two keys fit several")
+    hints = nextLetters([{kind:"best",items:ranked}],"wi")
+    check(instr(1,hints,"i") > 0 and instr(1,hints,"l") > 0, "next letters follow both wh and wi on the same two keys")
+    check(dialWords([ranked[0],ranked[0]]).count() = 0, "one reading needs no choices")
+    check(searchHistory(["one","two"]," two ").join("|") = "two|one", "a recent search moves to the front only once")
+    history = []
+    for i = 1 to 12
+        history = searchHistory(history,i.toStr())
+    end for
+    check(history.count() = 10 and history[9] = "3", "only the ten most recent searches stay with the person")
+    check(searchKinds({series:false},true).count() = 1 and instr(1,searchPath("suggestions",{id:"films",series:false},"one"),"Movie,Series") = 0, "a films library asks for film suggestions alone")
+    film = {Name:"Wing It!",Id:"w",Type:"Movie"}
+    other = {Name:"Spring",Id:"s",Type:"Movie"}
+    row = {kind:"Movie",items:[other,film]}
+    rows = resultRows([row,{kind:"Series",items:[]}],"wi",words,0)
+    check(rows.count() = 2 and rows[0].title = words.best_matches and rows[0].items[0].id = "w" and rows[1].items.count() = 1, "best matches lead, and occur just once")
+    rows = resultRows([{kind:"suggestions",items:[film,other]}],"",words,0)
+    check(rows.count() = 1 and rows[0].title = words.suggestions, "suggestions keep the server order before the first letter")
+    entries = [{id:"late",type:"Program",name:"News",startDate:"2026-01-02T12:00:00Z",endDate:"2026-01-02T12:30:00Z"},{id:"now",type:"Program",name:"News",startDate:"2026-01-02T11:00:00Z",endDate:"2026-01-02T11:30:00Z"},{id:"bad",type:"Program",name:"Fun"}]
+    entries.push({id:"missing",type:"Program",name:"Other",startDate:1,endDate:2})
+    rows = resultRows([{kind:"Program",items:entries}],"news",words,1767351900)
+    check(rows.count() = 1 and rows[0].items.count() = 1 and rows[0].items[0].id = "now", "programmes keep just the next showing, even out of order")
+    check(resultRows([{kind:"Program",items:entries}],"news",words,1800000000).count() = 0, "past programmes disappear from results")
+    check(not canHint({policy:{enableAllFolders:false}}) and not canHint({policy:{enableAllFolders:true,blockedTags:["restricted"]}}) and not canHint({}), "unknown or restricted accounts never hint about names")
+    song = {id:"a",type:"Audio",name:"Song",albumId:"album",albumPrimaryImageTag:"cover"}
+    rows = resultRows([{kind:"Audio",items:[song]}],"song",words,0)
+    check(rows.count() = 1 and rows[0].shape = "square" and rows[0].title = words.songs, "songs have a row with square covers")
+    check(pictureOf(song,false) = "/Items/album/Images/Primary?tag=cover&", "a song uses the cover of its own album")
+    stream = songStream("https://test","a","device")
+    check(instr(1,stream,"/Audio/a/stream.mp3?") > 0 and instr(1,stream,"api_key") = 0, "a song asks for an MP3 stream with credentials kept in the header")
+    check(searchKinds({series:true},false).join(",") = "Series,Episode", "a series library keeps other places out until Everywhere")
 end sub

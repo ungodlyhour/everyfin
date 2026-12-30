@@ -30,6 +30,7 @@ function beginTrial() as boolean
         waiting()
         m.server = m.trial.server
         ask("signIn", "/Users/AuthenticateByName", {Username: m.trial.username, Pw: m.trial.password})
+        m.trial.delete("password")
     end if
     return true
 end function

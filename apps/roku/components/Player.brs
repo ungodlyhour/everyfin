@@ -1,4 +1,5 @@
 sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid as dynamic)
+    if m.song <> invalid then stopSong()
     m.queue = queue
     m.playItem = m.item
     if target <> invalid then m.playItem = editableTitle(target)
@@ -47,9 +48,15 @@ sub beginVideo(answer as object)
     m.playing = false
     m.lastSent = m.position
     drawControls()
+    startVideo()
+    ask("segments", "/MediaSegments/" + m.plan.source)
+end sub
+
+sub startVideo()
+    ' Roku's Options overlay follows focus even with the native bar off.
+    m.video.setFocus(true)
     if m.position > 0 then m.video.seek = m.position
     m.video.control = "play"
-    ask("segments", "/MediaSegments/" + m.plan.source)
 end sub
 
 sub onVideoState()

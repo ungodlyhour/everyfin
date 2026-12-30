@@ -27,6 +27,11 @@
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/search.brs"/>
+  <script type="text/brightscript" uri="pkg:/source/dial.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Search.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Keyboard.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Song.brs"/>
   <!-- trial -->
   <script type="text/brightscript" uri="pkg:/rules/look.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Home.brs"/>

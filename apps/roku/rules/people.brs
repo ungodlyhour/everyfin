@@ -1,8 +1,13 @@
+function knownServer(person as object) as boolean
+    return getInterface(person.serverId,"ifString") <> invalid and person.serverId.trim() <> ""
+end function
+
 function identityFor(people as object, account as object) as object
     index = personIndex(people,account)
-    if index >= 0 and people[index].pin <> invalid
-        account.pin = people[index].pin
-        account.salt = people[index].salt
+    if index >= 0
+        for each key in ["pin","salt","pad","searches"]
+            if people[index][key] <> invalid then account[key] = people[index][key]
+        end for
     end if
     return account
 end function

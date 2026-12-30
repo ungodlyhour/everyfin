@@ -14,12 +14,18 @@ sub main()
     m.launched = true
     retryChecks()
     homeChecks()
+    discoveryChecks()
     deliveryChecks()
     programmeChecks()
     peopleChecks()
     registryChecks()
     controlChecks()
     identityChecks()
+    legacyChecks()
+    searchSessionChecks()
+    directEpisodeChecks()
+    filteredLibraryChecks()
+    focusChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -283,7 +289,10 @@ end sub
 sub identityChecks()
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     person = {userId:"a",name:"Viewer",server:"one",serverId:"stable",salt:"first",pin:pinMark("first","4186")}
+    person.pad = true
+    person.searches = ["film"]
     fresh = identityFor([person],{userId:"a",server:"other",serverId:"stable"})
+    check(fresh.pad = true and fresh.searches[0] = "film", "signing back into the same server keeps the keyboard and earlier searches")
     check(fresh.pin = person.pin and fresh.salt = person.salt, "the same server at a second address still asks for the PIN")
     check(personIndex([person],{userId:"a",server:"other",serverId:"different"}) = -1, "another server is a different person")
     check(pinMark(person.salt,"4187") <> person.pin and pinMark("second","4186") <> person.pin, "a PIN is checked with its own salt")
@@ -302,17 +311,171 @@ sub identityChecks()
     m.server = "one"
     m.token = ""
     submitLogin("temporary")
-    check(m.door.proof and m.top.request.body.Pw = "temporary" and instr(1,m.top.request.url,"temporary") = 0, "only the body carries the typed password")
+    check(m.door.proof and m.top.request.body = invalid and m.top.request.kind = invalid, "the sign-in request leaves no password in the scene while waiting for the server")
     answer("signIn",200,{user:{name:"Viewer",id:"a"},accessToken:"new"})
     check(m.change.account.pin = person.pin and m.change.account.token = "new", "a password sign-in refreshes the session and keeps the PIN")
     m.change = invalid
     m.door = {username:"Viewer",proof:true}
     submitLogin("")
     check(not m.door.proof, "a blank password cannot stand in for a PIN")
+    m.secret = invalid
+    m.door = {username:"Viewer",code:""}
+    submitLogin("temporary")
+    m.turn++
+    m.top.reply = {kind:"signIn",turn:m.turn-1,status:401}
+    onReply()
+    check(m.top.request.body = invalid, "cancelling a sign-in with Quick Connect off leaves no password for a late failure")
     m.secret = "sample"
     old = m.turn
     m.turn++
     m.top.reply = {kind:"poll",turn:old,status:200,data:{authenticated:true}}
     onReply()
     check(m.secret = "sample", "a late Quick Connect reply cannot replace a password sign-in")
+end sub
+
+sub searchSessionChecks()
+    m.pageName = "search"
+    m.server = "test"
+    m.user = "one"
+    m.token = "fake"
+    m.find = {term:"wa",mask:"ll",loaded:false,scope:invalid,selected:0,history:[],focus:"keys",rows:[]}
+    startSearch()
+    check(m.top.request.index = 2 and m.top.request.tag = "wa", "only the first three kinds are asked for at once, with the term for URL escaping")
+    count = m.find.waiting
+    m.top.reply = {kind:"find",turn:m.turn-1,index:0,status:200,data:{items:[]}}
+    onReply()
+    check(m.find.waiting = count, "an answer for earlier letters cannot take a slot from a new search")
+    answer("find",200,{items:[]},1)
+    check(m.top.request.index = 3 and m.find.waiting = count-1, "the next kind starts as soon as a request finishes")
+    answer("find",200,{items:[]},1)
+    check(m.find.waiting = count-1, "the same answer cannot finish another row")
+    m.find = {term:"9",mask:"d",scope:invalid}
+    startSearch()
+    check(m.top.request.kind = "numbers" and m.top.request.dial.term = "9", "a pad digit asks for a page to match on the network thread")
+    answer("numbers",200,{items:[],more:true})
+    check(m.top.request.index = 150, "a later page can name the title without keeping the first page")
+end sub
+
+sub legacyChecks()
+    old = {userId:"a",server:"old",token:"oldSession",name:"Viewer"}
+    m.people = [old]
+    m.current = invalid
+    m.change = invalid
+    m.persist = true
+    m.guard = {person:old,action:"save",mark:"mark",salt:"salt"}
+    allowPerson()
+    check(m.top.request.kind = "pinIdentity" and m.top.request.url = "old/Users/Me", "a PIN on an old sign-in first checks that person's server")
+    if m.top.request.kind = "pinIdentity"
+        answer("pinIdentity",200,{id:"other",serverId:"stable"})
+        check(m.pageName = "error" and old.pin = invalid and old.serverId = invalid, "a different viewer cannot confirm the saved account")
+        onKeyEvent("OK",true)
+        answer("pinIdentity",200,{id:"a"})
+        check(m.pageName = "error" and old.pin = invalid, "a missing server identity leaves the previous list intact")
+        onKeyEvent("OK",true)
+        answer("pinIdentity",200,{id:"a",serverId:"stable"})
+        check(m.top.request.kind = "remember" and m.top.request.people[0].serverId = "stable" and old.pin = invalid, "the PIN and server identity are saved together")
+    end if
+    saved = m.top.request.people
+    alias = identityFor(saved,{server:"new",serverId:"stable",userId:"a"})
+    check(alias.pin = "mark" and alias.salt = "salt", "a second address of the same server still needs the PIN set after an upgrade")
+    m.change = invalid
+    m.people = [{server:"old",userId:"a",pin:"mark",salt:"salt",token:"saved"}]
+    m.server = "other"
+    m.door = {proof:true}
+    answer("signIn",200,{serverId:"stable",user:{id:"a",name:"Viewer"},accessToken:"fresh"})
+    check(m.top.request.kind = "pinIdentity" and m.top.request.url = "old/Users/Me", "even a previously locked legacy record gets checked at the saved address")
+    answer("pinIdentity",200,{id:"a",serverId:"stable"})
+    check(m.change.people.count() = 1 and m.change.account.pin = "mark", "after verification a sign-in replaces the legacy record without dropping its PIN")
+    m.change = invalid
+end sub
+
+sub discoveryChecks()
+    m.libraries = []
+    m.pageName = "loading"
+    m.headings = {films:"Films"}
+    films = {kind:"films",items:[{id:"film",name:"Film",type:"Movie"}]}
+    answer("home",200,{rows:[films]})
+    first = m.turn
+    openTitle("film",false)
+    m.top.reply = {kind:"views",turn:first,status:200,data:{items:[{id:"a",name:"Films",collectionType:"movies"}]}}
+    onReply()
+    check(m.libraries.count() = 1 and m.pageName = "loading", "opening a title early still leaves libraries for the return to Home")
+    m.libraries = []
+    answer("home",200,{rows:[films]})
+    m.turn++
+    answer("home",200,{rows:[]})
+    check(m.pageName = "loading" and m.awaitingLibraries, "an empty refresh hides the old cards until libraries arrive")
+    if m.pageName = "loading"
+        onKeyEvent("OK",true)
+        check(m.top.request.kind = "views", "OK while waiting for libraries cannot select a vanished card")
+    end if
+    old = m.turn
+    signedIn({server:"other",userId:"next",token:"fake"})
+    m.top.reply = {kind:"views",turn:old,status:200,data:{items:[{id:"a",name:"Films",collectionType:"movies"}]}}
+    onReply()
+    check(m.libraries.count() = 0 and m.pageName = "loading", "pending libraries cannot cross a change of person")
+end sub
+
+sub directEpisodeChecks()
+    first = {id:"a",type:"Episode",name:"One"}
+    second = {id:"b",type:"Episode",name:"Two"}
+    for each kind in ["Series","Season"]
+        m.item = {id:"show",type:kind,name:"Show"}
+        m.pageName = "title"
+        row = titleRow("episodes_in_season","Episodes","wide",[first,second])
+        m.details = {episodes:row,rows:[row]}
+        openRelated(first,true)
+        following = playNext(m.details,first,invalid)
+        check(m.autoPlay and following <> invalid and following.id = "b", "Play from " + kind + " keeps the next episode while opening the stream")
+    end for
+    m.trail = []
+    m.item = {id:"film",type:"Movie",name:"Film"}
+    returnToTitle()
+    check(m.details = invalid, "a directly played title cannot reuse a temporary episode row as its page")
+end sub
+
+sub filteredLibraryChecks()
+    m.find = invalid
+    m.rows = []
+    for each kind in ["favorite","watched","playback"]
+        g = libraryList({id:"films",series:false},1)
+        m.grid = g
+        g.filter = "IsUnplayed"
+        if kind = "favorite"
+            g.filter = ""
+            g.section = 1
+        end if
+        g.total = 5
+        g.index = 3
+        g.pages["0"] = {items:[]}
+        item = {id:"d",type:"Movie",name:"D",userData:{isFavorite:true,played:false}}
+        g.pages["1"] = {items:[item,{id:"e",type:"Movie",name:"E"}]}
+        if kind = "playback"
+            m.lastStop = m.turn
+            syncCard(item)
+        else
+            ask("mark","/item",invalid,0,markRequest(item,kind))
+        end if
+        check(g.pages.count() = 0 and g.total = invalid and g.index = 3, kind + " drops every offset in the filtered library and keeps the selected position")
+        check(pageWindow(g).count() = 0, "the changed library waits for " + kind + " before fetching fresh pages")
+        earlier = m.turn
+        m.turn++
+        m.pageName = "title"
+        reply = "mark"
+        if kind = "playback" then reply = "progress"
+        m.top.reply = {kind:reply,turn:earlier,status:204}
+        onReply()
+        check(pageWindow(g)[0] = 3, "even after Back the settled " + kind + " fetches the page starting at the old position")
+    end for
+    m.grid = invalid
+end sub
+
+sub focusChecks()
+    m.video = {}
+    m.video.setFocus = sub(active)
+        m.focused = active
+    end sub
+    m.position = 17
+    startVideo()
+    check(m.video.focused = true and m.video.control = "play" and m.video.seek = 17, "the Video node owns focus for Roku Options during playback")
 end sub

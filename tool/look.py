@@ -140,7 +140,7 @@ def read(client=CLIENT):
         else:
             sizes[name] = float(require(r"\d+(?:\.\d+)?", value, name)[0])
     constants = (client / "constants.dart").read_text()
-    for name in ("backdropDelay", "backdropFade", "focusDuration", "scrollDuration"):
+    for name in ("backdropDelay", "backdropFade", "focusDuration", "scrollDuration", "searchDelay"):
         m = re.search(r"^const " + name + r" = Duration\(milliseconds: (\d+)\);$", constants, re.M)
         if not m:
             raise ValueError(f"Cannot read {name} as milliseconds in constants.dart.")
@@ -174,6 +174,7 @@ def read(client=CLIENT):
         signInTop=measure(door, r"const EdgeInsets.fromLTRB\(\d+, (\d+),", "top inset"),
         codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),
         codeGap=measure(door, r"get _gap => SizedBox\(height: _isTight \? \d+ : (\d+)\);", "code spacing"),
+        sign=measure(play, r"static const _sign = (\d+)\.0;", "play sign"),
         icon=measure(play, r"Icon\(AppIcons.play, size: (\d+),", "play icon"),
         lineInset=measure(card, r"Positioned\(left: (\d+), right:", "line inset"),
         barHeight=measure(card, r"ProgressLine\(.*this.height = (\d+)\}", "line height"),
@@ -250,6 +251,22 @@ def read(client=CLIENT):
         doorInset=measure(door, r"const SizedBox\(height: (\d+)\)", "sign-in options"),
         listFace=measure("components/avatar", r"inList = (\d+)\.0", "list face"),
     )
+    sizes["round"] = sizes["square"]
+    keyboard = "components/tv_keyboard"
+    line_input = "components/text_input"
+    sizes.update(
+        searchSide=measure("screens/search_view", r"_besideKeyboard\(\) => Row\([\s\S]+?width: (\d+),", "search column"),
+        searchLine=measure(line_input, r"class TypedLine[\s\S]+?height = (\d+)\.0", "search line"),
+        searchInset=measure(line_input, r"padding: const EdgeInsets.symmetric\(horizontal: (\d+)\)", "typing margin"),
+        caret=measure(line_input, r"Container\(width: 2, height: (\d+)", "caret"),
+        keyGap=measure(keyboard, r"const _gap = (\d+)\.0", "key spacing"),
+        keyHeight=measure(keyboard, r"const _keyHeight = (\d+)\.0", "letter height"),
+        keyRadius=measure(keyboard, r"BorderRadius.circular\((\d+)\)", "key corners"),
+        padHeight=measure(keyboard, r"const _padHeight = (\d+)\.0", "digit height"),
+        searchSpace=measure("components/guessed_input", r"const SizedBox\(height: (\d+)\)", "space above keyboard"),
+        wordHeight=measure("components/guessed_input", r"const _wordsHeight = (\d+)\.0", "word choices"),
+        faint=measure(keyboard, r"color.withValues\(alpha: 0\.(\d+)\)", "faint letters") / 100,
+    )
     controls = "screens/player_controls"
     timeline = "screens/player/timeline"
     sizes.update(
@@ -285,6 +302,11 @@ def read(client=CLIENT):
     typefaces["fact"] = dict(typefaces["small"], fontSize=measure("components/facts_line", r"small.copyWith\(fontSize: (\d+)\)", "facts"))
     typefaces["detail"] = dict(typefaces["small"], fontSize=13)
     typefaces["icon"] = dict(typefaces["label"], fontSize=sizes["icon"], fontWeight=0, height=1)
+    typefaces["key"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), color", "key letters"))
+    typefaces["digit"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.1", "key digits"), height=1.1)
+    typefaces["alphabet"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.2", "pad letters"), height=1.2)
+    typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
+    typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))
     typefaces["playerIcon"] = dict(typefaces["icon"], fontSize=sizes["playerIcon"])
     typefaces["add"] = dict(typefaces["icon"], fontSize=sizes["addSize"])
     typefaces["watched"] = dict(typefaces["icon"], fontSize=sizes["tick"], color=palette["accent"])
@@ -298,7 +320,8 @@ def read(client=CLIENT):
 
 def brs(data):
     lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
-    data = dict(data, advances={str(weight): advances(weight) for weight in (400, 600, 700)})
+    weights = {style["fontWeight"] for style in data["styles"].values()} - {0}
+    data = dict(data, advances={str(weight): advances(weight) for weight in sorted(weights)})
     for name, values in data.items():
         lines.append(f"        {name}: {{")
         for key, value in values.items():

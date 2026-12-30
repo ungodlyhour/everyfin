@@ -1,5 +1,14 @@
 ' Every transfer stays on the main thread until its own event or deadline.
 sub sendRequest(request as object, port as object, pending as object, scene as dynamic, delivery as object)
+    if request.turn <> invalid and request.kind <> "progress"
+        for each key in pending.keys()
+            call = pending[key]
+            if call.turn <> request.turn and (call.kind = "find" or call.kind = "numbers" or call.kind = "hints")
+                call.transfer.asyncCancel()
+                pending.delete(key)
+            end if
+        end for
+    end if
     transfer = CreateObject("roUrlTransfer")
     transfer.setMessagePort(port)
     transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
@@ -18,7 +27,7 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     end if
     call = {
         transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000
-        kind: request.kind, turn: request.turn, index: request.index
+        kind: request.kind, turn: request.turn, index: request.index, dial:request.dial
     }
     if request.kind = "probe" then call.timeout = 3500
     if started
@@ -33,5 +42,6 @@ sub deliver(scene as dynamic, delivery as object, call as object, status as inte
         if not reportSettled(delivery, status, delivery.clock.totalMilliseconds()) then return
     end if
     if scene = invalid then return
+    if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)
     scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer}
 end sub

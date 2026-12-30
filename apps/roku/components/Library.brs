@@ -31,7 +31,8 @@ sub drawPlaces()
     for each view in m.libraries
         names.push(view.name)
     end for
-    x = 0
+    m.nav.search = actionButton(strip,{key:"search",icon:"search",label:""},0,0,true)
+    x = m.nav.search.width + s.quietGap
     for each name in names
         while len(name) > 1 and textWidth(name,m.t.label) > s.side
             name = left(name,len(name) - 1)
@@ -49,6 +50,11 @@ sub focusNavigation(active as integer)
     if active = 0 then m.avatarEdge.uri = "pkg:/images/avatar-focus-" + m.density + ".png"
     current = 1
     if m.grid <> invalid then current = m.grid.place
+    focusAction(nav.search,active = -2)
+    if m.pageName = "search"
+        current = -2
+        if active <> -2 then nav.search.glyph.color = m.c.text
+    end if
     for i = 0 to nav.places.count() - 1
         entry = nav.places[i]
         focusAction(entry,active = i + 1)
@@ -148,7 +154,7 @@ sub refreshLibrary()
     end for
     shelf.message.text = ""
     page = g.pages[pageKey(g,g.index)]
-    if page.failed = true
+    if page <> invalid and page.failed = true
         shelf.message.text = m.words.try_again
     else if g.total = 0
         shelf.message.text = m.words.nothing_found
@@ -259,9 +265,10 @@ sub libraryReply(reply as object, ok as boolean)
     if reply.kind = "library"
         key = pageKey(g,reply.index)
         if g.pages[key] = invalid then return
-        if ok and type(data.items) = "roArray"
+        if ok and validLibraryPage(data.items)
             g.total = data.totalRecordCount
             if g.index >= g.total then g.index = intAtLeast(g.total - 1,0)
+            if g.total = 0 and g.focus = "cards" then g.focus = "tabs"
             g.pages[key] = {items:data.items}
         else
             g.pages[key] = {failed:true}
@@ -322,6 +329,8 @@ sub libraryOptions()
         openMenu(m.words.sort,[{name:m.words.sort_name,key:"SortName"},{name:m.words.sort_added,key:"DateCreated"},{name:m.words.sort_released,key:"PremiereDate"}])
     else if g.tool = 1
         openMenu(m.words.filter,[{name:m.words.all,key:""},{name:m.words.filter_is_unplayed,key:"IsUnplayed"},{name:m.words.filter_is_played,key:"IsPlayed"}])
+    else if g.tool = 3
+        openSearch(g.view)
     else
         openMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}])
     end if
@@ -358,7 +367,7 @@ function libraryKey(key as string) as boolean
             return true
         end if
         g.focus = "bar"
-    else if key = "OK" and page.failed = true
+    else if key = "OK" and page <> invalid and page.failed = true
         g.pages.delete(pageKey(g,g.index))
     else if g.focus = "bar"
         if key = "left" or (key = "right" and g.place < m.libraries.count() + 1)
@@ -384,7 +393,10 @@ function libraryKey(key as string) as boolean
         if key = "right" and g.tool < m.catalog.buttons.count() - 1 then g.tool++
         if key = "up" then g.focus = "tabs"
         if key = "down" and g.total <> 0 then g.focus = "cards"
-        if key = "OK" then libraryOptions()
+        if key = "OK"
+            libraryOptions()
+            return true
+        end if
     else if g.focus = "letters"
         if key = "left" then g.focus = "cards"
         if key = "up"

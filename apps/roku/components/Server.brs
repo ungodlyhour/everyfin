@@ -2,12 +2,16 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
     request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
     if extra <> invalid
+        if kind = "mark" or kind = "videoMark" then libraryChanging(m.grid,extra.key,kind,m.turn)
         request.method = extra.method
         request.tag = extra.tag
+        request.dial = extra.dial
     end if
     if kind = "probe" then request.url = m.candidates[index] + path
     if kind = "poll" then request.secret = m.secret
     m.top.request = request
+    ' The port already owns the event. Do not leave credentials in the scene.
+    if kind = "signIn" or kind = "poll" then m.top.request = {}
 end sub
 
 sub connect()
@@ -30,7 +34,7 @@ sub chooseServer(reply as object)
         m.servers[reply.index.toStr()] = data.serverName
         m.serverIds[reply.index.toStr()] = data.id
     end if
-    m.probes[reply.index.toStr()] = isMap(data) and data.id <> invalid and data.version <> invalid and data.startupWizardCompleted = true
+    m.probes[reply.index.toStr()] = isMap(data) and getInterface(data.id,"ifString") <> invalid and data.id.trim() <> "" and data.version <> invalid and data.startupWizardCompleted = true
     for i = 0 to m.candidates.count() - 1
         answer = m.probes[i.toStr()]
         if answer = invalid then return
@@ -51,12 +55,14 @@ sub pollCode()
 end sub
 
 sub signedIn(account as object)
+    if m.song <> invalid then stopSong()
     m.lastStop = invalid
     m.guard = invalid
     m.door = invalid
     m.server = account.server
     m.token = account.token
     m.user = account.userId
+    m.find = invalid
     m.libraries = []
     m.grid = invalid
     m.face = account.face
@@ -73,6 +79,8 @@ sub loadHome()
     m.turn++
     waiting()
     m.retry = invalid
+    m.viewsTurn = invalid
+    m.awaitingLibraries = false
     m.refresh = false
     m.parts = invalid
     m.rows = []
@@ -117,7 +125,8 @@ sub useRows(lists as object, complete = true as boolean)
     if rows.count() = 0
         if complete
             m.rows = []
-            if m.viewsTurn = m.turn
+            if m.viewsTurn <> invalid
+                waiting()
                 m.awaitingLibraries = true
                 return
             end if
@@ -158,9 +167,20 @@ sub openTitle(id as string, play as boolean, replaceEpisode = false as boolean)
         m.trail.push({item:m.item, details:m.details})
         if m.trail.count() > 8 then m.trail.shift()
     end if
+    ' Keep only the episode order while opening the full item and its versions.
+    order = invalid
+    if play and m.details <> invalid and m.details.episodes <> invalid
+        episodes = m.details.episodes
+        for each episode in episodes.items
+            if episode.id = id
+                order = {episodes:episodes,rows:[episodes],playOnly:true}
+                exit for
+            end if
+        end for
+    end if
     m.item = invalid
     m.playItem = invalid
-    m.details = invalid
+    m.details = order
     m.autoPlay = play
     m.turn++
     waiting()
@@ -172,6 +192,7 @@ sub onReply()
     kind = reply.kind
     data = reply.data
     ok = reply.status >= 200 and reply.status < 300
+    if librarySettled(m.grid,kind,reply.turn) and m.pageName = "library" then refreshLibrary()
     if kind = "progress"
         '@trial if not ok then recordError("progress", reply.status)
         m.sending = reply.busy
@@ -187,24 +208,35 @@ sub onReply()
         return
     end if
     '@trial if not acceptsTrialReply(m.stage) then return
-    if reply.turn <> m.turn then return
+    ' Library discovery outlives a page, but never a change of account.
     if kind = "views"
+        if m.viewsTurn = invalid or reply.turn <> m.viewsTurn then return
         m.viewsTurn = invalid
         if ok
             m.libraries = videoLibraries(data)
             if m.pageName = "home" and m.nav <> invalid
                 drawPlaces()
                 focusNavigation(m.bar)
+            else if m.pageName = "search" and m.nav <> invalid
+                drawPlaces()
+                layoutResults()
             end if
         end if
         if m.awaitingLibraries = true
             m.awaitingLibraries = false
             useRows([])
         end if
+        return
+    end if
+    if reply.turn <> m.turn then return
+    if kind = "preferencesFailed"
+        if m.pageName = "search" then openMenu(m.words.people_save_failed,[])
     else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"
         if m.pageName = "library" then libraryReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline"
         if m.pageName = "video" then playerReply(kind, ok, data)
+    else if kind = "pinIdentity"
+        pinIdentityReply(data,ok)
     else if kind = "remember"
         savedPeople(ok)
     else if kind = "probe"
@@ -225,6 +257,8 @@ sub onReply()
         else
             trouble(m.words.error_signed_out)
         end if
+    else if kind = "find" or kind = "numbers" or kind = "hints"
+        if m.pageName = "search" then searchReply(reply,ok)
     else if kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle"
         showReply(reply, ok)
     else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark" or kind = "browse"
@@ -236,6 +270,7 @@ sub onReply()
         if m.pageName = "home" and reply.status <> 404 and (not ok or not isMap(data) or type(data.rows) <> "roArray") then return
         m.plugin = ok and isMap(data) and type(data.rows) = "roArray"
         if m.plugin and type(data.libraries) = "roArray"
+            m.viewsTurn = invalid
             m.libraries = videoLibraries(data.libraries)
             if m.pageName = "home" and m.nav <> invalid then drawPlaces()
         else if m.libraries = invalid or m.libraries.count() = 0
@@ -289,16 +324,12 @@ sub onReply()
         trouble(m.words.page_failed)
     else if kind = "signIn"
         account = {server:m.server, token:data.accessToken, userId:data.user.id, serverId:m.serverId}
-        if data.serverId <> invalid then account.serverId = data.serverId
+        if knownServer(data.user) then account.serverId = data.user.serverId
+        if knownServer(data) then account.serverId = data.serverId
         account.name = data.user.name
         account.face = data.user.primaryImageTag
         if m.persist
-            account = identityFor(m.people,account)
-            if account.pin <> invalid and m.door <> invalid and not m.door.proof
-                choosePerson("login",account)
-            else
-                savePeople({account:account})
-            end if
+            savePeople({account:account,login:true})
         else
             signedIn(account)
         end if
@@ -342,6 +373,7 @@ sub returnToTitle()
     m.queue = invalid
     m.playItem = invalid
     m.autoPlay = false
+    if m.details <> invalid and m.details.playOnly = true then m.details = invalid
     if (seriesTitle(m.item) or (m.item.type = "Episode" and m.item.seriesId <> invalid)) and (m.details = invalid or m.details.loading <> invalid)
         waiting()
         m.turn++

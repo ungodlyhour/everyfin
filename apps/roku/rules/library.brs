@@ -15,7 +15,7 @@ end function
 function listPath(grid as object, user as string, start as integer, range = "" as string) as string
     kind = "Movie"
     if grid.view.series then kind = "Series"
-    path = "/Items?userId=" + user + "&parentId=" + grid.view.id + "&recursive=true&includeItemTypes=" + kind
+    path = "/Items?userId=" + user + "&parentId=" + grid.view.id + "&recursive=true&collapseBoxSetItems=false&includeItemTypes=" + kind
     if grid.section = 1 then path += "&isFavorite=true"
     if grid.filter <> "" then path += "&filters=" + grid.filter
     if grid.starts = "#" then path += "&nameLessThan=A"
@@ -34,10 +34,48 @@ end function
 function gridCard(grid as object, index as integer) as dynamic
     page = grid.pages[pageKey(grid,index)]
     if page = invalid or page.items = invalid then return invalid
-    return page.items[index mod grid.size]
+    item = page.items[index mod grid.size]
+    if not libraryTitle(item) then return invalid
+    return item
+end function
+
+function libraryTitle(item as dynamic) as boolean
+    return validCard(item) and item.id.trim() <> "" and item.name.trim() <> "" and (item.type = "Movie" or item.type = "Series")
+end function
+
+function validLibraryPage(cards as dynamic) as boolean
+    if type(cards) <> "roArray" then return false
+    for each card in cards
+        if not libraryTitle(card) then return false
+    end for
+    return true
+end function
+
+sub libraryChanging(grid as dynamic, field as string, kind as string, turn as integer)
+    if grid = invalid then return
+    if field = "favorite"
+        if grid.section <> 1 then return
+    else if grid.filter = ""
+        return
+    end if
+    ' An insertion or removal changes every later offset, including prefetched pages.
+    if grid.changes = invalid then grid.changes = {}
+    grid.changes[kind + turn.toStr()] = true
+    grid.pages = {}
+    grid.total = invalid
+    grid.jump = invalid
+end sub
+
+function librarySettled(grid as dynamic, kind as string, turn as dynamic) as boolean
+    if grid = invalid or grid.changes = invalid or turn = invalid then return false
+    key = kind + turn.toStr()
+    if not grid.changes.doesExist(key) then return false
+    grid.changes.delete(key)
+    return grid.changes.count() = 0
 end function
 
 function pageWindow(grid as object) as object
+    if grid.changes <> invalid and grid.changes.count() > 0 then return []
     first = int(grid.index / grid.size)
     starts = [first * grid.size]
     if grid.total <> invalid and (first + 1) * grid.size < grid.total then starts.push((first + 1) * grid.size)
@@ -91,5 +129,6 @@ function libraryTools(grid as object, words as object) as object
         {key:"sort",label:words.sort + ": " + order,icon:arrow}
         {key:"filter",label:filter,icon:"filter"}
         {key:"look",label:"",icon:"look"}
+        {key:"search",label:"",icon:"search"}
     ]
 end function

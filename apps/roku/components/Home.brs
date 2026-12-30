@@ -68,7 +68,7 @@ function newShelf(parent as object, index as integer) as object
     heading = label(area, "", m.s.gutter, 0, m.s.titleWidth, m.t.heading)
     strip = place(area, "Group", 0, 0)
     strip.id = "strip" + index.toStr()
-    return {area:area, heading:heading, strip:strip, content:place(strip,"Group",0,0), slide:motion(strip.id), tiles:[]}
+    return {left:0, area:area, heading:heading, strip:strip, content:place(strip,"Group",0,0), slide:motion(strip.id), tiles:[]}
 end function
 
 function motion(name as string) as dynamic
@@ -92,7 +92,7 @@ sub glide(node as object, effect as dynamic, dx as float, dy as float)
 end sub
 
 sub refreshTime()
-    if m.pageName = "home" or m.pageName = "library" then m.time.text = clockTime()
+    if m.time <> invalid then m.time.text = clockTime()
 end sub
 
 sub loadBackdrop()
@@ -193,13 +193,13 @@ sub bindTile(tile as object, item as object, row as object)
     end for
     tile.fill.height = int(h * m.scale + 0.5)
     tile.poster.height = tile.fill.height
-    if item.type = "Person" and item.primary = invalid
+    noFace = (item.type = "Person" or item.type = "MusicArtist") and item.primary = invalid
+    tile.fill.color = m.c.surface
+    missing = m.pageName = "search" and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and row.shape <> "wide"
+    if noFace or missing
         tile.fill.color = m.c.surfaceRaised
         tile.poster.uri = ""
-        if tile.initial = invalid
-            tile.initial = label(tile.fill, chr(m.icons.person), 0, (h - m.t.person.fontSize) / 2, w, m.t.person)
-            tile.initial.horizAlign = "center"
-        end if
+        emptyPicture(tile,item,w,h,row.shape)
     else if item.type = "Group"
         loadPicture(tile.poster, pictureOf(item.example, true))
         if tile.shade = invalid
@@ -211,15 +211,24 @@ sub bindTile(tile as object, item as object, row as object)
         tile.symbol.text = chr(m.icons[item.icon])
         tile.title.text = item.name
     else
-        loadPicture(tile.poster, pictureOf(item, row.shape = "wide"), item.type = "Person")
+        if item.type = "TvChannel"
+            tile.poster.loadWidth = tile.poster.width
+            tile.poster.loadHeight = tile.poster.height
+            tile.poster.loadDisplayMode = "scaleToFit"
+            tile.poster.uri = m.server + pictureOf(item,false) + "format=Png&maxWidth=" + int(tile.poster.width).toStr() + "&maxHeight=" + int(tile.poster.height).toStr()
+        else
+            loadPicture(tile.poster, pictureOf(item, row.shape = "wide"), item.type = "Person" or item.type = "MusicArtist")
+        end if
     end if
-    if tile.initial <> invalid then tile.initial.visible = item.type = "Person" and item.primary = invalid
+    if tile.placeholder <> invalid then tile.placeholder.visible = noFace or missing
     tile.name.text = item.name
     tile.name.translation = [0, (h + s.captionTop) * m.scale]
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]
     tile.detail.text = ""
     if item.productionYear <> invalid then tile.detail.text = item.productionYear.toStr()
-    if item.type = "Person"
+    if item.type = "Audio" or item.type = "MusicAlbum"
+        tile.detail.text = itemsOf(item.artists).join(", ")
+    else if item.type = "Person" or item.type = "MusicArtist"
         tile.detail.text = item.caption
     else if item.type = "Group"
         tile.name.text = item.caption
@@ -304,7 +313,7 @@ sub zoomTile(tile as object, active as boolean)
         name = "rim-" + tile.shape
         tile.edge.visible = active
     else
-        tile.edge.visible = active or m.smooth or tile.shape = "face"
+        tile.edge.visible = active or m.smooth or tile.shape = "face" or tile.shape = "round"
     end if
     tile.edge.uri = "pkg:/images/" + name + "-" + m.density + ".png"
     tile.edge.translation = [-rim * m.scale,-rim * m.scale]
@@ -328,7 +337,7 @@ sub along(row as object, previous as integer, shelf = invalid as dynamic)
     if row.column = previous then return
     if shelf = invalid then shelf = m.shelves[0]
     stepX = m.s[row.shape].w + m.s.cardGap
-    offset = rowOffset(row.items.count(), row.column, stepX, m.s.canvas.w - m.s.gutter * 2 + m.s.cardGap)
+    offset = rowOffset(row.items.count(), row.column, stepX, m.s.canvas.w - shelf.left - m.s.gutter * 2 + m.s.cardGap)
     zoomTile(shelf.tiles[previous mod shelf.slots], false)
     tile = shelf.tiles[row.column mod shelf.slots]
     zoomTile(tile, true)
@@ -353,8 +362,8 @@ sub layoutShelf(shelf as object, row as object, index as integer, y as integer, 
     shelf.heading.text = row.title
     shelf.heading.color = m.c.textMuted
     if active then shelf.heading.color = m.c.text
-    offset = rowOffset(row.items.count(), row.column, stepX, s.canvas.w - s.gutter * 2 + s.cardGap)
-    shelf.slots = int(s.canvas.w / stepX) + 3
+    offset = rowOffset(row.items.count(), row.column, stepX, s.canvas.w - shelf.left - s.gutter * 2 + s.cardGap)
+    shelf.slots = int((s.canvas.w - shelf.left) / stepX) + 3
     if shelf.slots > row.items.count() then shelf.slots = row.items.count()
     while shelf.tiles.count() < shelf.slots
         shelf.tiles.push(makeTile(shelf.content))
@@ -425,12 +434,15 @@ sub navigate(key as string)
         m.row = 0
         m.bar = -1
     else if destination = "place"
-        if key = "left" then m.bar = 0
+        if (key = "left" and m.bar = 1) or (key = "right" and m.bar = 0)
+            openSearch()
+            return
+        end if
         if key = "right" and m.bar = 1 and m.libraries.count() > 0
             openLibrary(2)
             return
         end if
-        if key = "right" then m.bar = 1
+
     else if destination = "bar"
         m.bar = 1
     else
@@ -448,4 +460,31 @@ sub navigate(key as string)
     else
         refreshHome(m.row - before)
     end if
+end sub
+
+sub emptyPicture(tile as object, item as object, w as integer, h as integer, shape as string)
+    if tile.placeholder <> invalid then tile.fill.removeChild(tile.placeholder)
+    tile.placeholder = tile.fill.createChild("Group")
+    glyph = m.icons.movie
+    if item.type = "Person" or item.type = "MusicArtist" then glyph = m.icons.person
+    if item.type = "MusicAlbum" then glyph = m.icons.album
+    if item.type = "BoxSet" then glyph = m.icons.collection
+    if item.type = "Playlist" then glyph = m.icons.queue
+    if item.type = "Audio" then glyph = m.icons.music
+    if item.type = "TvChannel" then glyph = m.icons.liveTv
+    lines = []
+    if item.type <> "Person" and shape <> "round" then lines = storyLines(item.name,w-2*m.s.gap,3,m.t.small)
+    height = m.t.small.fontSize * m.t.small.height
+    style = m.t.missing
+    if m.pageName <> "search" then style = m.t.person
+    top = (h - height * lines.count() - style.fontSize) / 2
+    if lines.count() > 0 then top -= m.s.lineInset / 2
+    symbol = label(tile.placeholder,chr(glyph),0,top,w,style)
+    symbol.horizAlign = "center"
+    top += style.fontSize + m.s.lineInset
+    for each value in lines
+        caption = label(tile.placeholder,value,m.s.gap,top,w-2*m.s.gap,m.t.small)
+        caption.horizAlign = "center"
+        top += height
+    end for
 end sub

@@ -20,6 +20,7 @@ sub init()
     m.trail = []
     m.details = invalid
     m.rows = []
+    m.find = invalid
     m.libraries = []
     m.grid = invalid
     m.posters = []
@@ -66,18 +67,22 @@ sub signIn()
 end sub
 
 sub forgetAccount()
+    if m.song <> invalid then stopSong()
     m.turn++
     m.refresh = false
     m.lastStop = invalid
     m.retry = invalid
     m.parts = invalid
     m.playItem = invalid
+    m.viewsTurn = invalid
+    m.awaitingLibraries = false
     m.current = invalid
     m.token = ""
     m.user = invalid
     m.trail = []
     m.details = invalid
     m.rows = []
+    m.find = invalid
     m.libraries = []
     m.grid = invalid
     m.item = invalid
@@ -107,7 +112,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return false
     if m.change <> invalid
-        if m.pageName = "error"
+        if m.change.checking <> invalid and key = "back"
+            m.change = invalid
+            showPeople()
+        else if m.pageName = "error"
             if key = "OK"
                 savePeople(m.change)
             else if key = "back"
@@ -120,6 +128,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "pin" then return pinKey(key)
     if m.pageName = "code" or m.pageName = "username" or m.pageName = "password" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
+    if m.pageName = "search" then return searchKey(key)
     if m.pageName = "library" then return libraryKey(key)
     if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)
     if key = "back"
@@ -151,6 +160,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
             leaveTitle()
         else if m.item <> invalid
             returnToTitle()
+        else if m.find <> invalid
+            showSearch()
         else if m.grid <> invalid
             showLibrary()
         else if m.rows.count() > 0

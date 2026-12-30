@@ -35,15 +35,19 @@ sub main()
                 closing = CreateObject("roTimespan")
             else if request.kind = "snapshot" or request.kind = "progress"
                 rememberPlayback(delivery, request)
+            else if request.kind = "searchPreferences"
+                if not storePeople(registry, request.people) and scene <> invalid then scene.reply = {kind:"preferencesFailed", turn:request.turn, status:500}
             else if request.kind = "remember"
                 status = 500
                 if registry.exists("device") or registry.write("device", device)
                     if storePeople(registry, request.people) then status = 204
                 end if
                 if scene <> invalid then scene.reply = {kind:"remember", turn:request.turn, status:status}
-            else
+            else if request.kind <> invalid
                 sendRequest(request, port, pending, scene, delivery)
             end if
+            request = invalid
+            event = invalid
         else if type(event) = "roUrlEvent"
             key = event.getSourceIdentity().toStr()
             call = pending[key]

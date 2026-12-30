@@ -71,6 +71,11 @@ function moveFocus(rows as object, row as integer, key as string) as integer
     return row
 end function
 
+function hasAirtime(item as object) as boolean
+    if getInterface(item.startDate, "ifString") = invalid or getInterface(item.endDate, "ifString") = invalid then return false
+    return len(item.startDate) >= 16 and len(item.endDate) >= 16
+end function
+
 function titleOf(item as object) as string
     if item.seriesName <> invalid then return item.seriesName + "   /   " + item.name
     return item.name
@@ -106,6 +111,7 @@ end function
 
 function pictureOf(item as object, wide as boolean, large = false as boolean) as string
     id = item.id
+    if item.type = "Audio" and item.albumId <> invalid and item.albumPrimaryImageTag <> invalid then return "/Items/" + item.albumId + "/Images/Primary?tag=" + item.albumPrimaryImageTag + "&"
     kind = "Primary"
     tag = item.primary
     if isMap(item.imageTags)
@@ -168,7 +174,7 @@ function personIndex(people as object, account as dynamic) as integer
             other = people[i]
             if other.userId = account.userId
                 if other.server = account.server then return i
-                if account.serverId <> invalid and other.serverId = account.serverId then return i
+                if knownServer(account) and other.serverId = account.serverId then return i
             end if
         end for
     end if

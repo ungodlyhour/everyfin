@@ -2,6 +2,27 @@ sub savePeople(change as object)
     m.change = change
     m.turn++
     waiting()
+    if change.account <> invalid
+        account = change.account
+        if change.managed = true and account.pin <> invalid and not knownServer(account)
+            checkPinIdentity(account)
+            return
+        end if
+        if change.login = true
+            for each previous in m.people
+                if previous.userId = account.userId and previous.pin <> invalid and not knownServer(previous)
+                    checkPinIdentity(previous)
+                    return
+                end if
+            end for
+            account = identityFor(m.people,account)
+            if account.pin <> invalid and m.door <> invalid and not m.door.proof
+                m.change = invalid
+                choosePerson("login",account)
+                return
+            end if
+        end if
+    end if
     people = []
     people.append(m.people)
     if change.account <> invalid
@@ -15,6 +36,23 @@ sub savePeople(change as object)
     else
         savedPeople(true)
     end if
+end sub
+
+' Resolve a pre-upgrade record at its saved address, with its own session.
+sub checkPinIdentity(person as object)
+    m.change.checking = person
+    m.top.request = {kind:"pinIdentity",turn:m.turn,url:person.server + "/Users/Me",auth:authorization(person.token)}
+end sub
+
+sub pinIdentityReply(data as dynamic, ok as boolean)
+    person = m.change.checking
+    if not ok or not isMap(data) or data.id <> person.userId or not knownServer(data)
+        trouble(m.words.people_save_failed)
+        return
+    end if
+    person.serverId = data.serverId
+    m.change.checking = invalid
+    savePeople(m.change)
 end sub
 
 sub savedPeople(ok as boolean)
@@ -39,6 +77,7 @@ sub savedPeople(ok as boolean)
 end sub
 
 sub showPeople()
+    if m.song <> invalid then stopSong()
     index = personIndex(m.people,m.current)
     if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
     m.guard = invalid

@@ -159,9 +159,24 @@ function trackChoices(tracks as dynamic, audio as boolean, words as object) as o
         if audio then id = entry.track
         if id = invalid or id = "" then continue for
         name = entry.description
+        if audio then name = entry.name
         if name = invalid or name = "" then name = entry.language
-        if name = invalid or name = "" then name = (choices.count() + 1).toStr()
+        if name = invalid then name = ""
         choices.push({name:name, track:id, audio:audio})
+    end for
+    used = {}
+    for i = 0 to choices.count()-1
+        choice = choices[i]
+        caption = choice.name.trim()
+        base = caption
+        if base <> "" then base += " "
+        n = i + 1
+        while caption = "" or used[caption] = true
+            caption = base + n.toStr()
+            n++
+        end while
+        choice.name = caption
+        used[caption] = true
     end for
     return choices
 end function

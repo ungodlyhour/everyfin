@@ -36,7 +36,9 @@ The TV saves the session. It never saves the password.
 With several people, choose a face. The star on Home or the face in the bar opens that choice.
 Down offers PIN management and removal. A new PIN needs four digits twice. A locked face
 asks again on startup, on switching, before changing or removing its PIN and before removal.
-Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
+For an older sign-in the TV checks the saved session with `/Users/Me` before storing a PIN.
+The server ID and user ID identify the same person at a second address. If verification
+fails, retry or go back. Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
 It offers little protection against someone who can read the app's registry.
 On a failed or empty Home, use Back or the star to
 change people or servers. OK retries. Adding or removing a person waits for the TV to
@@ -46,6 +48,8 @@ Up from the first row or Back from a row leads to the bar. Down on Home opens th
 Right in the bar reaches film and series libraries. OK goes to the grid. Down goes to the
 sections and tools. Right from the last card in a row reaches the letters in a long list.
 The grid keeps at most three pages of three rows each, with at most four rows of posters.
+The poster and letter queries both expand collections. A change that can affect membership
+clears the filtered pages. The grid waits for the server and reloads at the nearest position.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
 OK shows the full story. More opens information about the title or its file. Down visits the
@@ -60,7 +64,8 @@ The Everyfin bar sits over the [Video node](https://developer.roku.com/dev/docs/
 OK pauses or resumes. Tap or hold an arrow, then rest or press OK to jump. Down reaches
 the available buttons. Back cancels a pending jump, hides the controls and leaves the video.
 The sound panel uses the tracks Roku reports. Choosing subtitles changes the device's
-caption mode. The star and volume keys stay with Roku. When backing
+caption mode. The [Video node keeps focus for Roku’s Options overlay](https://developer.roku.com/dev/docs/onkeyevent).
+The star and volume keys stay with Roku. When backing
 out of the app, allow up to 2.2 seconds to send the last stop. A forced exit can interrupt delivery.
 A temporary failure gets two retries, ahead of the next film. Returning to Home shows the
 local progress first. Once Jellyfin acknowledges the stop, Home checks the rows again
@@ -68,6 +73,30 @@ and keeps the selected title if it is still there. On a failed title or playback
 Try again repeats the request, including the choice to resume or start over.
 On now opens a description. The [requirements](../../docs/requirements.md#on-roku)
 list the pages and controls still missing.
+
+## Search
+
+Left from Home in the bar opens Search. Down reaches the letters. Switch to nine keys
+at the bottom left or press a number on the remote. Press once for each letter.
+For example, 9 then 4 finds Wing It! Up from the top of the pad reaches other possible
+words. Right from the end of a row enters the results. Left from the first card returns
+to the keys. The search button in a library keeps that library selected until you
+choose Everywhere.
+
+Search offers suggestions when empty. Opening a result remembers the search on this
+Roku for this person. Forget these clears the list. On a
+[voice remote](https://developer.roku.com/dev/docs/ifremoteinfo), Roku's
+[voice field](https://developer.roku.com/dev/docs/voice-text-edit-box) accepts dictation.
+The app uses the resulting text and requests no microphone permission.
+
+Jellyfin supplies the results after a pause of 400 ms. Up to three kinds load together.
+New searches cancel old requests and discard late replies. Telephone keys match pages
+of film and series names on the network thread. Only matches cross to the screen.
+This trades the instant local name index for a smaller memory footprint and a fresh
+check of what the person can see. A rare name may need several requests.
+
+OK on a song starts it and opens the controls. Select it again to reopen them.
+One song can play while browsing. A video or a change of person stops the song.
 
 ## How Home is made
 
@@ -141,9 +170,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/reports.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn}.brs \
-  apps/roku/source/{http,reports,registry}.brs apps/roku/test/session.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search}.brs \
+  apps/roku/source/{http,reports,registry,dial}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

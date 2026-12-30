@@ -52,6 +52,16 @@ def pictures():
     if not stop:
         raise ValueError("Cannot read the player fade in player_controls.dart.")
     for suffix, scale in (("hd", 1), ("fhd", 1.5)):
+        side = sizes["searchSide"] - sizes["gutter"]
+        for name, cols, high in (("key", 6, "keyHeight"), ("long", 3, "keyHeight"), ("pad", 3, "padHeight")):
+            width = round(scale * ((side + sizes["keyGap"]) / cols - sizes["keyGap"]))
+            for state in ("surfaceRaised", "focus"):
+                art[f"images/{name}-{state}-{suffix}.png"] = rounded(
+                    width, round(scale * sizes[high]), sizes["keyRadius"] * scale, 0, rgb(state), None)
+        for name, inset, tone in (("outline", 0, "surfaceRaised"), ("line", sizes["overlap"], "surface")):
+            art[f"images/search-{name}-{suffix}.png"] = rounded(
+                round((side - inset * 2) * scale), round((sizes["searchLine"] - inset * 2) * scale),
+                (sizes["radius"] - inset) * scale, 0, rgb(tone), None)
         diameter = int(scale * sizes["pinDot"])
         for state in ("next", "empty", "filled"):
             colour = rgb("textMuted" if state == "empty" else "accent")
@@ -80,9 +90,9 @@ def pictures():
                 return *black, round(level)
             length = int(scale * (sizes["backdrop"][axis] + sizes["overlap"]))
             art[f"images/fade-{axis}-{suffix}.png"] = png(length if axis == "w" else 1, length if axis == "h" else 1, fade)
-        for shape in ("listFace", "poster", "wide", "portrait", "episode", "face", "avatar"):
+        for shape in ("listFace", "poster", "square", "round", "wide", "portrait", "episode", "face", "avatar"):
             size = sizes[shape] if isinstance(sizes[shape], dict) else dict.fromkeys(("w", "h"), sizes[shape])
-            radius = size["w"] / 2 if shape in ("face", "avatar", "listFace") else sizes["radius"]
+            radius = size["w"] / 2 if shape in ("face", "avatar", "listFace", "round") else sizes["radius"]
             for active in (False, True):
                 factor = scale * (sizes["zoom"] if active else 1)
                 border = round(sizes["border"] * factor) if active else 0
