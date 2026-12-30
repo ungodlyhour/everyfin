@@ -18,6 +18,7 @@ class PlayerParts {
     this.newPlanner = PlaybackPlanner.new,
     this.lists,
     this.presses = const Stream.empty(),
+    this.digits = const Stream.empty(),
   });
 
   final VideoPlayer player;
@@ -27,4 +28,5 @@ class PlayerParts {
 
   /// The buttons of a remote for pausing and winding.
   final Stream<ControlRequest> presses;
+  final Stream<String> digits;
 }

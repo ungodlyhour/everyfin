@@ -10,4 +10,8 @@ if [ -z "${LIGHT_BUILD:-}" ]; then
 fi
 export BROWSER=${BROWSER:-$(command -v google-chrome chromium chromium-browser | head -1)}
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
+# Each has a browser and a server of its own.
+node $line apps/light/test/find.mjs &
+find=$!
 node $line apps/light/test/pages.mjs
+wait $find

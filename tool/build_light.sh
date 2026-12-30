@@ -21,6 +21,7 @@ PY
   "-DMEASURE=${MEASURE:-}" -o build/main.js lib/main.dart
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
 cp web/light.css ../client/web/icon.png ../../site/public/cast/fonts/figtree-{400,600,700,licence}.* "$out/"
+cat web/live.css >>"$out/light.css"
 sed "s/@VERSION@/$version/" web/config.xml >"$out/config.xml"
 python3 - "$out" <<'PY'
 import json, os, pathlib, sys, zipfile

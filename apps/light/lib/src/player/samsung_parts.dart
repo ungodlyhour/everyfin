@@ -19,4 +19,5 @@ PlayerParts samsungParts() => PlayerParts(
   ),
   lists: AvLists(),
   presses: samsungKeys.presses,
+  digits: samsungKeys.digits,
 );

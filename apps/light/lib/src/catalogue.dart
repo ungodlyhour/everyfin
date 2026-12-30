@@ -65,6 +65,7 @@ extension Catalogue on App {
       for (final view in views) {
         places.add((name: view.name ?? '', open: (back) => libraryPage(session, view, back)));
       }
+      var offeredLive = false;
       final remote = Remote([places.length, for (final row in rows) row.items.length], row: rows.isEmpty ? 0 : 1);
       if (previous case final old?) {
         remote.row = old.row.clamp(0, rows.length);
@@ -100,6 +101,13 @@ extension Catalogue on App {
         pending?.then((_) {
           if (page.active) present(session.home.shelves.visible.value ?? []);
         });
+        if (!offeredLive)
+          offerLive(session, page, (place) {
+            offeredLive = true;
+            places.add(place);
+            buttons.add(add(bar, 'button', place.name));
+            remote.lengths[0] = places.length;
+          });
         if (const String.fromEnvironment('MEASURE') != '') _mark('home');
       }
 

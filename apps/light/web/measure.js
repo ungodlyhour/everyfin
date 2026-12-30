@@ -32,7 +32,7 @@
     if (event === 'focus' && pending && pending.focus === undefined) {
       const press = pending;
       press.focus = now() - press.start;
-      painted().then(() => { if (pending === press) press.ms = now() - press.start; });
+      painted().then(() => { press.ms = now() - press.start; });
     }
     if (event === 'home' && !started) {
       first('rows');
@@ -65,11 +65,11 @@
   for (let digit = 0; digit < 10; digit++) codes[digit] = 48 + digit;
   const pattern = ['Right','Right','Right','Left','Left','Left','Down','Down','Down','Down',
     'Up','Up','Up','Up','Right','Left','Down','Right','Left','Up'];
-  function tap(key) {
-    for (const type of ['keydown', 'keyup']) {
+  function tap(key, repeat = false, release = true) {
+    for (const type of release ? ['keydown', 'keyup'] : ['keydown']) {
       const code = codes[key] >= 37 && codes[key] <= 40 ? 'Arrow' + key : key;
       const event = new KeyboardEvent(type, { key: code, code, bubbles: true, cancelable: true,
-        which: codes[key], keyCode: codes[key] });
+        repeat: repeat && type === 'keydown', which: codes[key], keyCode: codes[key] });
       if (!event.keyCode) {
         for (const name of ['keyCode', 'which']) Object.defineProperty(event, name, { value: codes[key] });
       }
@@ -148,6 +148,24 @@
   // What a trial has for hands and eyes.
   const hands = {
     sleep, memory,
+    /** Ten repeats a second. The next press doesn't wait for a paint. */
+    async hold(...keys) {
+      const hits = [];
+      frames.length = 0;
+      counting = true;
+      requestAnimationFrame(count);
+      for (const [i, key] of keys.entries()) {
+        const press = pending = { key, start: now() };
+        hits.push(press);
+        tap(key, key === keys[i - 1], key !== keys[i + 1]);
+        pending = null;
+        await sleep(Math.max(0, 100 - (now() - press.start)));
+        press.end = now();
+      }
+      await painted();
+      counting = false;
+      return score(hits);
+    },
     /** The keys one after the other, and how quickly the highlight answered. */
     async press(...keys) {
       const from = presses.length;

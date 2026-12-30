@@ -138,6 +138,7 @@ void main() {
       'care_play',
       'care_playing',
       'films_and_tv',
+      'live_tv',
       'live_tv_opens_on',
       'new_version_permit_fire_tv',
       'ok',

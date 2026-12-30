@@ -72,6 +72,18 @@ class Session {
 
   bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
+  late final liveTv = LiveTv(
+    client: client,
+    userId: account.userId,
+    profile: profile,
+    events: ServerEvents(client: client, connector: const WebSocketConnector(), logger: platform.log),
+    logger: platform.log,
+    now: platform.clock.now,
+  );
+  late final guide = Guide(liveTv: liveTv, logger: platform.log);
+  late final dial = ChannelDial(liveTv: liveTv, logger: platform.log);
+  late final watching = LiveWatch(guide: guide, player: player, now: liveTv.now);
+
   late final home = Home(
     client: client,
     library: library,
@@ -79,14 +91,7 @@ class Session {
     logger: platform.log,
     preferences: preferences,
     include: platform.canShow,
-    liveTv: LiveTv(
-      client: client,
-      userId: account.userId,
-      profile: profile,
-      events: ServerEvents(client: client, connector: const WebSocketConnector(), logger: platform.log),
-      logger: platform.log,
-      now: platform.clock.now,
-    ),
+    liveTv: liveTv,
     kept: KeptViews(store: platform.store, accountId: account.id, isKnown: _known),
     keptRows: KeptRows(
       client: client,
@@ -100,6 +105,7 @@ class Session {
   );
 
   Future<List<Shelf>> loadHome() async {
+    if (_kept?.readLeft() != null) playback.returnLeft();
     if (home.shelves.failure != null) {
       await home.shelves.load();
     } else {
@@ -112,7 +118,18 @@ class Session {
   }
 
   late final preferences = PersonPreferences(platform.store, account.id);
-  late final _streams = OpenStreams();
+  static final _byServer = <String, OpenStreams>{};
+  late final _streams = _byServer.putIfAbsent(account.serverId, OpenStreams.new);
+  late final _kept = platform.canExit
+      ? KeptChannel(
+          store: platform.store,
+          accountId: account.id,
+          userId: account.userId,
+          streams: _streams,
+          isKnown: _known,
+          logger: platform.log,
+        )
+      : null;
   late final _queue = PlayQueue();
   QueuePlayer? _player;
   bool get hasVideo => _player?.hasVideo ?? false;
@@ -156,6 +173,7 @@ class Session {
       logger: platform.log,
       queue: _queue,
       streams: _streams,
+      kept: _kept,
       now: platform.clock.steadyNow,
     ),
   );

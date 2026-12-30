@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Server } from '../../../site/try/server/answers.js';
+import { liveServer } from './live_server.mjs';
 
 const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 'image/png', woff2: 'font/woff2' };
 
@@ -25,8 +26,9 @@ export async function serve(folder, port = 0) {
   for (const song of recorded.items.filter(item => item.Type === 'Audio')) song.HasLyrics = true;
   Object.assign(recorded.display.CustomPrefs, { homesection5: 'latestmedia', homesection6: 'nextup' });
   const server = new Server(recorded, { readFile: async () => null, placeOf: file => file });
+  const live = liveServer(recorded, server);
   server.people[0].password = 'films';
-  const state = { approved: false, requests: [], queries: [], reports: [] };
+  const state = { live, approved: false, requests: [], queries: [], reports: [] };
   const http = createServer(async (request, response) => {
     const { pathname: path, search } = new URL(request.url, 'http://localhost');
     const send = (status, content, type = 'application/json') => {
@@ -53,6 +55,7 @@ export async function serve(folder, port = 0) {
     let raw = '';
     for await (const part of request) raw += part;
     const body = raw && JSON.parse(raw);
+    if (live.answer(path, search, body, json, send)) return;
     if (path === '/report') {
       state.reports.push(body);
       console.log(JSON.stringify(body));

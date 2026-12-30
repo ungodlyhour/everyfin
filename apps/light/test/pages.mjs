@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
+import { checkLive } from './live.mjs';
 
 const server = await serve(process.env.LIGHT_BUILD);
 const address = process.env.LIGHT_PAGE || server.origin;
 const browser = await openBrowser(process.env.BROWSER, address);
 let page = browser;
 const run = code => page.run(code);
-const keys = { Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+const keys = { PageUp: 33, PageDown: 34, '.': 190, Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+for (let i = 0; i <= 9; i++) keys[i] = 48 + i;
 async function press(...names) {
   for (const name of names) {
-    const key = keys[name] >= 37 ? 'Arrow' + name : name;
+    const key = keys[name] >= 37 && keys[name] <= 40 ? 'Arrow' + name : name;
+    const code = name === '.' ? 'Period' : /^\d$/.test(name) ? 'Digit' + name : key;
     for (const type of ['keyDown', 'keyUp']) {
-      await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: keys[name] });
+      await page.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keys[name] });
     }
   }
 }
@@ -26,7 +29,7 @@ const selected = () => run("document.querySelector('.selected').textContent");
 async function wait(expression) {
   const end = Date.now() + 14000;
   do {
-    if (await run(expression)) return;
+    if (typeof expression === 'function' ? expression() : await run(expression)) return;
     if (page.problems.length) throw new Error(page.problems.join('\n'));
     await run('new Promise(requestAnimationFrame)');
   } while (Date.now() < end);
@@ -63,7 +66,7 @@ try {
   await shot('home');
   assert.match(await selected(), /Spring/);
   assert.ok(server.requests.includes('/UserViews'));
-  assert.ok(!server.requests.some(path => path.startsWith('/LiveTv/')));
+  await checkLive({ live: server.live, reload: () => page.send('Page.reload'), run, press, wait, see, selected, shot });
   assert.equal(await run("document.querySelectorAll('.selected').length"), 1);
   await press('Right', 'Right');
   const film = await selected();
@@ -120,10 +123,14 @@ try {
   await wait("document.body.innerText.includes('123456')");
   assert.ok(await run("document.querySelector('.qr').offsetWidth === document.querySelector('.qr').offsetHeight"));
   await shot('code');
+  const asked = server.requests.length;
+  server.live.denyAccess();
   server.approved = true;
   await see('.home');
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.deepEqual(page.problems, []);
+  assert.equal(await run("document.querySelector('.bar').innerText.includes('Live TV')"), false);
+  assert.ok(!server.requests.slice(asked).includes('/LiveTv/Channels'));
   page = await browser.openTab(address);
   await see('.people');
   await shot('people');

@@ -755,8 +755,8 @@ void main() {
 
   test('every text used in the app exists, and every text is used', () {
     final strings = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map<String, Object?>).keys.toSet();
-    final source = Directory('lib')
-        .listSync(recursive: true)
+    final source = ['lib', '../light/lib']
+        .expand((path) => Directory(path).listSync(recursive: true))
         .whereType<File>()
         .where((file) => file.path.endsWith('.dart'))
         .map((file) => file.readAsStringSync())

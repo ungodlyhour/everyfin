@@ -15,8 +15,16 @@ class AvKeys {
     'MediaPlay': ControlButton.play,
     'MediaPause': ControlButton.pause,
     'MediaStop': ControlButton.stop,
+    'ChannelUp': ControlButton.next,
+    'ChannelDown': ControlButton.previous,
   };
-  static final names = {..._buttons.keys, 'MediaRewind', 'MediaFastForward', for (int i = 0; i <= 9; i++) '$i'};
+  static final names = {
+    ..._buttons.keys,
+    'MediaRewind',
+    'MediaFastForward',
+    'Minus',
+    for (int i = 0; i <= 9; i++) '$i',
+  };
 
   final Duration Function() _now;
   final _presses = StreamController<ControlRequest>.broadcast();
@@ -29,7 +37,7 @@ class AvKeys {
 
   bool press(String name, {bool media = false, bool repeat = false}) {
     if (!names.contains(name)) return false;
-    if (repeat) return true;
+    if (repeat && name != 'ChannelUp' && name != 'ChannelDown') return true;
     final now = _now();
     _recent.removeWhere((key) => now - key.time >= _echo);
     final echo = _recent.indexWhere((key) => key.media != media && _same(key.name, name));
@@ -43,7 +51,7 @@ class AvKeys {
     } else if (name == 'MediaRewind' || name == 'MediaFastForward') {
       _presses.add(ControlSkip(name == 'MediaRewind' ? -skipBack : skipForward));
     } else {
-      _digits.add(name);
+      _digits.add(name == 'Minus' ? '-' : name);
     }
     return true;
   }

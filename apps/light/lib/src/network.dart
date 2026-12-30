@@ -16,14 +16,17 @@ class NetworkRequests implements ApiTransport, FileReader {
 
   final AppClock clock;
 
-  Future<web.XMLHttpRequest> _ask(ApiRequest request, {int? limit}) async {
+  Future<web.XMLHttpRequest> _ask(ApiRequest request, {int? limit, bool parting = false}) async {
     final xhr = web.XMLHttpRequest();
     final done = Completer<void>();
     var tooLarge = false;
     try {
-      xhr.open(request.method, request.uri.toString());
-      xhr.responseType = 'arraybuffer';
-      xhr.timeout = 30000;
+      xhr.open(request.method, request.uri.toString(), !parting);
+      if (!parting) {
+        xhr.responseType = 'arraybuffer';
+        // Only the eventual answer says which tuner to give back, even after Back.
+        if (!request.uri.path.endsWith('/PlaybackInfo')) xhr.timeout = 30000;
+      }
       request.headers.forEach((name, value) => xhr.setRequestHeader(name, value));
       final (type, text) = switch (request.body) {
         null => (null, null),
@@ -39,9 +42,9 @@ class NetworkRequests implements ApiTransport, FileReader {
           }
         }).toJS;
       }
-      xhr.onloadend = ((web.Event event) => done.complete()).toJS;
+      if (!parting) xhr.onloadend = ((web.Event event) => done.complete()).toJS;
       xhr.send(text?.toJS);
-      await done.future;
+      if (!parting) await done.future;
     } on Object {
       throw const ServerUnreachable('Request failed');
     }
@@ -56,8 +59,17 @@ class NetworkRequests implements ApiTransport, FileReader {
 
   Uint8List _bytes(web.XMLHttpRequest xhr) => (xhr.response as JSArrayBuffer?)?.toDart.asUint8List() ?? Uint8List(0);
 
+  final _reports = WebTransport();
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
+    if (PageEnd.instance.isGone &&
+        const ['/Sessions/Playing', '/Videos/ActiveEncodings', '/LiveStreams/Close'].any(request.uri.path.contains)) {
+      // Chromium 69 refuses keepalive with Authorization and drops ordinary
+      // requests on unload. Only here, once the page is gone, send synchronously.
+      if (!web.window.navigator.userAgent.contains('Chrome/69.')) return _reports.send(request);
+      return ApiResponse((await _ask(request, parting: true)).status);
+    }
     final xhr = await _ask(request);
     final bytes = _bytes(xhr);
     final type = xhr.getResponseHeader('Content-Type')?.split(';').first.trim().toLowerCase();

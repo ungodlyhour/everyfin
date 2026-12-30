@@ -19,7 +19,10 @@ external bool _hdr();
 @JS('tizen.systeminfo.getCapability')
 external String _capability(String name);
 
-bool get hasSamsungPlayer => _ask(() => _native) != null;
+bool get hasSamsungPlayer {
+  installArrayAt();
+  return _ask(() => _native) != null;
+}
 
 T? _ask<T>(T Function() read) {
   try {
@@ -56,7 +59,6 @@ void installArrayAt() {
 }
 
 AvPlayer _attach() {
-  installArrayAt();
   final native = _ask(() => _native);
   final player = AvPlayer(native == null ? null : _Samsung(native));
   void visibility(web.Event? _) => player.setHidden(web.document.hidden);
