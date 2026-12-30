@@ -441,6 +441,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onSmall() {
     if (_isSmall) {
       _closeMenus();
+    } else {
+      _dimSoon();
     }
     _refresh();
   }

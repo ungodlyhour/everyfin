@@ -107,7 +107,7 @@ class IosPlatform implements ClientPlatform {
 
   /// iOS stops every app that is out of sight, unless there is something to hear.
   @override
-  WhileHidden get whileHidden => WhileHidden.music;
+  WhileHidden get whileHidden => WhileHidden.sound;
 
   @override
   Observable<bool>? get hasWindow => null;

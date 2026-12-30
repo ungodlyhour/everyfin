@@ -2735,7 +2735,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-40: a video with the screen off
 
 - When the screen goes off during a video, or another app covers it without a small window (PHN-20), its sound goes on. So does that of channels and recordings, and the next episode follows. "Keep playing with the screen off" under "Playback" in the settings is on from the start, for everyone on this device. Without it the video stops there and waits.
-- The lock screen and the notices have it as they have music: its picture, its line and pause, with the buttons of an audiobook: 30 seconds back and on, and the speed. It keeps the phone and its Wi-Fi awake only while it plays, and after ten minutes of pause it is let go of. Swiping the app away leaves it on, as it does with music, and ends it while it is paused (PHN-30).
+- The lock screen and the notices have it as they have music: its picture, its line and pause, with the buttons of an audiobook: on Android 30 seconds back and on, and the speed. It keeps the phone and its Wi-Fi awake only while it plays, and after ten minutes of pause it is let go of. Swiping the app away leaves it on, as it does with music, and ends it while it is paused (PHN-30).
 - Whoever looks again finds the page of the video as they left it, with its picture where the sound is by now. No other page is seen on the way. Where a PIN is due, that comes first (PHN-4).
 - A video that is paused stays where it is, and has nothing on the lock screen.
 - Nobody sees a picture, so after ten seconds none is decoded. On mobile data the server then sends only the sound, where it can, which is missing for about a second on the way. On Wi-Fi all of it still comes in, and there is no gap. The next episode comes as sound from the start. The server hears the place all the same, and a child's time runs on (PPL-9).
@@ -2966,11 +2966,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Opening the app leaves music from another app alone. That stops when something plays here, and goes on when nothing follows here any more: at the end, after going back out of a video, after a theme song. It does not start in a pause or between two songs.
 - The switch on the side of an iPhone does not silence a film or a song.
 - A call, an alarm, Siri or another app pauses what plays. It goes on by itself only when iOS says so, and only if nobody paused it in between. When headphones are pulled out or go away it pauses, and waits for someone, also when there is a call after that.
-- Music goes on with the screen off and behind other apps, from one song to the next. A video goes on in the small window (PHN-20) or stops there, and is there again, paused where it was, for whoever comes back.
-- The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film has buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
+- Music goes on with the screen off and behind other apps, from one song to the next. So does a video, in the small window (PHN-20) or as its sound (PHN-40).
+- The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film, also one that is only heard, and an audiobook have buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
 - Music that was paused can be started again from the lock screen.
 
-**Check:** play a podcast in another app, open Everyfin and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked. Make a film brighter and go to the Home Screen: that is as bright as before, and the film is bright again when it is back.
+**Check:** play a podcast in another app, open Everyfin and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound goes on, and the film is there with its picture when it is unlocked. Make a film brighter and go to the Home Screen: that is as bright as before, and the film is bright again when it is back.
 
 ### IOS-7: finding servers at home
 
@@ -2991,11 +2991,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### IOS-9: out of sight
 
-- Within ten seconds after going out of sight without music, the app does nothing at all any more. Until then the server hears where a film was left, also over a slow line, and the connection for messages is closed. Nobody finds the device as one to play on after that.
-- With music, it asks for no more than the next song, its picture and what the server has to know. With a video in the small window it goes on as if it was in sight.
+- Within ten seconds after going out of sight with nothing to hear, the app does nothing at all any more. Until then the server hears where a film was left, also over a slow line, and the connection for messages is closed. Nobody finds the device as one to play on after that.
+- With music, it asks for no more than the next song, its picture and what the server has to know. The same goes for a video that is only heard (PHN-40). With one in the small window it goes on as if it was in sight.
 - While titles are on their way, or a server waits for what somebody did without it, the app has what iOS gives it: half a minute after it went out of sight, and half a minute whenever iOS wakes it (OFF-5).
 
-**Check:** play a film, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
+**Check:** play a film, pause it, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
 
 ### IOS-10: playing
 

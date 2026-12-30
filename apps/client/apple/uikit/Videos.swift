@@ -43,6 +43,7 @@ final class Videos {
 
     if method == "rest" {
       drop(successor)
+      overtime.giveBack()
       restScreen()
       return result(nil)
     }
@@ -75,6 +76,7 @@ final class Videos {
       video.seek(to: about["to"] as! Int, early: about["early"] as! Int, late: about["late"] as! Int, finish)
     case "play":
       video.play()
+      overtime.giveBack()
       result(nil)
     case "pause":
       video.pause()
@@ -96,6 +98,9 @@ final class Videos {
     case "close":
       let end = describe(video)
       videos[id] = nil
+      if UIApplication.shared.applicationState == .background {
+        askForTime()
+      }
       needsPicture() && video.layer != nil ? freeze(video) : keep(video.close())
       result(end)
     default:
@@ -125,23 +130,31 @@ final class Videos {
     if video.layer === frozen?.layer {
       frozen = nil
     }
-    letGo()
+    dropFrozen()
     return nil
   }
 
-  /// Nothing plays now, and that is when iOS stops an app that nobody sees. It gives new time after each video.
-  private func freeze(_ video: Video) {
-    letGo()
-    video.freeze()
-    frozen = video
+  /// Nothing plays between two videos, and that is when iOS stops an app that nobody sees. It gives new time after each one.
+  private func askForTime() {
     overtime.renew()
     overtime.take()
   }
 
-  /// The small window has its next video, or is gone.
-  func letGo() {
+  private func freeze(_ video: Video) {
+    dropFrozen()
+    video.freeze()
+    frozen = video
+    askForTime()
+  }
+
+  private func dropFrozen() {
     _ = frozen?.close()
     frozen = nil
+  }
+
+  /// The small window has its next video, or is gone.
+  func letGo() {
+    dropFrozen()
     overtime.giveBack()
   }
 

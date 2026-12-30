@@ -151,9 +151,14 @@ void main() {
       await ctx.settle();
       showApp(tester);
       await ctx.settle();
-
       expect(phase(ctx), PlaybackPhase.playing);
       expect(shine(tester), 1);
+
+      final window = ctx.platform.smallWindow!..goAway();
+      await ctx.settle(_calm);
+      window.isOn.value = false;
+      await ctx.settle();
+      expect(shine(tester), 1, reason: 'the same goes for the small window');
       await ctx.finish();
     });
 

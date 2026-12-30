@@ -48,7 +48,7 @@ final class Video {
   /// What waits for the player gets nil once it is there.
   typealias Answer = (Failure?) -> Void
 
-  /// Nil for music, which goes on out of sight. With a picture AVPlayer pauses there by itself.
+  /// Nil for music.
   let layer: AVPlayerLayer?
 
   /// Gets "play" or "pause" when somebody has pressed that in the small window, which only knows the player.
@@ -94,6 +94,10 @@ final class Video {
     player.appliesMediaSelectionCriteriaAutomatically = false
     player.preventsDisplaySleepDuringVideoPlayback = false
     player.allowsExternalPlayback = false
+    #if os(iOS)
+      // With a picture AVPlayer would pause out of sight by itself. Whether it goes on there is up to the app.
+      player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+    #endif
     player.isMuted = isSilent
   }
 
