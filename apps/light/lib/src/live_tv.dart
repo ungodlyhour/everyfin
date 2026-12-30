@@ -1,8 +1,13 @@
 part of 'pages.dart';
 
 extension LiveTvPages on App {
+  /// The bar keeps Live TV while Home loads again. A new answer counts the next time.
   Future<void> offerLive(Session session, Page page, void Function(Place) show) async {
     if (session.profile.policy?.enableLiveTvAccess != true || !session.profile.canPlayMedia) return;
+
+    void offer() => show((name: t('live_tv'), open: (back) => _LivePlaces(this, session, back).start()));
+    final isKnown = session.hasChannels;
+    if (isKnown) offer();
     try {
       final first = await session.client.liveTv.getLiveTvChannels(
         limit: 1,
@@ -10,9 +15,8 @@ extension LiveTvPages on App {
         enableImages: false,
         enableUserData: false,
       );
-      if (page.active && first.items.isNotEmpty) {
-        show((name: t('live_tv'), open: (back) => _LivePlaces(this, session, back).start()));
-      }
+      session.hasChannels = first.items.isNotEmpty;
+      if (!isKnown && session.hasChannels && page.active) offer();
     } on ApiException {
       // The rows on Home can still be used.
     }

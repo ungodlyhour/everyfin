@@ -58,10 +58,14 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await wait('tv.time > 95000');
   await press('Escape');
   await see('.grid .card.selected');
+  live.holdOffer = true;
   await press('Escape');
   await see('.home .card.selected');
   live.running = { TimerId: 'timer', Status: 'InProgress' };
   const channel = await run('Array.from(document.querySelectorAll(".navigation .button")).findIndex(b => b.textContent === "Live TV")');
+  assert.ok(channel > 2, 'Live TV keeps its place while Home is loaded again');
+  live.holdOffer = false;
+  live.held.splice(0).forEach(reply => reply());
   await press('Up', ...Array(channel - 2).fill('Right'), 'Enter');
   await see('.guide .live-cell.selected .record-mark');
   await keyEvent('Enter', 'keyDown');

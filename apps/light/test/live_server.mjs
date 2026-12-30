@@ -42,6 +42,10 @@ export function liveServer(library, server) {
       json({ Items: [], TotalRecordCount: 0 });
       return true;
     }
+    if (state.holdOffer && path === '/LiveTv/Channels' && new URLSearchParams(search).get('limit') === '1') {
+      state.held.push(() => json({ Items: state.channels.slice(0, 1), TotalRecordCount: state.channels.length }));
+      return true;
+    }
     if (path === '/LiveTv/Timers' && body.ProgramId) state.recorded = body.ProgramId;
     if (path === '/LiveTv/GuideInfo') {
       json({ EndDate: new Date(Date.now() + 48 * 3600000).toISOString() });

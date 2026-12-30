@@ -81,6 +81,7 @@ class Session {
     logger: platform.log,
     now: platform.clock.now,
   );
+  bool hasChannels = false;
   late final guide = Guide(liveTv: liveTv, logger: platform.log);
   late final dial = ChannelDial(liveTv: liveTv, logger: platform.log);
   late final watching = LiveWatch(guide: guide, player: player, now: liveTv.now);
