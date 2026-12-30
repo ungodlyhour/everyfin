@@ -1719,6 +1719,17 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 **Check:** open the list over a film, choose an FCast receiver and go on there. Pause, go to another place, change the sound and subtitles and turn it down. Check the place on the server. Play two episodes across the end of the first and stop the second from the strip. Try a song and a channel. Switch off "Chromecasts and speakers" and choose the receiver again. Try it from a TV too. Check that the separate sign-in is gone when somebody else takes over. Turn off Quick Connect, decline the question and check that the film goes on here. Try declining while a Chromecast plays. Press Next just after a song starts. Add a title after a refusal, let the previous title finish and try again. Check the title, place, tracks and queue. Leave while a channel is opening and choose another device at once. Close the app during a cast and check the dashboard after opening the same person again.
 
+## On older Samsung TVs
+
+### LTVS-1: the light app
+
+- On a 2020 Samsung TV the light app opens from its own icon. Enter a Jellyfin server address and sign in with Quick Connect or a name and password. With several people on the TV, choose who is watching.
+- Home shows rows of films and series. Open a film, a series, a season or an episode. Back returns to the same card. Settings shows who is signed in and the version, and lets that person sign out.
+- Play and Resume use the TV's own player, and the server converts what it cannot play. OK pauses, left and right wind, and so do the remote's own buttons for that. If a film stands still at its beginning, the app asks the server once for a simpler version from the same place, and says so if that fails too. In the browser of a computer only files that it can play by itself work.
+- Live TV, search, subtitles, music, photos, requests and the simple home page are absent.
+
+**Check:** enter an address that does not answer, then one that does. Try a wrong password, sign in, add someone by code and start again. Choose a person, move across a row, go down and come back. Open a series, choose an episode and go back to the same place. Resume a film, pause it, wind it with each button and stop it. Check the position on the server. Put the TV on its start page during a film and come back. Sign out and check that the other person is still there.
+
 ## On Android TV
 
 ### ATV-1: starting and leaving

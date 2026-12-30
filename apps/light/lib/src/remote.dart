@@ -1,0 +1,91 @@
+import 'dart:math';
+
+enum Key {
+  left,
+  right,
+  up,
+  down,
+  ok,
+  back;
+
+  static Key? of(int code) => switch (code) {
+    37 => left,
+    38 => up,
+    39 => right,
+    40 => down,
+    13 || 65376 => ok,
+    27 || 10009 || 65385 => back,
+    _ => null,
+  };
+}
+
+/// Each row remembers its column even after all its cards have left the screen.
+class Remote {
+  Remote(this.lengths, {this.row = 0, int column = 0}) : _columns = List.filled(lengths.length, 0) {
+    _columns[row] = column;
+  }
+
+  final List<int> lengths;
+  final List<int> _columns;
+  int row;
+  int get column => _columns[row];
+  int at(int row) => _columns[row];
+  void remember(int row, int column) => _columns[row] = column.clamp(0, lengths[row] - 1);
+
+  bool move(Key key) {
+    switch (key) {
+      case Key.left when column > 0:
+        _columns[row]--;
+      case Key.right when column + 1 < lengths[row]:
+        _columns[row]++;
+      case Key.up when row > 0:
+        row--;
+      case Key.down when row + 1 < lengths.length:
+        row++;
+      default:
+        return false;
+    }
+    return true;
+  }
+}
+
+/// Keep full cards on either side of the highlight where there is room.
+class Strip {
+  Strip({required this.count, required this.step, required this.extent, required int focus})
+    : first = (focus - extent ~/ step + 2).clamp(0, max(0, count - extent ~/ step));
+
+  final int count;
+  final int step;
+  final int extent;
+  final int first;
+  int get offset => first * step;
+  int get end => min(count, first + (extent / step).ceil());
+
+  Iterable<int> get kept sync* {
+    for (var i = max(0, first - 1); i < min(count, end + 1); i++) {
+      yield i;
+    }
+  }
+}
+
+/// Owns exactly the things on screen and their immediate neighbours.
+class Window<T extends Object> {
+  final _kept = <int, T>{};
+  T operator [](int index) => _kept[index]!;
+  Iterable<T> get values => _kept.values;
+
+  void show(Iterable<int> wanted, T Function(int) create, void Function(T) release) {
+    final places = wanted.toSet();
+    for (final index in _kept.keys.where((i) => !places.contains(i)).toList()) {
+      release(_kept.remove(index)!);
+    }
+    for (final index in places) {
+      _kept.putIfAbsent(index, () => create(index));
+    }
+  }
+
+  void clear(void Function(T) release) {
+    _kept.values.forEach(release);
+    _kept.clear();
+  }
+}

@@ -48,7 +48,7 @@ The last two can never share the UI code. They can share behaviour: `conformance
 
 ## Shared core, separate quirks
 
-Every platform shares the rules and the screens. Everything a platform does differently lives in its own folder, behind an interface:
+Every platform shares the rules. The Flutter apps also share their screens. Everything a platform does differently lives in its own folder, behind an interface:
 
 | Each platform supplies | Example from the Frame |
 | --- | --- |
@@ -613,6 +613,16 @@ Measured on the Frame unless a source is named.
 | It draws with Impeller, Flutter's newer renderer, which turns letters over that reach behind the eye in a tilted sign, and smears them across the screen | Such letters are left out. `flutter test --enable-impeller` shows on a PC what the TV shows |
 
 **Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
+
+### Light app for older TVs
+
+The browser of a 2020 Samsung TV is Chromium 69. In a slowed desktop trial the Flutter home screen took about 26 seconds to show its first cover and nearly a second to answer an arrow. The TV has little memory to spare. So `apps/light` draws a second set of pages with the browser's own letters, pictures and boxes. Dart compiles them to one classic script. The widget starts from local files, where the browser cannot load modules.
+
+`core` and `jellyfin_api` still own the addresses, sign-ins, choice of viewer, rows, title facts, next episode, resume point and playback reports. The light platform names the rows and titles it can open. `PlayerParts` has everything about playing that one kind of device has of its own. On a Samsung TV that is AVPlay, which shows its picture on a layer below a transparent page. `AvPlanner` gives a film that never leaves its first second one more try, with picture and sound converted. A computer uses an HTML video element. The two browser apps share the clock and storage adapters. This one asks the server with XMLHttpRequest and needs no database. Only the words it uses from the client's English file travel with it.
+
+Each row keeps a place even when its cards are gone. A press moves the white border and translates the rows before the browser draws again. Only the rows in sight and a few neighbours have cards. Once the remote rests, the page asks for covers at their size on screen. A card that leaves that small set gives up its picture.
+
+`tool/build_light.sh` uses Dart and esbuild to make the folder and the unsigned `Everyfin.wgt` in `apps/light/build`. The first target is Tizen 5.5. With `MEASURE` set to a receiver's address, it makes `EveryfinTrial.wgt` separately. This build tries 100 presses five seconds after Home has a picture and posts the timings, frame counts, available memory readings, errors and TV model and software there once. The ordinary build leaves that code out.
 
 ### What a Samsung TV says about itself
 

@@ -1,0 +1,102 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:jellyfin_api/web.dart';
+import 'package:web/web.dart' as web;
+
+@JS('Date.parse')
+external double _date(String value);
+
+class NetworkRequests implements ApiTransport, FileReader {
+  NetworkRequests(this.clock);
+
+  final AppClock clock;
+
+  Future<web.XMLHttpRequest> _ask(ApiRequest request, {int? limit}) async {
+    final xhr = web.XMLHttpRequest();
+    final done = Completer<void>();
+    var tooLarge = false;
+    try {
+      xhr.open(request.method, request.uri.toString());
+      xhr.responseType = 'arraybuffer';
+      xhr.timeout = 30000;
+      request.headers.forEach((name, value) => xhr.setRequestHeader(name, value));
+      final (type, text) = switch (request.body) {
+        null => (null, null),
+        PlainText(:final type, :final text) => (type, text),
+        final Object body => ('application/json; charset=utf-8', jsonEncode(body)),
+      };
+      if (type != null) xhr.setRequestHeader('Content-Type', type);
+      if (limit != null) {
+        xhr.onprogress = ((web.ProgressEvent event) {
+          if (xhr.status == 200 && (event.total > limit || event.loaded > limit)) {
+            tooLarge = true;
+            xhr.abort();
+          }
+        }).toJS;
+      }
+      xhr.onloadend = ((web.Event event) => done.complete()).toJS;
+      xhr.send(text?.toJS);
+      await done.future;
+    } on Object {
+      throw const ServerUnreachable('Request failed');
+    }
+    if (tooLarge) throw const FileTooLarge();
+    if (xhr.status == 0) throw const ServerUnreachable('No answer');
+    if (xhr.getResponseHeader('Date') case final String value) {
+      final date = _date(value);
+      if (date.isFinite) clock.learn(DateTime.fromMillisecondsSinceEpoch(date.round(), isUtc: true));
+    }
+    return xhr;
+  }
+
+  Uint8List _bytes(web.XMLHttpRequest xhr) => (xhr.response as JSArrayBuffer?)?.toDart.asUint8List() ?? Uint8List(0);
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    final xhr = await _ask(request);
+    final bytes = _bytes(xhr);
+    final type = xhr.getResponseHeader('Content-Type')?.split(';').first.trim().toLowerCase();
+    return ApiResponse(
+      xhr.status,
+      bytes.isNotEmpty && (type?.endsWith('json') ?? false) ? decodeBody(bytes, statusCode: xhr.status) : null,
+      xhr.responseURL.isEmpty || xhr.responseURL == request.uri.toString() ? null : Uri.parse(xhr.responseURL),
+      const {},
+      type,
+    );
+  }
+
+  @override
+  bool isHere(Uri uri) => false;
+
+  @override
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
+    final xhr = await _ask(
+      ApiRequest(
+        method: 'GET',
+        uri: uri,
+        headers: {'Authorization': authorization, 'Range': 'bytes=$start-${end - 1}'},
+      ),
+      limit: wholeLimit,
+    );
+    final bytes = _bytes(xhr);
+    if (xhr.status == 200) {
+      if (bytes.length > wholeLimit) throw const FileTooLarge();
+      return FilePart(bytes: bytes, start: 0, total: bytes.length);
+    }
+    if (xhr.status != 206) throw ApiException.fromStatus(xhr.status, uri.path);
+    final range = RegExp(r'bytes (\d+)-\d+/(\d+)').firstMatch(xhr.getResponseHeader('Content-Range') ?? '');
+    if (range == null) throw const ServerUnreachable('Missing range');
+    return FilePart(bytes: bytes, start: int.parse(range[1]!), total: int.parse(range[2]!));
+  }
+}

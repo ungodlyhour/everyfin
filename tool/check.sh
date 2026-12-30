@@ -33,7 +33,7 @@ run() {
 # The packages as the lock files have them, from what is here already. tool/setup.sh fetches what is not.
 get_packages() {
   local code=$1 dart=$2 flutter=$3
-  for package in packages/jellyfin_api packages/core packages/cast; do
+  for package in packages/jellyfin_api packages/core packages/cast apps/light; do
     (cd "$code/$package" && "$dart" pub get --offline --enforce-lockfile) || return 1
   done
   (cd "$code/apps/client" && "$flutter" pub get --offline --enforce-lockfile)
@@ -95,13 +95,15 @@ else
   skipped="${skipped:+$skipped
 SKIP }analysis with LG's older Flutter, which is not in $OLDER_FLUTTER_WEBOS_ROOT. WITH_LG_KIT=yes WEBOS_NDK_VERSION=11.2.0 tool/setup.sh webos fetches it."
 fi
-run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test" "$root/tool/device"
-for package in packages/jellyfin_api packages/core packages/cast apps/client; do
+run format "$dart" format --page-width 120 --output none --set-exit-if-changed \
+  "$root/packages" "$root/apps/client/lib" "$root/apps/client/test" "$root/apps/light/lib" "$root/apps/light/test" "$root/tool/device"
+for package in packages/jellyfin_api packages/core packages/cast apps/client apps/light; do
   run "analyze-${package##*/}" "$dart" analyze "$root/$package"
 done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
+run test-light "$dart" "$root/apps/light/test/remote_test.dart"
 # The same rules once more as the web app has them, in both of its forms. Numbers, errors and what waits are not quite the same there.
 for compiler in dart2wasm dart2js; do
   run "test-$compiler" bash -c "'$root/tool/test_in_browser.sh' $compiler jellyfin_api && '$root/tool/test_in_browser.sh' $compiler core"

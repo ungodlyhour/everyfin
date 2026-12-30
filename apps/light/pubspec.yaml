@@ -1,0 +1,14 @@
+name: light
+description: Everyfin on TVs with an older browser.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.8.0
+dependencies:
+  core:
+    path: ../../packages/core
+  jellyfin_api:
+    path: ../../packages/jellyfin_api
+  web: ^1.1.1
+dev_dependencies:
+  test: ^1.25.0

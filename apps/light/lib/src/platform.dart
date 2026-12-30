@@ -1,0 +1,101 @@
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:core/browser_clock.dart';
+import 'package:core/core.dart';
+import 'package:core/web.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:web/web.dart' as web;
+
+import 'network.dart';
+import 'player_parts.dart';
+import 'words.dart';
+
+extension type _Application(JSObject _) implements JSObject {
+  external void exit();
+}
+
+@JS('tizen.application.getCurrentApplication')
+external _Application _application();
+@JS('tizen')
+external JSObject? get _tizen;
+
+class LightPlatform {
+  LightPlatform(this.playing);
+
+  final PlayerParts playing;
+
+  static const titles = {
+    BaseItemKind.movie,
+    BaseItemKind.series,
+    BaseItemKind.season,
+    BaseItemKind.episode,
+    BaseItemKind.video,
+  };
+  bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
+  bool canShow(Shelf row) => switch (row.kind) {
+    ShelfKind.continueWatching || ShelfKind.keepWatching || ShelfKind.nextUp || ShelfKind.pinned => true,
+    ShelfKind.latest => switch (row.view?.collectionType) {
+      CollectionType.music || CollectionType.books || CollectionType.photos || CollectionType.musicvideos => false,
+      _ => true,
+    },
+    _ => false,
+  };
+
+  bool get canExit => _tizen != null;
+  void exit() => _application().exit();
+
+  final log = _Log();
+  final clock = AppClock(BrowserClock());
+  late final network = NetworkRequests(clock);
+  late final store = BrowserStore(log, name: 'everyfin-light');
+  late final connector = ServerConnector(network, log);
+  late final device = DevicePreferences(store);
+  late final accounts = AccountStore(
+    store,
+    check: connector.check,
+    now: clock.steadyNow,
+    isAskingWho: () => device.isAskingWho.value,
+  );
+
+  late final _identity = ClientIdentity(
+    client: appName,
+    version: version,
+    device: t('device_on_tv'),
+    deviceId: _deviceId(),
+  );
+
+  String _deviceId() {
+    const key = 'device_id';
+    if (store.read(key) case final String id) return id;
+    final random = Random.secure();
+    final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    unawaited(store.write(key, id));
+    return id;
+  }
+
+  JellyfinClient client(ServerRoute route, {String? token}) =>
+      JellyfinClient(route: route, token: token, identity: _identity, transport: network);
+
+  SignIn signIn(ServerInfo server) =>
+      SignIn(server: server, accounts: accounts, client: client(OneAddress(server.baseUrl)));
+}
+
+class _Log implements Logger {
+  @override
+  void debug(String message) {}
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) => web.console.error(message.toJS);
+}
+
+/// No disk cache of catalogue rows on these TVs.
+class NoFiles implements SpareFiles {
+  @override
+  Future<Uint8List?> read(String name) async => null;
+  @override
+  Future<void> write(String name, Uint8List bytes) async {}
+  @override
+  Future<void> keepOnly(Set<String> names) async {}
+}
