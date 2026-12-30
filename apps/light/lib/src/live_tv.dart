@@ -11,39 +11,42 @@ extension LiveTvPages on App {
         enableUserData: false,
       );
       if (page.active && first.items.isNotEmpty) {
-        show((name: t('live_tv'), open: (back) => _channels(session, back)));
+        show((name: t('live_tv'), open: (back) => _LivePlaces(this, session, back).start()));
       }
     } on ApiException {
       // The rows on Home can still be used.
     }
   }
 
-  void onAir(Session session, BaseItemDto programme, Action back) {
-    load(() => session.liveTv.getChannel(programme.channelId!), (channel) {
-      final show = Programme.of(programme);
-      final live = _LivePage(open('live-tv', back), session, fromCard: true);
-      if (show != null && !show.isOnAt(live.now)) {
-        live.listing!.details(channel, show);
-      } else {
-        live.tune(channel);
-      }
+  void onAir(Session session, BaseItemDto item, Action back, {bool liveOnly = false}) {
+    final show = Programme.of(item);
+    if (show == null || !show.isOnAt(session.liveTv.now())) return programme(session, item.id!, back);
+    load(() => session.liveTv.getChannel(show.channelId), (channel) {
+      _LivePage(open('live-tv', back), session, fromCard: true).tune(channel, show: show, liveOnly: liveOnly);
     }, back);
   }
 
-  void _channels(Session session, Action back) {
+  void _channels(Session session, Action back, _LivePlaces sections, LiveTvTab tab, bool preview) {
     final guide = session.guide..refreshChannels();
     load(() => guide.channels.value.take(1), (first) {
       if (first.isEmpty && guide.filter.value == ChannelFilter.all) {
         menu('failure', t('channels_none'), back).button(t('back'), back);
       } else {
-        _LivePage(open('live-tv', back), session);
+        _LivePage(open('live-tv', back), session, sections: sections, tab: tab, preview: preview);
       }
     }, back);
   }
 }
 
 class _LivePage {
-  _LivePage(this.page, this.session, {this.fromCard = false}) {
+  _LivePage(
+    this.page,
+    this.session, {
+    this.fromCard = false,
+    this.sections,
+    LiveTvTab tab = LiveTvTab.guide,
+    bool preview = false,
+  }) {
     final refresh = Timer.periodic(delay('guideTick'), (_) {
       cursor.tick();
       listing?.draw(refresh: true);
@@ -58,6 +61,7 @@ class _LivePage {
 
     listen();
     final updates = [
+      if (sections case final sections?) sections.follow((section) => listing?.append(section)),
       // A new order can move the channel after its page has finished loading.
       cursor.place.listen((place) {
         scheduleMicrotask(() {
@@ -96,12 +100,13 @@ class _LivePage {
       ..control = _control
       ..onChannel = _step
       ..onDigit = (digit) {
-        if (!options.open && listing?.panel == null) dial.type(digit);
+        if (!options.open) dial.type(digit);
       }
       ..onHome = () {
         if (!dial.open && !options.open) listing?.now();
       };
     page.onHide = () => stop(hidden: true);
+    page.onShow = () => listing?.draw(refresh: true);
     page.leave = () {
       for (final cancel in updates) {
         cancel();
@@ -115,10 +120,14 @@ class _LivePage {
       strip?.remove();
       if (strip != null) unawaited(session.stop());
     };
-    browse(guideMode: session.liveTv.settings.landing.value != LiveTvTab.channels, bar: page.bar?.focused == true);
+    page.enterContent = () {
+      if (listing?.bar == true) listing!.press(Key.ok);
+    };
+    browse(guideMode: tab == LiveTvTab.guide, bar: preview || page.bar?.focused == true);
     session.liveTv.getGuideEnd().then((end) => cursor.end = end).ignore();
   }
 
+  final _LivePlaces? sections;
   final bool fromCard;
   final Page page;
   final Session session;
@@ -174,7 +183,6 @@ class _LivePage {
   void _step(int by) {
     if (dial.open || options.open) return;
     if (listing case final list?) {
-      if (list.panel != null) return;
       cursor.moveBy(-by * (list.guideMode ? cursor.rows.floor() : 6));
       list.draw();
     } else {
@@ -216,7 +224,25 @@ class _LivePage {
     strip?.show();
   }
 
-  void tune(BaseItemDto channel, {bool playKey = false}) {
+  void tune(BaseItemDto channel, {bool playKey = false, Programme? show, bool liveOnly = false}) {
+    final current =
+        show ??
+        guide.lookAt(channel.id!, now).now.programme ??
+        (channel.currentProgram == null ? null : Programme.of(channel.currentProgram!));
+    if (!liveOnly && current != null && current.isRecordingAt(now)) {
+      final form = _choices(page, current.name, dismiss: fromCard && strip == null ? page.back : null);
+      add(form.panel, 'type-body', t('recording_running'));
+      void watch() => tune(channel, liveOnly: true);
+      form.button(t('watch_live'), () {
+        form.page.back();
+        watch();
+      });
+      form.button(t('watch_from_start'), () {
+        form.page.back();
+        page.app.fromBeginning(session, current, returnToList, watch);
+      });
+      return;
+    }
     if (listing != null) {
       if (strip == null) wasGuide = listing!.guideMode;
       dismiss();
@@ -225,6 +251,11 @@ class _LivePage {
     final playing = strip ??= _LiveStrip(this, channel);
     playing.tune(channel);
     if (same && playKey) playing.toggle();
+  }
+
+  void returnToList() {
+    if (sections == null) return page.back();
+    sections!.show(listing?.guideMode == false ? LiveTvTab.channels : LiveTvTab.guide, false);
   }
 
   void stop({bool hidden = false}) {
@@ -239,7 +270,7 @@ class _LivePage {
     if (hidden) unawaited(session.playback.suspend());
     unawaited(session.stop());
     if (fromCard && !hidden) return page.back();
-    if (listing == null || listing!.narrow) browse(guideMode: wasGuide);
+    browse(guideMode: listing == null || listing!.narrow ? wasGuide : listing!.guideMode);
     page.root.classList.remove('tuned');
     listing!.goTo(playing.channel);
   }

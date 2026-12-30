@@ -26,6 +26,12 @@ void main() {
   check(remote.column == 9 && remote.move(Key.left), 'The longer row kept its own place');
   remote.remember(2, -1);
   check(remote.at(2) == 0, 'An unknown episode starts the row at the beginning');
+  remote.append(2);
+  check(remote.column == 8, 'The highlight stays in place when another row arrives');
+  for (var i = 0; i < 3; i++) {
+    remote.move(Key.down);
+  }
+  check(remote.row == 4 && remote.column == 0 && remote.move(Key.right), 'The new row can be reached');
 
   final window = Window<Object>();
   final released = <Object>{};

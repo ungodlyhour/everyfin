@@ -1,0 +1,190 @@
+part of 'pages.dart';
+
+extension on LiveTvTab {
+  String get label => switch (this) {
+    LiveTvTab.guide => t('guide'),
+    LiveTvTab.programmes => t('programmes'),
+    LiveTvTab.channels => t('channels'),
+    LiveTvTab.recordings => t('recordings'),
+    LiveTvTab.schedule => t('schedule'),
+    LiveTvTab.series => t('recording_series'),
+  };
+}
+
+/// One visit to Live TV. Once visible, a tab keeps its place until the next visit.
+class _LivePlaces {
+  _LivePlaces(this.app, this.session, this.back);
+
+  final App app;
+  final Session session;
+  final Action back;
+  LiveTv get tv => session.liveTv;
+  late final tabs = tv.tabs.toList();
+
+  void start() {
+    session.events.open();
+    final tab = tv.settings.landing.value ?? LiveTvTab.guide;
+    final preview = app.places!.preview || app.places!.down;
+    if (tv.canRecord) return show(tab, preview);
+    app.load(tv.findFilledTabs, (_) => show(tab, preview), back);
+  }
+
+  /// New parts follow the others, so the highlight and the next key stay where they were.
+  Action follow(void Function(LiveTvTab) append) {
+    if (tv.canRecord) return () {};
+    final stop = tv.revision.listen((_) => unawaited(tv.findFilledTabs()));
+    final filled = tv.filledTabs.listen((_) {
+      for (final tab in tv.tabs) {
+        if (!tabs.contains(tab)) {
+          tabs.add(tab);
+          append(tab);
+        }
+      }
+    });
+    return () {
+      stop();
+      filled();
+    };
+  }
+
+  void show(LiveTvTab tab, bool preview, {int row = 0, int column = 0}) {
+    for (final section in tv.tabs) {
+      if (!tabs.contains(section)) tabs.add(section);
+    }
+    if (tab == LiveTvTab.guide || tab == LiveTvTab.channels) {
+      return app._channels(session, back, this, tab, preview);
+    }
+    final page = app.open('live-section ${tab.name}', back);
+    final bar = _Sections(
+      page,
+      [for (final t in tabs) t.label],
+      tabs.indexOf(tab),
+      (index, preview) => show(tabs[index], preview),
+      focused: preview,
+    );
+    final note = add(page.root, 'empty type-body', '…');
+    final unfollow = follow((tab) => bar.buttons.add(add(bar.buttons.first.parentElement!, 'button', tab.label)));
+    Action remove = () {};
+    void refresh() => show(tab, bar.focused, row: row, column: column);
+    void resume() => show(tab, false, row: row, column: column);
+    final stop = tv.revision.listen((_) {
+      if (page.active) refresh();
+    });
+    page.leave = () {
+      stop();
+      unfollow();
+      bar.dispose();
+      remove();
+    };
+    void empty(String text, {bool retry = false}) {
+      note.textContent = text;
+      bar.focus();
+      bar.enter = (_) => retry ? refresh() : bar.focus();
+    }
+
+    bar.enter = (_) => bar.focus();
+    page.press = (key) {
+      if (key == Key.back) return back();
+      if (bar.focused) bar.press(key);
+    };
+
+    Future<void> rows() async {
+      final programmes = tab == LiveTvTab.programmes;
+      final shelves = programmes ? tv.getProgrammeShelves() : tv.getRecordingShelves();
+      await Future.wait(shelves.map((s) => s.ensure()));
+      if (!page.active) return;
+      final titles = <Titles>[];
+      for (final shelf in shelves) {
+        final items = shelf.items.value;
+        if (items == null || items.isEmpty) continue;
+        final name = switch (shelf.kind) {
+          ShelfKind.recordings => t('recording_now'),
+          ShelfKind.recorded => t('recorded'),
+          ShelfKind.recordingFolders => t('folders'),
+          _ => describeProgrammes(shelf.programmes!),
+        };
+        titles.add(
+          Titles(name, [...items, if (shelf.hasMore) BaseItemDto.of(name: t('show_all'))], wide: true, id: shelf.id),
+        );
+      }
+      if (titles.isEmpty) {
+        final error = shelves.map((s) => s.failure.value).nonNulls.firstOrNull;
+        if (error != null) throw error;
+        return empty(programmes ? t('programmes_empty') : describeNoRecordings(tv));
+      }
+      note.remove();
+      final remote = Remote([1, for (final line in titles) line.items.length], row: row.clamp(1, titles.length));
+      remote.remember(remote.row, column);
+      final cards = Cards(page, session, remote, titles, [], bind: false);
+      remove = cards.dispose;
+      bar.enter = (_) => cards.draw();
+      cards.onTitle = (item) {
+        final title = titles[remote.row - 1];
+        if (item.id == null) {
+          final shelf = shelves.firstWhere((s) => s.id == title.id);
+          return app.coming(
+            session,
+            title.name,
+            () => programmes ? tv.listProgrammes(ProgrammeQuery(shelf: shelf.programmes!)) : tv.listRecordings(),
+            resume,
+          );
+        }
+        if (title.id == ShelfKind.recordingFolders.name) {
+          return app.placeLibrary(session, item, resume);
+        }
+        app.title(session, item, resume);
+      };
+      page.hold = () {
+        if (cards.selected.id != null && titles[remote.row - 1].id != ShelfKind.recordingFolders.name)
+          app.itemMenu(session, cards.selected, resume);
+      };
+      page.control = (request) {
+        if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when !bar.focused) {
+          if (cards.selected.id == null || titles[remote.row - 1].id == ShelfKind.recordingFolders.name)
+            return cards.onTitle(cards.selected);
+          app.playCard(session, cards.selected, resume);
+        }
+      };
+      page.press = (key) {
+        if (bar.focused) return bar.press(key);
+        if (key == Key.up && remote.row == 1) return bar.focus();
+        cards.press(key);
+        row = remote.row;
+        column = remote.column;
+      };
+      cards.draw(select: !bar.focused);
+    }
+
+    Future<void> schedule() async {
+      final series = tab == LiveTvTab.series;
+      final rules = series ? await tv.getSeriesRules() : const <SeriesTimerInfoDto>[];
+      final shows = series
+          ? const <Programme>[]
+          : _programmes((await Future.wait([tv.getRunningTimers(), tv.getSchedule()])).expand((list) => list));
+      if (!page.active) return;
+      if (series && rules.isEmpty) return empty(tv.canRecord ? t('rules_empty') : t('rules_none'));
+      if (!series && shows.isEmpty) return empty(tv.canRecord ? t('schedule_empty') : t('schedule_none'));
+      note.remove();
+      final list = _Schedule(page, session, shows: shows, rules: rules, index: row);
+      bar.enter = (_) => list.draw();
+      page.onChannel = (by) {
+        if (!bar.focused) list.jump(by);
+        row = list.index;
+      };
+      page.press = (key) {
+        if (bar.focused) return bar.press(key);
+        if (key == Key.up && list.index == 0) return bar.focus();
+        if (key == Key.back) return back();
+        list.press(key, resume);
+        row = list.index;
+      };
+      page.hold = () => list.open(resume);
+      list.draw(select: !bar.focused);
+    }
+
+    final load = tab == LiveTvTab.schedule || tab == LiveTvTab.series ? schedule() : rows();
+    load.onError<Exception>((error, _) {
+      if (page.active) empty('${problem(error)}   ·   ${t('try_again')}', retry: true);
+    });
+  }
+}

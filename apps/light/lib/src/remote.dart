@@ -21,7 +21,7 @@ enum Key {
 
 /// Each row remembers its column even after all its cards have left the screen.
 class Remote {
-  Remote(this.lengths, {this.row = 0, int column = 0}) : _columns = List.filled(lengths.length, 0) {
+  Remote(this.lengths, {this.row = 0, int column = 0}) : _columns = List.filled(lengths.length, 0, growable: true) {
     _columns[row] = column;
   }
 
@@ -31,6 +31,11 @@ class Remote {
   int get column => _columns[row];
   int at(int row) => _columns[row];
   void remember(int row, int column) => _columns[row] = column.clamp(0, lengths[row] - 1);
+
+  void append(int length) {
+    lengths.add(length);
+    _columns.add(0);
+  }
 
   bool move(Key key) {
     switch (key) {

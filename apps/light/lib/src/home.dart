@@ -5,6 +5,7 @@ String heading(Shelf shelf) => switch (shelf.kind) {
   ShelfKind.continueWatching || ShelfKind.keepWatching => t('continue_watching'),
   ShelfKind.nextUp => t('next_up'),
   ShelfKind.onNow => t('on_now'),
+  ShelfKind.recordings => t('recording_now'),
   ShelfKind.continueListening => t('continue_listening'),
   _ => shelf.name ?? t('suggestions'),
 };
@@ -13,9 +14,7 @@ extension HomePage on App {
   void home(Session session) {
     var rows = <Titles>[];
     Remote? previous;
-    void present(List<Shelf> shelves) {
-      final before = rows;
-      rows = [];
+    Iterable<Titles> titles(Iterable<Shelf> shelves) sync* {
       for (final shelf in shelves) {
         final live = shelf.kind == ShelfKind.onNow;
         final items = shelf.items.value
@@ -26,20 +25,23 @@ extension HomePage on App {
             )
             .toList();
         if (items == null || items.isEmpty) continue;
-        rows.add(
-          Titles(
-            heading(shelf),
-            items,
-            id: shelf.id,
-            wide: shelf.isWatching || live,
-            square:
-                shelf.kind == ShelfKind.continueListening ||
-                const {CollectionType.music, CollectionType.homevideos}.contains(shelf.view?.collectionType),
-            seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
-            latest: shelf.kind == ShelfKind.latest,
-          ),
+        yield Titles(
+          heading(shelf),
+          items,
+          id: shelf.id,
+          wide: shelf.isWatching || live || shelf.kind == ShelfKind.recordings,
+          square:
+              shelf.kind == ShelfKind.continueListening ||
+              const {CollectionType.music, CollectionType.homevideos}.contains(shelf.view?.collectionType),
+          seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
+          latest: shelf.kind == ShelfKind.latest,
         );
       }
+    }
+
+    void present(List<Shelf> shelves) {
+      final before = rows;
+      rows = titles(shelves).toList();
       final remote = Remote([1, for (final row in rows) row.items.length], row: rows.isEmpty ? 0 : 1);
       if (previous case final old?) {
         remote.row = old.row.clamp(1, rows.isEmpty ? 1 : rows.length);
@@ -57,10 +59,22 @@ extension HomePage on App {
       }
       previous = remote;
       final played = session.played;
+      final home = session.home.shelves;
+      var revision = home.revision.value;
+      final shown = [for (final shelf in shelves) (shelf, shelf.items.value)];
+      bool stillShown(List<Shelf> visible) {
+        if (visible.length < shown.length) return false;
+        for (final (i, old) in shown.indexed) {
+          if (old != (visible[i], visible[i].items.value)) return false;
+        }
+        return true;
+      }
+
       late final Places tabs;
       void show() {
         final pending = session.refreshingHome;
-        if (played != session.played && pending == null) return present(session.home.shelves.visible.value ?? []);
+        if ((played != session.played || revision != home.revision.value) && pending == null)
+          return present(session.home.shelves.visible.value ?? []);
         final page = open('home', askExit);
         final backdrop = Backdrop(page, session);
         final head = _Heading(page.root);
@@ -106,16 +120,26 @@ extension HomePage on App {
         };
         final tick = Timer.periodic(const Duration(minutes: 1), (_) => session.home.renew());
         Timer? refresh;
-        final stop = session.home.shelves.revision.listen((_) {
+        final stop = home.revision.listen((_) {
           if (pending != null) return;
           refresh?.cancel();
           refresh = Timer(delay('restDelay'), () {
-            if (!page.active || page.bar?.focused != false || page.root.querySelector('.side') != null) return;
-            final visible = session.home.shelves.visible.value;
-            if (visible != null) {
-              tabs.preview = false;
-              present(visible);
+            final visible = home.visible.value;
+            if (visible == null) return;
+            // Core releases the initial rows in order. They can be added
+            // together, even under a menu, without disturbing the first row.
+            if (rows.isNotEmpty && stillShown(visible)) {
+              final more = visible.skip(shown.length);
+              cards.append(titles(more));
+              for (final shelf in more) {
+                shown.add((shelf, shelf.items.value));
+              }
+              revision = home.revision.value;
+              return;
             }
+            if (!page.active || rows.isNotEmpty && page.bar?.focused == true) return;
+            tabs.preview = false;
+            present(visible);
           });
         });
         page.leave = () {

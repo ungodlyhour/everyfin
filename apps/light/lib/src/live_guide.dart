@@ -26,8 +26,8 @@ class _Listing {
       add(root, 'type-title', t('channels'));
     } else {
       final line = add(root, 'sub-bar');
-      tabs = [add(line, 'button guide-tab', t('guide')), add(line, 'button channels-tab', t('channels'))];
-      tab = guideMode ? 0 : 1;
+      tabs = [for (final section in sections) add(line, 'button ${section.name}-tab', section.label)];
+      tab = sections.indexOf(guideMode ? LiveTvTab.guide : LiveTvTab.channels);
       tabs[tab].classList.add('current');
       final head = add(root, 'guide-head');
       if (guideMode) {
@@ -74,6 +74,9 @@ class _Listing {
   late final web.HTMLElement root, title, hours, summary, day, track, marker;
   String? described;
   final times = <web.HTMLElement>[];
+  late final sections = live.strip == null && live.sections != null
+      ? live.sections!.tabs
+      : [LiveTvTab.guide, LiveTvTab.channels];
   late final List<web.HTMLElement> tabs;
   late int tab;
   bool bar;
@@ -84,11 +87,15 @@ class _Listing {
   _LiveRow? highlighted;
   LiveWindow? window;
   GuidePlace? drawn;
-  web.HTMLElement? panel, empty;
-  Action? answer;
+  web.HTMLElement? empty;
   int search = 0;
   int look = 0;
   final summaries = <String, String>{};
+
+  void append(LiveTvTab section) {
+    if (live.strip != null) return;
+    tabs.add(add(tabs.first.parentElement!, 'button ${section.name}-tab', section.label));
+  }
 
   void remove() {
     change?.cancel();
@@ -101,7 +108,6 @@ class _Listing {
 
   void goTo(BaseItemDto channel) {
     final request = ++search;
-    closePanel();
     bar = inTools = false;
     final row = guide.knownIndexOf(channel.id!);
     if (row != null) {
@@ -121,7 +127,6 @@ class _Listing {
   }
 
   void now() {
-    closePanel();
     bar = inTools = false;
     cursor.goToNow();
     draw();
@@ -182,7 +187,7 @@ class _Listing {
         )
       else ...[
         ...options.recordings(show),
-        (name: t('open_details'), on: false, choose: () => details(channel, show)),
+        (name: t('open_details'), on: false, choose: () => details(show)),
       ],
     ]);
   }
@@ -190,11 +195,6 @@ class _Listing {
   void press(Key key) {
     search++;
     change?.cancel();
-    if (panel != null) {
-      if (key == Key.back) return live.fromCard ? page.back() : closePanel();
-      if (key == Key.ok) answer?.call();
-      return;
-    }
     if (key == Key.back) {
       if (guideMode && cursor.place.value.time != null) return now();
       if (live.strip != null) return live.dismiss();
@@ -203,20 +203,16 @@ class _Listing {
     }
     if (bar) {
       switch (key) {
-        case Key.left:
-          tab = 0;
-        case Key.right:
-          tab = 1;
+        case Key.left || Key.right:
+          tab = (tab + (key == Key.right ? 1 : -1)).clamp(0, tabs.length - 1);
+          final here = guideMode ? LiveTvTab.guide : LiveTvTab.channels;
+          if (sections[tab] != here) change = Timer(delay('backdropDelay'), () => _openTab(true));
         case Key.up:
           return page.upToMusic();
         case Key.down || Key.ok:
-          if ((tab == 0) != guideMode) return live.browse(guideMode: !guideMode);
-          bar = false;
+          return _openTab(false, tools: key == Key.down);
         default:
           return;
-      }
-      if (bar && (tab == 0) != guideMode) {
-        change = Timer(delay('backdropDelay'), () => live.browse(guideMode: !guideMode, bar: true));
       }
     } else if (inTools) {
       switch (key) {
@@ -264,7 +260,7 @@ class _Listing {
           if (guideMode && !cursor.place.value.isOnChannel) {
             final cell = cursor.cell;
             if (cell?.programme case final programme? when !programme.isOnAt(live.now)) {
-              return details(channel, programme);
+              return details(programme);
             }
             if (cell?.isLoaded == false && cursor.place.value.time != null) return;
           }
@@ -276,34 +272,29 @@ class _Listing {
     draw();
   }
 
-  void details(BaseItemDto channel, Programme show) {
-    final box = panel = add(root, 'live-panel');
-    add(box, 'eyebrow', describeChannel(channel));
-    add(box, 'live-title', show.name);
-    add(
-      box,
-      'facts',
-      '${describeDay(show.start.toLocal(), today: live.now.toLocal())}   ${formatSpan(show.start, show.end)}',
-    );
-    final about = add(box, 'overview', show.episodeTitle);
-    live.session.liveTv.getProgramme(show.id).then((item) {
-      if (panel == box && item.overview != null) about.textContent = plainText(item.overview!);
-    }).ignore();
-    final watch = show.isOnAt(live.now);
-    page.select(add(box, 'button', watch ? t('watch') : t('back')));
-    answer = () {
-      if (!watch && live.fromCard) return page.back();
-      closePanel();
-      if (watch && show.isOnAt(live.now)) live.tune(channel);
-    };
+  void _openTab(bool preview, {bool tools = false}) {
+    final section = sections[tab];
+    if (section == LiveTvTab.guide || section == LiveTvTab.channels) {
+      if ((section == LiveTvTab.guide) != guideMode) {
+        live.browse(guideMode: !guideMode, bar: preview);
+        if (tools) live.listing!.showTools();
+        return;
+      }
+      bar = preview;
+      inTools = tools;
+      draw();
+    } else {
+      live.sections!.show(section, preview);
+    }
   }
 
-  void closePanel() {
-    if (panel == null) return;
-    panel?.remove();
-    panel = null;
-    answer = null;
+  void showTools() {
+    inTools = true;
     draw();
+  }
+
+  void details(Programme show) {
+    page.app.programme(live.session, show.id, live.returnToList, guide: page);
   }
 
   void _band(Programme? show, BaseItemDto? channel) {
@@ -333,7 +324,7 @@ class _Listing {
   }
 
   void select(web.HTMLElement? target) {
-    if (panel != null || live.dial.open || live.options.open) return;
+    if (!page.active || live.dial.open || live.options.open) return;
     page.select(
       bar
           ? tabs[tab]
@@ -497,7 +488,8 @@ class _LiveRow {
       final programmes = boxes[0]..textContent = '';
       final current = add(programmes, 'live-current');
       if (list.narrow) add(current, 'station-name type-small', item.name);
-      add(current, cell.programme == null ? 'type-small' : 'type-label', _label(cell));
+      final name = add(current, cell.programme == null ? 'type-small' : 'type-label', _label(cell));
+      _planMark(name, cell.programme?.plan);
       if (cell.programme case final programme?) {
         final line = add(current, 'live-until type-detail');
         add(add(line, 'progress'), 'done').style.transform = 'scaleX(${programme.progressAt(now)})';
@@ -507,7 +499,7 @@ class _LiveRow {
         final coming = add(programmes, 'coming type-small');
         if (showing.next case final next?) {
           add(coming, '', '${liveTime(next.start)}   ', 'b');
-          add(coming, '', next.name, 'span');
+          _planMark(add(coming, '', next.name, 'span'), next.plan);
         }
       }
       return;

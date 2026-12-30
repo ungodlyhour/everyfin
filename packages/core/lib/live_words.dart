@@ -14,7 +14,7 @@ String describeProgrammes(ProgrammeShelf shelf) => switch (shelf) {
 };
 
 /// Why there are no recordings. How to get some is only for whoever may record.
-String describeNoRecordings(LiveTv liveTv) => t(liveTv.canRecord ? 'recordings_empty' : 'recordings_none');
+String describeNoRecordings(LiveTv liveTv) => liveTv.canRecord ? t('recordings_empty') : t('recordings_none');
 
 /// `20:15 – 21:00`.
 String formatSpan(DateTime start, DateTime end) => '${formatTime(start.toLocal())} – ${formatTime(end.toLocal())}';
@@ -87,3 +87,25 @@ String liveFacts(Programme? programme, Programme? next, GuideSettings settings) 
   if (programme != null) ...[?badgeOf(programme, settings), ?episodeOf(programme)],
   if (next != null) t('next_at', {'time': formatTime(next.start.toLocal()), 'name': next.name}),
 ].join('   ');
+
+/// `Only new episodes   Channel 4   About 20:15`.
+String describeSeriesRule(SeriesTimerInfoDto rule) => [
+  describeEpisodes(isNewOnly: rule.recordNewOnly ?? false),
+  describeRuleChannel(rule, isAny: rule.recordAnyChannel ?? false),
+  describeRuleTime(rule, isAny: rule.recordAnyTime ?? false),
+].join('   ');
+
+String describeEpisodes({required bool isNewOnly}) => isNewOnly ? t('rule_new_only') : t('rule_all_episodes');
+
+String describeRuleChannel(SeriesTimerInfoDto rule, {required bool isAny}) =>
+    isAny || rule.channelName == null ? t('rule_any_channel') : rule.channelName!;
+
+String describeRuleTime(SeriesTimerInfoDto rule, {required bool isAny}) => isAny || rule.startDate == null
+    ? t('rule_any_time')
+    : t('rule_about_time', {'time': formatTime(rule.startDate!.toLocal())});
+
+/// Minutes to record before the beginning and after the end.
+const recordingMinutes = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+/// How many episodes to keep. Zero keeps all of them.
+const episodeLimits = [0, 1, 2, 3, 5, 10, 15, 20, 30, 40, 50];

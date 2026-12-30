@@ -28,7 +28,7 @@ layout=$(python3 ../../tool/look.py layout)
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
 cp ../client/web/icon.png ../../tool/fonts/{figtree-*.ttf,icons.otf,figtree.txt,apache-2.0.txt} "$out/"
 python3 ../../tool/look.py css >"$out/light.css"
-cat web/light.css web/live.css >>"$out/light.css"
+cat web/light.css web/live.css web/places.css >>"$out/light.css"
 sed "s/@VERSION@/$version/" web/config.xml >"$out/config.xml"
 python3 - "$out" <<'PY'
 import json, os, pathlib, sys, zipfile

@@ -243,6 +243,7 @@ class _LiveStrip {
     final showing = live.guide.lookAt(channel.id!, at);
     final programme = showing.now.programme;
     if (!live.guide.isBusy) unawaited(live.guide.loadNext([channel.id!], at));
+    _planMark(title, programme?.plan);
     _write(title, programme?.name ?? (showing.now.isLoaded ? t('no_guide') : '…'));
     final now = live.now;
     final times = programme == null ? null : (start: programme.start, end: programme.end);

@@ -49,6 +49,7 @@ export async function serve(folder, port = 0, { prepare, reply, sample = false, 
     state.requests.push(path);
     if (path === '/Items') state.queries.push(new URLSearchParams(search));
     if (state.offline && (path.startsWith('/LiveTv/') || ['/UserItems/Resume', '/Items/Latest', '/Shows/NextUp'].includes(path))) return send(500);
+    if (path === '/LiveTv/Programs/Recommended') await state.holdOnNow;
     if (path === '/UserViews') await state.holdViews;
     if (path === '/UserItems/Resume') await state.holdResume;
     if (state.holdItem && /^\/Items\/[^/]+$/.test(path)) {

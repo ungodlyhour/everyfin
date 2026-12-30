@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/live_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -41,9 +42,6 @@ Future<void> stopRecording(BuildContext context, String timerId) async {
     await attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_stopped'));
   }
 }
-
-/// Minutes to record before the beginning and after the end.
-const _paddings = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 
 /// How much earlier to start and how much later to stop. Every choice is saved at once.
 Future<void> showRecordingOptions(BuildContext context, String timerId) async {
@@ -100,7 +98,7 @@ SettingRow _paddingRow(
   return SettingRow.choice(
     minutes,
     label: label,
-    choices: {..._paddings, minutes.value}.toList()..sort(),
+    choices: {...recordingMinutes, minutes.value}.toList()..sort(),
     describe: (minutes) => minutes == 0 ? t('recording_on_time') : plural('minutes', minutes),
   );
 }

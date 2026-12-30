@@ -60,6 +60,8 @@ try {
   await wait("document.body.innerText.includes(\"don't match\")");
   await see('input[type=password].selected');
   await type('films');
+  let finishOnNow;
+  server.holdOnNow = new Promise(resolve => { finishOnNow = resolve; });
   let finishViews;
   server.holdViews = new Promise(resolve => { finishViews = resolve; });
   await press('Enter', 'Enter');
@@ -68,8 +70,23 @@ try {
   } finally {
     finishViews();
   }
-  await see('.home .card.selected');
-  await wait("document.querySelector('.selected img').naturalWidth > 0");
+  try {
+    await see('.home .card.selected');
+    await wait("document.querySelector('.selected img').naturalWidth > 0");
+    assert.ok(!server.requests.some(path => path.startsWith('/LiveTv/Recordings') || path.startsWith('/Playlists/')));
+    assert.ok(!server.queries.some(q => q.get('isFavorite') === 'true'));
+    await run("window.firstCover = document.querySelector('.selected img')");
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await see('.item-menu .selected');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  } finally {
+    finishOnNow();
+  }
+  await wait("document.querySelector('.home').innerText.includes('On now')");
+  await see('.item-menu .selected');
+  await press('Escape');
+  assert.ok(await run("firstCover === document.querySelector('.selected img')"), 'Late rows leave the first cover in place');
+  console.log('Home opens before On now answers and keeps the menu and selected cover');
   const bright = () => run(`Array.from(document.querySelectorAll('.home .card .caption'))
     .every(label => getComputedStyle(label).color === getComputedStyle(
       document.querySelector(label.closest('.selected') ? '.row.active .row-title' : '.home .note')).color)`);
@@ -162,7 +179,7 @@ try {
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
   await press('Up', 'Left', 'Left', 'Enter', 'Enter');
-  await see('.home .card.selected');
+  await see('.home .row + .row .card');
   await press('Down');
   await run("window.firstCover = document.querySelector('.card.selected img')");
   assert.ok(await run("firstCover && firstCover.hasAttribute('src')"));

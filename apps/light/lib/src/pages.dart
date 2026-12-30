@@ -24,17 +24,25 @@ import 'words.dart';
 
 part 'accounts.dart';
 part 'catalogue.dart';
+part 'collection.dart';
 part 'details.dart';
+part 'favorites.dart';
 part 'home.dart';
-part 'places.dart';
 part 'library_page.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
 part 'live_menus.dart';
+part 'live_places.dart';
+part 'live_schedule.dart';
 part 'live_strip.dart';
 part 'live_tv.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
+part 'place_library.dart';
+part 'places.dart';
+part 'playlist.dart';
+part 'programme.dart';
+part 'recordings.dart';
 part 'search_page.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
@@ -151,7 +159,7 @@ class App {
         if (page.handleBar(key)) return;
         if (key == Key.ok &&
             page.hold != null &&
-            page.focus?.matches('.card, .live-row, .live-cell, .station') == true) {
+            page.focus?.matches('.card, .live-row, .live-cell, .station, .planned') == true) {
           page.beginHold();
           return;
         }
@@ -279,7 +287,8 @@ class Page {
     app.music?.select();
   }
 
-  Action? hold;
+  bool saving = false;
+  Action? hold, enterContent;
   Timer? _held;
   void beginHold() {
     cancelHold();
@@ -378,7 +387,7 @@ class Menu {
     _index = index;
     final button = _choices[index].element;
     page.select(button);
-    if (page.root.className == 'login-list') {
+    if (page.root.className == 'login-list' || page.root.classList.contains('long-menu')) {
       final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
       final over = bottom - heightOf('canvas');
       panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';

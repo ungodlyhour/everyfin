@@ -1,6 +1,6 @@
 part of 'pages.dart';
 
-enum _Menu { audio, subtitles, shape, information }
+enum _Menu { live, audio, subtitles, shape, information }
 
 typedef _Choice = ({String name, bool on, Action choose});
 
@@ -14,6 +14,7 @@ class _Controls {
     play = add(row, 'state');
     place = add(row, 'place');
     final rail = add(row, 'rail');
+    recorded = add(rail, 'recorded');
     fill = add(rail, 'elapsed');
     marker = add(rail, 'marker');
     preview = _Preview(marker, session);
@@ -27,7 +28,7 @@ class _Controls {
   final Session session;
   final Scrubber mark;
   Playback get playback => session.playback;
-  late final web.HTMLElement bar, title, end, fill, marker, play, place, length, note, buttons, drawer;
+  late final web.HTMLElement bar, title, end, recorded, fill, marker, play, place, length, note, buttons, drawer;
   late final _Preview preview;
   final _buttons = <_Menu, web.HTMLElement>{};
   List<_Choice> _choices = [];
@@ -51,6 +52,7 @@ class _Controls {
     play.title = state.phase == PlaybackPhase.paused ? t('play') : t('pause');
     preview.update(item, state.source);
     final available = [
+      if (playback.isComingIn && playback.canSeek) _Menu.live,
       if (state.audioStreams.isNotEmpty) _Menu.audio,
       _Menu.subtitles,
       if (session.platform.playing.capabilities.pictureShapes.length > 1) _Menu.shape,
@@ -62,12 +64,14 @@ class _Controls {
       _buttons.clear();
       for (final option in available) {
         final name = switch (option) {
+          _Menu.live => t('go_to_live'),
           _Menu.audio => t('audio'),
           _Menu.subtitles => t('subtitles'),
           _Menu.shape => t('picture_size'),
           _Menu.information => t('playback_info'),
         };
         final icon = switch (option) {
+          _Menu.live => 'liveTv',
           _Menu.information => 'info',
           _Menu.shape => 'aspectRatio',
           _ => option.name,
@@ -98,7 +102,7 @@ class _Controls {
     final target = mark.target.value;
     final at = target ?? playback.position.value;
     final duration = mark.length;
-    final fraction = duration > Duration.zero ? (at.inMilliseconds / duration.inMilliseconds).clamp(0, 1) : 0;
+    final fraction = _recordedShare(at);
     final amount = '${fraction * 100}%';
     fill.style.transform = 'scaleX($fraction)';
     marker.style.transform = 'translateX($amount)';
@@ -110,12 +114,19 @@ class _Controls {
     }
     final now = session.platform.clock.now();
     final remaining = duration - at;
-    _write(length, duration > Duration.zero ? '-${formatClock(remaining)}' : '');
+    _write(
+      length,
+      playback.isComingIn && (target == null ? playback.isAtLive : mark.isAtLive)
+          ? t('live')
+          : duration > Duration.zero
+          ? '-${formatClock(remaining)}'
+          : '',
+    );
     _write(
       end,
       [
         formatTime(now),
-        if (duration > Duration.zero) t('ends_at', {'time': formatTime(now.add(remaining))}),
+        if (!playback.isComingIn && duration > Duration.zero) t('ends_at', {'time': formatTime(now.add(remaining))}),
       ].join('   '),
     );
   }
@@ -187,6 +198,11 @@ class _Controls {
       final index = menus.indexOf(menu) + (key == Key.right ? 1 : -1);
       if (index >= 0 && index < menus.length) _select(menus[index]);
     } else if (key == Key.ok || key == Key.down) {
+      if (menu == _Menu.live) {
+        closeMenu();
+        unawaited(session.player.catchUp());
+        return;
+      }
       if (menu == _Menu.information) {
         final setting = session.preferences.isInfoShown;
         setting.value = !setting.value;

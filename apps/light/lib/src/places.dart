@@ -10,13 +10,8 @@ class Places {
       (name: session.account.userName, open: app.people),
       (name: t('search'), open: (back) => app.searchPage(session, back)),
       (name: t('home'), open: (_) => showHome()),
-      for (final view in session.views.where(canBrowse))
-        (
-          name: view.name ?? '',
-          open: (back) => view.collectionType == CollectionType.music
-              ? app.musicSuggestions(session, view, back)
-              : app.libraryPage(session, view, back),
-        ),
+      for (final view in session.views.where(_canVisit)) (name: view.name ?? '', open: (back) => _visit(view, back)),
+      (name: t('favorites'), open: (back) => app.favorites(session, back)),
       (name: t('settings'), open: (back) => app.settings(session, back)),
     ]);
   }
@@ -29,6 +24,31 @@ class Places {
   int current = home;
   int at = home;
   bool preview = false;
+  bool down = false;
+
+  bool _canVisit(BaseItemDto view) =>
+      canBrowse(view) ||
+      view.id != null &&
+          (view.collectionType == CollectionType.boxsets || view.collectionType == CollectionType.playlists);
+
+  void _visit(BaseItemDto view, Action back) {
+    switch (view.collectionType) {
+      case CollectionType.boxsets || CollectionType.playlists:
+        app.placeLibrary(session, view, back);
+      case CollectionType.music:
+        app.musicSuggestions(session, view, back);
+      case CollectionType.unknown || null when session.profile.policy?.enableLiveTvAccess == true:
+        app.load(() => session.isRecordingFolder(view.id!), (recordings) {
+          if (recordings) {
+            app.placeLibrary(session, view, back);
+          } else {
+            app.libraryPage(session, view, back);
+          }
+        }, back);
+      default:
+        app.libraryPage(session, view, back);
+    }
+  }
 
   void returnHome() {
     preview = false;
@@ -38,7 +58,7 @@ class Places {
 
   void addLive(Place live) {
     final index = session.views.indexWhere((v) => v.collectionType == CollectionType.livetv);
-    final place = index < 0 ? tabs.length - 1 : home + 1 + session.views.take(index).where(canBrowse).length;
+    final place = index < 0 ? tabs.length - 2 : home + 1 + session.views.take(index).where(_canVisit).length;
     if (current >= place) current++;
     if (at >= place) at++;
     tabs.insert(place, live);
@@ -85,9 +105,13 @@ class _Bar {
     if (i == 0) {
       button.classList.add('symbol');
       avatar(button, places.session, places.session.account);
-    } else if (i == 1 || i == places.tabs.length - 1) {
+    } else if (i == 1 || i >= places.tabs.length - 2) {
       button.classList.add('symbol');
-      final icon = i == 1 ? 'search' : 'settings';
+      final icon = i == 1
+          ? 'search'
+          : i == places.tabs.length - 1
+          ? 'settings'
+          : 'favorite';
       add(button, 'glyph $icon');
       button.setAttribute('data-$icon', '');
     } else if (i > Places.home) {
@@ -126,6 +150,7 @@ class _Bar {
       if (!preview && under != null) {
         focused = places.preview = false;
         page.select(under);
+        if (!places.down) page.enterContent?.call();
         if (places.current == Places.home) under?.classList.add('enlarged');
       }
       return;
@@ -147,6 +172,7 @@ class _Bar {
     } else if (key == Key.ok && places.at == 0) {
       page.app.people(places.returnHome, over: page);
     } else if (key == Key.down || key == Key.ok) {
+      places.down = key == Key.down;
       _show(preview: false);
     } else if (key == Key.up) {
       page.upToMusic();

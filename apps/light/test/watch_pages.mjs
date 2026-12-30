@@ -4,16 +4,22 @@ import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 import { television, watchAnswers, watchLibrary } from './watch_tv.mjs';
+import { checkPlaylist } from './places.mjs';
+import { recordingFixture, checkRecording } from './recording.mjs';
 
 const measuring = !!process.env.WATCH_MEASURE;
+
 const requests = [];
+const answer = watchAnswers(requests);
+let recording;
 let account;
 const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
   prepare(recorded) {
     watchLibrary(recorded);
+    if (!measuring) recording = recordingFixture(recorded);
     account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
   },
-  reply: watchAnswers(requests),
+  reply: data => recording?.(data) || answer(data),
 });
 const page = await openBrowser(process.env.BROWSER, server.origin, {
   early: '(' + television + ')(' + measuring + ',' + JSON.stringify(account) + ')',
@@ -362,6 +368,10 @@ try {
     await checkFilm();
     await checkClose();
     await checkEpisodes();
+    await press('Escape', 'Escape');
+    await see('.home .card.selected');
+    await checkPlaylist({ run, press, wait, see, advance, text, keyEvent });
+    await checkRecording({ run, press, wait, see, advance, text, live: server.live, keyEvent });
   }
   assert.deepEqual(page.problems, []);
 } catch (error) {

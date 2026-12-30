@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart' show RuleArtwork;
+import 'package:core/live_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -9,29 +10,12 @@ import '../../components/option_menu.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
-import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
-
-/// `Only new episodes   Channel 4   About 20:15`.
-String describeSeriesRule(SeriesTimerInfoDto rule) => [
-  describeEpisodes(isNewOnly: rule.recordNewOnly ?? false),
-  describeRuleChannel(rule, isAny: rule.recordAnyChannel ?? false),
-  describeRuleTime(rule, isAny: rule.recordAnyTime ?? false),
-].join('   ');
-
-String describeEpisodes({required bool isNewOnly}) => isNewOnly ? t('rule_new_only') : t('rule_all_episodes');
-
-String describeRuleChannel(SeriesTimerInfoDto rule, {required bool isAny}) =>
-    isAny || rule.channelName == null ? t('rule_any_channel') : rule.channelName!;
-
-String describeRuleTime(SeriesTimerInfoDto rule, {required bool isAny}) => isAny || rule.startDate == null
-    ? t('rule_any_time')
-    : t('rule_about_time', {'time': formatTime(rule.startDate!.toLocal())});
 
 /// The series that are recorded whenever they are on.
 class SeriesRulesView extends StatelessWidget {

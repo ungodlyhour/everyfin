@@ -20,10 +20,23 @@ export function liveServer(library, server) {
   server.guide = new Guide(library);
   // The site's guide can only look up the first 256 channels by programme ID.
   const programmes = new Map();
+  const describe = show => {
+    const item = server.guide.describe(show);
+    const current = show.start <= Date.now() && Date.now() < show.end;
+    return { ...item, ...(current && state.recorded !== show.id ? state.running : server.recordings.noteOf(show.id)) };
+  };
   const state = { held: [], opens: [], returned: [], batches: [], reject: false, hold: false, channels: library.channels };
+  state.readOnly = () => {
+    library.policy.IsAdministrator = false;
+    library.policy.EnableLiveTvManagement = false;
+  };
   state.denyAccess = () => library.policy.EnableLiveTvAccess = false;
   state.answer = (path, search, body, json, send) => {
     if (path.startsWith('/DisplayPreferences/') && body.CustomPrefs) state.preferences = body.CustomPrefs;
+    if (state.nothingRecorded && ['/LiveTv/Timers', '/LiveTv/SeriesTimers', '/LiveTv/Recordings'].includes(path)) {
+      json({ Items: [], TotalRecordCount: 0 });
+      return true;
+    }
     if (state.empty && path === '/LiveTv/Channels') {
       state.emptyAsked = true;
       json({ Items: [], TotalRecordCount: 0 });
@@ -39,16 +52,13 @@ export function liveServer(library, server) {
       const until = Math.min(Date.parse(body.MaxStartDate), Date.now() + 48 * 3600000);
       const shows = server.guide.list(body.ChannelIds, Date.parse(body.MinEndDate), until);
       for (const show of shows) programmes.set(show.id, show);
-      const reply = () => json({ Items: shows.map(show => ({
-        ...server.guide.describe(show),
-        ...(state.recorded === show.id && server.recordings.noteOf(show.id)),
-      })) });
+      const reply = () => json({ Items: shows.map(describe) });
       if (state.holdGuide) state.held.push(reply);
       else reply();
       return true;
     }
     if (path.startsWith('/LiveTv/Programs/') && programmes.has(path.split('/')[3])) {
-      json(server.guide.describe(programmes.get(path.split('/')[3])));
+      json(describe(programmes.get(path.split('/')[3])));
       return true;
     }
     if (path === '/LiveStreams/Close') state.returned.push(new URLSearchParams(search).get('liveStreamId'));

@@ -33,6 +33,9 @@ class LightPlatform {
     BaseItemKind.season,
     BaseItemKind.episode,
     BaseItemKind.video,
+    BaseItemKind.recording,
+    BaseItemKind.boxSet,
+    BaseItemKind.playlist,
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {
@@ -41,6 +44,7 @@ class LightPlatform {
     ShelfKind.nextUp ||
     ShelfKind.pinned ||
     ShelfKind.onNow ||
+    ShelfKind.recordings ||
     ShelfKind.continueListening => true,
     ShelfKind.latest => switch (row.view?.collectionType) {
       CollectionType.books || CollectionType.photos || CollectionType.musicvideos => false,

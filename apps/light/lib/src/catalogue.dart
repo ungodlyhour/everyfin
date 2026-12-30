@@ -41,6 +41,8 @@ typedef DetailPlace = ({int row, int column, String? id});
 
 extension Catalogue on App {
   void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
+    if (item.isRecordingNow && session.profile.canPlayMedia) return watchRecording(session, item, back);
+    if (item.type == BaseItemKind.boxSet || item.type == BaseItemKind.playlist) return playList(session, item, back);
     if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);
     if (!session.profile.canPlayMedia || !item.canPlay) return title(session, item, back);
@@ -55,21 +57,7 @@ extension Catalogue on App {
   }
 
   void itemMenu(Session session, BaseItemDto item, Action back) {
-    final source = current!;
-    final focus = source.focus;
-    final root = add(source.root, 'item-menu side');
-    source.highlight(null);
-    final overlay = current = Page(this, root, () {
-      root.remove();
-      current = source;
-      source.highlight(focus);
-      if (source.root.className == 'home') focus?.classList.add('enlarged');
-    });
-    overlay.leave = () {
-      source.bar?.dispose();
-      source.leave();
-    };
-    final form = Menu(overlay, item.name ?? '');
+    final form = _choices(current!, item.name ?? '');
     void option(String icon, String text, Action action) {
       add(form.button(text, action), 'glyph $icon');
     }
@@ -79,6 +67,7 @@ extension Catalogue on App {
       option('play', resume ? t('resume_now') : t('play'), () => playCard(session, item, back));
       if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
     }
+    if (item.isProgramme) option('info', t('open_details'), () => programme(session, item.id!, back));
     if (!item.isSong && !item.isProgramme) option('info', t('open_details'), () => title(session, item, back));
     void mark(String icon, String label, Future<UserItemDataDto> Function() work) {
       option(
@@ -170,6 +159,19 @@ class Cards {
     if (remote.move(key)) draw(moving: true);
   }
 
+  void append(Iterable<Titles> more) {
+    final first = rows.length;
+    for (final row in more) {
+      tops.add(tops.last + rows.last.extent);
+      rows.add(row);
+      remote.append(row.items.length);
+    }
+    if (first < rows.length && tops[first] < _bottom) {
+      _top = null;
+      draw(select: false);
+    }
+  }
+
   void draw({bool moving = false, bool select = true}) {
     if (rows.isEmpty && actions.isEmpty) return;
     final index = remote.row == 0 ? 0 : remote.row - 1;
@@ -212,8 +214,10 @@ class Cards {
     } else {
       final row = _rows[index];
       row.scroll(remote.column);
-      if (select) page.select(row.cards[remote.column].root);
-      onHighlight?.call(selected);
+      if (select) {
+        page.select(row.cards[remote.column].root);
+        onHighlight?.call(selected);
+      }
     }
     _rest?.cancel();
     if (moving) {
@@ -314,8 +318,14 @@ class _Card {
         : titles.episodes
         ? captionInSeries(item)
         : captionAnywhere(item);
-    add(frame, 'placeholder type-small', caption.title);
-    if (titles.latest) {
+    final label = add(frame, 'placeholder type-small', caption.title);
+    if (titles.id == ShelfKind.recordingFolders.name) {
+      label.classList.add('missing-cover');
+      add(label, 'glyph folder');
+    }
+    if (item.timerId != null || item.seriesTimerId != null || item.isRecordingNow) {
+      _planMark(frame, RecordingPlan.single);
+    } else if (titles.latest) {
       if ((item.childCount ?? 0) > 1) add(frame, 'badge type-count', formatNumber(item.childCount!));
     } else if (!item.isMusic) {
       if (item.isPlayed) {

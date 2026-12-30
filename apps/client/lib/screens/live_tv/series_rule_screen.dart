@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/live_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -20,7 +21,6 @@ import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
 import 'recording_options.dart';
 import 'schedule_view.dart';
-import 'series_rules_view.dart';
 
 typedef _Rule = ({SeriesTimerInfoDto rule, List<TimerInfoDto> timers});
 
@@ -68,9 +68,6 @@ class _RulePageState extends State<_RulePage> {
 
   /// Before the title and the first letter of each option.
   static const _inset = 16.0;
-
-  /// How many episodes to keep. Zero keeps all of them.
-  static const _counts = [0, 1, 2, 3, 5, 10, 15, 20, 30, 40, 50];
 
   late final LiveTv _liveTv = SessionScope.of(context).liveTv;
   final _options = FocusNode();
@@ -149,7 +146,7 @@ class _RulePageState extends State<_RulePage> {
       SettingRow.choice(
         field('KeepUpTo', keepUpTo),
         label: t('rule_keep'),
-        choices: {..._counts, keepUpTo}.toList()..sort(),
+        choices: {...episodeLimits, keepUpTo}.toList()..sort(),
         describe: (count) => count == 0 ? t('rule_keep_all') : plural('episode_count', count),
       ),
       ...paddingRows(json, onChanged: _save),

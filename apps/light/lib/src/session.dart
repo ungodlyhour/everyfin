@@ -72,11 +72,12 @@ class Session {
 
   bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
+  late final events = ServerEvents(client: client, connector: const WebSocketConnector(), logger: platform.log);
   late final liveTv = LiveTv(
     client: client,
     userId: account.userId,
     profile: profile,
-    events: ServerEvents(client: client, connector: const WebSocketConnector(), logger: platform.log),
+    events: events,
     logger: platform.log,
     now: platform.clock.now,
   );
@@ -104,14 +105,15 @@ class Session {
     ),
   );
 
-  Future<Set<String?>> _recordings() async {
-    if (!views.any((view) => view.collectionType == null || view.collectionType == CollectionType.unknown)) return {};
-    await profile.load();
-    if (profile.policy?.enableLiveTvAccess != true) return {};
+  // Mixed libraries and recording folders have the same place in the bar.
+  // Only opening one needs to tell them apart.
+  Set<String?>? _recordingFolders;
+  Future<bool> isRecordingFolder(String id) async {
     try {
-      return (await liveTv.getRecordingFolders()).map((folder) => folder.id).toSet();
+      _recordingFolders ??= (await liveTv.getRecordingFolders()).map((folder) => folder.id).toSet();
+      return _recordingFolders!.contains(id);
     } on ApiException {
-      return {};
+      return false;
     }
   }
 
@@ -123,11 +125,10 @@ class Session {
       // Home needs both answers to arrange the shelves. Let them travel together.
       unawaited(profile.load());
       views = await home.loadViews();
-      final folders = _recordings();
       await home.shelves.answer;
-      await home.shelves.ensure();
-      final recordings = await folders;
-      views = views.where((view) => !recordings.contains(view.id)).toList();
+      if (home.shelves.visible.value?.any((shelf) => shelf.items.value?.isNotEmpty == true) != true) {
+        await home.shelves.ensure();
+      }
     }
     if (home.shelves.failure case final Exception error) throw error;
     return home.shelves.visible.value ?? [];
@@ -220,6 +221,7 @@ class Session {
     if (_player case final player?) {
       await Future.wait([endPlayer(player), ?_suspending]);
     }
+    await events.close();
   }
 
   Future<void> signOut() async {

@@ -32,6 +32,23 @@ void main() {
     expect(guideFacts(show, null), '19:15 – 19:45   S2 E1 · Election   30 min');
   });
 
+  test('Series says which episodes to record, on which channel and when', () {
+    final previous = english;
+    addTearDown(() => english = previous);
+    english = {
+      'rule_new_only': 'Only new episodes',
+      'rule_all_episodes': 'Every episode',
+      'rule_any_channel': 'Any channel',
+      'rule_any_time': 'Any time',
+      'rule_about_time': 'About {time}',
+    };
+    final rule = SeriesTimerInfoDto.of(recordNewOnly: true, channelName: 'Channel 4', startDate: start);
+    expect(describeSeriesRule(rule), 'Only new episodes   Channel 4   About 19:15');
+    expect(describeSeriesRule(SeriesTimerInfoDto.of()), 'Every episode   Any channel   Any time');
+    expect(describeRuleChannel(rule, isAny: true), 'Any channel');
+    expect(describeRuleTime(rule, isAny: true), 'Any time');
+  });
+
   test('The strip shows the first enabled badge, episode and what follows', () {
     final previous = english;
     addTearDown(() => english = previous);

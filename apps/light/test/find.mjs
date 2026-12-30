@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkPlaces } from './places.mjs';
 import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
@@ -79,6 +80,7 @@ async function find() {
   await press('ok');
   await see('.home .card.selected');
   console.log('Home retries its failed rows, also without AVPlay or Array.at');
+  await checkPlaces({ bar, press, see, text, includes, run });
 
   await bar('Films');
   await see('.grid .card.selected img');
@@ -205,7 +207,7 @@ async function play() {
   await press('back', 'up', 'right', 'ok');
   await includes('.grid .card.selected', 'Quiet Evening');
   await press('ok');
-  await see('.song.selected');
+  await includes('.playlist .entry.selected', 'Morning Mood');
   await press('back', 'up', 'left', 'left', 'ok');
   await includes('.grid .card.selected', 'Goldberg');
   await press('ok');

@@ -188,7 +188,7 @@ extension _GuideSettings on _LivePage {
     flag(settings.isPremiereShown, t('guide_badge_premiere'));
     flag(settings.isRepeatShown, t('guide_badge_repeat'));
     flag(settings.isHdShown, t('guide_badge_hd'));
-    choice(settings.landing, t('live_tv_opens_on'), {LiveTvTab.guide: t('guide'), LiveTvTab.channels: t('channels')});
+    choice(settings.landing, t('live_tv_opens_on'), {for (final tab in session.liveTv.tabs) tab: tab.label});
     options.show(t('guide_settings'), rows, focus: focus);
   }
 }
