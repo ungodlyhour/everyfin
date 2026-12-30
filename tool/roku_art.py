@@ -59,9 +59,10 @@ def pictures():
         art[f"images/question-{suffix}.png"] = rounded(
             round(scale * sizes["questionWidth"]), round(scale * sizes["questionWidth"] / 4),
             scale * sizes["questionRadius"], 0, rgb("surface"), None)
-        for key in ("subject", "option"):
+        for key, width, high in (("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
+                                 *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
-                round(scale * sizes["optionWidth"]), round(scale * (sizes[key + "Height"] - sizes["smallGap"])),
+                round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
                 scale * sizes["radius"], 0, white, None)
         side = sizes["searchSide"] - sizes["gutter"]
         for name, cols, high in (("key", 6, "keyHeight"), ("long", 3, "keyHeight"), ("pad", 3, "padHeight")):
@@ -124,11 +125,32 @@ def pictures():
                 art[f"images/{name}-{suffix}.png"] = rounded(w, h, factor * radius, border, black, white if active else black)
         height = round(scale * sizes["wide"]["h"])
         art[f"images/shared-{suffix}.png"] = png(1, height, lambda x, y: (*black, round(102 + 102 * y / height)))
-        for size, width in (("side", sizes["channelPanel"] - 2 * sizes["titleTop"]),
-                            ("list", sizes["canvas"]["w"] - 2 * sizes["gutter"])):
-            art[f"images/station-{size}-{suffix}.png"] = rounded(
-                round(scale * (width + 2 * sizes["gridGap"])), round(scale * (sizes["channelRow"] - sizes["channelGap"])),
+        station = dict(inset=sizes["gridGap"], h=sizes["channelRow"] - sizes["channelGap"])
+        for name, row in (("station-side", dict(station, w=sizes["channelPanel"] - 2 * sizes["titleTop"])),
+                          ("station-list", dict(station, w=sizes["canvas"]["w"] - 2 * sizes["gutter"])),
+                          *((name, sizes[name]) for name in ("scheduleList", "ruleList", "channelList", "seriesList"))):
+            art[f"images/{name}-{suffix}.png"] = rounded(
+                round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
                 (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), white, filled=True)
+        art[f"images/mask-rulePicture-{suffix}.png"] = rounded(
+            round(scale * sizes["rulePicture"]), round(scale * sizes["ruleHeight"]), scale * sizes["badgeRadius"], 0, white, None)
+        radius = sizes["guideMark"]
+        for plan in ("single", "series"):
+            def mark(x, y):
+                x, y = (x + .5) / scale - 2 * radius - 1, (y + .5) / scale - radius - 1
+                inside = radius - math.hypot(x, y)
+                if plan == "series" and x < -radius:
+                    inside = max(inside, 1 - abs(math.hypot(x + radius, y) - radius))
+                return *white, round(255 * min(1, max(0, inside * scale + .5)))
+            art[f"images/plan-{plan}-{suffix}.png"] = png(round(scale * (3 * radius + 1)), round(scale * 2 * (radius + 1)), mark)
+        height = round(scale * (data["styles"]["label"]["height"] * data["styles"]["label"]["fontSize"] + 2 * sizes["noticeInset"]))
+        radius = round(scale * sizes["radius"])
+        for side in ("left", "right"):
+            def notice(x, y):
+                dx = radius - x - .5 if side == "left" else x + .5
+                dy = max(0, radius - min(y, height - 1 - y) - .5)
+                return *rgb("surfaceRaised"), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
+            art[f"images/notice-{side}-{suffix}.png"] = png(radius, height, notice)
         for tone in ("surface", "surfaceRaised", "focus"):
             h = round(scale * (sizes["guideRow"] - sizes["guideGap"]))
             r = round(scale * sizes["guideRadius"])

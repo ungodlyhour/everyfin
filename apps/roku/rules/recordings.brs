@@ -1,5 +1,7 @@
+' Nobody says when a recording begins. Whatever is planned counts as running once it is on.
 function onRecorder(cell as dynamic,now as integer) as boolean
-    return cell <> invalid and usableText(cell.timer) and cell.first <= now and cell.last > now
+    if cell = invalid or not usableText(cell.timer) then return false
+    return cell.recording = true or (cell.first <= now and cell.last > now)
 end function
 
 function activeRecording(items as object,timer as dynamic) as dynamic

@@ -190,39 +190,32 @@ sub openRelated(card as object, play as boolean)
 end sub
 
 sub closeMenu()
-    if m.menu <> invalid then m.page.removeChild(m.menu.root)
+    if m.menu = invalid then return
+    m.page.removeChild(m.menu.root)
     m.menu = invalid
+    paintLit()
 end sub
 
-sub openMenu(title as string, choices as object)
+' A panel at the side with one choice under the other. The one in force has a tick.
+sub openMenu(title as string, choices as object, selected = -1 as integer)
     closeMenu()
     s = m.s
     m.menuSerial++
-    root = panel(m.page, 0, 0, s.canvas.w, s.canvas.h)
-    root.color = m.c.scrim
-    drawer = panel(root, s.canvas.w - s.menuWidth, 0, s.menuWidth, s.canvas.h)
-    label(drawer, title, s.actionInset, s.titleTop, s.menuWidth - 2 * s.actionInset, m.t.title)
-    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, slots:[]}
+    root = place(m.page, "Group", 0, 0)
+    drawer = panel(root, s.canvas.w - s.channelPanel, 0, s.channelPanel, s.canvas.h)
+    label(drawer, title, s.panelInset + s.optionInset, s.panelTop, s.panelRow - 2 * s.optionInset, m.t.title)
+    y = s.panelTop + m.t.title.fontSize * m.t.title.height + s.sectionGap
+    menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, selected:selected, top:y}
+    if selected > 0 then menu.index = selected
+    menu.list = newOptions(drawer, s.panelInset, y, "panelRow", s.panelRow, s.optionHeight)
+    menu.list.above = true
     m.menu = menu
-    y = s.topBar
-    while menu.slots.count() < choices.count() and y + s.menuRow < s.canvas.h
-        fill = panel(drawer, s.gap, y, s.menuWidth - 2 * s.gap, s.menuRow)
-        text = label(fill, "", s.actionInset, (s.menuRow - s.factHeight) / 2, s.menuWidth - 2 * (s.gap + s.actionInset), m.t.label)
-        menu.slots.push({background:fill,caption:text})
-        y += s.menuRow
-    end while
+    paintLit()
     paintMenu()
 end sub
 
 sub paintMenu()
-    menu = m.menu
-    first = menu.index - menu.slots.count() + 1
-    if first < 0 then first = 0
-    for i = 0 to menu.slots.count() - 1
-        slot = menu.slots[i]
-        slot.caption.text = menu.choices[first + i].name
-        highlight(slot, first + i = menu.index)
-    end for
+    paintOptions(m.menu.list, m.menu.choices, m.menu.index, m.menu.selected)
 end sub
 
 sub showAbout(file as boolean)
@@ -241,14 +234,15 @@ sub showAbout(file as boolean)
     openMenu(title, [])
     menu = m.menu
     lines = []
+    width = s.panelRow - 2 * s.optionInset
     for each paragraph in paragraphs
-        for each line in storyLines(paragraph, s.menuWidth - 2 * s.actionInset, len(paragraph) + 1)
+        for each line in storyLines(paragraph, width, len(paragraph) + 1)
             lines.push(line)
         end for
     end for
     menu.lines = lines
-    menu.panel = place(menu.root, "Group", s.canvas.w - s.menuWidth + s.actionInset - s.gutter, s.topBar)
-    menu.labels = storyLabels(menu.panel, s.menuWidth - 2 * s.actionInset, int((s.canvas.h - s.topBar - s.titleTop) / s.summaryLeading))
+    menu.panel = place(menu.root, "Group", s.canvas.w - s.channelPanel + s.panelInset + s.optionInset - s.gutter, menu.top)
+    menu.labels = storyLabels(menu.panel, width, int((s.canvas.h - menu.top - s.panelInset) / s.summaryLeading))
     putStory(menu.labels, lines, 0)
 end sub
 

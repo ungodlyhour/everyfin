@@ -117,6 +117,7 @@ sub newPage(name as string)
     m.selection = invalid
     m.counter = invalid
     m.menu = invalid
+    m.lit = invalid
     m.pageName = name
     m.tileSerial = 0
     m.detailsView = invalid
@@ -207,24 +208,6 @@ function actionButton(parent as object, action as object, x as integer, y as int
     result.key = action.key
     return result
 end function
-
-sub focusAction(action as object, active as boolean)
-    ink = m.c.text
-    tone = "surfaceRaised"
-    if active
-        ink = m.c.onFocus
-        tone = "focus"
-    end if
-    if action.quiet
-        action.middle.visible = active
-        action.first.visible = active
-        action.last.visible = active
-        if not active then ink = m.c.textMuted
-    end if
-    paintCapsule(action, tone)
-    if action.caption <> invalid then action.caption.color = ink
-    if action.glyph <> invalid then action.glyph.color = ink
-end sub
 
 function storyLabels(parent as object, width as integer, count as integer) as object
     lines = []

@@ -127,7 +127,7 @@ sub showLibrary()
     if m.grid.returnToRecordings = true
         placeIndex = m.grid.place
         m.grid = invalid
-        enterLive(placeIndex,invalid,false,3)
+        enterLive(placeIndex,invalid,false,"recordings")
         return
     end if
     if m.grid.heart = true
@@ -382,18 +382,33 @@ sub goToLetter()
     end if
 end sub
 
+sub openKeyMenu(title as string, choices as object, key as dynamic)
+    openMenu(title,choices)
+    for i = 0 to choices.count()-1
+        if choices[i].key = key
+            m.menu.index = i
+            m.menu.selected = i
+        end if
+    end for
+    paintMenu()
+end sub
+
 sub libraryOptions()
     g = m.grid
     if g.parent <> invalid or g.view.recordings = true
-        openMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}])
+        named = "off"
+        if g.names then named = "on"
+        openKeyMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}],named)
     else if g.tool = 0
-        openMenu(m.words.sort,[{name:m.words.sort_name,key:"SortName"},{name:m.words.sort_added,key:"DateCreated"},{name:m.words.sort_released,key:"PremiereDate"}])
+        openKeyMenu(m.words.sort,[{name:m.words.sort_name,key:"SortName"},{name:m.words.sort_added,key:"DateCreated"},{name:m.words.sort_released,key:"PremiereDate"}],g.order)
     else if g.tool = 1
-        openMenu(m.words.filter,[{name:m.words.all,key:""},{name:m.words.filter_is_unplayed,key:"IsUnplayed"},{name:m.words.filter_is_played,key:"IsPlayed"}])
+        openKeyMenu(m.words.filter,[{name:m.words.all,key:""},{name:m.words.filter_is_unplayed,key:"IsUnplayed"},{name:m.words.filter_is_played,key:"IsPlayed"}],g.filter)
     else if g.tool = 3
         openSearch(g.view)
     else
-        openMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}])
+        named = "off"
+        if g.names then named = "on"
+        openKeyMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}],named)
     end if
 end sub
 

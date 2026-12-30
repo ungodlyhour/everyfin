@@ -18,15 +18,12 @@ sub showListing()
         tv.focus = "cells"
         label(root,m.words.guide,s.gutter,s.titleTop,s.side,m.t.title)
     end if
-    x = s.gutter-s.actionInset
-    for each name in liveSections(m.words,tv.player = invalid and tv.place > 0)
-        section = actionButton(root,{label:name},x,s.topBar,true)
-        view.tabs.push(section)
-        x += section.width + s.quietGap
-    end for
+    drawLiveTabs(view)
     y = s.topBar+s.navHeight+s.guideLeft
-    if tv.tab = 3
-        startShelves(view,y)
+    view.changes = tv.changes
+    if tv.tab <> "guide" and tv.tab <> "channels"
+        if tv.tab = "programmes" or tv.tab = "recordings" then startShelves(view,y) else startPlans(view,y)
+        raiseNotice()
         drawListing()
         return
     end if
@@ -34,7 +31,7 @@ sub showListing()
     if tv.filter then filterName = m.words.favorites
     tools = [{key:"filter",label:filterName,icon:"filter"},{key:"number",label:m.words.channel_number,icon:"number"}]
     x = s.gutter
-    if tv.tab = 0
+    if tv.tab = "guide"
         tools[1].label = ""
         tools.unshift({key:"date",label:dayName(tv.start),icon:"date"})
         tools.push({key:"settings",label:"",icon:"settings"})
@@ -52,7 +49,7 @@ sub showListing()
         x += control.width+s.toolGap
     end for
     view.y = y + s.buttonHeight + s.listTop
-    if tv.tab = 0
+    if tv.tab = "guide"
         tray.translation = [(s.canvas.w-s.gutter-x+s.toolGap)*m.scale, y*m.scale]
         y += s.programmeBand
         view.y = y + s.guideHeader
@@ -72,7 +69,20 @@ sub showListing()
         view.dot.blendColor = m.c.accent
     end if
     view.message = label(root,"",s.gutter,s.rowsTop,s.titleWidth,m.t.heading)
+    raiseNotice()
     drawListing()
+end sub
+
+sub drawLiveTabs(view as object)
+    if view.places <> invalid then view.root.removeChild(view.places)
+    view.places = view.root.createChild("Group")
+    view.tabs = []
+    x = m.s.gutter-m.s.actionInset
+    for each entry in liveTabs(m.tv)
+        control = actionButton(view.places,entry,x,m.s.topBar,true)
+        view.tabs.push(control)
+        x += control.width+m.s.quietGap
+    end for
 end sub
 
 function slotTime(stamp as integer) as string
@@ -93,7 +103,7 @@ function dayName(stamp as integer) as string
     difference = localDate(day.asSeconds())-localDate(wallTime(m.tv.now))
     if difference = 0 then return m.words.today
     if difference = 86400 then return m.words.tomorrow
-    return day.getDayOfMonth().toStr() + "/" + day.getMonth().toStr()
+    return dayText(day.getDayOfWeek(),day.getDayOfMonth(),day.getMonth(),m.words)
 end function
 
 sub drawListing()
@@ -101,7 +111,7 @@ sub drawListing()
     view = tv.list
     if view = invalid and tv.side = invalid then return
     rows = 6
-    if tv.side <> invalid or tv.tab = 0 then rows = 7
+    if tv.side <> invalid or tv.tab = "guide" then rows = 7
     if tv.top > tv.row then tv.top = tv.row
     if tv.top+rows <= tv.row then tv.top = tv.row-rows+1
     if tv.top+rows > tv.channels.count() then tv.top = intAtLeast(tv.channels.count()-rows,0)
@@ -117,19 +127,23 @@ sub drawListing()
         m.time.text = slotTime(tv.now)
     end if
     for i = 0 to view.tabs.count()-1
-        focusAction(view.tabs[i],tv.focus = "tabs" and tv.tab = i)
-        if tv.tab = i and tv.focus <> "tabs" then view.tabs[i].caption.color = m.c.text
+        here = view.tabs[i].key = tv.tab
+        focusAction(view.tabs[i],here and tv.focus = "tabs")
+        if here and tv.focus <> "tabs" then view.tabs[i].caption.color = m.c.text
     end for
     for i = 0 to view.tools.count()-1
         focusAction(view.tools[i],tv.focus = "tools" and tv.tool = i)
     end for
-    view.message.text = ""
     if view.shelves <> invalid
         paintLiveRows(view)
         return
+    else if view.agenda <> invalid
+        paintPlans(view)
+        return
     end if
+    view.message.text = ""
     if tv.channels.count() = 0 then view.message.text = m.words.channels_none
-    if tv.tab <> 0
+    if tv.tab <> "guide"
         drawChannels(view,false)
         return
     end if
@@ -256,19 +270,21 @@ function paintCell(row as object, index as integer, first as integer, last as in
         name = cell.name
         if width > s.buttonHeight
             detail = cell.detail
-            if cell.live and tv.showLive then badge = m.words.live
-            if cell.fresh and tv.showNew then badge = m.words.new
+            badge = showingBadge(cell,tv)
         end if
     else if tv.blocks[scheduleKey(tv.top,tv.start)] = invalid
         name = ""
     end if
-    planned = cell <> invalid and cell.timer <> invalid and width > s.buttonHeight
+    planned = cell <> invalid and planOf(cell) <> "" and width > s.buttonHeight
     if planned
-        if tile.mark = invalid
-            tile.mark = picture(tile.root,0,0,s.guideInset,s.guideInset,"dot-"+m.density)
-            tile.mark.blendColor = m.c.recording
-        end if
-        tile.mark.translation = [(width-s.actionInset)*m.scale,s.gap*m.scale]
+        plan = planOf(cell)
+        art = "series"
+        if plan = "single" then art = "single"
+        if tile.mark = invalid then tile.mark = picture(tile.root,0,0,3*s.guideMark+1,2*(s.guideMark+1))
+        tile.mark.uri = "pkg:/images/plan-"+art+"-"+m.density+".png"
+        tile.mark.blendColor = m.c.recording
+        if plan = "skipped" then tile.mark.blendColor = m.c.textMuted
+        tile.mark.translation = [(width-s.guideInset-3*s.guideMark-1)*m.scale,(s.guideMarkTop-s.guideMark-1)*m.scale]
     end if
     if tile.mark <> invalid then tile.mark.visible = planned
     tile.name.color = ink
@@ -308,7 +324,7 @@ end function
 sub drawBand()
     tv = m.tv
     view = tv.list
-    if tv.tab <> 0 or tv.channels.count() = 0 then return
+    if tv.tab <> "guide" or tv.channels.count() = 0 then return
     cell = atTime(showsBetween(tv,tv.row,tv.cursor,1),tv.cursor)
     station = tv.channels[tv.row]
     view.facts.text = station.number
@@ -316,15 +332,9 @@ sub drawBand()
     view.story.text = ""
     if cell = invalid then return
     view.name.text = cell.name
-    parts = [slotTime(cell.first)+"–"+slotTime(cell.last),station.name]
+    parts = [slotTime(cell.first)+" – "+slotTime(cell.last),station.name]
     if cell.detail <> "" then parts.push(cell.detail)
-    seconds = cell.last-cell.first
-    minutes = int(seconds/60)
-    if minutes >= 60
-        parts.push(m.words.runtime_hours.replace("{hours}",int(minutes/60).toStr()).replace("{minutes}",(minutes mod 60).toStr()))
-    else
-        parts.push(durationText(positionTicks(seconds),m.words))
-    end if
+    parts.push(spanText(cell))
     view.facts.text = parts.join("   ")
     if cell.live and tv.showLive then view.facts.text = m.words.live+"   "+view.facts.text
     if tv.summaries[cell.id] <> invalid

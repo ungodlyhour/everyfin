@@ -203,7 +203,7 @@ sub stationAction(key as string)
         hideStrip()
         tv.row = intAtLeast(stationIndex(tv.channels,p.station.id),0)
         liveNow(tv)
-        tv.tab = 0
+        tv.tab = "guide"
         showListing()
         return
     else if key = "last"

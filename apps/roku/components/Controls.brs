@@ -324,7 +324,10 @@ sub playerAction(key as string)
             if m.video.globalCaptionMode = "Off" then active = ""
         end if
         for i = 0 to m.menu.choices.count() - 1
-            if m.menu.choices[i].track = active then m.menu.index = i
+            if m.menu.choices[i].track = active
+                m.menu.index = i
+                m.menu.selected = i
+            end if
         end for
         paintMenu()
     else if key = "favorite" and bar.mark = invalid

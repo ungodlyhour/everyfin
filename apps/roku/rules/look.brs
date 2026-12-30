@@ -207,12 +207,37 @@ function clientLook() as object
             "guideGap": 4
             "guideInset": 10
             "guideBadge": 150
+            "guideMark": 5
+            "guideMarkTop": 17
             "station": 190
             "channelRow": 80
             "channelGap": 6
             "channelProgress": 120
             "stripLogo": 76
             "stripLogoHeight": 40
+            "programmeRow": 84
+            "programmeGap": 8
+            "whenWidth": 210
+            "planMark": 22
+            "timerInset": 17
+            "ruleWidth": 340
+            "rulePicture": 110
+            "ruleHeight": 62
+            "pictureGap": 10
+            "channelPicture": {"w": 190, "h": 100}
+            "panelInset": 24
+            "panelTop": 44
+            "messageIcon": 52
+            "messageGap": 20
+            "cornerSpace": 40
+            "noticeTop": 32
+            "noticeInset": 14
+            "panelRow": 412
+            "sideRow": 376
+            "scheduleList": {"inset": 17, "extent": 84, "h": 76, "x": 56.0, "w": 1168.0}
+            "ruleList": {"inset": 17, "extent": 84, "h": 76, "x": 427.0, "w": 797.0}
+            "channelList": {"inset": 17, "extent": 84, "h": 76, "x": 463.0, "w": 744.0}
+            "seriesList": {"x": 56.0, "w": 1168.0, "inset": 12, "extent": 96, "h": 86}
             "gridButton": 43
         }
         styles: {
@@ -229,13 +254,17 @@ function clientLook() as object
             "guideName": {"color": "#F1F4F9", "height": 1.25, "fontSize": 16, "fontWeight": 600}
             "guideDay": {"color": "#F1F4F9", "height": 1.25, "fontSize": 14, "fontWeight": 700}
             "guideTime": {"color": "#9BA6B8", "height": 1.25, "fontSize": 14, "fontWeight": 500}
+            "day": {"color": "#6FE0CF", "height": 1.25, "fontSize": 15.0, "fontWeight": 700}
             "programme": {"color": "#F1F4F9", "height": 1.2, "fontSize": 25, "fontWeight": 600}
             "fact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
+            "strongFact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 700}
             "detail": {"color": "#9BA6B8", "height": 1.25, "fontSize": 13, "fontWeight": 500}
             "icon": {"color": "#F1F4F9", "height": 1, "fontSize": 22, "fontWeight": 0}
             "key": {"color": "#F1F4F9", "height": 1.25, "fontSize": 19, "fontWeight": 600}
             "digit": {"color": "#F1F4F9", "height": 1.1, "fontSize": 22, "fontWeight": 600}
             "alphabet": {"color": "#F1F4F9", "height": 1.2, "fontSize": 15, "fontWeight": 600}
+            "messageIcon": {"color": "#9BA6B8", "height": 1, "fontSize": 52, "fontWeight": 0}
+            "planMark": {"color": "#E5484D", "height": 1, "fontSize": 22, "fontWeight": 0}
             "optionIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
             "numberIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
@@ -257,6 +286,7 @@ function clientLook() as object
             "scrollDuration": 220
             "searchDelay": 400
             "controlsTimeout": 4000
+            "noticeDuration": 4000
         }
         icons: {
             "play": 58571

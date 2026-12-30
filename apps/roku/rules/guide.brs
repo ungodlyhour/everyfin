@@ -99,6 +99,14 @@ function guideDays(first as integer, shown as integer, finish as integer, locali
     return days
 end function
 
+' Sunday is 0, as the TV counts.
+function dayText(weekday as integer, day as integer, month as integer, words as object) as string
+    weekdays = [words.weekday_7,words.weekday_1,words.weekday_2,words.weekday_3,words.weekday_4,words.weekday_5,words.weekday_6]
+    months = [words.month_1,words.month_2,words.month_3,words.month_4,words.month_5,words.month_6,
+        words.month_7,words.month_8,words.month_9,words.month_10,words.month_11,words.month_12]
+    return words.day_day_first.replace("{weekday}",weekdays[weekday]).replace("{day}",day.toStr()).replace("{month}",months[month-1])
+end function
+
 function localDate(stamp as integer) as integer
     return stamp-stamp mod 86400
 end function
@@ -158,8 +166,10 @@ function programmeCell(item as dynamic) as dynamic
         if detail <> "" then detail += " · "
         detail += item.episodeTitle
     end if
-    return {id:item.id, name:item.name, channel:item.channelId, first:first, last:last, detail:detail,
-        live:item.isLive = true, fresh:item.isSeries = true and item.isRepeat = false, timer:item.timerId}
+    return {id:item.id, name:item.name, channel:item.channelId, channelName:item.channelName, logo:item.channelPrimaryImageTag,
+        first:first, last:last, detail:detail, live:item.isLive = true, series:item.isSeries = true,
+        fresh:item.isSeries = true and item.isRepeat = false, timer:item.timerId, rule:item.seriesTimerId,
+        recording:item.status = "InProgress"}
 end function
 
 function guideRows(data as dynamic, batch as object) as object

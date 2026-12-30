@@ -135,6 +135,15 @@ function completePreferences(data as object, client as string) as boolean
     return requiredFlags(data,["RememberIndexing","RememberSorting","ShowBackdrop","ShowSidebar"])
 end function
 
+' Jellyfin replaces a whole timer or rule, so one without its usual fields is not written back.
+function completePlan(data as object) as boolean
+    if not usableText(data.id) then return false
+    for each key in ["PrePaddingSeconds","PostPaddingSeconds"]
+        if getInterface(data.lookupCI(key),"ifInt") = invalid then return false
+    end for
+    return true
+end function
+
 function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "songMark" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
@@ -153,11 +162,13 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
-    if kind = "folders" or kind = "recorded" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" then return type(data.items) = "roArray"
+    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" then return type(data.items) = "roArray"
     if kind = "recordedVersion" then return usableText(data.id) and usableText(data.timerId)
     if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid
     if kind = "synopsis" or kind = "timerRefresh" then return usableText(data.id)
+    if kind = "timerState" or kind = "timerOptions" or kind = "rule" then return usableText(data.id)
+    if kind = "plan" then return completePlan(data)
     if kind = "signIn" then return validCard(data.user) and usableText(data.accessToken)
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
@@ -190,7 +201,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         return usableText(data.id)
     else if kind = "cut"
         return usableText(data.start) and (data.version = invalid or (isMap(data.version) and usableText(data.version.id)))
-    else if kind = "programmeInfo"
+    else if kind = "programmeInfo" or kind = "showing"
         return validCard(data) and usableText(data.channelId)
     else if kind = "timerDefaults"
         return usableText(data.programId)

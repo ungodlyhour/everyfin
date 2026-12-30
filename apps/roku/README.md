@@ -182,9 +182,12 @@ to recordings and favourites on a normal exit.
 
 Try long pauses, a held key, seeking in live HLS, a recording running alongside and
 leaving with the system Home key on a device. A forced exit can interrupt release.
-Right from Channels opens Recordings: what is running, what is finished and the folders. Left on that tab returns to Channels.
 A running recording has no tuner of its own. `source/tuner.brs` looks after it like a channel, but ends only its conversion.
-Starting a still growing file at its beginning and managing series rules are still open.
+
+The tabs are Guide, Programmes, Channels, Recordings, Schedule and Series. `liveTabs` in `rules/live.brs` leaves out
+the last three for someone who may not record, unless there is something in them. `components/Programme.brs` keeps the pages above a tab in a stack, so Back
+returns to the same row. A change to a timer goes through `source/documents.brs`. It reads the newest version, changes one
+field and sends the whole timer back, because Jellyfin replaces all of it.
 
 ## How Home is made
 
@@ -259,7 +262,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveBar,Channels,Numbers,Timers,Song,Music,NowPlaying,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents}.brs apps/roku/test/session.brs
 ```
 

@@ -44,6 +44,9 @@ sub main()
     recoveryChecks()
     rowChoiceChecks()
     preferenceChecks()
+    planEditChecks()
+    livePageChecks()
+    liveRowChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -789,16 +792,81 @@ sub selectButton(index as integer)
     m.selected = index
 end sub
 
-function picture(parent as object,x as float,y as float,w as float,h as float,path as string) as object
-    return {}
+function picture(parent as object,x as float,y as float,w as float,h as float,path = "" as string) as object
+    return anyNode()
 end function
 
 function panel(parent as object,x as float,y as float,w as float,h as float) as object
-    return {}
+    return anyNode()
 end function
 
-function label(parent as object,words as string,x as float,y as float,w as float,style as object) as object
-    return {}
+function anyNode() as object
+    return {createChild:childNode,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+end function
+
+function childNode(kind as string) as object
+    return anyNode()
+end function
+
+sub ignoreFields(fields as object)
+end sub
+
+sub ignoreFields2(field as string,handler as string)
+end sub
+
+function place(parent as object,kind as string,x as float,y as float) as object
+    return anyNode()
+end function
+
+function motion(name as string) as dynamic
+    return invalid
+end function
+
+sub glide(node as object,effect as dynamic,dx as float,dy as float)
+end sub
+
+sub titleFace(content as object)
+end sub
+
+function textWidth(words as string,style as object) as integer
+    return len(words)*10
+end function
+
+function storyLines(text as dynamic,width as integer,limit as integer,style = invalid as dynamic) as object
+    if text = "" then return []
+    return [text]
+end function
+
+function storyLabels(parent as object,width as integer,count as integer) as object
+    return []
+end function
+
+sub putStory(labels as object,lines as object,y as integer)
+end sub
+
+sub loadPicture(poster as object,path as string,transparent = false as boolean)
+end sub
+
+function actionButton(parent as object,action as object,x as integer,y as integer,quiet = false as boolean) as object
+    return {key:action.key,label:action.label,width:50,caption:{}}
+end function
+
+sub paintCapsule(action as object,tone as string)
+end sub
+
+function newShelf(parent as object,index as integer) as object
+    return {area:{},tiles:[]}
+end function
+
+sub layoutShelf(shelf as object,row as object,index as integer,y as integer,active as boolean)
+    shelf.row = index
+    shelf.active = active
+end sub
+
+function label(parent as object,words as string,x as float,y as float,w as float,style as object,lines = 1 as integer) as object
+    node = anyNode()
+    node.text = words
+    return node
 end function
 
 sub highlight(action as object,selected as boolean)
@@ -1034,4 +1102,251 @@ sub sectionChecks()
         deliver(m.top,d,get,200,data)
         check(m.top.reply.status >= 400 and nextDocument(d) = invalid,"no Home rows write after "+bad)
     end for
+end sub
+
+function planFixture(id as string) as object
+    return parseJson("{""Id"":"""+id+""",""Name"":""Boats"",""ChannelId"":""c"",""PrePaddingSeconds"":60,""PostPaddingSeconds"":0,""KeepUpTo"":3,""RecordAnyTime"":false,""ProgramInfo"":{""Overview"":""Kept""},""Priority"":7}")
+end function
+
+' One choice goes into the newest version of a timer or rule, and everything else stays as it is.
+sub planEditChecks()
+    m.tv = {pages:[],changes:0,version:0,blocks:{}}
+    timer = planFixture("t")
+    savePlan("PrePaddingSeconds",300,timer)
+    request = m.top.request
+    check(timer.prePaddingSeconds = 300 and request.body = invalid and request.edit.path = "/LiveTv/Timers/t","a choice shows at once and names only the one field")
+    d = {documents:[request]}
+    get = nextDocument(d)
+    check(get.url = m.server+"/LiveTv/Timers/t" and get.body = invalid,"the newest version is read first")
+    fresh = planFixture("t")
+    replaceField(fresh,"PostPaddingSeconds",600)
+    deliver(m.top,d,get,200,fresh)
+    post = nextDocument(d)
+    sent = formatJson(post.body)
+    check(post.url = get.url and post.body.prePaddingSeconds = 300 and post.body.postPaddingSeconds = 600 and post.body.priority = 7 and post.body.programInfo.overview = "Kept","what someone else changed meanwhile and what the TV does not know survive")
+    check(instr(1,sent,"""PrePaddingSeconds""") > 0 and instr(1,sent,"""prepaddingseconds""") = 0,"the field keeps the name that Jellyfin gave it")
+    deliver(m.top,d,post,204,invalid)
+    check(m.top.reply.kind = "plan" and m.top.reply.status = 200 and nextDocument(d) = invalid,"a saved choice is confirmed")
+    page = {kind:"rule",id:"r",rule:planFixture("r")}
+    for each bad in ["other id","no padding","no such field"]
+        edit = {id:"r",path:"/LiveTv/SeriesTimers/r",field:"KeepUpTo",value:5}
+        data = page.rule
+        if bad = "other id" then data = planFixture("elsewhere")
+        if bad = "no padding" then data = {id:"r",keepUpTo:3}
+        if bad = "no such field" then edit.field = "Unknown"
+        d.documents.push({kind:"document",document:"plan",turn:m.turn,index:0,server:"here",user:"a",edit:edit})
+        get = nextDocument(d)
+        deliver(m.top,d,get,200,data)
+        check(m.top.reply.status >= 400 and nextDocument(d) = invalid,"nothing is written back after "+bad)
+    end for
+    d.documents.push({kind:"document",document:"plan",turn:m.turn,index:0,server:"here",user:"a",edit:{id:"r",path:"/LiveTv/SeriesTimers/r",field:"RecordAnyTime",value:true}})
+    get = nextDocument(d)
+    deliver(m.top,d,get,200,planFixture("r"))
+    post = nextDocument(d)
+    deliver(m.top,d,post,500,invalid)
+    again = nextDocument(d)
+    check(again.body = invalid,"after a failure the rule is read once more and not sent again")
+    deliver(m.top,d,again,200,planFixture("r"))
+    check(m.top.reply.refused,"a choice that Jellyfin did not keep is reported")
+    m.tv = invalid
+end sub
+
+' Live TV with two channels, and nothing on the screen yet.
+sub openLiveFixture(allowed as boolean)
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    m.look = clientLook()
+    m.s = m.look.sizes
+    m.c = m.look.palette
+    m.t = m.look.styles
+    m.icons = m.look.icons
+    m.scale = 1
+    m.density = "hd"
+    m.smooth = false
+    m.tileSerial = 0
+    m.menuSerial = 0
+    m.song = invalid
+    m.rows = [{}]
+    m.menu = invalid
+    m.current = {}
+    m.page = anyNode()
+    m.time = anyNode()
+    m.avatarEdge = anyNode()
+    m.nav = {places:[],search:actionButton(anyNode(),{key:"search",icon:"search",label:""},0,0,true),strip:anyNode(),width:0,offset:0}
+    m.top.request = {}
+    stations = [{id:"one",name:"One",number:"1",favorite:false},{id:"two",name:"Two",number:"2",favorite:false}]
+    m.tv = {words:m.words,place:2,tab:"guide",focus:"cells",pages:[],changes:0,places:{},filled:{},blocks:{},requests:{},serial:0,version:0,tool:0,
+        channels:stations,all:stations,row:0,top:0,now:1767100000,canRecord:allowed,showNew:true,showLive:true,summaries:{},origin:"home",
+        watch:{now:0,totalMilliseconds:keyTime},tick:{unobserveField:ignoreField}}
+end sub
+
+function showingFixture(first as integer, more as object) as object
+    item = {id:"p",name:"Boats",type:"Program",channelId:"two",startDate:guideIso(first),endDate:guideIso(first+3600),isSeries:true}
+    item.append(more)
+    return item
+end function
+
+sub livePageChecks()
+    openLiveFixture(true)
+    tv = m.tv
+    later = tv.now+7200
+    programmePage(programmeCell(showingFixture(later,{})))
+    page = topPage()
+    check(page.kind = "programme" and m.top.request.kind = "showing" and m.top.request.index = page.serial,"a programme opens with what is known and asks for the rest")
+    check(page.buttons[0].key = "record" and page.buttons[1].key = "recordSeries" and page.buttons[2].key = "channel","an episode still to come can be recorded alone or with its series")
+    liveReply({kind:"showing",index:page.serial,data:showingFixture(later,{overview:"On the sea",genres:["Drama","Crime","More"],officialRating:"12"})},true)
+    check(page.story = "On the sea" and page.genres = "12   Drama, Crime","the page tells the story, the rating and two genres")
+    overKey("OK")
+    check(m.top.request.kind = "timerDefaults" and tv.changing <> invalid,"Record asks for the defaults")
+    m.top.request = {}
+    overKey("OK")
+    check(m.top.request.kind = invalid,"a second press while it is being planned does nothing")
+    liveReply({kind:"timerChange",index:0},true)
+    check(tv.notice <> invalid and tv.changing = invalid and tv.changes = 1 and m.top.request.kind = "showing","the page says that it worked and looks again")
+    liveReply({kind:"showing",index:page.serial,data:showingFixture(later,{timerId:"t",seriesTimerId:"r"})},true)
+    check(page.buttons[0].key = "cancel" and page.buttons[1].key = "options" and page.buttons[2].key = "rule","what is planned can be called off or changed")
+    overKey("OK")
+    check(m.top.request.kind = "timerState","whether it runs already is asked before calling it off")
+    liveReply({kind:"timerState",index:page.serial,data:{id:"t",status:"InProgress"}},true)
+    check(m.menu <> invalid and m.menu.action = "endRecording","a recording that runs is only stopped after a question")
+    listingMenuKey("back")
+    liveReply({kind:"timerState",index:page.serial,data:{id:"t",status:"New"}},true)
+    check(m.menu = invalid and m.top.request.method = "DELETE","a planned one is called off at once")
+    liveReply({kind:"timerChange",index:0},false)
+    check(tv.changing = invalid and tv.changes = 2 and m.top.request.kind = "showing","after a failure the page looks how things are")
+    page.index = page.buttons.count()-1
+    overKey("OK")
+    channel = topPage()
+    check(channel.kind = "channel" and channel.station.id = "two" and not page.root.visible,"the page of its own channel opens over it")
+    comingReply(channel,{totalRecordCount:120,items:[showingFixture(tv.now-60,{id:"now"}),showingFixture(later,{})]},true)
+    check(channel.list.entries.count() = 2 and channel.next = 2,"a channel lists what is on and what comes, page by page")
+    overKey("right")
+    overKey("down")
+    check(not channel.side and channel.list.index = 1 and m.top.request.kind = "coming" and channel.asked = 2,"near the end more of the list is asked for")
+    comingReply(channel,{totalRecordCount:120,items:[showingFixture(later+3600,{id:"p3"})]},true)
+    check(channel.list.entries.count() = 3 and channel.list.index = 1,"more of the list leaves the highlight alone")
+    overKey("OK")
+    check(tv.pages.count() = 3 and topPage().cell.id = "p","something still to come opens its page")
+    m.top.request = {}
+    overKey("back")
+    overKey("back")
+    check(topPage().serial = page.serial and page.root.visible and m.top.request.kind = invalid,"Back returns through the pages as they were")
+    serial = page.serial
+    overKey("back")
+    check(m.tv = invalid,"Back from the last page leaves when there is no guide below it")
+    openLiveFixture(false)
+    tv = m.tv
+    liveReply({kind:"showing",index:serial,data:showingFixture(later,{})},true)
+    check(tv.pages.count() = 0,"a late answer for a closed page opens nothing")
+    programmePage(programmeCell(showingFixture(later,{})))
+    check(topPage().buttons.count() = 1 and topPage().buttons[0].key = "channel","whoever may not record finds no buttons for it")
+    liveReply({kind:"showing",index:topPage().serial},false)
+    check(topPage().buttons.count() = 0,"a programme that is gone has nothing to choose")
+    overKey("OK")
+    rulePageChecks()
+end sub
+
+sub rulePageChecks()
+    openLiveFixture(true)
+    tv = m.tv
+    tv.list = {root:anyNode(),y:100,tabs:[],tools:[],rows:[],message:{},changes:0}
+    tv.channels = []
+    rulePage("r","Boats")
+    page = topPage()
+    ruleReply(page,{kind:"rulePlans",data:{items:[]}},true)
+    check(page.rows.count() = 0,"the page waits for the rule itself")
+    ruleReply(page,{kind:"rule",data:planFixture("r")},true)
+    check(page.rows.count() = 8 and page.side,"the options of a series are there also when no episode is planned")
+    page.index = 4
+    overKey("OK")
+    check(m.menu.action = "planChoice" and m.menu.choices[m.menu.selected].value = 3,"the number in force has the tick")
+    check(m.menu.list.edges.visible and not page.options.edges.visible and page.options.slots[4].name.color = m.c.text,"only the panel is lit")
+    paintLit()
+    check(not page.options.edges.visible,"a page renewed behind the panel stays unlit")
+    m.menu.index = 0
+    listingMenuKey("OK")
+    check(m.top.request.edit.field = "KeepUpTo" and m.top.request.edit.value = 0 and page.rows[4].detail = m.words.rule_keep_all,"a choice shows at once and is saved")
+    page.index = 1
+    overKey("OK")
+    check(page.options.edges.visible and page.options.slots[1].name.color = m.c.onFocus,"without the panel the page is lit again")
+    check(m.menu = invalid and m.top.request.edit.field = "SkipEpisodesInLibrary" and m.top.request.edit.value = true,"what is on or off changes without a menu")
+    page.index = 7
+    overKey("OK")
+    check(m.menu.action = "cancelRule","calling off a series asks first")
+    listingMenuKey("right")
+    listingMenuKey("OK")
+    check(m.top.request.method = "DELETE" and instr(1,m.top.request.url,"/LiveTv/SeriesTimers/r") > 0,"the rule is called off and not a single timer")
+    tv.tab = "channels"
+    tv.player = {station:tv.all[0],pending:true,bar:{root:{visible:false}}}
+    liveReply({kind:"timerChange",index:0},true)
+    check(tv.pages.count() = 0 and tv.notice <> invalid,"the page of a rule closes with it")
+    timerPanel(planFixture("t"))
+    check(m.menu.choices.count() = 3 and m.menu.choices[0].detail = m.words.minutes_one.replace("{count}","1"),"a single recording shows how early it starts")
+    listingMenuKey("OK")
+    check(m.menu.action = "planChoice","its choices are one step further")
+    listingMenuKey("back")
+    check(m.menu.action = "timerPanel","Back from there leads to the options again")
+    tool = actionButton(anyNode(),{key:"options",label:"Options"},0,0)
+    other = actionButton(anyNode(),{key:"other",label:"Other"},0,0)
+    focusAction(tool,true)
+    check(tool.caption.color = m.c.text,"a button behind a panel is not lit")
+    listingMenuKey("back")
+    check(m.menu = invalid and tool.caption.color = m.c.onFocus,"and then to the page, whose button is lit again")
+    focusAction(tool,false)
+    openMenu("Menu",[])
+    closeMenu()
+    check(tool.caption.color = m.c.text and other.caption.color <> m.c.onFocus,"a button that had lost the focus stays unlit")
+    m.tv = invalid
+end sub
+
+function cardsFixture(ids as object, last as integer) as object
+    items = []
+    for each id in ids
+        items.push(showingFixture(last-3600,{id:id}))
+    end for
+    return {items:items}
+end function
+
+sub liveRowChecks()
+    openLiveFixture(true)
+    tv = m.tv
+    tv.tab = "programmes"
+    view = {root:anyNode(),y:100,tabs:[],tools:[],rows:[],changes:0}
+    tv.list = view
+    startShelves(view,149)
+    check(view.remaining = 6 and m.top.request.kind = "onShelf","programmes come in six rows")
+    first = view.serial
+    late = tv.now+600
+    liveReply({kind:"onShelf",index:first+2,data:cardsFixture(["film"],late)},true)
+    check(view.rows.count() = 0,"a row waits for those above it, so nothing moves under the highlight")
+    liveReply({kind:"onShelf",index:first,data:cardsFixture(["a","b","c"],late)},true)
+    liveReply({kind:"onShelf",index:first+1,data:{items:[]}},true)
+    check(view.rows.count() = 2 and view.rows[0].title = m.words.on_now and view.rows[1].title = m.words.films,"rows keep their order and empty ones stay away")
+    liveReply({kind:"onShelf",index:first-10,data:cardsFixture(["old"],late)},true)
+    check(view.rows[0].items[0].id = "a" and view.remaining = 3,"an answer for an earlier visit is left alone")
+    for i = 3 to 5
+        liveReply({kind:"onShelf",index:first+i,data:{items:[]}},true)
+    end for
+    view.rows[0].column = 1
+    m.top.request = {}
+    tv.watch.now = 120000
+    renewShelves()
+    check(m.top.request.kind = invalid,"nothing is asked while everything is still on")
+    tv.now = late
+    renewShelves()
+    check(m.top.request.kind = "onShelf" and view.rows.count() = 2,"what is over is renewed while the rows stay")
+    liveReply({kind:"onShelf",index:view.serial,data:cardsFixture(["z","a","b"],late+3600)},true)
+    check(view.rows[0].items[0].id = "a","renewed rows change all at once")
+    liveReply({kind:"onShelf",index:view.serial+2},false)
+    for each i in [1,3,4,5]
+        liveReply({kind:"onShelf",index:view.serial+i,data:{items:[]}},true)
+    end for
+    check(view.rows[0].items[0].id = "z" and view.rows[0].column = 2,"the highlight stays with its programme")
+    check(view.rows.count() = 2 and view.rows[1].items[0].id = "film","a row that could not be renewed stays as it was")
+    openLiveFixture(false)
+    m.tv.list = {root:anyNode(),y:100,tabs:[1,2,3],tools:[],rows:[],message:{},changes:0}
+    m.tv.tab = "channels"
+    m.tv.channels = []
+    liveReply({kind:"filled",index:2,data:{items:[{}]}},true)
+    check(m.tv.list.tabs.count() = 4 and m.tv.list.tabs[3].key = "schedule","a place with something in it joins for whoever may not record")
+    m.tv = invalid
 end sub

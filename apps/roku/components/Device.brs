@@ -50,7 +50,7 @@ function clockTime(stamp = invalid as dynamic, ahead = 0 as integer) as string
         if hour >= 12 then pattern = m.words.time_pm
         return pattern.replace("{time}",((hour+11) mod 12+1).toStr()+minutes)
     end if
-    return hour.toStr()+minutes
+    return right("0"+hour.toStr(),2)+minutes
 end function
 
 function airing(item as object) as string

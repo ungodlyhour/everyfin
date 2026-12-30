@@ -13,34 +13,19 @@ sub drawSettings()
     if o.page = "main"
         drawNavigation()
         y = s.topBar
-        o.step = s.subjectHeight
-        shape = "subject-"
+        o.extent = s.subjectHeight
+        shape = "subject"
     else
         titleFace(m.page)
         label(m.page,o.name,x,s.gutter+s.smallGap,s.optionWidth,m.t.title)
         y = s.topBar+s.optionHeight/2-s.overlap
-        o.step = s.optionHeight
-        shape = "option-"
+        o.extent = s.optionHeight
+        shape = "option"
     end if
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
-    o.top = y
-    o.first = 0
-    o.edges = picture(m.page,x,y,s.optionWidth,o.step-s.smallGap,shape+m.density)
-    o.slots = []
+    o.list = newOptions(m.page,x,y,shape,s.optionWidth,o.extent)
     if o.rows.count() = 0 then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
-    while y+o.step <= s.canvas.h and o.slots.count() < o.rows.count()
-        root = place(m.page,"Group",x,y)
-        leftEdge = s.optionInset+s.optionIcon+s.optionGap
-        width = s.optionWidth-leftEdge-s.optionInset
-        line = m.t.label.height*m.t.label.fontSize
-        group = place(root,"Group",leftEdge,0)
-        glyph = label(root,"",s.optionInset,(o.step-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
-        name = label(group,"",0,0,width,m.t.label)
-        detail = label(group,"",0,line,width,m.t.small)
-        o.slots.push({glyph:glyph,group:group,name:name,detail:detail})
-        y += o.step
-    end while
     paintSettings()
 end sub
 
@@ -51,31 +36,7 @@ sub paintSettings()
         if o.index < 0 then active = m.nav.places.count()
         focusNavigation(active)
     end if
-    if o.rows.count() = 0 or o.index < 0 then o.first = 0
-    if o.index >= o.first+o.slots.count() then o.first = o.index-o.slots.count()+1
-    if o.index >= 0 and o.index < o.first then o.first = o.index
-    o.edges.visible = o.index >= 0 and o.slots.count() > 0
-    o.edges.translation = [(m.s.canvas.w-m.s.optionWidth)*m.scale/2,(o.top+(o.index-o.first)*o.step+m.s.overlap)*m.scale]
-    for i = 0 to o.slots.count()-1
-        slot = o.slots[i]
-        row = o.rows[o.first+i]
-        slot.name.text = row.name
-        slot.detail.text = ""
-        height = m.t.label.height*m.t.label.fontSize
-        if row.detail <> invalid
-            slot.detail.text = row.detail
-            height += m.t.small.height*m.t.small.fontSize
-        end if
-        slot.group.translation = [(m.s.optionInset+m.s.optionIcon+m.s.optionGap)*m.scale,(o.step-height)*m.scale/2]
-        slot.glyph.text = chr(m.icons[row.icon])
-        slot.name.color = m.c.text
-        slot.detail.color = m.c.textMuted
-        if o.index = o.first+i
-            slot.name.color = m.c.onFocus
-            slot.detail.color = m.c.surface
-        end if
-        slot.glyph.color = slot.name.color
-    end for
+    paintOptions(o.list,o.rows,o.index)
 end sub
 
 sub settingsPage(row as object)
@@ -105,10 +66,8 @@ sub chooseSetting(row as object)
     else if row.choices = invalid
         settingsPage(row)
     else
-        openMenu(row.name,row.choices)
-        m.menu.index = row.index
+        openMenu(row.name,row.choices,row.index)
         m.menu.setting = row
-        paintMenu()
     end if
 end sub
 

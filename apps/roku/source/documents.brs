@@ -91,7 +91,9 @@ function nextDocument(d as object) as dynamic
     if d.inFlight = true or d.documents.count() = 0 then return invalid
     job = d.documents[0]
     d.inFlight = true
-    if job.document = "configuration"
+    if job.document = "plan"
+        path = job.edit.path
+    else if job.document = "configuration"
         path = "/Users/Me"
         if job.stage = "write" then path = "/Users/Configuration?userId="+job.user
     else if job.document = "sections"
@@ -113,12 +115,14 @@ function matchesDocument(job as object,data as dynamic) as boolean
     if data.userId <> invalid and (not usableText(data.userId) or not sameSource(data.userId,job.user)) then return false
     if job.serverId <> invalid and data.serverId <> invalid and data.serverId <> job.serverId then return false
     if job.document = "sections" and job.edit <> invalid and data.id <> job.edit.id then return false
+    if job.document = "plan" and (data.id <> job.edit.id or data.lookupCI(job.edit.field) = invalid) then return false
     return true
 end function
 
 function needsEdit(job as object,data as object) as boolean
     edit = job.edit
     if edit = invalid then return false
+    if job.document = "plan" then return data.lookupCI(edit.field) <> edit.value
     if edit.key = "section" then return sectionAt(data,edit.slot) <> edit.value
     config = data.configuration
     if edit.key = "library" then return libraryHidden(config,edit.id) <> edit.value
@@ -130,7 +134,9 @@ function applyEdit(job as object,data as object) as boolean
     if job.document = "choices" then return exchangeChoices(job,data)
     if not needsEdit(job,data) then return false
     edit = job.edit
-    if edit.key = "section"
+    if job.document = "plan"
+        replaceField(data,edit.field,edit.value)
+    else if edit.key = "section"
         swapSection(data,edit.slot,edit.value)
     else if edit.key = "library"
         toggleLibrary(data.configuration,edit.id)

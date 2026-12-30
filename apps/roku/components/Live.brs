@@ -1,11 +1,9 @@
-sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as boolean, section = 0 as integer)
+sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as boolean, section = "guide" as string)
     m.turn++
     tv = {words:m.words,place:placeIndex,origin:m.pageName,card:card,play:play,all:[],channels:[],blocks:{},requests:{},serial:0,
-        row:0,top:0,tab:0,tool:0,focus:"bar",mode:"guide",filter:false,showNew:true,showLive:true,version:0,summaries:{},lastTick:0}
-    if section > 0
-        tv.tab = section
-        tv.focus = "tabs"
-    end if
+        row:0,top:0,tab:section,tool:0,focus:"bar",mode:"guide",filter:false,showNew:true,showLive:true,version:0,summaries:{},lastTick:0,
+        pages:[],changes:0,places:{},filled:{}}
+    if section <> "guide" then tv.focus = "tabs"
     m.tv = tv
     newPage("live")
     if placeIndex > 0
@@ -73,17 +71,27 @@ end sub
 sub liveReply(reply as object, ok as boolean)
     tv = m.tv
     data = reply.data
-    if reply.kind = "recorded" or reply.kind = "folders"
-        view = tv.list
-        if view = invalid or view.serial <> reply.index then return
-        if reply.kind = "recorded"
-            finishLiveRow(view,1,recordedCards(data,false),not ok)
-        else
-            finishLiveRow(view,2,recordedCards(data,true),not ok)
+    if reply.kind = "onShelf"
+        if tv.list <> invalid and tv.list.shelves <> invalid and int(reply.index/10)*10 = tv.list.serial then shelfReply(reply,ok)
+    else if reply.kind = "plans"
+        plansReply(reply,ok)
+    else if reply.kind = "filled"
+        if ok and itemsOf(data).count() > 0
+            tv.filled[["recordings","schedule","schedule","series"][reply.index]] = true
+            renewTabs()
         end if
+    else if reply.kind = "plan"
+        planSaved(reply,ok)
+    else if reply.kind = "timerOptions" and reply.index = 0
+        if ok and m.menu = invalid and topPage() = invalid and tv.list <> invalid then timerPanel(data)
+    else if reply.kind = "showing" or reply.kind = "rule" or reply.kind = "rulePlans" or reply.kind = "coming" or reply.kind = "timerState" or reply.kind = "timerOptions"
+        pageReply(reply,ok)
     else if reply.kind = "tvAccess"
         tv.canRecord = ok and isMap(data) and isMap(data.policy) and (data.policy.enableLiveTvManagement = true or data.policy.isAdministrator = true)
-        if tv.detail <> invalid then programmeActions()
+        if ok and not tv.canRecord then findFilledTabs()
+        page = topPage()
+        if page <> invalid and page.kind = "programme" then drawProgramme(page)
+        renewTabs()
         updateStrip()
     else if reply.kind = "timerDefaults" or reply.kind = "timerChange" or reply.kind = "timerRefresh"
         timerReply(reply,ok)
@@ -156,7 +164,6 @@ sub liveReply(reply as object, ok as boolean)
             summary = ""
             if data.overview <> invalid then summary = left(data.overview,700)
             tv.summaries[data.id] = summary
-            if tv.detail <> invalid and tv.detail.id = data.id then tv.description.text = summary
             if reply.kind = "programmeInfo" and tv.card <> invalid
                 launchStation(data,tv.play)
                 return
@@ -178,10 +185,47 @@ sub liveReply(reply as object, ok as boolean)
     else if reply.kind = "stationMark"
         if ok and tv.all[reply.index] <> invalid then tv.all[reply.index].favorite = not tv.all[reply.index].favorite
         tv.marking = false
+        page = topPage()
+        if page <> invalid and page.kind = "channel" then drawChannel(page)
         updateStrip()
     else
         watchReply(reply,ok)
     end if
+end sub
+
+sub pageReply(reply as object, ok as boolean)
+    page = pageOf(reply.index)
+    if page = invalid then return
+    if reply.kind = "showing"
+        programmeReply(page,reply.data,ok)
+    else if reply.kind = "rule" or reply.kind = "rulePlans"
+        ruleReply(page,reply,ok)
+    else if reply.kind = "coming"
+        comingReply(page,reply.data,ok)
+    else if topPage().serial = page.serial and m.menu = invalid
+        if reply.kind = "timerState"
+            timerStateReply(page,reply.data,ok)
+        else if ok
+            timerPanel(reply.data)
+        else
+            failedChange()
+        end if
+    end if
+end sub
+
+' Whoever may not record would find nothing in most of these places.
+sub findFilledTabs()
+    paths = ["/LiveTv/Recordings?limit=1&enableTotalRecordCount=false&userId="+m.user,"/LiveTv/Timers?isActive=true","/LiveTv/Timers?isActive=false&isScheduled=true","/LiveTv/SeriesTimers"]
+    for i = 0 to paths.count()-1
+        ask("filled",paths[i],invalid,i)
+    end for
+end sub
+
+sub renewTabs()
+    tv = m.tv
+    if tv.list = invalid or tv.list.tabs.count() = liveTabs(tv).count() then return
+    drawLiveTabs(tv.list)
+    drawListing()
 end sub
 
 sub launchStation(card as object, play as boolean)
@@ -201,7 +245,6 @@ sub launchStation(card as object, play as boolean)
         tv.error = true
         return
     end if
-    tv.row = index
     cell = programmeCell(card)
     if card.growing = true
         chooseStation(tv.all[index],false,false,card)
@@ -221,15 +264,18 @@ sub needGuide(tv as object, keep as object, row as integer, stamp as integer)
     if keep[key] <> invalid then return
     batch = tv.blocks[key]
     if batch <> invalid and batch.failed <> invalid and tv.watch.totalMilliseconds()-batch.failed >= 10000 then batch = invalid
-    if batch <> invalid and batch.loaded <> invalid and tv.watch.totalMilliseconds()-batch.loaded >= 900000 and tv.requests.count() < 2 then batch = invalid
-    if batch = invalid and tv.requests.count() < 2
+    if batch <> invalid and batch.loaded <> invalid and tv.watch.totalMilliseconds()-batch.loaded >= 900000 then batch.stale = true
+    if (batch = invalid or (batch.stale = true and batch.loaded <> invalid)) and tv.requests.count() < 2
+        ' What was there stays in sight until the new answer is in.
+        shown = invalid
+        if batch <> invalid then shown = batch.rows
         first = guideWindow(row)
         ids = []
         for i = first to first+9
             if i >= tv.channels.count() then exit for
             ids.push(tv.channels[i].id)
         end for
-        batch = {ids:ids,start:guideBlock(stamp)}
+        batch = {ids:ids,start:guideBlock(stamp),rows:shown}
         tv.serial++
         tv.requests[tv.serial.toStr()] = batch
         ask("schedule","/LiveTv/Programs",guideRequest(m.user,batch),tv.serial)
@@ -240,9 +286,9 @@ end sub
 sub planGuide()
     tv = m.tv
     keep = {}
-    if (tv.list <> invalid and tv.list.shelves = invalid) or tv.side <> invalid
+    if (tv.list <> invalid and (tv.tab = "guide" or tv.tab = "channels")) or tv.side <> invalid
         start = tv.now
-        if tv.list <> invalid and tv.tab = 0 then start = tv.start
+        if tv.list <> invalid and tv.tab = "guide" then start = tv.start
         last = start + guideSpan() - 1
         for each index in [tv.row,tv.top,tv.top+7,tv.top-1,tv.top+8]
             needGuide(tv,keep,index,start)
@@ -273,12 +319,16 @@ sub liveTick(event as object)
         ask("synopsis","/LiveTv/Programs/" + tv.readId)
     end if
     if tv.arrival <> invalid then awaitRecording(millis)
+    endNotice(millis)
     if tv.player <> invalid then watchTick(millis)
     if millis - tv.lastTick >= 15000
         tv.lastTick = millis
         if tv.cursor <> invalid and tv.cursor < tv.now then liveNow(tv)
         if tv.player <> invalid and tv.list = invalid then planGuide()
         tv.version++
+        page = topPage()
+        if page <> invalid and page.kind = "programme" then refreshProgramme(page)
+        if tv.list <> invalid and tv.list.shelves <> invalid then renewShelves()
         drawListing()
     end if
 end sub
@@ -309,34 +359,12 @@ function liveKey(key as string) as boolean
             tv.arrival = invalid
             m.finding = invalid
             closeMenu()
-            if tv.list = invalid and tv.player = invalid and tv.detail = invalid then exitLive()
+            if tv.list = invalid and tv.player = invalid and tv.pages.count() = 0 then exitLive()
         end if
     else if m.menu <> invalid
         listingMenuKey(key)
-    else if tv.detail <> invalid
-        if key = "back"
-            closeProgramme()
-        else if key = "OK" and tv.detail.beginning = true
-            fromBeginning(tv.detail.cell)
-        else if key = "OK" and tv.detail.record
-            requestTimer(tv.detail.cell)
-        else if key = "OK" or key = "play"
-            chooseStation(tv.channels[tv.row],key = "play")
-        else if key = "right" or key = "left"
-            detail = tv.detail
-            if key = "right"
-                if detail.fromStart <> invalid and detail.beginning <> true and not detail.record
-                    detail.beginning = true
-                else if detail.recordButton <> invalid
-                    detail.record = true
-                    detail.beginning = false
-                end if
-            else
-                detail.beginning = detail.record and detail.fromStart <> invalid
-                detail.record = false
-            end if
-            programmeActions()
-        end if
+    else if tv.pages.count() > 0
+        return overKey(key)
     else if channelKey(key) <> ""
         showNumber(false)
         numberKey(key)

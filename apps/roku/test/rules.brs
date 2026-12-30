@@ -16,6 +16,8 @@ sub main()
     guideChecks()
     tunerChecks()
     growingChecks()
+    planChecks()
+    agendaChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -557,8 +559,79 @@ sub tunerChecks()
     check(liveList("Not ready",base).length = 0, "an empty channel can be tried again before handing it to the player")
     places = rokuLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
     check(places[1].live and places[2].series,"Live TV keeps its place between the person's libraries")
-    sections = {guide:"Guide",programmes:"Shows",channels:"Channels",recordings:"Saved"}
-    check(liveSections(sections,true).peek() = "Saved" and liveSections(sections,false).peek() = "Channels","recordings follow channels outside the player")
+    names = {guide:"Guide",programmes:"Shows",channels:"Channels",recordings:"Saved",schedule:"Planned",series:"Series"}
+    watcher = {words:names,place:2,tab:"guide",filled:{}}
+    check(liveTabs(watcher).count() = 3,"whoever may not record finds no empty places")
+    watcher.filled.schedule = true
+    check(liveTabs(watcher).peek().key = "schedule" and liveTabs(watcher).count() = 4,"a place with something in it is there for everybody")
+    watcher.canRecord = true
+    check(liveTabs(watcher).peek().label = "Series" and liveTabs(watcher).count() = 6,"whoever may record finds all places")
+    watcher.player = {}
+    check(liveTabs(watcher).peek().key = "channels","recordings never cover a picture that plays")
+end sub
+
+sub planChecks()
+    words = {watch:"Watch",watch_live:"Live",watch_from_start:"Start",record:"Record",recording_stop:"Stop",recording_cancel:"Cancel",recording_options:"Options",
+        record_series:"Series",series_recording_options:"Rule",series_recording_cancel:"No rule",channel_open:"More",recording_now:"Now",recording_will:"Will",recording_skipped:"Not",
+        recording_on_time:"On time",minutes_one:"{count} minute",minutes_other:"{count} minutes",recording_start_early:"Early",recording_stop_late:"Late",
+        rule_new_only:"New",rule_all_episodes:"Every",rule_any_channel:"Any",rule_any_time:"Whenever",rule_about_time:"About {time}",rule_episodes:"Record",rule_skip_library:"Skip",
+        channel:"Channel",rule_time:"Time",rule_keep:"Keep",rule_keep_all:"All",episode_count_one:"{count} episode",episode_count_other:"{count} episodes",on:"On",off:"Off"}
+    ' What each showing offers: when it is, what is planned, and the actions in their order.
+    for each example in [
+        {first:10,last:20,may:"watch channel",does:"watch record channel"}
+        {first:10,last:20,timer:"t",may:"watch fromStart channel",does:"watch fromStart stop channel"}
+        {first:10,last:20,timer:"t",rule:"r",series:true,may:"watch fromStart channel",does:"watch fromStart stop rule cancelRule channel"}
+        {first:20,last:30,may:"channel",does:"record channel"}
+        {first:20,last:30,series:true,may:"channel",does:"record recordSeries channel"}
+        {first:20,last:30,timer:"t",may:"channel",does:"cancel options channel"}
+        {first:20,last:30,timer:"t",series:true,may:"channel",does:"cancel options recordSeries channel"}
+        {first:20,last:30,rule:"r",series:true,may:"channel",does:"record rule cancelRule channel"}
+        {first:20,last:30,timer:"t",recording:true,may:"channel",does:"stop channel"}
+        {first:1,last:9,series:true,may:"channel",does:"channel"}
+        {first:1,last:9,rule:"r",series:true,may:"channel",does:"rule cancelRule channel"}
+    ]
+        cell = {channel:"c",live:false,fresh:false,series:example.series = true,recording:example.recording = true,first:example.first,last:example.last,timer:example.timer,rule:example.rule}
+        for each allowed in [false,true]
+            offered = []
+            for each action in showingActions(cell,15,allowed,words)
+                offered.push(action.key)
+            end for
+            expected = example.may
+            if allowed then expected = example.does
+            check(offered.join(" ") = expected,"a showing from "+example.first.toStr()+" offers "+expected+" and not "+offered.join(" "))
+        end for
+    end for
+    check(planWord({first:20,last:30,timer:"t",rule:"r"},15,words) = "Will" and planWord({first:20,last:30,rule:"r"},15,words) = "Not","a rule can leave one showing out")
+    check(planWord({first:20,last:30},15,words) = "" and planWord({first:10,last:30,timer:"t"},15,words) = "Now","what is planned counts as running once it is on")
+    check(namesThatFit([100,100,100],40,10,320) = 3 and namesThatFit([100,100,100],40,10,319) = 2 and namesThatFit([100,100,100],40,10,20) = 0,"names give way from the last one on")
+    timer = parseJson("{""Id"":""t"",""Name"":""Boats"",""ChannelId"":""c"",""ChannelName"":""One"",""StartDate"":""2026-12-30T20:00:00Z"",""EndDate"":""2026-12-30T21:00:00Z"",""ProgramId"":""p"",""SeriesTimerId"":""r"",""ProgramInfo"":{""Id"":""old"",""Name"":""Old"",""IsSeries"":true,""IsRepeat"":false,""ParentIndexNumber"":2,""IndexNumber"":5}}")
+    cell = plannedCell(timer)
+    check(cell.id = "p" and cell.name = "Boats" and cell.timer = "t" and cell.rule = "r" and cell.channelName = "One" and cell.fresh and cell.detail = "S2 E5","a timer is shown as its programme with the timer's own times")
+    byHand = plannedCell({id:"t2",name:"By hand",channelId:"c",startDate:"2026-12-30T18:00:00Z",endDate:"2026-12-30T19:00:00Z"})
+    check(byHand.id = byHand.timer,"a timer without a programme keeps its own number")
+    check(plannedCell({id:"t3"}) = invalid and plannedCell("no") = invalid,"a timer without times has no place in a list of them")
+    both = plannedCells([{items:[timer]},{items:[{id:"t2",name:"By hand",channelId:"c",startDate:"2026-12-30T18:00:00Z",endDate:"2026-12-30T19:00:00Z"},timer]}])
+    check(both.count() = 2 and both[0].id = "t2" and both[1].id = "p","the soonest is first, and what runs is there only once")
+    check(planNumbers([0,1,5],5).count() = 3 and planNumbers([0,1,5],3)[2] = 3 and planNumbers([0,1,5],9)[3] = 9,"a number of somebody else's choice stands among the usual ones")
+    rule = parseJson("{""Id"":""r"",""Name"":""Boats"",""ChannelName"":""One"",""RecordNewOnly"":true,""RecordAnyTime"":false,""RecordAnyChannel"":false,""SkipEpisodesInLibrary"":true,""KeepUpTo"":4,""PrePaddingSeconds"":60,""PostPaddingSeconds"":0}")
+    check(ruleLine(rule,"20:15",words) = "New   One   About 20:15" and ruleLine({recordAnyTime:true,recordAnyChannel:true},"20:15",words) = "Every   Any   Whenever","a rule says in a line what it records")
+    said = []
+    for each row in ruleRows(rule,"20:15",words)
+        line = row.name
+        if row.detail <> invalid then line += "="+row.detail
+        said.push(line)
+    end for
+    check(said.join(",") = "Record=New,Skip=On,Channel=One,Time=About 20:15,Keep=4 episodes,Early=1 minute,Late=On time,No rule","every option of a rule shows what is in force")
+end sub
+
+sub agendaChecks()
+    check(agendaOffset(0,20,84,8,571) = 0 and agendaOffset(19,20,84,8,571) = 8+20*84-571,"a list starts at its top and stops at its end")
+    check(agendaOffset(10,20,84,8,571) = 10.5*84-571/2,"the highlighted row is in the middle in between")
+    check(agendaOffset(2,3,84,8,571) = 0,"a short list stays where it is")
+    check(firstOption(0,20,10) = 0 and firstOption(9,20,10) = 4 and firstOption(19,20,10) = 10 and firstOption(2,3,3) = 0,"a menu moves by whole rows")
+    check(shelfOffset(1,6,255,571) = 255 and shelfOffset(5,6,255,571) = 6*255-571 and shelfOffset(1,2,255,571) = 0,"the highlighted row of cards is at the top until the end")
+    words = {day_day_first:"{weekday} {day} {month}",weekday_7:"Sunday",weekday_5:"Friday",month_1:"January",month_12:"December"}
+    check(dayText(5,1,1,words) = "Friday 1 January" and dayText(0,27,12,words) = "Sunday 27 December","a day further away is written out")
 end sub
 
 sub answerChecks()

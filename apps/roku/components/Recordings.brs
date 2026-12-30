@@ -4,7 +4,7 @@ sub findRecordings(cell = invalid as dynamic)
     if m.recordSerial = invalid then m.recordSerial = 0
     m.recordSerial++
     m.finding = {serial:m.recordSerial,items:[],missing:[],versions:[],cell:cell}
-    if cell = invalid then m.finding.view = m.tv.list
+    if cell = invalid then m.finding.part = m.tv.list.serial
     ask("running","/LiveTv/Recordings?isInProgress=true&fields=ChannelInfo,Overview,DateCreated&enableTotalRecordCount=false&imageTypeLimit=1&userId="+m.user,invalid,m.recordSerial)
 end sub
 
@@ -40,7 +40,7 @@ sub recordingAnswer(reply as object)
     else
         m.finding = invalid
         if f.cell = invalid
-            finishLiveRow(f.view,0,f.items,f.failed)
+            finishLiveRow(f.part,f.items,f.failed = true)
         else if m.tv <> invalid and m.tv.arrival <> invalid
             item = activeRecording(f.items,f.cell.timer)
             if item = invalid
@@ -48,7 +48,7 @@ sub recordingAnswer(reply as object)
             else
                 closeMenu()
                 m.tv.arrival = invalid
-                chooseStation(m.tv.channels[m.tv.row],false,false,item)
+                chooseStation(stationOf(f.cell),false,false,item)
             end if
         end if
     end if
@@ -80,6 +80,12 @@ sub liveQuestion(title as string,detail as string,first as string,second as stri
     m.menu = {root:root,action:action,cell:cell,index:0,answers:[a,b]}
 end sub
 
+function stationOf(cell as object) as dynamic
+    index = stationIndex(m.tv.all,cell.channel)
+    if index < 0 then return invalid
+    return m.tv.all[index]
+end function
+
 sub watchProgramme(cell as object)
     liveQuestion(cell.name,m.words.recording_running,m.words.watch_live,m.words.watch_from_start,"watchRecording",cell)
 end sub
@@ -98,7 +104,7 @@ sub awaitRecording(now as integer)
         m.finding = invalid
         tv.arrival = invalid
         closeMenu()
-        chooseStation(tv.channels[tv.row],false)
+        chooseStation(stationOf(pending.cell),false)
         tv.player.message = m.words.recording_no_start
         showStrip()
     else if pending.nextAt <> invalid and now >= pending.nextAt
@@ -129,108 +135,4 @@ sub catchRecording()
     began = guideTime(p.recording.dateCreated)
     if began <= 0 then began = guideTime(p.recording.startDate)
     if p.edge >= m.tv.now-began-5 or m.tv.watch.totalMilliseconds()-p.firstPlay > 35000 then p.catchUp = false
-end sub
-
-sub startShelves(view as object, y as integer)
-    tv = m.tv
-    tv.serial++
-    view.serial = tv.serial
-    view.y = y
-    view.index = 0
-    view.shelves = []
-    view.message = label(view.root,"",m.s.gutter,m.s.rowsTop,m.s.titleWidth,m.t.heading)
-    view.parts = []
-    view.remaining = 3
-    view.titles = [m.words.recording_now,m.words.recorded,m.words.folders]
-    findRecordings()
-    ask("recorded","/LiveTv/Recordings?userId="+m.user+"&isInProgress=false&limit=40&imageTypeLimit=1&enableTotalRecordCount=false",invalid,view.serial)
-    ask("folders","/LiveTv/Recordings/Folders?userId="+m.user,invalid,view.serial)
-end sub
-
-sub finishLiveRow(view as dynamic,index as integer,items as object,failed as dynamic)
-    if view = invalid or m.tv = invalid or m.tv.list = invalid or view.serial <> m.tv.list.serial then return
-    if failed = true then view.failed = true
-    view.parts[index] = items
-    view.remaining--
-    if view.remaining > 0 then return
-    for i = 0 to view.parts.count()-1
-        part = view.parts[i]
-        if part <> invalid and part.count() > 0
-            if i = 1 and part.count() = 20 then part.push({id:"allRecorded",name:m.words.recorded,folder:true,allRecorded:true})
-            view.rows.push(titleRow("recorded",view.titles[i],"wide",part))
-        end if
-    end for
-    drawListing()
-end sub
-
-sub paintLiveRows(view as object)
-    if view.rows.count() = 0
-        view.message.text = m.words.recordings_empty
-        if view.failed = true then view.message.text = m.words.page_failed+"   "+m.words.try_again
-        if view.remaining > 0 then view.message.text = m.words.connecting
-        return
-    end if
-    y = view.y
-    first = view.index
-    if view.rows.count() <= 2 then first = 0
-    for i = 0 to 2
-        if view.shelves.count() = i then view.shelves.push(newShelf(view.root,i))
-        shelf = view.shelves[i]
-        index = first+i
-        shelf.area.visible = index < view.rows.count() and y < m.s.canvas.h
-        if shelf.area.visible
-            row = view.rows[index]
-            layoutShelf(shelf,row,index,y,index = view.index and m.tv.focus = "cells")
-            y += m.s[row.shape].h+m.s.rowExtra
-        else
-            for each tile in shelf.tiles
-                tile.poster.uri = ""
-                tile.id = invalid
-            end for
-        end if
-    end for
-end sub
-
-sub liveRowKey(key as string)
-    tv = m.tv
-    view = tv.list
-    row = view.rows[view.index]
-    if key = "back" or key = "up"
-        if key = "back" and row <> invalid and row.column > 0
-            row.column = 0
-        else if view.index > 0 and key = "up"
-            view.index--
-        else
-            tv.focus = "tabs"
-        end if
-    else if row = invalid
-        if key = "OK" and view.remaining = 0 then showListing()
-    else if key = "down" and view.index+1 < view.rows.count()
-        view.index++
-    else if key = "left" and row.column > 0
-        row.column--
-    else if key = "right" and row.column+1 < row.items.count()
-        row.column++
-    else if key = "OK" or key = "play"
-        item = row.items[row.column]
-        if item.growing = true
-            launchStation(item,false)
-        else
-            disposeLive()
-            anchor = libraryList({series:false},posterColumns())
-            anchor.place = tv.place
-            anchor.returnToRecordings = true
-            m.grid = anchor
-            if item.folder = true
-                m.grid = contentGrid(anchor,item)
-                m.grid.view.mixed = true
-                m.grid.view.recordings = item.allRecorded
-                showLibrary()
-            else
-                openRelated(item,key = "play")
-            end if
-        end if
-        return
-    end if
-    drawListing()
 end sub

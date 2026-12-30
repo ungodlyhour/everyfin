@@ -69,10 +69,6 @@ sub drawChannels(view as object, side as boolean)
             row.played.width = s.channelProgress*m.scale*(tv.now-current.first)/(current.last-current.first)
             if not side then row.until.text = m.words.until_time.replace("{time}",slotTime(current.last))
         end if
-        if tv.tab = 1 and not side
-            row.name.text = row.title.text
-            row.title.text = station.name
-        end if
     end for
 end sub
 
@@ -88,11 +84,14 @@ end function
 sub listingKey(key as string)
     tv = m.tv
     tv.moved = true
-    if tv.list.shelves <> invalid and tv.focus = "cells"
+    if tv.focus = "cells" and tv.list.shelves <> invalid
         liveRowKey(key)
         return
+    else if tv.focus = "cells" and tv.list.agenda <> invalid
+        planKey(key)
+        return
     end if
-    if key = "play" and tv.list.shelves = invalid and tv.channels.count() > 0
+    if key = "play" and (tv.tab = "guide" or tv.tab = "channels") and tv.channels.count() > 0
         watchSelection(true)
         return
     end if
@@ -112,10 +111,12 @@ sub listingKey(key as string)
         if moveLiveBar(key) then return
         if key = "OK" or key = "down" then tv.focus = "tabs"
     else if tv.focus = "tabs"
-        old = tv.tab
-        if key = "left" and tv.tab > 0 then tv.tab--
-        if key = "right" and tv.tab < tv.list.tabs.count()-1 then tv.tab++
-        if old <> tv.tab
+        tabs = tv.list.tabs
+        index = tabIndex(tabs,tv.tab)
+        if key = "left" and index > 0 then index--
+        if key = "right" and index < tabs.count()-1 then index++
+        if tabs[index].key <> tv.tab
+            tv.tab = tabs[index].key
             tv.tool = 0
             liveNow(tv)
             showListing()
@@ -124,7 +125,7 @@ sub listingKey(key as string)
         if key = "up" and tv.player = invalid then tv.focus = "bar"
         if key = "down" or key = "OK"
             tv.focus = "tools"
-            if tv.list.shelves <> invalid or tv.tab = 0 or key = "OK" then tv.focus = "cells"
+            if tv.tab <> "channels" or key = "OK" then tv.focus = "cells"
         end if
     else if tv.focus = "tools"
         if key = "left" and tv.tool > 0 then tv.tool--
@@ -135,12 +136,12 @@ sub listingKey(key as string)
     else
         if key = "up" and tv.row = 0
             tv.focus = "tools"
-            if tv.tab = 0 then tv.focus = "tabs"
+            if tv.tab = "guide" then tv.focus = "tabs"
         else if key = "up" or key = "channelup"
             if tv.row > 0 then tv.row--
         else if key = "down" or key = "channeldown"
             if tv.row+1 < tv.channels.count() then tv.row++
-        else if (key = "left" or key = "right") and tv.tab = 0
+        else if (key = "left" or key = "right") and tv.tab = "guide"
             direction = 1
             if key = "left" then direction = -1
             cells = showsBetween(tv,tv.row,tv.start,guideSpan())
@@ -158,7 +159,7 @@ sub listingKey(key as string)
             end if
         else if key = "OK" and tv.channels.count() > 0
             cell = atTime(showsBetween(tv,tv.row,tv.cursor,1),tv.cursor)
-            if cell <> invalid and (cell.first > tv.now or tv.tab = 1)
+            if cell <> invalid and cell.first > tv.now
                 programmePage(cell)
             else
                 watchSelection(false)
@@ -189,8 +190,7 @@ sub hideListing()
         m.nav = invalid
         m.time = invalid
     end if
-    if tv.detail <> invalid then m.page.removeChild(tv.detail.root)
-    tv.detail = invalid
+    closePages()
     if tv.side <> invalid then m.page.removeChild(tv.side.root)
     tv.side = invalid
 end sub
@@ -208,13 +208,15 @@ sub liveTool(key as string)
         end for
         openMenu(m.words.guide,choices)
     else if key = "filter"
-        openMenu(m.words.channels,[{name:m.words.all_channels},{name:m.words.favorites}])
+        chosen = 0
+        if tv.filter then chosen = 1
+        openMenu(m.words.channels,[{name:m.words.all_channels},{name:m.words.favorites}],chosen)
     else
         fresh = m.words.off
         broadcast = m.words.off
         if tv.showNew then fresh = m.words.on
         if tv.showLive then broadcast = m.words.on
-        openMenu(m.words.guide_settings,[{name:m.words.guide_badge_new+"   "+fresh},{name:m.words.guide_badge_live+"   "+broadcast}])
+        openMenu(m.words.guide_settings,[{name:m.words.guide_badge_new,detail:fresh},{name:m.words.guide_badge_live,detail:broadcast}])
     end if
     m.menu.action = key
 end sub
@@ -224,7 +226,10 @@ sub listingMenuKey(key as string)
     menu = m.menu
     if menu.action = "watchRecording" and key = "back"
         closeMenu()
-        if tv.list = invalid and tv.player = invalid and tv.detail = invalid then exitLive()
+        if tv.list = invalid and tv.player = invalid and tv.pages.count() = 0 then exitLive()
+        return
+    else if menu.action = "timerPanel" or menu.action = "planChoice"
+        planMenuKey(menu,key)
         return
     end if
     if menu.answers <> invalid and key <> "OK"
@@ -244,14 +249,14 @@ sub listingMenuKey(key as string)
     end if
     closeMenu()
     if menu.action = "watchRecording"
-        if menu.index = 1 then fromBeginning(menu.cell) else chooseStation(tv.channels[tv.row],false)
+        if menu.index = 1 then fromBeginning(menu.cell) else watchShowing(menu.cell)
         return
     end if
-    if menu.action = "endRecording"
-        if menu.index = 1 then cancelTimer(menu.cell)
+    if menu.action = "endRecording" or menu.action = "cancelRule"
+        if menu.index = 0 then return
+        if menu.action = "endRecording" then cancelTimer(menu.cell,m.words.recording_stopped) else cancelRule(menu.cell.rule)
         return
     end if
-    if menu.action = "notice" then return
     if menu.action = "date"
         tv.cursor = menu.choices[menu.index].stamp
         tv.start = tv.cursor-tv.cursor mod 1800
@@ -271,40 +276,4 @@ sub listingMenuKey(key as string)
         if menu.index = 0 then tv.showNew = not tv.showNew else tv.showLive = not tv.showLive
     end if
     showListing()
-end sub
-
-sub programmePage(cell as object)
-    tv = m.tv
-    s = m.s
-    root = panel(m.page,0,0,s.canvas.w,s.canvas.h)
-    root.color = m.c.background
-    tv.detail = {root:root,id:cell.id,cell:cell,record:false}
-    photo = picture(root,s.canvas.w-s.backdrop.w,0,s.backdrop.w,s.backdrop.h)
-    loadPicture(photo,"/Items/"+cell.id+"/Images/Primary?")
-    picture(root,s.canvas.w-s.backdrop.w,0,s.backdrop.w,s.backdrop.h,"fade-w-"+m.density)
-    picture(root,s.canvas.w-s.backdrop.w,0,s.backdrop.w,s.backdrop.h,"fade-h-"+m.density)
-    station = tv.channels[tv.row]
-    label(root,cell.name,s.gutter,s.topBar,s.titleWidth,m.t.display)
-    facts = dayName(cell.first)+"   "+slotTime(cell.first)+"–"+slotTime(cell.last)+"   "+station.name+"   "+durationText(positionTicks(cell.last-cell.first),m.words)
-    label(root,facts,s.gutter,s.topBar+s.guideRow,s.titleWidth,m.t.label)
-    if cell.detail <> "" then label(root,cell.detail,s.gutter,s.topBar+s.channelRow,s.titleWidth,m.t.heading)
-    tv.description = label(root,"",s.gutter,s.topBar+s.programmeBand,s.summaryWidth,m.t.body,5)
-    if tv.summaries[cell.id] <> invalid
-        tv.description.text = tv.summaries[cell.id]
-    else
-        tv.readId = cell.id
-        tv.readAt = 0
-    end if
-    action = actionButton(root,{label:m.words.watch_it_live,icon:"play"},s.gutter,s.rowsTop+s.gap)
-    focusAction(action,true)
-    tv.detail.watch = action
-    programmeActions()
-end sub
-
-sub closeProgramme()
-    tv = m.tv
-    m.page.removeChild(tv.detail.root)
-    tv.detail = invalid
-    tv.description = invalid
-    if tv.list = invalid and tv.player = invalid then exitLive()
 end sub

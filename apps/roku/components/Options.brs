@@ -1,0 +1,100 @@
+' Choices under each other with one highlight, as OptionList in the client.
+function newOptions(parent as object, x as float, y as float, shape as string, width as float, extent as float) as object
+    root = place(parent,"Group",x,y)
+    edges = picture(root,0,m.s.overlap,width,extent-m.s.smallGap,shape+"-"+m.density)
+    return {root:root,edges:edges,width:width,extent:extent,room:int((m.s.canvas.h-y)/extent),slots:[]}
+end function
+
+sub paintOptions(list as object, rows as object, index as integer, selected = -1 as integer)
+    s = m.s
+    lit = index
+    if list.above <> true
+        list.rows = rows
+        list.index = index
+        list.lit = index >= 0
+        if list.lit then m.lit = list
+        if m.menu <> invalid then lit = -1
+    end if
+    while list.slots.count() < rows.count() and list.slots.count() < list.room
+        root = place(list.root,"Group",0,list.slots.count()*list.extent)
+        slot = {root:root}
+        slot.glyph = label(root,"",s.optionInset,(list.extent-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
+        slot.lines = place(root,"Group",0,0)
+        slot.name = label(slot.lines,"",0,0,list.width,m.t.label)
+        slot.detail = label(slot.lines,"",0,m.t.label.height*m.t.label.fontSize,list.width,m.t.small)
+        slot.tick = label(root,chr(m.icons.check),list.width-s.optionInset-s.optionIcon,(list.extent-s.optionIcon)/2,s.optionIcon,m.t.optionIcon)
+        list.slots.push(slot)
+    end while
+    visible = list.slots.count()
+    if visible > rows.count() then visible = rows.count()
+    first = firstOption(index,rows.count(),visible)
+    list.edges.visible = lit >= 0 and visible > 0
+    list.edges.translation = [0,((index-first)*list.extent+s.overlap)*m.scale]
+    for i = 0 to list.slots.count()-1
+        slot = list.slots[i]
+        slot.root.visible = i < visible
+        if i >= visible then continue for
+        row = rows[first+i]
+        leftEdge = s.optionInset
+        slot.glyph.text = ""
+        if row.icon <> invalid
+            slot.glyph.text = chr(m.icons[row.icon])
+            leftEdge += s.optionIcon+s.optionGap
+        end if
+        slot.tick.visible = first+i = selected
+        width = list.width-leftEdge-s.optionInset
+        if slot.tick.visible then width -= s.optionIcon+s.optionGap
+        height = m.t.label.height*m.t.label.fontSize
+        slot.name.text = row.name
+        slot.name.width = width*m.scale
+        slot.detail.text = ""
+        if row.detail <> invalid
+            slot.detail.text = row.detail
+            slot.detail.width = width*m.scale
+            height += m.t.small.height*m.t.small.fontSize
+        end if
+        slot.lines.translation = [leftEdge*m.scale,(list.extent-height)*m.scale/2]
+        slot.name.color = m.c.text
+        slot.detail.color = m.c.textMuted
+        slot.tick.color = m.c.accent
+        if first+i = lit
+            slot.name.color = m.c.onFocus
+            slot.detail.color = m.c.surface
+            slot.tick.color = m.c.onFocus
+        end if
+        slot.glyph.color = slot.name.color
+    end for
+end sub
+
+sub focusAction(action as object, active as boolean)
+    action.lit = active
+    if active then m.lit = action
+    if m.menu <> invalid then active = false
+    ink = m.c.text
+    tone = "surfaceRaised"
+    if active
+        ink = m.c.onFocus
+        tone = "focus"
+    end if
+    if action.quiet
+        action.middle.visible = active
+        action.first.visible = active
+        action.last.visible = active
+        if not active then ink = m.c.textMuted
+    end if
+    paintCapsule(action, tone)
+    if action.caption <> invalid then action.caption.color = ink
+    if action.glyph <> invalid then action.glyph.color = ink
+end sub
+
+' While a panel is open, nothing on the page behind it is lit.
+sub paintLit()
+    lit = m.lit
+    if lit = invalid then return
+    if lit.lit <> true then return
+    if lit.slots = invalid
+        focusAction(lit,true)
+    else
+        paintOptions(lit,lit.rows,lit.index)
+    end if
+end sub

@@ -1,0 +1,337 @@
+' The recordings that are planned, the rules for series, and what can be set for each.
+sub startPlans(view as object, y as integer)
+    tv = m.tv
+    view.y = y
+    tv.serial++
+    view.serial = tv.serial*10
+    shape = "scheduleList"
+    view.paths = ["/LiveTv/Timers?isActive=true","/LiveTv/Timers?isActive=false&isScheduled=true"]
+    if tv.tab = "series"
+        shape = "seriesList"
+        view.paths = ["/LiveTv/SeriesTimers?sortBy=SortName&sortOrder=Ascending"]
+    end if
+    view.agenda = newAgenda(view.root,shape,y,m.s.lineInset,[])
+    if tv.places[tv.tab] <> invalid then view.agenda.index = tv.places[tv.tab]
+    view.parts = []
+    view.remaining = view.paths.count()
+    for i = 0 to view.paths.count()-1
+        ask("plans",view.paths[i],invalid,view.serial+i)
+    end for
+end sub
+
+sub plansReply(reply as object, ok as boolean)
+    view = m.tv.list
+    if view = invalid or view.agenda = invalid then return
+    arrived = reply.index-view.serial
+    if arrived < 0 or arrived >= view.paths.count() then return
+    view.parts[arrived] = reply.data
+    view.remaining--
+    if not ok then view.failed = true
+    if view.remaining > 0 then return
+    if m.tv.tab = "series"
+        rules = []
+        for each rule in itemsOf(view.parts[0])
+            if validCard(rule) then rules.push(rule)
+        end for
+        fillAgenda(view.agenda,rules)
+    else
+        fillAgenda(view.agenda,plannedCells(view.parts))
+    end if
+    drawListing()
+end sub
+
+sub paintPlans(view as object)
+    words = ""
+    if view.agenda.entries.count() = 0
+        if view.remaining > 0
+            words = m.words.connecting
+        else if view.failed = true
+            words = m.words.page_failed+chr(10)+m.words.try_again
+        else
+            words = emptyWords(m.tv.tab)
+        end if
+    end if
+    icon = "schedule"
+    if m.tv.tab = "series" then icon = "recordSeries"
+    if view.remaining > 0 then icon = ""
+    quietMessage(view,words,icon)
+    paintAgenda(view.agenda,m.tv.focus = "cells")
+end sub
+
+sub planKey(key as string)
+    tv = m.tv
+    view = tv.list
+    list = view.agenda
+    if moveAgenda(list,key)
+        tv.places[tv.tab] = list.index
+    else if key = "up" or key = "back"
+        tv.focus = "tabs"
+    else if key = "OK" and list.entries.count() = 0
+        if view.remaining = 0 then showListing()
+        return
+    else if key = "OK"
+        entry = list.entries[list.index]
+        if tv.tab = "series" then rulePage(entry.id,entry.name) else openPlanned(entry)
+        return
+    end if
+    drawListing()
+end sub
+
+' What was set by hand is no programme, and has nothing but options.
+sub openPlanned(cell as object)
+    if cell.id <> cell.timer
+        programmePage(cell)
+    else if m.tv.canRecord = true
+        ask("timerOptions","/LiveTv/Timers/"+cell.timer)
+    end if
+end sub
+
+sub timerPanel(timer as object, index = 0 as integer)
+    rows = paddingRows(timer,m.words)
+    rows.push({key:"cancel",name:m.words.recording_cancel,icon:"close"})
+    name = ""
+    if usableText(timer.name) then name = timer.name
+    openMenu(name,rows)
+    m.menu.index = index
+    m.menu.action = "timerPanel"
+    m.menu.timer = timer
+    paintMenu()
+end sub
+
+' Choices for one field, of a single recording or of a series on its page.
+sub planChoices(row as object, timer = invalid as dynamic)
+    index = 0
+    if timer <> invalid then index = m.menu.index
+    openMenu(row.name,row.choices,row.index)
+    m.menu.action = "planChoice"
+    m.menu.row = row
+    m.menu.timer = timer
+    m.menu.origin = index
+end sub
+
+sub planMenuKey(menu as object, key as string)
+    if key = "OK" and menu.action = "timerPanel"
+        row = menu.choices[menu.index]
+        if row.field <> invalid
+            planChoices(row,menu.timer)
+        else
+            closeMenu()
+            cell = plannedCell(menu.timer)
+            if cell = invalid then return
+            if menu.timer.status = "InProgress" then askToStop(cell) else cancelTimer(cell,m.words.recording_cancelled)
+        end if
+        return
+    end if
+    if key = "OK"
+        closeMenu()
+        value = menu.choices[menu.index].value
+        if value <> menu.row.value then savePlan(menu.row.field,value,menu.timer)
+        if menu.timer <> invalid then timerPanel(menu.timer,menu.origin)
+    else if key = "back" and menu.action = "planChoice" and menu.timer <> invalid
+        timerPanel(menu.timer,menu.origin)
+    else
+        menuKey(key)
+    end if
+end sub
+
+' The choice shows at once. The network thread reads the newest version before it changes that one field.
+sub savePlan(field as string, value as dynamic, timer as dynamic)
+    page = topPage()
+    data = timer
+    path = "/LiveTv/Timers/"
+    if data = invalid
+        data = page.rule
+        path = "/LiveTv/SeriesTimers/"
+    end if
+    replaceField(data,field,value)
+    m.top.request = {kind:"document",document:"plan",turn:m.turn,index:0,auth:authorization(),server:m.server,user:m.user,
+        edit:{id:data.id,path:path+data.id,field:field,value:value}}
+    if timer = invalid then drawRule(page)
+end sub
+
+sub planSaved(reply as object, ok as boolean)
+    if ok and reply.refused <> true then plansChanged() else failedChange()
+end sub
+
+sub rulePage(id as string, name as string)
+    page = {kind:"rule",id:id,name:name,index:0,side:true,rows:[]}
+    pushPage(page)
+    titleFace(page.root)
+    label(page.root,name,m.s.gutter,m.s.titleTop,m.s.titleWidth,m.t.title)
+    page.y = m.s.titleTop+m.t.title.fontSize*m.t.title.height+m.s.sectionGap
+    page.list = newAgenda(page.root,"ruleList",page.y,m.s.lineInset,[])
+    askRule(page)
+end sub
+
+sub askRule(page as object)
+    page.waiting = 2
+    ask("rule","/LiveTv/SeriesTimers/"+page.id,invalid,page.serial)
+    ask("rulePlans","/LiveTv/Timers?isActive=false&isScheduled=true&seriesTimerId="+page.id,invalid,page.serial)
+end sub
+
+' The page is useful without what is planned.
+sub ruleReply(page as object, reply as object, ok as boolean)
+    page.waiting--
+    if reply.kind = "rule"
+        if ok
+            page.rule = reply.data
+            page.failed = false
+        else
+            page.failed = true
+        end if
+    else
+        current = invalid
+        if page.list.entries.count() > 0 then current = page.list.entries[page.list.index].id
+        fillAgenda(page.list,plannedCells([reply.data]),current)
+    end if
+    if page.waiting <= 0 then drawRule(page)
+end sub
+
+sub drawRule(page as object)
+    s = m.s
+    if page.note <> invalid then page.root.removeChild(page.note)
+    page.note = page.root.createChild("Group")
+    if page.failed = true and page.rule = invalid
+        page.rows = []
+        label(page.note,m.words.page_failed+"   "+m.words.try_again,s.gutter,page.y+s.gridGap,s.titleWidth,m.t.label)
+        return
+    end if
+    rule = page.rule
+    clock = ruleClock(rule)
+    if m.tv.canRecord = true
+        page.rows = ruleRows(rule,clock,m.words)
+        if page.options = invalid then page.options = newOptions(page.root,s.gutter-s.optionInset,page.y,"ruleWidth",s.ruleWidth,s.optionHeight)
+    else
+        page.side = false
+        y = page.y
+        for each fact in [[m.words.rule_episodes,ruleEpisodes(rule.recordNewOnly = true,m.words)],[m.words.channel,ruleChannel(rule,rule.recordAnyChannel = true,m.words)],[m.words.rule_time,ruleTime(rule,rule.recordAnyTime = true,clock,m.words)]]
+            label(page.note,fact[0],s.gutter,y,s.ruleWidth,m.t.small)
+            label(page.note,fact[1],s.gutter,y+s.factHeight,s.ruleWidth,m.t.label)
+            y += s.optionHeight
+        end for
+    end if
+    if page.list.entries.count() = 0
+        text = label(page.note,m.words.rule_nothing_planned,s.ruleList.x-s.timerInset+s.optionInset,page.y+s.optionInset,s.ruleList.w,m.t.body)
+        text.color = m.c.textMuted
+        page.side = true
+    end if
+    paintSide(page)
+end sub
+
+sub channelPage(station as object)
+    s = m.s
+    page = {kind:"channel",station:station,index:0,side:true,rows:[]}
+    pushPage(page)
+    titleFace(page.root)
+    if usableText(station.tag) then loadLogo(logoBox(page.root,s.gutter,s.titleTop+s.channelPicture.h/2,"left"),station.id,station.tag,s.channelPicture.w,s.channelPicture.h)
+    y = s.titleTop+s.channelPicture.h+s.gridGap
+    label(page.root,station.number,s.gutter,y,s.side,m.t.small)
+    y += m.t.small.fontSize*m.t.small.height
+    label(page.root,station.name,s.gutter,y,s.side,m.t.title)
+    y += m.t.title.fontSize*m.t.title.height+s.sectionGap
+    page.options = newOptions(page.root,s.gutter-s.optionInset,y,"sideRow",s.sideRow,s.optionHeight)
+    page.list = newAgenda(page.root,"channelList",s.cornerSpace,s.titleTop,[])
+    page.y = s.cornerSpace
+    askComing(page)
+    drawChannel(page)
+end sub
+
+sub askComing(page as object, start = 0 as integer)
+    page.asked = start
+    page.since = m.tv.now
+    ask("coming","/LiveTv/Programs?userId="+m.user+"&channelIds="+page.station.id+"&hasAired=false&maxStartDate="+guideIso(m.tv.now+604800)+"&sortBy=StartDate&enableImages=false&enableUserData=false&startIndex="+start.toStr()+"&limit=60",invalid,page.serial)
+end sub
+
+sub comingReply(page as object, data as dynamic, ok as boolean)
+    start = page.asked
+    page.asked = invalid
+    page.failed = not ok
+    if ok
+        cells = []
+        if start > 0 then cells.append(page.list.entries)
+        items = itemsOf(data)
+        for each item in items
+            cell = programmeCell(item)
+            if cell <> invalid then cells.push(cell)
+        end for
+        current = invalid
+        if start = 0 and page.list.entries.count() > 0 then current = page.list.entries[page.list.index].id
+        fillAgenda(page.list,cells,current)
+        page.next = invalid
+        if data.totalRecordCount <> invalid and start+items.count() < data.totalRecordCount and items.count() > 0 then page.next = start+items.count()
+    end if
+    drawChannel(page)
+end sub
+
+sub drawChannel(page as object)
+    s = m.s
+    heart = {key:"favorite",name:m.words.favorite_add,icon:"favoriteBorder"}
+    if page.station.favorite then heart = {key:"favorite",name:m.words.favorite_remove,icon:"favorite"}
+    page.rows = [{key:"watch",name:m.words.watch,icon:"play"},heart]
+    if page.note <> invalid then page.root.removeChild(page.note)
+    page.note = page.root.createChild("Group")
+    if page.list.entries.count() = 0
+        words = m.words.channel_no_guide
+        if page.asked <> invalid then words = m.words.connecting
+        if page.failed = true then words = m.words.page_failed
+        text = label(page.note,words,s.channelList.x,s.canvas.h/2,s.channelList.w,m.t.heading)
+        text.horizAlign = "center"
+        page.side = true
+    end if
+    paintSide(page)
+end sub
+
+' A menu at the left and a list at the right, on the page of a series and of a channel.
+sub paintSide(page as object)
+    if page.options <> invalid
+        index = -1
+        if page.side then index = page.index
+        paintOptions(page.options,page.rows,index)
+    end if
+    paintAgenda(page.list,not page.side)
+end sub
+
+sub sideKey(page as object, key as string)
+    if page.failed = true and page.kind = "rule" and page.rule = invalid
+        if key = "OK" then askRule(page)
+        return
+    end if
+    if page.side
+        if key = "right" and page.list.entries.count() > 0
+            page.side = false
+        else if key = "up" and page.index > 0
+            page.index--
+        else if key = "down" and page.index+1 < page.rows.count()
+            page.index++
+        else if key = "OK" and page.rows.count() > 0
+            useSide(page,page.rows[page.index])
+            return
+        end if
+    else if key = "left" and page.rows.count() > 0
+        page.side = true
+    else if key = "OK"
+        cell = page.list.entries[page.list.index]
+        if page.kind = "channel" then openShowing(cell) else openPlanned(cell)
+        return
+    else
+        moveAgenda(page.list,key)
+        if page.next <> invalid and page.asked = invalid and page.list.index > page.list.entries.count()-20 then askComing(page,page.next)
+    end if
+    paintSide(page)
+end sub
+
+sub useSide(page as object, row as object)
+    if row.flag = true
+        savePlan(row.field,not row.value,invalid)
+    else if row.field <> invalid
+        planChoices(row)
+    else if row.key = "cancelRule"
+        askToCancelRule(page.id,page.name)
+    else if row.key = "watch"
+        chooseStation(page.station,false)
+    else if m.tv.marking <> true
+        change = markRequest({id:page.station.id,userData:{isFavorite:page.station.favorite}},"favorite")
+        m.tv.marking = true
+        ask("stationMark",change.path+"?userId="+m.user,{},stationIndex(m.tv.all,page.station.id),change)
+    end if
+end sub

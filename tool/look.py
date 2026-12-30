@@ -326,6 +326,7 @@ def read(client=CLIENT):
     )
     guide = "screens/live_tv/guide_painter"
     channels = "screens/live_tv/channel_list"
+    rows = "screens/live_tv/programme_rows"
     sizes.update(
         guideRow=measure(guide, r"const rowHeight = (\d+)", "guide row"),
         guideHeader=measure(guide, r"const headerHeight = (\d+)", "guide times"),
@@ -338,15 +339,49 @@ def read(client=CLIENT):
         guideGap=measure(guide, r"const gap = (\d+)", "guide spacing"),
         guideInset=measure(guide, r"const _inset = (\d+)", "programme margin"),
         guideBadge=measure(guide, r"const _roomForBadges = (\d+)", "programme badges"),
+        guideMark=measure(guide, r"const radius = (\d+)", "mark for a recording"),
+        guideMarkTop=measure(guide, r"Offset\(right, box.top \+ (\d+)\)", "height of that mark"),
         station=measure(guide, r"const _usual = (\d+)", "channel column"),
         channelRow=measure(channels, r"const extent = (\d+)", "channel row"),
         channelGap=measure(channels, r"margin: const EdgeInsets.only\(bottom: (\d+)\)", "channel row spacing"),
         channelProgress=measure(channels, r"width: (\d+), child: ProgressLine", "channel progress"),
         stripLogo=measure("screens/live_tv/live_controls", r"size: const Size\((\d+),", "channel logo width"),
         stripLogoHeight=measure("screens/live_tv/live_controls", r"size: const Size\(\d+, (\d+)\)", "channel logo height"),
+        programmeRow=measure(rows, r"_extent = (\d+)", "showing"),
+        programmeGap=measure(rows, r"margin: const EdgeInsets.only\(bottom: (\d+)\)", "space between showings"),
+        whenWidth=measure(rows, r"_whenWidth = (\d+)", "time of a showing"),
+        planMark=measure(rows, r"size: (\d+),\s+color: plan", "mark for a recording"),
+        timerInset=measure("screens/live_tv/schedule_view", r"const inset = (\d+)", "showing's margin"),
+        ruleWidth=measure("screens/live_tv/series_rule_screen", r"_optionsWidth = (\d+)", "series options"),
+        rulePicture=measure("screens/live_tv/series_rules_view", r"_picture = Size\((\d+)", "series picture width"),
+        ruleHeight=measure("screens/live_tv/series_rules_view", r"_picture = Size\(\d+, (\d+)", "series picture height"),
+        pictureGap=measure("components/row_list", r"margin: EdgeInsets.only\(bottom: isNarrow \? \d+ : (\d+)\)", "space between picture rows"),
+        channelPicture=dict(w=measure("screens/live_tv/channel_screen", r"_picture = Size\((\d+)", "channel picture width"),
+                            h=measure("screens/live_tv/channel_screen", r"_picture = Size\(\d+, (\d+)", "channel picture height")),
+        panelInset=measure("components/panel", r": const EdgeInsets.fromLTRB\((\d+), 44, 24, 24", "panel margin"),
+        panelTop=measure("components/panel", r": const EdgeInsets.fromLTRB\(24, (\d+), 24, 24", "panel title"),
+        messageIcon=measure("components/message_panel", r"Icon\(icon, size: (\d+), color: Palette.textMuted\)", "icon of an empty list"),
+        messageGap=measure("components/message_panel", r"spacing: (\d+),\s+children: \[\s+if \(icon", "space in an empty list"),
+        cornerSpace=measure("screens/screen_corner", r"_ => const SizedBox\(height: (\d+)\)", "space below the corner"),
+        noticeTop=measure("components/toasts", r"isAtFoot \? null : (\d+)", "message"),
+        noticeInset=measure("components/toasts", r"horizontal: 20, vertical: (\d+)", "message margin"),
+    )
+    # The rows stand beside a menu on two of the four pages with such a list.
+    right = sizes["canvas"]["w"] - sizes["gutter"]
+    showing = dict(inset=sizes["timerInset"], extent=sizes["programmeRow"], h=sizes["programmeRow"] - sizes["programmeGap"])
+    beside = sizes["gutter"] + sizes["splitGap"] + sizes["timerInset"]
+    sizes.update(
+        panelRow=sizes["channelPanel"] - 2 * sizes["panelInset"],
+        sideRow=sizes["side"] + sizes["optionInset"],
+        scheduleList=dict(showing, x=sizes["gutter"], w=right - sizes["gutter"]),
+        ruleList=dict(showing, x=beside - sizes["optionInset"] + sizes["ruleWidth"], w=right - beside + sizes["optionInset"] - sizes["ruleWidth"]),
+        channelList=dict(showing, x=beside + sizes["side"], w=right - beside - sizes["side"] - sizes["timerInset"]),
+        seriesList=dict(x=sizes["gutter"], w=right - sizes["gutter"], inset=sizes["gap"], extent=sizes["ruleHeight"] + sizes["listExtra"],
+                        h=sizes["ruleHeight"] + sizes["listExtra"] - sizes["pictureGap"]),
     )
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
+    durations["noticeDuration"] = measure("constants", r"const noticeDuration = Duration\(seconds: (\d+)\);", "message time") * 1000
     line = (client / (timeline + ".dart")).read_text()
     for key, pattern in (("track", "line"), ("trackRange", r"between\(first, last\)")):
         match = re.search(r"drawRect\(" + pattern + r", Paint\(\)\.\.color = const Color\(0x([A-F\d]{2})([A-F\d]{6})\)", line)
@@ -360,16 +395,20 @@ def read(client=CLIENT):
     typefaces["guideDay"] = dict(typefaces["small"], fontWeight=700, color=palette["text"],
                                   fontSize=measure(guide, r"_Ink.day: .*fontSize: (\d+)", "guide day"))
     typefaces["guideTime"] = dict(typefaces["small"], fontSize=typefaces["guideDay"]["fontSize"])
+    typefaces["day"] = dict(typefaces["small"], fontWeight=700, color=palette["accent"])
     typefaces["programme"] = dict(typefaces["heading"], height=1.2,
                                    fontSize=measure("screens/live_tv/programme_band", r"heading.copyWith\(fontSize: (\d+)", "programme title"))
     inset = measure(buttons, r"vertical: (\d+)\)", "button padding")
     sizes["gridButton"] = round(2 * inset + typefaces["label"]["height"] * typefaces["label"]["fontSize"])
     typefaces["fact"] = dict(typefaces["small"], fontSize=measure("components/facts_line", r"small.copyWith\(fontSize: (\d+)\)", "facts"))
+    typefaces["strongFact"] = dict(typefaces["fact"], fontWeight=700)
     typefaces["detail"] = dict(typefaces["small"], fontSize=13)
     typefaces["icon"] = dict(typefaces["label"], fontSize=sizes["icon"], fontWeight=0, height=1)
     typefaces["key"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), color", "key letters"))
     typefaces["digit"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.1", "key digits"), height=1.1)
     typefaces["alphabet"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.2", "pad letters"), height=1.2)
+    typefaces["messageIcon"] = dict(typefaces["icon"], fontSize=sizes["messageIcon"], color=palette["textMuted"])
+    typefaces["planMark"] = dict(typefaces["icon"], fontSize=sizes["planMark"], color=palette["recording"])
     typefaces["optionIcon"] = dict(typefaces["icon"], fontSize=sizes["optionIcon"])
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])
     typefaces["numberIcon"] = dict(typefaces["icon"], fontSize=measure(keyboard, r"Icon\(icon, size: (\d+)", "number pad icon"))
@@ -427,7 +466,6 @@ def light(data):
         ("guideTime", "../screens/live_tv/guide_painter", r"_Ink.time: TextStyles.small.copyWith\(fontSize: (\d+)"),
         ("guideTextTop", "../screens/live_tv/guide_painter", r"paintName\(box.top \+ (\d+)"),
         ("guideDetailTop", "../screens/live_tv/guide_painter", r"Offset\(at, box.top \+ (\d+)"),
-        ("guideMark", "../screens/live_tv/guide_painter", r"const radius = (\d+)"),
         ("channelInset", "../screens/live_tv/channels_view", r"marginsOf\(context, inset: (\d+)"),
         ("channelGap", "../screens/live_tv/channel_list", r"spacing: (\d+),\s*children: \[\s*Siz"),
         ("channelNumber", "../screens/live_tv/channel_list", r"width: (\d+),\s*child: Text\(\s*channel.channelNumber"),
@@ -442,12 +480,6 @@ def light(data):
         ("liveRailFocus", "../screens/player/timeline", r"_thickness => switch \(hasFocus\) \{\s*true => (\d+)"),
         ("quietGap", "button_row", r"get _gap => widget.isQuiet \? (\d+)"),
         ("noticeTop", "toasts", r"isAtFoot \? null : (\d+)"),
-        ("programmeRow", "../screens/live_tv/programme_rows", r"_extent = (\d+)"),
-        ("whenWidth", "../screens/live_tv/programme_rows", r"_whenWidth = (\d+)"),
-        ("timerInset", "../screens/live_tv/schedule_view", r"const inset = (\d+)"),
-        ("ruleWidth", "../screens/live_tv/series_rule_screen", r"_optionsWidth = (\d+)"),
-        ("rulePicture", "../screens/live_tv/series_rules_view", r"_picture = Size\((\d+)"),
-        ("ruleHeight", "../screens/live_tv/series_rules_view", r"_picture = Size\(\d+, (\d+)"),
         ("programmeLogo", "../screens/live_tv/programme_screen", r"size: const Size\((\d+)"),
         ("programmeLogoHeight", "../screens/live_tv/programme_screen", r"size: const Size\(\d+, (\d+)"),
         ("channelRow", "../screens/live_tv/channel_list", r"const extent = (\d+)"),
@@ -511,8 +543,6 @@ def light(data):
         ("songCover", "../screens/details/playlist_screen", r"_square = Size.square\((\d+)"),
         ("rowExtra", "row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)"),
         ("splitLeft", "split_page", r"copyWith\(start: (\d+)"),
-        ("panelInset", "panel", r": const EdgeInsets.fromLTRB\((\d+), 44, 24, 24"),
-        ("panelTop", "panel", r": const EdgeInsets.fromLTRB\(24, (\d+), 24, 24"),
         ("optionHeight", "option_menu", r"defaultRowHeight = (\d+)"),
         ("optionInset", "option_menu", r"const inset = (\d+)"),
         ("allIcon", "shelf_row", r"Icon\(AppIcons.look, size: (\d+)"),

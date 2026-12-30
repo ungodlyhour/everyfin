@@ -51,7 +51,12 @@
   <script type="text/brightscript" uri="pkg:/components/Recordings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveBar.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Numbers.brs"/>
-  <script type="text/brightscript" uri="pkg:/components/Timers.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/plans.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Options.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Agenda.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/LiveRows.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Programme.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Plans.brs"/>
   <!-- trial -->
   <script type="text/brightscript" uri="pkg:/rules/look.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Home.brs"/>
