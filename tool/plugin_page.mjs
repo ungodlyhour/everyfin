@@ -312,8 +312,11 @@ async function useLimits() {
   await page.run(`${child}.querySelector('select').value = 'tablet-of-kim'`);
   await page.run(`${child}.scrollIntoView()`);
   await shoot('limits-device');
+  await until(`!document.querySelector('.toast')`, 'the end of the last word');
   await page.run(`everyfinPage.querySelector('.everyfin-save').click()`);
   await until(`everyfinPage.ask('GET', 'limits/1/people').then(({ people }) => { window.everyfinKim = people[0]; }) && window.everyfinKim?.device?.id === 'tablet-of-kim'`, 'the device that was saved');
+  // Until then the page draws what was saved, also over what is loaded next.
+  await untilSaved();
   await load();
   await until(`${devices}?.value === 'tablet-of-kim'`, 'the device that was chosen');
   // Somebody changes it in an app while this page is open.
