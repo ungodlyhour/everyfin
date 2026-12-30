@@ -17,6 +17,7 @@ final class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
+    refuseWrongSizes()
     window = MainWindow()
     window.bringBack()
   }
