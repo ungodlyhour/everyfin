@@ -1,0 +1,13 @@
+{
+  "plugin": "1.0.0",
+  "features": {
+    "debug": {
+      "v": [1],
+      "on": true,
+      "period": "e45cdbc5-21b9-486d-81b9-c9c82aeac124",
+      "remainingMs": 86400000,
+      "until": "2026-01-02T00:00:00+00:00",
+      "server": "12.4.0"
+    }
+  }
+}

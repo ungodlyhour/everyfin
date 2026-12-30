@@ -4,9 +4,20 @@ import { serve } from './server.mjs';
 import { checkLive } from './live.mjs';
 
 // The other TV has hidden the clock. This TV should read it, then send the newer choice back.
+const debug = [];
+const until = new Date(Date.now() + 86400000).toISOString();
 let followed = { clock_shown: ['off', 42] };
 const server = await serve(process.env.LIGHT_BUILD, 0, {
   reply({ path, search, body, json, send }) {
+    if (path === '/everyfin/api/about') {
+      json({ plugin: '1', features: { debug: { v: [1], on: !debug.some(batch => batch.off), until, remainingMs: 86400000, period: 'one' } } });
+      return true;
+    }
+    if (path === '/everyfin/api/debug/1/batch') {
+      debug.push(body);
+      json({ state: 'ok' });
+      return true;
+    }
     if (path === '/QuickConnect/Authorize') {
       json(new URLSearchParams(search).get('code') === '123456');
       return true;
@@ -104,6 +115,11 @@ try {
   await see('.item-menu .selected');
   await press('Escape');
   await wait(() => server.requests.includes('/DisplayPreferences/settings'));
+  await wait(() => debug.length > 0);
+  assert.match(debug[0].text, /^Everyfin /);
+  assert.ok(!debug[0].text.includes(new URL(server.origin).hostname));
+  await see('.recording-notice');
+  assert.equal(await run("document.querySelector('.recording-notice').textContent"), 'Sharing debug information');
   assert.ok(server.requests.indexOf('/UserItems/Resume') < server.requests.indexOf('/DisplayPreferences/settings'));
   assert.ok(await run("firstTitle === document.querySelector('.home .selected')"), 'Late rows keep the first card in place');
   assert.ok(await run("firstCover === document.querySelector('.selected img')"), 'Late rows leave the first cover in place');
@@ -228,6 +244,11 @@ try {
   assert.ok((await selected()).includes(new URL(server.origin).host));
   await press('Escape', 'Escape', 'Down', 'Enter');
   assert.match(await run('document.body.innerText'), /Mozilla Public License/);
+  assert.match(await run('document.body.innerText'), /Sharing debug information with your server until/);
+  assert.equal(await selected(), 'Turn off on this device');
+  await press('Enter');
+  await wait(() => debug.some(batch => batch.off));
+  assert.ok(!await run("document.body.innerText.includes('Sharing debug information')"));
   assert.ok(await run("[...document.querySelectorAll('.settings-list .label')].every(p => p.scrollWidth <= p.clientWidth)"));
   await press('Escape', ...Array(8).fill('Up'), 'Enter');
   assert.match(await run('document.body.innerText'), /Alex/);

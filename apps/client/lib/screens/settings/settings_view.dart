@@ -325,6 +325,7 @@ class _SettingsViewState extends State<SettingsView> {
               ...ProfilePage.observedIn(context),
               preferences.screensaver,
               ?versions?.state,
+              SessionScope.of(context).debugInformation.until,
             ],
             builder: (context, names) {
               final rows = _typed.text.trim().isEmpty

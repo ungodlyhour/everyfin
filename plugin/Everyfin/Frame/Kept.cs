@@ -22,6 +22,9 @@ public sealed class Kept(IApplicationPaths paths)
     /// <summary>For what is large and can be made again. Whoever puts something there makes the folder, and stops when told to.</summary>
     public string Cache { get; } = Path.Combine(paths.CachePath, "everyfin");
 
+    /// <summary>For files too large for a note, to be forgotten along with that person.</summary>
+    internal string FolderOf(Guid person) => Path.Combine(People, person.ToString("N"));
+
     private string People => Path.Combine(_notes, "people");
 
     /// <summary>What was set for a feature, or null.</summary>
@@ -96,6 +99,15 @@ public sealed class Kept(IApplicationPaths paths)
         lock (_turn)
         {
             Write(GetNoteFile(feature, person), note);
+        }
+    }
+
+    /// <summary>Keep files together with their note, or neither if Delete Everything has already run.</summary>
+    internal T? WhileKeeping<T>(Func<T> write) where T : class
+    {
+        lock (_turn)
+        {
+            return _isOver ? null : write();
         }
     }
 
@@ -202,7 +214,7 @@ public sealed class Kept(IApplicationPaths paths)
     private static string GetBeside(string file) => $"{file}.new";
 
     private string GetNoteFile(string feature, Person? person) =>
-        Path.Combine(person is null ? _notes : Path.Combine(People, person.Id.ToString("N")), $"{feature}.json");
+        Path.Combine(person is null ? _notes : FolderOf(person.Id), $"{feature}.json");
 
     private JsonObject Load()
     {

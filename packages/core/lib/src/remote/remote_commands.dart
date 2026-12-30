@@ -13,6 +13,7 @@ import '../playback/player.dart';
 import '../playback/quality.dart';
 import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
+import '../plugin/server_plugin.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import '../retry.dart';
@@ -166,7 +167,7 @@ class RemoteCommands {
 
   void Function() _listen(SessionMessageType type, Future<void> Function(ServerEvent) handle) {
     final subscription = _events.on(type).listen((event) async {
-      if (type == SessionMessageType.generalCommand && isSimpleMessage(event)) return;
+      if (type == SessionMessageType.generalCommand && (isSimpleMessage(event) || isDebugMessage(event))) return;
       _player.noteActivity();
       try {
         await handle(event);

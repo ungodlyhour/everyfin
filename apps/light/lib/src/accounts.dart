@@ -1,6 +1,14 @@
 part of 'pages.dart';
 
 extension Accounts on App {
+  void _showDebugNotice() {
+    final page = current;
+    if (!_debugNotice || away || page == null || session?.hasVideo == true) return;
+    if (page.root.classList.contains('watch') || page.root.classList.contains('loading')) return;
+    _debugNotice = false;
+    _notice(page, t('debug_sharing'));
+  }
+
   Future<void> begin({bool signOut = false}) async {
     places = null;
     if (session case final old?) {
@@ -20,6 +28,12 @@ extension Accounts on App {
       final next = session = Session(platform, account, begin);
       next.followLibraries(() => places?.rearrange());
       next.updateReading();
+      next.debugInformation.until.listen((end) {
+        if (next != session) return;
+        _debugNotice = end != null;
+        _showDebugNotice();
+      });
+      next.debugInformation.start();
       next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
       home(next);
     } else if (accounts.all.value.isNotEmpty) {

@@ -34,12 +34,53 @@ try {
     await useRequests();
     await useLimits();
     await useDownloads();
+    await useDebug();
     await useFront();
   }
   // Those of Jellyfin's own files are not ours. The page's script has no file.
   assert.deepEqual(page.problems.filter((problem) => problem.includes('<anonymous>:')), []);
 } finally {
   await page.close();
+}
+
+async function useDebug() {
+  const field = name => $('.debug-' + name);
+  const click = name => page.run(`${field(name)}.click()`);
+  await until(`${field('until')}.textContent === 'Off'`, 'debug information');
+  assert.equal(await page.run(`${field('hours')}.value`), '24');
+  await page.run(`${field('who')}.value = 'some'; ${field('who')}.dispatchEvent(new Event('change'))`);
+  assert.equal(await page.run(`${field('start')}.disabled`), true);
+  await page.run(`${field('people')}.querySelector('input').click()`);
+  await click('start');
+  await until(`${field('until')}.textContent.includes(' until ')`, 'the end of collection');
+  assert.equal(await page.run("everyfinPage.ask('GET', 'debug/1/status').then(status => status.selected.length)"), 1);
+  await click('stop');
+  await until(`${field('until')}.textContent === 'Off'`, 'collection to stop');
+  await page.run(`${field('who')}.value = 'all'; ${field('who')}.dispatchEvent(new Event('change'))`);
+  await click('start');
+  await until(`${field('until')}.textContent.startsWith('Everybody until ')`, 'everybody');
+  // The dashboard has another device ID. Send from the sign-in that set up the server.
+  const headers = { Authorization: `MediaBrowser Client="test-server", Device="setup", DeviceId="setup", Version="1", Token="${token}"`, 'Content-Type': 'application/json' };
+  const { period } = (await (await fetch(server + '/everyfin/api/about', { headers })).json()).features.debug;
+  const body = JSON.stringify({ period, stream: crypto.randomUUID(), number: 1, text: 'Report' });
+  const sent = await fetch(server + '/everyfin/api/debug/1/batch', { method: 'POST', headers, body });
+  assert.equal(sent.status, 200);
+  await click('refresh');
+  await until(`${field('devices')}.textContent.includes('6 bytes')`, 'the report');
+  await page.run(`window.saveLink = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = async function () {
+      HTMLAnchorElement.prototype.click = window.saveLink;
+      window.savedDebug = [this.download, (await (await fetch(this.href)).blob()).type];
+    }`);
+  await click('download');
+  await until("window.savedDebug || document.querySelector('.debug-problem').textContent", 'the zip');
+  assert.deepEqual(await page.run('window.savedDebug'), ['everyfin-debug.zip', 'application/zip']);
+  await page.run(`${$('[data-feature=debug]')}.show({people: [], devices: [{person: 'Kim', device: '<b>TV</b>', last: new Date(), version: '1.2', size: 45, off: true}]})`);
+  assert.match(await text('.debug-devices'), /Kim · <b>TV<.b> · Version 1.2 · .*45 bytes · Turned off/);
+  await click('delete');
+  await until("document.querySelector('.dialog .btnOption[data-id=ok]')", 'delete reports');
+  await page.run("document.querySelector('.dialog .btnOption[data-id=ok]').click()");
+  await until(`${field('devices')}.textContent.startsWith('No devices')`, 'no reports left');
 }
 
 async function useSubtitles() {

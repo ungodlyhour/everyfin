@@ -8,6 +8,7 @@ import 'package:jellyfin_api/web.dart';
 
 import 'library_session.dart';
 import 'platform.dart';
+import 'words.dart';
 
 class Session {
   Session(this.platform, this.account, void Function() onExpired)
@@ -42,6 +43,14 @@ class Session {
     });
   }
 
+  late final _journal = Journal(also: platform.log)
+    ..now = platform.clock.now
+    ..hidden = () => {
+      for (final host in platform.accounts.hosts) serverNamed(host): 'server',
+      for (final account in platform.accounts.all.value)
+        if (account.token case final String token when token.isNotEmpty) token: '…',
+    };
+
   late final names = TitleNames(
     client: client,
     files: NoFiles(),
@@ -50,12 +59,12 @@ class Session {
     profile: profile,
     isKnown: _known,
     now: platform.clock.now,
-    logger: platform.log,
+    logger: _journal,
   );
   late final music = Music(
     client: client,
     library: library,
-    logger: platform.log,
+    logger: _journal,
     store: platform.store,
     accountId: account.id,
   );
@@ -64,26 +73,41 @@ class Session {
     music: music,
     library: library,
     events: const Stream.empty(),
-    logger: platform.log,
+    logger: _journal,
   );
 
-  late final library = Library(client: client, logger: platform.log);
+  late final library = Library(client: client, logger: _journal);
   late final own = OwnAccount(client: client, userId: account.userId);
   late final languages = Languages(client);
   late final plugin = ServerPlugin(
+    steadyNow: platform.clock.steadyNow,
     client: client,
     events: events,
     store: platform.store,
     accountId: account.id,
     isKnown: _known,
-    logger: platform.log,
+    logger: _journal,
   );
+  late final debugInformation = DebugInformation(
+    plugin: plugin,
+    client: client,
+    journal: _journal,
+    store: platform.store,
+    accountId: account.id,
+    isHere: () => _known() && platform.accounts.active.value?.id == account.id,
+    player: () => _player,
+    app: '$appName $version',
+    device: client.identity.device,
+    capabilities: () => platform.playing.capabilities,
+    isClockWrong: () => platform.clock.isDeviceLost,
+  );
+
   bool get canGoUnnoted => profile.hasAgeLimit == false && !WatchTime.wasLimited(plugin.answer.value);
-  late final profile = Profile(client: client, logger: platform.log);
+  late final profile = Profile(client: client, logger: _journal);
   late final details = DetailsLoader(
     client: client,
     library: library,
-    logger: platform.log,
+    logger: _journal,
     collections: Collections(client: client, library: library),
     findVersion: (item) => playback.findVersion(item),
     isOver: (id) => playback.isOver(id),
@@ -91,25 +115,25 @@ class Session {
 
   bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
-  late final events = ServerEvents(client: client, connector: const WebSocketConnector(), logger: platform.log);
+  late final events = ServerEvents(client: client, connector: const WebSocketConnector(), logger: _journal);
   late final liveTv = LiveTv(
     client: client,
     userId: account.userId,
     profile: profile,
     events: events,
-    logger: platform.log,
+    logger: _journal,
     now: platform.clock.now,
   );
   bool hasChannels = false;
-  late final guide = Guide(liveTv: liveTv, logger: platform.log);
-  late final dial = ChannelDial(liveTv: liveTv, logger: platform.log);
+  late final guide = Guide(liveTv: liveTv, logger: _journal);
+  late final dial = ChannelDial(liveTv: liveTv, logger: _journal);
   late final watching = LiveWatch(guide: guide, player: player, now: liveTv.now);
 
   late final home = Home(
     client: client,
     library: library,
     profile: profile,
-    logger: platform.log,
+    logger: _journal,
     preferences: preferences,
     include: platform.canShow,
     liveTv: liveTv,
@@ -121,7 +145,7 @@ class Session {
       profile: profile,
       background: const PageBackground(),
       isKnown: _known,
-      logger: platform.log,
+      logger: _journal,
     ),
   );
 
@@ -135,7 +159,7 @@ class Session {
         _setViews(latest);
         update();
       } on ApiException catch (error) {
-        platform.log.debug('Could not refresh the libraries: $error');
+        _journal.debug('Could not refresh the libraries: $error');
       }
     });
   }
@@ -171,7 +195,7 @@ class Session {
     accountId: account.id,
     now: platform.clock.now,
     isKnown: () => platform.accounts.find(account.id)?.token == account.token,
-    logger: platform.log,
+    logger: _journal,
   );
   late final preferences = PersonPreferences(settings, account.id);
 
@@ -179,7 +203,7 @@ class Session {
     await settings.sync();
     if (!_known()) return;
     updateReading();
-    await plugin.ask();
+    await plugin.start();
     if (_known() && _player != null && !canGoUnnoted) _player!.isUnnoted.value = false;
   }
 
@@ -204,13 +228,13 @@ class Session {
           userId: account.userId,
           streams: _streams,
           isKnown: _known,
-          logger: platform.log,
+          logger: _journal,
         )
       : null;
   late final connection = Connection(
     client: client,
     device: platform.device,
-    logger: platform.log,
+    logger: _journal,
     now: platform.clock.steadyNow,
   );
   late final _queue = PlayQueue();
@@ -221,12 +245,12 @@ class Session {
     playback: playback,
     queue: _queue,
     library: library,
-    extras: VideoExtras(client: client, logger: platform.log),
+    extras: VideoExtras(client: client, logger: _journal),
     profile: profile,
     connection: connection,
     device: platform.device,
     person: preferences,
-    logger: platform.log,
+    logger: _journal,
     now: platform.clock.steadyNow,
   );
 
@@ -234,7 +258,7 @@ class Session {
     client: client,
     player: platform.playing.player,
     relay: platform.playing.lists,
-    logger: platform.log,
+    logger: _journal,
     files: platform.network,
     subtitleLook: Observable(SubtitleLook.own),
     background: const PageBackground(),
@@ -249,7 +273,7 @@ class Session {
     ),
     reporter: PlaybackReporter(
       client: client,
-      logger: platform.log,
+      logger: _journal,
       queue: _queue,
       streams: _streams,
       kept: _kept,
@@ -277,6 +301,7 @@ class Session {
 
   Future<void> _close() async {
     _stopViews?.call();
+    debugInformation.close();
     _signIn.close();
     names.stop();
     home.shelves.dispose();

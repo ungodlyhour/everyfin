@@ -1,0 +1,6 @@
+{
+  "people": [{"id": "7a1d3c52-6f0e-4b7b-9d5e-0c1f2a3b4c5d", "name": "Kim"}],
+  "until": "2026-01-02T00:00:00+00:00",
+  "selected": null,
+  "devices": [{"file": "device-3b49878f9f01419a8c4e750fb119fca8.txt", "person": "Kim", "device": "TV", "version": "1.0", "last": "2026-01-01T12:00:00+00:00", "size": 15, "off": false}]
+}

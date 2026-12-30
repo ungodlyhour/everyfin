@@ -12,6 +12,7 @@ const measuring = !!process.env.WATCH_MEASURE;
 
 const requests = [];
 const answer = watchAnswers(requests);
+const until = new Date(Date.now() + 86400000).toISOString();
 let recording;
 let account;
 const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
@@ -20,7 +21,17 @@ const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
     if (!measuring) recording = recordingFixture(recorded);
     account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
   },
-  reply: data => recording?.(data) || answer(data),
+  reply(data) {
+    if (!measuring && data.path === '/everyfin/api/about') {
+      data.json({ plugin: '1', features: { debug: { v: [1], on: requests.length > 0, until, remainingMs: 86400000, period: 'one' } } });
+      return true;
+    }
+    if (data.path === '/everyfin/api/debug/1/batch') {
+      data.json({ state: 'ok' });
+      return true;
+    }
+    return recording?.(data) || answer(data);
+  },
 });
 const page = await openBrowser(process.env.BROWSER, server.origin, {
   early: '(' + television + ')(' + measuring + ',' + JSON.stringify(account) + ')',
@@ -174,7 +185,11 @@ async function checkFilm() {
   await advance(500);
   await press('Enter');
   assert.equal(await run('tv.state'), 'paused');
+  const asked = () => server.requests.filter(path => path === '/everyfin/api/about').length;
+  const beforePause = asked();
   await advance(60500);
+  assert.equal(asked(), beforePause);
+  assert.ok(!server.requests.includes('/everyfin/api/debug/1/batch'));
   const reports = server.requests.length;
   let release;
   server.holdProgress = new Promise(resolve => { release = resolve; });
@@ -193,6 +208,9 @@ async function checkFilm() {
   await run('tv.offset = -1; visible(true)');
   await wait("tv.state === 'ready' || tv.state === 'paused'");
   await see('.has-bar .paused');
+  await wait(() => server.requests.includes('/everyfin/api/debug/1/batch'));
+  assert.equal(asked(), beforePause + 1);
+  assert.ok(!await run("document.body.innerText.includes('Sharing debug information')"));
   assert.equal(await run('tv.time'), 117999);
   assert.equal(stops().length, 1);
   await run('tv.offset = 0');
@@ -272,6 +290,7 @@ async function checkFilm() {
   await run("window.dispatchEvent(new Event('pageshow'))");
   await press('Escape');
   await see('.detail .play.selected');
+  assert.equal(await text('.recording-notice'), 'Sharing debug information');
   console.log('Passed controls, winding, intro, long pause, return, tracks and timed subtitles');
 }
 

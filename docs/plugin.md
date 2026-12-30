@@ -66,6 +66,8 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [home](../plugin/Everyfin/Home/README.md) gives a TV the person's first rows, library order and the facts and pictures needed for the heading in one request.
 
+- [debug](../plugin/Everyfin/Debug/README.md) lets an administrator collect reports and playback figures for a while from the apps of people they choose. Each device can decline.
+
 ## Adding a feature
 
 It is a folder of its own in `plugin/Everyfin/`, and nothing anywhere names it: the plugin finds it by its attribute, and the build finds its part of the page. [The one of the tests](../plugin/Everyfin.Tests/Features/Echo) shows everything that one can do. It lies outside of the plugin altogether, and `tool/test_plugin_in_jellyfin.py` puts it into one version of it.

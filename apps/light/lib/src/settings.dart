@@ -491,10 +491,25 @@ class _Settings {
     add(page.root, 'subject-name type-title', about);
     final text = add(page.root, 'settings-list');
     add(text, 'type-heading', build);
+    final debug = session.debugInformation;
+    final sharing = add(text, '');
+    void showDebug(DateTime? end) {
+      sharing.textContent = '';
+      if (end == null) return;
+      add(sharing, 'label', t('debug_until', {'time': formatDateTime(end)}));
+      add(sharing, 'button selected', t('debug_off_here'));
+    }
+
+    showDebug(debug.until.value);
+    page.leave = debug.until.listen(showDebug);
     add(text, 'label', t('about_text', {'app': appName, 'address': const String.fromEnvironment('SOURCE')}));
     add(text, 'label', t('about_tmdb'));
     page.press = (key) {
-      if (key == Key.back || key == Key.ok) show();
+      if (key == Key.ok && debug.until.value != null) {
+        debug.turnOff();
+      } else if (key == Key.back || key == Key.ok) {
+        show();
+      }
     };
   }
 }

@@ -100,6 +100,7 @@ class App {
   AccountStore get accounts => platform.accounts;
   Page? current;
   Session? session;
+  bool _debugNotice = false;
   MusicStrip? music;
   late final saver = _Saver(this);
   Places? places;
@@ -220,6 +221,7 @@ class App {
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
+        _showDebugNotice();
         music?.resume();
       }
     }
@@ -253,6 +255,7 @@ class App {
       page.bar = tabs.mount(page);
     }
     music?.attach(page);
+    _showDebugNotice();
     return page;
   }
 

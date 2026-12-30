@@ -32,6 +32,7 @@ class FakeSession implements PlayerSession {
   final _events = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
   Arrival arrival = const Arrival();
+  PictureWork? pictureWork;
   Completer<void>? holdArrival;
   Completer<void>? holdSeek;
 
@@ -144,7 +145,7 @@ class FakeSession implements PlayerSession {
   Future<ShownRange?> getShownRange() async => _player.shown;
 
   @override
-  Future<PictureWork?> getPictureWork() async => null;
+  Future<PictureWork?> getPictureWork() async => pictureWork;
 
   @override
   Future<PlayedSound?> getPlayedSound() async => null;

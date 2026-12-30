@@ -81,6 +81,9 @@ typedef FinishedVideo = ({int? bitrate, Duration length, double speed, bool isWh
 /// another place, and [finished] for a video that is still being made.
 typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps, FinishedVideo? finished});
 
+/// A local reading for two looks that may be many seconds apart.
+typedef LocalSample = ({DateTime at, int? bytes, Duration? buffer});
+
 /// Follows how a video comes in, for someone who wants to know why it stops. Where too little reaches this device, the
 /// buffer shrinks. Of a channel or a running recording the server itself can get too little: then the way to live
 /// shrinks as well.
@@ -180,6 +183,24 @@ class LiveStats {
 
     final isInDoubt = isJudged && view.finished?.isWhole == false && (_buffer?.guess.isOld ?? false);
     await _look(soonest: isInDoubt ? _soonest ~/ 2 : _soonest);
+  }
+
+  /// A local sample, also for a live channel. Two looks further apart than [liveStatsGap] can
+  /// still give the average over that interval, without asking the server about any pieces.
+  Future<LocalSample?> measureHere({bool fresh = false}) async {
+    final last = samples.value.lastOrNull;
+    await _look();
+    final sample = samples.value.lastOrNull;
+    if (sample == null || _lookedAt != view || fresh && last == sample) return null;
+    return (at: sample.at, bytes: _received?.bytes, buffer: sample.buffered ?? sample.least);
+  }
+
+  static int? incomingBetween(LocalSample? before, LocalSample? now) {
+    if (before == null || now == null || !now.at.isAfter(before.at)) return null;
+    final first = before.bytes;
+    final last = now.bytes;
+    if (first == null || last == null || last < first) return null;
+    return _perSecond(last - first, now.at.difference(before.at));
   }
 
   /// Takes a look for someone who watches, and learns from the server what that needs. The server has a video that it

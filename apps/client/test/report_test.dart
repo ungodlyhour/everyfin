@@ -1,6 +1,9 @@
 import 'package:client/components/qr_view.dart';
 import 'package:client/constants.dart';
+import 'package:client/format.dart';
 import 'package:client/logger.dart';
+import 'package:client/platform/platform.dart';
+import 'package:core/core.dart' show Account;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -10,6 +13,116 @@ import 'harness.dart';
 const _path = '/ClientLog/Document';
 
 void main() {
+  testWidgets('a late player and a background download never join the current report', (tester) async {
+    const path = '/everyfin/api/debug/1/batch';
+    final ctx = TestContext(tester, {
+      'GET /everyfin/api/about': {
+        'plugin': '1',
+        'features': {
+          'debug': {
+            'v': [1],
+            'on': true,
+            'until': testNow(tester).add(const Duration(hours: 1)).toUtc().toIso8601String(),
+            'remainingMs': 3600000,
+            'period': 'one',
+          },
+        },
+      },
+      'POST $path': {'state': 'ok'},
+    });
+    await ctx.start();
+    const previous = Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Kim', token: 't2');
+    final old = ctx.services.openSession(previous);
+    old.debugInformation.journal.add('previous player shutting down');
+    ctx.journal.add('another account downloading');
+    ctx.session.debugInformation.journal.add('ERROR current player');
+    await ctx.settle();
+    final text = ctx.server.to(path).map((request) => request.body).join();
+    expect(text, contains('current player'));
+    expect(text, isNot(contains('previous player')));
+    expect(text, isNot(contains('downloading')));
+    await ctx.finish();
+  });
+
+  for (final hidden in [WhileHidden.everything, WhileHidden.nothing]) {
+    testWidgets('one question on return with ${hidden.name} going on, then a stop over the line', (tester) async {
+      const about = '/everyfin/api/about';
+      const batch = '/everyfin/api/debug/1/batch';
+      final until = testNow(tester).add(const Duration(hours: 1)).toUtc();
+      final debug = {
+        'v': [1],
+        'on': false,
+        'until': until.toIso8601String(),
+        'remainingMs': 3600000,
+        'period': 'one',
+      };
+      final ctx = TestContext(tester, {
+        'GET /Users/Me': {'Id': 'u1'},
+        'GET $about': {
+          'plugin': '1',
+          'features': {'debug': debug},
+        },
+        'POST $batch': {'state': 'ok'},
+      });
+      ctx.platform.whileHidden = hidden;
+      await ctx.start();
+      expect(ctx.server.to(batch), isEmpty);
+      hideApp(tester);
+      await ctx.settle();
+      final before = ctx.server.to(about).length;
+      debug['on'] = true;
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.server.to(about), hasLength(before + 1));
+      expect(ctx.server.to(batch), hasLength(1));
+      expect(ctx.services.toasts.shown.value.single.text, 'Sharing debug information');
+      debug['on'] = false;
+      ctx.socket.emit(SessionMessageType.generalCommand, {
+        'Name': 'DisplayMessage',
+        'Arguments': {'Everyfin': 'debug'},
+      });
+      await ctx.settle();
+      expect(ctx.server.to(about), hasLength(before + 2));
+      expect(ctx.session.debugInformation.until.value, isNull);
+      expect(ctx.services.toasts.shown.value, isEmpty);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('sharing is announced once and can be stopped in About on this device', (tester) async {
+    const path = '/everyfin/api/debug/1/batch';
+    final until = testNow(tester).add(const Duration(days: 1)).toUtc();
+    final ctx = TestContext(tester, {
+      'GET /everyfin/api/about': {
+        'plugin': '1',
+        'features': {
+          'debug': {
+            'v': [1],
+            'on': true,
+            'until': until.toIso8601String(),
+            'remainingMs': 86400000,
+            'period': 'one',
+          },
+        },
+      },
+      'POST $path': {'state': 'ok'},
+    });
+    await ctx.start();
+    final notice = ctx.services.toasts.shown.value.single;
+    await ctx.shoot('debug_notice');
+    expect(notice.text, 'Sharing debug information');
+    await ctx.session.plugin.ask();
+    expect(ctx.services.toasts.shown.value, [notice]);
+    await tester.pump(noticeDuration);
+    await ctx.openSettings('About Everyfin');
+    expect(find.text('Turn off on this device'), findsOneWidget);
+    await ctx.shoot('debug_about');
+    await ctx.choose('Sharing debug information with your server until ${formatDateTime(until.toLocal())}');
+    expect(find.text('Turn off on this device'), findsNothing);
+    expect(ctx.server.to(path).last.body, {'period': 'one', 'off': true});
+    await ctx.finish();
+  });
+
   testWidgets('About hands the server a report without anything secret, and names it', (tester) async {
     final ctx = TestContext(tester, {
       'POST $_path': {'FileName': 'upload_Everyfin_0.1.0_20261222201403_9f1c3a0b7d5e4c1f8a2b6d7e9c0a1b2c.log'},

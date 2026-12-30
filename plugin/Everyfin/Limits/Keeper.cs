@@ -5,7 +5,6 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Everyfin.Frame;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
-using MediaBrowser.Model.Session;
 using Microsoft.Extensions.Logging;
 using BaseItem = MediaBrowser.Controller.Entities.BaseItem;
 
@@ -40,7 +39,7 @@ internal sealed class Keeper
     private readonly Kept _kept;
     private readonly Watching _watching;
     private readonly Children _children;
-    private readonly ISessionManager _sessions;
+    private readonly Messages _messages;
     private readonly ILibraryManager _library;
     private readonly TakingAlong _taking;
     private readonly TimeProvider _clock;
@@ -68,7 +67,8 @@ internal sealed class Keeper
         TimeProvider clock,
         ILogger<Keeper> logger)
     {
-        (_kept, _watching, _children, _sessions, _library, _taking, _clock, _logger) = (kept, watching, children, sessions, library, taking, clock, logger);
+        (_kept, _watching, _children, _library, _taking, _clock, _logger) = (kept, watching, children, library, taking, clock, logger);
+        _messages = new(sessions, clock) { Patience = BetweenOrders, Failed = Say };
         _lastLook = _lastNote = clock.GetElapsedTime(0);
         _origin = clock.GetUtcNow() - _lastLook;
         Settings = kept.GetSettings<LimitsSettings>(Name) ?? new(null, null);
@@ -364,7 +364,7 @@ internal sealed class Keeper
             if (goesOn)
             {
                 _ordered[player.Id] = _clock.GetTimestamp();
-                _ = Send(stop => _sessions.SendPlaystateCommand(null, player.Id, new() { Command = PlaystateCommand.Stop }, stop));
+                _messages.Stop(player.Id);
             }
         }
     }
@@ -409,30 +409,10 @@ internal sealed class Keeper
         }
     });
 
-    private void Tell(Player player, string text, string about = "time")
-    {
-        // By the last one, an app with words of its own knows what it is.
-        var message = new GeneralCommand(new() { ["Header"] = "Everyfin", ["Text"] = text, ["TimeoutMs"] = "10000", ["Everyfin"] = about }) { Name = GeneralCommandType.DisplayMessage };
-        _ = Send(stop => _sessions.SendGeneralCommand(null, player.Id, message, stop));
-    }
+    private void Tell(Player player, string text, string about = "time") => _messages.Tell(player.Id, about, text);
 
     private bool WasLately(ConcurrentDictionary<string, long> when, string player, TimeSpan time) =>
         when.TryGetValue(player, out var last) && _clock.GetElapsedTime(last) < time;
-
-    /// <summary>Nobody waits for a device that does not answer.</summary>
-    private async Task Send(Func<CancellationToken, Task> send)
-    {
-        try
-        {
-            using var enough = new CancellationTokenSource(BetweenOrders, _clock);
-            await send(enough.Token);
-        }
-        catch (Exception e)
-        {
-            // It may have gone in the meantime. What it loads ends all the same.
-            Say(e);
-        }
-    }
 
     private Allowance NewAllowance(Guid person)
     {

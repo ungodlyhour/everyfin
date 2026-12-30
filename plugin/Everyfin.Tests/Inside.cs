@@ -39,7 +39,7 @@ public sealed class Inside : IDisposable
             ("get_ConfigurationDirectoryPath", _ => At("config")), ("get_DataPath", _ => At("data")), ("get_CachePath", _ => At("cache")));
         SessionManager = JellyfinStub.Create<ISessionManager>(
             ("get_Sessions", _ => Sessions),
-            ("SendGeneralCommand", given => Send((string)given[1]!, ((GeneralCommand)given[2]!).Arguments["Text"])),
+            ("SendGeneralCommand", given => Send((string)given[1]!, ((GeneralCommand)given[2]!).Arguments)),
             ("SendPlaystateCommand", given => Send((string)given[1]!, $"{((PlaystateRequest)given[2]!).Command}")),
             ("add_PlaybackStart", given => _started += (EventHandler<PlaybackProgressEventArgs>)given[0]!),
             ("remove_PlaybackStart", given => _started -= (EventHandler<PlaybackProgressEventArgs>)given[0]!),
@@ -182,6 +182,9 @@ public sealed class Inside : IDisposable
     private SessionInfo NewSession(Guid person) => new(SessionManager, NullLogger.Instance) { UserId = person };
 
     private BaseItem? FindTitle(Guid id) => id == Guid.Empty ? throw new ArgumentException("Guid can't be empty") : Titles.GetValueOrDefault(id);
+
+    private Task Send(string app, Dictionary<string, string> arguments) =>
+        Send(app, arguments.TryGetValue("Text", out var text) ? text : arguments["Everyfin"]);
 
     private async Task Send(string app, string what)
     {

@@ -444,13 +444,14 @@ class Services {
 
 /// What belongs to the person signed in.
 class Session {
-  Session({required this.account, required this.client, required Services services})
-    : _services = services,
-      library = Library(client: client, logger: services.logger);
+  Session({required this.account, required this.client, required Services services}) : _services = services;
 
   final Account account;
   final JellyfinClient client;
-  final Library library;
+  late final Library library = Library(client: client, logger: _journal);
+  late final _journal = Journal(also: _services.logger)
+    ..now = _services.now
+    ..hidden = _services.journal.hidden;
   final Services _services;
 
   /// What this person has on this device. Null where nobody takes anything along.
@@ -476,6 +477,7 @@ class Session {
 
   /// The server has to hear where they stopped while it still knows them.
   Future<void> signOut() async {
+    debugInformation.close();
     await untilReported(player.close());
     await _services.signOut(account, casts: casts);
   }
@@ -487,13 +489,13 @@ class Session {
   /// let go keeps nobody from leaving.
   Future<void> untilReported(Future<void> stop) async {
     await stop
-        .onError<Exception>((error, stack) => _services.logger.error('Could not stop playing', error, stack))
+        .onError<Exception>((error, stack) => _journal.error('Could not stop playing', error, stack))
         .then((_) => player.playback.reported)
         .timeout(lastReportLimit, onTimeout: () {});
   }
 
   /// What this person may do, and their settings on the server.
-  late final profile = Profile(client: client, logger: _services.logger);
+  late final profile = Profile(client: client, logger: _journal);
 
   /// Where the settings of this person are kept.
   late final settings = FollowingSettings(
@@ -502,7 +504,7 @@ class Session {
     accountId: account.id,
     now: _services.now,
     isKnown: _isKnown,
-    logger: _services.logger,
+    logger: _journal,
   );
   late final preferences = PersonPreferences(settings, account.id);
 
@@ -518,7 +520,7 @@ class Session {
     own: own,
     profile: profile,
     isKnown: _isKnown,
-    logger: _services.logger,
+    logger: _journal,
   )..state.listen((_) => _services._noteSecrets());
   late final requests = Requests(
     preferences: preferences,
@@ -527,11 +529,11 @@ class Session {
     profile: profile,
     language: () => reading.value.local,
     now: _services.now,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// The rows of the page for looking around there. Kept so that they are still there when someone comes back to them.
-  late final discover = Discover(connection: seerr, requests: requests, logger: _services.logger, mixed: mixed);
+  late final discover = Discover(connection: seerr, requests: requests, logger: _journal, mixed: mixed);
 
   late final mixed = MixedSuggestions(
     library: library,
@@ -541,7 +543,7 @@ class Session {
     preferences: preferences,
     connection: seerr,
     requests: requests,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   late final requestNews = RequestNews(
@@ -551,20 +553,35 @@ class Session {
     home: home,
     preferences: preferences,
     library: library,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// What the server says without being asked. Open while the app is in view.
-  late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
+  late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _journal);
 
   /// What our plugin on the server does for this person.
   late final plugin = ServerPlugin(
+    steadyNow: _services.clock.steadyNow,
     client: client,
     events: events,
     store: _services.platform.store,
     accountId: account.id,
     isKnown: _isKnown,
-    logger: _services.logger,
+    logger: _journal,
+  );
+
+  late final debugInformation = DebugInformation(
+    plugin: plugin,
+    client: _services.clientOf(account),
+    journal: _journal,
+    store: _services.platform.store,
+    accountId: account.id,
+    isHere: () => !isOver && _services.accounts.active.value?.token == account.token && _isSignedIn(),
+    player: () => player,
+    app: '$appTitle $appVersion',
+    device: '${_services.platform.deviceName}, software ${_services.platform.software}',
+    capabilities: () => _services.platform.capabilities,
+    isClockWrong: () => _services.clock.isDeviceLost,
   );
 
   late final simple = SimpleHome(
@@ -602,7 +619,7 @@ class Session {
     player: player,
     isOver: () => isOver,
     now: _services.clock.steadyNow,
-    logger: _services.logger,
+    logger: _journal,
     away: here?.away,
   );
 
@@ -627,7 +644,7 @@ class Session {
         subject: 'picks',
       ),
     ),
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// How long others on this server may watch, for whoever may set that.
@@ -638,7 +655,7 @@ class Session {
   late final connection = Connection(
     client: client,
     device: _services.preferences,
-    logger: _services.logger,
+    logger: _journal,
     network: _services.platform.network,
     now: _services.clock.steadyNow,
   );
@@ -647,7 +664,7 @@ class Session {
     client: client,
     library: library,
     collections: collections,
-    logger: _services.logger,
+    logger: _journal,
     findVersion: (item) => player.playback.findVersion(item),
     isOver: (itemId) => player.playback.isOver(itemId),
   );
@@ -671,14 +688,14 @@ class Session {
     library: library,
     profile: profile,
     preferences: preferences,
-    logger: _services.logger,
+    logger: _journal,
     liveTv: liveTv,
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
     keptRows: keptRows,
   )..isUp.listen((_) => _startAsking());
 
   void _startAsking() {
-    plugin.start();
+    unawaited(plugin.start());
     time.start();
   }
 
@@ -690,7 +707,7 @@ class Session {
     profile: profile,
     background: _services.background,
     isKnown: _isSignedIn,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// What they can find while they type. From the server itself, because what is on this device has a search of its own.
@@ -702,7 +719,7 @@ class Session {
     profile: profile,
     isKnown: _isSignedIn,
     now: _services.now,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   final keptLists = KeptLists();
@@ -711,7 +728,7 @@ class Session {
   Search newSearch([BaseItemDto? library]) => Search(
     client: client,
     background: _services.background,
-    logger: _services.logger,
+    logger: _journal,
     now: _services.now,
     library: library,
     here: library?.id == hereLibraryId ? here : null,
@@ -746,7 +763,7 @@ class Session {
     videos: MediaVideos(client: client, library: library, liveTv: liveTv, findHome: () => home),
     memory: memory,
     say: nameMediaWord,
-    logger: _services.logger,
+    logger: _journal,
     now: _services.now,
     onDevice: here,
   );
@@ -777,7 +794,7 @@ class Session {
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null
       ? null
-      : Comeback(store: _services.platform.store, accountId: account.id, player: player, logger: _services.logger);
+      : Comeback(store: _services.platform.store, accountId: account.id, player: player, logger: _journal);
 
   /// A picture in the size that is shown outside of this app.
   Future<Uint8List> loadControlsPicture(Artwork artwork) =>
@@ -794,7 +811,7 @@ class Session {
       findSpeeds: () => _services.platform.capabilities.speeds,
       loadPicture: loadControlsPicture,
       now: _services.clock.steadyNow,
-      logger: _services.logger,
+      logger: _journal,
     ),
     null => null,
   };
@@ -803,14 +820,14 @@ class Session {
     client: client,
     playback: player.playback,
     profile: profile,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   late final subtitles = SubtitleSearch(
     client: client,
     library: library,
     player: player,
-    logger: _services.logger,
+    logger: _journal,
     onAdded: () => changes.add(const LibraryChange.anything()),
   );
 
@@ -826,7 +843,7 @@ class Session {
     findCapabilities: () => _services.platform.capabilities,
     person: preferences,
     queue: player,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   late final photos = Photos(
@@ -846,7 +863,7 @@ class Session {
     files: files,
     background: _services.background,
     inflater: _services.inflater,
-    logger: _services.logger,
+    logger: _journal,
     isPlayerBusy: () => !player.isIdle,
     isUnnoted: () => player.isUnnoted.value,
     now: _services.now,
@@ -862,7 +879,7 @@ class Session {
     library: library,
     profile: profile,
     time: time,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// Watching together with others.
@@ -874,7 +891,7 @@ class Session {
     profile: profile,
     settings: GroupSettings(_services.platform.store),
     steady: () => _services.clock.steady,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// Playing on Chromecasts and FCast receivers from here. Null where nobody does.
@@ -895,7 +912,7 @@ class Session {
         client: client,
         account: account,
         store: _services.platform.store,
-        logger: _services.logger,
+        logger: _journal,
         onToken: _services._tokens.add,
       ),
       address: CastAddress(
@@ -914,7 +931,7 @@ class Session {
         check: (proof) => checkProof(proof, now: _services.now()),
         mayTrust: mayTrust,
         steady: () => _services.clock.steady,
-        logger: _services.logger,
+        logger: _journal,
       ),
       google: google,
       findBitrate: () async => switch (await connection.getLimit()) {
@@ -927,7 +944,7 @@ class Session {
         language: reading.value.language.language,
       ),
       steady: () => _services.clock.steady,
-      logger: _services.logger,
+      logger: _journal,
     ),
   };
 
@@ -941,7 +958,7 @@ class Session {
     syncPlay: syncPlay,
     userId: account.userId,
     steady: () => _services.clock.steady,
-    logger: _services.logger,
+    logger: _journal,
     casts: casts,
   );
 
@@ -968,7 +985,7 @@ class Session {
     userId: account.userId,
     profile: profile,
     events: events,
-    logger: _services.logger,
+    logger: _journal,
     now: _services.now,
   );
 
@@ -981,12 +998,12 @@ class Session {
 
   late final guide = _newGuide();
   late final watch = LiveWatch(guide: guide, player: player, now: liveTv.now);
-  late final dial = ChannelDial(liveTv: liveTv, logger: _services.logger);
+  late final dial = ChannelDial(liveTv: liveTv, logger: _journal);
 
   late final musicLibrary = Music(
     client: client,
     library: library,
-    logger: _services.logger,
+    logger: _journal,
     store: _services.platform.store,
     accountId: account.id,
   );
@@ -995,7 +1012,7 @@ class Session {
     music: musicLibrary,
     library: library,
     events: events.all,
-    logger: _services.logger,
+    logger: _journal,
   );
 
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
@@ -1037,7 +1054,7 @@ class Session {
   Guide _newGuide() {
     final guide = Guide(
       liveTv: liveTv,
-      logger: _services.logger,
+      logger: _journal,
       // Such a device ends the app out of sight without a word, and whoever comes back knows of no new start.
       filter: _services.platform.use == DeviceUse.carried ? preferences.channelFilter : null,
     );
@@ -1050,12 +1067,12 @@ class Session {
     return QueuePlayer(
       queue: queue,
       library: library,
-      extras: VideoExtras(client: client, logger: _services.logger),
+      extras: VideoExtras(client: client, logger: _journal),
       profile: profile,
       connection: connection,
       device: _services.preferences,
       person: preferences,
-      logger: _services.logger,
+      logger: _journal,
       now: _services.clock.steadyNow,
       playback: Playback(
         initialSubtitle: (source) =>
@@ -1072,7 +1089,7 @@ class Session {
         ),
         reporter: PlaybackReporter(
           client: client,
-          logger: _services.logger,
+          logger: _journal,
           queue: queue,
           now: _services.clock.steadyNow,
           streams: _services.openStreamsOf(account),
@@ -1083,7 +1100,7 @@ class Session {
                   userId: account.userId,
                   streams: _services.openStreamsOf(account),
                   isKnown: _isSignedIn,
-                  logger: _services.logger,
+                  logger: _journal,
                 )
               : null,
           seats: switch (_services.platform.sharedNote) {
@@ -1095,7 +1112,7 @@ class Session {
         ),
         files: files,
         background: _services.background,
-        logger: _services.logger,
+        logger: _journal,
         turns: _services.playerTurns,
         streams: _services.openStreamsOf(account),
         relay: _services.platform.relay,

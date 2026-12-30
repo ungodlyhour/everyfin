@@ -9,6 +9,12 @@ import '../realtime/server_events.dart';
 import '../same_json.dart';
 import 'plugin_answer.dart';
 
+/// Only a reason to ask. The answer to about decides whether to share anything.
+bool isDebugMessage(ServerEvent event) => switch (event.fields) {
+  {'Name': 'DisplayMessage', 'Arguments': {'Everyfin': 'debug'}} => true,
+  _ => false,
+};
+
 /// Our plugin on the server, and what it does for this person. What it said last is there from the start, until it says
 /// something else.
 class ServerPlugin {
@@ -19,12 +25,16 @@ class ServerPlugin {
     required String accountId,
     required bool Function() isKnown,
     required Logger logger,
+    this.steadyNow = DateTime.now,
   }) : _client = client,
        _store = store,
        _accountId = accountId,
        _isKnown = isKnown,
        _logger = logger {
     events.isConnected.listen(_onLine);
+    events.on(SessionMessageType.generalCommand).where(isDebugMessage).listen((_) {
+      if (_hasStarted && _isKnown()) unawaited(ask());
+    });
   }
 
   static const _address = '/everyfin/api/about';
@@ -50,15 +60,22 @@ class ServerPlugin {
 
   /// Null on a server without the plugin, or with one from before it had features.
   late final answer = Observable(recall(_store, _accountId));
+
+  /// Only what the server said during this sign-in. A saved offer cannot authorise sending a report.
+  final current = Observable<PluginAnswer?>(null);
+
+  /// Measure any time left from the question, so even a slow answer cannot extend it.
+  final DateTime Function() steadyNow;
+  late DateTime _askedAt;
+  DateTime get askedAt => _askedAt;
+
   final _offers = <PluginFeature, Observable<FeatureOffer?>>{};
   int _attempt = 0;
   Future<void>? _asking;
   Exception? _uncertain;
   bool _hasStarted = false;
 
-  /// Whether the next line may lead to another plugin than the one that has answered. Every line does, apart from the first
-  /// one, and that too when nobody has answered.
-  bool _isDue = false;
+  bool _isCut = false;
 
   /// What [feature] does for this person. Null as long as it does nothing, and then the app goes on without it. Changes
   /// only when something about this feature does.
@@ -66,15 +83,18 @@ class ServerPlugin {
       _offers.putIfAbsent(feature, () => Observable(answer.value?.offer(feature)));
 
   /// Everything that is on the screen has been asked for and is there, so that this is in nobody's way.
-  void start() {
+  Future<void> start() {
     _hasStarted = true;
-    if (_asking == null) {
-      unawaited(ask());
-    }
+    return _asking ?? ask();
   }
 
-  /// Asks what there is now. By itself that happens after the start and after each cut. A feature that has gone in between
-  /// answers with 404, and whoever hears that asks as well.
+  /// Returning to the foreground can bring news even on a device that never opened a line.
+  /// A line that was cut will ask for itself when it comes back.
+  void show() {
+    if (!_isCut && current.value?.supports(PluginFeature.debug) == true) unawaited(start());
+  }
+
+  /// Asks what there is now. A feature that has gone in between answers with 404, and whoever hears that asks as well.
   Future<void> ask() {
     final attempt = ++_attempt;
     return _asking = _ask(attempt).whenComplete(() {
@@ -105,6 +125,7 @@ class ServerPlugin {
   }
 
   Future<void> _ask(int attempt) async {
+    final started = steadyNow();
     Object? said;
     Exception? failure;
     try {
@@ -113,10 +134,12 @@ class ServerPlugin {
       if (attempt != _attempt) {
         return;
       }
+      if (error is RequestRejected && (error.statusCode == 401 || error.statusCode == 403)) {
+        current.value = null;
+      }
       failure = error;
       if (!_isRefusal(error)) {
         _logger.debug('Nobody knows whether the server has the plugin: $error');
-        _isDue = true;
         _uncertain = error;
         return;
       }
@@ -130,6 +153,7 @@ class ServerPlugin {
       if (_uncertain != null && answer.value?.offer(PluginFeature.limits)?.values['minutes'] is int) {
         return;
       }
+      _askedAt = started;
       _receive(next);
     }
   }
@@ -140,16 +164,15 @@ class ServerPlugin {
     _ => error is FormatException,
   };
 
-  /// A plugin comes and goes only when the server starts again, which cuts the line.
+  /// Ask after every cut. The first line only needs to ask if nobody answered at startup.
   void _onLine(bool isConnected) {
-    if (!isConnected) {
-      _isDue = true;
-    } else if (_isDue && _hasStarted) {
-      unawaited(ask());
-    }
+    final missed = _isCut || _uncertain != null && !_isRefusal(_uncertain!);
+    _isCut = !isConnected;
+    if (isConnected && missed && _hasStarted) unawaited(ask());
   }
 
   void _receive(PluginAnswer? next) {
+    current.value = next;
     if (isSameJson(next?.json, answer.value?.json)) {
       return;
     }

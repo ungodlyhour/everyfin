@@ -4,6 +4,7 @@ import 'dart:math';
 class PluginFeature {
   const PluginFeature(this.name, {this.versions = const {1}});
 
+  static const debug = PluginFeature('debug');
   static const subtitles = PluginFeature('subtitles');
   static const downloads = PluginFeature('downloads');
   static const requests = PluginFeature('requests');
@@ -38,6 +39,12 @@ class PluginAnswer {
   final Map<String, Object?> json;
   final String version;
   final Map<String, Object?> _features;
+
+  /// Whether both sides know how to use it, even if it is currently switched off.
+  bool supports(PluginFeature feature) => switch (_features[feature.name]) {
+    {'v': final List<Object?> versions} => versions.whereType<int>().any(feature.versions.contains),
+    _ => false,
+  };
 
   /// Null for a feature that the plugin does not have.
   bool? isOn(PluginFeature feature) => switch (_features[feature.name]) {

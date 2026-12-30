@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
@@ -5,12 +6,39 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'constants.dart';
 import 'library/item_facts.dart';
+import 'observable.dart';
 import 'playback/capabilities.dart';
+import 'playback/live_stats.dart';
+import 'playback/playback.dart';
+import 'playback/queue_player.dart';
+import 'plugin/plugin_answer.dart';
+import 'plugin/server_plugin.dart';
+import 'ports.dart';
+
+part 'debug_information.dart';
 
 /// What the app did lately, for a person to hand to whoever runs their server. In memory only.
 ///
 /// What opens a door never gets in here, see [withoutSecrets].
-class Journal {
+class Journal implements Logger {
+  Journal({Logger? also}) : _also = also;
+
+  /// The log of the device, for a report by hand. That one hears everything, also what stays out of here.
+  final Logger? _also;
+  bool Function()? _isPrivate;
+
+  @override
+  void debug(String message) {
+    _also?.debug(message);
+    add(message);
+  }
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) {
+    _also?.error(message, error, stack);
+    add(['ERROR $message', ?error, ?stack].join('\n'));
+  }
+
   /// The clock of the device, until there is a better one.
   DateTime Function() now = DateTime.now;
 
@@ -19,15 +47,21 @@ class Journal {
 
   final _entries = ListQueue<String>();
   int _length = 0;
+  int _added = 0;
+  void Function()? _onError;
 
   void add(String text) {
+    if (_isPrivate?.call() == true) return;
+
     final clean = _hide(withoutSecrets(text.substring(0, min(text.length, journalEntryLimit))));
     final entry = '${_writeTime(now())} $clean';
     _entries.add(entry);
+    _added++;
     _length += entry.length;
     while (_length > journalLimit) {
       _length -= _entries.removeFirst().length;
     }
+    if (text.startsWith('ERROR')) _onError?.call();
   }
 
   String _hide(String text) => hidden().entries.fold(text, (text, word) => text.replaceAll(word.key, word.value));
@@ -41,7 +75,7 @@ String _writeTime(DateTime time) => time.toIso8601String().split('.').first;
 
 /// After these words comes a key to something: `ApiKey=…`, `Token="…"`, `"Pw":"…"`. Also written for a web address.
 final _keys = RegExp(
-  r'''((?:api[_-]?key|token|secret|passw(?:or)?d|user_?name|pw|pin)\\?["']?\s*(?:[:=]|%3[ad])\s*)'''
+  r'''((?:api[_-]?key|token|secret|searchTerm|passw(?:or)?d|user_?name|pw|pin)\\?["']?\s*(?:[:=]|%3[ad])\s*)'''
   r'''(?:\\?"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[^\s"'\\][^&,;\n"'})\]]*)''',
   caseSensitive: false,
 );

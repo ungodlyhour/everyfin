@@ -1,0 +1,118 @@
+<div data-feature="debug" style="order: 9">
+  <h2>Debug information</h2>
+  <p>Reports include the device, recent errors, titles played and playback statistics, without private playback, passwords, sign-in keys, server addresses or searches.</p>
+  <div class="debug-choice">
+    <div class="selectContainer">
+      <select is="emby-select" label="For whom?" class="debug-who">
+        <option value="all">Everybody</option>
+        <option value="some">Some people</option>
+      </select>
+    </div>
+    <div class="checkboxList debug-people"></div>
+    <div class="selectContainer">
+      <select is="emby-select" label="For how long?" class="debug-hours">
+        <option value="1">An hour</option>
+        <option value="24" selected>A day</option>
+        <option value="168">A week</option>
+      </select>
+    </div>
+    <button is="emby-button" type="button" class="raised debug-start">Start</button>
+  </div>
+  <p class="debug-until" role="status"></p>
+  <button is="emby-button" type="button" class="raised debug-stop">Stop now</button>
+  <div class="debug-devices" style="overflow-wrap: anywhere"></div>
+  <p class="fieldDescription">Reports are deleted a week after collection ends.</p>
+  <button is="emby-button" type="button" class="raised debug-refresh">Refresh</button>
+  <button is="emby-button" type="button" class="raised debug-download">Download</button>
+  <button is="emby-button" type="button" class="raised debug-delete">Delete</button>
+  <p class="debug-problem" role="alert"></p>
+  <script>
+    {
+      const page = everyfinPage;
+      const part = page.querySelector('[data-feature=debug]');
+      const find = name => part.querySelector('.debug-' + name);
+      const who = find('who');
+      const list = find('people');
+      const selected = () => who.value === 'all' ? null : Array.from(list.querySelectorAll('input:checked'), box => box.value);
+      const choose = () => {
+        list.classList.toggle('hide', who.value === 'all');
+        find('start').disabled = selected()?.length === 0;
+      };
+      who.addEventListener('change', choose);
+      list.addEventListener('change', choose);
+      const time = value => new Date(value).toLocaleString();
+      let update;
+      const cancel = () => {
+        clearTimeout(update);
+        update = undefined;
+      };
+      page.addEventListener('viewhide', cancel);
+      part.show = ({ people, until, selected, devices }) => {
+        cancel();
+        if (until) {
+          // Leave the choices alone while the administrator sets up the next collection.
+          const refresh = update = setTimeout(async () => {
+            if (!page.isConnected) return;
+            try {
+              const status = await page.ask('GET', 'debug/1/status');
+              if (update === refresh) part.show(status);
+            } catch {
+              if (update === refresh) find('problem').textContent = 'Could not update the list. Press Refresh to try again.';
+            }
+          }, 15000);
+        }
+        find('choice').classList.toggle('hide', Boolean(until));
+        find('stop').classList.toggle('hide', !until);
+        const names = selected ? people.filter(person => selected.includes(person.id)).map(person => person.name).join(', ') : 'Everybody';
+        find('until').textContent = until ? names + ' until ' + time(until) : 'Off';
+        list.replaceChildren();
+        for (const person of people) {
+          list.insertAdjacentHTML('beforeend', '<label class="checkboxContainer"><input is="emby-checkbox" type="checkbox"><span></span></label>');
+          const label = list.lastElementChild;
+          label.querySelector('input').value = person.id;
+          label.querySelector('span').textContent = person.name;
+        }
+        choose();
+        const rows = find('devices');
+        rows.replaceChildren();
+        for (const { file, person, device, version, last, size, off } of devices) {
+          const row = document.createElement('p');
+          row.textContent = [person, device, 'Version ' + version, time(last), size.toLocaleString() + ' bytes', file, off && 'Turned off on this device'].filter(Boolean).join(' · ');
+          rows.append(row);
+        }
+        if (!devices.length) rows.textContent = 'No devices have sent anything yet.';
+        find('download').disabled = !devices.some(device => device.size);
+        find('delete').disabled = !devices.length;
+      };
+      // Saving unrelated settings must never begin or extend a collection.
+      part.read = () => ({});
+      const act = async work => {
+        find('problem').textContent = '';
+        Dashboard.showLoadingMsg();
+        try {
+          await work();
+        } catch {
+          find('problem').textContent = 'Could not do that. Refresh to see what the server has.';
+        } finally {
+          Dashboard.hideLoadingMsg();
+        }
+      };
+      const ask = (method, path, body) => act(async () => part.show(await page.ask(method, 'debug/1/' + path, body)));
+      find('start').onclick = () => ask('POST', 'start', { hours: Number(find('hours').value), selected: selected() });
+      find('stop').onclick = () => ask('POST', 'stop');
+      find('refresh').onclick = () => ask('GET', 'status');
+      find('delete').onclick = () => Dashboard.confirm('Stop collection and delete all debug information?', 'Delete', yes => yes && ask('DELETE', 'reports'));
+      find('download').onclick = () => act(async () => {
+        const answer = await fetch(ApiClient.getUrl('everyfin/api/debug/1/download'), {
+          headers: { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+        });
+        if (!answer.ok) throw new Error();
+        const link = document.createElement('a');
+        link.download = 'everyfin-debug.zip';
+        link.href = URL.createObjectURL(await answer.blob());
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      });
+    }
+  </script>
+</div>

@@ -37,7 +37,15 @@ class AboutPage extends StatefulWidget {
 
   static List<SettingRow> rowsIn(BuildContext context) {
     final Services(:versions, :platform) = ServicesScope.of(context);
+    final debug = SessionScope.of(context).debugInformation;
     return [
+      if (debug.until.value case final DateTime end)
+        SettingRow(
+          label: t('debug_until', {'time': formatDateTime(end)}),
+          detail: () => t('debug_off_here'),
+          icon: AppIcons.send,
+          onSelect: (_) => debug.turnOff(),
+        ),
       if (versions != null && versions.state.value.way != null)
         ..._newVersionRows(versions, versions.state.value, canInstall: versions.canHave && !platform.isInCar),
       SettingRow(
@@ -113,8 +121,11 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ObserveAll([?_services.versions?.state, ?_services.platform.car?.state], builder: _buildPage);
+  Widget build(BuildContext context) => ObserveAll([
+    SessionScope.of(context).debugInformation.until,
+    ?_services.versions?.state,
+    ?_services.platform.car?.state,
+  ], builder: _buildPage);
 
   Widget _buildPage(BuildContext context) => SettingsPage(
     title: appTitle,

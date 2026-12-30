@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'components/toasts.dart';
 import 'constants.dart';
+import 'i18n.dart';
 import 'page_renewal.dart';
 import 'platform/browser_page.dart';
 import 'platform/platform.dart';
@@ -30,6 +32,22 @@ class SessionKeeper {
   Timer? _refresh;
   Timer? _patience;
   bool _hadVideo = false;
+  Toast? _debugNotice;
+  bool _waitingToTell = false;
+
+  void _showDebug(DateTime? end) {
+    if (_debugNotice case final Toast notice) _services.toasts.remove(notice);
+    _debugNotice = null;
+    _waitingToTell = end != null;
+    _tellWhenFree();
+  }
+
+  void _tellWhenFree() {
+    if (_waitingToTell && _isSeen() && !_player.hasVideo && !_services.toasts.isQuiet) {
+      _waitingToTell = false;
+      _services.toasts.show(_debugNotice = Toast(t('debug_sharing')));
+    }
+  }
 
   /// Set while what plays has the screen on: a picture that moves or is about to, or music where that needs it.
   ({bool isVideo, void Function() end})? _awake;
@@ -51,7 +69,10 @@ class SessionKeeper {
     unawaited(_session.loadProfile());
     _followCar();
     _stops = [
+      _session.debugInformation.until.listen(_showDebug),
       _player.state.listen((_) {
+        if (_player.hasVideo && _debugNotice != null) _showDebug(null);
+        _tellWhenFree();
         _keepUnseen();
         _follow();
       }),
@@ -71,6 +92,7 @@ class SessionKeeper {
       _session.changes.stream.listen(_onChange).cancel,
       if (_platform.page case final BrowserPage page) ...keepPageNew(page, _session, clock: _services.clock),
     ];
+    _session.debugInformation.start();
     _session.events.open();
     _session.controls?.start();
     if (_platform.systemPlayer != null) {
@@ -93,6 +115,7 @@ class SessionKeeper {
 
   /// This person is no longer the one here.
   void end() {
+    _session.debugInformation.close();
     for (final stop in _stops) {
       stop();
     }
@@ -171,6 +194,8 @@ class SessionKeeper {
     }
 
     _isAsleep = false;
+    _tellWhenFree();
+    _session.plugin.show();
     _resume();
     _comeBackToCast();
     _followCar();
