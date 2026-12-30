@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'episodes.dart';
 import 'harness.dart';
 
 const _length = Duration(minutes: 5);
@@ -37,6 +41,8 @@ void main() {
     (WhileHidden.nothing, true, false),
     (WhileHidden.music, false, false),
     (WhileHidden.music, true, true),
+    (WhileHidden.sound, false, true),
+    (WhileHidden.sound, true, true),
     (WhileHidden.everything, false, true),
     (WhileHidden.everything, true, true),
   ]) {
@@ -61,6 +67,145 @@ void main() {
       await ctx.finish();
     });
   }
+
+  group('with the screen off', () {
+    Future<TestContext> watch(WidgetTester tester) async {
+      final source = (newEpisode(2)['MediaSources']! as List).single as Map<String, Object?>;
+      final ctx = TestContext(tester, {
+        ...newSeriesAnswers(),
+        'POST /Items/e2/PlaybackInfo': {
+          'PlaySessionId': 'p',
+          'MediaSources': [
+            {...source, 'TranscodingUrl': '/videos/e2/master.m3u8'},
+          ],
+        },
+      });
+      ctx.platform
+        ..smallWindow = FakeSmallWindow()
+        ..whileHidden = WhileHidden.sound;
+      await ctx.start();
+      await ctx.play(newEpisode(1));
+      await ctx.settle();
+      return ctx;
+    }
+
+    PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
+
+    testWidgets('a video is only heard, and has the same page with its picture for whoever looks again', (
+      tester,
+    ) async {
+      final ctx = await watch(tester);
+      final page = tester.state(find.byType(PlayerScreen));
+
+      hideApp(tester);
+      await ctx.settle();
+      expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+      expect(find.byType(NowPlayingScreen, skipOffstage: false), findsNothing);
+
+      showApp(tester);
+      await tester.pump();
+      expect(tester.state(find.byType(PlayerScreen)), page);
+      await ctx.settle();
+      expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('a video stops for whoever wants that, and one that is paused is left as before', (tester) async {
+      for (final isPaused in [false, true]) {
+        final ctx = await watch(tester);
+        ctx.services.preferences.isHeardUnseen.value = isPaused;
+        if (isPaused) {
+          await ctx.session.player.pause();
+        }
+
+        hideApp(tester);
+        await ctx.settle();
+
+        expect(phaseOf(ctx), isNot(PlaybackPhase.playing));
+        expect(ctx.session.player.isPictureHidden, isFalse);
+        expect(ctx.socket.isOpen, isFalse);
+        showApp(tester);
+        await ctx.finish();
+      }
+    });
+
+    for (final (isFirst, order) in [(true, 'before'), (false, 'after')]) {
+      testWidgets('nothing is heard of a video whose small window was closed right $order the app went', (
+        tester,
+      ) async {
+        final ctx = await watch(tester);
+        final window = ctx.platform.smallWindow!..goAway();
+        await ctx.settle();
+
+        if (isFirst) {
+          window.isOn.value = false;
+        }
+        hideApp(tester);
+        window.isOn.value = false;
+        await ctx.settle();
+
+        expect(phaseOf(ctx), isNot(PlaybackPhase.playing));
+        expect(ctx.socket.isOpen, isFalse);
+        showApp(tester);
+        await ctx.settle();
+        expect(find.byType(PlayerScreen), findsOneWidget);
+        expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.paused, true));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('a video in the small window goes on as well, and after it had grown large again', (tester) async {
+      final ctx = await watch(tester);
+      final window = ctx.platform.smallWindow!..goAway();
+      await ctx.settle();
+
+      hideApp(tester);
+      await ctx.settle();
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+
+      showApp(tester);
+      window.isOn.value = false;
+      await ctx.settle(smallWindowAfterglow * 2);
+      hideApp(tester);
+      await ctx.settle();
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('what is begun from elsewhere after the end waits for somebody who looks', (tester) async {
+      final ctx = await watch(tester);
+      hideApp(tester);
+      await ctx.settle();
+      await ctx.session.player.stop();
+      await ctx.settle();
+
+      unawaited(ctx.session.player.play(BaseItemDto(newEpisode(2))));
+      await ctx.settle();
+
+      expect(phaseOf(ctx), isNot(PlaybackPhase.playing));
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('the next episode comes at once when it was already announced', (tester) async {
+      final ctx = await watch(tester);
+      final session = ctx.platform.player.sessions.last..position = ctx.session.player.playback.state.value.duration;
+      await ctx.settle();
+      session.sink.add(const PlayerEnded());
+      await tester.pump();
+      expect(ctx.session.player.state.value.phase, QueuePhase.upNext);
+
+      hideApp(tester);
+      await ctx.settle();
+
+      expect((phaseOf(ctx), ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+      expect(ctx.session.player.state.value.item!.id, newEpisode(2)['Id']);
+      showApp(tester);
+      await ctx.finish();
+    });
+  });
 
   testWidgets('a film that went on after a while away is followed again', (tester) async {
     final ctx = TestContext(tester, const {});

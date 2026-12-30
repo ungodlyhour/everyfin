@@ -39,7 +39,14 @@ abstract interface class PictureStore {
 }
 
 /// What goes on while nobody can see the app.
-enum WhileHidden { nothing, music, everything }
+enum WhileHidden {
+  nothing,
+  music,
+
+  /// Music, and the sound of a video for whoever wants that.
+  sound,
+  everything,
+}
 
 /// What is known of the car on whose screen the app is. A car with Android built in says so itself. A phone that brings the app
 /// there hears nothing from the car, and goes by whether it lies still.

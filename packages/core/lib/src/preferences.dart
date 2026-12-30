@@ -130,6 +130,7 @@ class DevicePreferences {
       musicQualityCostly = Setting.quality(store, 'max_music_bitrate_costly', initial: Quality.automatic),
       hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
       isGoingSmall = Setting.flag(store, 'small_window', initial: true),
+      isHeardUnseen = Setting.flag(store, 'heard_unseen', initial: true),
       usesCasts = Setting.flag(store, 'chromecasts', initial: true),
       downloadsMayCost = Setting.flag(store, 'downloads_may_cost', initial: false),
       removesWatched = Setting.flag(store, 'downloads_remove_watched', initial: false),
@@ -161,6 +162,9 @@ class DevicePreferences {
 
   /// Whether a video goes on in a small window when someone leaves the app for another one.
   final Setting<bool> isGoingSmall;
+
+  /// Whether the sound of a video goes on while the screen is off or another app is in front.
+  final Setting<bool> isHeardUnseen;
 
   /// Whether Chromecasts may be looked for and used from here.
   final Setting<bool> usesCasts;

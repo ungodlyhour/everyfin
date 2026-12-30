@@ -331,6 +331,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _stops = [
       _playback.state.listen(_onPlayback),
       _player.state.listen(_onQueue),
+      _player.pictureHiding.listen((_) => _dimSoon()),
       _player.queue.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen(_onOffer),

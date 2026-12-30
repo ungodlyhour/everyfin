@@ -510,7 +510,7 @@ class Playback {
   double _loudness = 1;
 
   /// Since when nobody may see the picture that is open, and what the line may carry for the sound alone. See [turnInto].
-  ({DateTime at, Future<BitrateLimit> Function() findLimit})? _unseen;
+  ({DateTime at, Future<BitrateLimit> Function() findLimit, bool Function() isDear})? _unseen;
 
   /// Whether the player was opened for the sound alone, so that it has no picture to show.
   bool _isOpenForSound = false;
@@ -1935,11 +1935,15 @@ class Playback {
   }
 
   /// Takes [item] for what is on: the same title without its picture, or with it again. The sound goes on where it is.
-  /// Once the picture has been out of sight for a while, it does not come in any more either. [findLimit] says what the
-  /// line may carry for the title as it is from now on.
-  Future<void> turnInto(BaseItemDto item, {required Future<BitrateLimit> Function() findLimit}) async {
+  /// Once the picture has been out of sight for a while, it does not come in any more either where it [isDear]: the sound
+  /// is missing for a moment then. [findLimit] says what the line may carry for the title as it is from now on.
+  Future<void> turnInto(
+    BaseItemDto item, {
+    required Future<BitrateLimit> Function() findLimit,
+    required bool Function() isDear,
+  }) async {
     _set(item: item);
-    _unseen = item.isSoundAlone ? (at: _now(), findLimit: findLimit) : null;
+    _unseen = item.isSoundAlone ? (at: _now(), findLimit: findLimit, isDear: isDear) : null;
     final isMissing = !item.isSoundAlone && (_session == null || _isOpenForSound);
     final mustOpen = switch (state.value.phase) {
       PlaybackPhase.loading => true,
@@ -1963,7 +1967,8 @@ class Playback {
         !_isOpenForSound &&
         isElsewhere &&
         isIdle &&
-        _now().difference(unseen.at) >= unseenPictureLimit;
+        _now().difference(unseen.at) >= unseenPictureLimit &&
+        unseen.isDear();
   }
 
   /// Goes over to the sound alone, for which the server is asked while the one that is on still plays. Where it makes none,

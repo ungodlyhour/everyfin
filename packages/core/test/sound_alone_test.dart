@@ -481,6 +481,18 @@ void main() {
       expect(ctx.sut.hasVideo, isTrue);
     });
 
+    test('that nobody looks at is only given up where every byte costs something', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      await ctx.goOn(unseenPictureLimit * 2);
+      expect((ctx.player.sessions.length, ctx.sut.playback.state.value.phase), (1, PlaybackPhase.playing));
+
+      ctx.network.way.value = const (kind: NetworkKind.costly, id: 'mobile');
+      await ctx.goOn(const Duration(seconds: 1));
+
+      expect((ctx.player.sessions.length, ctx.opened.path), (2, '/Audio/e1/stream.aac'));
+    });
+
     test('still comes in while nobody listens, and where the server makes no sound alone', () async {
       final paused = await watch();
       await paused.sut.pause();
@@ -615,6 +627,42 @@ void main() {
       expect(ctx.player.current.log, ['prepare', 'seek 60', 'play']);
       expect(ctx.sut.queue.state.value.entries.map((entry) => entry.item.isHeard), [false, false]);
     });
+
+    test('is no more missing when nobody may see it any longer than when nobody looked', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture(PictureHiding.unseen);
+      expect((ctx.sut.hasVideo, ctx.sut.isWatching), (false, true));
+      await ctx.goOn(const Duration(seconds: 5));
+
+      ctx.sut.hidePicture();
+      await ctx.goOn(const Duration(seconds: 5));
+
+      expect((ctx.sut.pictureHiding.value, ctx.sut.isWatching), (PictureHiding.forbidden, false));
+      expect(ctx.player.current.log, ['prepare', 'play']);
+      ctx.sut.showPicture();
+      expect((ctx.sut.hasVideo, ctx.sut.isWatching), (true, true));
+    });
+
+    for (final (why, isAwake, goesOn) in [
+      (PictureHiding.unseen, true, true),
+      (PictureHiding.unseen, false, false),
+      (PictureHiding.forbidden, false, true),
+    ]) {
+      final who = isAwake ? 'was there a moment ago' : 'may be asleep';
+      test('is ${why.name}, and the next episode ${goesOn ? 'comes' : 'waits'} for whoever $who', () async {
+        final ctx = await watch();
+        ctx.person.stillWatching.value = StillWatchingLimit.short;
+        ctx.sut.hidePicture(why);
+        ctx.now = ctx.now.add(StillWatchingLimit.short.duration);
+        if (isAwake) {
+          ctx.sut.noteActivity();
+        }
+
+        await ctx.finishItem();
+
+        expect((ctx.playing, ctx.sut.isIdle), goesOn ? ('e2', false) : ('e1', true));
+      });
+    }
 
     test('changes nothing where nothing plays', () async {
       final ctx = _newContext();

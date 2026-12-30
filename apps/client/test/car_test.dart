@@ -115,6 +115,31 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a car that sets off while the app is out of sight has the page for listening from then on', (
+    tester,
+  ) async {
+    final ctx = _newContext(tester);
+    await ctx.startInCar();
+    ctx.platform.whileHidden = WhileHidden.sound;
+    await ctx.play(_film);
+    hideApp(tester);
+    await ctx.settle();
+    expect(ctx.session.player.pictureHiding.value, PictureHiding.unseen);
+
+    ctx.platform.car!.state.value = CarState.driving;
+    await ctx.settle();
+    expect((ctx.phase, ctx.session.player.pictureHiding.value), (PlaybackPhase.playing, PictureHiding.forbidden));
+    showApp(tester);
+    await ctx.settle();
+    expect(_video, findsNothing);
+    expect(find.byType(NowPlayingScreen, skipOffstage: false), findsOneWidget);
+
+    ctx.platform.car!.state.value = CarState.parked;
+    await ctx.settle();
+    expect(_video, findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('its knob moves nothing under the cover, and its keys for what plays still do', (tester) async {
     final ctx = _newContext(tester);
     await ctx.startInCar();

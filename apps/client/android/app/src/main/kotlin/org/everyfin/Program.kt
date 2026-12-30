@@ -114,6 +114,9 @@ class Program private constructor(
         hand?.onAnswer(page, question)
     }
 
+    /** Somebody sees the page, also in the small window. */
+    fun onStart() = videos.onPage()
+
     fun onResume() {
         titles?.onSight(isSeen = true)
         car?.onSight(isSeen = true)
@@ -135,6 +138,8 @@ class Program private constructor(
         titles?.onSight(isSeen = false)
         if (hand == null) {
             sound.giveBack()
+        } else {
+            videos.onNoPage()
         }
     }
 

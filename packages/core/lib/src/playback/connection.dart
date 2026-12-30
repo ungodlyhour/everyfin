@@ -62,16 +62,17 @@ class Connection {
   /// a song. So that only counts where it is more than what is known, or than what a video begins with where nothing is ever
   /// tried out. Elsewhere a line that was too slow is tried out again soon.
   void learnSpeed(LineSpeed speed) {
-    final known = _isMeasured ? _measured : (_isCostly ? costlyBitrate : null);
+    final known = _isMeasured ? _measured : (isCostly ? costlyBitrate : null);
     if (speed.isMost || (known != null && speed.usable > known)) {
       _notePlace();
       _measured = speed.usable;
-      _measuredUntil = _now().add(speed.isMost && !_isCostly ? tooMuchRest : speedTestLifetime);
+      _measuredUntil = _now().add(speed.isMost && !isCostly ? tooMuchRest : speedTestLifetime);
     }
   }
 
   /// Whether every byte costs something.
-  bool get _isCostly => _network?.way.value.kind == NetworkKind.costly;
+  /// Whether every byte costs something now.
+  bool get isCostly => _network?.way.value.kind == NetworkKind.costly;
 
   Future<bool> isReady() => isServerReady(_client, _logger);
 
@@ -116,17 +117,17 @@ class Connection {
 
   /// The choice that counts here.
   Future<Setting<Quality>> getQuality() async =>
-      _isCostly ? _device.qualityCostly : _qualityOf(isHome: await isAtHome());
+      isCostly ? _device.qualityCostly : _qualityOf(isHome: await isAtHome());
 
   Setting<Quality> _qualityOf({required bool isHome}) => isHome ? _device.quality : _device.qualityAway;
 
   /// The same for music, which has one for everywhere, and maybe a lower one where every byte costs something.
-  Setting<Quality> get musicQuality => _isCostly ? _device.musicQualityCostly : _device.musicQuality;
+  Setting<Quality> get musicQuality => isCostly ? _device.musicQualityCostly : _device.musicQuality;
 
   /// The most that was chosen for music here, even where it is judged by the line. Null when nobody did.
   int? get musicLimit => [
     ?_device.musicQuality.value.most,
-    if (_isCostly) ?_device.musicQualityCostly.value.most,
+    if (isCostly) ?_device.musicQualityCostly.value.most,
   ].fold<int?>(null, (least, limit) => min(least ?? limit, limit));
 
   /// [instead] is for a video that somebody wants in another quality than was chosen for here.
@@ -136,9 +137,9 @@ class Connection {
     }
 
     // Asked once, because a server that is away takes long to say nothing.
-    final isHome = !_isCostly && await isAtHome();
+    final isHome = !isCostly && await isAtHome();
     // Someone may have left the house meanwhile.
-    if (_isCostly) {
+    if (isCostly) {
       return isMusic
           ? _limitWithoutTest(
               musicQuality.value,
@@ -168,9 +169,9 @@ class Connection {
   /// The same without a test of the line, which would show too little while something else is loading. Null when it takes
   /// one, and when the server cannot be reached.
   Future<BitrateLimit?> getKnownLimit({bool isMusic = false}) async {
-    final isHome = _isCostly ? null : await _findHome();
+    final isHome = isCostly ? null : await _findHome();
     final isChosen = isMusic ? musicLimit != null : !_device.qualityAway.value.isAutomatic;
-    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || isChosen));
+    final isKnown = isCostly || (isHome != null && (isHome || _isMeasured || isChosen));
     return isKnown ? getLimit(isMusic: isMusic) : null;
   }
 

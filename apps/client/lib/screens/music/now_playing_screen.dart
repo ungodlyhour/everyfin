@@ -128,7 +128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen((_) => _refresh()),
       _player.sleep.plan.listen((_) => _refresh()),
-      _player.isPictureHidden.listen((_) => _refresh()),
+      _player.pictureHiding.listen((_) => _refresh()),
       _player.isUnnoted.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,

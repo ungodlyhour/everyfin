@@ -122,6 +122,11 @@ class MainActivity : FlutterActivity() {
         program.hand?.onResult(request, data)
     }
 
+    override fun onStart() {
+        super.onStart()
+        program.onStart()
+    }
+
     override fun onStop() {
         super.onStop()
         program.hide(this)

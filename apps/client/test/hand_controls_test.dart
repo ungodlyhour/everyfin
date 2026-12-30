@@ -142,6 +142,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('they are as bright as ever for whoever switches the screen on again', (tester) async {
+      final ctx = await watch(tester);
+      ctx.platform.whileHidden = WhileHidden.sound;
+      await ctx.settle(_calm);
+
+      hideApp(tester);
+      await ctx.settle();
+      showApp(tester);
+      await ctx.settle();
+
+      expect(phase(ctx), PlaybackPhase.playing);
+      expect(shine(tester), 1);
+      await ctx.finish();
+    });
+
     testWidgets('a tap on the picture shows and hides what is on it, and never pauses', (tester) async {
       final ctx = await watch(tester);
 

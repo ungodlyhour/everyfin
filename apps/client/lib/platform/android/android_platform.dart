@@ -134,7 +134,7 @@ class AndroidPlatform implements ClientPlatform, WithGamepads {
 
   /// As on other TVs, music rests there while the app is away.
   @override
-  WhileHidden get whileHidden => _hand == null ? WhileHidden.nothing : WhileHidden.music;
+  WhileHidden get whileHidden => _hand == null ? WhileHidden.nothing : WhileHidden.sound;
 
   @override
   Observable<bool>? get hasWindow => _hand?.surroundings.hasPage;

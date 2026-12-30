@@ -676,7 +676,8 @@ const themeFadePause = Duration(milliseconds: 100);
 const soundAloneBitrate = 192000;
 const soundAloneChannels = 2;
 
-/// How long the picture of a film still comes in once nobody may see it, for whoever only moves the car to another place.
+/// How long the picture of a film still comes in once nobody sees it, for whoever only moves the car to another place or looks
+/// at another app.
 const unseenPictureLimit = Duration(seconds: 10);
 
 /// Where the server can only send the sound together with a picture, that is as small as this and nobody sees it.

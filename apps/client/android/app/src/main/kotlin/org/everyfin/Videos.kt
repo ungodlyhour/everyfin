@@ -13,6 +13,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/** How long a picture that nobody looks at is still decoded, for whoever is back in a moment. */
+private const val UNSEEN_MS = 10_000L
+
 /** How long the app is held up, once it is out of sight, for the decoder to let go of the picture. */
 private const val LET_GO_MS = 1_000L
 
@@ -44,11 +47,13 @@ class Videos(
         set(value) {
             field = value
             picture.isAllowed = value
-            player.post {
-                isUnseen = !value
-                videos.values.forEach { it.isUnseen = !value }
-            }
+            onSight()
         }
+    private var isAway = false
+    private val goBlind = Runnable {
+        isAway = true
+        onSight()
+    }
 
     // From here on for the thread of the players.
     private val videos = LinkedHashMap<Int, Video>()
@@ -58,6 +63,29 @@ class Videos(
 
     init {
         picture.onSurface = ::changeSurface
+    }
+
+    /** Somebody looks at the page. */
+    fun onPage() {
+        main.removeCallbacks(goBlind)
+        isAway = false
+        onSight()
+    }
+
+    /** Nobody does any more. What goes on needs no picture then. */
+    fun onNoPage() {
+        main.removeCallbacks(goBlind)
+        main.postDelayed(goBlind, UNSEEN_MS)
+    }
+
+    private fun onSight() {
+        val isBlind = !maySee || isAway
+        player.post {
+            if (isUnseen != isBlind) {
+                isUnseen = isBlind
+                videos.values.forEach { it.isUnseen = isBlind }
+            }
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -191,6 +219,7 @@ class Videos(
     /** The app is over. */
     fun close() {
         channel.setMethodCallHandler(null)
+        main.removeCallbacks(goBlind)
         picture.onSurface = {}
         rate.close()
         player.post {

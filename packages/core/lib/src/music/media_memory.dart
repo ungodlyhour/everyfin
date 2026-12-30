@@ -145,7 +145,8 @@ class MediaMemory {
     final item = player.state.value.item;
     final phase = player.playback.state.value.phase;
     final isHeard = (item?.isHeard ?? false) && (phase == PlaybackPhase.playing || phase == PlaybackPhase.paused);
-    if (!isHeard) {
+    // Whoever has only switched the screen off is still at their film.
+    if (!isHeard || player.isWatching) {
       return;
     }
 

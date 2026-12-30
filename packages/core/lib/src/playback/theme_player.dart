@@ -38,7 +38,7 @@ class ThemePlayer {
        _settling = _Pause(newTimer),
        _fading = _Pause(newTimer) {
     queue.state.listen((_) => queue.isIdle ? null : unawaited(stop()));
-    queue.isPictureHidden.listen((isHidden) => isHidden && _isVideo ? unawaited(stop()) : null);
+    queue.pictureHiding.listen((why) => why != null && _isVideo ? unawaited(stop()) : null);
   }
 
   static const _kinds = {
@@ -160,7 +160,7 @@ class ThemePlayer {
         sortBy: [ItemSortBy.random],
       );
       final results = [
-        if (_person.hasThemeVideos.value && !_queue.isPictureHidden.value) found.themeVideosResult,
+        if (_person.hasThemeVideos.value && !_queue.isPictureHidden) found.themeVideosResult,
         if (_person.hasThemeSongs.value) found.themeSongsResult,
       ];
       for (final result in results.nonNulls) {
@@ -214,7 +214,7 @@ class ThemePlayer {
   /// Returns whether it plays, or has nothing left to do because something else came first.
   Future<bool> _play(BaseItemDto item, int attempt, {required String? ownerId}) async {
     final isVideo = item.mediaType == MediaType.video;
-    bool isStale() => attempt != _attempt || !_queue.isIdle || (isVideo && _queue.isPictureHidden.value);
+    bool isStale() => attempt != _attempt || !_queue.isIdle || (isVideo && _queue.isPictureHidden);
     try {
       final session = await _turns.take(() async {
         if (isStale()) {

@@ -82,6 +82,15 @@ class QueuePlayerState {
   final bool isAskingToGoOn;
 }
 
+/// Why nobody sees the picture of what plays.
+enum PictureHiding {
+  /// Nobody may, such as in a car that drives.
+  forbidden,
+
+  /// Nobody looks at the app. Whoever does again finds the same page.
+  unseen,
+}
+
 /// Plays a queue on the device's one player: opens each item, moves on at its end,
 /// and is what every remote controls, whether in the hand or on a phone.
 ///
@@ -143,8 +152,10 @@ class QueuePlayer {
   /// Whether nothing of what plays is noted, neither on the server nor in this app.
   Observable<bool> get isUnnoted => playback.isUnnoted;
 
-  /// Whether nobody may see a picture for now, see [hidePicture].
-  final isPictureHidden = Observable(false);
+  /// Why there is no picture for now, see [hidePicture]. Null where there is nothing against one.
+  final pictureHiding = Observable<PictureHiding?>(null);
+
+  bool get isPictureHidden => pictureHiding.value != null;
 
   /// What someone could say yes to right now, such as passing over the intro. That is [acceptOffer].
   final offer = Observable<Offer?>(null);
@@ -249,6 +260,11 @@ class QueuePlayer {
   bool get isLeadingUp => _isIntro(queue.state.value.current);
 
   bool get hasVideo => !isIdle && !(state.value.item?.isHeard ?? false);
+
+  /// Whether somebody is at a video, with its picture or with the screen off for a while.
+  bool get isWatching =>
+      hasVideo ||
+      pictureHiding.value == PictureHiding.unseen && !isIdle && !(queue.state.value.current?.item.isHeard ?? true);
 
   /// Nothing is open any more to pause or to move around in.
   bool get _isOver => state.value.phase == QueuePhase.upNext || hasFailed;
@@ -1112,24 +1128,21 @@ class QueuePlayer {
 
   /// Nobody may see a picture from now on, such as in a car that drives. The sound of what plays goes on where it is, and
   /// all that follows is only listened to as well, until [showPicture].
-  void hidePicture() => _turnPicture(isHidden: true);
+  void hidePicture([PictureHiding why = PictureHiding.forbidden]) => _turnPicture(why);
 
   /// The picture of what plays comes back where its sound is by now. What was begun for its sound alone stays that.
-  void showPicture() => _turnPicture(isHidden: false);
+  void showPicture() => _turnPicture(null);
 
-  void _turnPicture({required bool isHidden}) {
-    if (isHidden == isPictureHidden.value) {
-      return;
-    }
-
-    isPictureHidden.value = isHidden;
-    if (!(queue.state.value.current?.item.isHeard ?? true)) {
+  void _turnPicture(PictureHiding? why) {
+    final wasHidden = isPictureHidden;
+    pictureHiding.value = why;
+    if (isPictureHidden != wasHidden && !(queue.state.value.current?.item.isHeard ?? true)) {
       _changeClothes();
     }
   }
 
   /// Whether what was begun for its sound alone has a picture that somebody may see now.
-  bool get canWatch => !isPictureHidden.value && (state.value.item?.isSoundAlone ?? false);
+  bool get canWatch => !isPictureHidden && (state.value.item?.isSoundAlone ?? false);
 
   /// Goes on with that picture, and so does all that follows.
   void watch() {
@@ -1150,14 +1163,14 @@ class QueuePlayer {
       return unawaited(_openAgain(isPaused: playback.isPaused.value));
     }
 
-    if (phase == QueuePhase.upNext && isPictureHidden.value && secondsLeft != null) {
+    if (phase == QueuePhase.upNext && isPictureHidden && secondsLeft != null) {
       // Nobody sees what is announced.
       return unawaited(next());
     }
 
     // The parts that a title names itself are only looked for where there is something to see.
-    _hasExtras = isPictureHidden.value && _hasExtras;
-    final turned = isPictureHidden.value ? item.asSound : item.asVideo;
+    _hasExtras = isPictureHidden && _hasExtras;
+    final turned = isPictureHidden ? item.asSound : item.asVideo;
     state.value = QueuePlayerState(
       phase: phase,
       item: turned,
@@ -1165,11 +1178,18 @@ class QueuePlayer {
       secondsLeft: secondsLeft,
       isAskingToGoOn: isAskingToGoOn,
     );
-    unawaited(playback.turnInto(turned, findLimit: () => _getLimit(isMusic: turned.isHeard)));
+    unawaited(
+      playback.turnInto(
+        turned,
+        findLimit: () => _getLimit(isMusic: turned.isHeard),
+        // Whoever has only switched the screen off at home is better off without a gap.
+        isDear: () => pictureHiding.value == PictureHiding.forbidden || _connection.isCostly,
+      ),
+    );
   }
 
   /// How a title of the queue is played for now.
-  BaseItemDto _dress(BaseItemDto item) => isPictureHidden.value ? item.asSound : item;
+  BaseItemDto _dress(BaseItemDto item) => isPictureHidden ? item.asSound : item;
 
   Future<void> _onMusicQuality() async {
     if (!_isHeard) {
@@ -1752,7 +1772,10 @@ class QueuePlayer {
 
     final isAutomatic = _isMovingOnAlone;
     final following = _dress(next.item);
-    if (following.isSoundAlone && following.type == BaseItemKind.episode && !_profile.isAutoplayOn.value) {
+    // Whoever drives is awake. Whoever has switched the screen off may not be.
+    final isAsleep = pictureHiding.value == PictureHiding.unseen && _stillWatching.isDue;
+    final mayGoOn = _profile.isAutoplayOn.value && !isAsleep;
+    if (following.isSoundAlone && following.type == BaseItemKind.episode && !mayGoOn) {
       // Nobody sees a question. Play goes on with that one.
       return unawaited(stop());
     }

@@ -1,3 +1,4 @@
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player/subtitle_view.dart';
 import 'package:client/screens/settings/device_formats.dart';
@@ -9,6 +10,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 
 const _smallWindow = 'Go on in a small window when you leave the app';
+const _screenOff = 'Keep playing with the screen off';
 const _levels = 'Pull up or down on a video for brightness and volume';
 
 void main() {
@@ -115,9 +117,20 @@ void main() {
 
       expect(ctx.isHighlighted('What this TV can play'), isTrue);
       expect(find.text('Go back when you reopen a video'), findsOneWidget);
-      for (final row in ['Match the screen to the film', _smallWindow, _levels]) {
+      for (final row in ['Match the screen to the film', _smallWindow, _screenOff, _levels]) {
         expect(find.text(row), findsNothing);
       }
+      await ctx.finish();
+    });
+
+    testWidgets('asks whether a video is still heard with the screen off, where that is up to the app', (tester) async {
+      final ctx = await open(tester, 'Playback', prepare: (platform) => platform.whileHidden = WhileHidden.sound);
+      final isHeardUnseen = ctx.services.preferences.isHeardUnseen;
+      expect(isHeardUnseen.value, isTrue);
+
+      await ctx.choose(_screenOff);
+
+      expect(isHeardUnseen.value, isFalse);
       await ctx.finish();
     });
 

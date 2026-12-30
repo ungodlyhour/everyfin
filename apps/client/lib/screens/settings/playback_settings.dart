@@ -109,6 +109,13 @@ class PlaybackSettings extends StatelessWidget {
           icon: AppIcons.smallWindow,
           about: window.takesApp ? null : t('small_window_auto_about'),
         ),
+      if (platform.whileHidden == WhileHidden.sound)
+        SettingRow.flag(
+          device.isHeardUnseen,
+          label: t('heard_unseen'),
+          icon: AppIcons.volume,
+          about: t('heard_unseen_about'),
+        ),
       if (platform.screenCare case final ScreenCare care)
         SettingRow.flag(
           device.hasLevelPulls,

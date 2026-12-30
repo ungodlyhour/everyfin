@@ -213,6 +213,20 @@ void main() {
     });
   });
 
+  test('counts along with the screen off', () async {
+    final time = FakeTime();
+    await time.run(() async {
+      final ctx = _Context(time: time);
+      await ctx.start();
+      await ctx.play();
+      ctx.player.hidePicture(PictureHiding.unseen);
+
+      await time.pass(const Duration(seconds: 25));
+
+      expect(ctx.left, const Duration(seconds: 2860));
+    });
+  });
+
   test('counts along while a video plays, and not during a pause', () async {
     final time = FakeTime();
     await time.run(() async {

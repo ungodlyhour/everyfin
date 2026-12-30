@@ -56,6 +56,7 @@ class _SessionHostState extends State<SessionHost> {
     _stops = [
       followSimple(_session, _services, () => widget.navigator.currentState, _uncoverVideo),
       _player.state.listen((_) => _follow()),
+      _player.pictureHiding.listen((_) => _onPictureHiding()),
       _player.offer.listen(_onOffer),
       if (_platform.hasSoundOutput case final Observable<bool> output)
         output.listen((hasOne) => hasOne ? null : _services.toasts.show(newSilenceToast())),
@@ -121,11 +122,27 @@ class _SessionHostState extends State<SessionHost> {
     }
   }
 
+  /// Whether the page of a video waits for somebody to look again, while there is only its sound.
+  bool get _isWaiting =>
+      _video != null &&
+      !_player.isIdle &&
+      _player.pictureHiding.value != PictureHiding.forbidden &&
+      !(_player.queue.state.value.current?.item.isHeard ?? true);
+
   void _follow() {
     if (_player.hasVideo && _video == null) {
       _show();
-    } else if (!_player.hasVideo && _video != null) {
+    } else if (!_player.hasVideo && _video != null && !_isWaiting) {
       _hide();
+    }
+  }
+
+  /// A car that sets off while the page waits has only the sound from then on.
+  void _onPictureHiding() {
+    final hadPage = _video != null;
+    _follow();
+    if (hadPage && _video == null && _music.song.value != null) {
+      _showMusic();
     }
   }
 
@@ -163,7 +180,9 @@ class _SessionHostState extends State<SessionHost> {
   /// A video that was on has to be out of the way first.
   void _onMusicStart() {
     _follow();
-    _showMusic();
+    if (!_isWaiting) {
+      _showMusic();
+    }
   }
 
   /// There is only ever one such screen, so an open one is gone back to.

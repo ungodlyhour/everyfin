@@ -255,6 +255,9 @@ const previewDelay = Duration(milliseconds: 60);
 /// How long music may stand still out of sight until the app lets go of it, where the device can bring it back.
 const unseenPauseLimit = Duration(minutes: 10);
 
+/// How long after the small window has gone the app may go out of sight and still do so because somebody closed that window.
+const smallWindowAfterglow = Duration(seconds: 1);
+
 /// How long the screen of what is playing may stand still before it protects the TV.
 const musicRestDelay = Duration(minutes: 5);
 

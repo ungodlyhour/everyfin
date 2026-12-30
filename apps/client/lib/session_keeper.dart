@@ -60,6 +60,9 @@ class SessionKeeper {
   /// it finds its network.
   bool _isWaking = false;
 
+  /// When the small window was closed last.
+  DateTime? _smallClosed;
+
   /// What happened on the server and is not on screen yet.
   LibraryChange? _pending;
 
@@ -72,6 +75,8 @@ class SessionKeeper {
       _session.debugInformation.until.listen(_showDebug),
       _player.state.listen((_) {
         if (_player.hasVideo && _debugNotice != null) _showDebug(null);
+        // What somebody has played here next, from elsewhere, waits for them again.
+        if (_player.isIdle && _player.pictureHiding.value == PictureHiding.unseen) _player.showPicture();
         _tellWhenFree();
         _keepUnseen();
         _follow();
@@ -86,6 +91,7 @@ class SessionKeeper {
         _session.devices.coming.listen((_) => _onOther()),
       ],
       if (_platform.car?.state case final Observable<CarState> car) car.listen(_onCar),
+      if (_platform.smallWindow case final SmallWindow window) window.isOn.listen(_onSmallWindow),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
       _session.events.all.listen(_onEvent).cancel,
@@ -145,9 +151,35 @@ class SessionKeeper {
 
   bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
-    WhileHidden.music => !_player.isIdle && !_player.hasVideo || _hasOther,
+    WhileHidden.music || WhileHidden.sound => !_player.isIdle && !_player.hasVideo || _hasOther,
     WhileHidden.everything => true,
   };
+
+  /// Whether what is on goes on without its picture, and so does all that follows. Whoever closes the small window wants
+  /// nothing more of it. In a car the picture has rules of its own.
+  bool get _isHeardUnseen {
+    final closed = _smallClosed;
+    return _platform.whileHidden == WhileHidden.sound &&
+        _services.preferences.isHeardUnseen.value &&
+        (_player.isMoving || _player.state.value.secondsLeft != null) &&
+        !_player.isPictureHidden &&
+        (closed == null || _services.now().difference(closed) > smallWindowAfterglow);
+  }
+
+  /// A device may say that the small window is gone before or after it says that nobody sees the app.
+  void _onSmallWindow(bool isOn) {
+    _smallClosed = isOn ? null : _services.now();
+    if (!isOn && !_isSeen() && _player.pictureHiding.value == PictureHiding.unseen) {
+      unawaited(_endUnseen());
+    }
+  }
+
+  Future<void> _endUnseen() async {
+    await _player.pause();
+    if (!_isSeen() && !_isLeaving) {
+      await suspend();
+    }
+  }
 
   /// Nobody can see the app any longer. Completes when the server knows where it stopped, if it did.
   Future<void> hide() {
@@ -155,10 +187,13 @@ class SessionKeeper {
     if (_platform.whileHidden != WhileHidden.everything) {
       _player.leave();
     }
+    if (_isHeardUnseen) {
+      _player.hidePicture(PictureHiding.unseen);
+    }
     // A video in what goes on is on its way to another device, and goes on there or not at all.
     final leaving = switch (_goesOn) {
       false => suspend(),
-      true when _platform.whileHidden == WhileHidden.music && _player.hasVideo => _player.suspend(),
+      true when _platform.whileHidden != WhileHidden.everything && _player.hasVideo => _player.suspend(),
       true => Future<void>.value(),
     };
     _waitForMusic();

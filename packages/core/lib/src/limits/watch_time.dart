@@ -207,7 +207,7 @@ class WatchTime {
   Future<bool> isWhyToStop() async {
     // The first limit that somebody gets may leave nothing. Then the order comes before the plugin has said that they have one.
     final mayBe = isLimited || _isHearing || today.value != null;
-    if (!mayBe || !_player.hasVideo) {
+    if (!mayBe || !_player.isWatching) {
       return false;
     }
 
@@ -258,7 +258,7 @@ class WatchTime {
   void _onPlayback(PlaybackState playing) {
     final wasRefused = _isRefused;
     _isRefused = playing.phase == PlaybackPhase.failed && playing.problem == PlaybackProblem.notAllowed;
-    if (_isRefused && !wasRefused && isLimited && _player.hasVideo) {
+    if (_isRefused && !wasRefused && isLimited && _player.isWatching) {
       unawaited(_explain());
     }
     _follow();
@@ -280,7 +280,7 @@ class WatchTime {
     final playback = _player.playback.state.value.phase;
     return phase == QueuePhase.open &&
         (playback == PlaybackPhase.playing || playback == PlaybackPhase.paused) &&
-        _player.hasVideo &&
+        _player.isWatching &&
         item != null &&
         (item.takesTime || item.isTvChannel || item.isProgramme);
   }

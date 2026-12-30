@@ -196,6 +196,16 @@ void main() {
       expect(ctx.later.last.value!.title.id, 's1');
     });
 
+    test('is not a film that goes on with the screen off', () async {
+      final ctx = _Context(songs: 1)..addSong(newSong(2, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+      await ctx.player.playAll([ctx.songs.first]);
+      await ctx.player.playAll([ctx.songs.last]);
+      ctx.player.hidePicture(PictureHiding.unseen);
+      await ctx.hearUntil(const Duration(seconds: 40));
+
+      expect(ctx.memory.last.value!.title.id, 's1');
+    });
+
     test('is over when a film ends that lost its picture on the way', () async {
       final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
       await ctx.player.playAll(ctx.songs);
