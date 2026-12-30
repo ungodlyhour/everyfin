@@ -82,6 +82,14 @@ class AppImageFacts extends FileFacts {
   final int size;
 }
 
+/// A Windows installer for this app and processor.
+class SetupFacts extends FileFacts {
+  const SetupFacts({required super.sha256, required this.size, required this.version});
+
+  final int size;
+  final String version;
+}
+
 /// What Android says about a package. Of one it cannot read there is only the sum.
 class PackageFacts extends FileFacts {
   const PackageFacts({

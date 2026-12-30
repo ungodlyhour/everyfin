@@ -30,8 +30,9 @@ import 'video_layer.dart';
 import 'windows_clock.dart';
 import 'windows_discovery.dart';
 import 'windows_gamepads.dart';
+import 'windows_installer.dart';
 
-class WindowsPlatform extends ComputerPlatform {
+class WindowsPlatform extends ComputerPlatform implements WithRestart {
   WindowsPlatform._({
     required super.computer,
     required super.iconChoice,
@@ -105,6 +106,16 @@ class WindowsPlatform extends ComputerPlatform {
   /// The app starts itself anew when the driver of the graphics chip has, because Flutter then draws no more.
   @override
   final bool isComingBack;
+
+  late final _installer = WindowsInstaller(File(Platform.resolvedExecutable).parent, store);
+
+  @override
+  Future<VersionWay?> findVersionWay() async => isForShops || devBridgeUrl.isNotEmpty ? null : _installer.findWay();
+
+  @override
+  Future<void> opened() async {
+    if (!isForShops && devBridgeUrl.isEmpty) await _installer.opened();
+  }
 
   @override
   Observable<bool> get hasSoundOutput => player.hasSoundOutput;

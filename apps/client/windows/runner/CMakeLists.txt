@@ -33,3 +33,13 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app comctl3
 target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:CoreMessaging.dll")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Only Setup includes the program that stays behind while Everyfin is closed.
+if("$ENV{APP_SUFFIX}" STREQUAL "" AND NOT "$ENV{FOR_SHOPS}" STREQUAL "yes")
+  add_executable(everyfin-update WIN32 "update.cc")
+  apply_standard_settings(everyfin-update)
+  target_compile_definitions(everyfin-update PRIVATE "APPLICATION_ID=L\"${APPLICATION_ID}\"")
+  target_link_libraries(everyfin-update PRIVATE advapi32.lib bcrypt.lib version.lib)
+  set_target_properties(everyfin-update PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/update")
+  add_dependencies(${BINARY_NAME} everyfin-update)
+endif()

@@ -331,6 +331,7 @@ class NewVersions {
     if (facts == null || received > size || facts.sha256 != sha256) return InstallProblem.wrongFile;
     return switch (facts) {
       AppImageFacts() => facts.size == size ? null : InstallProblem.wrongFile,
+      SetupFacts() => facts.size == size && facts.version == '${release.version}' ? null : InstallProblem.wrongFile,
       PackageFacts(fitsSystem: false) => InstallProblem.tooOld,
       PackageFacts() when !facts.isThisApp || facts.version != '${release.version}' => InstallProblem.wrongFile,
       PackageFacts(hasOwnKey: false) => InstallProblem.otherKey,

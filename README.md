@@ -97,7 +97,7 @@ It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit
 
 If you made the certificate of your server yourself, add the authority behind it to Windows first. If Everyfin was open then, close it and open it again: it reads those of Windows only when it starts.
 
-The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. If Everyfin is open then, Setup has one page more, on which Next closes it. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
+When the app offers a new version, press Install. It fetches the new version, closes and opens again by itself. Everybody stays signed in. If your copy still opens the download page, install the new version over the old one as above. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
 **With [Scoop](https://scoop.sh)** there is no warning, and `scoop update everyfin` brings new versions:
 
@@ -106,7 +106,7 @@ scoop bucket add ungodlyhour https://github.com/ungodlyhour/scoop-bucket
 scoop install everyfin
 ```
 
-If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
+If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once. For new versions this copy opens the download page.
 
 On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store. If you switch to the Store copy, close the other copy first and sign in once more. The Store copy keeps its own settings and sign-ins.
 
