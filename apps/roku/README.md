@@ -54,8 +54,10 @@ The grid keeps at most three pages of three rows each, with at most four rows of
 A failed page can be retried from the grid. The other controls stay available.
 Poster, letter and number searches all expand collections. A change that can affect membership
 clears the filtered pages. The grid waits for the server and reloads at the nearest position.
-Collections and playlists keep the order inside each group. Back from a group returns
-to its poster. The heart before Settings shows up to twenty favourites per kind.
+Collections keep the order inside each group. Back from a group returns
+to its poster. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
+of 50 entries and draws only the rows in sight. OK acts when it is let go, because holding it opens
+the menu of an entry. `source/playlists.brs` reads the whole order before it moves or removes anything. The heart before Settings shows up to twenty favourites per kind.
 Mixed folders such as Recordings use their actual name and show their video items.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
@@ -105,8 +107,8 @@ check of what the person can see. A rare name may need several requests.
 ## Music
 
 Music opens with suggestions. Browse albums, artists, playlists, songs and genres.
-Play on an album starts the first song. OK opens its list. A queue holds the current
-page of up to 50 songs. Back leaves it playing. Options or Replay brings it back.
+Play on an album starts the first song. OK opens its list. A queue begins with
+the songs already loaded and asks for the next part ten songs before the end. Back leaves it playing. Options or Replay brings it back.
 A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
 Seeking starts a new response from that time in the same play session. The TV adds
 that offset to positions it sends for progress, pause, resume and stop.
@@ -261,9 +263,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
-  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents}.brs apps/roku/test/session.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Entries,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
+  apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

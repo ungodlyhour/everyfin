@@ -11,6 +11,9 @@ sub showTitle()
     if m.item.type = "Season"
         drawSeason()
         return
+    else if entryList(m.item)
+        drawEntries()
+        return
     end if
     if m.details.castReady <> true
         m.details.castReady = true
@@ -223,6 +226,7 @@ sub layoutTitle()
 end sub
 
 function titleKey(key as string) as boolean
+    if entryList(m.item) then return entriesKey(key)
     view = m.detailsView
     page = m.details
     if m.menu <> invalid then return menuKey(key)

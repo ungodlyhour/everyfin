@@ -128,12 +128,16 @@ def pictures():
         station = dict(inset=sizes["gridGap"], h=sizes["channelRow"] - sizes["channelGap"])
         for name, row in (("station-side", dict(station, w=sizes["channelPanel"] - 2 * sizes["titleTop"])),
                           ("station-list", dict(station, w=sizes["canvas"]["w"] - 2 * sizes["gutter"])),
-                          *((name, sizes[name]) for name in ("scheduleList", "ruleList", "channelList", "seriesList"))):
+                          *((name, sizes[name]) for name in ("scheduleList", "ruleList", "channelList", "seriesList", "songList", "filmList")),
+                          *((name + "-lifted", sizes[name]) for name in ("songList", "filmList"))):
             art[f"images/{name}-{suffix}.png"] = rounded(
                 round(scale * (row["w"] + 2 * row["inset"])), round(scale * row["h"]),
-                (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), white, filled=True)
+                (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), rgb("accent") if name.endswith("-lifted") else white, filled=True)
         art[f"images/mask-rulePicture-{suffix}.png"] = rounded(
             round(scale * sizes["rulePicture"]), round(scale * sizes["ruleHeight"]), scale * sizes["badgeRadius"], 0, white, None)
+        for name, size in (("songEntry", dict.fromkeys(("w", "h"), sizes["songEntry"])), ("filmEntry", sizes["filmEntry"])):
+            art[f"images/mask-{name}-{suffix}.png"] = rounded(
+                round(scale * size["w"]), round(scale * size["h"]), scale * sizes["rowRadius"], 0, white, None)
         radius = sizes["guideMark"]
         for plan in ("single", "series"):
             def mark(x, y):

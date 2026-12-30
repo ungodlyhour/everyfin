@@ -59,6 +59,7 @@ sub titleReply(reply as object, ok as boolean)
             return
         end if
         applyMark(m.item, request)
+        if entryList(m.item) then return
         if seriesTitle(m.item) and request.key = "watched"
             markEpisodes(page, m.item)
             if m.item.type = "Season"
@@ -146,7 +147,9 @@ sub syncCard(item as object, played = true as boolean)
         m.row = keepSelection(m.rows, m.row, kept)
         m.rows = kept
     end if
+    if m.details <> invalid then updateBook(m.details.book, item)
     for each previous in m.trail
+        updateBook(previous.details.book, item)
         if previous.item.id = item.id then previous.item.userData = item.userData
         updateCards(previous.details.rows, item)
         if seriesTitle(previous.item) and item.type = "Episode" and previous.details.seriesId = item.seriesId
@@ -164,7 +167,7 @@ sub openRelated(card as object, play as boolean)
         enterLive(0,card,play)
         return
     end if
-    if playable(card) or seriesTitle(card)
+    if playable(card) or seriesTitle(card) or entryList(card)
         m.opened = CreateObject("roTimespan")
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return

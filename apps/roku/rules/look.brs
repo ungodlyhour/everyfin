@@ -223,6 +223,15 @@ function clientLook() as object
             "ruleWidth": 340
             "rulePicture": 110
             "ruleHeight": 62
+            "rowInset": 9
+            "rowSpace": 18
+            "rowRadius": 6
+            "rowLine": 3
+            "songEntry": 64
+            "filmEntry": {"w": 142, "h": 80}
+            "splitPicture": 16
+            "splitFacts": 6
+            "splitActions": 18
             "pictureGap": 10
             "channelPicture": {"w": 190, "h": 100}
             "panelInset": 24
@@ -238,6 +247,8 @@ function clientLook() as object
             "ruleList": {"inset": 17, "extent": 84, "h": 76, "x": 427.0, "w": 797.0}
             "channelList": {"inset": 17, "extent": 84, "h": 76, "x": 463.0, "w": 744.0}
             "seriesList": {"x": 56.0, "w": 1168.0, "inset": 12, "extent": 96, "h": 86}
+            "songList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 98, "h": 88}
+            "filmList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 114, "h": 104}
             "gridButton": 43
         }
         styles: {
@@ -286,6 +297,7 @@ function clientLook() as object
             "scrollDuration": 220
             "searchDelay": 400
             "controlsTimeout": 4000
+            "holdDelay": 500
             "noticeDuration": 4000
         }
         icons: {

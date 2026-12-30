@@ -13,17 +13,39 @@ function newAgenda(parent as object, shape as string, y as float, top as float, 
     return {root:window,strip:strip,content:content,edges:edges,slide:motion(strip.id),shape:shape,area:area,top:top,height:height,entries:entries,index:0,slots:[]}
 end function
 
+' A long list is a book, of which only the pages around the highlighted entry are here.
+function agendaCount(list as object) as integer
+    if list.book = invalid then return list.entries.count()
+    if list.book.total = invalid then return 0
+    return list.book.total
+end function
+
+function agendaEntry(list as object, index as integer) as object
+    if list.book = invalid then return list.entries[index]
+    card = gridCard(list.book,carriedFrom(index,list.carried))
+    if card = invalid then return {serial:-1}
+    return card
+end function
+
 sub paintAgenda(list as object, active as boolean)
     area = list.area
-    count = list.entries.count()
-    list.edges.visible = active and count > 0
+    count = agendaCount(list)
+    list.lit = active and count > 0
+    if list.lit then m.lit = list
+    list.edges.visible = list.lit and m.menu = invalid
     if count = 0 then return
     if list.index >= count then list.index = count-1
     needed = int(list.height/area.extent)+2
     if needed > count then needed = count
     while list.slots.count() < needed
         root = place(list.content,"Group",0,0)
-        if list.shape = "seriesList" then list.slots.push(ruleSlot(root,area)) else list.slots.push(showingSlot(root,area,list.shape <> "channelList"))
+        if list.book <> invalid
+            list.slots.push(entrySlot(root,list))
+        else if list.shape = "seriesList"
+            list.slots.push(ruleSlot(root,area))
+        else
+            list.slots.push(showingSlot(root,area,list.shape <> "channelList"))
+        end if
     end while
     offset = agendaOffset(list.index,count,area.extent,list.top,list.height)
     first = int((offset-list.top)/area.extent)
@@ -35,11 +57,20 @@ sub paintAgenda(list as object, active as boolean)
     for i = first to first+needed-1
         slot = list.slots[i mod list.slots.count()]
         slot.root.visible = true
-        if slot.index = i and slot.entry <> invalid and slot.entry = list.entries[i].serial then continue for
+        entry = agendaEntry(list,i)
+        carried = list.carried <> invalid and i = list.carried.last
+        if slot.index = i and slot.entry <> invalid and slot.entry = entry.serial and slot.carried = carried then continue for
         slot.index = i
-        slot.entry = list.entries[i].serial
+        slot.entry = entry.serial
+        slot.carried = carried
         slot.root.translation = [0,(list.top+i*area.extent)*m.scale]
-        if list.shape = "seriesList" then bindRule(slot,list.entries[i]) else bindShowing(slot,list,i)
+        if list.book <> invalid
+            bindEntry(slot,list,entry)
+        else if list.shape = "seriesList"
+            bindRule(slot,entry)
+        else
+            bindShowing(slot,list,i)
+        end if
     end for
     list.edges.translation = [-area.inset*m.scale,(list.top+list.index*area.extent)*m.scale]
     list.content.translation = [0,-offset*m.scale]
@@ -54,9 +85,10 @@ function moveAgenda(list as object, key as string) as boolean
     if key = "down" then by = 1
     if key = "channelup" then by = -6
     if key = "channeldown" then by = 6
-    if by = 0 or list.entries.count() = 0 then return false
+    count = agendaCount(list)
+    if by = 0 or count = 0 then return false
     index = list.index+by
-    if index >= list.entries.count() then index = list.entries.count()-1
+    if index >= count then index = count-1
     if index < 0 then index = 0
     if index = list.index then return false
     list.index = index
@@ -66,16 +98,18 @@ end function
 ' Rows that are drawn anew know it by their number.
 sub fillAgenda(list as object, entries as object, id = invalid as dynamic)
     for each entry in entries
-        if entry.serial = invalid
-            m.tileSerial++
-            entry.serial = m.tileSerial
-        end if
+        if entry.serial = invalid then numberEntry(entry)
     end for
     list.entries = entries
     if id = invalid then return
     for i = 0 to entries.count()-1
         if entries[i].id = id then list.index = i
     end for
+end sub
+
+sub numberEntry(entry as object)
+    m.tileSerial++
+    entry.serial = m.tileSerial
 end sub
 
 function showingSlot(root as object, area as object, hasChannel as boolean) as object

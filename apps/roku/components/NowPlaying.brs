@@ -260,7 +260,7 @@ sub songButton(index as integer)
         if v.side = side then side = ""
         songSide(side)
     else if index = 2
-        shuffleSongs(mix)
+        mixSongs()
         if v.side = "queue" then v.line = mix.index
     else if index = 3 or index = 5
         playSong(nextSongIndex(mix,index-4),true)

@@ -92,7 +92,9 @@ sub paintLit()
     lit = m.lit
     if lit = invalid then return
     if lit.lit <> true then return
-    if lit.slots = invalid
+    if lit.area <> invalid
+        lit.edges.visible = m.menu = invalid
+    else if lit.slots = invalid
         focusAction(lit,true)
     else
         paintOptions(lit,lit.rows,lit.index)

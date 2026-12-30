@@ -93,6 +93,35 @@ sub forgetAccount()
     m.posters = []
 end sub
 
+' A list entry waits for OK to be let go, as holding it opens the menu.
+sub holdOK()
+    dropHold()
+    m.hold = m.top.createChild("Timer")
+    m.hold.duration = m.look.durations.holdDelay/1000
+    m.hold.observeField("fire","heldOK")
+    m.hold.control = "start"
+end sub
+
+sub dropHold()
+    if m.hold = invalid then return
+    m.hold.control = "stop"
+    m.top.removeChild(m.hold)
+    m.hold = invalid
+end sub
+
+sub heldOK()
+    if m.hold = invalid then return
+    dropHold()
+    entryHeld()
+end sub
+
+function letGo(key as string) as boolean
+    if key <> "OK" or m.hold = invalid then return false
+    dropHold()
+    entryChosen()
+    return true
+end function
+
 sub checkPictures()
     loaded = 0
     pending = 0
@@ -114,7 +143,8 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "video" then return videoKey(key, press)
-    if not press then return false
+    if not press then return letGo(key)
+    dropHold()
     if m.song <> invalid and songKey(key) then return true
     if m.tv <> invalid then return liveKey(key)
     if m.pageName = "music" then return musicKey(key)

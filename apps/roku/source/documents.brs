@@ -91,6 +91,10 @@ function nextDocument(d as object) as dynamic
     if d.inFlight = true or d.documents.count() = 0 then return invalid
     job = d.documents[0]
     d.inFlight = true
+    if job.document = "playlist"
+        request = playlistRequest(job)
+        return {kind:"document",turn:job.turn,url:job.server+request.path,auth:job.auth,body:request.body,method:request.method}
+    end if
     if job.document = "plan"
         path = job.edit.path
     else if job.document = "configuration"
@@ -152,6 +156,12 @@ function documentAnswer(d as object,status as integer,data as dynamic) as dynami
     d.inFlight = false
     job = d.documents[0]
     refused = false
+    if job.document = "playlist"
+        result = playlistAnswer(job,status,data)
+        if result = invalid then return invalid
+        d.documents.shift()
+        return {kind:"entryChange",turn:job.turn,index:job.index,status:result}
+    end if
     if job.stage = "write"
         if status < 200 or status >= 300
             job.stage = "check"

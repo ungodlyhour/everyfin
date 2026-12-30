@@ -80,9 +80,33 @@ function songPoint(song as object) as double
     return song.offset+song.node.position
 end function
 
-function songQueue(items as object, index as integer) as object
-    return {items:items,index:index,loop:0,failures:0}
+' A queue holds what is near. A longer list has a source, which says where the rest comes from.
+function songQueue(items as object, index as integer, source = invalid as dynamic) as object
+    return {items:items,index:index,loop:0,failures:0,source:source}
 end function
+
+function queueHasMore(queue as object) as boolean
+    if queue.source = invalid then return false
+    return queue.source.asked <> true and queue.source.next < queue.source.total
+end function
+
+' The next part comes well before the last song that is here. A shuffled queue stays as it is.
+function queueRunsOut(queue as object) as boolean
+    return queueHasMore(queue) and queue.original = invalid and queue.index+10 >= queue.items.count()
+end function
+
+sub extendQueue(queue as object, songs as object, received as integer)
+    source = queue.source
+    source.asked = false
+    source.next += received
+    if received = 0 then source.total = source.next
+    queue.items.append(songs)
+    if queue.items.count() <= 300 or queue.index < 150 then return
+    for i = 1 to 100
+        queue.items.shift()
+    end for
+    queue.index -= 100
+end sub
 
 function nextSongIndex(queue as object, by as integer, automatic = false as boolean,failed = false as boolean) as integer
     if automatic and queue.loop = 2 then return queue.index

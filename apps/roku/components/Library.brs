@@ -83,9 +83,9 @@ sub focusNavigation(active as integer)
     nav.strip.translation = [-nav.offset * m.scale,0]
 end sub
 
-function posterColumns() as integer
+function gridColumns(shape = "poster" as string) as integer
     s = m.s
-    return int((s.canvas.w - 2 * s.gutter + s.cardGap) / (s.poster.w + s.cardGap))
+    return int((s.canvas.w - 2 * s.gutter + s.cardGap) / (s[shape].w + s.cardGap))
 end function
 
 sub openLibrary(index as integer)
@@ -97,7 +97,7 @@ sub openLibrary(index as integer)
         return
     end if
     if index = m.libraries.count()+2
-        m.grid = libraryList({name:m.words.favorites},posterColumns())
+        m.grid = libraryList({name:m.words.favorites},gridColumns())
         m.grid.place = index
         m.grid.heart = true
         m.grid.row = 0
@@ -118,7 +118,8 @@ sub openLibrary(index as integer)
         enterLive(index)
         return
     end if
-    m.grid = libraryList(m.libraries[index - 2],posterColumns())
+    library = m.libraries[index - 2]
+    m.grid = libraryList(library,gridColumns(gridShape(library)))
     m.grid.place = index
     showLibrary()
 end sub
@@ -232,7 +233,8 @@ sub drawGrid()
     s = m.s
     shelf = m.catalog
     row = int(g.index / g.columns)
-    stepY = s.poster.h + s.gridGap
+    shape = gridShape(g.view)
+    stepY = s[shape].h + s.gridGap
     if g.names then stepY += s.gridCaption
     stepX = (s.canvas.w - 2 * s.gutter + s.cardGap) / g.columns
     scroll = row * stepY
@@ -269,8 +271,8 @@ sub drawGrid()
         end if
         tile.root.visible = true
         if tile.id <> item.id
-            if item.type = "Series" and isMap(item.userData) then item.count = item.userData.unplayedItemCount
-            bindTile(tile,item,{kind:"library",shape:"poster"})
+            item.count = unwatchedIn(item)
+            bindTile(tile,item,{kind:"library",shape:shape})
             if not libraryCard(item) then tile.detail.text = m.words.nothing_to_play
         end if
         tile.root.translation = [(s.gutter + (index mod g.columns) * stepX) * m.scale,(s.gridTop + int(index / g.columns) * stepY - scroll) * m.scale]
@@ -506,7 +508,7 @@ end function
 sub openLibraryCard(item as object, play as boolean)
     if not libraryCard(item)
         openMenu(item.name,[{name:m.words.nothing_to_play}])
-    else if item.type = "BoxSet" or item.type = "Playlist"
+    else if item.type = "BoxSet"
         m.turn++
         m.grid = contentGrid(m.grid,item)
         showLibrary()

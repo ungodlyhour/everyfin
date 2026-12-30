@@ -145,9 +145,9 @@ function completePlan(data as object) as boolean
 end function
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "songMark" then return true
+    if kind = "songMark" or kind = "entryChange" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
-    if kind = "records" or kind = "tracks" or kind = "public" or kind = "row" or kind = "segments"
+    if kind = "queue" or kind = "records" or kind = "tracks" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
@@ -172,9 +172,10 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "signIn" then return validCard(data.user) and usableText(data.accessToken)
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
-    if kind = "library" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
+    if kind = "entryRight" then return data.canEdit <> invalid
+    if kind = "library" or kind = "entries" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
     if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
-    if kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "browse" or kind = "soon" or kind = "similar" or kind = "example"
+    if kind = "lineup" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "browse" or kind = "soon" or kind = "similar" or kind = "example"
         return type(data.items) = "roArray"
     end if
     if kind = "title"

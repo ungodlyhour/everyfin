@@ -11,6 +11,7 @@
   <script type="text/brightscript" uri="pkg:/components/Preferences.brs"/>
   <script type="text/brightscript" uri="pkg:/source/answers.brs"/>
   <script type="text/brightscript" uri="pkg:/source/documents.brs"/>
+  <script type="text/brightscript" uri="pkg:/source/playlists.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/home.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/profile.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
@@ -52,7 +53,9 @@
   <script type="text/brightscript" uri="pkg:/components/LiveBar.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Numbers.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/plans.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/entries.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Options.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Entries.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Agenda.brs"/>
   <script type="text/brightscript" uri="pkg:/components/LiveRows.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Programme.brs"/>

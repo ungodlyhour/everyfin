@@ -28,6 +28,18 @@ function libraryList(view as object, columns as integer) as object
     return {view:view, columns:columns, section:0, tool:0, focus:"bar", order:"SortName", descending:false, filter:"", names:true, letter:0, pages:{}, index:0, size:columns * 3}
 end function
 
+' How much of a series, a collection or a playlist of films is left to watch.
+function unwatchedIn(item as object) as dynamic
+    if not isMap(item.userData) or (item.type = "Playlist" and heardList(item)) then return invalid
+    if item.type <> "Series" and item.type <> "BoxSet" and item.type <> "Playlist" then return invalid
+    return item.userData.unplayedItemCount
+end function
+
+function gridShape(view as object) as string
+    if view.kind = "Playlist" then return "square"
+    return "poster"
+end function
+
 function contentGrid(parent as object, item as object) as object
     grid = libraryList({contents:item.type,series:false,id:item.id,name:item.name},parent.columns)
     grid.place = parent.place

@@ -47,6 +47,8 @@ sub main()
     planEditChecks()
     livePageChecks()
     liveRowChecks()
+    entryPageChecks()
+    longQueueChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1305,6 +1307,154 @@ function cardsFixture(ids as object, last as integer) as object
     end for
     return {items:items}
 end function
+
+' Answers what the page has asked for last, as the server would for a list with these entries.
+sub giveEntries(names as object, kind = "Movie" as string)
+    items = []
+    for each name in names
+        items.push({id:lcase(name),name:name,type:kind,runTimeTicks:600000000#})
+    end for
+    entriesReply({kind:"entries",index:m.top.request.index,data:{items:items,totalRecordCount:items.count()}},true)
+    if m.details.agenda = invalid then drawEntries()
+end sub
+
+function placesOf(list as object) as string
+    names = []
+    for i = 0 to agendaCount(list)-1
+        names.push(agendaEntry(list,i).name)
+    end for
+    return names.join(" ")
+end function
+
+sub openEntries(mediaType as string)
+    openLiveFixture(true)
+    m.tv = invalid
+    m.pageName = "loading"
+    m.user = "one"
+    m.autoPlay = false
+    m.mix = invalid
+    m.nowPlaying = invalid
+    m.item = editableTitle({id:"list",name:"Evening",type:"Playlist",mediaType:mediaType,runTimeTicks:1800000000#})
+    prepareEntries()
+end sub
+
+sub entryPageChecks()
+    openEntries("Video")
+    check(m.top.request.kind = "entryRight" and instr(1,m.top.request.url,"/Playlists/list/Users/one") > 0,"the page asks whether the list may be changed")
+    m.top.request = {index:0}
+    giveEntries(["A","B","C","D"])
+    page = m.details
+    list = page.agenda
+    check(not page.side and page.choices.count() = 3 and placesOf(list) = "A B C D","the entries are chosen first, beside what can be done with all of them")
+    check(page.facts.text = "4 "+m.words.items_other.replace("{count} ","")+" · "+durationText(1800000000#,m.words),"it says how many there are and how long they are")
+    entriesKey("down")
+    entryHeld()
+    check(m.menu.choices.count() = 2 and m.menu.choices[0].entry = "play","someone who may not change it is offered no change")
+    entriesKey("back")
+    m.top.reply = {kind:"entryRight",turn:m.turn,index:0,status:404}
+    onReply()
+    check(m.pageName = "title" and not page.canEdit,"a list of someone else stays open")
+    entriesReply({kind:"entryRight",index:0,data:{canEdit:true}},true)
+    entryHeld()
+    check(m.menu.choices.count() = 4 and not list.edges.visible,"with the right to it, an entry can be moved and taken out")
+    entriesKey("down")
+    entriesKey("OK")
+    check(m.menu = invalid and list.carried <> invalid and list.edges.visible,"Move takes the entry up")
+    entriesKey("down")
+    entriesKey("down")
+    check(placesOf(list) = "A C D B" and list.index = 3,"the others make room for it")
+    entriesKey("back")
+    check(placesOf(list) = "A B C D" and list.index = 1 and list.carried = invalid,"Back puts it where it came from")
+    useEntry(page,"carry")
+    entriesKey("up")
+    entriesKey("OK")
+    edit = m.top.request.edit
+    check(m.top.request.document = "playlist" and edit.item = "b" and edit.first = 1 and edit.last = 0 and page.placing,"OK sends its new place")
+    check(placesOf(list) = "B A C D","it stays there while the server hears of it")
+    m.top.request = {}
+    playEntries(0)
+    check(m.top.request.kind = invalid,"nothing plays while its place is uncertain")
+    m.top.reply = {kind:"entryChange",turn:m.turn,index:0,status:200}
+    onReply()
+    check(m.pageName = "title" and m.top.request.kind = "entries" and placesOf(list) = "B A C D","the old page stays in sight until the new one is here")
+    giveEntries(["B","A","C","D"])
+    check(placesOf(list) = "B A C D" and list.carried = invalid and not page.placing,"then the server's order counts")
+    list.index = 3
+    useEntry(page,"remove")
+    check(m.top.request.edit.last = invalid and m.top.request.edit.first = 3,"taking out names the entry and its place")
+    entriesReply({kind:"entryChange",index:0},true)
+    giveEntries(["B","A","C"])
+    check(agendaCount(list) = 3 and list.index = 2,"the highlight moves to the entry before")
+    useEntry(page,"carry")
+    entriesKey("up")
+    entriesKey("OK")
+    entriesReply({kind:"entryChange",index:0},false)
+    check(m.menu <> invalid and placesOf(list) = "B C A","a refused change is told")
+    giveEntries(["B","A","C"])
+    check(placesOf(list) = "B A C","and the order is as it was")
+    closeMenu()
+    playEntries(1)
+    check(m.top.request.kind = "lineup" and instr(1,m.top.request.url,"startIndex=1&limit=100") > 0,"films play from the chosen one on")
+    entriesKey("left")
+    entriesKey("down")
+    page.lining = false
+    entriesKey("OK")
+    check(instr(1,m.top.request.url,"startIndex=0&limit=300") > 0 and page.mixed,"Shuffle takes the whole list")
+    openEntries("Video")
+    m.top.request = {index:0}
+    giveEntries([])
+    check(m.details.side and m.details.choices.count() = 1 and m.details.empty.text = m.words.nothing_in_it,"an empty list has only More")
+    m.item = invalid
+    m.details = invalid
+end sub
+
+sub longQueueChecks()
+    openEntries("Audio")
+    m.top.request = {index:0}
+    names = []
+    for i = 0 to 49
+        names.push("S"+i.toStr())
+    end for
+    giveEntries(names,"Audio")
+    m.details.book.total = 400
+    songs = loadedSongs(m.details.book,45)
+    queue = songQueue(songs.items,songs.index,{path:"/list?a=1",next:songs.next,total:400})
+    check(queue.index = 45 and queue.items.count() = 50 and queueRunsOut(queue),"the rest of a long list is asked for before the songs run out")
+    queue.index = 20
+    check(not queueRunsOut(queue),"but not long before")
+    m.mix = queue
+    m.trackSerial = 1
+    askQueue(50)
+    check(m.top.request.url = m.server+"/list?a=1&startIndex=50&limit=50" and not queueRunsOut(queue),"each part is asked for once")
+    part = {items:[]}
+    for i = 50 to 99
+        part.items.push({id:i.toStr(),name:i.toStr(),type:"Audio"})
+    end for
+    queueReply({index:m.mix.serial-1,data:part},true)
+    check(queue.items.count() = 50,"a part for an older queue is left out")
+    queueReply({index:m.mix.serial,data:part},true)
+    check(queue.items.count() = 100 and queue.source.next = 100,"the songs that came play after the others")
+    queue.index = 95
+    askQueue(50)
+    queueReply({index:m.mix.serial},false)
+    check(queueRunsOut(queue),"a lost part is asked for again at the next song")
+    mixSongs()
+    check(m.mix.shuffling and instr(1,m.top.request.url,"limit=200") > 0,"Shuffle takes three hundred songs of a long list")
+    part = {items:[]}
+    for i = 100 to 299
+        part.items.push({id:i.toStr(),name:i.toStr(),type:"Audio"})
+    end for
+    queueReply({index:m.mix.serial,data:part},true)
+    check(queue.items.count() = 300 and queue.original <> invalid and queue.index = 0 and not queueRunsOut(queue),"and mixes them all, with the one that plays first")
+    mixSongs()
+    check(queue.original = invalid and queue.index = 95,"turned off, the old order is back")
+    queue.index = 290
+    extendQueue(queue,part.items,200)
+    check(queue.items.count() = 400 and queue.index = 190 and queue.items[190].id = "290","songs from long ago make room for new ones")
+    m.mix = invalid
+    m.item = invalid
+    m.details = invalid
+end sub
 
 sub liveRowChecks()
     openLiveFixture(true)

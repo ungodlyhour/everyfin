@@ -203,6 +203,10 @@ sub onReply()
         data = invalid
         ok = false
     end if
+    if kind = "queue"
+        queueReply(reply,ok)
+        return
+    end if
     if kind = "lyrics" or kind = "songMark"
         songReply(reply,ok)
         return
@@ -308,6 +312,8 @@ sub onReply()
         showReply(reply, ok)
     else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark" or kind = "browse"
         titleReply(reply, ok)
+    else if kind = "entries" or kind = "entryRight" or kind = "lineup" or kind = "entryChange"
+        if m.item <> invalid and entryList(m.item) then entriesReply(reply,ok)
     else if kind = "home"
         m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
@@ -379,6 +385,10 @@ sub onReply()
         else
             signedIn(account)
         end if
+    else if kind = "title" and entryList(data)
+        m.retry = invalid
+        m.item = editableTitle(data)
+        prepareEntries()
     else if kind = "title" and (playable(data) or seriesTitle(data))
         m.retry = invalid
         m.item = editableTitle(data)

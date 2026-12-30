@@ -192,7 +192,7 @@ sub openLiveCard(item as object, play as boolean)
         return
     end if
     disposeLive()
-    anchor = libraryList({series:false},posterColumns())
+    anchor = libraryList({series:false},gridColumns())
     anchor.place = tv.place
     anchor.returnToRecordings = true
     m.grid = anchor

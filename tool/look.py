@@ -355,6 +355,16 @@ def read(client=CLIENT):
         ruleWidth=measure("screens/live_tv/series_rule_screen", r"_optionsWidth = (\d+)", "series options"),
         rulePicture=measure("screens/live_tv/series_rules_view", r"_picture = Size\((\d+)", "series picture width"),
         ruleHeight=measure("screens/live_tv/series_rules_view", r"_picture = Size\(\d+, (\d+)", "series picture height"),
+        rowInset=measure("components/row_list", r"static const _padding = (\d+)\.0;", "picture row margin"),
+        rowSpace=measure("components/row_list", r"spacing: isNarrow \? \d+ : (\d+),\n          children: \[\n            ClipRRect", "words beside a picture"),
+        rowRadius=measure("components/row_list", r"ClipRRect\(\s+borderRadius: BorderRadius.circular\((\d+)\)", "corners of a picture in a row"),
+        rowLine=measure("components/row_list", r"spacing: isTight \? _tightGap : (\d+)", "lines beside a picture"),
+        songEntry=measure("screens/details/playlist_screen", r"_square = Size.square\((\d+)", "song in a playlist"),
+        filmEntry=dict(w=measure("screens/details/playlist_screen", r"_wide = Size\((\d+)", "film in a playlist"),
+                       h=measure("screens/details/playlist_screen", r"_wide = Size\(\d+, (\d+)", "height of a film in a playlist")),
+        splitPicture=measure("components/split_page", r"SizedBox\(height: (\d+)\),\s+_buildWords", "space below the picture"),
+        splitFacts=measure("components/split_page", r"SizedBox\(height: (\d+)\),\s+DetailText\(widget.facts", "space above the facts"),
+        splitActions=measure("components/split_page", r"EdgeInsetsDirectional.only\(start: 16, bottom: (\d+)\)", "space above the actions"),
         pictureGap=measure("components/row_list", r"margin: EdgeInsets.only\(bottom: isNarrow \? \d+ : (\d+)\)", "space between picture rows"),
         channelPicture=dict(w=measure("screens/live_tv/channel_screen", r"_picture = Size\((\d+)", "channel picture width"),
                             h=measure("screens/live_tv/channel_screen", r"_picture = Size\(\d+, (\d+)", "channel picture height")),
@@ -378,9 +388,13 @@ def read(client=CLIENT):
         channelList=dict(showing, x=beside + sizes["side"], w=right - beside - sizes["side"] - sizes["timerInset"]),
         seriesList=dict(x=sizes["gutter"], w=right - sizes["gutter"], inset=sizes["gap"], extent=sizes["ruleHeight"] + sizes["listExtra"],
                         h=sizes["ruleHeight"] + sizes["listExtra"] - sizes["pictureGap"]),
+        **{name: dict(x=sizes["gutter"] + sizes["side"] + sizes["splitGap"], w=right - sizes["gutter"] - sizes["side"] - sizes["splitGap"], inset=0,
+                      extent=high + sizes["listExtra"], h=high + sizes["listExtra"] - sizes["pictureGap"])
+           for name, high in (("songList", sizes["songEntry"]), ("filmList", sizes["filmEntry"]["h"]))},
     )
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
+    durations["holdDelay"] = measure("constants", r"const holdDelay = Duration\(milliseconds: (\d+)\);", "press and hold")
     durations["noticeDuration"] = measure("constants", r"const noticeDuration = Duration\(seconds: (\d+)\);", "message time") * 1000
     line = (client / (timeline + ".dart")).read_text()
     for key, pattern in (("track", "line"), ("trackRange", r"between\(first, last\)")):

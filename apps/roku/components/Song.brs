@@ -7,10 +7,48 @@ sub listenToSong(item as object, playKey as boolean)
     startQueue(musicCards([item],true),0,not playKey)
 end sub
 
-sub startQueue(items as object, index as integer, open = true as boolean)
+sub startQueue(items as object, index as integer, open = true as boolean, source = invalid as dynamic)
     stopSong()
-    m.mix = songQueue(items,index)
+    m.mix = songQueue(items,index,source)
     playSong(index,open)
+end sub
+
+sub askQueue(limit as integer)
+    m.queueSerial = nextSerial(m.queueSerial)
+    m.mix.serial = m.queueSerial
+    m.mix.source.asked = true
+    ask("queue",partOf(m.mix.source.path,m.mix.source.next,limit),invalid,m.mix.serial)
+end sub
+
+function nextSerial(before as dynamic) as integer
+    if before = invalid then return 1
+    return before+1
+end function
+
+sub queueReply(reply as object, ok as boolean)
+    if m.mix = invalid or m.mix.serial <> reply.index then return
+    if ok
+        extendQueue(m.mix,musicCards(reply.data,true),itemsOf(reply.data).count())
+    else
+        m.mix.source.asked = false
+    end if
+    if m.mix.shuffling = true
+        m.mix.shuffling = false
+        shuffleSongs(m.mix)
+    end if
+    v = m.nowPlaying
+    if v <> invalid and v.side = "queue" and not v.browsing then v.line = m.mix.index
+    paintSong()
+end sub
+
+' Of a long list, three hundred songs are mixed.
+sub mixSongs()
+    if m.mix.original = invalid and queueHasMore(m.mix) and m.mix.items.count() < 300
+        m.mix.shuffling = true
+        askQueue(300-m.mix.items.count())
+    else
+        shuffleSongs(m.mix)
+    end if
 end sub
 
 sub playSong(index as integer, open as boolean)
@@ -21,8 +59,7 @@ sub playSong(index as integer, open as boolean)
     detachSong()
     m.mix.index = index
     item = m.mix.items[index]
-    if m.trackSerial = invalid then m.trackSerial = 0
-    m.trackSerial++
+    m.trackSerial = nextSerial(m.trackSerial)
     session = m.info.getRandomUUID().replace("-","")
     rate = "320000"
     if isMap(m.current) and m.current.musicRate <> invalid then rate = m.current.musicRate
@@ -31,6 +68,7 @@ sub playSong(index as integer, open as boolean)
     if item.runTimeTicks <> invalid then m.song.length = int(item.runTimeTicks/10000000#)
     openAudio(0)
     ask("lyrics","/Audio/"+item.id+"/Lyrics",invalid,m.trackSerial)
+    if queueRunsOut(m.mix) then askQueue(50)
     songSign()
     if open then showSong()
 end sub

@@ -18,6 +18,8 @@ sub main()
     growingChecks()
     planChecks()
     agendaChecks()
+    playlistChecks()
+    entryChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -622,6 +624,137 @@ sub planChecks()
         said.push(line)
     end for
     check(said.join(",") = "Record=New,Skip=On,Channel=One,Time=About 20:15,Keep=4 episodes,Early=1 minute,Late=On time,No rule","every option of a rule shows what is in force")
+end sub
+
+' Plays the server: names an entry after its title and takes the first with that name, also for the one it goes behind.
+function afterChange(order as string, hidden as string, edit as object) as string
+    ids = order.split(" ")
+    job = {document:"playlist",user:"a",edit:edit}
+    edit.list = "l"
+    result = invalid
+    asked = []
+    while result = invalid
+        request = playlistRequest(job)
+        asked.push(request.path)
+        if asked.count() > 12 then return "endless"
+        if request.method = "DELETE"
+            kept = []
+            for each id in ids
+                if id <> edit.item then kept.push(id)
+            end for
+            ids = kept
+            result = playlistAnswer(job,204,invalid)
+        else if request.body <> invalid
+            if request.body["Ids"] <> invalid
+                ids = request.body["Ids"]
+            else
+                target = val(request.path.split("/Move/")[1])
+                moveOnServer(ids,hidden,edit.item,target)
+            end if
+            result = playlistAnswer(job,204,invalid)
+        else if asked.count() = 1
+            answer = {}
+            answer["ItemIds"] = []
+            answer["ItemIds"].append(ids)
+            result = playlistAnswer(job,200,answer)
+        else
+            seen = []
+            for each id in ids
+                if instr(1,hidden,id) = 0 then seen.push({id:id})
+            end for
+            result = playlistAnswer(job,200,{items:seen,totalRecordCount:seen.count()})
+        end if
+    end while
+    if result <> 200 then return result.toStr()
+    return ids.join(" ")
+end function
+
+sub moveOnServer(ids as object, hidden as string, item as string, target as integer)
+    seen = []
+    here = -1
+    for i = 0 to ids.count()-1
+        if instr(1,hidden,ids[i]) = 0 then seen.push(ids[i])
+        if here < 0 and ids[i] = item then here = i
+    end for
+    behind = seen[intAtLeast(target-1,0)]
+    ids.delete(here)
+    place = 0
+    if target > 0
+        for i = 0 to ids.count()-1
+            if ids[i] = behind
+                place = i+1
+                exit for
+            end if
+        end for
+        if behind = item then place = here+1
+    end if
+    kept = []
+    kept.append(ids)
+    ids.clear()
+    for i = 0 to kept.count()
+        if i = place then ids.push(item)
+        if i < kept.count() then ids.push(kept[i])
+    end for
+end sub
+
+sub playlistChecks()
+    check(afterChange("a b c d","",{item:"d",first:3,last:0}) = "d a b c","an entry goes to the top")
+    check(afterChange("a b c d","",{item:"b",first:1,last:0}) = "b a c d","and up by one")
+    check(afterChange("a b c a","",{item:"a",first:3,last:0}) = "a a b c","of two alike, the chosen one moves")
+    check(afterChange("a b c a","",{item:"a",first:0,last:2}) = "b c a a","also down")
+    check(afterChange("a b c a","",{item:"a",first:3}) = "a b c","taking one of two out leaves the other")
+    check(afterChange("a b c","",{item:"b",first:1}) = "a c","what is there once is taken out by its name")
+    check(afterChange("a b c","",{item:"x",first:1,last:0}) = "a b c","what someone else took out is left alone")
+    check(afterChange("a b c","",{item:"b",first:1,last:1}) = "a b c","staying in place asks for nothing")
+    check(afterChange("a h b h a","h",{item:"a",first:2}) = "409","two alike in a list with hidden titles are not touched, or those would be gone for everyone")
+    steps = playlistSteps({list:"l",item:"a",first:0,last:1},["a","h","i","b"],[0,3],false)
+    check(steps.count() = 3 and steps[2].path = "/Playlists/l/Items/a/Move/1","on its way down each request passes one hidden title")
+    left = {unplayedItemCount:3}
+    check(unwatchedIn({type:"BoxSet",userData:left}) = 3 and unwatchedIn({type:"Playlist",mediaType:"Video",userData:left}) = 3,"collections and playlists say how much is left")
+    check(unwatchedIn({type:"Playlist",mediaType:"Audio",userData:left}) = invalid and unwatchedIn({type:"Movie",userData:left}) = invalid and unwatchedIn({type:"Series"}) = invalid,"music does not")
+    check(gridShape({kind:"Playlist"}) = "square" and gridShape({kind:"BoxSet"}) = "poster" and gridShape({}) = "poster","playlists have square covers")
+    check(afterChange("a h b c","h",{item:"b",first:1}) = "a h c","a hidden title stays when another is taken out")
+    job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
+    check(playlistAnswer(job,500,invalid) = 502,"without the order nothing is changed")
+    job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
+    check(playlistAnswer(job,200,{itemIds:["a",7]}) = 502,"nor with a broken one")
+    d = {documents:[{kind:"document",document:"playlist",turn:3,index:0,server:"s",user:"a",auth:"x",edit:{list:"l",item:"b",first:0}}]}
+    request = nextDocument(d)
+    check(request.url = "s/Playlists/l" and request.kind = "document" and nextDocument(d) = invalid,"a change to a playlist waits its turn with the other documents")
+    check(documentAnswer(d,200,{itemIds:["b"]}) = invalid and nextDocument(d).url = "s/Playlists/l/Items?limit=0&userId=a","it goes on until it is done")
+    check(documentAnswer(d,200,{items:[],totalRecordCount:1}) = invalid,"everything is in sight")
+    request = nextDocument(d)
+    check(request.method = "DELETE" and request.url = "s/Playlists/l/Items?entryIds=b","the entry is named")
+    reply = documentAnswer(d,204,invalid)
+    check(reply.kind = "entryChange" and reply.status = 200 and reply.turn = 3 and d.documents.count() = 0,"then the page hears of it")
+end sub
+
+sub entryChecks()
+    words = {items_one:"{count} item",items_other:"{count} items",runtime_minutes:"{minutes}m",runtime_hours:"{hours}h {minutes}m",runtime_whole_hours:"{hours}h"}
+    check(entryFacts(1,{},words) = "1 item" and entryFacts(3,{runTimeTicks:3600000000#},words) = "3 items · 6m","one item is not several")
+    line = entryWords({type:"Audio",name:"Aria",artists:["Bach","Gould","Third"],album:"Variations",runTimeTicks:350000000#},true,words)
+    check(line.name = "Aria" and line.detail = "Bach · Gould · Variations" and line.length = "0:35","a song names two artists, its album and the exact length")
+    line = entryWords({type:"Episode",name:"Boats",seriesName:"Harbour",parentIndexNumber:1,indexNumber:2,runTimeTicks:1200000000#},false,words)
+    check(line.name = "Harbour" and line.detail = "S1 E2 · Boats" and line.length = "2m","an episode names its series first")
+    check(entryWords({type:"Movie",name:"Spring",productionYear:2019},false,words).detail = "2019","a film names its year")
+    order = ""
+    for i = 0 to 4
+        order += carriedFrom(i,{first:1,last:3}).toStr()+carriedFrom(i,{first:3,last:1}).toStr()+" "
+    end for
+    check(order = "00 23 31 12 44 ","the others make room up and down")
+    book = entryBook(60)
+    book.total = 200
+    for each part in ["0","1","3"]
+        items = []
+        for i = 0 to 49
+            kind = "Audio"
+            if i = 10 then kind = "Movie"
+            items.push({id:part+"-"+i.toStr(),name:"n",type:kind})
+        end for
+        book.pages[part] = {items:items}
+    end for
+    songs = loadedSongs(book,60)
+    check(songs.items.count() = 98 and songs.next = 100 and songs.items[songs.index].id = "1-11","the queue begins with what stands around the chosen song and leaves out what is no song")
 end sub
 
 sub agendaChecks()
