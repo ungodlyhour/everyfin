@@ -100,11 +100,7 @@ end sub
 sub renewShelves()
     tv = m.tv
     view = tv.list
-    for each shelf in view.shelves
-        for each tile in shelf.tiles
-            tile.id = invalid
-        end for
-    end for
+    bindAgain(view.shelves)
     if tv.tab <> "programmes" or view.remaining > 0 or tv.watch.totalMilliseconds()-view.askedAt < 60000 then return
     for each row in view.rows
         for each item in row.items

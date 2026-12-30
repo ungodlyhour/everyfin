@@ -148,11 +148,7 @@ sub useRows(lists as object, complete = true as boolean)
     if m.pageName = "home"
         m.row = keepSelection(m.rows, m.row, rows)
         m.rows = rows
-        for each shelf in m.shelves
-            for each tile in shelf.tiles
-                tile.id = invalid
-            end for
-        end for
+        bindAgain(m.shelves)
         refreshHome()
         return
     end if

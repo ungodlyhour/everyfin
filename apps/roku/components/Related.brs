@@ -71,13 +71,7 @@ sub titleReply(reply as object, ok as boolean)
             if m.item.type = "Season"
                 refreshSeason()
             else
-                for each shelf in m.detailsView.shelves
-                    if shelf <> invalid
-                        for each tile in shelf.tiles
-                            tile.id = invalid
-                        end for
-                    end if
-                end for
+                bindAgain(m.detailsView.shelves)
                 layoutTitle()
             end if
         end if

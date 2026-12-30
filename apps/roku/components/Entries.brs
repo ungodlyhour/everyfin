@@ -86,9 +86,7 @@ sub drawEntries()
     s = m.s
     page = m.details
     book = page.book
-    for each key in book.pages.keys()
-        if book.pages[key].items = invalid then book.pages.delete(key)
-    end for
+    dropPending(book)
     page.lining = false
     m.detailsView = {}
     titleFace(m.page)

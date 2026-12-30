@@ -240,10 +240,7 @@ sub layoutTitle()
         if shelf.area.visible
             layoutShelf(shelf, row, i, y, m.details.section = i + 1)
         else
-            for each tile in shelf.tiles
-                tile.poster.uri = ""
-                tile.id = invalid
-            end for
+            clearShelf(shelf)
         end if
         y += heights[i]
     end for

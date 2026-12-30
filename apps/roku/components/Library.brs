@@ -150,9 +150,7 @@ sub showLibrary()
     g.parts = invalid
     g.mixing = false
     g.gathering = false
-    for each key in g.pages
-        if g.pages[key].items = invalid then g.pages[key] = invalid
-    end for
+    dropPending(g)
     m.catalog = {tabs:[],letters:"#ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
     if g.heading = invalid
         drawNavigation()
@@ -390,13 +388,29 @@ end function
 
 sub drawGrid()
     g = m.grid
-    s = m.s
-    shelf = m.catalog
-    row = int(g.index / g.columns)
-    shape = listShape(g)
+    kind = "library"
+    if g.sections[g.section].music = true then kind = "music"
     names = g.left.names
-    stepY = s[shape].h + s.gridGap
-    if names then stepY += s.gridCaption
+    lit = paintPosters(m.catalog,g,{kind:kind,shape:listShape(g),names:names,active:g.focus = "cards"})
+    message = ""
+    if not names and lit <> invalid
+        message = lit.name.text
+        if lit.detail.text <> "" then message += " · " + lit.detail.text
+    end if
+    nameCard(message)
+end sub
+
+function posterStep(shape as string, names as boolean) as integer
+    height = m.s[shape].h + m.s.gridGap
+    if names then height += m.s.gridCaption
+    return height
+end function
+
+' Posters in rows and columns, those of the one in use first as far as the list goes on. Returns that one.
+function paintPosters(shelf as object, g as object, style as object) as dynamic
+    s = m.s
+    row = int(g.index / g.columns)
+    stepY = posterStep(style.shape,style.names)
     stepX = (s.canvas.w - 2 * s.gutter + s.cardGap) / g.columns
     scroll = row * stepY
     if g.total <> invalid
@@ -434,25 +448,18 @@ sub drawGrid()
         tile.root.visible = true
         if tile.id <> item.id
             item.count = unwatchedIn(item)
-            kind = "library"
-            if g.sections[g.section].music = true then kind = "music"
-            bindTile(tile,item,{kind:kind,shape:shape})
+            bindTile(tile,item,style)
             if not libraryCard(item) then tile.detail.text = m.words.nothing_to_play
         end if
         tile.root.translation = [(s.gutter + (index mod g.columns) * stepX) * m.scale,(s.gridTop + int(index / g.columns) * stepY - scroll) * m.scale]
-        tile.name.visible = names and item.type <> "MusicGenre"
-        tile.detail.visible = names
-        zoomTile(tile,index = g.index and g.focus = "cards")
+        tile.name.visible = style.names and item.type <> "MusicGenre"
+        tile.detail.visible = style.names
+        zoomTile(tile,index = g.index and style.active)
         if index = g.index then lit = tile
     end for
-    message = ""
-    if not names and lit <> invalid
-        message = lit.name.text
-        if lit.detail.text <> "" then message += " · " + lit.detail.text
-    end if
-    nameCard(message)
     if move <> 0 and abs(move) <= stepY then glide(shelf.stack,shelf.scroll,0,move)
-end sub
+    return lit
+end function
 
 ' Without titles below the cards, the one in use has its name beside the tools.
 sub nameCard(message as string)
@@ -518,6 +525,17 @@ sub chooseSection(index as integer)
     drawList()
 end sub
 
+' What a tile and the marks count on. A place whose title is gone stays empty.
+sub readyCards(items as object)
+    for each item in items
+        if item = invalid then continue for
+        numberEntry(item)
+        item.caption = ""
+        if not isMap(item.userData) then item.userData = {}
+        if isMap(item.imageTags) then item.primary = item.imageTags.primary
+    end for
+end sub
+
 sub libraryReply(reply as object, ok as boolean)
     g = m.grid
     data = reply.data
@@ -532,14 +550,7 @@ sub libraryReply(reply as object, ok as boolean)
             else
                 items = inOrder(g.ids,reply.index,g.size,items)
             end if
-            for each item in items
-                if item <> invalid
-                    numberEntry(item)
-                    item.caption = ""
-                    if not isMap(item.userData) then item.userData = {}
-                    if isMap(item.imageTags) then item.primary = item.imageTags.primary
-                end if
-            end for
+            readyCards(items)
             g.pages[key] = {items:items}
         else
             g.pages[key] = {failed:true}

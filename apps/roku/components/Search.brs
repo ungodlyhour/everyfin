@@ -245,10 +245,7 @@ sub layoutResults(move = 0 as integer)
     for j = i to view.shelves.count()-1
         shelf = view.shelves[j]
         shelf.area.visible = false
-        for each tile in shelf.tiles
-            tile.poster.uri = ""
-            tile.id = invalid
-        end for
+        clearShelf(shelf)
     end for
     glide(view.stack,view.scroll,0,move)
 end sub

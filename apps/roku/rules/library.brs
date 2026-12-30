@@ -47,6 +47,13 @@ function pageKey(grid as object, index as integer) as string
     return int(index / grid.size).toStr()
 end function
 
+' What was still on its way when its page was left does not come any more.
+sub dropPending(grid as object)
+    for each key in grid.pages.keys()
+        if grid.pages[key].items = invalid then grid.pages.delete(key)
+    end for
+end sub
+
 function gridCard(grid as object, index as integer) as dynamic
     page = grid.pages[pageKey(grid,index)]
     if page = invalid or page.items = invalid then return invalid

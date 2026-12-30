@@ -242,3 +242,13 @@ sub clearShelf(shelf as object)
         tile.id = invalid
     end for
 end sub
+
+' The same titles with other marks. Every tile looks at its own again.
+sub bindAgain(shelves as object)
+    for each shelf in shelves
+        if shelf = invalid then continue for
+        for each tile in shelf.tiles
+            if tile <> invalid then tile.id = invalid
+        end for
+    end for
+end sub
