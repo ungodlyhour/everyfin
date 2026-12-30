@@ -3,6 +3,7 @@ function videoLibraries(answer as dynamic) as object
     for each view in itemsOf(answer)
         if not validCard(view) or view.collectionType = invalid then continue for
         kind = lcase(view.collectionType)
+        if kind = "livetv" then places.push({id:view.id,name:view.name,live:true})
         if kind = "movies" or kind = "tvshows" then places.push({id:view.id, name:view.name, series:kind = "tvshows"})
     end for
     return places

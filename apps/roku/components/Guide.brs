@@ -1,0 +1,335 @@
+sub showListing()
+    tv = m.tv
+    if tv.list <> invalid then m.page.removeChild(tv.list.root)
+    s = m.s
+    root = panel(m.page,0,0,s.canvas.w,s.canvas.h)
+    root.color = m.c.background
+    view = {root:root,tabs:[],tools:[],rows:[],times:[]}
+    tv.list = view
+    if tv.player = invalid
+        if tv.navigation = invalid
+            tv.navigation = m.page.createChild("Group")
+            drawNavigation(tv.navigation)
+        else
+            m.page.removeChild(tv.navigation)
+            m.page.appendChild(tv.navigation)
+        end if
+    else
+        tv.focus = "cells"
+        label(root,m.words.guide,s.gutter,s.titleTop,s.side,m.t.title)
+    end if
+    x = s.gutter-s.actionInset
+    for each name in [m.words.guide,m.words.programmes,m.words.channels]
+        section = actionButton(root,{label:name},x,s.topBar,true)
+        view.tabs.push(section)
+        x += section.width + s.quietGap
+    end for
+    y = s.topBar+s.navHeight+s.guideLeft
+    filterName = m.words.all_channels
+    if tv.filter then filterName = m.words.favorites
+    tools = [{key:"filter",label:filterName,icon:"filter"},{key:"number",label:m.words.channel_number,icon:"number"}]
+    x = s.gutter
+    if tv.tab = 0
+        tools[1].label = ""
+        tools.unshift({key:"date",label:dayName(tv.start),icon:"date"})
+        tools.push({key:"settings",label:"",icon:"settings"})
+        x = 0
+        view.name = label(root,"",s.gutter,y,s.summaryWidth,m.t.programme)
+        view.facts = label(root,"",s.gutter,y+s.avatar+s.border,s.summaryWidth,m.t.small)
+        view.facts.color = m.c.text
+        view.story = label(root,"",s.gutter,y+s.guideRow+s.overlap,s.summaryWidth,m.t.small,2)
+        view.story.vertAlign = "top"
+    end if
+    tray = place(root,"Group",0,y)
+    for each tool in tools
+        control = actionButton(tray,tool,x,0)
+        view.tools.push(control)
+        x += control.width+s.toolGap
+    end for
+    view.y = y + s.buttonHeight + s.listTop
+    if tv.tab = 0
+        tray.translation = [(s.canvas.w-s.gutter-x+s.toolGap)*m.scale, y*m.scale]
+        y += s.programmeBand
+        view.y = y + s.guideHeader
+        view.x = s.gutter - s.guideLeft + s.station
+        view.width = s.canvas.w - view.x
+        view.day = label(root,"",s.gutter,y+s.barHeight,s.station,m.t.guideDay)
+        for i = 0 to 4
+            mark = label(root,"",view.x+i*view.width/5,y+s.barHeight,view.width/5,m.t.guideTime)
+            view.times.push(mark)
+        end for
+        label(root,chr(m.icons.arrowRight),s.canvas.w-s.icon,y+s.smallGap,s.icon,m.t.icon)
+        label(root,chr(m.icons.arrowLeft),view.x-s.icon-s.badgeGap,y+s.smallGap,s.icon,m.t.icon).color = m.c.surfaceRaised
+        view.layer = root.createChild("Group")
+        view.hand = panel(root,view.x,view.y,1,s.canvas.h-view.y)
+        view.hand.color = m.c.accent
+        view.dot = picture(root,0,0,s.lineInset,s.lineInset,"dot-" + m.density)
+        view.dot.blendColor = m.c.accent
+    end if
+    view.message = label(root,"",s.gutter,s.rowsTop,s.titleWidth,m.t.heading)
+    drawListing()
+end sub
+
+function slotTime(stamp as integer) as string
+    text = clockTime(guideIso(stamp))
+    if not m.tv.twelve then return text
+    parts = text.split(":")
+    hour = int(val(parts[0]))
+    suffix = " am"
+    if hour >= 12 then suffix = " pm"
+    return ((hour+11) mod 12+1).toStr() + ":" + parts[1] + suffix
+end function
+
+function dayName(stamp as integer) as string
+    day = CreateObject("roDateTime")
+    day.fromSeconds(stamp)
+    day.toLocalTime()
+    today = CreateObject("roDateTime")
+    today.fromSeconds(m.tv.now)
+    today.toLocalTime()
+    if day.getDayOfMonth() = today.getDayOfMonth() and day.getMonth() = today.getMonth() then return m.words.today
+    today.fromSeconds(m.tv.now+86400)
+    today.toLocalTime()
+    if day.getDayOfMonth() = today.getDayOfMonth() and day.getMonth() = today.getMonth() then return m.words.tomorrow
+    return day.getDayOfMonth().toStr() + "/" + day.getMonth().toStr()
+end function
+
+sub drawListing()
+    tv = m.tv
+    view = tv.list
+    if view = invalid and tv.side = invalid then return
+    rows = 6
+    if tv.side <> invalid or tv.tab = 0 then rows = 7
+    if tv.top > tv.row then tv.top = tv.row
+    if tv.top+rows <= tv.row then tv.top = tv.row-rows+1
+    if tv.top+rows > tv.channels.count() then tv.top = intAtLeast(tv.channels.count()-rows,0)
+    planGuide()
+    if tv.side <> invalid
+        drawChannels(tv.side,true)
+        return
+    end if
+    if tv.player = invalid
+        active = -1
+        if tv.focus = "bar" then active = tv.place
+        focusNavigation(active)
+        m.time.text = slotTime(tv.now)
+    end if
+    for i = 0 to view.tabs.count()-1
+        focusAction(view.tabs[i],tv.focus = "tabs" and tv.tab = i)
+        if tv.tab = i and tv.focus <> "tabs" then view.tabs[i].caption.color = m.c.text
+    end for
+    for i = 0 to view.tools.count()-1
+        focusAction(view.tools[i],tv.focus = "tools" and tv.tool = i)
+    end for
+    view.message.text = ""
+    if tv.channels.count() = 0 then view.message.text = m.words.channels_none
+    if tv.tab <> 0
+        drawChannels(view,false)
+        return
+    end if
+    s = m.s
+    view.day.text = dayName(tv.start)
+    for i = 0 to view.times.count()-1
+        view.times[i].text = slotTime(tv.start+i*1800)
+    end for
+    view.hand.visible = tv.start <= tv.now
+    view.dot.visible = view.hand.visible
+    x = view.x + (tv.now-tv.start)*view.width/guideSpan()
+    view.hand.translation = [x*m.scale,view.y*m.scale]
+    view.dot.translation = [(x-s.smallGap)*m.scale,(view.y-s.lineInset)*m.scale]
+    for i = 0 to 7
+        if i = view.rows.count()
+            root = place(view.layer,"Group",0,view.y+i*s.guideRow)
+            num = label(root,"",s.gutter,s.guideLeft,s.channelWidth,m.t.guideName)
+            logo = picture(root,s.gutter+s.channelWidth,s.badgeGap,s.channelArt,s.stripLogoHeight)
+            fallback = label(root,"",s.gutter+s.channelWidth,s.guideLeft,s.station-s.channelWidth-s.actionInset,m.t.small)
+            view.rows.push({root:root,number:num,logo:logo,cells:[],fallback:fallback})
+        end if
+        row = view.rows[i]
+        index = tv.top+i
+        row.root.visible = index < tv.channels.count()
+        if not row.root.visible then continue for
+        station = tv.channels[index]
+        if row.id <> station.id then bindStation(row,station)
+        selected = tv.focus = "cells" and tv.row = index
+        if row.start = tv.start and row.selected = selected and row.cursor = tv.cursor and row.version = tv.version then continue for
+        row.start = tv.start
+        row.selected = selected
+        row.cursor = tv.cursor
+        row.version = tv.version
+        cells = showsBetween(tv,index,tv.start,guideSpan())
+        edge = tv.start
+        n = 0
+        for each cell in cells
+            if cell.first > edge then n = paintCell(row,n,edge,cell.first,invalid)
+            if cell.last <= edge then continue for
+            n = paintCell(row,n,edge,cell.last,cell)
+            edge = cell.last
+        end for
+        if edge < tv.start+guideSpan() then n = paintCell(row,n,edge,tv.start+guideSpan(),invalid)
+        while n < row.cells.count()
+            row.cells[n].root.visible = false
+            n++
+        end while
+    end for
+    drawBand()
+end sub
+
+sub bindStation(row as object, station as object)
+    row.id = station.id
+    row.start = invalid
+    row.number.text = station.number
+    row.logo.uri = ""
+    if row.fallback <> invalid then row.fallback.text = ""
+    if station.tag <> invalid
+        logo = row.logo
+        logo.loadDisplayMode = "scaleToFit"
+        logo.loadWidth = logo.width
+        logo.loadHeight = logo.height
+        logo.uri = m.server + "/Items/" + station.id + "/Images/Primary?format=Png&tag=" + station.tag + "&maxWidth=" + int(logo.width).toStr() + "&maxHeight=" + int(logo.height).toStr()
+    else
+        if row.fallback <> invalid then row.fallback.text = station.name
+    end if
+end sub
+
+function paintCell(row as object, index as integer, first as integer, last as integer, cell as dynamic) as integer
+    tv = m.tv
+    view = tv.list
+    s = m.s
+    if last > tv.start+guideSpan() then last = tv.start+guideSpan()
+    x = (first-tv.start)*view.width/guideSpan()
+    width = (last-first)*view.width/guideSpan()
+    gap = s.guideGap
+    if width < gap*2 then gap = width/2
+    width -= gap
+    focused = row.selected and tv.cursor >= first and tv.cursor < last
+    if index = row.cells.count()
+        root = place(row.root,"Group",0,0)
+        fill = panel(root,0,0,1,s.guideRow-s.guideGap)
+        name = label(root,"",s.guideInset,0,1,m.t.guideName)
+        shape = {root:root,fill:fill,name:name}
+        if m.smooth
+            shape.leftEnd = picture(root,0,0,s.guideRadius,s.guideRow-s.guideGap)
+            shape.rightEnd = picture(root,0,0,s.guideRadius,s.guideRow-s.guideGap)
+        end if
+        row.cells.push(shape)
+    end if
+    tile = row.cells[index]
+    tile.root.visible = true
+    tile.root.translation = [(view.x+x)*m.scale,0]
+    pixels = intAtLeast(int(width*m.scale+.5),1)
+    tone = "surface"
+    ink = m.c.text
+    if first <= tv.now and last > tv.now then tone = "surfaceRaised"
+    if last <= tv.now then ink = m.c.textMuted
+    if focused
+        tone = "focus"
+        ink = m.c.onFocus
+    end if
+    tile.fill.color = m.c[tone]
+    a = 0
+    b = 0
+    if m.smooth
+        if tile.tone <> tone
+            tile.leftEnd.uri = "pkg:/images/guide-"+tone+"-left-"+m.density+".png"
+            tile.rightEnd.uri = "pkg:/images/guide-"+tone+"-right-"+m.density+".png"
+            tile.tone = tone
+        end if
+        radius = int(s.guideRadius*m.scale+.5)
+        if pixels > 2*radius
+            a = radius
+            b = radius
+            if cell <> invalid and cell.first < tv.start then a = 0
+            if cell <> invalid and cell.last > tv.start+guideSpan() then b = 0
+        end if
+        tile.leftEnd.visible = a > 0
+        tile.rightEnd.visible = b > 0
+        tile.rightEnd.translation = [pixels-b,0]
+        tile.fill.translation = [a,0]
+    end if
+    tile.fill.width = pixels-a-b
+    name = m.words.no_guide
+    detail = ""
+    badge = ""
+    if cell <> invalid
+        name = cell.name
+        if width > s.buttonHeight
+            detail = cell.detail
+            if cell.live and tv.showLive then badge = m.words.live
+            if cell.fresh and tv.showNew then badge = m.words.new
+        end if
+    else if tv.blocks[scheduleKey(tv.top,tv.start)] = invalid
+        name = ""
+    end if
+    planned = cell <> invalid and cell.timer <> invalid and width > s.buttonHeight
+    if planned
+        if tile.mark = invalid
+            tile.mark = picture(tile.root,0,0,s.guideInset,s.guideInset,"dot-"+m.density)
+            tile.mark.blendColor = m.c.recording
+        end if
+        tile.mark.translation = [(width-s.actionInset)*m.scale,s.gap*m.scale]
+    end if
+    if tile.mark <> invalid then tile.mark.visible = planned
+    tile.name.color = ink
+    tile.name.text = name
+    tile.name.visible = width > s.guideInset*2
+    tile.name.width = intAtLeast(int((width-2*s.guideInset)*m.scale),1)
+    if planned then tile.name.width -= s.actionInset*m.scale
+    y = s.gridGap
+    extra = detail <> "" or badge <> ""
+    if extra
+        y = s.badgeGap
+        if tile.detail = invalid
+            tile.badge = label(tile.root,"",s.guideInset,s.avatar-s.overlap,s.buttonHeight,m.t.detail)
+            tile.detail = label(tile.root,"",s.guideInset,s.avatar-s.overlap,s.station,m.t.detail)
+        end if
+        offset = 0
+        if badge <> "" then offset = textWidth(badge,m.t.detail)+s.badgeGap
+        tile.detail.text = detail
+        tile.detail.color = m.c.textMuted
+        tile.detail.translation = [(s.guideInset+offset)*m.scale,(s.avatar-s.overlap)*m.scale]
+        tile.detail.width = intAtLeast(int(tile.name.width-offset*m.scale),1)
+        tile.badge.text = badge
+        tile.badge.color = m.c.accent
+        if focused
+            tile.detail.color = ink
+            tile.badge.color = ink
+        end if
+    end if
+    if tile.detail <> invalid
+        tile.detail.visible = extra and width > 2*s.actionInset
+        tile.badge.visible = extra
+    end if
+    tile.name.translation = [s.guideInset*m.scale,y*m.scale]
+    return index+1
+end function
+
+sub drawBand()
+    tv = m.tv
+    view = tv.list
+    if tv.tab <> 0 or tv.channels.count() = 0 then return
+    cell = atTime(showsBetween(tv,tv.row,tv.cursor,1),tv.cursor)
+    station = tv.channels[tv.row]
+    view.facts.text = station.number
+    view.name.text = station.name
+    view.story.text = ""
+    if cell = invalid then return
+    view.name.text = cell.name
+    parts = [slotTime(cell.first)+"–"+slotTime(cell.last),station.name]
+    if cell.detail <> "" then parts.push(cell.detail)
+    seconds = cell.last-cell.first
+    minutes = int(seconds/60)
+    if minutes >= 60
+        parts.push(m.words.runtime_hours.replace("{hours}",int(minutes/60).toStr()).replace("{minutes}",(minutes mod 60).toStr()))
+    else
+        parts.push(durationText(positionTicks(seconds),m.words))
+    end if
+    view.facts.text = parts.join("   ")
+    if cell.live and tv.showLive then view.facts.text = m.words.live+"   "+view.facts.text
+    if tv.summaries[cell.id] <> invalid
+        view.story.text = tv.summaries[cell.id]
+    else if tv.readId <> cell.id
+        tv.readId = cell.id
+        tv.readAt = tv.watch.totalMilliseconds()+m.look.durations.backdropDelay
+    end if
+end sub

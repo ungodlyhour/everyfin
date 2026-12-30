@@ -102,6 +102,7 @@ sub newPage(name as string)
     m.avatar = invalid
     m.avatarEdge = invalid
     m.nav = invalid
+    m.navRoot = m.page
     m.catalog = invalid
     m.backdrop = invalid
     m.delay = invalid

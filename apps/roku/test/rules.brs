@@ -9,6 +9,8 @@ end sub
 sub main()
     m.total = 0
     m.failed = 0
+    guideChecks()
+    tunerChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -414,4 +416,76 @@ sub searchChecks()
     stream = songStream("https://test","a","device")
     check(instr(1,stream,"/Audio/a/stream.mp3?") > 0 and instr(1,stream,"api_key") = 0, "a song asks for an MP3 stream with credentials kept in the header")
     check(searchKinds({series:true},false).join(",") = "Series,Episode", "a series library keeps other places out until Everywhere")
+end sub
+
+sub guideChecks()
+    list = []
+    for each number in ["1","10","10.1","10.2","7","70"]
+        list.push({number:number,id:number,name:"TV"})
+    end for
+    check(numberMatches(list,"001").more, "one waits for a possible ten")
+    parts = numberMatches(list,"10.")
+    check(parts.rows.count() = 2 and parts.rows[0] = 2, "a point offers every subchannel")
+    check(numberMatches(list,"010.2").exact = 3, "a padded subchannel tunes directly")
+    check(numberMatches(list,"777").rows.count() = 0, "an unknown number does not visit seven")
+    check(numberMatches(list,"70").more = false, "a complete channel goes at once")
+    check(guideBlock(1800123456) = 1800115200, "the guide shares one four-hour block across rows")
+    cells = [{first:0,last:3600},{first:3600,last:3610},{first:3610,last:5000}]
+    check(atTime(cells,3600).last = 3610, "a ten-second programme gets its own stop")
+    check(guideStep(cells,3599,1) = 3600 and guideStep(cells,3610,-1) = 3609, "left and right reach the shortest bulletin")
+    check(atTime(cells,5000) = invalid, "an empty channel can be chosen after the last show")
+    check(guideWindow(299) = 290 and guideWindow(3) = 0, "the guide has room for the last of 300 channels")
+    first = guideTime("2026-12-30T20:00:00Z")
+    batch = {ids:["a","b"],start:first}
+    request = guideRequest("user",batch)
+    check(guideTime(request.minEndDate) = first+1 and guideTime(request.maxStartDate) = first+14399 and not request.enableImages and not request.enableTotalRecordCount,"a block includes programmes already on without covers or a count")
+    concert = {id:"c",name:"Concert",channelId:"a",startDate:guideIso(first-60),endDate:guideIso(first+900)}
+    rows = guideRows([concert,{id:"broken",channelId:"a",name:"No time"}, {id:"other",channelId:"z"}],batch)
+    check(rows.a.count() = 1 and rows.b.count() = 0 and rows.z = invalid,"listings from another channel and missing times do not upset the guide")
+    tv = {channels:[{id:"a"},{id:"b"}],blocks:{},now:first,words:{record:"start",recording_cancel:"cancel",recording_stop:"stop"}}
+    tv.blocks[scheduleKey(0,first)] = {rows:rows}
+    tv.blocks[scheduleKey(0,first-1)] = {rows:rows}
+    check(showsBetween(tv,0,first-30,120).count() = 1 and showsBetween(tv,1,first-30,120).count() = 0,"a programme across two blocks appears only once")
+    cell = rows.a[0]
+    check(recordChoice(tv,cell) = invalid,"a viewer without permission cannot record")
+    tv.canRecord = true
+    check(recordChoice(tv,cell).label = "start","a programme can be recorded while it is on")
+    cell.timer = "running"
+    check(recordChoice(tv,cell).label = "stop","a running recording offers Stop")
+    tv.now = cell.first-1
+    check(recordChoice(tv,cell).label = "cancel","a future recording offers Cancel")
+    tv.now = cell.last
+    check(recordChoice(tv,cell) = invalid,"a programme that ended has no recording button")
+    check(guideWindow(127) = 120, "only ten nearby rows share a batch")
+    check(liveTarget(25,2,30,-40) = 2 and liveTarget(20,2,30,40) = 27, "the seek stays inside the available list")
+    check(liveTarget(29,2,30,40) = 29, "returning to live never skips backwards")
+    check(tuneReady(399) = false and tuneReady(400), "a held key opens only the final channel after 400 milliseconds")
+end sub
+
+sub tunerChecks()
+    lease = {server:"base",index:3}
+    check(tunerRelease(lease) = invalid, "Back while a channel opens does not guess at its stream number")
+    lease.stream = openedStream({MediaSources:[{liveStreamId:"late"}]}).liveStreamId
+    returned = tunerRelease(lease)
+    check(returned.url = "base/LiveStreams/Close?liveStreamId=" and returned.tag = "late", "a late opening goes back by number")
+    check(tunerRelease(lease) = invalid, "a second Back cannot close another viewer's tuner")
+    lease = {server:"base",stream:"our",busy:true,report:{LiveStreamId:"our",PlaySessionId:"session"}}
+    check(tunerRelease(lease) = invalid, "stop waits for the start report")
+    lease.busy = false
+    returned = tunerRelease(lease)
+    check(returned.url = "base/Sessions/Playing/Stopped" and returned.body.liveStreamId = "our" and returned.body.playSessionId = "session", "watching gives back the tuner and the conversion together")
+    check(tunerRelease(lease) = invalid, "an answered stop cannot be sent twice")
+    path = liveAddress("/master.m3u8?api_key=secret&AllowAudioStreamCopy=true&LiveStreamId=test",true)
+    check(path = "/master.m3u8?LiveStreamId=test&AllowAudioStreamCopy=false&AllowVideoStreamCopy=false","a retry keeps the stream number, drops credentials and converts both tracks")
+    lf = chr(10)
+    base = "https://server/videos/id/master.m3u8?VideoCodec=h264"
+    master = "#EXTM3U"+lf+"#EXT-X-STREAM-INF:BANDWIDTH=2000"+lf
+    check(liveList(master+"main.m3u8",base).child = "https://server/videos/id/main.m3u8","the player asks for the existing live conversion")
+    check(liveList(master+"/main.m3u8",base).child = "https://server/main.m3u8","a rooted list stays on the same server")
+    check(liveList(master+"https://other/main.m3u8",base).child = invalid,"a list cannot send the session to a different server")
+    playlist = "#EXTM3U"+lf+"#EXTINF:2.5,"+lf+"0.ts"+lf+"#EXTINF:2,"+lf+"1.ts"
+    check(liveList(playlist,base).length = 4.5, "only the time in listed pieces can be played")
+    check(liveList("Not ready",base).length = 0, "an empty channel can be tried again before handing it to the player")
+    places = videoLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
+    check(places[1].live and places[2].series,"Live TV keeps its place between the person's libraries")
 end sub

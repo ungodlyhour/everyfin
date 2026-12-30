@@ -18,7 +18,11 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     transfer.setUrl(url)
     if request.method = "DELETE" then transfer.setRequest("DELETE")
     if request.auth <> invalid then transfer.addHeader("Authorization", request.auth)
-    transfer.addHeader("Accept", "application/json")
+    if request.kind = "liveList"
+        transfer.addHeader("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, */*")
+    else
+        transfer.addHeader("Accept", "application/json")
+    end if
     if request.body = invalid
         started = transfer.asyncGetToString()
     else
@@ -30,6 +34,13 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
         kind: request.kind, turn: request.turn, index: request.index, dial:request.dial
     }
     if request.kind = "probe" then call.timeout = 3500
+    if request.kind = "liveList"
+        call.url = request.url
+        call.timeout = 60000
+    end if
+    if request.lease <> invalid
+        call.lease = request.lease
+    end if
     if started
         pending[transfer.getIdentity().toStr()] = call
     else
@@ -38,6 +49,9 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
 end sub
 
 sub deliver(scene as dynamic, delivery as object, call as object, status as integer, answer as dynamic)
+    if call.lease <> invalid
+        if not tunerAnswer(call,answer,delivery.port,delivery.pending,delivery) then return
+    end if
     if call.kind = "progress"
         if not reportSettled(delivery, status, delivery.clock.totalMilliseconds()) then return
     end if

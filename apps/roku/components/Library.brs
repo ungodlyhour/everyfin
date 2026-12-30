@@ -1,17 +1,19 @@
-sub drawNavigation()
+sub drawNavigation(parent = invalid as dynamic)
+    if parent = invalid then parent = m.page
+    m.navRoot = parent
     s = m.s
-    m.avatar = picture(m.page, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar)
-    m.avatarEdge = picture(m.page, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar, "avatar-" + m.density)
+    m.avatar = picture(m.navRoot, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar)
+    m.avatarEdge = picture(m.navRoot, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar, "avatar-" + m.density)
     if m.face <> invalid
         loadPicture(m.avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
     else
-        label(m.page, chr(m.icons.person), s.gutter, s.navTop + s.gap, s.avatar, m.t.icon)
+        label(m.navRoot, chr(m.icons.person), s.gutter, s.navTop + s.gap, s.avatar, m.t.icon)
     end if
     drawPlaces()
-    m.time = label(m.page, clockTime(), s.canvas.w - s.gutter - s.navWidth, s.navTop + s.gap, s.navWidth, m.t.fact)
+    m.time = label(m.navRoot, clockTime(), s.canvas.w - s.gutter - s.navWidth, s.navTop + s.gap, s.navWidth, m.t.fact)
     m.time.horizAlign = "right"
     m.time.color = m.c.textMuted
-    timer = m.page.createChild("Timer")
+    timer = m.navRoot.createChild("Timer")
     timer.duration = 30
     timer.repeat = true
     timer.observeField("fire","refreshTime")
@@ -20,16 +22,16 @@ end sub
 
 sub drawPlaces()
     s = m.s
-    if m.nav <> invalid then m.page.removeChild(m.nav.window)
+    if m.nav <> invalid then m.navRoot.removeChild(m.nav.window)
     leftEdge = s.gutter + s.avatar + s.gap
-    window = place(m.page,"Group",leftEdge,s.navTop)
+    window = place(m.navRoot,"Group",leftEdge,s.navTop)
     width = s.canvas.w - s.gutter - s.navWidth - leftEdge
     window.clippingRect = [0,0,width * m.scale,s.navHeight * m.scale]
     strip = window.createChild("Group")
     m.nav = {window:window, strip:strip, width:width, places:[], offset:0}
     names = [m.words.home]
     for each view in m.libraries
-        names.push(view.name)
+        if view.live = true then names.push(m.words.live_tv) else names.push(view.name)
     end for
     m.nav.search = actionButton(strip,{key:"search",icon:"search",label:""},0,0,true)
     x = m.nav.search.width + s.quietGap
@@ -50,6 +52,7 @@ sub focusNavigation(active as integer)
     if active = 0 then m.avatarEdge.uri = "pkg:/images/avatar-focus-" + m.density + ".png"
     current = 1
     if m.grid <> invalid then current = m.grid.place
+    if m.tv <> invalid then current = m.tv.place
     focusAction(nav.search,active = -2)
     if m.pageName = "search"
         current = -2
@@ -73,6 +76,11 @@ sub openLibrary(index as integer)
         m.grid = invalid
         m.bar = 1
         if m.rows.count() > 0 then drawHome() else showPeople()
+        return
+    end if
+    if m.libraries[index-2].live = true
+        m.grid = invalid
+        enterLive(index)
         return
     end if
     s = m.s

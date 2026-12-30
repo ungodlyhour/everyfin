@@ -32,6 +32,15 @@
   <script type="text/brightscript" uri="pkg:/components/Search.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Keyboard.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Song.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/guide.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/live.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Live.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Guide.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Channels.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Watch.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/LiveBar.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Numbers.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Timers.brs"/>
   <!-- trial -->
   <script type="text/brightscript" uri="pkg:/rules/look.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Home.brs"/>

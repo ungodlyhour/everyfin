@@ -286,6 +286,27 @@ def read(client=CLIENT):
         quietGap=measure(buttons, r"get _gap => widget.isQuiet \? (\d+) :", "quiet spacing"),
         iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
     )
+    guide = "screens/live_tv/guide_painter"
+    channels = "screens/live_tv/channel_list"
+    sizes.update(
+        guideRow=measure(guide, r"const rowHeight = (\d+)", "guide row"),
+        guideHeader=measure(guide, r"const headerHeight = (\d+)", "guide times"),
+        programmeBand=measure("screens/live_tv/programme_band", r"const height = (\d+)", "programme heading"),
+        guideLeft=measure("screens/live_tv/guide_view", r"const inset = (\d+)", "channel inset"),
+        channelWidth=measure(channels, r"width: (\d+),", "channel number"),
+        channelArt=measure(channels, r"ChannelLogo.*Size\((\d+),", "channel image"),
+        channelPanel=measure("components/panel", r"_ => (\d+),", "list over a channel"),
+        guideRadius=measure(guide, r"const Radius.circular\((\d+)\)", "guide corners"),
+        guideGap=measure(guide, r"const gap = (\d+)", "guide spacing"),
+        guideInset=measure(guide, r"const _inset = (\d+)", "programme margin"),
+        guideBadge=measure(guide, r"const _roomForBadges = (\d+)", "programme badges"),
+        station=measure(guide, r"const _usual = (\d+)", "channel column"),
+        channelRow=measure(channels, r"const extent = (\d+)", "channel row"),
+        channelGap=measure(channels, r"margin: const EdgeInsets.only\(bottom: (\d+)\)", "channel row spacing"),
+        channelProgress=measure(channels, r"width: (\d+), child: ProgressLine", "channel progress"),
+        stripLogo=measure("screens/live_tv/live_controls", r"size: const Size\((\d+),", "channel logo width"),
+        stripLogoHeight=measure("screens/live_tv/live_controls", r"size: const Size\(\d+, (\d+)\)", "channel logo height"),
+    )
     timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
     durations["controlsTimeout"] = timeout * 1000
     line = (client / (timeline + ".dart")).read_text()
@@ -297,6 +318,12 @@ def read(client=CLIENT):
     alpha = measure(timeline, r"Palette.accent.withValues\(alpha: 0\.(\d\d)\)", "target colour")
     palette["target"] = palette["accent"] + f"{round(255 * alpha / 100):02X}"
     typefaces = styles(theme, palette)
+    typefaces["guideName"] = dict(typefaces["label"], fontSize=measure(guide, r"_Ink.name: .*fontSize: (\d+)", "guide name"))
+    typefaces["guideDay"] = dict(typefaces["small"], fontWeight=700, color=palette["text"],
+                                  fontSize=measure(guide, r"_Ink.day: .*fontSize: (\d+)", "guide day"))
+    typefaces["guideTime"] = dict(typefaces["small"], fontSize=typefaces["guideDay"]["fontSize"])
+    typefaces["programme"] = dict(typefaces["heading"], height=1.2,
+                                   fontSize=measure("screens/live_tv/programme_band", r"heading.copyWith\(fontSize: (\d+)", "programme title"))
     inset = measure(buttons, r"vertical: (\d+)\)", "button padding")
     sizes["gridButton"] = round(2 * inset + typefaces["label"]["height"] * typefaces["label"]["fontSize"])
     typefaces["fact"] = dict(typefaces["small"], fontSize=measure("components/facts_line", r"small.copyWith\(fontSize: (\d+)\)", "facts"))

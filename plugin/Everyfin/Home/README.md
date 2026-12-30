@@ -2,7 +2,7 @@
 
 `GET /everyfin/api/home/1` gives the signed-in person [their first rows](../../examples/home/rows.json).
 An app can ask at start without waiting for `about`. A server without this version answers 404.
-An empty home is a success with an empty `rows` list. The same answer includes film and series `libraries` for the bar,
+An empty home is a success with an empty `rows` list. The same answer includes film, series and live TV `libraries` for the bar,
 in the order of `/UserViews`. Each has just `id`, `name` and `collectionType`. Leaving a library out of
 the latest rows does not hide its place in the bar. Older answers without this field need `/UserViews`.
 
@@ -24,7 +24,7 @@ A grouped view takes its new titles from the accessible folders in the group.
 
 Each row holds up to twenty cards. Use `id`, `type` (Movie, Episode or Program) and `name`.
 Other fields are optional. The heading uses the series and episode numbers, year, running time, ratings,
-picture dimensions, up to 200 characters of the summary and, for programmes, times and channel.
+picture dimensions, up to 200 characters of the summary and, for programmes, times, `channelId` and `channelName` when visible.
 The user's mark gives position and watched state. Ask Jellyfin for the pictures at display size with the
 supplied tags (`primary`, `thumb`, `backdrop`, `seriesPrimary` and the person's `face`). A parent backdrop
 uses `parentBackdropItemId`. A grouped card opens `seriesId` when the person can see the series, even

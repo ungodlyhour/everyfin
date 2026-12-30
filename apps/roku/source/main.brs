@@ -19,7 +19,7 @@ sub main()
     scene.boot = boot
 
     pending = {}
-    delivery = {sending:false, reports:[], clock:CreateObject("roTimespan")}
+    delivery = {pending:pending,port:port,sending:false, reports:[], clock:CreateObject("roTimespan")}
     closing = invalid
     while true
         timeout = 0
@@ -33,6 +33,14 @@ sub main()
             request = event.getData()
             if request.kind = "exit"
                 closing = CreateObject("roTimespan")
+                screen.close()
+                scene = invalid
+            else if request.kind = "liveOpen" or request.kind = "liveStart" or request.kind = "livePulse" or request.kind = "liveLeave"
+                if closing = invalid then tunerMessage(request,port,pending,scene,delivery)
+            else if request.kind = "liveList"
+                if closing = invalid and delivery.tuner <> invalid and delivery.tuner.index = request.index
+                    sendRequest(request,port,pending,scene,delivery)
+                end if
             else if request.kind = "snapshot" or request.kind = "progress"
                 rememberPlayback(delivery, request)
             else if request.kind = "searchPreferences"
@@ -55,15 +63,24 @@ sub main()
                 pending.delete(key)
                 answer = invalid
                 status = event.getResponseCode()
-                if status = 200 and event.getString() <> "" then answer = parseJson(event.getString())
+                if status = 200 and event.getString() <> ""
+                    if call.kind = "liveList"
+                        answer = liveList(event.getString(),call.url)
+                    else
+                        answer = parseJson(event.getString())
+                    end if
+                end if
                 deliver(scene, delivery, call, status, answer)
             end if
         end if
-        if closing <> invalid then closePlayback(delivery)
+        if closing <> invalid
+            closePlayback(delivery)
+            returnTuner(delivery.tuner,port,pending,delivery)
+        end if
         for each key in pending.keys()
             call = pending[key]
             if closing <> invalid and call.kind = "progress" then call.timeout = 500
-            if call.clock.totalMilliseconds() >= call.timeout
+            if call.kind <> "liveOpen" and call.clock.totalMilliseconds() >= call.timeout
                 call.transfer.asyncCancel()
                 pending.delete(key)
                 deliver(scene, delivery, call, 0, invalid)
@@ -71,6 +88,6 @@ sub main()
         end for
         report = nextReport(delivery, delivery.clock.totalMilliseconds())
         if report <> invalid then sendRequest(report, port, pending, scene, delivery)
-        if closing <> invalid and mayLeave(delivery, closing.totalMilliseconds()) then return
+        if closing <> invalid and not waitingForTuner(pending) and mayLeave(delivery, closing.totalMilliseconds()) then return
     end while
 end sub

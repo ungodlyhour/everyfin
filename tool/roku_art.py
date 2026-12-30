@@ -21,11 +21,15 @@ def png(width, height, pixel):
             + chunk(b"IDAT", zlib.compress(body, 9)) + chunk(b"IEND", b""))
 
 
-def rounded(w, h, radius, border, ground, focus):
+def rounded(w, h, radius, border, ground, focus, filled=False):
     def pixel(x, y):
         dx = max(0, radius + border - min(x, w - x - 1) - 0.5)
         dy = max(0, radius + border - min(y, h - y - 1) - 0.5)
         d = math.hypot(dx, dy) - radius
+        if filled:
+            if d < 0:
+                return *ground, 255
+            return *focus, round(255 * min(1, max(0, border + .5 - d)))
         if focus is None:
             return *ground, round(255 * min(1, max(0, .5 - d)))
         if d > border and ground is None:
@@ -105,6 +109,20 @@ def pictures():
                 art[f"images/{name}-{suffix}.png"] = rounded(w, h, factor * radius, border, black, white if active else black)
         height = round(scale * sizes["wide"]["h"])
         art[f"images/shared-{suffix}.png"] = png(1, height, lambda x, y: (*black, round(102 + 102 * y / height)))
+        for size, width in (("side", sizes["channelPanel"] - 2 * sizes["titleTop"]),
+                            ("list", sizes["canvas"]["w"] - 2 * sizes["gutter"])):
+            art[f"images/station-{size}-{suffix}.png"] = rounded(
+                round(scale * (width + 2 * sizes["gridGap"])), round(scale * (sizes["channelRow"] - sizes["channelGap"])),
+                (sizes["radius"] - sizes["border"]) * scale, sizes["border"] * scale, rgb("surfaceRaised"), white, filled=True)
+        for tone in ("surface", "surfaceRaised", "focus"):
+            h = round(scale * (sizes["guideRow"] - sizes["guideGap"]))
+            r = round(scale * sizes["guideRadius"])
+            for side in ("left", "right"):
+                def guide_end(x, y):
+                    dx = r - x - .5 if side == "left" else x + .5
+                    dy = max(0, r - min(y, h - 1 - y) - .5)
+                    return *rgb(tone), round(255 * min(1, max(0, r + .5 - math.hypot(dx, dy))))
+                art[f"images/guide-{tone}-{side}-{suffix}.png"] = png(r, h, guide_end)
         for tone in ("surface", "surfaceRaised", "focus", "behindHdr", "behindCinemaSound"):
             badge = tone not in ("surfaceRaised", "focus")
             height = round(scale * sizes["badgeHeight" if badge else "buttonHeight"])

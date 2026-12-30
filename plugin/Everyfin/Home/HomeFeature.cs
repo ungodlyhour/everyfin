@@ -47,11 +47,19 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
         return slots.Distinct().Where(section => section is HomeSectionType.Resume or HomeSectionType.LiveTv or HomeSectionType.NextUp or HomeSectionType.LatestMedia);
     }
 
+    internal static bool ShowPlace(string? kind, User user) => kind?.ToLowerInvariant() switch
+    {
+        "movies" or "tvshows" => true,
+        "livetv" => user.HasPermission(PermissionKind.EnableLiveTvAccess),
+        _ => false,
+    };
+
     private object Describe(BaseItem item, User user, int count, BaseItem file)
     {
         string? Tag(ImageType kind) => item.GetImageInfo(kind, 0) is { } image ? pictures.GetImageCacheTag(item, image) : null;
         var episode = item as Episode;
         var programme = item as LiveTvProgram;
+        var station = programme is not null && library.GetItemById(programme.ChannelId) is LiveTvChannel channel && channel.IsVisibleStandalone(user) ? channel : null;
         var parent = episode is not null && library.GetItemById(episode.SeriesId) is Series show && show.IsVisibleStandalone(user) ? show : null;
         var parentImage = parent?.GetImageInfo(ImageType.Backdrop, 0);
         var seriesImage = parent?.GetImageInfo(ImageType.Primary, 0);
@@ -85,9 +93,10 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
             seriesId = parent?.Id.ToString("N"),
             count = count > 1 ? (int?)count : null,
             userData = mark is null ? null : new { mark.PlaybackPositionTicks, mark.Played },
+            channelId = station?.Id.ToString("N"),
             startDate = programme?.StartDate,
             endDate = programme?.EndDate,
-            channelName = programme is not null && library.GetItemById(programme.ChannelId) is LiveTvChannel channel && channel.IsVisibleStandalone(user) ? channel.Name : null,
+            channelName = station?.Name,
         };
     }
 
@@ -133,7 +142,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
                 UserView group => group.CollectionType.ToString(),
                 _ => null
             }
-        }).Where(place => place.collectionType?.ToLowerInvariant() is "movies" or "tvshows");
+        }).Where(place => ShowPlace(place.collectionType, user));
         var leftOut = removed.LeftOut(user.Id);
         var excluded = user.GetPreferenceValues<Guid>(PreferenceKind.LatestItemExcludes);
         var grouped = user.GetPreferenceValues<Guid>(PreferenceKind.GroupedFolders);

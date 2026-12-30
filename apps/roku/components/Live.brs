@@ -1,0 +1,289 @@
+sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as boolean)
+    if m.song <> invalid then stopSong()
+    m.turn++
+    tv = {words:m.words,place:placeIndex,origin:m.pageName,card:card,play:play,all:[],channels:[],blocks:{},requests:{},serial:0,
+        row:0,top:0,tab:0,tool:0,focus:"bar",mode:"guide",filter:false,showNew:true,showLive:true,version:0,summaries:{},lastTick:0}
+    m.tv = tv
+    newPage("live")
+    tv.hold = centred(m.words.connecting,m.s.rowsTop,m.t.heading)
+    if m.tuneNumber = invalid then m.tuneNumber = 0
+    tv.tick = m.page.createChild("Timer")
+    tv.tick.duration = .1
+    tv.tick.repeat = true
+    tv.tick.observeField("fire","liveTick")
+    tv.tick.control = "start"
+    tv.watch = CreateObject("roTimespan")
+    tv.twelve = m.info.getClockFormat() = "12h"
+    tv.clock = CreateObject("roTimespan")
+    tv.now = CreateObject("roDateTime").asSeconds()
+    tv.base = tv.now
+    tv.limit = tv.now + 48 * 3600
+    ask("tvClock","/GetUtcTime")
+    ask("tvAccess","/Users/Me")
+    ask("tvEnd","/LiveTv/GuideInfo")
+    getStations(0)
+end sub
+
+sub getStations(start as integer)
+    ask("stations","/LiveTv/Channels?userId=" + m.user + "&addCurrentProgram=false&enableFavoriteSorting=false&enableImageTypes=Primary&imageTypeLimit=1&startIndex=" + start.toStr() + "&limit=100",invalid,start)
+end sub
+
+sub exitLive(destination = -1 as integer)
+    tv = m.tv
+    tv.tick.control = "stop"
+    tv.tick.unobserveField("fire")
+    leaveWatch()
+    m.turn++
+    m.tv = invalid
+    if destination >= 1
+        openLibrary(destination)
+    else if tv.origin = "search"
+        showSearch()
+    else if tv.origin = "title"
+        showTitle()
+    else if tv.place = 0 and m.grid <> invalid
+        showLibrary()
+    else if m.rows.count() = 0
+        showPeople()
+    else
+        if tv.place > 0 then m.bar = 1
+        drawHome()
+    end if
+end sub
+
+sub liveNow(tv as object)
+    tv.cursor = tv.now
+    tv.start = tv.cursor - (tv.cursor mod 1800)
+    tv.day = 0
+end sub
+
+sub liveReply(reply as object, ok as boolean)
+    tv = m.tv
+    data = reply.data
+    if reply.kind = "tvAccess"
+        tv.canRecord = ok and isMap(data) and isMap(data.policy) and (data.policy.enableLiveTvManagement = true or data.policy.isAdministrator = true)
+        if tv.detail <> invalid then programmeActions()
+        updateStrip()
+    else if reply.kind = "timerDefaults" or reply.kind = "timerChange" or reply.kind = "timerRefresh"
+        timerReply(reply,ok)
+    else if reply.kind = "tvClock"
+        if not ok or not isMap(data) then return
+        stamp = guideTime(data.responseTransmissionTime)
+        if stamp <= 0 then return
+        tv.clock.mark()
+        tv.now = stamp
+        tv.base = stamp
+        if tv.ends = invalid then tv.limit = stamp + 48 * 3600
+        if tv.channels.count() > 0 and tv.moved <> true
+            liveNow(tv)
+            drawListing()
+        end if
+    else if reply.kind = "tvEnd"
+        if ok and isMap(data) and guideTime(data.endDate) > tv.now
+            tv.ends = guideTime(data.endDate)
+            tv.limit = tv.ends
+        end if
+    else if reply.kind = "stations"
+        items = itemsOf(data)
+        for each station in items
+            if not validCard(station) then continue for
+            number = station.channelNumber
+            if number = invalid then number = station.number
+            if number = invalid then number = ""
+            tag = invalid
+            if isMap(station.imageTags) then tag = station.imageTags.primary
+            favorite = isMap(station.userData) and station.userData.isFavorite = true
+            tv.all.push({name:station.name,id:station.id,number:number.toStr(),tag:tag,favorite:favorite})
+        end for
+        offset = reply.index + items.count()
+        if items.count() > 0 and data.totalRecordCount <> invalid and offset < data.totalRecordCount
+            getStations(offset)
+            return
+        end if
+        if not ok or tv.all.count() = 0
+            tv.error = true
+            tv.hold.text = m.words.channels_none
+            if not ok then tv.hold.text = m.words.error_server_unreachable + "   " + m.words.try_again
+            return
+        end if
+        tv.channels = tv.all
+        tv.hold.visible = false
+        liveNow(tv)
+        if tv.card <> invalid
+            launchStation(tv.card,tv.play)
+        else
+            showListing()
+        end if
+    else if reply.kind = "schedule"
+        tv.version++
+        batch = tv.requests[reply.index.toStr()]
+        if batch = invalid then return
+        tv.requests.delete(reply.index.toStr())
+        if ok
+            batch.rows = guideRows(data,batch)
+            batch.loaded = tv.watch.totalMilliseconds()
+        else
+            batch.failed = tv.watch.totalMilliseconds()
+        end if
+        drawListing()
+        updateStrip()
+    else if reply.kind = "synopsis" or reply.kind = "programmeInfo"
+        tv.reading = invalid
+        if ok and isMap(data) and data.id <> invalid
+            if tv.summaries.count() >= 24 then tv.summaries = {}
+            summary = ""
+            if data.overview <> invalid then summary = left(data.overview,700)
+            tv.summaries[data.id] = summary
+            if tv.detail <> invalid and tv.detail.id = data.id then tv.description.text = summary
+            if reply.kind = "programmeInfo" and tv.card <> invalid
+                launchStation(data,tv.play)
+                return
+            end if
+        else if reply.kind = "programmeInfo"
+            tv.error = true
+            tv.hold.visible = true
+            tv.hold.text = m.words.programme_gone
+        end if
+        if tv.list <> invalid then drawBand()
+    else if reply.kind = "stationMark"
+        if ok and tv.all[reply.index] <> invalid then tv.all[reply.index].favorite = not tv.all[reply.index].favorite
+        tv.marking = false
+        updateStrip()
+    else
+        watchReply(reply,ok)
+    end if
+end sub
+
+sub launchStation(card as object, play as boolean)
+    tv = m.tv
+    id = card.channelId
+    if card.type = "TvChannel" then id = card.id
+    if id = invalid and tv.lookup <> true
+        tv.lookup = true
+        ask("programmeInfo","/LiveTv/Programs/" + card.id)
+        return
+    end if
+    index = stationIndex(tv.all,id)
+    if index < 0
+        tv.hold.visible = true
+        tv.hold.text = m.words.programme_gone
+        tv.error = true
+        return
+    end if
+    tv.row = index
+    cell = programmeCell(card)
+    if not play and cell <> invalid and (cell.first > tv.now or cell.last <= tv.now)
+        programmePage(cell)
+    else
+        chooseStation(tv.all[index],false)
+    end if
+end sub
+
+' Requests stay bounded even while the viewer holds a direction for minutes.
+sub needGuide(tv as object, keep as object, row as integer, stamp as integer)
+    if row < 0 or row >= tv.channels.count() then return
+    key = scheduleKey(row,stamp)
+    if keep[key] <> invalid then return
+    batch = tv.blocks[key]
+    if batch <> invalid and batch.failed <> invalid and tv.watch.totalMilliseconds()-batch.failed >= 10000 then batch = invalid
+    if batch <> invalid and batch.loaded <> invalid and tv.watch.totalMilliseconds()-batch.loaded >= 900000 and tv.requests.count() < 2 then batch = invalid
+    if batch = invalid and tv.requests.count() < 2
+        first = guideWindow(row)
+        ids = []
+        for i = first to first+9
+            if i >= tv.channels.count() then exit for
+            ids.push(tv.channels[i].id)
+        end for
+        batch = {ids:ids,start:guideBlock(stamp)}
+        tv.serial++
+        tv.requests[tv.serial.toStr()] = batch
+        ask("schedule","/LiveTv/Programs",guideRequest(m.user,batch),tv.serial)
+    end if
+    if batch <> invalid then keep[key] = batch
+end sub
+
+sub planGuide()
+    tv = m.tv
+    keep = {}
+    if tv.list <> invalid or tv.side <> invalid
+        start = tv.now
+        if tv.list <> invalid and tv.tab = 0 then start = tv.start
+        last = start + guideSpan() - 1
+        for each index in [tv.row,tv.top,tv.top+7,tv.top-1,tv.top+8]
+            needGuide(tv,keep,index,start)
+            if guideBlock(last) <> guideBlock(start) then needGuide(tv,keep,index,last)
+        end for
+    end if
+    if tv.player <> invalid
+        row = stationIndex(tv.channels,tv.player.station.id)
+        at = shownTime(tv)
+        needGuide(tv,keep,row,at)
+        needGuide(tv,keep,row,at+10800)
+    end if
+    tv.blocks = keep
+end sub
+
+sub liveTick(event as object)
+    tv = m.tv
+    if tv = invalid or not event.getRoSGNode().isSameNode(tv.tick) then return
+    millis = tv.watch.totalMilliseconds()
+    tv.now = tv.base + int(tv.clock.totalMilliseconds()/1000)
+    if tv.dial <> invalid and tv.dial.due <> invalid and millis >= tv.dial.due
+        acceptNumber()
+        return
+    end if
+    if tv.readAt <> invalid and tv.reading = invalid and millis >= tv.readAt
+        tv.readAt = invalid
+        tv.reading = tv.readId
+        ask("synopsis","/LiveTv/Programs/" + tv.readId)
+    end if
+    if tv.player <> invalid then watchTick(millis)
+    if millis - tv.lastTick >= 15000
+        tv.lastTick = millis
+        if tv.cursor <> invalid and tv.cursor < tv.now then liveNow(tv)
+        if tv.player <> invalid and tv.list = invalid then planGuide()
+        tv.version++
+        drawListing()
+    end if
+end sub
+
+function liveKey(key as string) as boolean
+    tv = m.tv
+    if key = "options" or key = "volumeup" or key = "volumedown" or key = "volumemute" then return false
+    if tv.error = true
+        if key = "OK"
+            tv.tick.control = "stop"
+            origin = tv.origin
+            enterLive(tv.place,tv.card,tv.play)
+            m.tv.origin = origin
+        else if key = "back"
+            exitLive()
+        end if
+    else if tv.cursor = invalid
+        if key = "back" then exitLive()
+    else if tv.dial <> invalid
+        numberKey(key)
+    else if m.menu <> invalid
+        listingMenuKey(key)
+    else if tv.detail <> invalid
+        if key = "back"
+            closeProgramme()
+        else if key = "OK" and tv.detail.record
+            requestTimer(tv.detail.cell)
+        else if key = "OK" or key = "play"
+            chooseStation(tv.channels[tv.row],key = "play")
+        else if (key = "right" or key = "left") and tv.detail.recordButton <> invalid
+            tv.detail.record = key = "right"
+            focusAction(tv.detail.recordButton,tv.detail.record)
+            focusAction(tv.detail.watch,not tv.detail.record)
+        end if
+    else if channelKey(key) <> ""
+        showNumber(false)
+        numberKey(key)
+    else if tv.list <> invalid
+        listingKey(key)
+    else
+        watchKey(key)
+    end if
+    return true
+end function

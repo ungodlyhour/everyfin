@@ -43,6 +43,18 @@ public sealed class HomeFeatureTests
     }
 
     [Fact]
+    public void A_live_tv_view_appears_only_for_someone_allowed_to_watch()
+    {
+        var user = new User("Reader", "a", "b");
+        user.SetPermission(PermissionKind.EnableLiveTvAccess, false);
+        Assert.False(HomeFeature.ShowPlace("livetv", user));
+        Assert.True(HomeFeature.ShowPlace("Movies", user));
+        user.SetPermission(PermissionKind.EnableLiveTvAccess, true);
+        Assert.True(HomeFeature.ShowPlace("LiveTv", user));
+        Assert.False(HomeFeature.ShowPlace("music", user));
+    }
+
+    [Fact]
     public void Hundreds_of_finished_series_can_cost_at_most_twenty_lookups()
     {
         var queries = 0;

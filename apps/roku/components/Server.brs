@@ -229,6 +229,10 @@ sub onReply()
         return
     end if
     if reply.turn <> m.turn then return
+    if m.tv <> invalid
+        liveReply(reply,ok)
+        return
+    end if
     if kind = "preferencesFailed"
         if m.pageName = "search" then openMenu(m.words.people_save_failed,[])
     else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"

@@ -160,11 +160,8 @@ sub syncCard(item as object, played = true as boolean)
 end sub
 
 sub openRelated(card as object, play as boolean)
-    if card.type = "Program"
-        openMenu(airing(card), [])
-        menu = m.menu
-        label(menu.root, card.name, m.s.canvas.w - m.s.menuWidth + m.s.actionInset, m.s.topBar, m.s.menuWidth - 2 * m.s.actionInset, m.t.heading)
-        if card.overview <> invalid then label(menu.root, card.overview, m.s.canvas.w - m.s.menuWidth + m.s.actionInset, m.s.topBar + m.s.titleTop, m.s.menuWidth - 2 * m.s.actionInset, m.t.body, 6)
+    if card.type = "Program" or card.type = "TvChannel"
+        enterLive(0,card,play)
         return
     end if
     if playable(card) or seriesTitle(card)

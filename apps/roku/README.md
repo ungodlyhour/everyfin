@@ -58,7 +58,7 @@ cast, similar titles and Find more. Back returns to the same button or card.
 A grouped card in a library row opens the series. Play on the series uses Jellyfin's Next up.
 Down leads to the seasons and Down again to the episodes. OK on a season opens a list.
 Left from the list leads to Play, Shuffle and the other actions. Right returns to the episodes.
-Only available episodes are shown. Soon on TV opens programme information.
+Only available episodes are shown. Soon on TV opens the programme page or tunes a channel already on air.
 
 The Everyfin bar sits over the [Video node](https://developer.roku.com/dev/docs/video).
 OK pauses or resumes. Tap or hold an arrow, then rest or press OK to jump. Down reaches
@@ -71,7 +71,7 @@ A temporary failure gets two retries, ahead of the next film. Returning to Home 
 local progress first. Once Jellyfin acknowledges the stop, Home checks the rows again
 and keeps the selected title if it is still there. On a failed title or playback request
 Try again repeats the request, including the choice to resume or start over.
-On now opens a description. The [requirements](../../docs/requirements.md#on-roku)
+On now opens the channel. The [requirements](../../docs/requirements.md#on-roku)
 list the pages and controls still missing.
 
 ## Search
@@ -97,6 +97,36 @@ check of what the person can see. A rare name may need several requests.
 
 OK on a song starts it and opens the controls. Select it again to reopen them.
 One song can play while browsing. A video or a change of person stops the song.
+
+## Live TV
+
+Live TV follows Jellyfin’s order in the bar. Use a plugin that includes Live TV in its
+list of places or plain Jellyfin. In Guide, Down from the tab goes to the programmes.
+Left from now reaches the day, favourite channels, number pad and badge settings.
+OK watches a channel or opens a future programme. Use Play to tune from any time.
+Record and cancel are available with permission. Stopping a recording asks first.
+
+Up and Down change channels after 400 ms of rest. OK shows what is on and what comes
+next. OK again pauses. Down from the line reaches Channels, numbers, Guide, the previous
+channel and the other controls. Left and Right move through the available part of the
+stream. Go to live leaves a little video ahead of the player. Use the remote digits or
+the pad for a number such as 10.1. Back cancels a number or closes the open controls.
+
+The directory loads in pages of 100 names and numbers. The guide uses server time and
+asks for four hours on ten channels at a time, with at most two requests in flight.
+It reuses eight rows, keeps only nearby blocks and reads a description after a rest.
+The [Roku clock setting](https://developer.roku.com/dev/docs/ifdeviceinfo) sets the time format.
+
+The main message loop owns the tuner. Never cancel an opening request. The answer
+contains the stream ID needed to return a late opening through LiveStreams/Close.
+Once playback has been reported, Sessions/Playing/Stopped returns that ID and ends
+conversion together. Sending both can stop another viewer’s stream. The player uses
+the server’s HLS list with AAC sound. The guide and channel list reuse the same tuner
+until a different channel is chosen. An hour on pause releases it.
+
+Try long pauses, a held key, seeking in live HLS, a recording running alongside and
+leaving with the system Home key on a device. A forced exit can interrupt release.
+The recording library, playing a recording from its start and series rules are still open.
 
 ## How Home is made
 
@@ -170,9 +200,9 @@ ends a stalled run. Errors carry stage and number only. A failed delivery is not
 With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
 
 ```sh
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search}.brs \
-  apps/roku/source/{http,reports,registry,dial}.brs apps/roku/test/session.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers}.brs \
+  apps/roku/source/{http,reports,registry,dial,tuner}.brs apps/roku/test/session.brs
 ```
 
 Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)

@@ -111,6 +111,7 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return false
+    if m.tv <> invalid then return liveKey(key)
     if m.change <> invalid
         if m.change.checking <> invalid and key = "back"
             m.change = invalid
@@ -191,11 +192,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             row = m.rows[m.row]
             chosen = row.items[row.column]
             if chosen.type = "Program"
-                m.turn++
-                newPage("programme")
-                centred(chosen.name, m.s.signInTop, m.t.display)
-                centred(airing(chosen), m.s.rowsTop - m.s.topBar, m.t.heading)
-                if chosen.overview <> invalid then centred(chosen.overview, m.s.rowsTop, m.t.body, 4)
+                enterLive(0,chosen,key = "play")
             else
                 openTitle(homeTitle(chosen, row.kind, key = "play"), key = "play")
             end if

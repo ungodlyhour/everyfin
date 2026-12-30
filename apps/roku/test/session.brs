@@ -26,7 +26,39 @@ sub main()
     directEpisodeChecks()
     filteredLibraryChecks()
     focusChecks()
+    liveChecks()
     print m.total; " checks,"; m.failed; " failures"
+end sub
+
+sub liveChecks()
+    check(channelKey("Lit_9") = "9" and channelKey(".") = "." and channelKey("play") = "", "channel numbers accept a remote digit and a point")
+    p = {ticket:3,pending:true,played:true,paused:false,position:17,edge:26,first:0}
+    m.tv = {player:p,watch:{now:0,totalMilliseconds:keyTime}}
+    m.top.request = {}
+    watchReply({kind:"liveOpen",index:3,data:{mediaSources:[{id:"a",liveStreamId:"x",transcodingUrl:"/play"}]}},true)
+    check(m.top.request.kind = invalid, "a reply for a channel passed while scrolling cannot start it")
+    p.pending = false
+    watchReply({kind:"liveOpen",index:2,data:{}},false)
+    check(p.ticket = 3 and m.top.request.kind = invalid, "a failed earlier tune cannot stop the new one")
+    p.video = {position:17,duration:26}
+    p.seek = 5
+    p.seekAt = 400
+    p.last = 0
+    p.drawn = 390
+    watchTick(399)
+    check(p.video.seek = invalid,"another press can move the mark without moving the picture")
+    watchTick(400)
+    check(p.video.seek = 5 and p.seek = invalid,"the picture follows the mark after the last press")
+    p.video.position = 20
+    p.bar = {root:{visible:false}}
+    p.probing = false
+    p.video.seek = -1
+    watchTick(2500)
+    check(p.video.seek = 5 and p.landing <> invalid,"a refused seek into a growing list is tried again")
+    p.video.position = 5
+    watchTick(4500)
+    check(p.landing = invalid and p.behind = 18,"the strip follows the picture when the seek arrives")
+    m.tv = invalid
 end sub
 
 sub retryChecks()

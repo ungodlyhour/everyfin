@@ -169,6 +169,23 @@ function clientLook() as object
             "playerPreview": 256
             "quietGap": 4
             "iconInset": 13
+            "guideRow": 56
+            "guideHeader": 30
+            "programmeBand": 118
+            "guideLeft": 13
+            "channelWidth": 50
+            "channelArt": 84
+            "channelPanel": 460
+            "guideRadius": 6
+            "guideGap": 4
+            "guideInset": 10
+            "guideBadge": 150
+            "station": 190
+            "channelRow": 80
+            "channelGap": 6
+            "channelProgress": 120
+            "stripLogo": 76
+            "stripLogoHeight": 40
             "gridButton": 43
         }
         styles: {
@@ -182,6 +199,10 @@ function clientLook() as object
             "clock": {"color": "#F1F4F9", "height": 1.05, "fontSize": 110.0, "fontWeight": 600}
             "subtitle": {"color": "#F1F4F9", "height": 1.3, "shadow": "0 2px 4px black, 0 0 10px black", "fontSize": 32.0, "fontWeight": 600}
             "overPicture": {"color": "#F1F4F9", "height": 1.3, "shadow": "0 2px 4px black, 0 0 10px black", "fontSize": 38.0, "fontWeight": 600}
+            "guideName": {"color": "#F1F4F9", "height": 1.25, "fontSize": 16, "fontWeight": 600}
+            "guideDay": {"color": "#F1F4F9", "height": 1.25, "fontSize": 14, "fontWeight": 700}
+            "guideTime": {"color": "#9BA6B8", "height": 1.25, "fontSize": 14, "fontWeight": 500}
+            "programme": {"color": "#F1F4F9", "height": 1.2, "fontSize": 25, "fontWeight": 600}
             "fact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
             "detail": {"color": "#9BA6B8", "height": 1.25, "fontSize": 13, "fontWeight": 500}
             "icon": {"color": "#F1F4F9", "height": 1, "fontSize": 22, "fontWeight": 0}
