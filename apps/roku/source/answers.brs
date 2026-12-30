@@ -35,13 +35,23 @@ function validLibraryPage(cards as dynamic) as boolean
     return true
 end function
 
+' Parsed JSON finds a key only as it is written, except through a dot or lookupCI.
+sub replaceField(data as object,key as string,value as dynamic)
+    for each field in data
+        if lcase(field) = lcase(key)
+            data.addReplace(field,value)
+            return
+        end if
+    end for
+end sub
+
 ' Keep optional metadata optional. Drop a broken child without shifting a
 ' paged collection or mistaking an empty success for a lost connection.
 sub cleanChildren(parent as object, field as string, required as string)
-    list = parent[field]
+    list = parent.lookupCI(field)
     if list = invalid then return
     if type(list) <> "roArray"
-        parent.delete(field)
+        replaceField(parent,field,[])
         return
     end if
     for i = list.count()-1 to 0 step -1
@@ -49,7 +59,7 @@ sub cleanChildren(parent as object, field as string, required as string)
         if required = "text"
             good = usableText(child)
         else
-            good = isMap(child) and (required = "" or usableText(child[required]))
+            good = isMap(child) and (required = "" or usableText(child.lookupCI(required)))
         end if
         if not good then list.delete(i)
     end for

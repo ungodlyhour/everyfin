@@ -76,15 +76,6 @@ function libraryHidden(config as object, id as string) as boolean
     return false
 end function
 
-sub replaceField(data as object,key as string,value as dynamic)
-    for each field in data
-        if lcase(field) = lcase(key)
-            data.addReplace(field,value)
-            return
-        end if
-    end for
-end sub
-
 sub toggleLibrary(config as object,id as string)
     kept = []
     for each excluded in itemsOf(config.latestItemsExcludes)

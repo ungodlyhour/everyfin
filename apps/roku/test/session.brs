@@ -310,6 +310,12 @@ sub programmeChecks()
 end sub
 
 sub peopleChecks()
+    ' A real Roku finds the keys of parsed JSON only as they are written.
+    known = [parseJson("{""server"":""here"",""userid"":""a"",""serverid"":""one"",""servername"":""Home"",""musicrate"":""128000""}")]
+    again = identityFor(known,{server:"here",userId:"a"})
+    check(again.serverId = "one" and again.serverName = "Home" and again.musicRate = "128000","signing in again keeps what is known about the server")
+    film = parseJson("{""Id"":""f"",""Name"":""Film"",""Type"":""Movie"",""People"":[{""Name"":""Ada""},{""Role"":""Nobody""}],""Genres"":[""Drama"",3]}")
+    check(acceptAnswer("title",film) and film.people.count() = 1 and film.genres.count() = 1,"a broken entry in an answer from Jellyfin is left out")
     m.current = invalid
     m.persist = true
     m.people = []
