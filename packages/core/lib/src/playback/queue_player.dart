@@ -671,8 +671,14 @@ class QueuePlayer {
     await (isAfterIntros ? _open(tracks: _tracksAfterIntros) : _open(from: null, previous: playback.state.value));
   }
 
+  /// Until the handover the streams still belong to the item that just stopped. A paused one can be changed also after the
+  /// device's player was given back.
+  bool get canSelectTracks =>
+      state.value.phase == QueuePhase.open && playback.state.value.phase != PlaybackPhase.stopped;
+
   /// Goes on in another version of the same item, such as the one in 4K.
   Future<void> selectVersion(String sourceId) async {
+    if (!canSelectTracks) return;
     final playing = playback.state.value;
     final version = playing.item?.mediaSources.where((source) => source.id == sourceId).firstOrNull;
     if (version != null && sourceId != playing.source?.id) {
@@ -684,6 +690,7 @@ class QueuePlayer {
   }
 
   Future<void> selectAudio(int index) {
+    if (!canSelectTracks) return Future.value();
     final selected = playback.selectAudio(index);
     _rememberPlaying(TrackChoice(audioIndex: index));
     return selected;
@@ -691,12 +698,14 @@ class QueuePlayer {
 
   /// Null turns subtitles off.
   Future<void> selectSubtitle(int? index) {
+    if (!canSelectTracks) return Future.value();
     final selected = playback.selectSubtitle(index);
     _rememberSubtitles();
     return selected;
   }
 
   Future<void> selectSecondSubtitle(int? index) {
+    if (!canSelectTracks) return Future.value();
     final selected = playback.selectSecondSubtitle(index);
     _rememberSubtitles();
     return selected;
@@ -1072,6 +1081,10 @@ class QueuePlayer {
       _hidden = Completer();
       _hiddenAt = _now();
       _isMusicCut = _isMusicOn;
+    }
+    if (hasVideo && playback.state.value.phase == PlaybackPhase.stopped) {
+      // The queue is still fetching the film. Pause the pending start as well.
+      await playback.pause();
     }
     await playback.suspend();
     if (_hidden != null) {
@@ -1498,7 +1511,7 @@ class QueuePlayer {
     _introIds = {for (final entry in added) entry.id};
     _tracksAfterIntros = tracks;
     queue.goTo(added.first);
-    return _open();
+    return _open(isPaused: playback.isPaused.value);
   }
 
   bool _isIntro(QueueEntry? entry) => _introIds.contains(entry?.id);

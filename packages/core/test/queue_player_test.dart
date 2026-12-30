@@ -396,6 +396,27 @@ void main() {
   });
 
   group('play', () {
+    for (final withIntro in [false, true]) {
+      test('returns paused after leaving while a film loads${withIntro ? ' with an intro' : ''}', () async {
+        final ctx = TestContext(type: 'Movie');
+        if (withIntro) ctx.addIntro();
+        final hold = Completer<Object?>();
+        ctx.server.answers['GET /Items/e1'] = hold;
+        final opening = ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
+        await pumpEventQueue();
+        expect(ctx.phase, QueuePhase.loading);
+
+        await ctx.sut.suspend();
+        ctx.sut.resume();
+        hold.complete(newItem('e1', type: 'Movie'));
+        await opening;
+
+        expect((ctx.playing, ctx.sut.playback.state.value.phase), (withIntro ? 'i1' : 'e1', PlaybackPhase.paused));
+        await ctx.sut.unpause();
+        expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+      });
+    }
+
     test('starts an episode without waiting for the ones after it', () async {
       final ctx = TestContext();
       final hold = Completer<Object?>();
@@ -1081,6 +1102,38 @@ void main() {
       await ctx.sut.play(BaseItemDto(newItem(id)));
       return ctx;
     }
+
+    test('changing tracks while the next episode loads cannot restart the last one or change its choices', () async {
+      final ctx = newContext();
+      await ctx.sut.playAll([BaseItemDto(newItem('e1')), BaseItemDto(newItem('e2'))]);
+      final hold = Completer<Object?>();
+      final answer = ctx.server.answers['GET /Items/e2'];
+      ctx.server.answers['GET /Items/e2'] = hold;
+      final opening = ctx.sut.next();
+      await pumpEventQueue();
+      expect(ctx.phase, QueuePhase.loading);
+
+      await ctx.sut.selectAudio(2);
+      await ctx.sut.selectSubtitle(3);
+      await ctx.sut.selectSecondSubtitle(4);
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.stopped);
+      expect(ctx.player.sessions, hasLength(1));
+      hold.complete(answer);
+      await opening;
+      expect(ctx.playing, 'e2');
+      expect(playing(ctx), (1, 4));
+    });
+
+    test('can change while paused, also after the app was out of sight', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.suspend();
+      ctx.sut.resume();
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+
+      await ctx.sut.selectSubtitle(3);
+      expect(playing(ctx).$2, 3);
+    });
 
     test('holds on another day', () async {
       final ctx = newContext();

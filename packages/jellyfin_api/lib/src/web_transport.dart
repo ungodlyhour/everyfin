@@ -33,6 +33,8 @@ class WebTransport implements ApiTransport {
   /// another address than the page.
   final void Function(DateTime date)? onDate;
 
+  static bool isPlaybackReport(ApiRequest request) => _reports.any(request.uri.path.contains);
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     // The server may examine a channel for many minutes before it answers, see `IoTransport`.
@@ -41,7 +43,7 @@ class WebTransport implements ApiTransport {
     final end = isOpening ? null : Timer(_patience, () => ending.abort());
     try {
       final answer = _sendAgain(request, ending.signal);
-      return await (_reports.any(request.uri.path.contains) ? _waitWhileThere(answer) : answer);
+      return await (isPlaybackReport(request) ? waitWhileThere(answer) : answer);
     } on FormatException {
       rethrow;
     } on Object catch (error) {
@@ -57,7 +59,7 @@ class WebTransport implements ApiTransport {
   /// before. No answer reaches it any more, so from then on what was sent counts as heard. Only of that, as it does no harm in
   /// another order: a title that is put back into a list has to come after it was taken out, and whoever closes the page while
   /// hundreds of titles are being deleted does not want the rest deleted at once.
-  static Future<ApiResponse> _waitWhileThere(Future<ApiResponse> answer) {
+  static Future<ApiResponse> waitWhileThere(Future<ApiResponse> answer) {
     const heard = ApiResponse(204);
     if (PageEnd.instance.isGone) {
       answer.ignore();
