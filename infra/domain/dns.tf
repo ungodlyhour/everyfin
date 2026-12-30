@@ -66,3 +66,13 @@ resource "cloudflare_dns_record" "demo" {
   proxied = false
   ttl     = 1
 }
+
+# Nothing answers at this address (RFC 6666). Cloudflare sends whoever asks to everyfin.org first, see infra/access.
+resource "cloudflare_dns_record" "www" {
+  zone_id = local.everyfin_org
+  name    = "www.everyfin.org"
+  type    = "AAAA"
+  content = "100::"
+  proxied = true
+  ttl     = 1
+}

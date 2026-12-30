@@ -23,3 +23,25 @@ resource "cloudflare_zone_setting" "always_https" {
   setting_id = "always_use_https"
   value      = "on"
 }
+
+# "www" leads to the same page. infra/domain has its record.
+resource "cloudflare_ruleset" "forward" {
+  zone_id = local.everyfin_org
+  name    = "To everyfin.org"
+  kind    = "zone"
+  phase   = "http_request_dynamic_redirect"
+
+  rules = [{
+    ref         = "www"
+    description = "www to everyfin.org"
+    expression  = "http.host eq \"www.everyfin.org\""
+    action      = "redirect"
+    action_parameters = {
+      from_value = {
+        status_code           = 301
+        preserve_query_string = true
+        target_url            = { expression = "concat(\"https://everyfin.org\", http.request.uri.path)" }
+      }
+    }
+  }]
+}
