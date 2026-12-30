@@ -1,14 +1,20 @@
 part of 'pages.dart';
 
 class Titles {
-  Titles(this.name, this.items, {this.wide = false, this.seriesArt = false});
+  Titles(this.name, this.items, {this.wide = false, this.seriesArt = false, this.square = false, this.id});
 
   final String name;
+  final String? id;
+  final bool square;
   final List<BaseItemDto> items;
   final bool wide;
   final bool seriesArt;
   int get width => wide ? 393 : 219;
-  int get height => wide ? 221 : 329;
+  int get height => square
+      ? width
+      : wide
+      ? 221
+      : 329;
   int get extent => height + 164;
 
   String label(BaseItemDto item) => seriesArt ? item.seriesName ?? item.name ?? '' : item.name ?? '';
@@ -25,53 +31,92 @@ String heading(Shelf shelf) => switch (shelf.kind) {
 /// Where the bar above Home leads.
 typedef Place = ({String name, void Function(Action back) open});
 
+typedef DetailPlace = ({int row, int column, String? id});
+
 extension Catalogue on App {
   List<Place> placesOf(Session session) => [
     (name: session.account.userName, open: people),
     (name: t('settings'), open: (back) => settings(session, back)),
+    (name: t('search'), open: (back) => searchPage(session, back)),
   ];
 
   void home(Session session) {
-    load(session.loadHome, (shelves) {
-      final rows = <Titles>[];
+    var rows = <Titles>[];
+    Remote? previous;
+    void present(List<Shelf> shelves) {
+      final before = rows;
+      rows = [];
       for (final shelf in shelves) {
-        final items = shelf.items.value?.where(platform.canOpen).toList();
+        final items = shelf.items.value?.where((item) => platform.canOpen(item) || canListen(item)).toList();
         if (items == null || items.isEmpty) continue;
         rows.add(
           Titles(
             heading(shelf),
             items,
+            id: shelf.id,
             wide: shelf.isWatching,
             seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
           ),
         );
       }
       final places = placesOf(session);
+      final firstLibrary = places.length;
+      final views = session.views.where(canBrowse).toList();
+      for (final view in views) {
+        places.add((name: view.name ?? '', open: (back) => libraryPage(session, view, back)));
+      }
       final remote = Remote([places.length, for (final row in rows) row.items.length], row: rows.isEmpty ? 0 : 1);
+      if (previous case final old?) {
+        remote.row = old.row.clamp(0, rows.length);
+        remote.remember(0, old.at(0));
+        for (final (i, row) in rows.indexed) {
+          final j = before.indexWhere((earlier) => earlier.id == row.id);
+          if (j < 0) continue;
+          if (old.row == j + 1) remote.row = i + 1;
+          final column = old.at(j + 1);
+          final id = before[j].items[column].id;
+          final found = row.items.indexWhere((item) => item.id == id);
+          remote.remember(i + 1, found < 0 ? column : found);
+        }
+      }
+      previous = remote;
+      final played = session.played;
       void show() {
+        final pending = session.refreshingHome;
+        if (played != session.played && pending == null) return present(session.home.shelves.visible.value ?? []);
         final page = open('home', askExit);
         logo(page.root);
         final bar = add(page.root, 'bar');
         final buttons = [for (final place in places) add(bar, 'button', place.name)];
+        buttons[places.indexWhere((place) => place.name == t('search'), 1)].setAttribute('data-search', '');
+        for (final (i, view) in views.indexed) {
+          buttons[firstLibrary + i].setAttribute('data-library', view.collectionType?.value ?? '');
+        }
         if (rows.isEmpty) add(page.root, 'empty', t('library_empty'));
         final cards = Cards(page, session, remote, rows, buttons);
         cards.onAction = () => places[remote.column].open(show);
         cards.onTitle = (item) => title(session, item, show);
-        cards.draw();
+        cards.draw(moving: remote.row == 0);
+        pending?.then((_) {
+          if (page.active) present(session.home.shelves.visible.value ?? []);
+        });
         if (const String.fromEnvironment('MEASURE') != '') _mark('home');
       }
 
       show();
-    }, () => people(askExit));
+    }
+
+    load(session.loadHome, present, () => people(askExit));
   }
 
-  void title(Session session, BaseItemDto item, Action back, {BaseItemDto? next}) {
+  void title(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
+    if (canListen(item)) return musicPage(session, item, back);
     if (item.type == BaseItemKind.season) {
       load(() => session.details.loadSeason(item), (answer) {
         final items = answer.episodes.where(platform.canOpen).toList();
-        final place = items.indexWhere((episode) => episode.id == next?.id);
+        final start = items.indexWhere((episode) => episode.id == next?.id);
         final row = Titles(t('episodes'), items, wide: true);
-        detail(session, answer.season, back, related: row, initial: place);
+        detail(session, answer.season, back, related: row, initial: start, place: place);
       }, back);
       return;
     }
@@ -93,21 +138,37 @@ extension Catalogue on App {
           target: details.item.isHolder ? next : details.version,
           related: seasons.isEmpty ? null : Titles(t('seasons'), seasons),
           initial: next == null ? 0 : findSeason(seasons, next),
+          place: place,
         );
       },
       back,
     );
   }
 
-  void detail(Session session, BaseItemDto item, Action back, {BaseItemDto? target, Titles? related, int initial = 0}) {
+  void detail(
+    Session session,
+    BaseItemDto item,
+    Action back, {
+    BaseItemDto? target,
+    Titles? related,
+    int initial = 0,
+    DetailPlace? place,
+  }) {
     final rows = [if (related != null && related.items.isNotEmpty) related];
     final canPlay = target != null && target.canPlay && session.profile.canPlayMedia;
     final remote = Remote([1, for (final row in rows) row.items.length]);
     if (rows.isNotEmpty) {
-      remote.remember(1, initial);
-      if (!canPlay) remote.row = 1;
+      final found = rows.first.items.indexWhere((item) => item.id == place?.id);
+      remote.remember(1, found >= 0 ? found : place?.column ?? initial);
+      if (!canPlay || place?.row == 1) remote.row = 1;
     }
+    final played = session.played;
     void show() {
+      if (played != session.played) {
+        final column = rows.isEmpty ? 0 : remote.at(1);
+        title(session, item, back, place: (row: remote.row, column: column, id: rows.firstOrNull?.items[column].id));
+        return;
+      }
       final page = open('detail', back);
       final hero = add(page.root, rows.isEmpty ? 'hero single' : 'hero');
       final art = add(hero, 'cover');
@@ -138,7 +199,10 @@ extension Catalogue on App {
       final cards = Cards(page, session, remote, rows, [button]);
       cards.onAction = () {
         if (!canPlay) return back();
-        watch(session, target, () => title(session, item, back));
+        watch(session, target, () {
+          session.watched();
+          show();
+        });
       };
       cards.onTitle = (chosen) => title(session, chosen, show, next: target);
       cards.draw();
@@ -157,19 +221,27 @@ web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, i
 }
 
 class Cards {
-  Cards(this.page, this.session, this.remote, this.rows, this.actions) {
-    final viewport = add(page.root, 'viewport');
+  Cards(this.page, this.session, this.remote, this.rows, this.actions, {this.width = 1836, bool bind = true}) {
+    viewport = add(page.root, 'viewport');
     track = add(viewport, 'track');
     var offset = 0;
     for (final row in rows) {
       tops.add(offset);
       offset += row.extent;
     }
-    page.press = press;
-    page.leave = () {
-      _rest?.cancel();
-      _rows.clear((line) => line.remove());
-    };
+    if (bind) {
+      page.press = press;
+      page.leave = dispose;
+    }
+  }
+
+  final int width;
+  late final web.HTMLElement viewport;
+
+  void dispose() {
+    _rest?.cancel();
+    _rows.clear((line) => line.remove());
+    viewport.remove();
   }
 
   final Page page;
@@ -192,28 +264,37 @@ class Cards {
       if (remote.row == 0) return onAction();
       return onTitle(rows[remote.row - 1].items[remote.column]);
     }
+    if (key == Key.up && remote.row == 0) return page.upToMusic();
     if (remote.move(key)) draw(moving: true);
   }
 
-  void draw({bool moving = false}) {
+  void draw({bool moving = false, bool select = true}) {
     final index = remote.row == 0 ? 0 : remote.row - 1;
     if (rows.isNotEmpty && index != _top) {
       _top = index;
       final top = tops[index];
       track.style.transform = 'translateY(-${top}px)';
-      _bottom = top + (page.root.className == 'home' ? 936 : 525);
+      _bottom = top + (page.root.className == 'detail' ? 525 : 936);
       _rows.show(
         [if (index > 0) index - 1, for (var i = index; i < rows.length && tops[i] < _bottom; i++) i],
-        (i) => _Line(track, rows[i], tops[i], remote.at(i + 1)),
+        (i) => _Line(track, rows[i], tops[i], remote.at(i + 1), width),
         (line) => line.remove(),
       );
     }
     if (remote.row == 0) {
       page.select(actions[remote.column]);
+      if (page.root.className == 'home') {
+        final button = actions[remote.column];
+        final bar = button.parentElement!;
+        if (button.offsetLeft < bar.scrollLeft) bar.scrollLeft = button.offsetLeft;
+        if (button.offsetLeft + button.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollLeft = button.offsetLeft + button.offsetWidth - bar.clientWidth;
+        }
+      }
     } else {
       final row = _rows[index];
       row.scroll(remote.column);
-      page.select(row.cards[remote.column].root);
+      if (select) page.select(row.cards[remote.column].root);
     }
     _rest?.cancel();
     if (moving) {
@@ -231,7 +312,7 @@ class Cards {
 }
 
 class _Line {
-  _Line(web.Element parent, this.titles, this.top, int focus) : root = add(parent, 'row') {
+  _Line(web.Element parent, this.titles, this.top, int focus, this.extent) : root = add(parent, 'row') {
     root.style.top = '${top}px';
     add(root, 'row-title', titles.name);
     track = add(root, 'track');
@@ -241,17 +322,18 @@ class _Line {
   final web.HTMLElement root;
   final Titles titles;
   final int top;
+  final int extent;
   late final web.HTMLElement track;
   final cards = Window<_Card>();
   Strip? _strip;
 
   void scroll(int focus) {
     final step = titles.width + 27;
-    final strip = Strip(count: titles.items.length, step: step, extent: 1836, focus: focus);
+    final strip = Strip(count: titles.items.length, step: step, extent: extent, focus: focus);
     if (_strip?.first == strip.first) return;
     _strip = strip;
     track.style.transform = 'translateX(-${strip.offset}px)';
-    cards.show(strip.kept, (i) => _Card(track, titles, i, step), (card) => card.remove());
+    cards.show(strip.kept, (i) => _Card(track, titles, titles.items[i], i, step), (card) => card.remove());
   }
 
   void load(Session session) {
@@ -268,8 +350,8 @@ class _Line {
 }
 
 class _Card {
-  _Card(web.Element parent, this.titles, int index, int step) : item = titles.items[index], root = add(parent, 'card') {
-    root.style.left = '${step * index}px';
+  _Card(web.Element parent, this.titles, this.item, this.index, int step, {int? columns}) : root = add(parent, 'card') {
+    root.style.left = '${step * (columns == null ? index : index % columns)}px';
     root.style.width = '${titles.width}px';
     frame = add(root, 'frame');
     frame.style.height = '${titles.height}px';
@@ -284,6 +366,7 @@ class _Card {
 
   final Titles titles;
   final BaseItemDto item;
+  final int index;
   final web.HTMLElement root;
   late final web.HTMLElement frame;
   web.HTMLImageElement? _image;

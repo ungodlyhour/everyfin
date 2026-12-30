@@ -5,14 +5,60 @@ import 'package:core/web.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart';
 
+import 'library_session.dart';
 import 'platform.dart';
 
 class Session {
-  Session(this.platform, this.account);
+  Session(this.platform, this.account, void Function() onExpired)
+    : _signIn = SignInCheck(
+        platform.client(platform.accounts.addressesOf(account.serverId)!, token: account.token),
+        account,
+        platform.accounts,
+        onExpired,
+      );
 
   final LightPlatform platform;
   final Account account;
-  late final client = platform.client(platform.accounts.addressesOf(account.serverId)!, token: account.token);
+  final SignInCheck _signIn;
+  JellyfinClient get client => _signIn.client;
+  List<BaseItemDto> views = [];
+  int played = 0;
+  Future<void>? refreshingHome;
+  bool hidden = false;
+
+  void watched() {
+    played++;
+    final refresh = refreshingHome = home.shelves.renew();
+    refresh.whenComplete(() {
+      if (refreshingHome == refresh) refreshingHome = null;
+    });
+  }
+
+  late final names = TitleNames(
+    client: client,
+    files: NoFiles(),
+    background: const PageBackground(),
+    accountId: account.id,
+    profile: profile,
+    isKnown: _known,
+    now: platform.clock.now,
+    logger: platform.log,
+  );
+  late final music = Music(
+    client: client,
+    library: library,
+    logger: platform.log,
+    store: platform.store,
+    accountId: account.id,
+  );
+  late final listening = MusicPlayer(
+    player: player,
+    music: music,
+    library: library,
+    events: const Stream.empty(),
+    logger: platform.log,
+  );
+
   late final library = Library(client: client, logger: platform.log);
   late final profile = Profile(client: client, logger: platform.log);
   late final details = DetailsLoader(
@@ -24,7 +70,7 @@ class Session {
     isOver: (id) => playback.isOver(id),
   );
 
-  bool _known() => platform.accounts.find(account.id)?.token == account.token;
+  bool _known() => _ending == null && platform.accounts.find(account.id)?.token == account.token;
 
   late final home = Home(
     client: client,
@@ -54,9 +100,13 @@ class Session {
   );
 
   Future<List<Shelf>> loadHome() async {
-    await home.loadViews();
-    await home.shelves.answer;
-    await home.shelves.ensure();
+    if (home.shelves.failure != null) {
+      await home.shelves.load();
+    } else {
+      views = await home.loadViews();
+      await home.shelves.answer;
+      await home.shelves.ensure();
+    }
     if (home.shelves.failure case final Exception error) throw error;
     return home.shelves.visible.value ?? [];
   }
@@ -64,7 +114,10 @@ class Session {
   late final preferences = PersonPreferences(platform.store, account.id);
   late final _streams = OpenStreams();
   late final _queue = PlayQueue();
-  late final player = QueuePlayer(
+  QueuePlayer? _player;
+  bool get hasVideo => _player?.hasVideo ?? false;
+  bool get isMoving => _player?.isMoving ?? false;
+  QueuePlayer get player => _player ??= QueuePlayer(
     playback: playback,
     queue: _queue,
     library: library,
@@ -107,8 +160,37 @@ class Session {
     ),
   );
 
+  Future<void>? _suspending;
+
+  void suspendMusic() {
+    _suspending ??= player.suspend().whenComplete(() => _suspending = null);
+  }
+
+  Future<void> resumeMusic() async {
+    await _suspending;
+    if (!hidden && _ending == null) player.resume();
+  }
+
+  Future<void>? _ending;
+  Future<void> close() => _ending ??= _close();
+
+  Future<void> _close() async {
+    _signIn.close();
+    names.stop();
+    home.shelves.dispose();
+    if (_player case final player?) {
+      await Future.wait([endPlayer(player), ?_suspending]);
+    }
+  }
+
   Future<void> signOut() async {
-    unawaited(client.session.reportSessionEnded().onError<Exception>((_, _) {}));
+    await close();
+    unawaited(
+      _streams
+          .whenReturned(account.token)
+          .then((_) => client.session.reportSessionEnded())
+          .onError<Exception>((_, _) {}),
+    );
     await platform.accounts.remove(account);
   }
 }

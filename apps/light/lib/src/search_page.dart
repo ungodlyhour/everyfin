@@ -1,0 +1,276 @@
+part of 'pages.dart';
+
+String? _kindName(BaseItemKind? kind) => switch (kind) {
+  BaseItemKind.movie => t('films'),
+  BaseItemKind.series => t('series'),
+  BaseItemKind.episode => t('episodes'),
+  BaseItemKind.video => t('videos'),
+  BaseItemKind.musicArtist => t('artists'),
+  BaseItemKind.musicAlbum => t('albums'),
+  BaseItemKind.playlist => t('playlists'),
+  BaseItemKind.audio => t('songs'),
+  _ => null,
+};
+
+extension Find on App {
+  void searchPage(Session session, Action back, {BaseItemDto? view}) {
+    final prefs = session.preferences;
+    var typed = '';
+    var scope = view;
+    var row = 0, column = 0;
+    var amongResults = false;
+    var resultRow = 1, resultColumn = 0;
+
+    Search openSearch() => Search(
+      client: session.client,
+      logger: platform.log,
+      background: const PageBackground(),
+      now: platform.clock.now,
+      names: session.names,
+      begun: session.home.begun,
+      library: scope,
+    );
+    var search = openSearch();
+
+    void show() {
+      final page = open('search', back);
+      final field = add(page.root, 'field');
+      final keyboard = add(page.root, 'keyboard');
+      final note = add(page.root, 'empty');
+      final keys = <List<({web.HTMLElement button, Action enter})>>[];
+      Cards? results;
+      Timer? pause;
+      var version = 0;
+      Guess? guess;
+      var useNumbers = false;
+      (bool, String?, String, bool)? layout;
+      late Action edit;
+
+      void type(String text) {
+        typed += text;
+        edit();
+      }
+
+      void erase() {
+        if (typed.isEmpty) return;
+        typed = typed.substring(0, typed.length - 1);
+        edit();
+      }
+
+      void digit(String number) {
+        if (!prefs.isSearchPadOn.value) {
+          prefs.isSearchPadOn.value = true;
+          row = column = 1;
+        }
+        type(numberKey(number));
+      }
+
+      void selectKey() {
+        row = row.clamp(0, keys.length - 1);
+        column = column.clamp(0, keys[row].length - 1);
+        page.select(keys[row][column].button);
+      }
+
+      void drawKeys() {
+        final read = guess?.reading;
+        field.textContent = typed.isEmpty
+            ? t('search_hint')
+            : [if (read != null) read, withDigits(typed)].join('    ·    ');
+        final pad = prefs.isSearchPadOn.value;
+        final history = prefs.searches.value;
+        final words = typed.isEmpty ? history : guess?.words ?? const <String>[];
+        final next = (pad, scope?.id, words.take(3).join('\n'), typed.isEmpty);
+        if (layout == next) {
+          if (!amongResults || results == null) selectKey();
+          return;
+        }
+        layout = next;
+        keys.clear();
+        keyboard.textContent = '';
+        late web.HTMLElement line;
+        void newLine() {
+          line = add(keyboard, 'key-row');
+          keys.add([]);
+        }
+
+        void key(String text, Action enter) {
+          keys.last.add((button: add(line, 'button', text), enter: enter));
+        }
+
+        final characters = pad ? '123456789' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        for (var i = 0; i < characters.length; i++) {
+          if (i % (pad ? 3 : 6) == 0) newLine();
+          final c = characters[i];
+          if (pad) {
+            key('$c  ${lettersOn(c).toUpperCase()}', () => digit(c));
+          } else {
+            key(c, () => type(c.toLowerCase()));
+          }
+        }
+        newLine();
+        key(pad ? 'ABC' : '123', () {
+          prefs.isSearchPadOn.value = !pad;
+          row = column = pad ? 0 : 1;
+          drawKeys();
+        });
+        if (pad) key('0', () => digit('0'));
+        key(t('space'), () => type(' '));
+        key('⌫', erase);
+        key(t('clear'), () {
+          typed = '';
+          edit();
+        });
+        if (view != null) {
+          newLine();
+          key(scope == null ? t('search_in', {'library': view.name ?? ''}) : t('search_everywhere'), () {
+            scope = scope == null ? view : null;
+            search = openSearch();
+            edit();
+          });
+        }
+        if (words.isNotEmpty) {
+          newLine();
+          for (final word in words.take(3)) {
+            key(word, () {
+              typed = word;
+              edit();
+            });
+          }
+          if (typed.isEmpty)
+            key(t('search_forget'), () {
+              prefs.searches.value = [];
+              drawKeys();
+            });
+        }
+        if (!amongResults || results == null) selectKey();
+      }
+
+      void display(List<Shelf> shelves, {bool complete = false}) {
+        final rows = <Titles>[];
+        for (final shelf in shelves) {
+          final items = shelf.items.value?.where((item) => platform.canOpen(item) || canListen(item)).toList();
+          if (items == null || items.isEmpty) continue;
+          final name = shelf.kind == ShelfKind.bestMatches
+              ? t('best_matches')
+              : _kindName(shelf.all?.kinds.firstOrNull) ?? t('suggestions');
+          rows.add(Titles(name, items, square: items.first.isMusic));
+        }
+        results?.dispose();
+        results = null;
+        note.textContent = '';
+        if (rows.isEmpty && complete) {
+          amongResults = false;
+          final failure = shelves.map((s) => s.failure.value).nonNulls.firstOrNull;
+          note.textContent = failure == null ? t('search_empty', {'term': withDigits(typed)}) : problem(failure);
+        }
+        if (rows.isNotEmpty) {
+          final remote = Remote([1, for (final row in rows) row.items.length], row: resultRow.clamp(1, rows.length));
+          remote.remember(remote.row, resultColumn);
+          results = Cards(page, session, remote, rows, [], width: 1100, bind: false)
+            ..draw(select: amongResults, moving: !complete);
+        }
+        drawKeys();
+        page.root.classList.toggle('ready', complete);
+      }
+
+      Future<void> find(int request) async {
+        bool current() => page.active && request == version;
+        try {
+          final term = typed.trim();
+          final found = term.isEmpty ? await search.getSuggestions() : await search.find(term, guess: guess);
+          if (!current()) return;
+          final rows = found
+              .where((s) => s.kind != ShelfKind.itemKind || _kindName(s.all?.kinds.firstOrNull) != null)
+              .toList();
+          await Future.wait(rows.map((s) => s.ensure()));
+          if (current()) display(rows, complete: true);
+        } on Exception catch (error) {
+          if (current()) note.textContent = problem(error);
+        }
+      }
+
+      void update() {
+        pause?.cancel();
+        final request = ++version;
+        guess = hasNumberKeys(typed) ? search.guess(typed) : null;
+        display([?guess?.shelf]);
+        pause = Timer(const Duration(milliseconds: 240), () => find(request));
+      }
+
+      edit = () {
+        amongResults = false;
+        resultRow = 1;
+        resultColumn = 0;
+        update();
+      };
+      session.names.want();
+      final stop = session.names.revision.listen((_) {
+        if (hasNumberKeys(typed)) update();
+      });
+      page.leave = () {
+        pause?.cancel();
+        stop();
+        results?.dispose();
+      };
+      page.onDigit = (value) {
+        useNumbers = true;
+        digit(value);
+      };
+      page.press = (key) {
+        final goToResults = useNumbers && key == Key.ok;
+        useNumbers = false;
+        if (key == Key.back) {
+          if (hasNumberKeys(typed)) return erase();
+          return back();
+        }
+        final cards = results;
+        if (goToResults && cards != null) {
+          amongResults = true;
+          return cards.draw();
+        }
+        if (amongResults && cards != null) {
+          final remote = cards.remote;
+          if (key == Key.left && remote.column == 0) {
+            amongResults = false;
+            return selectKey();
+          }
+          if (key == Key.up && remote.row == 1) return page.upToMusic();
+          if (key == Key.ok) {
+            final term = guess?.reading ?? withDigits(typed).trim();
+            if (term.isNotEmpty) prefs.rememberSearch(term);
+            return title(session, cards.rows[remote.row - 1].items[remote.column], show);
+          }
+          if (remote.move(key)) {
+            resultRow = remote.row;
+            resultColumn = remote.column;
+            cards.draw(moving: true);
+          }
+          return;
+        }
+        switch (key) {
+          case Key.ok:
+            return keys[row][column].enter();
+          case Key.up:
+            if (row == 0) return page.upToMusic();
+            row--;
+          case Key.down:
+            row++;
+          case Key.left:
+            column--;
+          case Key.right:
+            if (column == keys[row].length - 1 && cards != null) {
+              amongResults = true;
+              return cards.draw();
+            }
+            column++;
+          default:
+            return;
+        }
+        selectKey();
+      };
+      update();
+    }
+
+    show();
+  }
+}

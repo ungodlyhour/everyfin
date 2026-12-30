@@ -13,10 +13,20 @@ export async function serve(folder, port = 0) {
   const shorts = { ...films, Name: 'Shorts', Id: 'f'.repeat(32) };
   recorded.views.push(shorts);
   for (const film of recorded.items.filter(item => item.Type === 'Movie').slice(-3)) film.ParentId = shorts.Id;
+  const samples = recorded.items.filter(item => item.Type === 'Movie' && item.ParentId === films.Id);
+  for (let i = samples.length; i < 5000; i++) {
+    const sample = samples[i % samples.length];
+    const Id = i.toString(16).padStart(32, '0');
+    const Name = String.fromCharCode(65 + i % 26) + ' ' + String(i).padStart(4, '0');
+    recorded.items.push({ Id, Name, SortName: Name, ParentId: films.Id, Type: 'Movie', MediaType: 'Video',
+      DateCreated: new Date(i * 86400000).toISOString(), ProductionYear: 1980 + i % 40,
+      ImageTags: sample.ImageTags, Pictures: sample.Pictures, RunTimeTicks: sample.RunTimeTicks });
+  }
+  for (const song of recorded.items.filter(item => item.Type === 'Audio')) song.HasLyrics = true;
   Object.assign(recorded.display.CustomPrefs, { homesection5: 'latestmedia', homesection6: 'nextup' });
   const server = new Server(recorded, { readFile: async () => null, placeOf: file => file });
   server.people[0].password = 'films';
-  const state = { approved: false, requests: [], reports: [] };
+  const state = { approved: false, requests: [], queries: [], reports: [] };
   const http = createServer(async (request, response) => {
     const { pathname: path, search } = new URL(request.url, 'http://localhost');
     const send = (status, content, type = 'application/json') => {
@@ -31,6 +41,14 @@ export async function serve(folder, port = 0) {
       return send(200, readFileSync(join(folder, file)), types[file.split('.').pop()]);
     }
     state.requests.push(path);
+    if (path === '/Items') state.queries.push(new URLSearchParams(search));
+    if (state.offline && ['/UserItems/Resume', '/Items/Latest', '/Shows/NextUp'].includes(path)) return send(500);
+    if (path === '/UserItems/Resume') await state.holdResume;
+    if (state.expired && ['/Users/Me', '/UserViews'].includes(path)) return send(401);
+    if (path.endsWith('/Lyrics')) return json({ Lyrics: [
+      { Text: 'First line', Start: 0, Cues: [{ Start: 0, EndPosition: 5 }, { Start: 20000000, EndPosition: 10 }] },
+      { Text: 'Second line', Start: 100000000 },
+    ] });
     if (path === '/silent/System/Info/Public') return;
     let raw = '';
     for await (const part of request) raw += part;
@@ -47,9 +65,31 @@ export async function serve(folder, port = 0) {
       const person = server.people[1];
       return json({ User: server.describePerson(person), AccessToken: person.token, ServerId: recorded.server.Id });
     }
+    // Give an extra film a playable source only when opened. Lists do not need its streams.
+    const item = path.startsWith('/Items/') ? server.library.items.get(path.split('/')[2]) : null;
+    if (item?.Type === 'Movie' && !item.Source && !path.includes('/Images/')) {
+      item.Source = { ...samples[0].Source, Id: item.Id, RunTimeTicks: item.RunTimeTicks };
+    }
     if (path.endsWith('/PlaybackInfo')) {
-      const item = server.library.items.get(path.split('/')[2]);
-      return json({ MediaSources: [{ ...item.Source, SupportsDirectPlay: true }], PlaySessionId: 'watch' });
+      const sound = item.Type === 'Audio' ? { TranscodingUrl: '/Audio/' + item.Id + '/stream.aac' } : {};
+      return json({ MediaSources: [{ ...item.Source, ...sound, SupportsDirectPlay: true }], PlaySessionId: 'watch' });
+    }
+    if (/^\/Audio\/[^/]+\/stream/.test(path)) {
+      // One minute of silence at 8 kHz, mono, 16-bit PCM.
+      const wav = Buffer.alloc(44 + 60 * 16000);
+      wav.write('RIFF');
+      wav.writeUInt32LE(wav.length - 8, 4);
+      wav.write('WAVEfmt ', 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(8000, 24);
+      wav.writeUInt32LE(16000, 28);
+      wav.writeUInt16LE(2, 32);
+      wav.writeUInt16LE(16, 34);
+      wav.write('data', 36);
+      wav.writeUInt32LE(wav.length - 44, 40);
+      return send(200, wav, 'audio/wav');
     }
     if (path.startsWith('/Videos/') && path.endsWith('/stream.mp4')) {
       const film = readFileSync('site/public/films/download.mp4');
@@ -60,7 +100,10 @@ export async function serve(folder, port = 0) {
       return send(request.headers.range ? 206 : 200, film.subarray(from), 'video/mp4');
     }
     if (path === '/Sessions/Playing') state.start = body.PositionTicks;
-    if (path === '/Sessions/Playing/Stopped') state.stop = body.PositionTicks;
+    if (path === '/Sessions/Playing/Stopped') {
+      state.stop = body.PositionTicks;
+      await state.holdStop;
+    }
     const answer = await server.answer({ method: request.method, path, search, body, headers: new Headers(request.headers) });
     if (answer.bytes) return send(200, Buffer.from(answer.bytes), answer.type);
     if (answer.file) return send(200, readFileSync(join('site/try', answer.file)), 'image/webp');

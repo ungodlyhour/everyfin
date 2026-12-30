@@ -1,9 +1,24 @@
 part of 'pages.dart';
 
 extension Accounts on App {
-  void begin() {
+  Future<void> begin({bool signOut = false}) async {
+    if (session case final old?) {
+      final waiting = open('loading', () {});
+      music?.dispose();
+      music = null;
+      if (signOut) {
+        await old.signOut();
+      } else {
+        await old.close();
+      }
+      if (!waiting.active) return;
+      session = null;
+    }
     if (accounts.active.value case final Account account) {
-      home(Session(platform, account));
+      accounts.leave(Absence.idle);
+      final next = session = Session(platform, account, begin);
+      next.names.start(isBusy: () => next.hidden || next.hasVideo);
+      home(next);
     } else if (accounts.all.value.isNotEmpty) {
       people(askExit);
     } else {
@@ -137,6 +152,7 @@ extension Accounts on App {
     select();
     page.press = (key) async {
       if (key == Key.back) return back();
+      if (key == Key.up) return page.upToMusic();
       if (remote.move(key)) select();
       if (key != Key.ok) return;
       void again() => people(back);
@@ -161,13 +177,7 @@ extension Accounts on App {
     final form = menu('settings', t('settings'), back);
     add(form.panel, 'name', session.account.userName);
     add(form.panel, 'label', session.account.serverName);
-    form.button(
-      t('sign_out'),
-      () => form.submit(() async {
-        await session.signOut();
-        begin();
-      }),
-    );
+    form.button(t('sign_out'), () => begin(signOut: true));
     add(form.panel, 'label', "${t('version')}  $version");
   }
 }

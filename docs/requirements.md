@@ -1724,11 +1724,16 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 ### LTVS-1: the light app
 
 - On a 2020 Samsung TV the light app opens from its own icon. Enter a Jellyfin server address and sign in with Quick Connect or a name and password. With several people on the TV, choose who is watching.
-- Home shows rows of films and series. Open a film, a series, a season or an episode. Back returns to the same card. Settings shows who is signed in and the version, and lets that person sign out.
+- Home shows rows of films and series. Open a film, a series, a season or an episode. Back returns to the same card. After watching an episode, the series offers the next one. Settings shows who is signed in and the version, and lets that person sign out.
+- The bar above Home leads to the libraries. A long list opens a few rows at a time. Hold an arrow to move through it. Films and series can be in name order or newest first, and watched ones can be left out. Right from the last column reaches the letters (TTL-7).
+- Search has its own keys on the screen. When someone pauses, the results come in rows by kind. From a library, choose Everywhere to look outside it. The number keys of a remote can stand for letters once the names are here (FND-1).
+- Music has albums, artists and playlists. Choose a song and the rest follow. Pause, go to the next or previous song, shuffle or stop. Read the words when the server has them. Back leaves the music playing. Up from the bar reaches the strip with the song and OK opens it again. A film ends the music. After five minutes without a press the song moves on black (MUS-5).
 - Play and Resume use the TV's own player, and the server converts what it cannot play. OK pauses, left and right wind, and so do the remote's own buttons for that. If a film stands still at its beginning, the app asks the server once for a simpler version from the same place, and says so if that fails too. In the browser of a computer only files that it can play by itself work.
-- Live TV, search, subtitles, music, photos, requests and the simple home page are absent.
+- Live TV, subtitles, photos, books, requests and the simple home page are absent.
 
-**Check:** enter an address that does not answer, then one that does. Try a wrong password, sign in, add someone by code and start again. Choose a person, move across a row, go down and come back. Open a series, choose an episode and go back to the same place. Resume a film, pause it, wind it with each button and stop it. Check the position on the server. Put the TV on its start page during a film and come back. Sign out and check that the other person is still there.
+**Check:** enter an address that does not answer, then one that does. Try a wrong password, sign in, add someone by code and start again. Choose a person, move across a row, go down and come back. Finish an episode and go back through the season and series to Home. Check the highlight and which episode Play offers. Resume a film, pause it, wind it with each button and stop it. Check the position on the server. Put the TV on its start page during a film and come back. Leave the app from a title for ten minutes and come back to the choice of people. Try Home again after a failure. End a sign-in on the server and sign in again. Sign out and check that the other person is still there.
+
+**Check:** in a library of 5,000 films hold down and across, jump to M and go up into L. Show the newest first and leave out watched films. Search from there, then everywhere, with four letters and with the number keys. Open an artist, a playlist and an album. Play the second song, shuffle and turn it off, pause and go on from Home. Open the strip, check the words and leave it for six minutes. Wake it with one press. Start a film.
 
 ## On Android TV
 

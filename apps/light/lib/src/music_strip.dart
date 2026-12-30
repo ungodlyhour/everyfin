@@ -1,0 +1,195 @@
+part of 'pages.dart';
+
+class MusicStrip {
+  MusicStrip(this.app, this.session) : page = app.current! {
+    _stops = [
+      session.listening.song.listen((_) => changed()),
+      session.playback.state.listen((_) => update()),
+      session.listening.lyrics.listen((_) => update()),
+    ];
+  }
+
+  final App app;
+  final Session session;
+  Page page;
+  late final List<Action> _stops;
+  Timer? _ticker;
+  web.HTMLElement? _bar;
+  web.HTMLElement? _black;
+  web.HTMLElement? _saved;
+  NowPlaying? _playing;
+  bool _selected = false;
+  bool get selected => _selected;
+  Duration get now => app.platform.clock.steady;
+  late final rest = MusicRest(now);
+  BaseItemDto? get song => session.listening.song.value;
+  bool get visible => song != null && page.root.className != 'watch';
+
+  void attach(Page next) {
+    page = next;
+    _saved = null;
+    _selected = false;
+    _playing = null;
+    _bar = _black = null;
+    changed();
+  }
+
+  void changed() {
+    if (!visible) {
+      _ticker?.cancel();
+      _ticker = null;
+      dismiss();
+      _bar?.remove();
+      _black?.remove();
+      _bar = _black = null;
+      return;
+    }
+    _ticker ??= Timer.periodic(const Duration(milliseconds: 500), (_) {
+      unawaited(session.player.tick());
+      update();
+    });
+    update();
+  }
+
+  void update() {
+    final item = song;
+    if (item == null || !visible) return;
+    final bar = _bar ??= add(app.screen, 'button music-strip');
+    final state = session.playback.state.value.phase;
+    bar.classList.toggle('playing', state == PlaybackPhase.playing);
+    final sign = session.player.hasFailed
+        ? t('music_error_unplayable')
+        : state == PlaybackPhase.paused
+        ? 'Ⅱ'
+        : '♫';
+    final label = '$sign   ${item.name}    ·    ${item.artistLine}';
+    if (bar.textContent != label) bar.textContent = label;
+    bar.style.display = _playing == null ? '' : 'none';
+    rest.tick(now);
+    if (rest.place case final place?) {
+      final black = _black ??= add(app.screen, 'black');
+      final lyrics = session.listening.lyrics.value;
+      final sung = lyrics?.indexAt(session.playback.position.value) ?? -1;
+      final line = sung < 0 ? null : lyrics!.verses[sung].text;
+      if (black.firstElementChild?.className == 'moving place-$place' && black.textContent == '$label${line ?? ''}')
+        return;
+      black.textContent = '';
+      final small = add(black, 'moving place-$place');
+      add(small, 'caption', bar.textContent);
+      if (line != null) add(small, 'note', line);
+    } else {
+      _playing?.update();
+    }
+  }
+
+  bool wake() {
+    if (!rest.touch(now)) return false;
+    _black?.remove();
+    _black = null;
+    update();
+    return true;
+  }
+
+  void remember(web.HTMLElement? element) => _saved = element;
+
+  void select() {
+    if (!visible) return;
+    _saved = page.focus;
+    _selected = true;
+    page.highlight(_bar);
+  }
+
+  void open() {
+    if (!visible) return;
+    if (!_selected) _saved = page.focus;
+    _selected = true;
+    _playing = NowPlaying(this);
+    update();
+  }
+
+  void dismiss() {
+    if (!_selected) return;
+    _playing?.root.remove();
+    _playing = null;
+    _selected = false;
+    page.select(_saved);
+    _saved = null;
+    _bar?.style.display = '';
+  }
+
+  bool press(Key key) {
+    if (!_selected) return false;
+    if (_playing case final playing?) {
+      playing.press(key);
+    } else if (key == Key.ok) {
+      open();
+    } else {
+      dismiss();
+    }
+    return true;
+  }
+
+  bool mediaKey(String key) {
+    if (!visible) return false;
+    final button = switch (key) {
+      'MediaTrackNext' => ControlButton.next,
+      'MediaTrackPrevious' => ControlButton.previous,
+      'MediaPlayPause' => ControlButton.playPause,
+      'MediaPause' => ControlButton.pause,
+      'MediaPlay' => ControlButton.play,
+      'MediaStop' => ControlButton.stop,
+      _ => null,
+    };
+    if (button == null) return false;
+    control(ControlPress(button));
+    return true;
+  }
+
+  void control(ControlRequest request) {
+    if (!visible) return;
+    final player = session.player;
+    switch (request) {
+      case ControlPress(button: ControlButton.stop):
+        player.stop();
+      case ControlPress(button: ControlButton.pause):
+        player.pause();
+      case ControlPress(button: ControlButton.play):
+        player.unpause();
+      case ControlPress(button: ControlButton.playPause):
+        if (player.hasFailed) {
+          player.retry();
+        } else {
+          player.togglePause();
+        }
+      case ControlPress(button: ControlButton.next):
+        player.next();
+      case ControlPress(button: ControlButton.previous):
+        player.previous();
+      case ControlPress(button: ControlButton.shuffle):
+        player.queue.toggleShuffle();
+      case ControlSkip(:final by):
+        player.seekBy(by);
+      default:
+        break;
+    }
+    update();
+  }
+
+  void hide() {
+    if (visible) session.suspendMusic();
+  }
+
+  void resume() {
+    if (visible) unawaited(session.resumeMusic());
+  }
+
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    _ticker?.cancel();
+    _bar?.remove();
+    _black?.remove();
+    _playing?.root.remove();
+  }
+}

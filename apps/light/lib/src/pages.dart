@@ -2,16 +2,26 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:core/core.dart';
+import 'package:core/web.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:web/web.dart' as web;
 
+import 'library_grid.dart';
+import 'music_rest.dart';
 import 'platform.dart';
+import 'player/samsung.dart' show hasSamsungPlayer;
+import 'player/samsung_keys.dart';
 import 'remote.dart';
 import 'session.dart';
 import 'words.dart';
 
 part 'accounts.dart';
 part 'catalogue.dart';
+part 'library_page.dart';
+part 'library_style.dart';
+part 'music_page.dart';
+part 'music_strip.dart';
+part 'search_page.dart';
 part 'watch.dart';
 
 typedef Action = void Function();
@@ -54,23 +64,66 @@ class App {
   final web.HTMLElement screen;
   AccountStore get accounts => platform.accounts;
   Page? current;
+  Session? session;
+  MusicStrip? music;
+
+  bool noticePress() {
+    if (accounts.comeBack(Absence.idle, isPlaying: session?.isMoving ?? false)) {
+      begin();
+      return true;
+    }
+    accounts.leave(Absence.idle);
+    return music?.wake() ?? false;
+  }
+
+  void digit(String digit) {
+    if (!noticePress() && music?.selected != true) current?.onDigit?.call(digit);
+  }
 
   void start() {
+    add(web.document.head!, '', libraryStyle, 'style');
+    if (hasSamsungPlayer) samsungKeys.digits.listen(digit);
+    platform.playing.presses.listen((request) {
+      if (music != null && !noticePress()) music?.control(request);
+    });
     web.document.addEventListener(
       'keydown',
       ((web.KeyboardEvent event) {
-        final key = Key.of(event.keyCode);
-        if (key == null) return;
+        if (noticePress()) {
+          event.preventDefault();
+          return;
+        }
+        final code = event.keyCode;
+        if (music?.selected != true && current?.onDigit != null && code >= 48 && code <= 57) {
+          if (!event.repeat) current!.onDigit!('${code - 48}');
+          event.preventDefault();
+          return;
+        }
+        final key = Key.of(code);
+        if (key == null) {
+          if (music?.mediaKey(event.key) ?? false) event.preventDefault();
+          return;
+        }
         if (web.document.activeElement?.tagName == 'INPUT' && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
         if (event.repeat && (key == Key.ok || key == Key.back)) return;
-        current?.press(key);
+        if (!(music?.press(key) ?? false)) current?.press(key);
       }).toJS,
     );
     web.document.addEventListener(
       'visibilitychange',
       ((web.Event _) {
-        if (web.document.hidden) current?.onHide?.call();
+        final hidden = web.document.hidden;
+        session?.hidden = hidden;
+        if (hidden) {
+          accounts.leave(Absence.outOfSight);
+          current?.onHide?.call();
+          music?.hide();
+        } else if (accounts.comeBack(Absence.outOfSight)) {
+          begin();
+        } else {
+          music?.resume();
+        }
       }).toJS,
     );
     begin();
@@ -80,7 +133,9 @@ class App {
     current?.leave();
     screen.textContent = '';
     final root = add(screen, name);
-    return current = Page(this, root, back);
+    final page = current = Page(this, root, back);
+    music?.attach(page);
+    return page;
   }
 
   Menu menu(String name, String title, Action back) => Menu(open(name, back), title);
@@ -138,10 +193,17 @@ class Page {
   bool get active => app.current == this;
   late void Function(Key) press;
   Action? onHide;
+  void Function(String)? onDigit;
+  void upToMusic() => app.music?.select();
   Action leave = () {};
   web.HTMLElement? focus;
 
   void select(web.HTMLElement? next) {
+    if (app.music case final strip? when strip.selected) return strip.remember(next);
+    highlight(next);
+  }
+
+  void highlight(web.HTMLElement? next) {
     if (next == focus) return;
     focus?.classList.remove('selected');
     if (focus?.tagName == 'INPUT') focus?.blur();
@@ -200,6 +262,7 @@ class Menu {
     if (busy) return;
     switch (key) {
       case Key.up:
+        if (_index == 0) page.upToMusic();
         select(_index - 1);
       case Key.down:
         select(_index + 1);
