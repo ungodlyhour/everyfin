@@ -1,0 +1,16 @@
+{
+  "10.11": {
+    "views": [{"Id": "movies", "Name": "Movies", "Type": "UserView", "CollectionType": "movies"}, {"Id": "rain", "Name": "Rain", "Type": "CollectionFolder", "CollectionType": "tvshows"}],
+    "latest": [{"Id": "water", "Name": "Water (2020)", "Type": "Movie"}, {"Id": "island", "Name": "Island", "Type": "Movie"}],
+    "resume": [{"Id": "water", "Name": "Water (2020)", "Type": "Movie", "RunTimeTicks": 6000000000, "UserData": {"PlaybackPositionTicks": 1800000000}}],
+    "nextUp": [],
+    "plugin": {"title": "water", "position": 1800000000, "duration": 6000000000, "library": "Movies", "latest": ["water", "island"]}
+  },
+  "12.4": {
+    "views": [{"Id": "movies", "Name": "Movies", "Type": "UserView", "CollectionType": "movies"}, {"Id": "rain", "Name": "Rain", "Type": "CollectionFolder", "CollectionType": "tvshows"}],
+    "latest": [{"Id": "water", "Name": "Water (2020)", "Type": "Movie"}, {"Id": "island", "Name": "Island", "Type": "Movie"}],
+    "resume": [{"Id": "short", "Name": "Water", "Type": "Movie", "RunTimeTicks": 4230000000, "UserData": {"PlaybackPositionTicks": 1800000000}}],
+    "nextUp": [],
+    "plugin": {"title": "water", "position": 1800000000, "duration": 4230000000, "library": "Movies", "latest": ["water", "island"]}
+  }
+}

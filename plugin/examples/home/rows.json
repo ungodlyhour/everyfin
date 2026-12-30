@@ -1,0 +1,13 @@
+{
+  "rows": [
+    {
+      "kind": "continue_watching",
+      "items": [{"id": "dced0000000000000000000000000001", "type": "Movie", "name": "Island"}]
+    },
+    {
+      "kind": "latest_in",
+      "library": "Films",
+      "items": [{"id": "dced0000000000000000000000000001", "type": "Movie", "name": "Island"}]
+    }
+  ]
+}

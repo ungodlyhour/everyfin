@@ -23,10 +23,6 @@ internal sealed record Beginning(string Start, Playback? Version = null);
 /// <summary>Check both people's access before giving out an ID. Only the owner gets the ID of what comes next.</summary>
 internal sealed class Titles(ILibraryManager library, ITVSeriesManager series, IUserDataManager data, Removals removed, TimeProvider clock, IMediaSourceManager sources)
 {
-    // Jellyfin 12 keeps progress separately and normally hides alternate versions from /Items.
-    private static readonly System.Reflection.PropertyInfo? Owned = typeof(InternalItemsQuery).GetProperty("IncludeOwnedItems");
-    private static readonly System.Reflection.PropertyInfo Primary = typeof(Video).GetProperty(nameof(Video.PrimaryVersionId))!;
-
     public BaseItem? Find(Guid id, User owner, User caller)
     {
         if (id == Guid.Empty || library.GetItemById(id) is not { } item || !Exists(item)
@@ -40,7 +36,7 @@ internal sealed class Titles(ILibraryManager library, ITVSeriesManager series, I
             return null;
         }
 
-        if (Owned is not null && item is Video video && Primary.GetValue(video) is Guid main)
+        if (item is Video video && VideoVersions.Main(video) is Guid main)
         {
             return library.GetItemById(main) is Video film && Exists(film) && Visible(film, owner) && Visible(film, caller) ? film : null;
         }
@@ -72,12 +68,12 @@ internal sealed class Titles(ILibraryManager library, ITVSeriesManager series, I
             return null;
         }
 
-        return Owned is not null && start is Video video ? Latest(owner, video) : new(start.Id.ToString("N"));
+        return VideoVersions.SeparateProgress && start is Video video ? Latest(owner, video) : new(start.Id.ToString("N"));
     }
 
     internal Beginning? Latest(User owner, Video video)
     {
-        var main = Primary.GetValue(video) as Guid? ?? video.Id;
+        var main = VideoVersions.Main(video) ?? video.Id;
         if (library.RetrieveItem(main) is not Video film || !Exists(film) || !Visible(film, owner))
         {
             return null;
@@ -143,7 +139,7 @@ internal sealed class Titles(ILibraryManager library, ITVSeriesManager series, I
             }
         }
 
-        Owned?.SetValue(query, true);
+        VideoVersions.IncludeCuts(query);
         query.StartIndex = 0;
         while (true)
         {
@@ -157,7 +153,7 @@ internal sealed class Titles(ILibraryManager library, ITVSeriesManager series, I
                     continue;
                 }
 
-                if (Owned is not null && Primary.GetValue(item) is Guid main)
+                if (VideoVersions.Main(item) is Guid main)
                 {
                     if (hidden.Contains(main) || library.GetItemById(main) is not Video film || !Exists(film) || !Visible(film, owner)
                         || (film is Episode part && hidden.Contains(part.SeriesId)))

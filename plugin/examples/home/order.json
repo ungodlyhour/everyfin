@@ -1,0 +1,10 @@
+[
+  {
+    "sections": ["none", "resume", "resumeaudio", "resumebook", "livetv", "nextup", "latestmedia", "none", "none", "none"],
+    "rows": ["continue_watching", "on_now", "next_up", "latest_in"]
+  },
+  {
+    "sections": ["latestmedia", "nextup", "nextup", "none", "resume", "none", "none", "none", "none", "none"],
+    "rows": ["latest_in", "next_up", "continue_watching"]
+  }
+]

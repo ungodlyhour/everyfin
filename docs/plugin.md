@@ -64,6 +64,8 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [watching](../plugin/Everyfin/ContinueWatching/README.md) lets people take titles out of Continue watching and Next up in every app and keep their place. The answer says whether anything changed so the app knows when to offer Undo.
 
+- [home](../plugin/Everyfin/Home/README.md) gives a TV the person's first rows and the facts and pictures needed for the heading in one request.
+
 ## Adding a feature
 
 It is a folder of its own in `plugin/Everyfin/`, and nothing anywhere names it: the plugin finds it by its attribute, and the build finds its part of the page. [The one of the tests](../plugin/Everyfin.Tests/Features/Echo) shows everything that one can do. It lies outside of the plugin altogether, and `tool/test_plugin_in_jellyfin.py` puts it into one version of it.

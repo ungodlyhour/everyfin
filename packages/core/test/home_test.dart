@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -91,6 +92,61 @@ void main() {
   }
 
   List<ShelfKind> kinds(Home sut) => [...?sut.shelves.visible.value?.map((shelf) => shelf.kind)];
+
+  test('the TV and plugin examples follow the same slots and skip duplicate sections', () async {
+    final cases = jsonDecode(readFile('../../plugin/examples/home/order.json')) as List<Object?>;
+    for (final example in cases.cast<Map<String, Object?>>()) {
+      final sections = (example['sections']! as List<Object?>).cast<String>();
+      final context = newContext(
+        sections: {for (final (i, name) in sections.indexed) 'homesection$i': name},
+        clock: () => now,
+      );
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+      const names = {
+        ShelfKind.continueWatching: 'continue_watching',
+        ShelfKind.nextUp: 'next_up',
+        ShelfKind.onNow: 'on_now',
+        ShelfKind.latest: 'latest_in',
+      };
+      expect(kinds(context.sut).where(names.containsKey).map((kind) => names[kind]), example['rows']);
+    }
+  });
+
+  test('grouped libraries and a second cut show the same progress as the plugin', () async {
+    // Answers from tool/plugin_tests/home.py on both servers, with short names for IDs.
+    final cases = jsonDecode(readFile('../../plugin/examples/home/grouped.json')) as Map<String, Object?>;
+    for (final example in cases.values.cast<Map<String, Object?>>()) {
+      List<Map<String, Object?>> items(String key) => (example[key]! as List<Object?>).cast<Map<String, Object?>>();
+      final context = newContext(
+        sections: const {'homesection0': 'resume', 'homesection1': 'nextup', 'homesection2': 'latestmedia'},
+        answers: {
+          'GET /Users/Me': newPerson(
+            configuration: const {
+              'LatestItemsExcludes': ['rain'],
+            },
+          ),
+          'GET /UserViews': newPage(items('views')),
+          'GET /UserItems/Resume': newPage(items('resume')),
+          'GET /Shows/NextUp': newPage(items('nextUp')),
+          'GET /Items/Latest': items('latest'),
+        },
+      );
+      await context.sut.show(await context.library.getViews());
+      await pumpEventQueue();
+
+      final plugin = example['plugin']! as Map<String, Object?>;
+      expect(kinds(context.sut), [ShelfKind.continueWatching, ShelfKind.latest]);
+      final [resume, latest] = context.sut.shelves.visible.value!;
+      final file = resume.items.value!.single;
+      expect(file.id == 'short' ? 'water' : file.id, plugin['title']);
+      expect(file.userData?.playbackPositionTicks, plugin['position']);
+      expect(file.runTimeTicks, plugin['duration']);
+      expect(context.server.to('/Items/Latest').single.uri.queryParameters['parentId'], 'movies');
+      expect(latest.view?.name, plugin['library']);
+      expect(latest.items.value!.map((item) => item.id), plugin['latest']);
+    }
+  });
 
   test('shows the rows someone chose, from the top', () async {
     final (:sut, :server, library: _, profile: _, preferences: _) = newContext(
