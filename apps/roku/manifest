@@ -1,0 +1,10 @@
+title=Everyfin
+major_version=0
+minor_version=11
+build_version=0
+ui_resolutions=hd,fhd
+mm_icon_focus_hd=pkg:/images/icon290.png
+mm_icon_focus_fhd=pkg:/images/icon540.png
+splash_screen_fhd=pkg:/images/start.png
+splash_min_time=0
+splash_color=@background@

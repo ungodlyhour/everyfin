@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="Everyfin" extends="Scene">
+  <interface>
+    <field id="boot" type="assocarray" onChange="begin"/>
+    <field id="request" type="assocarray" alwaysNotify="true"/>
+    <field id="reply" type="assocarray" alwaysNotify="true" onChange="onReply"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/rules/address.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/home.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/profile.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Device.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Pages.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Server.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Player.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Everyfin.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/details.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Related.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/series.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Series.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Season.brs"/>
+  <!-- trial -->
+  <script type="text/brightscript" uri="pkg:/rules/look.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Home.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/People.brs"/>
+  <children>
+    <Group id="page"/>
+    <Timer id="poll" duration="2"/>
+    <Timer id="beacon" duration="0.05" repeat="true"/>
+  </children>
+</component>

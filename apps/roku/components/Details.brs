@@ -1,0 +1,279 @@
+sub showTitle()
+    newPage("title")
+    s = m.s
+    if m.details = invalid
+        m.details = {section:0, action:0, rows:[]}
+    end if
+    m.details.shuffling = false
+    m.details.loading = invalid
+    m.details.enter = false
+    if m.details.tabs <> invalid then m.details.tabs.column = m.details.chosen
+    if m.item.type = "Season"
+        drawSeason()
+        return
+    end if
+    if m.details.castReady <> true
+        m.details.castReady = true
+        cast = castCards(m.item.people, m.words)
+        if cast.count() > 0 then m.details.rows.push(titleRow("cast", m.words.cast_and_crew, "portrait", cast))
+    end if
+    wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
+    loadPicture(wall, pictureOf(m.item, true, true))
+    backdropFades()
+    stack = place(m.page, "Group", 0, 0)
+    stack.id = "details"
+    content = place(stack, "Group", 0, 0)
+    m.detailsView = {stack:stack, content:content, scroll:motion(stack.id), shelves:[]}
+    drawHeading(content)
+    drawActions()
+    layoutTitle()
+    x = s.canvas.w - s.gutter - s.avatar + s.border
+    y = s.navTop + s.smallGap
+    if m.face <> invalid
+        avatar = picture(content, x, y, s.avatar, s.avatar)
+        loadPicture(avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
+        picture(content, x, y, s.avatar, s.avatar, "avatar-" + m.density)
+    else
+        label(content, chr(m.icons.person), x, y, s.avatar, m.t.icon)
+    end if
+    requestRelated()
+end sub
+
+sub drawHeading(parent as object)
+    s = m.s
+    item = m.item
+    view = m.detailsView
+    width = s.canvas.w - 2 * s.gutter
+    view.about = aboutLines(item, m.words)
+    view.hasStory = view.about.count() > 0
+    story = item.overview
+    if view.hasStory and (story = invalid or story = "") then story = m.words.about_more
+    limit = 3
+    tags = itemsOf(item.taglines)
+    if item.type = "Episode" and tags.count() > 0 and tags[0] <> "" then limit = 2
+    storyTop = s.storyTop + (3 - limit) * s.summaryLeading
+    lines = storyLines(story, width, limit)
+    view.highlight = panel(parent, s.gutter - s.storyInset, storyTop - s.storySpace, width + 2 * s.storyInset, lines.count() * s.summaryLeading + 2 * s.storySpace)
+    view.highlight.color = m.c.surfaceRaised
+    putStory(storyLabels(parent, width, limit), lines, storyTop)
+    y = storyTop - s.factHeight - s.sectionGap + s.border
+    label(parent, creditsLine(item, m.words), s.gutter, y, width, m.t.credit)
+    y -= s.factHeight + s.lineInset
+    badges = fileBadges(item, m.words)
+    if badges.count() > 0
+        y -= s.badgeHeight - s.factHeight
+        x = s.gutter
+        for each text in badges
+            w = textWidth(text, m.t.badge) + 2 * s.lineInset
+            if x + w > s.canvas.w - s.gutter then exit for
+            tone = "surface"
+            if instr(1, text, "HDR") > 0 or text = "DolbyVision" then tone = "behindHdr"
+            if instr(1, text, "Atmos") > 0 then tone = "behindCinemaSound"
+            cap = capsule(parent, x, y, w, s.badgeHeight, s.badgeRadius, tone)
+            caption = label(cap.group, text, s.lineInset, s.smallGap, w - s.lineInset, m.t.badge)
+            if tone = "behindHdr" then caption.color = m.c.hdr
+            if tone = "behindCinemaSound" then caption.color = m.c.cinemaSound
+            x += w + s.badgeGap
+        end for
+        y -= s.factHeight + s.lineInset
+    end if
+    view.facts = label(parent, "", s.gutter, y, width, m.t.fact)
+    updateEnding()
+    timer = parent.createChild("Timer")
+    timer.duration = 30
+    timer.repeat = true
+    timer.observeField("fire", "updateEnding")
+    timer.control = "start"
+    if tags.count() > 0 and tags[0] <> ""
+        y -= s.summaryLeading + s.lineInset
+        label(parent, tags[0], s.gutter, y, s.titleWidth, m.t.body)
+    end if
+    name = item.name
+    if item.type = "Episode" and item.seriesName <> invalid
+        name = item.seriesName
+        y -= m.t.heading.fontSize * m.t.heading.height + s.lineInset
+        label(parent, item.name, s.gutter, y, s.titleWidth, m.t.heading)
+    end if
+    view.baseline = y - s.lineInset
+    style = m.t.display
+    if len(name) > s.longName then style = m.t.longTitle
+    lines = storyLines(name, s.titleWidth, 3, style)
+    view.title = place(parent, "Group", 0, 0)
+    advance = style.fontSize * style.height
+    y = view.baseline - lines.count() * advance
+    for each line in lines
+        label(view.title, line, s.gutter, y, s.titleWidth, style)
+        y += advance
+    end for
+    id = item.id
+    tag = invalid
+    if isMap(item.imageTags) then tag = item.imageTags.logo
+    if item.parentLogoItemId <> invalid and item.parentLogoImageTag <> invalid
+        id = item.parentLogoItemId
+        tag = item.parentLogoImageTag
+    end if
+    if tag <> invalid
+        logo = picture(parent, s.gutter, view.baseline - s.logoHeight, 0, 0)
+        view.logo = logo
+        logo.loadWidth = s.logoWidth * m.scale
+        logo.loadHeight = s.logoHeight * m.scale
+        logo.loadDisplayMode = "limitSize"
+        logo.observeField("loadStatus", "logoReady")
+        logo.uri = m.server + "/Items/" + id + "/Images/Logo?format=Png&tag=" + tag + "&maxWidth=" + logo.loadWidth.toStr() + "&maxHeight=" + logo.loadHeight.toStr()
+    end if
+end sub
+
+sub logoReady(event as object)
+    view = m.detailsView
+    if view = invalid or view.logo = invalid or not event.getRoSGNode().isSameNode(view.logo) then return
+    logo = view.logo
+    if logo.loadStatus <> "ready" then return
+    rect = logo.boundingRect()
+    if rect.width <= 0 or rect.height <= 0 then return
+    factor = m.s.logoWidth * m.scale / rect.width
+    if rect.height * factor > m.s.logoHeight * m.scale then factor = m.s.logoHeight * m.scale / rect.height
+    logo.width = rect.width * factor
+    logo.height = rect.height * factor
+    logo.translation = [m.s.gutter * m.scale, view.baseline * m.scale - logo.height]
+    view.title.visible = false
+end sub
+
+sub updateEnding()
+    if m.pageName <> "title" or m.item.type = "Season" then return
+    seconds = 0
+    if m.item.runTimeTicks <> invalid then seconds = int((m.item.runTimeTicks - resumeAt(m.item)) / 10000000#)
+    m.detailsView.facts.text = filmFacts(m.item, m.words, clockTime(invalid, seconds))
+end sub
+
+sub drawActions(selected = "" as string)
+    if m.item.type = "Season"
+        seasonActions()
+        return
+    end if
+    view = m.detailsView
+    if view.actions <> invalid then view.content.removeChild(view.actions)
+    view.actions = place(view.content, "Group", 0, m.s.headingHeight)
+    view.buttons = []
+    x = m.s.gutter
+    for each action in titleActions(m.item, m.words, m.details.target)
+        if action.key = selected then m.details.action = view.buttons.count()
+        control = actionButton(view.actions, action, x, 0)
+        view.buttons.push(control)
+        x += control.width + m.s.actionSpace
+    end for
+    if m.details.action >= view.buttons.count() then m.details.action = 0
+    highlightTitle()
+end sub
+
+sub highlightTitle()
+    view = m.detailsView
+    for i = 0 to view.buttons.count() - 1
+        focusAction(view.buttons[i], m.details.section = 0 and i = m.details.action)
+    end for
+    view.highlight.visible = m.details.section < 0
+end sub
+
+sub layoutTitle()
+    view = m.detailsView
+    s = m.s
+    heights = []
+    for each row in m.details.rows
+        if row.kind = "seasons"
+            heights.push(s.seasonHeight)
+        else
+            heights.push(s[row.shape].h + s.rowExtra)
+        end if
+    end for
+    offset = sectionOffset(heights, m.details.section, s)
+    view.content.translation = [0, -offset * m.scale]
+    if view.offset <> invalid and offset <> view.offset then glide(view.stack, view.scroll, 0, offset - view.offset)
+    view.offset = offset
+    y = s.headingHeight + s.actionHeight + s.sectionGap
+    below = false
+    for i = 0 to heights.count() - 1
+        row = m.details.rows[i]
+        if row.kind = "seasons"
+            drawTabs()
+            if view.shelves.count() = 0 then view.shelves.push(invalid)
+            y += heights[i]
+            continue for
+        end if
+        if view.shelves.count() <= i then view.shelves.push(newShelf(view.content, i))
+        shelf = view.shelves[i]
+        shelf.area.visible = not below and i + 2 >= m.details.section
+        if y - offset >= s.canvas.h then below = true
+        if shelf.area.visible
+            layoutShelf(shelf, row, i, y, m.details.section = i + 1)
+        else
+            for each tile in shelf.tiles
+                tile.poster.uri = ""
+                tile.id = invalid
+            end for
+        end if
+        y += heights[i]
+    end for
+    highlightTitle()
+end sub
+
+function titleKey(key as string) as boolean
+    view = m.detailsView
+    page = m.details
+    if view.menu <> invalid then return menuKey(key)
+    if page.shuffling = true and key <> "back" then return true
+    if key = "back"
+        leaveTitle()
+        return true
+    end if
+    if key = "OK" and m.opened <> invalid and m.opened.totalMilliseconds() < 400 then return true
+    if m.item.type = "Season" then return seasonKey(key)
+    if page.section = 1 and page.tabs <> invalid and tabKey(key) then return true
+    if key = "OK" or key = "play"
+        if page.section > 0
+            row = page.rows[page.section - 1]
+            openRelated(row.items[row.column], key = "play")
+        else if key = "play"
+            if not seriesTitle(m.item) or page.target <> invalid then startFilm(false, page.target)
+        else if page.section < 0
+            showAbout(false)
+        else
+            runAction(view.buttons[page.action].key)
+        end if
+    else if key = "up" or key = "down"
+        before = page.section
+        moveInTitle(page, key, view.buttons.count(), view.hasStory)
+        if page.section <> before then layoutTitle()
+    else if key = "left" or key = "right"
+        if page.section > 0
+            row = page.rows[page.section - 1]
+            previous = row.column
+            moveInTitle(page, key, view.buttons.count(), view.hasStory)
+            along(row, previous, view.shelves[page.section - 1])
+            if row.kind = "episodes_in_season" then page.seasons[page.chosen].lastCard = {id:row.items[row.column].id}
+        else
+            moveInTitle(page, key, view.buttons.count(), view.hasStory)
+            highlightTitle()
+        end if
+    else
+        return false
+    end if
+    return true
+end function
+
+sub runAction(key as string)
+    if key = "play" or key = "restart"
+        startFilm(key = "restart", m.details.target)
+    else if key = "shuffle"
+        shuffleEpisodes()
+    else if key = "more"
+        choices = []
+        if m.detailsView.hasStory then choices.push({name:m.words.about_title, key:"about"})
+        if fileBadges(m.item, m.words).count() > 0 then choices.push({name:m.words.media_info, key:"file"})
+        openMenu(m.words.more, choices)
+    else if m.detailsView.mark = invalid
+        change = markRequest(m.item, key)
+        m.detailsView.mark = change
+        body = invalid
+        if change.method = "POST" then body = {}
+        ask("mark", change.path + "?userId=" + m.user, body, 0, change)
+    end if
+end sub

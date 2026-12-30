@@ -1,0 +1,303 @@
+' Made by tool/look.py from the client. Change the client first.
+function clientLook() as object
+    return {
+        palette: {
+            "ground": "#000000"
+            "background": "#000000"
+            "surface": "#171C26"
+            "surfaceRaised": "#232A38"
+            "text": "#F1F4F9"
+            "textMuted": "#9BA6B8"
+            "accent": "#6FE0CF"
+            "focus": "#FFFFFF"
+            "onFocus": "#000000"
+            "scrim": "#000000D9"
+            "clear": "#00000000"
+            "marked": "#6FE0CF59"
+            "recording": "#E5484D"
+            "recordingText": "#FF7A7E"
+            "problem": "#FF7A7E"
+            "hdr": "#F5B66E"
+            "behindHdr": "#2E1F10"
+            "cinemaSound": "#9CC3FA"
+            "behindCinemaSound": "#12213B"
+            "black": "#000000"
+            "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
+            "ahead": "#FFFFFF99"
+        }
+        sizes: {
+            "canvas": {"w": 1280.0, "h": 720.0}
+            "smallestCanvas": {"w": 1000.0, "h": 562.5}
+            "smallestNearCanvas": {"w": 320.0, "h": 320.0}
+            "gutter": 56.0
+            "topBar": 92.0
+            "corner": 50.0
+            "titleTop": 40.0
+            "listTop": 8.0
+            "radius": 10.0
+            "widestRow": 1280.0
+            "widestText": 780.0
+            "cardGap": 18.0
+            "poster": {"w": 146.0, "h": 219.0}
+            "wide": {"w": 262.0, "h": 147.0}
+            "square": {"w": 176.0, "h": 176.0}
+            "strip": {"w": 262.0, "h": 60.0}
+            "portrait": {"w": 128.0, "h": 168.0}
+            "backdrop": {"w": 960, "h": 540}
+            "rowsTop": 340.0
+            "summaryWidth": 660.0
+            "headGap": 14.0
+            "zoom": 1.06
+            "border": 3.0
+            "sign": 34.0
+            "face": 150
+            "faceGap": 44
+            "faceWords": 80
+            "peopleGap": 54
+            "addSize": 60
+            "signInLeft": 110
+            "signInTop": 90
+            "codeWidth": 540
+            "codeGap": 26
+            "icon": 22
+            "signBottom": 20
+            "lineInset": 8
+            "barHeight": 5
+            "tick": 24
+            "count": 26
+            "faceSlot": 194
+            "headingHeight": 372
+            "logoWidth": 400
+            "logoHeight": 110
+            "factHeight": 22
+            "actionHeight": 64
+            "choiceHeight": 54
+            "sectionGap": 18
+            "peek": 60
+            "actionSpace": 14
+            "iconGap": 9
+            "actionInset": 20
+            "badgeHeight": 25
+            "badgeGap": 6
+            "badgeRadius": 6
+            "sharedInset": 14
+            "seasonHeight": 66
+            "side": 360
+            "splitGap": 30
+            "optionHeight": 62
+            "optionInset": 16
+            "listExtra": 34
+            "episode": {"w": 178, "h": 100}
+            "longName": 44
+            "storyInset": 14
+            "storySpace": 8
+            "overlap": 2
+            "avatar": 30
+            "navHeight": 44
+            "navWidth": 88
+            "navTop": 28
+            "cardTop": 40
+            "captionTop": 12
+            "detailTop": 31
+            "rowExtra": 108
+            "factsTop": 63
+            "overviewTop": 95
+            "episodeGap": 30
+            "titleWidth": 840
+            "buttonWidth": 280
+            "buttonHeight": 44
+            "summaryHeight": 200
+            "storyTop": 277
+            "smallGap": 4
+            "gap": 12
+            "faceButton": 234
+            "actionGap": 40
+            "keyboardLeft": 176
+            "keyboardTop": 150
+            "connectTop": 548
+            "titleLine": 476
+            "summaryLeading": 25
+            "menuWidth": 480
+            "menuRow": 58
+        }
+        styles: {
+            "display": {"color": "#F1F4F9", "height": 1.1, "fontSize": 46.0, "fontWeight": 700}
+            "title": {"color": "#F1F4F9", "height": 1.25, "fontSize": 30.0, "fontWeight": 700}
+            "heading": {"color": "#F1F4F9", "height": 1.25, "fontSize": 21.0, "fontWeight": 600}
+            "body": {"color": "#F1F4F9", "height": 1.4, "fontSize": 18.0, "fontWeight": 400}
+            "label": {"color": "#F1F4F9", "height": 1.25, "fontSize": 17.0, "fontWeight": 600}
+            "small": {"color": "#9BA6B8", "height": 1.25, "fontSize": 15.0, "fontWeight": 500}
+            "code": {"color": "#F1F4F9", "height": 1.0, "fontSize": 76.0, "fontWeight": 700, "letterSpacing": 10.0}
+            "clock": {"color": "#F1F4F9", "height": 1.05, "fontSize": 110.0, "fontWeight": 600}
+            "subtitle": {"color": "#F1F4F9", "height": 1.3, "shadow": "0 2px 4px black, 0 0 10px black", "fontSize": 32.0, "fontWeight": 600}
+            "overPicture": {"color": "#F1F4F9", "height": 1.3, "shadow": "0 2px 4px black, 0 0 10px black", "fontSize": 38.0, "fontWeight": 600}
+            "fact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
+            "detail": {"color": "#9BA6B8", "height": 1.25, "fontSize": 13, "fontWeight": 500}
+            "icon": {"color": "#F1F4F9", "height": 1, "fontSize": 22, "fontWeight": 0}
+            "add": {"color": "#F1F4F9", "height": 1, "fontSize": 60, "fontWeight": 0}
+            "watched": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
+            "count": {"color": "#000000", "height": 1, "fontSize": 15.0, "fontWeight": 700}
+            "longTitle": {"color": "#F1F4F9", "height": 1.1, "fontSize": 34, "fontWeight": 700}
+            "credit": {"color": "#9BA6B8", "height": 1.25, "fontSize": 16, "fontWeight": 500}
+            "badge": {"color": "#F1F4F9", "height": 1.25, "fontSize": 15.0, "fontWeight": 600}
+            "person": {"color": "#9BA6B8", "height": 1, "fontSize": 38, "fontWeight": 0}
+        }
+        durations: {
+            "backdropDelay": 300
+            "backdropFade": 400
+            "focusDuration": 130
+            "scrollDuration": 220
+        }
+        icons: {
+            "play": 58571
+            "pause": 58492
+            "replay": 58659
+            "check": 57686
+            "watched": 57689
+            "favorite": 57947
+            "favoriteBorder": 57948
+            "search": 58727
+            "numberKeys": 57806
+            "microphone": 58337
+            "settings": 58751
+            "subtitles": 58905
+            "audio": 57526
+            "next": 58813
+            "quality": 58127
+            "person": 58513
+            "add": 57415
+            "server": 57829
+            "error": 57912
+            "star": 58873
+            "movie": 58381
+            "folder": 58019
+            "signOut": 58291
+            "lock": 58286
+            "switchPerson": 58922
+            "more": 58370
+            "delete": 57785
+            "erase": 57541
+            "info": 58172
+            "shuffle": 58785
+            "surprise": 57667
+            "repeat": 58655
+            "repeatOne": 58657
+            "previous": 58814
+            "playlistAdd": 58578
+            "filter": 57984
+            "sort": 58834
+            "record": 57957
+            "liveTv": 58247
+            "guide": 984763
+            "schedule": 58710
+            "scan": 58615
+            "world": 58608
+            "chapters": 57585
+            "speed": 58848
+            "aspectRatio": 57507
+            "music": 58389
+            "album": 57462
+            "queue": 58620
+            "lyrics": 985001
+            "mix": 58626
+            "photo": 58548
+            "slideshow": 58816
+            "rotate": 58688
+            "zoomIn": 59133
+            "book": 58333
+            "group": 58091
+            "sofa": 59105
+            "cast": 57668
+            "language": 58214
+            "libraries": 59045
+            "down": 57926
+            "chevron": 57695
+            "home": 58136
+            "collection": 57723
+            "trailer": 58965
+            "visibility": 59069
+            "visibilityOff": 59070
+            "timer": 58978
+            "sleep": 57563
+            "stop": 58886
+            "close": 57657
+            "edit": 57882
+            "password": 58490
+            "lockOpen": 58288
+            "lockClock": 58287
+            "smallWindow": 58562
+            "hidePicture": 58125
+            "devices": 57803
+            "computer": 57733
+            "apps": 57487
+            "gamepad": 58856
+            "signOutAll": 58545
+            "display": 59015
+            "date": 58986
+            "screensaver": 59082
+            "ascending": 57504
+            "descending": 57495
+            "look": 58090
+            "volume": 59077
+            "contents": 58985
+            "textSize": 58046
+            "typeface": 58024
+            "muted": 59076
+            "genre": 58383
+            "studio": 57627
+            "tag": 58268
+            "versions": 58221
+            "series": 59015
+            "move": 58919
+            "moveToTop": 59037
+            "moveToEnd": 59035
+            "refresh": 58644
+            "playlist": 58580
+            "playlistRemove": 984401
+            "number": 57806
+            "now": 58742
+            "recordSeries": 57960
+            "channels": 58041
+            "lastChannel": 58132
+            "quieter": 59074
+            "rewind": 57945
+            "forward": 57944
+            "remote": 58767
+            "keyboard": 58193
+            "send": 58737
+            "message": 58336
+            "disconnect": 58241
+            "fullScreen": 58059
+            "leaveFullScreen": 58060
+            "back": 57490
+            "onward": 57695
+            "download": 57857
+            "downloading": 57860
+            "downloaded": 58453
+            "cloudOff": 57715
+            "grip": 57862
+            "arrowUp": 58198
+            "arrowDown": 58195
+            "arrowLeft": 58196
+            "arrowRight": 58197
+            "playing": 58083
+            "statistics": 57475
+            "brightness": 57615
+            "onItsWay": 57493
+            "partlyThere": 984280
+            "requests": 57439
+            "ticked": 57687
+            "unticked": 57688
+            "fitScreen": 57996
+            "turnScreen": 58719
+            "phone": 58822
+            "addPicture": 57416
+            "selectSeveral": 57691
+        }
+        advances: {
+            "400": [247, 298, 320, 629, 563, 786, 644, 200, 352, 352, 481, 623, 226, 417, 208, 389, 641, 413, 559, 544, 621, 575, 566, 537, 614, 566, 253, 259, 623, 623, 623, 504, 989, 677, 611, 721, 688, 592, 543, 760, 751, 271, 515, 610, 520, 846, 774, 776, 579, 780, 626, 614, 552, 707, 693, 960, 614, 604, 641, 324, 389, 324, 551, 438, 221, 510, 586, 541, 586, 546, 369, 587, 558, 232, 269, 485, 220, 851, 558, 580, 591, 578, 338, 466, 378, 558, 520, 784, 475, 526, 491, 385, 257, 385, 567]
+            "600": [241, 307, 376, 630, 558, 802, 646, 227, 370, 370, 485, 629, 245, 411, 232, 415, 645, 419, 571, 551, 628, 578, 574, 548, 613, 574, 282, 287, 629, 629, 629, 509, 991, 699, 612, 723, 695, 590, 550, 750, 750, 282, 537, 644, 530, 853, 774, 783, 594, 785, 637, 610, 572, 705, 711, 975, 653, 630, 635, 336, 415, 336, 569, 436, 247, 524, 592, 544, 591, 551, 384, 596, 565, 250, 282, 517, 236, 864, 564, 581, 597, 586, 363, 466, 393, 564, 542, 815, 512, 556, 483, 391, 257, 391, 628]
+            "700": [238, 312, 412, 631, 554, 813, 647, 245, 382, 382, 488, 632, 257, 408, 248, 432, 648, 422, 579, 556, 633, 581, 580, 556, 612, 580, 301, 305, 632, 632, 632, 513, 992, 714, 612, 725, 700, 589, 554, 743, 750, 289, 552, 666, 537, 857, 773, 787, 603, 789, 645, 607, 584, 704, 722, 985, 679, 647, 632, 344, 432, 344, 581, 434, 263, 533, 596, 546, 595, 554, 393, 601, 570, 262, 291, 538, 246, 872, 568, 581, 601, 592, 379, 466, 402, 568, 556, 835, 536, 576, 477, 394, 256, 394, 667]
+        }
+    }
+end function

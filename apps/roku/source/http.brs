@@ -1,0 +1,37 @@
+' Every transfer stays on the main thread until its own event or deadline.
+sub sendRequest(request as object, port as object, pending as object, scene as dynamic, delivery as object)
+    transfer = CreateObject("roUrlTransfer")
+    transfer.setMessagePort(port)
+    transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
+    url = request.url
+    if request.secret <> invalid then url += transfer.escape(request.secret)
+    if request.tag <> invalid then url += transfer.escape(request.tag)
+    transfer.setUrl(url)
+    if request.method = "DELETE" then transfer.setRequest("DELETE")
+    if request.auth <> invalid then transfer.addHeader("Authorization", request.auth)
+    transfer.addHeader("Accept", "application/json")
+    if request.body = invalid
+        started = transfer.asyncGetToString()
+    else
+        transfer.addHeader("Content-Type", "application/json")
+        started = transfer.asyncPostFromString(formatJson(request.body))
+    end if
+    call = {
+        transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000
+        kind: request.kind, turn: request.turn, index: request.index
+    }
+    if request.kind = "probe" then call.timeout = 3500
+    if started
+        pending[transfer.getIdentity().toStr()] = call
+    else
+        deliver(scene, delivery, call, 0, invalid)
+    end if
+end sub
+
+sub deliver(scene as dynamic, delivery as object, call as object, status as integer, answer as dynamic)
+    if call.kind = "progress"
+        if not reportSettled(delivery, status, delivery.clock.totalMilliseconds()) then return
+    end if
+    if scene = invalid then return
+    scene.reply = {busy: delivery.reports.count() > 0, kind: call.kind, turn: call.turn, index: call.index, status: status, data: answer}
+end sub

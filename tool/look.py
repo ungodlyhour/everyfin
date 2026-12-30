@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Read the shared TV theme. Run without arguments to update the Roku source, or use css for a stylesheet."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+import struct
+
+ROOT = Path(__file__).resolve().parents[1]
+CLIENT = ROOT / "apps/client/lib"
+OUTPUT = ROOT / "apps/roku/rules/look.brs"
+FONTS = ROOT / "tool/fonts"
+
+
+def require(pattern, text, what):
+    match = re.fullmatch(pattern, text)
+    if not match:
+        raise ValueError(f"Cannot read {what} in the client. Update tool/look.py for this form.")
+    return match
+
+
+def fields(source, name):
+    found = re.search(r"abstract final class " + name + r" \{([^{}]*)\}", source)
+    if not found:
+        raise ValueError(f"Cannot find the declarations of {name}.")
+    body = " ".join(re.sub(r"//[^\n]*", "", found[1]).split())
+    for declaration in body.split(";"):
+        if declaration.strip():
+            yield require(r"static (?:const|final) (\w+) = (.+)", declaration.strip(), name).groups()
+
+
+def colour(value, palette):
+    if value in palette:
+        return palette[value]
+    if value == "Color(ground)":
+        return palette["ground"] + "00"
+    match = require(r"Color\(0x([0-9A-F]{2})([0-9A-F]{6})( \| ground)?\)", value, "a colour")
+    rgb = int(match[2], 16)
+    if match[3]:
+        rgb |= int(palette["ground"][1:], 16)
+    return f"#{rgb:06X}" + (match[1] if match[1] != "FF" else "")
+
+
+def styles(theme, palette):
+    result = {}
+    for name, expr in fields(theme, "TextStyles"):
+        match = require(r"(?:TextStyle|(\w+)\.copyWith)\((.*)\)", expr, name)
+        style = result[match[1]].copy() if match[1] else {}
+        body = match[2].strip().rstrip(",")
+        if "shadows:" in body:
+            body, shadows = body.split(", shadows: ")
+            require(r"const \[ Shadow\(color: Color\(0xFF000000\), blurRadius: 4, offset: Offset\(0, 2\)\), "
+                    r"Shadow\(color: Color\(0xFF000000\), blurRadius: 10\), \]", shadows, "subtitle shadows")
+            style["shadow"] = "0 2px 4px black, 0 0 10px black"
+        for entry in body.split(", "):
+            key, value = require(r"(\w+): (.+)", entry, name).groups()
+            if key in ("fontSize", "height", "letterSpacing"):
+                style[key] = float(require(r"\d+(?:\.\d+)?", value, name)[0])
+            elif key == "fontWeight":
+                style[key] = int(require(r"FontWeight.w([4567]00)", value, name)[1])
+            elif key == "color":
+                style[key] = palette[require(r"Palette\.(\w+)", value, name)[1]]
+            elif (key, value) != ("decoration", "TextDecoration.none"):
+                raise ValueError(f"Cannot read {name}'s {key} in TextStyles.")
+        result[name] = style
+    del result["_base"]
+    return result
+
+
+def cmap(font):
+    def short(offset):
+        return struct.unpack_from(">H", font, offset)[0]
+
+    for at in range(12, 12 + short(4) * 16, 16):
+        if font[at:at + 4] != b"cmap":
+            continue
+        start = struct.unpack_from(">I", font, at + 8)[0]
+        for table in range(start + 4, start + 4 + short(start + 2) * 8, 8):
+            base = start + struct.unpack_from(">I", font, table + 4)[0]
+            if short(table) not in (0, 3):
+                continue
+            if short(base) == 12:
+                groups = struct.unpack_from(">I", font, base + 12)[0]
+                for at in range(base + 16, base + 16 + groups * 12, 12):
+                    first, last, glyph = struct.unpack_from(">III", font, at)
+                    for code in range(first + (glyph == 0), last + 1):
+                        yield code, glyph + code - first
+                continue
+            if short(base) != 4:
+                continue
+            size = short(base + 6)
+            for end in range(base + 14, base + 14 + size, 2):
+                first = short(end + size + 2)
+                delta = short(end + 2 * size + 2)
+                pos = end + 3 * size + 2
+                for code in range(first, short(end) + 1):
+                    glyph = short(pos + short(pos) + (code - first) * 2) if short(pos) else code
+                    if glyph and (glyph + delta) % 65536:
+                        yield code, (glyph + delta) % 65536
+
+
+def advances(weight):
+    """The ASCII advances in thousandths of an em for the TV's buttons and short lines."""
+    font = (FONTS / f"figtree-{weight}.ttf").read_bytes()
+    offsets = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
+               for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
+    units = struct.unpack_from(">H", font, offsets[b"head"] + 18)[0]
+    metrics = struct.unpack_from(">H", font, offsets[b"hhea"] + 34)[0]
+    glyphs = dict(cmap(font))
+    def width(code):
+        offset = offsets[b"hmtx"] + 4 * min(glyphs[code], metrics - 1)
+        return round(1000 * struct.unpack_from(">H", font, offset)[0] / units)
+    return [width(code) for code in range(32, 127)]
+
+
+def read(client=CLIENT):
+    theme = (client / "theme.dart").read_text()
+    palette, sizes, durations, icons = {}, {}, {}, {}
+    for name, value in fields(theme, "Palette"):
+        if name == "ground":
+            palette[name] = "#" + require(r"0x([0-9A-F]{6})", value, name)[1]
+        elif name == "people":
+            palette[name] = [colour(c, palette) for c in require(r"\[ (.+), \]", value, name)[1].split(", ")]
+        else:
+            palette[name] = colour(value, palette)
+    for name, value in fields(theme, "Sizes"):
+        if value.startswith("Size("):
+            w, h = require(r"Size\(([\d.]+), ([\d.]+)\)", value, name).groups()
+            sizes[name] = dict(w=float(w), h=float(h))
+        else:
+            sizes[name] = float(require(r"\d+(?:\.\d+)?", value, name)[0])
+    constants = (client / "constants.dart").read_text()
+    for name in ("backdropDelay", "backdropFade", "focusDuration", "scrollDuration"):
+        m = re.search(r"^const " + name + r" = Duration\(milliseconds: (\d+)\);$", constants, re.M)
+        if not m:
+            raise ValueError(f"Cannot read {name} as milliseconds in constants.dart.")
+        durations[name] = int(m[1])
+    for name, expr in fields((client / "icons.dart").read_text(), "AppIcons"):
+        if (name, expr) != ("_family", "'MaterialIcons'"):
+            icons[name] = int(require(r"IconData\(0x([a-f0-9]+), fontFamily: _family(?:, matchTextDirection: true)?\)", expr, name)[1], 16)
+    for file, pattern, key in (("backdrop", r"const _size = Size\((\d+), (\d+)\);", "backdrop"),
+                               ("shelves_with_heading", r"final top = min\(([\d.]+),", "rowsTop"),
+                               ("item_heading", r"const widest = ([\d.]+);", "summaryWidth"),
+                               ("room", r"get headTop => topBar \+ (\d+);", "headGap"),
+                               ("focus_frame", r"isFocused \? ([\d.]+) : 1,", "zoom"),
+                               ("focus_frame", r"color: Palette.focus, width: (\d+),", "border"),
+                               ("play_picture", r"const _sign = ([\d.]+);", "sign")):
+        found = re.search(pattern, (client / "components" / (file + ".dart")).read_text())
+        if not found:
+            raise ValueError(f"Cannot read {key} in {file}.dart.")
+        sizes[key] = dict(w=int(found[1]), h=int(found[2])) if key == "backdrop" else float(found[1])
+    def measure(file, pattern, label):
+        text = (client / (file + ".dart")).read_text()
+        match = re.search(pattern, text)
+        if not match:
+            raise ValueError(f"Cannot read {label} in {file}.dart.")
+        return int(match[1])
+
+    people = "screens/people_screen"
+    door = "screens/sign_in_screen"
+    play = "components/play_picture"
+    card = "components/item_card"
+    sizes.update(
+        face=measure(people, r"sizeIn\(Room room\) => room.isLow \? \d+ : (\d+);", "face diameter"),
+        faceGap=measure(people, r"static const gap = (\d+)\.0;", "face spacing"),
+        faceWords=measure(people, r"static const wordsHeight = (\d+)\.0;", "name height"),
+        peopleGap=measure(people, r"const Flexible\(child: SizedBox\(height: (\d+)\)\)", "people spacing"),
+        addSize=measure(people, r"Icon\(AppIcons.add, size: (\d+),", "add icon"),
+        signInLeft=measure(door, r"const EdgeInsets.fromLTRB\((\d+),", "left inset"),
+        signInTop=measure(door, r"const EdgeInsets.fromLTRB\(\d+, (\d+),", "top inset"),
+        codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),
+        codeGap=measure(door, r"get _gap => SizedBox\(height: _isTight \? \d+ : (\d+)\);", "code spacing"),
+        icon=measure(play, r"Icon\(AppIcons.play, size: (\d+),", "play icon"),
+        signBottom=measure(play, r"bottom: (\d+),", "play inset"),
+        lineInset=measure(card, r"Positioned\(left: (\d+), right:", "line inset"),
+        barHeight=measure(card, r"ProgressLine\(.*this.height = (\d+)\}", "line height"),
+        tick=measure(card, r"Icon\(AppIcons.watched, size: (\d+),", "watched icon"),
+        count=measure(card, r"BoxConstraints\(minWidth: (\d+)\)", "count"),
+    )
+    sizes["faceSlot"] = sizes["face"] + sizes["faceGap"]
+    ahead = re.search(r"static const ahead = (.+);", (client / "components/item_card.dart").read_text())
+    if not ahead:
+        raise ValueError("Cannot read the progress colour in item_card.dart.")
+    palette["ahead"] = colour(ahead[1], palette)
+    # SceneGraph line boxes and space for the native keyboard, in units of the TV canvas.
+    page = "screens/details/details_page"
+    head = "screens/details/details_heading"
+    badge = "components/file_badges"
+    buttons = "components/button_row"
+    sizes.update(
+        headingHeight=measure(head, r"heightOf\(BuildContext context\) => (\d+) \*", "heading height"),
+        logoWidth=measure(head, r"const _logo = Size\((\d+),", "logo width"),
+        logoHeight=measure(head, r"const _logo = Size\(\d+, (\d+)\)", "logo height"),
+        factHeight=measure(head, r"const _smallLine = (\d+)\.0;", "facts line"),
+        actionHeight=measure(page, r"const _buttonsHeight = (\d+)\.0;", "actions"),
+        choiceHeight=measure(page, r"const _choicesHeight = (\d+)\.0;", "choices"),
+        sectionGap=measure(page, r"const _space = (\d+)\.0;", "section gap"),
+        peek=measure(page, r"const _peek = (\d+)\.0;", "previous section"),
+        actionSpace=measure(buttons, r"get _gap => widget.isQuiet \? \d+ : (\d+);", "button spacing"),
+        iconGap=measure(buttons, r"static const _gap = (\d+)\.0;", "icon spacing"),
+        actionInset=measure(buttons, r"when widget.isQuiet => margin,\s+_ => (\d+),", "button inset"),
+        badgeHeight=measure(badge, r"const _height = (\d+)\.0;", "badge height"),
+        badgeGap=measure(badge, r"const _gap = (\d+)\.0;", "badge gap"),
+        badgeRadius=measure(badge, r"const _radius = (\d+)\.0;", "badge corners"),
+        sharedInset=measure("screens/details/shared_row", r"padding: const EdgeInsets.all\((\d+)\)", "list inset"),
+    )
+    sizes.update(
+        seasonHeight=measure("screens/details_screen", r"id: 'seasons',\s+height: (\d+),", "season line"),
+        side=measure("components/split_page", r"_sideWidth = (\d+)\.0;", "season column"),
+        splitGap=measure("components/split_page", r"copyWith\(start: (\d+)\)", "column gap"),
+        optionHeight=measure("components/option_menu", r"defaultRowHeight = (\d+)\.0;", "option height"),
+        optionInset=measure("components/option_menu", r"const inset = (\d+)\.0;", "option inset"),
+        listExtra=measure("components/row_list", r"picture.height \+ \(Room.of\(context\).isNarrow \? \d+ : (\d+)\)", "episode spacing"),
+        episode=dict(w=measure("screens/details/episode_row", r": const Size\((\d+),", "episode width"),
+                     h=measure("screens/details/episode_row", r": const Size\(\d+, (\d+)\)", "episode height")),
+    )
+    sizes["longName"] = measure(head, r"const _longName = (\d+);", "long name")
+    sizes["storyInset"] = measure("screens/details/story", r"const inset = (\d+)\.0;", "story inset")
+    sizes["storySpace"] = measure("screens/details/story", r"const _space = (\d+)\.0;", "story spacing")
+    sizes.update(overlap=2, avatar=30, navHeight=44, navWidth=88, navTop=28, cardTop=40, captionTop=12,
+                 detailTop=31, rowExtra=108, factsTop=63, overviewTop=95, episodeGap=30, titleWidth=840,
+                 buttonWidth=280, buttonHeight=44, summaryHeight=200, storyTop=277,
+                 smallGap=4, gap=12, faceButton=234, actionGap=40, keyboardLeft=176, keyboardTop=150,
+                 connectTop=548, titleLine=476, summaryLeading=25, menuWidth=480, menuRow=58)
+    typefaces = styles(theme, palette)
+    typefaces["fact"] = dict(typefaces["small"], fontSize=measure("components/facts_line", r"small.copyWith\(fontSize: (\d+)\)", "facts"))
+    typefaces["detail"] = dict(typefaces["small"], fontSize=13)
+    typefaces["icon"] = dict(typefaces["label"], fontSize=sizes["icon"], fontWeight=0, height=1)
+    typefaces["add"] = dict(typefaces["icon"], fontSize=sizes["addSize"])
+    typefaces["watched"] = dict(typefaces["icon"], fontSize=sizes["tick"], color=palette["accent"])
+    typefaces["count"] = dict(typefaces["small"], fontWeight=700, height=1, color=palette["onFocus"])
+    typefaces["longTitle"] = dict(typefaces["display"], fontSize=measure(head, r"display.copyWith\(fontSize: (\d+)\)", "long title"))
+    typefaces["credit"] = dict(typefaces["small"], fontSize=measure(head, r"small.copyWith\(fontSize: (\d+)", "credits"))
+    typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
+    typefaces["person"] = dict(typefaces["icon"], fontSize=38, color=palette["textMuted"])
+    return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons)
+
+
+def brs(data):
+    lines = ["' Made by tool/look.py from the client. Change the client first.", "function clientLook() as object", "    return {"]
+    data = dict(data, advances={str(weight): advances(weight) for weight in (400, 600, 700)})
+    for name, values in data.items():
+        lines.append(f"        {name}: {{")
+        for key, value in values.items():
+            lines.append(f'            "{key}": {json.dumps(value)}')
+        lines.append("        }")
+    return "\n".join([*lines, "    }", "end function", ""])
+
+
+def css(data):
+    def flatten(name, value, unit):
+        if isinstance(value, (dict, list)):
+            for k, v in (value.items() if isinstance(value, dict) else enumerate(value)):
+                yield from flatten(f"{name}-{k}", v, unit)
+        else:
+            yield f"  --{name}: {value}{unit};"
+
+    yield ":root {"
+    for group, unit in (("palette", ""), ("sizes", "px"), ("durations", "ms")):
+        for key, value in data[group].items():
+            yield from flatten(key, value, unit)
+    for name, style in data["styles"].items():
+        for key, value in style.items():
+            yield from flatten(name + "-" + key, value, "px" if key in ("fontSize", "letterSpacing") else "")
+    for key, point in data["icons"].items():
+        yield f'  --icon-{key}: "\\{point:x}";'
+    yield "}"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("format", choices=["css", "roku"], default="roku", nargs="?")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    try:
+        data = read()
+        if args.format == "css":
+            print("\n".join(css(data)))
+        elif args.check:
+            if not OUTPUT.exists() or OUTPUT.read_bytes() != brs(data).encode():
+                sys.exit("The Roku look is out of date. Run python3 tool/look.py.")
+        else:
+            OUTPUT.write_bytes(brs(data).encode())
+    except (KeyError, ValueError) as error:
+        sys.exit(f"Cannot translate the client theme. {error}")

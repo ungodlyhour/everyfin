@@ -1,0 +1,85 @@
+"""Bake the two backdrop gradients and card edges at packaging time."""
+from functools import lru_cache
+import math
+import re
+import struct
+import zlib
+
+import look
+
+
+def png(width, height, pixel):
+    def chunk(name, content):
+        return struct.pack(">I", len(content)) + name + content + struct.pack(">I", zlib.crc32(name + content))
+
+    body = bytearray()
+    for y in range(height):
+        body.append(0)
+        for x in range(width):
+            body.extend(pixel(x, y))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(body, 9)) + chunk(b"IEND", b""))
+
+
+def rounded(w, h, radius, border, ground, focus):
+    def pixel(x, y):
+        dx = max(0, radius + border - min(x, w - x - 1) - 0.5)
+        dy = max(0, radius + border - min(y, h - y - 1) - 0.5)
+        d = math.hypot(dx, dy) - radius
+        if d > border:
+            return *ground, 255
+        return *focus, round(255 * min(1, max(0, d + 0.5)))
+    return png(w, h, pixel)
+
+
+@lru_cache
+def pictures():
+    data = look.read()
+    sizes = data["sizes"]
+    rgb = lambda name: bytes.fromhex(data["palette"][name][1:])
+    black, white = rgb("background"), rgb("focus")
+    art = {}
+    source = (look.CLIENT / "components/backdrop.dart").read_text().split("class _FadeBesideWords")[1].split("class _FadeBelowWords")[0]
+    gradients = re.findall(r"colors: \[(.+?)\],\s+stops: \[(.+?)\]", source)
+    if len(gradients) != 2:
+        raise ValueError("Check the two fades in backdrop.dart.")
+    for suffix, scale in (("hd", 1), ("fhd", 1.5)):
+        for (colours, stops), axis in zip(gradients, ("w", "h")):
+            colours = colours.replace("Palette.background", "FF").replace("Palette.clear", "00")
+            alpha = [int(c, 16) for c in re.sub(r"Color\(0x(..)000000 \| Palette.ground\)", r"\1", colours).split(", ")]
+            a, b, c = alpha
+            start, middle, end = map(float, stops.split(", "))
+            def fade(x, y):
+                t = (x + y + 0.5) / length
+                level = a + (b - a) * (t - start) / (middle - start) if t < middle else b + (c - b) * (t - middle) / (end - middle)
+                return *black, round(level)
+            length = int(scale * (sizes["backdrop"][axis] + sizes["overlap"]))
+            art[f"images/fade-{axis}-{suffix}.png"] = png(length if axis == "w" else 1, length if axis == "h" else 1, fade)
+        for shape in ("poster", "wide", "portrait", "episode", "face", "avatar"):
+            size = sizes[shape] if isinstance(sizes[shape], dict) else dict.fromkeys(("w", "h"), sizes[shape])
+            radius = size["w"] / 2 if shape in ("face", "avatar") else sizes["radius"]
+            for active in (False, True):
+                factor = scale * (sizes["zoom"] if active else 1)
+                border = round(sizes["border"] * factor) if active else 0
+                w, h = (round(size[k] * factor) + border * 2 for k in ("w", "h"))
+                name = shape + ("-focus" if active else "")
+                art[f"images/{name}-{suffix}.png"] = rounded(w, h, factor * radius, border, black, white if active else black)
+        height = round(scale * sizes["wide"]["h"])
+        art[f"images/shared-{suffix}.png"] = png(1, height, lambda x, y: (*black, round(102 + 102 * y / height)))
+        for tone in ("surface", "surfaceRaised", "focus", "behindHdr", "behindCinemaSound"):
+            badge = tone not in ("surfaceRaised", "focus")
+            height = round(scale * sizes["badgeHeight" if badge else "buttonHeight"])
+            radius = round(scale * sizes["badgeRadius" if badge else "radius"])
+            for side in ("left", "right"):
+                def cap(x, y):
+                    dx = radius - x - .5 if side == "left" else x + .5
+                    dy = max(0, radius - min(y, height - 1 - y) - .5)
+                    return *rgb(tone), round(255 * min(1, max(0, radius + .5 - math.hypot(dx, dy))))
+                art[f"images/{tone}-{side}-{suffix}.png"] = png(radius, height, cap)
+    for w in (sizes["navWidth"], sizes["faceButton"], sizes["buttonWidth"]):
+        art[f"images/button-{w}.png"] = rounded(w, sizes["buttonHeight"], sizes["radius"], 0, black, black)
+    for kind, colour in (("sign", "scrim"), ("tick", "accent")):
+        d = int(sizes["sign" if kind == "sign" else "count"])
+        value = rgb(colour)
+        art[f"images/{kind}.png"] = png(d, d, lambda x, y: (*value[:3], (value[3:] or b'\xff')[0] if math.hypot(x+.5-d/2,y+.5-d/2)<d/2 else 0))
+    return art

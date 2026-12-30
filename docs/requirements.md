@@ -4,6 +4,10 @@ What each client has to do, whatever it is written in. A client is not finished 
 
 If a device cannot do something the usual way, the client finds another way. "This device does not support it" is not an accepted result for anything on this page.
 
+Everyfin looks and behaves the same on every device. A page has the same words, pictures, layout and way through it on screens of the same size, including where the app is written separately. Keep a list of any differences and the reason for each with the requirements for that device.
+
+**Check:** open the same library as the same person on two devices. Compare the pages side by side at the same size and follow the same presses, including Back. Check where the highlight rests after each press.
+
 ## Speed
 
 It has to feel excellent: as quick as it can be made without anything that could make the client less reliable. There are no fixed limits. Times are taken on a real device before and after a change, to know that it helped, and a change that makes one of these moments slower is a fault like any other. Where speed and reliability pull apart, reliability wins: nothing here may show something wrong, hang, or lose someone's place.
@@ -1799,6 +1803,47 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 - Where a TV cuts off the edges of its picture, up to a fortieth of it on each side, everything can still be read, apart from the letters beside a long library. How much a TV cuts off no app can find out, so more than that is set at the TV or at the box.
 
 **Check:** with a page open, `adb shell wm size 1280x720`, `adb shell wm density 480` and `adb shell settings put system font_scale 1.3`, each undone after a look: the page is the same, only less sharp with the first. On a real TV, hold Down in a long library: all letters at the right are there.
+
+## On Roku
+
+Everyfin on Roku looks and behaves like the other clients. The TV uses the same 1280 by 720 page, with everything one and a half times as large at 1080p.
+
+### ROK-1: people and Home
+
+- Enter the server address and confirm the six digits of Quick Connect in Jellyfin on another device. The TV remembers each person. With several it asks who is watching. Choose a face to switch, or add someone. Down offers to remove the person from this TV, with a question first. If the TV cannot save a change, keep the old list and offer to try again.
+- Up from the first row leads to the bar. The face and the star on Home both open the choice of people. On an empty or unreachable Home, OK tries again and Back or the star leads to the same choice.
+- The plugin sends the person's rows in one answer. Continue watching, On now, Next up and new titles in each library follow the person's order. Empty rows stay out. Leave out the libraries the person has excluded. Grouped libraries have one row together. A programme with missing times still has a card, without the time range or progress line. The heading follows the highlighted card. The large picture waits for the highlight to rest. Each row remembers its place.
+
+**Check:** at both sizes, sign in twice as different people, close the app, switch people and remove one. Try a server that has moved and an account without libraries. Try a full registry and a failed save. Change the row order in Jellyfin, group two libraries and leave another out. Compare the first four rows and the bar to the other TV app. Move quickly and back again, checking the heading, picture, highlight and progress.
+
+### ROK-2: watching
+
+- OK opens a film or an episode. A film shows its name as a picture when available, its tagline, when it will end, the file badges, credits and story. Up and OK opens the full story. More opens details about the title and the file where available.
+- Resume and the Play key use the position of the last version watched. Play from the start begins again. Watched and Favourite change the marks on the server. The TV tells Jellyfin what picture and sound it can play.
+- Down from the buttons visits Cast and crew, More like this and Find more, skipping empty rows. The highlighted row moves near the top. Each row remembers its card. A person, genre, studio or tag opens the matching titles.
+- Try again repeats the failed title or play request. Back returns to the title and then to the same card where possible. Home updates progress at once and checks the rows again when Jellyfin has heard the last position. If the last report fails temporarily, try twice more. Back from the rows goes to the bar. Down on Home opens the first row. Back from the bar leaves the app.
+
+**Check:** compare a film with and without a logo at both sizes. Read the story, check when it ends, change both marks and check them in Jellyfin. Move down three rows, open another film, go back and check the highlight. Repeat with a title with no related rows. With and without the plugin, open a film and an episode. Try a file that plays as it is and one the server has to convert. Turn on subtitles, jump, pause for two minutes, go on and leave halfway. Check the position on another device. Repeat with a position only on the second cut of a film. Interrupt a title request, a play request and the final report in turn. Finish an episode and check Next up. Leave straight after stopping while the server is slow.
+
+### ROK-3: series, seasons and episodes
+
+- OK on grouped episodes in a library row opens the series. Next up opens the episode itself. Play on the series starts at the episode and position Jellyfin gives, or the first regular episode if there is no next one. Shuffle asks Jellyfin for a random order.
+- Down leads to the seasons. The episodes follow the highlighted season after a short rest. Down goes straight there. The row shows watched ticks, episode numbers and lengths. Soon on TV follows when Jellyfin has listings. OK on a programme shows its details.
+- OK on a season opens its list with the first unwatched episode highlighted. Left leads to the actions and Right returns to the list. OK on an episode opens its page. Moving from one episode to another replaces that page, so Back still leads out in one step.
+
+**Check:** open a series with a watched episode, another partly watched and one to follow. Check the Play button, the season, the highlight and the tick. Move across several seasons quickly, then down before the pictures change. Open an episode, play part of it and go back. Check the position and try Shuffle. Repeat with a series with no listings or no poster.
+
+### Differences in the first trial
+
+- Roku takes the server address on its own keyboard. Quick Connect is the only sign-in built so far. The password panel, phone picture and PIN are still missing, so anyone with the remote can choose any saved person.
+- The bar shows the face, Home and the clock. Only places that open appear. Browsing libraries, search, the favourites page, settings and playing live TV are still missing. On now opens the programme description. Music, requests and the person's extra or combined rows are outside this trial.
+- To limit the first wait, rows stop at twenty cards and the plugin looks at up to twenty recently watched series for Next up. Older series can be missing. Without the plugin the TV asks Jellyfin for unfinished titles, Next up, films and episodes in a fixed order. The other rows can appear while Next up is still loading. It can only resume versions Jellyfin lets it see.
+- On players with little or unknown memory or graphics support the picture changes without a fade, rows move in steps and idle cards have square corners to save memory and drawing time. On these players the white frame grows at once. On faster players it grows over 130 ms. Roku lays out the letters itself. The TV fonts have no italic face for taglines. Long headings are cut short and line breaks can differ.
+- The film page shows file badges when it has file details. There is no preferences page to turn them off yet. More offers the information available here. People and groups open a short list of up to fifty results while the full library browser is missing. To bound memory the TV remembers up to eight previous titles.
+- For now a series shows episodes available on the server. There are no requests or listings of missing episodes. The season list uses a plain focus border. The TV uses a 24-hour clock and English dates until it has settings for these.
+- The player still uses Roku's controls, including the star for text subtitles, until the Everyfin bar and its keys are built. Leaving through the TV's Home key can stop the app before the server hears the last position.
+
+**Check:** try a 512 MB stick and a 4K player. Compare both with the same person on another TV, with and without the plugin. Record any other difference.
 
 ## On LG TVs
 

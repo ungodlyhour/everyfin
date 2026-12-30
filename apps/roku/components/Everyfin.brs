@@ -1,0 +1,205 @@
+sub init()
+    m.look = clientLook()
+    m.c = m.look.palette
+    m.s = m.look.sizes
+    m.t = m.look.styles
+    m.icons = m.look.icons
+    m.top.backgroundColor = m.c.background
+    m.top.backgroundUri = ""
+    m.page = m.top.findNode("page")
+    m.poll = m.top.findNode("poll")
+    m.poll.observeField("fire", "pollCode")
+    m.beacon = m.top.findNode("beacon")
+    m.beacon.observeField("fire", "checkPictures")
+    m.words = parseJson(readAsciiFile("pkg:/words.json"))
+    m.fonts = {}
+    m.info = CreateObject("roDeviceInfo")
+    m.refresh = false
+    m.turn = 0
+    m.menuSerial = 0
+    m.trail = []
+    m.details = invalid
+    m.rows = []
+    m.posters = []
+    m.sending = false
+    m.address = ""
+    m.server = ""
+    m.token = ""
+    m.launched = false
+    m.dialogOpen = false
+    m.persist = true
+    m.top.setFocus(true)
+end sub
+
+sub begin()
+    m.boot = m.top.boot
+    m.scale = 1
+    if m.top.currentDesignResolution <> invalid then m.scale = m.top.currentDesignResolution.width / m.s.canvas.w
+    m.density = "hd"
+    if m.scale > 1 then m.density = "fhd"
+    m.smooth = hasRoom(m.info.getModel())
+    m.bar = -1
+    m.people = m.boot.people
+    if type(m.people) <> "roArray" then m.people = []
+    '@trial if beginTrial() then return
+    if m.people.count() > 1
+        showPeople()
+    else if m.people.count() = 1
+        signedIn(m.people[0])
+    else
+        signIn()
+    end if
+end sub
+
+sub signIn()
+    m.turn++
+    if not m.dialogOpen and not m.launched
+        m.top.signalBeacon("AppDialogInitiate")
+        m.dialogOpen = true
+    end if
+    addressPage()
+end sub
+
+sub forgetAccount()
+    m.turn++
+    m.refresh = false
+    m.lastStop = invalid
+    m.retry = invalid
+    m.parts = invalid
+    m.playItem = invalid
+    m.current = invalid
+    m.token = ""
+    m.user = invalid
+    m.trail = []
+    m.details = invalid
+    m.rows = []
+    m.item = invalid
+    m.posters = []
+end sub
+
+sub checkPictures()
+    loaded = 0
+    pending = 0
+    for each poster in m.posters
+        if poster.loadStatus = "ready"
+            loaded++
+        else if poster.loadStatus <> "failed"
+            pending++
+        end if
+    end for
+    if pending > 0 and m.beaconClock.totalMilliseconds() < 5000 then return
+    m.beacon.control = "stop"
+    if not m.launched
+        m.top.signalBeacon("AppLaunchComplete")
+        m.launched = true
+    end if
+    '@trial homeMeasured(loaded, pending)
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if m.change <> invalid
+        if m.pageName = "error"
+            if key = "OK"
+                savePeople(m.change)
+            else if key = "back"
+                m.change = invalid
+                showPeople()
+            end if
+        end if
+        return true
+    end if
+    if m.pageName = "title" then return titleKey(key)
+    if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)
+    if key = "back"
+        m.retry = invalid
+        if m.pageName = "empty"
+            showPeople()
+            return true
+        end if
+        if m.pageName = "home"
+            navigate(key)
+            return true
+        end if
+        if m.pageName = "address" and m.people.count() > 0
+            showPeople()
+            return true
+        end if
+        if m.pageName = "error" and canForget(m.token, m.item, m.rows)
+            showPeople()
+            return true
+        end if
+        if m.pageName = "address"
+            m.top.request = {kind:"exit"}
+            return true
+        end if
+        m.turn++
+        if m.pageName = "video"
+            stopFilm(false)
+        else if m.pageName = "loading" and m.playItem = invalid and m.rows.count() > 0
+            leaveTitle()
+        else if m.item = invalid and m.trail.count() > 0
+            leaveTitle()
+        else if m.item <> invalid
+            returnToTitle()
+        else if m.rows.count() > 0
+            drawHome()
+        else if m.token = ""
+            signIn()
+        else
+            return false
+        end if
+        return true
+    end if
+    if m.pageName = "code" and key = "OK"
+        signIn()
+    else if m.pageName = "address"
+        if key = "play" or (key = "OK" and not m.keyboard.isInFocusChain())
+            connect()
+        else if key = "right" or key = "down"
+            m.top.setFocus(true)
+            highlight(m.connect, true)
+        else if key = "left" or key = "up"
+            highlight(m.connect, false)
+            m.keyboard.setFocus(true)
+        end if
+    else if m.pageName = "home"
+        if key = "OK" and m.bar = 0
+            showPeople()
+        else if (key = "OK" or key = "play") and m.bar < 0
+            m.opened = CreateObject("roTimespan")
+            row = m.rows[m.row]
+            chosen = row.items[row.column]
+            if chosen.type = "Program"
+                m.turn++
+                newPage("programme")
+                centred(chosen.name, m.s.signInTop, m.t.display)
+                centred(airing(chosen), m.s.rowsTop - m.s.topBar, m.t.heading)
+                if chosen.overview <> invalid then centred(chosen.overview, m.s.rowsTop, m.t.body, 4)
+            else
+                openTitle(homeTitle(chosen, row.kind, key = "play"), key = "play")
+            end if
+        else if key = "options"
+            showPeople()
+        else
+            navigate(key)
+        end if
+    else if m.pageName = "error" and key = "options" and canForget(m.token, m.item, m.rows)
+        showPeople()
+    else if m.pageName = "error" and key = "OK"
+        if m.retry <> invalid
+            m.turn++
+            waiting()
+            ask(m.retry.kind, m.retry.path, m.retry.body)
+        else if m.token = ""
+            signIn()
+        else if m.item <> invalid
+            returnToTitle()
+        else
+            loadHome()
+        end if
+    else
+        return false
+    end if
+    return true
+end function

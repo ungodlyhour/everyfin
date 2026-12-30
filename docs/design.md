@@ -8,6 +8,10 @@ One app, written once in Flutter, compiled to native code for each platform. Vid
 
 Every client then has the same screens, the same behaviour and the same bug fixes, because it is the same code. Only a thin layer per platform differs: the video player, storage, and system integration.
 
+## Where another client gets its look
+
+Where Flutter cannot run, the TV app is still the reference for every page and key. Run `python3 tool/look.py` after changing the palette, sizes, type, icons or timings. It reads the Flutter sources and writes [the Roku values](../apps/roku/rules/look.brs). With `css` it prints the same values for a stylesheet. The [TV fonts](../tool/fonts/README.md) come from the app and its SDK. Compare the same library and key presses at 720p and 1080p. Keep any differences and their reasons in the requirements.
+
 ## Why Flutter
 
 Samsung allows two kinds of third-party TV app: web apps, and .NET packages (`.tpk`). Flutter apps ship as the second kind. The engine and tooling are maintained by Samsung, and Samsung's own Tizen 10 home screen is built with it.

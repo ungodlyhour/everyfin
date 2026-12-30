@@ -1,0 +1,311 @@
+sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as integer, extra = invalid as dynamic)
+    if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
+    request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
+    if extra <> invalid
+        request.method = extra.method
+        request.tag = extra.tag
+    end if
+    if kind = "probe" then request.url = m.candidates[index] + path
+    if kind = "poll" then request.secret = m.secret
+    m.top.request = request
+end sub
+
+sub connect()
+    m.address = m.keyboard.text
+    waiting()
+    m.turn++
+    m.candidates = addressCandidates(m.address)
+    m.probes = {}
+    m.servers = {}
+    if m.candidates.count() = 0 then trouble(m.words.connect_error_not_jellyfin)
+    for i = 0 to m.candidates.count() - 1
+        ask("probe", "/System/Info/Public", invalid, i)
+    end for
+end sub
+
+sub chooseServer(reply as object)
+    data = reply.data
+    if isMap(data) then m.servers[reply.index.toStr()] = data.serverName
+    m.probes[reply.index.toStr()] = isMap(data) and data.id <> invalid and data.version <> invalid and data.startupWizardCompleted = true
+    for i = 0 to m.candidates.count() - 1
+        answer = m.probes[i.toStr()]
+        if answer = invalid then return
+        if answer
+            m.turn++
+            m.server = m.candidates[i]
+            m.serverName = m.servers[i.toStr()]
+            ask("code", "/QuickConnect/Initiate", {})
+            return
+        end if
+    end for
+    trouble(m.words.error_server_unreachable)
+end sub
+
+sub pollCode()
+    if m.pageName = "code" then ask("poll", "/QuickConnect/Connect?secret=")
+end sub
+
+sub signedIn(account as object)
+    m.lastStop = invalid
+    m.server = account.server
+    m.token = account.token
+    m.user = account.userId
+    m.face = account.face
+    m.current = account
+    m.address = m.server
+    if m.dialogOpen
+        m.top.signalBeacon("AppDialogComplete")
+        m.dialogOpen = false
+    end if
+    loadHome()
+end sub
+
+sub loadHome()
+    m.turn++
+    waiting()
+    m.retry = invalid
+    m.refresh = false
+    m.parts = invalid
+    m.rows = []
+    m.trail = []
+    m.details = invalid
+    m.item = invalid
+    m.headings = {
+        continue_watching: m.words.continue_watching, next_up: m.words.next_up
+        on_now: m.words.on_now, latest_in: m.words.latest_in
+        films: m.words.films, episodes: m.words.episodes
+    }
+    ask("home", "/everyfin/api/home/1")
+end sub
+
+sub jellyfinRows(includeNext as boolean)
+    m.parts = [
+        {kind: "continue_watching", path: "/UserItems/Resume?mediaTypes=Video&enableTotalRecordCount=false"}
+        {kind: "next_up", path: "/Shows/NextUp?enableResumable=false&enableTotalRecordCount=false"}
+        {kind: "films", path: "/Items/Latest?includeItemTypes=Movie&groupItems=false"}
+        {kind: "episodes", path: "/Items/Latest?includeItemTypes=Episode&groupItems=false"}
+    ]
+    if not includeNext then m.parts.delete(1)
+    m.backgroundRows = m.pageName = "home"
+    m.waitingNext = includeNext
+    m.remaining = m.parts.count()
+    m.received = 0
+    for i = 0 to m.parts.count() - 1
+        ask("row", m.parts[i].path + "&userId=" + m.user + "&limit=20&enableUserData=true&fields=Overview,MediaStreams", invalid, i)
+    end for
+end sub
+
+sub refreshAfterStop()
+    if m.refresh <> true or m.pageName <> "home" then return
+    m.turn++
+    ask("home", "/everyfin/api/home/1")
+end sub
+
+sub useRows(lists as object, complete = true as boolean)
+    rows = homeRows(lists, m.headings)
+    m.refresh = not complete
+    if complete then m.parts = invalid
+    if rows.count() = 0
+        if complete
+            m.rows = []
+            trouble(m.words.nothing_to_play)
+        end if
+        return
+    end if
+    if m.pageName = "home"
+        m.row = keepSelection(m.rows, m.row, rows)
+        m.rows = rows
+        for each shelf in m.shelves
+            for each tile in shelf.tiles
+                tile.id = invalid
+            end for
+        end for
+        refreshHome()
+        return
+    end if
+    m.row = 0
+    m.rows = rows
+    m.bar = -1
+    drawHome(true)
+    if not m.launched
+        m.beaconClock = CreateObject("roTimespan")
+        m.beacon.control = "start"
+    end if
+end sub
+
+sub openTitle(id as string, play as boolean, replaceEpisode = false as boolean)
+    if m.pageName = "title" and not replaceEpisode
+        m.details.loading = invalid
+        m.details.enter = false
+        if m.details.tabs <> invalid then m.details.tabs.column = m.details.chosen
+        m.trail.push({item:m.item, details:m.details})
+        if m.trail.count() > 8 then m.trail.shift()
+    end if
+    m.item = invalid
+    m.playItem = invalid
+    m.details = invalid
+    m.autoPlay = play
+    m.turn++
+    waiting()
+    ask("title", "/Items/" + id + "?userId=" + m.user)
+end sub
+
+sub onReply()
+    reply = m.top.reply
+    kind = reply.kind
+    data = reply.data
+    ok = reply.status >= 200 and reply.status < 300
+    if kind = "progress"
+        '@trial if not ok then recordError("progress", reply.status)
+        m.sending = reply.busy
+        if m.lastStop <> invalid and reply.turn = m.lastStop
+            m.lastStop = invalid
+            m.refresh = ok
+            if m.pageName = "empty"
+                loadHome()
+            else
+                refreshAfterStop()
+            end if
+        end if
+        return
+    end if
+    '@trial if not acceptsTrialReply(m.stage) then return
+    if reply.turn <> m.turn then return
+    if kind = "remember"
+        savedPeople(ok)
+    else if kind = "probe"
+        chooseServer(reply)
+    else if kind = "poll" and (reply.status = 404 or reply.status = 410)
+        ask("code", "/QuickConnect/Initiate", {})
+    else if kind = "code" and (reply.status = 401 or reply.status = 403 or reply.status = 404)
+        trouble(m.words.approve_off)
+    else if reply.status = 401 and m.token <> ""
+        index = personIndex(m.people, m.current)
+        forgetAccount()
+        if m.persist and index >= 0
+            savePeople({remove:index, expired:true})
+        else
+            trouble(m.words.error_signed_out)
+        end if
+    else if kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle"
+        showReply(reply, ok)
+    else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark" or kind = "browse"
+        titleReply(reply, ok)
+    else if kind = "home"
+        '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
+        '@trial if not ok and reply.status <> 404 then recordError(kind, reply.status)
+        if m.pageName = "home" and reply.status <> 404 and (not ok or not isMap(data) or type(data.rows) <> "roArray") then return
+        m.plugin = ok and isMap(data) and type(data.rows) = "roArray"
+        if m.plugin
+            if data.face <> invalid then m.face = data.face
+            useRows(data.rows)
+        else
+            jellyfinRows(reply.status = 404)
+        end if
+    else if kind = "row"
+        '@trial if not ok then recordError(kind, reply.status)
+        if m.parts = invalid then return
+        m.remaining--
+        if m.parts[reply.index].kind = "next_up" then m.waitingNext = false
+        if ok
+            m.parts[reply.index].items = itemsOf(data)
+            m.received++
+        end if
+        if m.remaining = 1 and m.waitingNext and m.pageName <> "home"
+            useRows(m.parts, false)
+        else if m.remaining = 0
+            if m.backgroundRows and m.received < m.parts.count()
+                m.parts = invalid
+            else if m.received = 0
+                trouble(m.words.page_failed)
+            else
+                useRows(m.parts)
+            end if
+        end if
+    else if kind = "cut"
+        if ok and isMap(data) and data.start <> invalid
+            if isMap(data.version)
+                m.item.sourceId = data.version.id
+                m.item.runTimeTicks = data.version.runTimeTicks
+                m.item.userData.playbackPositionTicks = data.version.positionTicks
+                m.item.userData.played = data.version.played
+            end if
+            m.item.id = data.start
+            m.versions = []
+        end if
+        finishTitle()
+    else if kind = "version"
+        if ok and isMap(data) and data.id <> invalid and sameSource(data.id, m.versions[m.versionIndex]) then chooseVersion(m.item, data)
+        m.versionIndex++
+        finishTitle()
+    else if not ok or not isMap(data)
+        '@trial recordError(kind, reply.status)
+        trouble(m.words.page_failed)
+    else if kind = "code" and data.code <> invalid and data.secret <> invalid
+        m.secret = data.secret
+        codePage(data.code)
+    else if kind = "poll"
+        if data.authenticated = true
+            waiting()
+            ask("signIn", "/Users/AuthenticateWithQuickConnect", {Secret: m.secret})
+            m.secret = invalid
+        else
+            m.poll.control = "start"
+        end if
+    else if kind = "signIn" and data.accessToken <> invalid and isMap(data.user) and data.user.id <> invalid
+        account = {server: m.server, token: data.accessToken, userId: data.user.id}
+        account.name = data.user.name
+        account.face = data.user.primaryImageTag
+        if m.persist
+            savePeople({account:account})
+        else
+            signedIn(account)
+        end if
+    else if kind = "title" and (playable(data) or seriesTitle(data))
+        m.retry = invalid
+        m.item = editableTitle(data)
+        m.versions = []
+        m.versionIndex = 0
+        if type(data.mediaSources) = "roArray" and data.mediaSources.count() > 1
+            m.item.sourceId = data.id
+            for each source in data.mediaSources
+                if source.id <> invalid and not sameSource(source.id, data.id) then m.versions.push(source.id)
+            end for
+            if m.plugin
+                ask("cut", "/everyfin/api/simple/1/start/" + data.id)
+                return
+            end if
+        end if
+        finishTitle()
+    else if kind = "stream"
+        beginVideo(data)
+    else
+        trouble(m.words.page_failed)
+    end if
+end sub
+
+sub finishTitle()
+    if m.versionIndex < m.versions.count()
+        ask("version", "/Items/" + m.versions[m.versionIndex] + "?userId=" + m.user)
+    else if seriesTitle(m.item) or (not m.autoPlay and m.item.type = "Episode" and m.item.seriesId <> invalid)
+        prepareShow()
+    else if m.autoPlay
+        startFilm(false)
+    else
+        showTitle()
+    end if
+end sub
+
+sub returnToTitle()
+    m.retry = invalid
+    m.queue = invalid
+    m.playItem = invalid
+    m.autoPlay = false
+    if (seriesTitle(m.item) or (m.item.type = "Episode" and m.item.seriesId <> invalid)) and (m.details = invalid or m.details.loading <> invalid)
+        waiting()
+        m.turn++
+        prepareShow()
+    else
+        showTitle()
+    end if
+end sub

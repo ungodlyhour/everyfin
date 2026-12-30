@@ -1,0 +1,138 @@
+# Everyfin on Roku
+
+From the repository root with Python 3.10 or newer, run `python3 tool/roku.py package`.
+It writes `build/roku/Everyfin.zip`. The manifest goes at the root of the zip. The package takes only the
+English words used on these screens, the [TV fonts and licences](../../tool/fonts/README.md),
+the Everyfin launch picture and the small pictures for the controls and fades.
+The two launcher icons use the Sunset drawing from `tool/make_icons.py`.
+
+## Trying it on a device
+
+Use a device set up for [development](https://developer.roku.com/dev/docs/developer-setup).
+Installing replaces the single sideloaded app. Set the developer password in `ROKU_PASSWORD`
+or point `ROKU_PASSWORD_FILE` at a text file outside the checkout. The three installer commands
+also accept `--password-file FILE`. The developer password belongs to the device alone.
+
+```sh
+python3 tool/roku.py facts "$ROKU"
+python3 tool/roku.py install "$ROKU"
+python3 tool/roku.py start "$ROKU"
+python3 tool/roku.py keys "$ROKU" Down Right Select
+python3 tool/roku.py picture "$ROKU" build/roku/menu.jpg
+python3 tool/roku.py log "$ROKU" --seconds 20
+python3 tool/roku.py remove "$ROKU"
+```
+
+Use the forwarded host as `ROKU`. The port options are `--web-port` (80), `--ecp-port` (8060)
+and `--console-port` (8085). Open the console before reproducing a problem. Pictures show
+the sideloaded app's menus. Roku keeps the video plane out of screenshots.
+[Control by mobile apps](https://developer.roku.com/dev/docs/external-control-api) must allow remote commands.
+
+On the keyboard press Play or move down to Connect. Authorise the six digits in Jellyfin.
+A single saved person
+goes straight to Home. With several people, choose a face. The star on Home or the face
+in the bar opens that choice. Down offers removal, with confirmation. Anyone with the
+remote can use every saved sign-in. On a failed or empty Home, use Back or the star to
+change people or servers. OK retries. Adding or removing a person waits for the TV to
+save the change. If that fails, OK retries and Back keeps the previous list.
+
+Up from the first row or Back from a row leads to the bar. Down on Home opens the top row.
+OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
+Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
+OK shows the full story. More opens information about the title or its file. Down visits the
+cast, similar titles and Find more. Back returns to the same button or card.
+
+A grouped card in a library row opens the series. Play on the series uses Jellyfin's Next up.
+Down leads to the seasons and Down again to the episodes. OK on a season opens a list.
+Left from the list leads to Play, Shuffle and the other actions. Right returns to the episodes.
+Only available episodes are shown. Soon on TV opens programme information.
+
+Use Roku's controls and the star for captions. When backing
+out of the app, allow up to 2.2 seconds to send the last stop. A forced exit can interrupt delivery.
+A temporary failure gets two retries, ahead of the next film. Returning to Home shows the
+local progress first. Once Jellyfin acknowledges the stop, Home checks the rows again
+and keeps the selected title if it is still there. On a failed title or playback request
+Try again repeats the request, including the choice to resume or start over.
+On now opens a description. The [requirements](../../docs/requirements.md#on-roku)
+list the pages and controls still missing.
+
+## How Home is made
+
+The [plugin](../../plugin/Everyfin/Home/README.md) sends the person's first rows in one
+answer, with the image tags and short facts. Jellyfin alone supplies a fixed set of rows.
+The fallback asks for no total counts and can show the other rows before Next up arrives.
+
+[Roku lists PNG, JPEG, GIF and BMP](https://developer.roku.com/dev/docs/media) and supports
+WebP from OS 9.4 after a version check. We ask Jellyfin for JPEG at display size and
+PNG for logos and faces to preserve transparency, whatever format the library uses.
+
+For multiple cuts the plugin can pair an otherwise hidden version with its own position on
+Jellyfin 12. Without that answer the TV can compare only the versions the server exposes.
+Roku reports codecs, profiles, sound and display properties. Its decoder probe supplies no
+bit rate ceiling. The profile uses [Roku's limits](https://developer.roku.com/dev/docs/media)
+of 10 Mbit/s for H.264 and 40 Mbit/s for HEVC. Jellyfin decides whether to return the original,
+repackage it or convert it. Authentication stays in the HTTP agent.
+
+Run `python3 tool/look.py` when the Flutter theme changes. The tool reads the TV measures,
+colours, type, timing and icon numbers from the client. `python3 tool/look.py --check` checks
+the generated BrightScript. `python3 tool/look.py css` prints the same values as CSS variables.
+The packer prepares the gradients, button ends and rounded frames at build time. The look
+also includes the letter widths from Figtree for sizing the buttons and wrapping short lines.
+SceneGraph uses a 1280 by 720 canvas and scales it by 1.5 at Full HD.
+
+The Home backdrop waits for a resting highlight, with a single load at a time. The screen reuses
+rows and cards and keeps at most one extra row on either side. Models identified in
+`hasRoom` from [Roku's hardware table](https://developer.roku.com/dev/docs/hardware)
+have OpenGL ES and at least 1 GB. They include the 3830X stick and 4800X Ultra.
+They get backdrop fades, sliding rows, a growing focus frame and rounded idle cards. On the 512 MB 3840X,
+the 5000X without OpenGL and unidentified models those effects are off. Check the actual
+player for a highlight within 100 ms, Home with pictures in 3 seconds and app memory below 60%.
+
+## Unattended run
+
+Use a dedicated test account. Playback really changes its watch history. Give it at least two
+cards and a film longer than 30 seconds. The server and collector must be reachable **from the Roku**.
+Keep the sign-in file outside the checkout. Give it the fields below, or replace `userId` and
+`token` together with `username` and `password`. Omit `itemId` to play the first film on Home.
+
+```json
+{"server":"https://media.example.org","userId":"USER_ID","token":"ACCESS_TOKEN","itemId":"FILM_ID"}
+```
+
+```sh
+MEASURE=https://collector.example.org/result python3 tool/roku.py package --account "$ACCOUNT_FILE"
+python3 tool/roku.py install "$ROKU" build/roku/trial.zip
+```
+
+Installation normally starts the app. Each launch runs the trial once. The private zip contains
+the test sign-in in plain text. Keep it out of releases, remove the sideload after testing,
+discard the zip and revoke the test sign-in. Without a file the trial can use a previous
+sign-in or Quick Connect. It never saves its test account. Packaging without `MEASURE`
+excludes the trial code and settings and rejects `--account`.
+
+The trial posts one JSON object, without Jellyfin credentials, to the exact collector URL.
+It records model, software, app memory, graphics and display resolutions, decoder answers,
+the first page and Home with images, and the number of missing pictures. Each of 60
+directional presses runs the normal handler and checks the highlight on the next timer
+turn. These times include the wait for that turn. They cannot measure remote radio delay
+or when the TV displays a frame. Memory is the app's headroom and percentage of its limit,
+or the system memory level on older players. The trial plays for 15 seconds excluding
+pauses, asks for a ten-second jump and a one-second pause, then stops. A 90-second deadline
+ends a stalled run. Errors carry stage and number only. A failed delivery is not retried.
+
+## Checks
+
+`python3 tool/roku_test.py` tests the packer and device commands using local servers.
+`python3 tool/look_test.py` checks the theme reader and the icon file.
+With a separate installation of brs-node, run the rules and event handlers from the repository root in Bash.
+
+```sh
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/reports.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player}.brs \
+  apps/roku/source/{http,reports,registry}.brs apps/roku/test/session.brs
+```
+
+Check the final line for zero failures. The same address cases, [row order](../../plugin/examples/home/order.json) and [home response](../../plugin/examples/home/rows.json)
+are read by the other clients or the plugin. To check the screens with BrighterScript, unpack each
+built zip separately and run `bsc --create-package false --copy-to-staging false --files '**/*'`
+in that folder. No Node tools are required to package or install.

@@ -761,7 +761,14 @@ void main() {
         .where((file) => file.path.endsWith('.dart'))
         .map((file) => file.readAsStringSync())
         .join();
+    final onRoku = Directory('../roku')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.brs'))
+        .map((file) => file.readAsStringSync())
+        .join();
     final used = {
+      ...RegExp(r'\bwords\.([a-z0-9_]+)').allMatches(onRoku).map((match) => match[1]!),
       ...RegExp(r"\bt\(\s*'([a-z0-9_]+)'").allMatches(source).map((match) => match[1]!),
       ...RegExp(r"\? '([a-z0-9_]+)' : '([a-z0-9_]+)'").allMatches(source).expand((match) => [match[1]!, match[2]!]),
       for (final match in RegExp(r"\bplural\(\s*'([a-z0-9_]+)'").allMatches(source)) ...{

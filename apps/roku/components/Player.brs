@@ -1,0 +1,127 @@
+sub startFilm(fromStart as boolean, target = invalid as dynamic, queue = invalid as dynamic)
+    m.queue = queue
+    m.playItem = m.item
+    if target <> invalid then m.playItem = editableTitle(target)
+    waiting()
+    m.turn++
+    m.capped = false
+    m.decoders = capabilities(m.info)
+    ticks = playAt(m.playItem, fromStart)
+    m.position = ticks / 10000000#
+    '@trial trialStarting()
+    ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", playbackRequest(m.decoders, m.user, ticks, m.playItem.sourceId))
+end sub
+
+sub beginVideo(answer as object)
+    m.plan = streamPlan(answer, m.server, m.playItem.id, m.playItem.sourceId)
+    if m.plan = invalid
+        trouble(m.words.player_error_unplayable)
+        return
+    end if
+    if m.plan.method = "Transcode" and not m.capped and m.decoders.video.hevc
+        request = playbackRequest(m.decoders, m.user, positionTicks(m.position), m.playItem.sourceId, true)
+        m.capped = true
+        ask("stream", "/Items/" + m.playItem.id + "/PlaybackInfo", request)
+        return
+    end if
+    m.retry = invalid
+    newPage("video")
+    content = CreateObject("roSGNode", "ContentNode")
+    content.title = titleOf(m.playItem)
+    content.url = m.plan.url
+    content.streamFormat = m.plan.format
+    content.subtitleTracks = m.plan.tracks
+    m.video = m.page.createChild("Video")
+    useServer(m.video)
+    m.video.content = content
+    m.video.observeField("state", "onVideoState")
+    m.video.observeField("position", "onPosition")
+    m.pulse = m.page.createChild("Timer")
+    m.pulse.duration = 25
+    m.pulse.repeat = true
+    m.pulse.observeField("fire", "pausedProgress")
+    m.playing = false
+    m.lastSent = m.position
+    m.video.setFocus(true)
+    if m.position > 0 then m.video.seek = m.position
+    m.video.control = "play"
+end sub
+
+sub onVideoState()
+    if m.video = invalid then return
+    state = m.video.state
+    m.pulse.control = "stop"
+    if keepPaused(m.plan.method, state) then m.pulse.control = "start"
+    '@trial trialState(state)
+    if state = "playing" and not m.playing
+        m.playing = true
+        reportProgress("")
+    else if state = "paused" or state = "playing"
+        reportProgress("/Progress")
+    else if state = "finished" or state = "stopped" or state = "error"
+        stopFilm(state = "finished")
+        if state = "error" then trouble(m.words.player_error_unplayable)
+    end if
+end sub
+
+sub pausedProgress(event as object)
+    if m.video = invalid or not event.getRoSGNode().isSameNode(m.pulse) then return
+    if keepPaused(m.plan.method, m.video.state) then reportProgress("/Progress")
+end sub
+
+sub onPosition()
+    if m.video = invalid or not m.playing then return
+    m.position = m.video.position
+    if abs(m.lastSent - m.position) >= 5
+        reportProgress("/Progress")
+    else
+        m.top.request = playbackReport("/Stopped", "snapshot")
+    end if
+end sub
+
+function playbackReport(path as string, kind as string) as object
+    body = progressBody(m.plan, m.playItem.id, m.position, m.video.state = "paused")
+    return {kind: kind, path: path, url: m.server + "/Sessions/Playing" + path, auth: authorization(), body: body}
+end function
+
+sub reportProgress(path as string)
+    m.lastSent = m.position
+    m.sending = true
+    request = playbackReport(path, "progress")
+    if path = "/Stopped"
+        m.lastStop = m.turn
+        request.turn = m.lastStop
+    end if
+    m.top.request = request
+end sub
+
+sub stopFilm(finished as boolean)
+    m.pulse.control = "stop"
+    m.pulse.unobserveField("fire")
+    m.video.unobserveField("state")
+    m.video.unobserveField("position")
+    if m.playing
+        if m.video.position > 0 then m.position = m.video.position
+        if finished and m.video.duration > 0 then m.position = m.video.duration
+        reportProgress("/Stopped")
+        m.playItem.userData.playbackPositionTicks = positionTicks(m.position)
+        if finished
+            m.playItem.userData.playbackPositionTicks = 0
+            m.playItem.userData.played = true
+        end if
+        syncCard(m.playItem)
+        if m.details <> invalid and m.details.episodes <> invalid
+            updateCards(m.details.rows, m.playItem)
+            if seriesTitle(m.item) then advanceSeries(m.details, m.playItem, finished)
+        end if
+    end if
+    m.video.control = "stop"
+    m.video = invalid
+    m.playItem = invalid
+    if finished and m.queue <> invalid and m.queue.count() > 0
+        startFilm(true, m.queue.shift(), m.queue)
+        return
+    end if
+    returnToTitle()
+    '@trial trialStopped()
+end sub
