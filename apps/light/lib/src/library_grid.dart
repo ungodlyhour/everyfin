@@ -5,10 +5,10 @@ import 'remote.dart';
 enum GridPart { tools, covers, letters }
 
 class LibraryGrid {
-  LibraryGrid({this.rows = 2});
+  LibraryGrid({this.rows = 2, this.columns = 7});
 
   final int rows;
-  static const columns = 7;
+  final int columns;
   static const alphabet = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
   int total = 0;

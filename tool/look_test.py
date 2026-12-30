@@ -17,6 +17,22 @@ class Theme(unittest.TestCase):
             for name in re.findall(r"m\.icons\.(\w+)", path.read_text()):
                 self.assertIn(icons[name], points, name)
 
+    def test_light_pages_use_the_clients_colours_measurements_and_icons(self):
+        data = look.light(look.read())
+        folder = look.ROOT / "apps/light"
+        pages = "\n".join(path.read_text() for path in (folder / "web").glob("*.css"))
+        code = "\n".join(path.read_text() for path in (folder / "lib").rglob("*.dart"))
+        self.assertNotRegex(pages + code, r"#[0-9a-fA-F]{6}\b|\b[1-9]\d*px\b|\\[a-f0-9]{4}")
+        css = "\n".join(look.css(data)) + pages
+        used = set(re.findall(r"var\((--[\w-]+)\)", css + code))
+        declared = set(re.findall(r"(--[\w-]+):", css))
+        declared.update(re.findall(r"\.style\.setProperty\('(--[\w-]+)',", code))
+        self.assertFalse(used - declared, used - declared)
+        for name in re.findall(r"(?:delay|size|widthOf|heightOf)\('(\w+)'\)", code):
+            self.assertIn(name, data["sizes"] | data["durations"])
+        for name in re.findall(r"glyph (\w+)", code):
+            self.assertIn(name, data["icons"])
+
     def test_a_new_form_cannot_silently_disappear(self):
         with self.assertRaisesRegex(ValueError, "Palette"):
             list(look.fields("abstract final class Palette { static Color get black => something; }", "Palette"))

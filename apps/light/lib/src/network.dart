@@ -62,14 +62,16 @@ class NetworkRequests implements ApiTransport, FileReader {
   final _reports = WebTransport();
 
   @override
-  Future<ApiResponse> send(ApiRequest request) async {
-    if (PageEnd.instance.isGone &&
-        const ['/Sessions/Playing', '/Videos/ActiveEncodings', '/LiveStreams/Close'].any(request.uri.path.contains)) {
-      // Chromium 69 refuses keepalive with Authorization and drops ordinary
-      // requests on unload. Only here, once the page is gone, send synchronously.
-      if (!web.window.navigator.userAgent.contains('Chrome/69.')) return _reports.send(request);
-      return ApiResponse((await _ask(request, parting: true)).status);
-    }
+  Future<ApiResponse> send(ApiRequest request) {
+    if (!WebTransport.isPlaybackReport(request)) return _send(request);
+    if (!PageEnd.instance.isGone) return WebTransport.waitWhileThere(_send(request));
+    // Chromium 69 refuses keepalive with Authorization and drops ordinary
+    // requests on unload. Only here, once the page is gone, send synchronously.
+    if (!web.window.navigator.userAgent.contains('Chrome/69.')) return _reports.send(request);
+    return _ask(request, parting: true).then((xhr) => ApiResponse(xhr.status));
+  }
+
+  Future<ApiResponse> _send(ApiRequest request) async {
     final xhr = await _ask(request);
     final bytes = _bytes(xhr);
     final type = xhr.getResponseHeader('Content-Type')?.split(';').first.trim().toLowerCase();

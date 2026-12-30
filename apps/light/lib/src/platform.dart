@@ -36,9 +36,14 @@ class LightPlatform {
   };
   bool canOpen(BaseItemDto item) => titles.contains(item.type) && item.id != null && !item.isMissing;
   bool canShow(Shelf row) => switch (row.kind) {
-    ShelfKind.continueWatching || ShelfKind.keepWatching || ShelfKind.nextUp || ShelfKind.pinned => true,
+    ShelfKind.continueWatching ||
+    ShelfKind.keepWatching ||
+    ShelfKind.nextUp ||
+    ShelfKind.pinned ||
+    ShelfKind.onNow ||
+    ShelfKind.continueListening => true,
     ShelfKind.latest => switch (row.view?.collectionType) {
-      CollectionType.music || CollectionType.books || CollectionType.photos || CollectionType.musicvideos => false,
+      CollectionType.books || CollectionType.photos || CollectionType.musicvideos => false,
       _ => true,
     },
     _ => false,

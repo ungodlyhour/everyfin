@@ -51,15 +51,23 @@ class Remote {
 
 /// Keep full cards on either side of the highlight where there is room.
 class Strip {
-  Strip({required this.count, required this.step, required this.extent, required int focus})
-    : first = (focus - extent ~/ step + 2).clamp(0, max(0, count - extent ~/ step));
+  Strip({
+    required this.count,
+    required this.step,
+    required this.extent,
+    required int focus,
+    bool alignStart = false,
+    int margin = 0,
+  }) : offset = alignStart
+           ? min(focus * step, max(0, count * step + margin - extent))
+           : min(max(0, focus - extent ~/ step + 2), max(0, count - extent ~/ step)) * step;
 
   final int count;
   final int step;
   final int extent;
-  final int first;
-  int get offset => first * step;
-  int get end => min(count, first + (extent / step).ceil());
+  final int offset;
+  int get first => offset ~/ step;
+  int get end => min(count, ((offset + extent) / step).ceil());
 
   Iterable<int> get kept sync* {
     for (var i = max(0, first - 1); i < min(count, end + 1); i++) {
@@ -71,6 +79,7 @@ class Strip {
 /// Owns exactly the things on screen and their immediate neighbours.
 class Window<T extends Object> {
   final _kept = <int, T>{};
+  bool has(int index) => _kept.containsKey(index);
   T operator [](int index) => _kept[index]!;
   Iterable<T> get values => _kept.values;
 

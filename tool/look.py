@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read the shared TV theme. Run without arguments to update the Roku source, or use css for a stylesheet."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 import re
@@ -114,6 +115,14 @@ def advances(weight):
     return [width(code) for code in range(32, 127)]
 
 
+def measurement(client, file, pattern, label):
+    text = (client / (file + ".dart")).read_text()
+    match = re.search(pattern, text)
+    if not match:
+        raise ValueError(f"Cannot read {label} in {file}.dart.")
+    return int(match[1])
+
+
 def read(client=CLIENT):
     theme = (client / "theme.dart").read_text()
     palette, sizes, durations, icons = {}, {}, {}, {}
@@ -150,13 +159,7 @@ def read(client=CLIENT):
         if not found:
             raise ValueError(f"Cannot read {key} in {file}.dart.")
         sizes[key] = dict(w=int(found[1]), h=int(found[2])) if key == "backdrop" else float(found[1])
-    def measure(file, pattern, label):
-        text = (client / (file + ".dart")).read_text()
-        match = re.search(pattern, text)
-        if not match:
-            raise ValueError(f"Cannot read {label} in {file}.dart.")
-        return int(match[1])
-
+    measure = partial(measurement, client)
     people = "screens/people_screen"
     door = "screens/sign_in_screen"
     play = "components/play_picture"
@@ -248,6 +251,87 @@ def brs(data):
     return "\n".join([*lines, "    }", "end function", ""])
 
 
+def light(data):
+    """The DOM and the window of cards use the same logical pixels."""
+    sizes = data["sizes"]
+    for name, file, pattern in (
+        ("glowWidth", "../screens/music/cover", r"_width = (\d+)"),
+        ("glowBlur", "../screens/music/cover", r"_blur = (\d+)"),
+        ("panel", "panel", r"_ => (\d+),"),
+        ("smallFace", "face", r"const small = (\d+)"),
+        ("inList", "avatar", r"const inList = (\d+)"),
+        ("guideRow", "../screens/live_tv/guide_painter", r"const rowHeight = (\d+)"),
+        ("guideHeader", "../screens/live_tv/guide_painter", r"const headerHeight = (\d+)"),
+        ("station", "../screens/live_tv/guide_painter", r"const _usual = (\d+)"),
+        ("channelRow", "../screens/live_tv/channel_list", r"const extent = (\d+)"),
+        ("channelNumber", "../screens/live_tv/channel_line", r"_numberWidth = (\d+)"),
+        ("channelLogo", "../screens/live_tv/channel_line", r"_logo = Size\((\d+)"),
+        ("logoLine", "../screens/live_tv/channel_line", r"_logo = Size\(\d+, (\d+)"),
+        ("keyboard", "../screens/search_view", r"_besideKeyboard\(\) => Row\([\s\S]+?width: (\d+)"),
+        ("requestSize", "../screens/sign_in_screen", r"RequestPicture\(.*?size: (\d+)\)"),
+        ("requestGap", "../screens/sign_in_screen", r"Widget _help\(\) => Row\([\s\S]*?spacing: (\d+)"),
+        ("keyHeight", "tv_keyboard", r"_keyHeight = (\d+)"),
+        ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
+        ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
+        ("playingCover", "../screens/music/now_playing_screen", r"size: _coverSize\(\s*(\d+)"),
+        ("settingsWidth", "../screens/settings/settings_page", r"const width = (\d+)"),
+        ("playingWidth", "../screens/music/now_playing_screen", r"_titleWidth = (\d+)"),
+        ("playingGap", "../screens/music/now_playing_screen", r"spacing: (\d+),\s*children: \[\s*Cover"),
+        ("albumSize", "../screens/music/album_screen", r"_coverSize = (\d+)"),
+        ("albumSide", "../screens/music/album_screen", r"_sideWidth = (\d+)"),
+        ("songHeight", "../screens/music/song_list", r"isNarrow \? \d+ : (\d+)"),
+        ("songTimeline", "../screens/music/now_playing_screen", r"_timelineWidth = (\d+)"),
+        ("mainControl", "../screens/music/transport", r"mainSize = (\d+)"),
+        ("control", "../screens/music/transport", r"usualSize = (\d+)"),
+        ("preview", "../screens/player/seek_preview", r"const usualWidth = (\d+)"),
+        ("transport", "../screens/player_controls", r"const height = (\d+)"),
+        ("transportBottom", "../screens/player_controls", r"marginsOf\(context, bottom: (\d+)"),
+        ("timeline", "../screens/player_controls", r"_timelineRoom = (\d+)"),
+        ("options", "../screens/player_controls", r"_buttonsRoom = (\d+)"),
+        ("seasonsHeight", "../screens/details_screen", r"id: 'seasons',\s*height: (\d+)"),
+        ("detailHeight", "../screens/details/details_heading", r"heightOf\(BuildContext context\) => (\d+)"),
+        ("logoWidth", "../screens/details/details_heading", r"_logo = Size\((\d+)"),
+        ("logoHeight", "../screens/details/details_heading", r"_logo = Size\(\d+, (\d+)"),
+        ("buttonsHeight", "../screens/details/details_page", r"_buttonsHeight = (\d+)"),
+        ("detailSpace", "../screens/details/details_page", r"_space = (\d+)"),
+        ("peek", "../screens/details/details_page", r"_peek = (\d+)"),
+        ("gridGap", "item_grid", r"_rowGap = (\d+)"),
+        ("sharedPad", "../screens/details/shared_row", r"EdgeInsets.all\((\d+)\)"),
+        ("badgeHeight", "file_badges", r"_height = (\d+)"),
+        ("badgeGap", "file_badges", r"_gap = (\d+)"),
+        ("barTop", "room", r"get barTop => isAmple \? (\d+)"),
+        ("navPad", "button_row", r"name == null \? (\d+) : inset"),
+        ("buttonPad", "button_row", r"_ => (\d+),\s*};\s*Widget _line"),
+        ("buttonGap", "button_row", r"get _gap => widget.isQuiet \? \d+ : (\d+)"),
+        ("buttonIconGap", "button_row", r"static const _gap = (\d+)"),
+        ("shelfTitle", "shelf_row", r"heightOf\(BuildContext context\) => (\d+) \*"),
+        ("labelHeight", "picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*"),
+        ("belowShelf", "shelf_row", r"_bottomSpace = (\d+)"),
+        ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
+    ):
+        sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    cover = (CLIENT / "screens/music/cover.dart").read_text()
+    shade = colour(re.search(r"shade = const (Color\(0x\w+\))", cover)[1], data["palette"])
+    data["palette"]["coverOpacity"] = int(shade[1:3], 16) / 255
+    shared = (CLIENT / "screens/details/shared_row.dart").read_text()
+    fade = re.search(r"colors: \[(Color\(0x\w+\)), (Color\(0x\w+\))\]", shared)
+    for name, value in zip(("sharedTop", "sharedBottom"), fade.groups(), strict=True):
+        data["palette"][name] = colour(value, data["palette"])
+    subtitles = (CLIENT / "screens/player/subtitle_view.dart").read_text()
+    for name, value in re.findall(r"Subtitle(?:Color|Background)\.(\w+): (Color\(0x\w+\))", subtitles):
+        data["palette"]["subtitle-" + name] = colour(value, data["palette"])
+    constants = (CLIENT / "constants.dart").read_text()
+    for name in ("holdDelay", "restDelay", "searchDelay"):
+        data["durations"][name] = int(re.search(r"const " + name + r" = Duration\(milliseconds: (\d+)\)", constants)[1])
+    for name in ("controlsTimeout", "offerTimeout", "noticeDuration", "lyricsReturnDelay"):
+        data["durations"][name] = 1000 * int(re.search(r"const " + name + r" = Duration\(seconds: (\d+)\)", constants)[1])
+    fade = (CLIENT / "components/backdrop.dart").read_text().split("class _FadeBesideWords")[1]
+    for name, (colours, stops) in zip(("side", "down"), re.findall(r"colors: \[(.*?)\],\s*stops: \[(.*?)\]", fade)[:2], strict=True):
+        for i, (c, stop) in enumerate(zip(colours.split(", "), stops.split(", "), strict=True)):
+            data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
+    return data
+
+
 def css(data):
     def flatten(name, value, unit):
         if isinstance(value, (dict, list)):
@@ -259,24 +343,37 @@ def css(data):
     yield ":root {"
     for group, unit in (("palette", ""), ("sizes", "px"), ("durations", "ms")):
         for key, value in data[group].items():
-            yield from flatten(key, value, unit)
+            yield from flatten(key, value, "" if key == "zoom" else unit)
     for name, style in data["styles"].items():
         for key, value in style.items():
             yield from flatten(name + "-" + key, value, "px" if key in ("fontSize", "letterSpacing") else "")
     for key, point in data["icons"].items():
         yield f'  --icon-{key}: "\\{point:x}";'
     yield "}"
+    for weight in (400, 500, 600, 700):
+        yield f"@font-face {{font-family:Figtree;src:url(figtree-{weight}.ttf);font-weight:{weight}}}"
+    yield "@font-face {font-family:Icons;src:url(icons.otf)}"
+    for key in data["icons"]:
+        yield f".glyph.{key}::before {{content:var(--icon-{key})}}"
+    for name in data["styles"]:
+        yield (f".type-{name} {{font:var(--{name}-fontWeight) var(--{name}-fontSize)/var(--{name}-height) Figtree,sans-serif;"
+               f"color:var(--{name}-color)}}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("format", choices=["css", "roku"], default="roku", nargs="?")
+    parser.add_argument("format", choices=["css", "roku", "layout"], default="roku", nargs="?")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
         data = read()
         if args.format == "css":
-            print("\n".join(css(data)))
+            print("\n".join(css(light(data))))
+        elif args.format == "layout":
+            light(data)
+            keyboard = (CLIENT / "components/tv_keyboard.dart").read_text()
+            plain = re.search(r"_plain = (\[.+\]);", keyboard)[1]
+            print(json.dumps(dict(**data["sizes"], **data["durations"], letters=json.loads(plain.replace("'", '"')))))
         elif args.check:
             if not OUTPUT.exists() or OUTPUT.read_bytes() != brs(data).encode():
                 sys.exit("The Roku look is out of date. Run python3 tool/look.py.")

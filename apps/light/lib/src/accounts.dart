@@ -2,6 +2,7 @@ part of 'pages.dart';
 
 extension Accounts on App {
   Future<void> begin({bool signOut = false}) async {
+    places = null;
     if (session case final old?) {
       final waiting = open('loading', () {});
       music?.dispose();
@@ -39,17 +40,46 @@ extension Accounts on App {
     );
   }
 
-  void signIn(ServerInfo server, Action back, {String name = ''}) {
+  void signIn(ServerInfo server, Action back, {String name = '', bool byHand = false}) {
     final login = platform.signIn(server);
     load(
       () async {
+        var enabled = false;
+        List<UserDto> users = [];
         try {
-          return await login.isQuickConnectEnabled();
-        } on Exception {
-          return false;
+          enabled = await login.isQuickConnectEnabled();
+        } on ApiException {
+          // Password sign-in is independent of Quick Connect.
         }
+        if (!enabled && !byHand && name.isEmpty) {
+          try {
+            users = await login.getPublicUsers();
+          } on ApiException {
+            // The server may hide all names.
+          }
+        }
+        return (enabled, users);
       },
-      (enabled) {
+      (answer) {
+        final (enabled, users) = answer;
+        if (users.isNotEmpty) {
+          final form = menu('login-list', t('sign_in_title', {'server': server.name}), back);
+          add(form.panel, 'name', t('sign_in_with_password'));
+          final client = platform.client(OneAddress(server.baseUrl));
+          void choose(String user) => signIn(server, () => signIn(server, back), name: user, byHand: true);
+          for (final user in users) {
+            final label = user.name;
+            if (label == null) continue;
+            final button = form.button(label, () => choose(label));
+            final face = add(button, 'avatar')..setAttribute('data-initial', String.fromCharCodes(label.runes.take(1)));
+            if (user.id != null && user.primaryImageTag != null) {
+              _portrait(face, client, user.id!, user.primaryImageTag!);
+            }
+          }
+          final other = form.button(t('another_person'), () => choose(''));
+          add(other, 'glyph add');
+          return;
+        }
         final form = menu('sign-in', t('sign_in_title', {'server': server.name}), back);
         form.page.leave = login.cancel;
         if (enabled) {
@@ -57,6 +87,7 @@ extension Accounts on App {
         }
         final username = form.input(t('username'), value: name);
         final password = form.input(t('password_label'), secret: true);
+        if (byHand && name.isNotEmpty) form.select(1);
         form.button(t('sign_in'), () {
           if (username.value.trim().isEmpty) {
             form.message.textContent = t('username_missing');
@@ -91,14 +122,22 @@ extension Accounts on App {
     final number = add(form.panel, 'number', '…');
     final help = add(form.panel, 'help');
     final picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
-    add(help, 'instructions', t('sign_in_by_device_help', {'app': appName, 'action': t('approve_device')}));
+    final instructions = add(help, 'instructions type-body');
     form.button(t('back'), back);
     final stop = request.codes.listen((codes) {
       number.textContent = codes.firstOrNull ?? '…';
       picture.hidden = codes.isEmpty.toJS;
       if (codes.isEmpty) return;
       final address = DeviceRequest.of(server, codes: codes, device: t('device_on_tv')).getAddress();
-      final code = QrCode(address.toString());
+      final QrCode code;
+      try {
+        code = QrCode(address.toString());
+      } on ArgumentError {
+        picture.hidden = true.toJS;
+        instructions.textContent = t('sign_in_code_number');
+        return;
+      }
+      instructions.textContent = t('sign_in_code_help', {'app': appName, 'action': t('sign_in_tv')});
       final size = code.size + 2 * QrCode.margin;
       picture.width = picture.height = size;
       final context = picture.getContext('2d') as web.CanvasRenderingContext2D;
@@ -122,37 +161,73 @@ extension Accounts on App {
     );
   }
 
-  void people(Action back) {
-    final page = open('people', back);
-    logo(page.root);
-    add(page.root, 'heading', t('people_title'));
-    final line = add(page.root, 'faces');
+  void people(Action back, {Page? over}) {
+    final page = over ?? open('people', back);
+    final previous = page.press;
+    final bar = page.bar;
+    final saved = bar?.under;
+    final root = over == null ? page.root : add(page.root, 'people side');
     final all = accounts.all.value;
+    final multiple = all.map((account) => account.serverId).toSet().length > 1;
+    web.HTMLElement? manage, settings;
+    if (over != null) {
+      bar!.focused = false;
+      final head = add(root, 'person-head type-title', session!.account.userName);
+      settings = add(head, 'button glyph settings');
+      final foot = add(root, 'person-foot type-heading', t('people_title'));
+      manage = add(foot, 'button', t('manage'));
+    } else {
+      add(root, 'heading', t('people_title'));
+    }
+    final line = add(root, 'faces');
     final faces = <web.HTMLElement>[];
     for (final person in all) {
       final face = add(line, 'face');
       faces.add(face);
-      add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
+      final portrait = add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
+      final route = accounts.addressesOf(person.serverId);
+      if (route != null && person.imageTag != null) {
+        _portrait(portrait, platform.client(route), person.userId, person.imageTag!);
+      }
       add(face, 'name', person.userName);
-      add(face, 'label', person.isSignedOut ? t('sign_in_again') : person.serverName);
+      if (person.isSignedOut || multiple) {
+        add(face, 'label', person.isSignedOut ? t('sign_in_again') : person.serverName);
+      }
     }
     final extra = add(line, 'face');
     faces.add(extra);
-    add(extra, 'portrait', '+');
-    add(extra, 'name', t('add_person'));
+    add(extra, 'portrait glyph add');
+    add(extra, 'name', over == null ? t('add_person') : t('add'));
     final remote = Remote([
       faces.length,
     ], column: all.indexWhere((p) => p.id == accounts.last?.id).clamp(0, all.length));
     void select() {
       page.select(faces[remote.column]);
-      final strip = Strip(count: faces.length, step: 310, extent: 1752, focus: remote.column);
+      final width = over == null ? widthOf('canvas') - size('gutter') * 2 : size('panel') - 2 * size('tick');
+      final step = over == null ? size('faceSlot') : width ~/ 5;
+      final strip = Strip(count: faces.length, step: step, extent: width, focus: remote.column);
       line.style.transform = 'translateX(-${strip.offset}px)';
     }
 
     select();
     page.press = (key) async {
-      if (key == Key.back) return back();
-      if (key == Key.up) return page.upToMusic();
+      if (key == Key.back) {
+        if (over == null) return back();
+        root.remove();
+        page.press = previous;
+        bar!.enter();
+        bar.under = saved;
+        return;
+      }
+      if (over != null) {
+        if (key == Key.up) return page.select(page.focus == settings || page.focus == manage ? settings : manage);
+        if (key == Key.down && page.focus == settings) return page.select(manage);
+        if (key == Key.down) return select();
+        if (key == Key.ok && page.focus == manage) return people(back);
+        if (key == Key.ok && page.focus == settings) return this.settings(session!, back);
+      } else if (key == Key.up) {
+        return page.upToMusic();
+      }
       if (remote.move(key)) select();
       if (key != Key.ok) return;
       void again() => people(back);

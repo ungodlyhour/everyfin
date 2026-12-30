@@ -8,18 +8,18 @@ class _Controls {
   _Controls(this.page, this.session, this.mark) {
     bar = add(page.root, 'transport')..concealed = true;
     final line = add(bar, 'watch-title');
-    title = add(line, 'name');
-    end = add(line, 'ending');
-    final rail = add(bar, 'rail');
+    title = add(line, 'name type-title');
+    end = add(line, 'ending type-label');
+    final row = add(bar, 'readout type-label');
+    play = add(row, 'state');
+    place = add(row, 'place');
+    final rail = add(row, 'rail');
     fill = add(rail, 'elapsed');
     marker = add(rail, 'marker');
     preview = _Preview(marker, session);
-    final row = add(bar, 'readout');
-    play = add(row, 'state');
-    place = add(row, 'place');
     length = add(row, 'length');
-    note = add(row, 'watch-note');
-    buttons = add(row, 'options');
+    note = add(bar, 'watch-note');
+    buttons = add(bar, 'options');
     drawer = add(page.root, 'drawer')..concealed = true;
   }
 
@@ -40,10 +40,15 @@ class _Controls {
 
   void update(PlaybackState state) {
     final item = state.item;
-    title.textContent = [?item?.seriesName, ?item?.episodeCode, ?item?.name].join('   ·   ');
-    play.className = state.phase == PlaybackPhase.paused ? 'state paused' : 'state';
+    if (item != null) {
+      final caption = captionAnywhere(item);
+      title.textContent = [
+        caption.title,
+        if (item.episodeCode != null) caption.detail ?? item.episodeCode,
+      ].join('  ·  ');
+    }
+    play.className = state.phase == PlaybackPhase.paused ? 'state paused glyph play' : 'state glyph pause';
     play.title = state.phase == PlaybackPhase.paused ? t('play') : t('pause');
-    length.textContent = state.duration > Duration.zero ? '/   ${timeOf(state.duration)}' : '';
     preview.update(item, state.source);
     final available = [
       if (state.audioStreams.isNotEmpty) _Menu.audio,
@@ -62,7 +67,12 @@ class _Controls {
           _Menu.shape => t('picture_size'),
           _Menu.information => t('playback_info'),
         };
-        _buttons[option] = add(buttons, 'button ${option.name}', name);
+        final icon = switch (option) {
+          _Menu.information => 'info',
+          _Menu.shape => 'aspectRatio',
+          _ => option.name,
+        };
+        _buttons[option] = add(buttons, 'button glyph $icon', name)..title = name;
       }
     }
     time();
@@ -90,20 +100,24 @@ class _Controls {
     final duration = mark.length;
     final fraction = duration > Duration.zero ? (at.inMilliseconds / duration.inMilliseconds).clamp(0, 1) : 0;
     final amount = '${fraction * 100}%';
-    fill.style.width = marker.style.left = amount;
-    _write(place, timeOf(at));
+    fill.style.transform = 'scaleX($fraction)';
+    marker.style.transform = 'translateX($amount)';
+    _write(place, formatClock(at));
     if (target == null) {
       preview.hide();
     } else {
       preview.show(target, fraction.toDouble(), mark);
     }
-    if (duration > Duration.zero) {
-      final finish = session.platform.clock.now().add(duration - at);
-      String two(int n) => n.toString().padLeft(2, '0');
-      _write(end, t('ends_at', {'time': '${two(finish.hour)}:${two(finish.minute)}'}));
-    } else {
-      _write(end, '');
-    }
+    final now = session.platform.clock.now();
+    final remaining = duration - at;
+    _write(length, duration > Duration.zero ? '-${formatClock(remaining)}' : '');
+    _write(
+      end,
+      [
+        formatTime(now),
+        if (duration > Duration.zero) t('ends_at', {'time': formatTime(now.add(remaining))}),
+      ].join('   '),
+    );
   }
 
   void tick() {
@@ -124,7 +138,7 @@ class _Controls {
     if (text == null) return;
     note.textContent = text;
     _notice?.cancel();
-    _notice = Timer(const Duration(seconds: 4), () {
+    _notice = Timer(delay('noticeDuration'), () {
       _notice = null;
       note.textContent = '';
     });
@@ -192,7 +206,8 @@ class _Controls {
   void _focus(int index) {
     _at = index;
     final first = (index - 4).clamp(0, _lines.length > 9 ? _lines.length - 9 : 0);
-    (_lines[index].parentElement as web.HTMLElement).style.transform = 'translateY(-${first * 86}px)';
+    (_lines[index].parentElement as web.HTMLElement).style.transform =
+        'translateY(-${first * (size('navHeight') + size('lineInset'))}px)';
     page.select(_lines[index]);
   }
 
@@ -220,13 +235,7 @@ class _Controls {
       if (!audio) (name: t('off'), on: current == null, choose: () => player.selectSubtitle(null)),
       for (final MapEntry(key: index, value: name) in nameTracks(tracks).entries)
         (
-          name: [
-            name.called.isEmpty ? tracks.firstWhere((s) => s.index == index).displayTitle ?? '$index' : name.called,
-            ?name.layout,
-            if (name.isForced) t('track_forced'),
-            if (name.isForHardOfHearing) t('track_hard_of_hearing'),
-            if (name.number != null) '${name.number}',
-          ].join('   ·   '),
+          name: describeTrack(name),
           on: current == index,
           choose: () => audio ? player.selectAudio(index) : player.selectSubtitle(index),
         ),

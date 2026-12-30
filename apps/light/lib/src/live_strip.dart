@@ -50,7 +50,8 @@ class _LiveStrip {
     hasPlayed = false;
     windingFailed = false;
     icon.textContent = '';
-    if (item.channelLogo case final art?) picture(icon, art, live.session, 84, 64);
+    if (item.channelLogo case final art?)
+      picture(icon, art, live.session, pixels(size('channelLogo')), pixels(size('logoLine')));
     station.textContent = _channelName(item);
     final row = live.guide.knownIndexOf(item.id!);
     if (row != null) unawaited(live.guide.channels.value.visit(row));
@@ -177,7 +178,7 @@ class _LiveStrip {
     progress.style.width = '${100 * (programme?.progressAt(at) ?? 0)}%';
     final behind = current && (watch.isBehind || paused);
     delay.textContent = behind
-        ? '-${timeOf(watch.behind)}'
+        ? '-${formatClock(watch.behind)}'
         : programme == null
         ? ''
         : liveHours(programme);

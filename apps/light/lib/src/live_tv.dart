@@ -18,6 +18,18 @@ extension LiveTvPages on App {
     }
   }
 
+  void onAir(Session session, BaseItemDto programme, Action back) {
+    load(() => session.liveTv.getChannel(programme.channelId!), (channel) {
+      final show = Programme.of(programme);
+      final live = _LivePage(open('live-tv', back), session, fromCard: true);
+      if (show != null && !show.isOnAt(live.now)) {
+        live.listing!.details(channel, show);
+      } else {
+        live.tune(channel);
+      }
+    }, back);
+  }
+
   void _channels(Session session, Action back) {
     final guide = session.guide..refreshChannels();
     load(() => guide.channels.value.take(1), (first) {
@@ -33,9 +45,7 @@ extension LiveTvPages on App {
 String _channelName(BaseItemDto channel) => [?channel.channelNumber, ?channel.name].join('   ');
 
 class _LivePage {
-  _LivePage(this.page, this.session) {
-    cursor.fit(rows: LiveWindow.rows.toDouble());
-    final end = PageEnd.instance.ends.listen((_) => stop(hidden: true));
+  _LivePage(this.page, this.session, {this.fromCard = false}) {
     final refresh = Timer.periodic(const Duration(seconds: 15), (_) {
       cursor.tick();
       listing?.draw(refresh: true);
@@ -61,17 +71,17 @@ class _LivePage {
         cancel();
       }
       refresh.cancel();
-      end.cancel();
       dial.close();
       listing?.remove();
       cursor.dispose();
       strip?.remove();
       if (strip != null) unawaited(session.stop());
     };
-    browse(guideMode: false);
+    browse(guideMode: true, bar: page.bar?.focused == true);
     session.liveTv.getGuideEnd().then((end) => cursor.end = end).ignore();
   }
 
+  final bool fromCard;
   final Page page;
   final Session session;
   Guide get guide => session.guide;
@@ -123,10 +133,12 @@ class _LivePage {
     listing!.goTo(channel);
   }
 
-  void browse({required bool guideMode}) {
+  void browse({required bool guideMode, bool bar = false}) {
+    page.root.classList.remove('tuned');
+    cursor.fit(rows: guideMode ? LiveWindow.rows.toDouble() : 6, span: _Listing.span);
     listing?.remove();
     strip?.hide();
-    final list = listing = _Listing(this, guideMode);
+    final list = listing = _Listing(this, guideMode)..bar = bar;
     if (strip?.channel case final channel?) {
       list.goTo(channel);
     } else {
@@ -137,6 +149,7 @@ class _LivePage {
   void dismiss() {
     listing?.remove();
     listing = null;
+    page.root.classList.add('tuned');
     page.select(null);
     strip?.show();
   }
@@ -162,6 +175,7 @@ class _LivePage {
     // any channel key still waiting for the remote to fall quiet.
     if (hidden) unawaited(session.playback.suspend());
     unawaited(session.stop());
+    if (fromCard && !hidden) return page.back();
     if (listing == null) browse(guideMode: wasGuide);
     listing!.goTo(playing.channel);
   }

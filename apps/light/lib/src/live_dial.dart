@@ -50,7 +50,8 @@ class _LiveDial {
     text.textContent = state.text.replaceAll('-', '.');
     choice.textContent = '';
     if (state.channel case final channel?) {
-      if (channel.channelLogo case final art?) picture(add(choice, 'station-icon'), art, live.session, 84, 64);
+      if (channel.channelLogo case final art?)
+        picture(add(choice, 'station-icon'), art, live.session, pixels(size('channelLogo')), pixels(size('logoLine')));
       add(choice, 'station-name', _channelName(channel));
       final matches = state.matches!;
       if (matches.length > 1) {

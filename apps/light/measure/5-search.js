@@ -21,6 +21,6 @@ lightTrial('search', async ({ until, memory }) => {
   const results = await until('Enter', () => document.querySelector('.search.ready'));
   const typing = Math.round(performance.now() - start);
   const found = memory();
-  await until('Back', () => document.querySelector('.home .bar .selected'));
+  await until('Back', () => document.querySelector('.home .card.selected'));
   return { open, typing, results, found };
 });

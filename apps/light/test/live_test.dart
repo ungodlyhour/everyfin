@@ -15,7 +15,7 @@ void main() {
   final start = DateTime.utc(2026, 10, 25, 0, 30);
 
   test('A long list keeps one spare channel each way and fetches the next rows in groups', () {
-    LiveWindow window(int top) => LiveWindow(top, 300, start);
+    LiveWindow window(int top) => LiveWindow(top, 300, start, width: 1350);
     expect(window(0).kept, orderedEquals(List.generate(9, (i) => i)));
     expect(window(292).kept, orderedEquals(List.generate(9, (i) => i + 291)));
     for (var i = 0; i <= 292; i++) {
@@ -31,7 +31,7 @@ void main() {
   });
 
   test('A one-minute bulletin between two long programmes still has its own box', () {
-    final window = LiveWindow(0, 3, start);
+    final window = LiveWindow(0, 3, start, width: 1350);
     DateTime at(int minute) => start.add(Duration(minutes: minute));
     Programme show(int from, int to) =>
         Programme(id: '$from', channelId: 'a', name: 'News', start: at(from), end: at(to));
@@ -43,7 +43,7 @@ void main() {
     );
     expect(window.visible(cells).map((box) => (box.left, box.width)), [(0, 270), (270, 9), (279, 1071)]);
     expect(window.x(at(45)), 405);
-    expect(window.x(at(150)), LiveWindow.width);
+    expect(window.x(at(150)), window.width);
     expect(window.visible([GuideCell(start: start, end: start.add(const Duration(seconds: 1)))]).single.width, 1);
   });
 

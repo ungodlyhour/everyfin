@@ -104,14 +104,28 @@ class Session {
     ),
   );
 
+  Future<Set<String?>> _recordings() async {
+    if (!views.any((view) => view.collectionType == null || view.collectionType == CollectionType.unknown)) return {};
+    await profile.load();
+    if (profile.policy?.enableLiveTvAccess != true) return {};
+    try {
+      return (await liveTv.getRecordingFolders()).map((folder) => folder.id).toSet();
+    } on ApiException {
+      return {};
+    }
+  }
+
   Future<List<Shelf>> loadHome() async {
     if (_kept?.readLeft() != null) playback.returnLeft();
     if (home.shelves.failure != null) {
       await home.shelves.load();
     } else {
       views = await home.loadViews();
+      final folders = _recordings();
       await home.shelves.answer;
       await home.shelves.ensure();
+      final recordings = await folders;
+      views = views.where((view) => !recordings.contains(view.id)).toList();
     }
     if (home.shelves.failure case final Exception error) throw error;
     return home.shelves.visible.value ?? [];

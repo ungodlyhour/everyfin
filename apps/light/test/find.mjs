@@ -4,7 +4,8 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 
 const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin');
-const tv = readFileSync(new URL('player/fake_av_play.js', import.meta.url), 'utf8');
+const fake = readFileSync(new URL('player/fake_av_play.js', import.meta.url), 'utf8');
+const tv = 'const send = window.fetch;\n' + fake + '\nwindow.fetch = send;';
 const browser = process.env.BROWSER || 'chromium';
 const keys = { ok: 13, back: 27, left: 37, up: 38, right: 39, down: 40, pause: 10252 };
 let page;
@@ -33,7 +34,7 @@ async function wait(expression) {
   const end = Date.now() + 12000;
   do {
     if (page.problems.length) throw Error(page.problems.join('\n'));
-    if (await run(expression)) return;
+    if (typeof expression === 'function' ? expression() : await run(expression)) return;
     if (onTV) await run('advance(elapsed + 5000)');
     await run('new Promise(requestAnimationFrame)');
   } while (Date.now() < end);
@@ -52,7 +53,7 @@ async function signIn() {
   await type('films');
   await press('ok', 'ok');
 }
-async function bar(name) {
+async function bar(name, suggestions = false) {
   await see('.home .selected');
   for (let i = 0; i < 12 && !await run('!!document.querySelector(".bar .selected")'); i++) await press('up');
   const delta = await run(`(function(){
@@ -62,6 +63,10 @@ async function bar(name) {
   await press(...repeat(Math.abs(delta), delta > 0 ? 'right' : 'left'));
   assert.equal(await text(), name);
   await press('ok');
+  if (name === 'Music' && !suggestions) {
+    await see('.suggestions .card.selected');
+    await press('up', 'right', 'ok');
+  }
 }
 
 async function find() {
@@ -77,13 +82,13 @@ async function find() {
 
   await bar('Films');
   await see('.grid .card.selected img');
-  assert.equal(await text('.count'), '1 / 5000');
+  assert.equal(await text('.count'), '5,000 items');
   await wait('document.querySelector(".grid .card.selected img").naturalWidth > 0');
   assert.ok(server.queries.some(q => q.get('startIndex') === '60'));
   await run('window.firstImage = document.querySelector(".grid .card.selected img")');
   await press(...repeat(30, 'down'), ...repeat(6, 'right'));
   await see('.grid .card.selected');
-  assert.equal(await text('.count'), '217 / 5000');
+  assert.equal(await text('.count'), '5,000 items');
   assert.ok(await run('!firstImage.isConnected && !firstImage.hasAttribute("src")'));
   assert.ok(await run('document.querySelectorAll(".grid .card").length <= 28'));
   await press('right', ...repeat(12, 'down'));
@@ -107,7 +112,7 @@ async function find() {
   await press('up', 'right', 'ok');
   await see('.grid .card.selected');
   assert.ok(server.queries.some(q => q.get('filters') === 'IsUnplayed'));
-  assert.doesNotMatch(await text('.count'), /5000/);
+  assert.doesNotMatch(await text('.count'), /5,000/);
   await press('up', 'right', 'right', 'ok');
   await see('.keyboard .selected');
   const scoped = server.queries.length;
@@ -132,7 +137,7 @@ async function find() {
   await press(...spring);
   await see('.search.ready .card');
   assert.equal(await text('.search .field'), 'spri');
-  assert.match(await text('.row'), /Films.*Spring/);
+  assert.match(await text('.row'), /Best matches.*Spring/);
   const queries = server.queries.map(q => q.get('searchTerm')).filter(Boolean);
   assert.deepEqual([...new Set(queries)], ['spri']);
   await press('right', 'right', 'right', 'right', 'ok');
@@ -170,10 +175,19 @@ async function play() {
   // The sample episode also uses a full-screen display rectangle.
   page = await openBrowser(browser, server.origin, { early: tv + "\nwebapis.avplay.setDisplayMethod = mode => check(/AUTO_ASPECT_RATIO|FULL_SCREEN/.test(mode));" });
   await signIn();
+  await see('.home .card.selected');
+  await press('right', 'right');
+  await run("window.across = document.querySelector('.card.selected')");
+  await press('back');
+  await see('.dialog .selected');
+  await press('back');
+  assert.ok(await run("across === document.querySelector('.card.selected')"));
+  await press('left', 'left');
   await bar('Search');
   await see('.keyboard .selected');
-  await press('2');
+  await press('2', 'ok');
   assert.match(await text('.search .field'), /(?:^|\D)2$/);
+  await see('.search.ready .card.selected');
   await press('back', 'back');
   await bar('Films');
   await see('.grid .card.selected img');
@@ -211,6 +225,14 @@ async function play() {
   await includes('.record .heading', 'Aria');
   await press('back', 'back', 'back');
   await see('.home');
+  const reports = server.requests.length;
+  await run("window.dispatchEvent(new Event('pagehide'))");
+  await wait('state === "NONE"');
+  const stops = () => server.requests.slice(reports).filter(path => path === '/Sessions/Playing/Stopped');
+  await wait(() => stops().length > 0);
+  await run("window.dispatchEvent(new Event('pageshow'))");
+  await wait('state === "PLAYING"');
+  assert.equal(stops().length, 1);
   await run('document.dispatchEvent(new Event("hide"))');
   await wait('state === "NONE"');
   await run('document.dispatchEvent(new Event("show"))');
@@ -225,15 +247,16 @@ async function play() {
   await press('left');
   assert.equal(await text(), before);
   assert.equal(await run('!!document.querySelector(".black")'), false);
-  await press('up', 'ok');
+  await press('up', 'up', 'ok');
   await see('.listening');
   await press('ok');
   await wait('state === "PLAYING"');
   await press('back');
   console.log('Artists, playlists, selected song, shuffle, lyrics, music on Home and wake-up');
 
-  await press('down', 'down', 'down', 'ok');
-  await includes('.following', 'Gran Dillama');
+  await press(...repeat(5, 'down'), 'ok');
+  await includes('.detail .play', 'S1 E2');
+  await see('.detail .season');
   await press('down', 'ok');
   await includes('.card.selected', 'Gran Dillama');
   await press('ok');
@@ -258,7 +281,7 @@ async function play() {
   await includes('.card.selected', 'Gran Dillama');
   assert.ok(server.requests.filter(path => path.endsWith('/Episodes')).length > episodesBefore);
   await press('back');
-  await includes('.following', 'Llamigos');
+  await includes('.detail .play', 'S1 E3');
   await see('.detail .card.selected');
   await press('back');
   await includes('.home .card.selected', 'Caminandes');
@@ -312,8 +335,34 @@ async function play() {
   console.log('Changing person and signing out stop music and wait for its report');
 }
 
+async function lateMusic(dismiss = false) {
+  onTV = true;
+  page = await openBrowser(browser, server.origin, { early: tv });
+  await signIn();
+  await bar('Music', true);
+  await see('.suggestions .card.selected');
+  await press('down');
+  let release;
+  server.holdPlayback = new Promise(resolve => { release = resolve; });
+  await press('ok');
+  await see('.music-strip');
+  await press('up', 'up', 'up', 'up');
+  await see('.music-strip.selected');
+  await press('ok');
+  await see('.listening');
+  if (dismiss) await press('back');
+  release();
+  await see('.music-strip.playing');
+  if (!dismiss) await press('back');
+  assert.equal(await run('document.querySelectorAll(".listening").length'), 0);
+  await see('.navigation .selected.current');
+  await press('down', 'down');
+  await see('.suggestions .card.selected');
+  console.log('A late song leaves only the page chosen from the music strip', { dismiss });
+}
+
 try {
-  for (const test of [find, play]) {
+  for (const test of [find, play, lateMusic, () => lateMusic(true)]) {
     try {
       await test();
       assert.deepEqual(page.problems, []);

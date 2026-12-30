@@ -94,10 +94,12 @@ try {
   assert.equal(await selected(), film);
   await press('Down');
   assert.equal(await selected(), poster);
-  await press('Down');
+  await press('Down', 'Down', 'Down');
   assert.match(await selected(), /Caminandes/);
   await press('Enter');
   await see('.detail .play.selected');
+  await see('.detail .season');
+  assert.match(await selected(), /S1 E2/);
   await shot('series');
   await press('Down', 'Enter');
   await see('.detail .card.selected');
@@ -106,13 +108,13 @@ try {
   const episode = await selected();
   await press('Enter');
   await see('.detail .play.selected');
-  assert.match(await run("document.querySelector('.heading').innerText"), /Llamigos/);
+  assert.match(await run("document.querySelector('.copy').innerText"), /Llamigos/);
   await shot('episode');
   await press('Escape');
   assert.equal(await selected(), episode);
   await press('Escape', 'Escape');
   assert.match(await selected(), /Caminandes/);
-  await press('Up', 'Up', 'Up', 'Left', 'Enter');
+  await press('Up', 'Up', 'Up', 'Up', 'Up', 'Left', 'Left', 'Enter');
   await see('.people');
   await press('Right', 'Enter');
   await see('.address');
@@ -136,7 +138,7 @@ try {
   await shot('people');
   await press('Left', 'Enter');
   await see('.home');
-  await press('Up', 'Right', 'Enter');
+  await press('Up', ...Array(10).fill('Right'), 'Enter');
   await see('.settings');
   assert.match(await run('document.body.innerText'), /Alex/);
   await press('Enter');
@@ -145,7 +147,7 @@ try {
   await see('.home');
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
-  await press('Up', 'Enter', 'Enter');
+  await press('Up', 'Left', 'Left', 'Enter', 'Enter');
   await see('.home .card.selected');
   await press('Down');
   await run("window.firstCover = document.querySelector('.card.selected img')");

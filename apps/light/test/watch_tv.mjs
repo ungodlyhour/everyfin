@@ -29,6 +29,7 @@ export function television(measuring, account) {
       timer.fire();
       return true;
     };
+    localStorage.setItem(account + '/resume_step_back', '3');
     localStorage.setItem(account + '/subtitle_size', '125');
     localStorage.setItem(account + '/subtitle_color', 'yellow');
   }
@@ -123,7 +124,7 @@ export function watchAnswers(requests) {
   return ({ path, body, send, json, server }) => {
     if (path === '/System/Info/Public') {
       const film = [...server.library.items.values()].find(item => item.Name === 'Spring');
-      server.library.change(film, server.people[0], { PlaybackPositionTicks: 150000000 });
+      server.library.change(film, server.people[0], { PlaybackPositionTicks: 180000000 });
     }
     if (path.endsWith('/PlaybackInfo')) {
       const item = server.library.items.get(path.split('/')[2]);

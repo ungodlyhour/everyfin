@@ -1,6 +1,7 @@
 part of 'pages.dart';
 
 String? _kindName(BaseItemKind? kind) => switch (kind) {
+  BaseItemKind.liveTvProgram => t('programmes'),
   BaseItemKind.movie => t('films'),
   BaseItemKind.series => t('series'),
   BaseItemKind.episode => t('episodes'),
@@ -72,10 +73,8 @@ extension Find on App {
       }
 
       void drawKeys() {
-        final read = guess?.reading;
-        field.textContent = typed.isEmpty
-            ? t('search_hint')
-            : [if (read != null) read, withDigits(typed)].join('    ·    ');
+        final read = hasNumberKeys(typed) ? guess?.reading : null;
+        field.textContent = typed.isEmpty ? t('search') : [if (read != null) read, withDigits(typed)].join('    ·    ');
         final pad = prefs.isSearchPadOn.value;
         final history = prefs.searches.value;
         final words = typed.isEmpty ? history : guess?.words ?? const <String>[];
@@ -97,25 +96,27 @@ extension Find on App {
           keys.last.add((button: add(line, 'button', text), enter: enter));
         }
 
-        final characters = pad ? '123456789' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        for (var i = 0; i < characters.length; i++) {
-          if (i % (pad ? 3 : 6) == 0) newLine();
-          final c = characters[i];
-          if (pad) {
-            key('$c  ${lettersOn(c).toUpperCase()}', () => digit(c));
-          } else {
-            key(c, () => type(c.toLowerCase()));
+        keyboard.classList.toggle('pad', pad);
+        for (final characters in pad ? const ['123', '456', '789'] : letters) {
+          newLine();
+          for (final c in characters.split('')) {
+            if (pad) {
+              key('$c  ${lettersOn(c).toUpperCase()}', () => digit(c));
+            } else {
+              key(c, () => type(c));
+            }
           }
         }
         newLine();
-        key(pad ? 'ABC' : '123', () {
+        key(pad ? t('letters') : t('number_keys'), () {
           prefs.isSearchPadOn.value = !pad;
           row = column = pad ? 0 : 1;
           drawKeys();
         });
+        if (!pad) keys.last.last.button.classList.add('numberKeys');
         if (pad) key('0', () => digit('0'));
         key(t('space'), () => type(' '));
-        key('⌫', erase);
+        key(t('delete'), erase);
         key(t('clear'), () {
           typed = '';
           edit();
@@ -148,12 +149,20 @@ extension Find on App {
       void display(List<Shelf> shelves, {bool complete = false}) {
         final rows = <Titles>[];
         for (final shelf in shelves) {
-          final items = shelf.items.value?.where((item) => platform.canOpen(item) || canListen(item)).toList();
+          final items = shelf.items.value
+              ?.where(
+                (item) => item.isProgramme
+                    ? item.channelId != null &&
+                          session.profile.policy?.enableLiveTvAccess == true &&
+                          session.profile.canPlayMedia
+                    : platform.canOpen(item) || canListen(item),
+              )
+              .toList();
           if (items == null || items.isEmpty) continue;
           final name = shelf.kind == ShelfKind.bestMatches
               ? t('best_matches')
               : _kindName(shelf.all?.kinds.firstOrNull) ?? t('suggestions');
-          rows.add(Titles(name, items, square: items.first.isMusic));
+          rows.add(Titles(name, items, square: items.first.isMusic, wide: items.first.isProgramme));
         }
         results?.dispose();
         results = null;
@@ -166,8 +175,15 @@ extension Find on App {
         if (rows.isNotEmpty) {
           final remote = Remote([1, for (final row in rows) row.items.length], row: resultRow.clamp(1, rows.length));
           remote.remember(remote.row, resultColumn);
-          results = Cards(page, session, remote, rows, [], width: 1100, bind: false)
-            ..draw(select: amongResults, moving: !complete);
+          results = Cards(
+            page,
+            session,
+            remote,
+            rows,
+            [],
+            width: widthOf('canvas') - size('keyboard') - size('gutter'),
+            bind: false,
+          )..draw(select: amongResults, moving: !complete);
         }
         drawKeys();
         page.root.classList.toggle('ready', complete);
@@ -192,9 +208,9 @@ extension Find on App {
       void update() {
         pause?.cancel();
         final request = ++version;
-        guess = hasNumberKeys(typed) ? search.guess(typed) : null;
+        guess = search.guess(typed);
         display([?guess?.shelf]);
-        pause = Timer(const Duration(milliseconds: 240), () => find(request));
+        pause = Timer(delay('searchDelay'), () => find(request));
       }
 
       edit = () {
@@ -202,6 +218,9 @@ extension Find on App {
         resultRow = 1;
         resultColumn = 0;
         update();
+      };
+      page.hold = () {
+        if (amongResults && results != null) itemMenu(session, results!.selected, show);
       };
       session.names.want();
       final stop = session.names.revision.listen((_) {
@@ -225,10 +244,12 @@ extension Find on App {
           return back();
         }
         final cards = results;
-        if (goToResults && cards != null) {
+        if (goToResults) {
           amongResults = true;
-          return cards.draw();
+          cards?.draw();
+          return;
         }
+        if (cards == null) amongResults = false;
         if (amongResults && cards != null) {
           final remote = cards.remote;
           if (key == Key.left && remote.column == 0) {
@@ -237,7 +258,7 @@ extension Find on App {
           }
           if (key == Key.up && remote.row == 1) return page.upToMusic();
           if (key == Key.ok) {
-            final term = guess?.reading ?? withDigits(typed).trim();
+            final term = hasNumberKeys(typed) ? guess?.reading ?? withDigits(typed).trim() : typed.trim();
             if (term.isNotEmpty) prefs.rememberSearch(term);
             return title(session, cards.rows[remote.row - 1].items[remote.column], show);
           }

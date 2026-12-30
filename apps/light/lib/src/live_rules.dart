@@ -1,20 +1,21 @@
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:core/format.dart';
 
 /// The guide draws one spare row at either edge. Ask for programmes a few rows
 /// at a time, so holding Down doesn't send a request for every channel.
 class LiveWindow {
-  LiveWindow(this.top, this.total, this.start);
+  LiveWindow(this.top, this.total, this.start, {required this.width, this.span = guideSpan});
 
   static const rows = 8;
-  static const height = 93;
-  static const width = 1350;
+  final int width;
+  final Duration span;
   static const batch = 5;
   final int top;
   final int total;
   final DateTime start;
-  DateTime get end => start.add(guideSpan);
+  DateTime get end => start.add(span);
   Iterable<int> get kept => _range(top - 1, top + rows + 1);
   Iterable<int> get ahead => _range((top ~/ batch - 1) * batch, ((top + rows - 1) ~/ batch + 2) * batch);
 
@@ -24,8 +25,7 @@ class LiveWindow {
     }
   }
 
-  int x(DateTime time) =>
-      (time.difference(start).inMilliseconds * width / guideSpan.inMilliseconds).round().clamp(0, width);
+  int x(DateTime time) => (time.difference(start).inMilliseconds * width / span.inMilliseconds).round().clamp(0, width);
 
   /// Keep even a minute-long bulletin reachable.
   Iterable<({GuideCell cell, int left, int width})> visible(List<GuideCell> cells) sync* {
@@ -39,19 +39,9 @@ class LiveWindow {
   }
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
+String liveTime(DateTime time) => formatTime(time.toLocal());
 
-String liveTime(DateTime time) {
-  final local = time.toLocal();
-  return '${_two(local.hour)}:${_two(local.minute)}';
-}
-
-String liveDate(DateTime time) {
-  final local = time.toLocal();
-  return '${_two(local.day)}/${_two(local.month)}';
-}
-
-String liveHours(Programme programme) => '${liveTime(programme.start)} – ${liveTime(programme.end)}';
+String liveHours(Programme programme) => '${liveTime(programme.start)}–${liveTime(programme.end)}';
 
 enum LiveButton { pause, guide, number, last, live, retry }
 

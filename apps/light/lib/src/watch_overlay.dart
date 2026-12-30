@@ -5,29 +5,19 @@ class _Captions {
   _Captions(web.Element root, PersonPreferences person)
     : original = person.subtitleColor.value == SubtitleColor.original {
     final area = add(root, 'captions');
-    final edge = switch (person.subtitleEdge.value) {
-      SubtitleEdge.shadow => '0 3px 5px black, 0 0 4px black',
-      SubtitleEdge.outline => '-2px 0 black, 0 2px black, 2px 0 black, 0 -2px black',
-      SubtitleEdge.raised => '-2px -2px #ccc, 2px 2px black',
-      SubtitleEdge.depressed => '2px 2px #ccc, -2px -2px black',
-      SubtitleEdge.none => 'none',
-    };
     final background = switch (person.subtitleBackground.value) {
-      SubtitleBackground.shaded => 'rgba(0,0,0,.65)',
-      SubtitleBackground.solid => 'black',
-      SubtitleBackground.none => 'transparent',
+      SubtitleBackground.shaded => 'var(--subtitle-shaded)',
+      SubtitleBackground.solid => 'var(--black)',
+      SubtitleBackground.none => 'var(--clear)',
     };
+    final color = person.subtitleColor.value;
+    area.classList.add(person.subtitleEdge.value.name);
     area.style
-      ..fontSize = '${person.subtitleSize.value * .54}px'
-      ..fontWeight = person.isSubtitleBold.value ? '600' : '400'
-      ..textShadow = edge
-      ..color = switch (person.subtitleColor.value) {
-        SubtitleColor.original || SubtitleColor.white => 'white',
-        SubtitleColor.grey => '#bfc4cc',
-        SubtitleColor.yellow => '#ffe45c',
-        SubtitleColor.green => '#7cf08a',
-        SubtitleColor.cyan => '#7ce8f5',
-      };
+      ..fontSize = 'calc(var(--subtitle-fontSize) * ${person.subtitleSize.value / 100})'
+      ..fontWeight = person.isSubtitleBold.value ? 'var(--subtitle-fontWeight)' : 'var(--body-fontWeight)'
+      ..color = color == SubtitleColor.original || color == SubtitleColor.white
+          ? 'var(--focus)'
+          : 'var(--subtitle-${color.name})';
     top = add(area, 'upper')..style.background = background;
     bottom = add(area, 'lower')..style.background = background;
     bottom.style.bottom = '${person.subtitleHeight.value}%';
@@ -46,7 +36,7 @@ class _Captions {
     for (final run in words.runs) {
       final span = add(line, '', run.text, 'span');
       if (run.style.isItalic) span.style.fontStyle = 'italic';
-      if (run.style.isBold) span.style.fontWeight = '700';
+      if (run.style.isBold) span.style.fontWeight = 'var(--title-fontWeight)';
       if (original && run.style.color != null) {
         final rgb = run.style.color!;
         final dark = (rgb >> 16) * 3 + ((rgb >> 8) & 255) * 6 + (rgb & 255) < 900;
@@ -94,14 +84,16 @@ class _Preview {
         .tileHeight;
     if (rows == null || pictures.width * pictures.height * pictures.columns * rows > 3 * 1024 * 1024) return;
     _pictures = pictures;
-    crop.style.height = '${(320 / pictures.aspectRatio).clamp(1, 250)}px';
+    crop.style.height = '${(size('preview') / pictures.aspectRatio).clamp(1, size('summaryHeight'))}px';
   }
 
   void show(Duration target, double fraction, Scrubber mark) {
     if (bubble.concealed) bubble.concealed = false;
-    final x = fraction * 1752;
-    bubble.style.left = '${x.clamp(210, 1542) - x}px';
-    final at = timeOf(target);
+    final width = widthOf('canvas') - size('gutter') * 2;
+    final x = fraction * width;
+    final margin = size('preview') / 2 + size('badgeGap');
+    bubble.style.transform = 'translateX(-50%) translateX(${x.clamp(margin, width - margin) - x}px)';
+    final at = formatClock(target);
     final sign = mark.sign.value;
     final steps = mark.steps;
     _write(
@@ -112,7 +104,7 @@ class _Preview {
                 : '${'‹' * (sign.pace.index + 1)}  $at'
           : steps == null
           ? at
-          : '${timeOf(steps.back.place)}  ‹  $at  ›  ${timeOf(steps.on.place)}',
+          : '${formatClock(steps.back.place)}  ‹  $at  ›  ${formatClock(steps.on.place)}',
     );
     final pictures = _pictures;
     if (pictures == null) return;
@@ -126,13 +118,14 @@ class _Preview {
       crop.textContent = '';
       final image = _image = add(crop, '', null, 'img') as web.HTMLImageElement;
       image.decoding = 'async';
-      image.style.width = '${pictures.columns * 320}px';
+      image.style.width = '${pictures.columns * size('preview')}px';
       image.onload = ((web.Event _) {
         if (image == _image) crop.concealed = false;
       }).toJS;
       image.src = pictures.sheetUri(session.client, tile.sheet).toString();
     }
-    _image!.style.transform = 'translate(-${tile.column * 320}px, -${tile.row * 320 / pictures.aspectRatio}px)';
+    _image!.style.transform =
+        'translate(-${tile.column * size('preview')}px, -${tile.row * size('preview') / pictures.aspectRatio}px)';
   }
 
   void hide() {

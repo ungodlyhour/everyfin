@@ -16,11 +16,21 @@ FilterChoices _watchFilter(bool unseen) =>
     unseen ? const FilterChoices().toggle(FilterGroup.status, FilterChoice.unplayed.name) : const FilterChoices();
 
 extension Libraries on App {
-  void libraryPage(Session session, BaseItemDto view, Action back, {BaseItemDto? artist}) {
+  void libraryPage(
+    Session session,
+    BaseItemDto view,
+    Action back, {
+    BaseItemDto? artist,
+    ItemQuery? query,
+    MusicKind initial = MusicKind.albums,
+  }) {
     final music = view.collectionType == CollectionType.music || artist != null;
-    final grid = LibraryGrid(rows: music ? 3 : 2);
-    var kind = MusicKind.albums;
-    final inside = ItemQuery.inside(view);
+    final space = widthOf('canvas') - 2 * size('gutter') + size('cardGap');
+    final format = Titles('', [], square: music);
+    final grid = LibraryGrid(columns: space ~/ (format.width + size('cardGap')), rows: music ? 3 : 2);
+    var kind = initial;
+    if (music) grid.tool = [MusicKind.albums, MusicKind.artists, MusicKind.playlists].indexOf(kind);
+    final inside = query ?? ItemQuery.inside(view);
     final base = inside.kinds.isEmpty
         ? ItemQuery(parentId: view.id, kinds: const [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.video])
         : inside;
@@ -29,7 +39,7 @@ extension Libraries on App {
       CollectionType.tvshows => LibrarySection.series,
       _ => LibrarySection.mixed,
     };
-    final settings = music
+    final settings = music || query != null
         ? null
         : ListSettings(profile: session.profile, preferences: session.preferences, name: section.settingsNameFor(view));
     final saved = settings?.restore(base);
@@ -39,24 +49,23 @@ extension Libraries on App {
     late PagedList<BaseItemDto> list;
     late Future<int> Function(String) findLetter;
     var played = session.played;
-    final format = Titles('', [], square: music);
-
     late Action openList;
     void show() {
       final page = open('library', back);
+      if (music) page.root.classList.add('music');
       final bar = add(page.root, 'tools');
-      add(bar, 'name', artist?.name ?? view.name);
+      add(bar, 'name type-label', artist?.name ?? view.name);
       final buttons = <web.HTMLElement>[];
       final actions = <Action>[];
       final rail = add(page.root, 'alphabet');
       final letters = [for (final letter in LibraryGrid.alphabet.split('')) add(rail, 'letter', letter)];
       final track = add(add(page.root, 'grid'), 'track');
       final note = add(page.root, 'empty');
-      final count = add(bar, 'count');
+      final count = add(bar, 'count type-small');
       final cards = Window<_Card>();
       Timer? rest;
-      final height = music ? 295 : 430;
-      const columns = LibraryGrid.columns;
+      final height = format.height + size('labelHeight') + size('gridGap');
+      final columns = grid.columns;
 
       void pictures() {
         for (var i = grid.start; i < grid.end; i++) {
@@ -66,13 +75,14 @@ extension Libraries on App {
 
       void waitForRest() {
         rest?.cancel();
-        rest = Timer(const Duration(milliseconds: 160), pictures);
+        rest = Timer(delay('focusDuration'), pictures);
       }
 
       void draw() {
         grid.total = list.total ?? 0;
         if (grid.index >= grid.total && list.total != null && grid.part != GridPart.letters) grid.jump(grid.index);
-        count.textContent = grid.total == 0 ? '' : '${grid.index + 1} / ${grid.total}';
+        count.textContent = grid.total == 0 ? '' : plural('items', grid.total);
+        rail.concealed = grid.part != GridPart.letters;
         final missing = list[grid.index] == null;
         note.textContent = !missing
             ? ''
@@ -83,7 +93,7 @@ extension Libraries on App {
             : '…';
         track.style.transform = 'translateY(-${height * grid.first}px)';
         cards.show(grid.kept.where((i) => list[i] != null), (i) {
-          final card = _Card(track, format, list[i]!, i, 242, columns: columns);
+          final card = _Card(session, track, format, list[i]!, i, space / columns, columns: columns);
           card.root.style.top = '${height * (i ~/ columns)}px';
           return card;
         }, (card) => card.remove());
@@ -107,8 +117,12 @@ extension Libraries on App {
         openList();
       }
 
-      void button(String label, Action action, {bool on = false}) {
-        buttons.add(add(bar, on ? 'button on' : 'button', label));
+      void button(String label, Action action, {bool on = false, String? icon, bool symbol = false}) {
+        final button = add(bar, on ? 'button on' : 'button');
+        if (icon != null) add(button, 'glyph $icon');
+        button.appendChild(web.Text(label));
+        if (symbol) button.classList.add('symbol');
+        buttons.add(button);
         actions.add(action);
       }
 
@@ -120,27 +134,43 @@ extension Libraries on App {
         tab(MusicKind.albums, t('albums'));
         tab(MusicKind.artists, t('artists'));
         tab(MusicKind.playlists, t('playlists'));
-      } else if (!music) {
-        void order(bool newest, String label) => button(label, () {
-          recent = newest;
-          settings!.saveOrder(base.copyWith(sort: recent ? ItemSort.added : ItemSort.name));
-          prefix = null;
-          reset();
-        }, on: recent == newest);
-        order(false, t('sort_name'));
+      } else if (!music && query == null) {
+        void order(bool newest, String label) => button(
+          label,
+          () {
+            recent = newest;
+            settings!.saveOrder(base.copyWith(sort: recent ? ItemSort.added : ItemSort.name));
+            prefix = null;
+            reset();
+          },
+          on: recent == newest,
+          icon: newest ? 'descending' : 'ascending',
+        );
+        order(false, "${t('sort')}: ${t('sort_name')}");
         order(true, t('sort_added'));
-        button(t('filter_is_unplayed'), () {
-          unseen = !unseen;
-          settings!.saveChoices(base.copyWith(choices: _watchFilter(unseen)));
-          reset();
-        }, on: unseen);
+        button(
+          t('filter_is_unplayed'),
+          () {
+            unseen = !unseen;
+            settings!.saveChoices(base.copyWith(choices: _watchFilter(unseen)));
+            reset();
+          },
+          on: unseen,
+          icon: 'filter',
+        );
       }
       button(prefix ?? t('letters'), () {
         grid.part = GridPart.letters;
         draw();
       }, on: prefix != null);
-      if (artist == null) button(t('search'), () => searchPage(session, show, view: view));
+      if (artist == null && query == null)
+        button(t('search'), () => searchPage(session, show, view: view), icon: 'search', symbol: true);
 
+      bar.appendChild(count);
+      page.hold = () {
+        final item = list[grid.index];
+        if (item != null) itemMenu(session, item, show);
+      };
       final stop = list.revision.listen((_) {
         if (cards.values.any((card) => !identical(list[card.index], card.item))) {
           cards.clear((card) => card.remove());

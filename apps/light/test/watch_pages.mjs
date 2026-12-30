@@ -40,7 +40,7 @@ async function type(text) {
 async function wait(condition, limit = 5000) {
   const end = Date.now() + limit;
   do {
-    if (await run(condition)) return;
+    if (typeof condition === 'function' ? condition() : await run(condition)) return;
     if (page.problems.length) throw Error(page.problems.join('\n'));
     await run('new Promise(requestAnimationFrame)');
   } while (Date.now() < end);
@@ -57,6 +57,42 @@ async function advance(ms) {
   throw Error('The clock did not stop');
 }
 
+async function checkHome() {
+  await wait("document.querySelector('.selected img') && document.querySelector('.selected img').naturalWidth > 0");
+  assert.equal(await text('.spotlight .heading'), 'Spring');
+  await advance(299);
+  assert.equal(await run("!!document.querySelector('.backdrop img')"), false);
+  await advance(1);
+  await see('.backdrop img');
+  await run("window.behind = document.querySelector('.backdrop img')");
+  await press('Right', 'Right', 'Left', 'Left', 'Up');
+  await see('.navigation .selected.current');
+  await press('Right');
+  await advance(299);
+  await see('.home .navigation');
+  await advance(1);
+  await see('.library .navigation .selected');
+  assert.ok(await run("!behind.isConnected && !behind.hasAttribute('src')"));
+  await press('Left');
+  await advance(300);
+  await see('.home .navigation .selected');
+  await press('Down');
+  await see('.home .card.selected');
+  await run("window.underMenu = document.querySelector('.card.selected')");
+  await keyEvent('Enter', 'keyDown');
+  await advance(499);
+  await see('.home .card.selected');
+  await advance(1);
+  await keyEvent('Enter', 'keyUp');
+  await see('.item-menu .button.selected');
+  assert.ok(await run('underMenu.isConnected'));
+  await press('Escape');
+  assert.ok(await run("underMenu === document.querySelector('.card.selected')"));
+  await see('.home .card.selected');
+  assert.equal(await text('.spotlight .heading'), 'Spring');
+  console.log('Passed delayed library previews, releasing the backdrop and holding OK');
+}
+
 async function checkFilm() {
   await press('Enter');
   await see('.detail .play.selected');
@@ -70,7 +106,7 @@ async function checkFilm() {
   assert.match(await text('.transport'), /Spring/);
   assert.match(await text('.transport'), /Ends at \d\d:\d\d/);
   assert.equal(await text('.place'), '0:18');
-  assert.equal(await text('.length'), '/   2:00:00');
+  assert.equal(await text('.length'), '-1:59:42');
   await advance(4100);
   assert.equal(await run("!!document.querySelector('.has-bar')"), false);
   await press('ChannelUp', 'ChannelDown');
@@ -111,16 +147,26 @@ async function checkFilm() {
   await press('Enter');
   assert.equal(await run('tv.state'), 'paused');
   await advance(60500);
+  const reports = server.requests.length;
+  let release;
+  server.holdProgress = new Promise(resolve => { release = resolve; });
   await press('Enter');
   assert.equal(await run('tv.time'), 117000);
   await run('tv.move(118000)');
   await advance(500);
-  await run('visible(false)');
+  await wait(() => server.requests.slice(reports).includes('/Sessions/Playing/Progress'));
+  await run("window.dispatchEvent(new Event('pagehide'))");
   await wait("tv.state === 'none'");
+  const stops = () => server.requests.slice(reports).filter(path => path === '/Sessions/Playing/Stopped');
+  await wait(() => stops().length > 0 && server.stop === 1180000000);
+  release();
+  await run("visible(false); window.dispatchEvent(new Event('pageshow'))");
+  assert.equal(await run('tv.state'), 'none');
   await run('tv.offset = -1; visible(true)');
   await wait("tv.state === 'ready' || tv.state === 'paused'");
   await see('.has-bar .paused');
   assert.equal(await run('tv.time'), 117999);
+  assert.equal(stops().length, 1);
   await run('tv.offset = 0');
   await press('Enter');
   await wait("tv.state === 'playing'");
@@ -134,7 +180,7 @@ async function checkFilm() {
   await press('Down', 'Right', 'Right', 'Right', 'Enter');
   await press('Down', 'Right', 'Enter', 'Down', 'Enter');
   await wait("document.querySelector('.lower').textContent === 'Across the river'");
-  assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '67.5px');
+  assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '40px');
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).color"), 'rgb(255, 228, 92)');
   await shot('controls');
   await run("window.words = document.querySelector('.lower span')");
@@ -170,6 +216,11 @@ async function checkFilm() {
   const request = requests.at(-1);
   assert.equal(request.SubtitleStreamIndex, 15);
   assert.ok(request.DeviceProfile.SubtitleProfiles.some(s => s.Format === 'pgssub' && s.Method === 'Encode'));
+  await advance(500);
+  const converting = server.requests.length;
+  await run("window.dispatchEvent(new Event('pagehide'))");
+  await wait(() => server.requests.slice(converting).includes('/Videos/ActiveEncodings'));
+  await run("window.dispatchEvent(new Event('pageshow'))");
   await press('Escape');
   await see('.detail .play.selected');
   console.log('Passed controls, winding, intro, long pause, return, tracks and timed subtitles');
@@ -187,8 +238,11 @@ async function checkClose() {
   await press('Enter');
   await see('.watch');
   assert.equal(await run('tv.opens.length'), before);
+  await press('Down');
+  assert.equal(await run("!!document.querySelector('.options .selected')"), false);
   await run('tv.hold = false; tv.reply()');
   await wait(`tv.opens.length === ${before + 1} && tv.state === 'playing'`);
+  await see('.has-bar');
   await run('tv.move(tv.time + 100)');
   await advance(12500);
   await wait(`tv.opens.length === ${before + 2}`);
@@ -205,13 +259,23 @@ async function checkClose() {
 }
 
 async function checkEpisodes() {
-  await press('Escape', 'Down', 'Down', 'Enter');
-  await see('.detail .play.selected');
+  await press('Escape', 'Down', 'Down', 'Down', 'Down', 'Enter');
+  await see('.detail .season');
+  assert.match(await text('.detail .play.selected'), /S1 E2/);
   await press('Down', 'Enter');
   await see('.detail .card.selected');
   assert.match(await text('.card.selected'), /Gran Dillama/);
   await press('Enter');
   await see('.detail .play.selected');
+  let release;
+  server.holdItem = new Promise(resolve => { release = resolve; });
+  await press('Enter');
+  await wait(() => server.waitingForItem);
+  await press('Down');
+  assert.equal(await run("!!document.querySelector('.options .selected')"), false);
+  await run('visible(false); visible(true)');
+  release();
+  await see('.has-bar .paused');
   await press('Enter');
   await wait("tv.state === 'playing'");
   await press('Down', 'Enter', 'Down', 'Enter');
@@ -221,8 +285,11 @@ async function checkEpisodes() {
   await press('ChannelUp');
   assert.equal(await run('tv.state'), 'playing');
   assert.match(await text('.watch-title'), /Gran Dillama/);
+  await press('Down', 'Enter');
+  await see('.drawer .selected');
   await run('tv.end()');
   await wait("document.body.innerText.includes('Llamigos')");
+  assert.equal(await run("!!document.querySelector('.drawer .selected')"), false);
   await press('MediaPause');
   await advance(9000);
   assert.equal(await run('tv.state'), 'none');
@@ -233,12 +300,18 @@ async function checkEpisodes() {
   assert.ok(requests.some(request => request.AudioStreamIndex === 22));
   await press('Up');
   assert.match(await text('.watch-title'), /Llamigos/);
+  await press('Down', 'Enter', 'Up', 'Enter');
+  await wait("tv.state === 'playing' && tv.audio === 1");
+  await run('tv.move(24000)');
+  await advance(500);
   await press('Escape');
   await see('.detail .following.selected');
+  assert.match(await text('.following.selected'), /Resume/);
   await press('MediaPlay');
   await wait("tv.state === 'playing'");
   await press('Up');
   assert.match(await text('.watch-title'), /Llamigos/);
+  assert.equal(await run('tv.time'), 21000, 'resume the following episode with one step back');
   await press('Escape');
   await see('.detail .following.selected');
   await press('Escape');
@@ -285,6 +358,7 @@ try {
       console.log(JSON.stringify({ before, peak, extraMiB: (peak - before.bytes) / 1048576 }));
     }
   } else {
+    await checkHome();
     await checkFilm();
     await checkClose();
     await checkEpisodes();

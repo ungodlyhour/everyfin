@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:core/captions.dart';
 import 'package:core/core.dart';
+import 'package:core/file_words.dart';
+import 'package:core/title_words.dart';
+import 'package:core/track_words.dart';
 import 'package:core/web.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart' show PageEnd;
@@ -9,6 +13,7 @@ import 'package:web/web.dart' as web;
 
 import 'library_grid.dart';
 import 'live_rules.dart';
+import 'look.dart';
 import 'music_rest.dart';
 import 'platform.dart';
 import 'player/av_player.dart';
@@ -18,8 +23,10 @@ import 'words.dart';
 
 part 'accounts.dart';
 part 'catalogue.dart';
+part 'details.dart';
+part 'home.dart';
+part 'places.dart';
 part 'library_page.dart';
-part 'library_style.dart';
 part 'live_dial.dart';
 part 'live_guide.dart';
 part 'live_strip.dart';
@@ -30,7 +37,6 @@ part 'search_page.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
-part 'watch_style.dart';
 
 typedef Action = void Function();
 
@@ -74,6 +80,7 @@ class App {
   Page? current;
   Session? session;
   MusicStrip? music;
+  Places? places;
 
   bool noticePress() {
     if (accounts.comeBack(Absence.idle, isPlaying: session?.isMoving ?? false)) {
@@ -85,7 +92,6 @@ class App {
   }
 
   void start() {
-    add(web.document.head!, '', libraryStyle, 'style');
     final keys = platform.playing.keys;
     keys.digits.listen((digit) {
       if (noticePress() || music?.selected == true) return;
@@ -140,6 +146,12 @@ class App {
         event.preventDefault();
         if (event.repeat && (key == Key.ok || key == Key.back)) return;
         if (music?.press(key) ?? false) return;
+        if (page.handleBar(key)) return;
+        if (key == Key.ok && page.hold != null && page.focus?.classList.contains('card') == true) {
+          page.beginHold();
+          return;
+        }
+        page.cancelHold();
         (event.repeat ? page.repeat ?? page.press : page.press)(key);
       }).toJS,
     );
@@ -147,34 +159,48 @@ class App {
       'keyup',
       ((web.KeyboardEvent event) {
         if (music?.selected == true) return;
-        if (Key.of(event.keyCode) case final key?) current?.release?.call(key);
-      }).toJS,
-    );
-    web.document.addEventListener(
-      'visibilitychange',
-      ((web.Event _) {
-        final hidden = web.document.hidden;
-        session?.hidden = hidden;
-        if (hidden) {
-          accounts.leave(Absence.outOfSight);
-          current?.onHide?.call();
-          music?.hide();
-        } else if (accounts.comeBack(Absence.outOfSight)) {
-          begin();
-        } else {
-          current?.onShow?.call();
-          music?.resume();
+        if (Key.of(event.keyCode) case final key?) {
+          if (key == Key.ok && current?.finishHold() == true) return;
+          current?.release?.call(key);
         }
       }).toJS,
     );
+    final end = PageEnd.instance;
+    var away = false;
+    void visibility() {
+      final hidden = web.document.hidden || end.isGone;
+      if (hidden == away) return;
+      away = hidden;
+      session?.hidden = hidden;
+      if (hidden) {
+        accounts.leave(Absence.outOfSight);
+        current?.cancelHold();
+        current?.onHide?.call();
+        music?.hide();
+      } else if (accounts.comeBack(Absence.outOfSight)) {
+        begin();
+      } else {
+        current?.onShow?.call();
+        music?.resume();
+      }
+    }
+
+    web.document.addEventListener('visibilitychange', ((web.Event _) => visibility()).toJS);
+    end.ends.listen((_) => visibility());
+    end.returns.listen((_) => visibility());
     begin();
   }
 
   Page open(String name, Action back) {
+    current?.cancelHold();
+    current?.bar?.dispose();
     current?.leave();
     screen.textContent = '';
     final root = add(screen, name);
     final page = current = Page(this, root, back);
+    if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {
+      page.bar = tabs.mount(page);
+    }
     music?.attach(page);
     return page;
   }
@@ -185,9 +211,11 @@ class App {
     if (!platform.canExit) return;
     final page = current!;
     final previous = page.press;
+    final bar = page.bar;
+    page.bar = null;
     final dialog = add(page.root, 'dialog');
     add(dialog, 'heading', t('exit_question', {'app': appName}));
-    final cancel = add(dialog, 'button selected', t('cancel'));
+    final cancel = add(dialog, 'button selected', t('stay'));
     final exit = add(dialog, 'button', t('exit'));
     final focus = page.focus;
     page.select(null);
@@ -195,7 +223,9 @@ class App {
       if (key == Key.ok && exit.classList.contains('selected')) return platform.exit();
       if (key == Key.back || key == Key.ok) {
         dialog.remove();
-        page.select(focus);
+        page.bar = bar;
+        page.highlight(focus);
+        if (focus?.classList.contains('card') == true) focus!.classList.add('enlarged');
         page.press = previous;
       } else {
         final yes = key == Key.down || key == Key.right;
@@ -238,18 +268,58 @@ class Page {
   void Function(ControlRequest)? control;
   void Function(int)? onChannel;
   void Function(String)? onDigit;
-  void upToMusic() => app.music?.select();
+  _Bar? bar;
+  bool handleBar(Key key) => bar?.press(key) ?? false;
+  void upToMusic() {
+    if (bar != null && !bar!.focused) return bar!.enter();
+    app.music?.select();
+  }
+
+  Action? hold;
+  Timer? _held;
+  void beginHold() {
+    cancelHold();
+    _held = Timer(delay('holdDelay'), () {
+      _held = null;
+      if (active) hold?.call();
+    });
+  }
+
+  void cancelHold() {
+    _held?.cancel();
+    _held = null;
+  }
+
+  bool finishHold() {
+    if (_held == null) return false;
+    cancelHold();
+    press(Key.ok);
+    return true;
+  }
+
   Action leave = () {};
   web.HTMLElement? focus;
+  web.Element? _activeRow;
 
   void select(web.HTMLElement? next) {
+    if (bar case final tabs? when tabs.focused) {
+      tabs.under = next;
+      return;
+    }
     if (app.music case final strip? when strip.selected) return strip.remember(next);
     highlight(next);
   }
 
   void highlight(web.HTMLElement? next) {
     if (next == focus) return;
+    final row = next?.closest('.row');
+    if (row != _activeRow) {
+      _activeRow?.classList.remove('active');
+      row?.classList.add('active');
+      _activeRow = row;
+    }
     focus?.classList.remove('selected');
+    focus?.classList.remove('enlarged');
     if (focus?.tagName == 'INPUT') focus?.blur();
     focus = next;
     next?.classList.add('selected');
@@ -263,7 +333,7 @@ external void _mark(String event);
 
 class Menu {
   Menu(this.page, String title) {
-    logo(page.root);
+    if (!page.root.classList.contains('side')) logo(page.root);
     panel = add(page.root, 'panel');
     add(panel, 'heading', title);
     page.press = _press;
@@ -281,7 +351,11 @@ class Menu {
     if (_choices.length == 1) select(0);
   }
 
-  void button(String text, Action action) => _choice(add(panel, 'button', text), action);
+  web.HTMLElement button(String text, Action action) {
+    final button = add(panel, 'button', text);
+    _choice(button, action);
+    return button;
+  }
 
   web.HTMLInputElement input(String label, {String value = '', String hint = '', bool secret = false}) {
     add(panel, 'label', label);
@@ -298,7 +372,13 @@ class Menu {
   void select(int index) {
     if (index < 0 || index >= _choices.length) return;
     _index = index;
-    page.select(_choices[index].element);
+    final button = _choices[index].element;
+    page.select(button);
+    if (page.root.className == 'login-list') {
+      final bottom = button.offsetTop + button.offsetHeight + size('gutter') + size('signInTop');
+      final over = bottom - heightOf('canvas');
+      panel.style.transform = 'translateY(-${over > 0 ? over : 0}px)';
+    }
   }
 
   void _press(Key key) {
@@ -306,7 +386,7 @@ class Menu {
     if (busy) return;
     switch (key) {
       case Key.up:
-        if (_index == 0) page.upToMusic();
+        if (_index == 0 && !page.root.classList.contains('side')) page.upToMusic();
         select(_index - 1);
       case Key.down:
         select(_index + 1);

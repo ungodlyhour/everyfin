@@ -18,6 +18,7 @@ class MusicStrip {
   web.HTMLElement? _black;
   web.HTMLElement? _saved;
   NowPlaying? _playing;
+  int? _opening;
   bool _selected = false;
   bool get selected => _selected;
   Duration get now => app.platform.clock.steady;
@@ -26,6 +27,7 @@ class MusicStrip {
   bool get visible => song != null && page.root.className != 'watch';
 
   void attach(Page next) {
+    _opening = null;
     page = next;
     _saved = null;
     _selected = false;
@@ -57,12 +59,10 @@ class MusicStrip {
     final bar = _bar ??= add(app.screen, 'button music-strip');
     final state = session.playback.state.value.phase;
     bar.classList.toggle('playing', state == PlaybackPhase.playing);
-    final sign = session.player.hasFailed
-        ? t('music_error_unplayable')
-        : state == PlaybackPhase.paused
-        ? 'Ⅱ'
-        : '♫';
-    final label = '$sign   ${item.name}    ·    ${item.artistLine}';
+    bar.classList.add('glyph');
+    bar.classList.toggle('pause', state == PlaybackPhase.paused);
+    bar.classList.toggle('music', state != PlaybackPhase.paused);
+    final label = session.player.hasFailed ? t('music_error_unplayable') : '${item.name}    ·    ${item.artistLine}';
     if (bar.textContent != label) bar.textContent = label;
     bar.style.display = _playing == null ? '' : 'none';
     rest.tick(now);
@@ -99,8 +99,16 @@ class MusicStrip {
     page.highlight(_bar);
   }
 
+  Future<void> playMix(BaseItemDto item) async {
+    final start = session.listening.playMix(item);
+    final request = _opening = session.player.asked.value;
+    await start;
+    if (_opening == request && session.player.asked.value == request && song?.id == item.id && page.active) open();
+  }
+
   void open() {
-    if (!visible) return;
+    _opening = null;
+    if (!visible || _playing != null) return;
     if (!_selected) _saved = page.focus;
     _selected = true;
     _playing = NowPlaying(this);
@@ -109,10 +117,11 @@ class MusicStrip {
 
   void dismiss() {
     if (!_selected) return;
+    _opening = null;
     _playing?.root.remove();
     _playing = null;
     _selected = false;
-    page.select(_saved);
+    page.highlight(_saved);
     _saved = null;
     _bar?.style.display = '';
   }

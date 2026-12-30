@@ -1,7 +1,19 @@
 part of 'pages.dart';
 
 class Titles {
-  Titles(this.name, this.items, {this.wide = false, this.seriesArt = false, this.square = false, this.id});
+  Titles(
+    this.name,
+    this.items, {
+    this.wide = false,
+    this.seriesArt = false,
+    this.square = false,
+    this.latest = false,
+    this.episodes = false,
+    this.seasons = false,
+    this.credits,
+    this.shared,
+    this.id,
+  });
 
   final String name;
   final String? id;
@@ -9,247 +21,90 @@ class Titles {
   final List<BaseItemDto> items;
   final bool wide;
   final bool seriesArt;
-  int get width => wide ? 393 : 219;
-  int get height => square
-      ? width
+  final bool latest, episodes, seasons;
+  final List<Credit>? credits;
+  final List<Shared>? shared;
+  String get shape => credits != null
+      ? 'portrait'
+      : square
+      ? 'square'
       : wide
-      ? 221
-      : 329;
-  int get extent => height + 164;
-
-  String label(BaseItemDto item) => seriesArt ? item.seriesName ?? item.name ?? '' : item.name ?? '';
+      ? 'wide'
+      : 'poster';
+  int get width => widthOf(shape);
+  int get height => heightOf(shape);
+  int get extent =>
+      seasons ? size('seasonsHeight') : height + size('shelfTitle') + size('labelHeight') + size('belowShelf');
 }
-
-String heading(Shelf shelf) => switch (shelf.kind) {
-  ShelfKind.latest => t('latest_in', {'library': shelf.view?.name ?? shelf.name ?? ''}),
-  ShelfKind.continueWatching => t('continue_watching'),
-  ShelfKind.keepWatching => t('keep_watching'),
-  ShelfKind.nextUp => t('next_up'),
-  _ => shelf.name ?? t('suggestions'),
-};
-
-/// Where the bar above Home leads.
-typedef Place = ({String name, void Function(Action back) open});
 
 typedef DetailPlace = ({int row, int column, String? id});
 
 extension Catalogue on App {
-  List<Place> placesOf(Session session) => [
-    (name: session.account.userName, open: people),
-    (name: t('settings'), open: (back) => settings(session, back)),
-    (name: t('search'), open: (back) => searchPage(session, back)),
-  ];
-
-  void home(Session session) {
-    var rows = <Titles>[];
-    Remote? previous;
-    void present(List<Shelf> shelves) {
-      final before = rows;
-      rows = [];
-      for (final shelf in shelves) {
-        final items = shelf.items.value?.where((item) => platform.canOpen(item) || canListen(item)).toList();
-        if (items == null || items.isEmpty) continue;
-        rows.add(
-          Titles(
-            heading(shelf),
-            items,
-            id: shelf.id,
-            wide: shelf.isWatching,
-            seriesArt: shelf.isWatching && !session.profile.showsEpisodePictures.value,
-          ),
-        );
-      }
-      final places = placesOf(session);
-      final firstLibrary = places.length;
-      final views = session.views.where(canBrowse).toList();
-      for (final view in views) {
-        places.add((name: view.name ?? '', open: (back) => libraryPage(session, view, back)));
-      }
-      var offeredLive = false;
-      final remote = Remote([places.length, for (final row in rows) row.items.length], row: rows.isEmpty ? 0 : 1);
-      if (previous case final old?) {
-        remote.row = old.row.clamp(0, rows.length);
-        remote.remember(0, old.at(0));
-        for (final (i, row) in rows.indexed) {
-          final j = before.indexWhere((earlier) => earlier.id == row.id);
-          if (j < 0) continue;
-          if (old.row == j + 1) remote.row = i + 1;
-          final column = old.at(j + 1);
-          final id = before[j].items[column].id;
-          final heir = id == null ? null : session.played?.heirOf(id);
-          final found = row.items.indexWhere((item) => item.id == (heir ?? id));
-          remote.remember(i + 1, found < 0 ? column : found);
-        }
-      }
-      previous = remote;
-      final played = session.played;
-      void show() {
-        final pending = session.refreshingHome;
-        if (played != session.played && pending == null) return present(session.home.shelves.visible.value ?? []);
-        final page = open('home', askExit);
-        logo(page.root);
-        final bar = add(page.root, 'bar');
-        final buttons = [for (final place in places) add(bar, 'button', place.name)];
-        buttons[places.indexWhere((place) => place.name == t('search'), 1)].setAttribute('data-search', '');
-        for (final (i, view) in views.indexed) {
-          buttons[firstLibrary + i].setAttribute('data-library', view.collectionType?.value ?? '');
-        }
-        if (rows.isEmpty) add(page.root, 'empty', t('library_empty'));
-        final cards = Cards(page, session, remote, rows, buttons);
-        cards.onAction = () => places[remote.column].open(show);
-        cards.onTitle = (item) => title(session, item, show);
-        cards.draw(moving: remote.row == 0);
-        pending?.then((_) {
-          if (page.active) present(session.home.shelves.visible.value ?? []);
-        });
-        if (!offeredLive)
-          offerLive(session, page, (place) {
-            offeredLive = true;
-            places.add(place);
-            buttons.add(add(bar, 'button', place.name));
-            remote.lengths[0] = places.length;
-          });
-        if (const String.fromEnvironment('MEASURE') != '') _mark('home');
-      }
-
-      show();
-    }
-
-    load(session.loadHome, present, () => people(askExit));
-  }
-
-  void title(Session session, BaseItemDto item, Action back, {BaseItemDto? next, DetailPlace? place}) {
+  void playCard(Session session, BaseItemDto item, Action back, {bool restart = false}) {
+    if (item.isProgramme) return onAir(session, item, back);
     if (canListen(item)) return musicPage(session, item, back);
-    if (item.type == BaseItemKind.season) {
-      load(() => session.details.loadSeason(item), (answer) {
-        final items = answer.episodes.where(platform.canOpen).toList();
-        final start = items.indexWhere((episode) => episode.id == next?.id);
-        final row = Titles(t('episodes'), items, wide: true);
-        detail(session, answer.season, back, related: row, initial: start, place: place);
-      }, back);
-      return;
-    }
-    load(
-      () async {
-        final (details, _) = await (session.details.load(item), session.profile.load()).wait;
-        final seasons = details.item.type == BaseItemKind.series
-            ? await session.library.getSeasons(details.item.id!)
-            : <BaseItemDto>[];
-        return (details, seasons.where(platform.canOpen).toList());
-      },
-      (answer) {
-        final (details, seasons) = answer;
-        final episode = details.item.type == BaseItemKind.episode;
-        final following = episode && next?.id != item.id ? next : null;
-        final nextUp = details.nextUp;
-        detail(
-          session,
-          details.item,
-          back,
-          target: details.item.isHolder ? nextUp : details.version,
-          following: following ?? details.following,
-          preferNext: following != null,
-          related: seasons.isEmpty ? null : Titles(t('seasons'), seasons),
-          initial: nextUp == null ? 0 : findSeason(seasons, nextUp),
-          place: place,
-        );
-      },
-      back,
-    );
+    if (!session.profile.canPlayMedia || !item.canPlay) return title(session, item, back);
+    load(() => session.details.load(item), (details) {
+      final target = item.isHolder ? details.nextUp : details.version;
+      if (target == null) return title(session, item, back);
+      watch(session, target, () {
+        session.watched();
+        back();
+      }, position: restart ? Duration.zero : null);
+    }, back);
   }
 
-  void detail(
-    Session session,
-    BaseItemDto item,
-    Action back, {
-    BaseItemDto? target,
-    Titles? related,
-    int initial = 0,
-    DetailPlace? place,
-    BaseItemDto? following,
-    bool preferNext = false,
-  }) {
-    final rows = [if (related != null && related.items.isNotEmpty) related];
-    final canPlay = target != null && target.canPlay && session.profile.canPlayMedia;
-    final hasNext = canPlay && following != null && platform.canOpen(following);
-    final remote = Remote([
-      hasNext ? 2 : 1,
-      for (final row in rows) row.items.length,
-    ], column: hasNext && preferNext ? 1 : 0);
-    if (rows.isNotEmpty) {
-      final found = rows.first.items.indexWhere((item) => item.id == place?.id);
-      remote.remember(1, found >= 0 ? found : place?.column ?? initial);
-      if (!canPlay || place?.row == 1) remote.row = 1;
-    }
-    final played = session.played;
-    void show() {
-      if (played != session.played) {
-        final column = rows.isEmpty ? 0 : remote.at(1);
-        final last = session.played;
-        final id = switch (item.type) {
-          BaseItemKind.season => last?.item.id,
-          BaseItemKind.series => last?.upNext?.seasonId ?? last?.item.seasonId,
-          _ => null,
-        };
-        title(
-          session,
-          item,
-          back,
-          next: last?.upNext,
-          place: (row: remote.row, column: column, id: id ?? rows.firstOrNull?.items[column].id),
-        );
-        return;
-      }
-      final page = open('detail', back);
-      final hero = add(page.root, rows.isEmpty ? 'hero single' : 'hero');
-      final art = add(hero, 'cover');
-      final cover = item.poster ?? item.wide;
-      if (cover != null) picture(art, cover, session, rows.isEmpty ? 466 : 306, rows.isEmpty ? 699 : 459);
-      final copy = add(hero, 'copy');
-      final top = [item.seriesName, item.episodeCode].nonNulls.join('   ·   ');
-      if (top.isNotEmpty) add(copy, 'eyebrow', top);
-      add(copy, 'heading', item.name);
-      add(
-        copy,
-        'facts',
-        [
-          if (item.productionYear case final int year) '$year',
-          if (item.runtime case final Duration length) timeOf(length),
-          ?item.officialRating,
-          ...item.genres.take(3),
-        ].join('   ·   '),
-      );
-      add(copy, 'overview', plainText(item.overview ?? ''));
-      final actions = add(copy, 'actions');
-      final resume = target?.resumePosition ?? Duration.zero;
-      final label = resume > Duration.zero ? t('resume', {'position': timeOf(resume)}) : t('play');
-      final button = add(actions, canPlay ? 'button play' : 'button', canPlay ? label : t('back'));
-      if (target?.episodeCode case final String code when item.type == BaseItemKind.series) {
-        add(actions, 'following', '$code    ${target?.name ?? ''}');
-      }
-      final cards = Cards(page, session, remote, rows, [
-        button,
-        if (hasNext) add(actions, 'button following', t('next_episode')),
-      ]);
-      cards.onAction = () {
-        if (!canPlay) return back();
-        watch(session, remote.column == 1 ? following! : target, () {
-          session.watched();
-          show();
-        });
-      };
-      if (canPlay) {
-        page.control = (request) {
-          if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when remote.row == 0) {
-            cards.onAction();
-          }
-        };
-      }
-      cards.onTitle = (chosen) => title(session, chosen, show, next: target);
-      cards.draw();
+  void itemMenu(Session session, BaseItemDto item, Action back) {
+    final source = current!;
+    final focus = source.focus;
+    final root = add(source.root, 'item-menu side');
+    source.highlight(null);
+    final overlay = current = Page(this, root, () {
+      root.remove();
+      current = source;
+      source.highlight(focus);
+      if (source.root.className == 'home') focus?.classList.add('enlarged');
+    });
+    overlay.leave = () {
+      source.bar?.dispose();
+      source.leave();
+    };
+    final form = Menu(overlay, item.name ?? '');
+    void option(String icon, String text, Action action) {
+      add(form.button(text, action), 'glyph $icon');
     }
 
-    show();
+    if ((item.canPlay || item.isProgramme) && session.profile.canPlayMedia) {
+      final resume = item.resumePosition > Duration.zero;
+      option('play', resume ? t('resume_now') : t('play'), () => playCard(session, item, back));
+      if (resume) option('replay', t('play_from_start'), () => playCard(session, item, back, restart: true));
+    }
+    if (!item.isSong && !item.isProgramme) option('info', t('open_details'), () => title(session, item, back));
+    void mark(String icon, String label, Future<UserItemDataDto> Function() work) {
+      option(
+        icon,
+        label,
+        () => form.submit(() async {
+          await work();
+          if (form.page.active) back();
+        }),
+      );
+    }
+
+    if (item.canMarkPlayed) {
+      mark(
+        item.isPlayed ? 'watched' : 'check',
+        item.isPlayed ? t('mark_unwatched') : t('mark_watched'),
+        () => session.library.setPlayed(item.id!, isPlayed: !item.isPlayed),
+      );
+    }
+    if (item.canFavorite) {
+      mark(
+        item.isFavorite ? 'favorite' : 'favoriteBorder',
+        item.isFavorite ? t('favorite_remove') : t('favorite_add'),
+        () => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite),
+      );
+    }
   }
 }
 
@@ -262,7 +117,8 @@ web.HTMLImageElement picture(web.Element parent, Artwork art, Session session, i
 }
 
 class Cards {
-  Cards(this.page, this.session, this.remote, this.rows, this.actions, {this.width = 1836, bool bind = true}) {
+  Cards(this.page, this.session, this.remote, this.rows, this.actions, {int? width, bool bind = true})
+    : width = width ?? widthOf('canvas') - size('gutter') {
     viewport = add(page.root, 'viewport');
     track = add(viewport, 'track');
     var offset = 0;
@@ -272,6 +128,7 @@ class Cards {
     }
     if (bind) {
       page.press = press;
+      page.hold = () => onHold?.call(selected);
       page.leave = dispose;
     }
   }
@@ -294,9 +151,13 @@ class Cards {
   final _rows = Window<_Line>();
   late final web.HTMLElement track;
   late Action onAction;
+  BaseItemDto get selected => rows[remote.row - 1].items[remote.column];
+  void Function(BaseItemDto)? onHighlight, onHold;
   late void Function(BaseItemDto) onTitle;
   Timer? _rest;
+  bool get isDetail => page.root.className == 'detail';
   int? _top;
+  int _first = 0;
   late int _bottom;
 
   void press(Key key) {
@@ -305,79 +166,105 @@ class Cards {
       if (remote.row == 0) return onAction();
       return onTitle(rows[remote.row - 1].items[remote.column]);
     }
-    if (key == Key.up && remote.row == 0) return page.upToMusic();
+    if (key == Key.up && (remote.row == 0 || actions.isEmpty && remote.row == 1)) return page.upToMusic();
     if (remote.move(key)) draw(moving: true);
   }
 
   void draw({bool moving = false, bool select = true}) {
+    if (rows.isEmpty && actions.isEmpty) return;
     final index = remote.row == 0 ? 0 : remote.row - 1;
-    if (rows.isNotEmpty && index != _top) {
+    final home = page.root.className == 'home';
+    var inset = home ? size('rowsTop') : size('topBar');
+    if (isDetail) {
+      final first = size('detailHeight') + size('buttonsHeight') + size('detailSpace');
+      inset = remote.row == 0 ? first : size('peek');
+      final y = rows.isEmpty ? inset : inset - tops[index];
+      track.style.transform = 'translateY(${y}px)';
+    }
+    if (rows.isNotEmpty && (index != _top || isDetail && _bottom != tops[index] + heightOf('canvas') - inset)) {
       _top = index;
       final top = tops[index];
-      track.style.transform = 'translateY(-${top}px)';
-      _bottom = top + (page.root.className == 'detail' ? 525 : 936);
+      if (!isDetail) track.style.transform = 'translateY(-${top}px)';
+      _bottom = top + heightOf('canvas') - inset;
+      // Reversing direction on Home should not have to decode the same
+      // covers again. Keep up to three screens of visited rows, without
+      // making any cards or requesting pictures ahead of the viewport.
+      const history = 6;
+      _first = home ? _first.clamp(index - history + 2, index) : index - 1;
+      final end = home ? _first + history : index + 2;
       _rows.show(
-        [if (index > 0) index - 1, for (var i = index; i < rows.length && tops[i] < _bottom; i++) i],
-        (i) => _Line(track, rows[i], tops[i], remote.at(i + 1), width),
+        [
+          for (var i = _first; i < index; i++)
+            if (i >= 0 && (isDetail || _rows.has(i))) i,
+          for (var i = index; i < rows.length; i++)
+            if (tops[i] < _bottom || i < end && _rows.has(i)) i,
+        ],
+        (i) {
+          final line = _Line(session, track, rows[i], tops[i], width);
+          if (!moving && i == index && !isDetail) line.load(remote.at(i + 1));
+          return line;
+        },
         (line) => line.remove(),
       );
     }
     if (remote.row == 0) {
       page.select(actions[remote.column]);
-      if (page.root.className == 'home') {
-        final button = actions[remote.column];
-        final bar = button.parentElement!;
-        if (button.offsetLeft < bar.scrollLeft) bar.scrollLeft = button.offsetLeft;
-        if (button.offsetLeft + button.offsetWidth > bar.scrollLeft + bar.clientWidth) {
-          bar.scrollLeft = button.offsetLeft + button.offsetWidth - bar.clientWidth;
-        }
-      }
     } else {
       final row = _rows[index];
       row.scroll(remote.column);
       if (select) page.select(row.cards[remote.column].root);
+      onHighlight?.call(selected);
     }
     _rest?.cancel();
     if (moving) {
-      _rest = Timer(const Duration(milliseconds: 160), _pictures);
+      _rest = Timer(delay('restDelay'), _pictures);
     } else {
       _pictures();
     }
   }
 
   void _pictures() {
-    for (final line in _rows.values) {
-      if (line.top >= tops[_top!] && line.top + 67 < _bottom) line.load(session);
+    if (_top == null) return;
+    for (var i = _top!; i < rows.length && tops[i] + size('shelfTitle') < _bottom; i++) {
+      _rows[i].load(remote.at(i + 1));
     }
   }
 }
 
 class _Line {
-  _Line(web.Element parent, this.titles, this.top, int focus, this.extent) : root = add(parent, 'row') {
+  _Line(this.session, web.Element parent, this.titles, this.top, this.extent) : root = add(parent, 'row') {
     root.style.top = '${top}px';
-    add(root, 'row-title', titles.name);
+    if (!titles.seasons) add(root, 'row-title type-heading', titles.name);
     track = add(root, 'track');
-    scroll(focus);
   }
 
   final web.HTMLElement root;
   final Titles titles;
   final int top;
+  final Session session;
   final int extent;
   late final web.HTMLElement track;
   final cards = Window<_Card>();
   Strip? _strip;
 
   void scroll(int focus) {
-    final step = titles.width + 27;
-    final strip = Strip(count: titles.items.length, step: step, extent: extent, focus: focus);
-    if (_strip?.first == strip.first) return;
+    final step = titles.seasons ? size('navWidth') + size('gap') : titles.width + size('cardGap');
+    final strip = Strip(
+      count: titles.items.length,
+      step: step,
+      extent: extent,
+      focus: focus,
+      alignStart: true,
+      margin: size('gutter'),
+    );
+    if (_strip?.offset == strip.offset) return;
     _strip = strip;
     track.style.transform = 'translateX(-${strip.offset}px)';
-    cards.show(strip.kept, (i) => _Card(track, titles, titles.items[i], i, step), (card) => card.remove());
+    cards.show(strip.kept, (i) => _Card(session, track, titles, titles.items[i], i, step), (card) => card.remove());
   }
 
-  void load(Session session) {
+  void load(int focus) {
+    if (_strip == null) scroll(focus);
     final strip = _strip!;
     for (var i = strip.first; i < strip.end; i++) {
       cards[i].load(session);
@@ -391,18 +278,56 @@ class _Line {
 }
 
 class _Card {
-  _Card(web.Element parent, this.titles, this.item, this.index, int step, {int? columns}) : root = add(parent, 'card') {
+  _Card(Session session, web.Element parent, this.titles, this.item, this.index, num step, {int? columns})
+    : root = add(parent, 'card') {
     root.style.left = '${step * (columns == null ? index : index % columns)}px';
-    root.style.width = '${titles.width}px';
-    frame = add(root, 'frame');
-    frame.style.height = '${titles.height}px';
-    add(frame, 'placeholder', titles.label(item));
-    if (item.progress case final double progress) {
-      add(add(frame, 'progress'), 'done').style.width = '${progress * 100}%';
+    if (titles.seasons) {
+      root.classList.add('season');
+      root.textContent = item.name ?? '';
+      return;
     }
-    add(root, 'caption', titles.label(item));
-    final note = item.episodeCode ?? item.productionYear?.toString();
-    if (note != null) add(root, 'note', note);
+    root.style.width = '${titles.width}px';
+    root.style.setProperty('--frameHeight', '${titles.height}px');
+    frame = add(root, 'frame');
+    final now = item.isProgramme ? session.liveTv.now() : null;
+    final shared = titles.shared?[index];
+    if (shared != null) {
+      final kind = switch (shared.kind) {
+        SharedKind.genre => t('genre'),
+        SharedKind.studio => t('studio'),
+        SharedKind.tag => t('tag'),
+      };
+      final shade = add(frame, 'shared');
+      add(shade, 'glyph ${shared.kind.name}');
+      add(shade, 'type-heading', shared.name);
+      add(root, 'caption type-small', "$kind · ${plural('titles', shared.count)}");
+      return;
+    }
+    if (titles.credits case final credits?) {
+      add(frame, 'placeholder glyph person');
+      add(root, 'caption type-small', item.name);
+      add(root, 'note type-detail', describeCredit(credits[index]));
+      return;
+    }
+    final caption = now != null
+        ? captionOnAir(item, now)
+        : titles.episodes
+        ? captionInSeries(item)
+        : captionAnywhere(item);
+    add(frame, 'placeholder type-small', caption.title);
+    if (titles.latest) {
+      if ((item.childCount ?? 0) > 1) add(frame, 'badge type-count', formatNumber(item.childCount!));
+    } else if (!item.isMusic) {
+      if (item.isPlayed) {
+        add(frame, 'badge glyph watched');
+      } else if (item.unplayedCount > 0) {
+        add(frame, 'badge type-count', formatNumber(item.unplayedCount));
+      }
+    }
+    final progress = now != null ? item.airingProgress(now) : item.progress;
+    if (progress != null) add(add(frame, 'progress'), 'done').style.width = '${progress * 100}%';
+    add(root, 'caption type-small', caption.title);
+    if (caption.detail != null) add(root, 'note type-detail', caption.detail);
   }
 
   final Titles titles;
@@ -413,9 +338,9 @@ class _Card {
   web.HTMLImageElement? _image;
 
   void load(Session session) {
-    if (_image != null) return;
+    if (_image != null || titles.seasons) return;
     final art = titles.wide ? (titles.seriesArt ? item.seriesWide : item.wide) : item.poster ?? item.wide;
-    if (art != null) _image = picture(frame, art, session, titles.width, titles.height);
+    if (art != null) _image = picture(frame, art, session, pixels(titles.width), pixels(titles.height));
   }
 
   void remove() {

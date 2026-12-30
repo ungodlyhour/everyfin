@@ -1,7 +1,8 @@
 part of 'pages.dart';
 
 extension Watch on App {
-  void watch(Session session, BaseItemDto target, Action back) => _Watch(open('watch', back), session).start(target);
+  void watch(Session session, BaseItemDto target, Action back, {Duration? position}) =>
+      _Watch(open('watch', back), session).start(target, position: position ?? target.resumePosition);
 }
 
 class _Watch {
@@ -22,14 +23,14 @@ class _Watch {
   final _remove = <Action>[];
   Timer? _hide, _dismiss, _tick;
   bool _leaving = false, _offered = false;
-  String? _item;
-  bool get _active => !_leaving && page.active && !web.document.hidden;
+  bool _showOnOpen = false;
+  String? _item, _source;
+  bool get _active => !_leaving && page.active && !session.hidden;
   bool get _next => player.state.value.phase == QueuePhase.upNext;
   bool get _busy => player.hasFailed || _next;
   bool get _winding => mark.target.value != null;
 
-  void start(BaseItemDto target) {
-    add(page.root, '', _watchStyle, 'style');
+  void start(BaseItemDto target, {required Duration position, List<BaseItemDto>? lineup}) {
     page
       ..control = _media
       ..press = _press
@@ -65,7 +66,9 @@ class _Watch {
       }),
     ]);
     _startClock();
-    unawaited(player.play(target, from: player.getResumePoint(target, target.resumePosition)));
+    unawaited(
+      lineup != null ? player.playAll(lineup) : player.play(target, from: player.getResumePoint(target, position)),
+    );
   }
 
   void _startClock() {
@@ -121,9 +124,14 @@ class _Watch {
     final queue = player.state.value;
     final state = playback.state.value;
     if (_item != queue.item?.id || _busy) {
+      _showOnOpen = false;
       _item = queue.item?.id;
       mark.cancel();
       controls.hide();
+    }
+    if (!player.canSelectTracks || _source != state.source?.id) {
+      _source = state.source?.id;
+      controls.closeMenu();
     }
     if (player.hasFailed) {
       final device = session.platform.playing.player;
@@ -152,9 +160,12 @@ class _Watch {
           ? t('coming_stalled')
           : '';
       action.textContent = '';
-      controls.update(state);
-      if (state.phase == PlaybackPhase.paused) controls.show();
-      _rest();
+      if (player.canSelectTracks) {
+        controls.update(state);
+        if (_showOnOpen || state.phase == PlaybackPhase.paused) controls.show();
+        _showOnOpen = false;
+        _rest();
+      }
     }
     action.classList.toggle('selected', _busy);
     _showOffer();
@@ -167,7 +178,7 @@ class _Watch {
     else if (seconds == null)
       t('next_episode')
     else
-      t('up_next', {'time': timeOf(Duration(seconds: seconds))}),
+      t('up_next', {'time': formatClock(Duration(seconds: seconds))}),
     ?item?.episodeCode,
     ?item?.name,
   ].join('   ·   ');
@@ -185,11 +196,11 @@ class _Watch {
         _ => t('skip'),
       },
       NextOffer(:final item, :final secondsLeft) => _following(item, secondsLeft),
-      SleepOffer(:final secondsLeft) => t('sleep_ends', {'time': timeOf(Duration(seconds: secondsLeft))}),
+      SleepOffer(:final secondsLeft) => t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
       null => '',
     };
     if (offer is SkipOffer) {
-      _dismiss = Timer(const Duration(seconds: 8), () {
+      _dismiss = Timer(delay('offerTimeout'), () {
         _offered = false;
         _showOffer();
       });
@@ -207,6 +218,10 @@ class _Watch {
   void _wake() {
     if (!_active || _busy) return;
     player.noteActivity();
+    if (!player.canSelectTracks) {
+      _showOnOpen = true;
+      return;
+    }
     controls.show();
     _rest();
     _showOffer();
@@ -215,7 +230,7 @@ class _Watch {
   void _rest() {
     _hide?.cancel();
     if (!controls.visible || controls.inMenu || _winding || playback.isPaused.value) return;
-    _hide = Timer(const Duration(seconds: 4), () {
+    _hide = Timer(delay('controlsTimeout'), () {
       controls.hide();
       _showOffer();
     });
@@ -243,7 +258,7 @@ class _Watch {
     } else if (key == Key.left || key == Key.right) {
       final direction = key == Key.right ? 1 : -1;
       repeat ? mark.repeat(direction) : mark.press(direction);
-    } else if (key == Key.down && !_winding) {
+    } else if (key == Key.down && !_winding && player.canSelectTracks) {
       controls.openMenu();
     }
     _wake();

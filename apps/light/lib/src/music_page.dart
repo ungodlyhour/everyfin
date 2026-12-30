@@ -8,23 +8,54 @@ void albumArt(web.HTMLElement parent, BaseItemDto item, Session session, int siz
 }
 
 extension Listening on App {
+  void musicSuggestions(Session session, BaseItemDto view, Action back) {
+    load(() => session.music.getSuggestions(view.id!), (shelves) {
+      final rows = [
+        for (final shelf in shelves) Titles(musicHeading(shelf), shelf.items.where(canListen).toList(), square: true),
+      ]..removeWhere((row) => row.items.isEmpty);
+      if (rows.isEmpty) return libraryPage(session, view, back);
+      const kinds = [MusicKind.albums, MusicKind.artists, MusicKind.playlists];
+      final remote = Remote([
+        kinds.length + 1,
+        for (final row in rows) row.items.length,
+      ], row: places?.preview == true ? 0 : 1);
+      void show() {
+        final page = open('suggestions', back);
+        final tabs = add(page.root, 'sub-bar');
+        final buttons = [
+          for (final name in [t('suggestions'), t('albums'), t('artists'), t('playlists')]) add(tabs, 'button', name),
+        ];
+        buttons.first.classList.add('current');
+        final cards = Cards(page, session, remote, rows, buttons);
+        cards.onTitle = (item) => musicPage(session, item, show);
+        cards.onHold = (item) => itemMenu(session, item, show);
+        cards.onAction = () {
+          if (remote.column == 0) return cards.press(Key.down);
+          libraryPage(session, view, back, initial: kinds[remote.column - 1]);
+        };
+        page.press = (key) {
+          if (remote.row == 0 && remote.column != 0 && key == Key.down) return cards.onAction();
+          cards.press(key);
+        };
+        cards.draw();
+      }
+
+      show();
+    }, back);
+  }
+
   void musicPage(Session session, BaseItemDto item, Action back) {
     if (item.type == BaseItemKind.musicArtist) return libraryPage(session, item, back, artist: item);
     if (item.isSong) {
       if (!session.profile.canPlayMedia) return;
-      final source = current!;
       final strip = music ??= MusicStrip(this, session);
-      session.listening.playMix(item).then((_) {
-        if (source.active && session.listening.song.value != null) {
-          strip.open();
-        }
-      });
+      unawaited(strip.playMix(item));
       return;
     }
     load(() => session.music.getSongs(item), (songs) {
       final page = open('album', back);
       final info = add(page.root, 'album-info');
-      albumArt(add(info, 'cover'), item, session, 500);
+      albumArt(add(info, 'cover'), item, session, pixels(size('albumSize')));
       add(info, 'name', item.name);
       add(info, 'label', item.artistLine);
       final list = add(page.root, 'tracks');
@@ -41,12 +72,17 @@ extension Listening on App {
       final tracks = Window<web.HTMLElement>();
       var index = 0;
       void draw() {
-        final strip = Strip(count: songs.length, step: 88, extent: 880, focus: index);
+        final strip = Strip(
+          count: songs.length,
+          step: size('songHeight'),
+          extent: heightOf('canvas') - size('gutter') * 2,
+          focus: index,
+        );
         tracks.show(strip.kept, (i) {
           final song = songs[i];
           final track = add(list, 'button song', '${i + 1}    ${song.name ?? ''}');
-          track.style.top = '${i * 88}px';
-          if (song.runtime case final time?) add(track, 'length', timeOf(time), 'span');
+          track.style.top = '${i * size('songHeight')}px';
+          if (song.runtime case final time?) add(track, 'length', formatClock(time), 'span');
           return track;
         }, (track) => track.remove());
         list.style.transform = 'translateY(-${strip.offset}px)';
@@ -73,10 +109,15 @@ extension Listening on App {
 /// The listening page covers the current page. Back uncovers it in place.
 class NowPlaying {
   NowPlaying(this.strip) {
+    glow = add(root, 'glow', null, 'img') as web.HTMLImageElement;
+    final timeline = add(root, 'song-timeline type-label');
+    clock = add(timeline, 'song-time');
+    fill = add(add(timeline, 'rail'), 'elapsed');
+    left = add(timeline, 'song-left');
     final buttons = add(root, 'controls');
     void button(String name, ControlButton action) {
       actions.add(action);
-      controls.add(add(buttons, 'button', name));
+      controls.add(add(buttons, 'button glyph ${action.name}', name));
     }
 
     button(t('previous'), ControlButton.previous);
@@ -84,7 +125,7 @@ class NowPlaying {
     button(t('next'), ControlButton.next);
     button(t('shuffle'), ControlButton.shuffle);
     button(t('stop'), ControlButton.stop);
-    lyricsButton = add(buttons, 'button', t('lyrics'));
+    lyricsButton = add(buttons, 'button glyph lyrics', t('lyrics'));
     controls.add(lyricsButton);
     page.highlight(controls[index]);
     update();
@@ -97,8 +138,11 @@ class NowPlaying {
   late final cover = add(root, 'cover');
   late final info = add(root, 'record');
   late final name = add(info, 'heading');
-  late final artist = add(info, 'label');
-  late final time = add(info, 'time');
+  late final artist = add(info, 'type-title');
+  late final album = add(info, 'type-heading');
+  late final sound = add(info, 'type-small');
+  late final web.HTMLElement clock, fill, left;
+  late final web.HTMLImageElement glow;
   late final words = add(info, 'verses');
   late final web.HTMLElement lyricsButton;
   final actions = <ControlButton>[];
@@ -116,9 +160,16 @@ class NowPlaying {
     if (song.id != songId) {
       songId = song.id;
       reading = null;
-      albumArt(cover, song, session, 625);
+      albumArt(cover, song, session, pixels(size('playingCover')));
       name.textContent = song.name;
-      artist.textContent = [song.artistLine, song.albumLine].where((text) => text.isNotEmpty).join('   ·   ');
+      artist.textContent = song.artistLine;
+      album.textContent = song.albumLine;
+      final art = song.poster;
+      if (art == null) {
+        glow.removeAttribute('src');
+      } else {
+        glow.src = art.uri(session.client, width: size('glowWidth'), blur: size('glowBlur')).toString();
+      }
     }
     final player = session.player;
     final paused = session.playback.state.value.phase == PlaybackPhase.paused;
@@ -127,14 +178,22 @@ class NowPlaying {
         : paused
         ? t('play')
         : t('pause');
+    controls[1].classList.toggle('play', paused);
+    controls[1].classList.toggle('pause', !paused);
     controls[3].classList.toggle('on', player.queue.state.value.isShuffled);
     final position = session.playback.position.value;
-    time.textContent = player.hasFailed
-        ? t('music_error_unplayable')
-        : '${timeOf(position)}   /   ${timeOf(song.runtime ?? Duration.zero)}';
+    final duration = song.runtime ?? Duration.zero;
+    _write(sound, player.hasFailed ? t('music_error_unplayable') : playingSound(session.playback.state.value));
+    _write(clock, formatClock(position));
+    _write(left, '-${formatClock(duration - position)}');
+    final fraction = duration == Duration.zero ? 0 : (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
+    fill.style.transform = 'scaleX($fraction)';
     final lyrics = session.listening.lyrics.value;
     lyricsButton.textContent = lyrics == null ? t('lyrics_none_word') : t('lyrics');
     lyricsButton.classList.toggle('on', lyrics != null && showWords);
+    for (final button in controls) {
+      button.setAttribute('data-label', button.textContent ?? '');
+    }
     if (lyrics != null && lyrics.isTimed && follow != null && strip.now >= follow!) reading = null;
     final sung = lyrics?.indexAt(position) ?? -1;
     final cut = sung < 0 ? 0 : lyrics!.verses[sung].sungAt(position);
@@ -167,7 +226,7 @@ class NowPlaying {
       if (!showWords || lyrics == null || (!lyrics.isTimed && lyrics.verses.length <= 7)) return;
       final line = reading ?? (lyrics.isTimed ? lyrics.indexAt(session.playback.position.value) : 0);
       reading = (line + (key == Key.up ? -1 : 1)).clamp(0, lyrics.verses.length - (lyrics.isTimed ? 1 : 7));
-      follow = strip.now + const Duration(seconds: 8);
+      follow = strip.now + delay('lyricsReturnDelay');
     }
     if (key == Key.ok) {
       if (reading != null && lyrics != null && lyrics.isTimed) {

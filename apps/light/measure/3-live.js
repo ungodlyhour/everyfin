@@ -1,6 +1,5 @@
 lightTrial('live', async ({ press, hold, until, sleep, memory }) => {
   const one = selector => document.querySelector(selector);
-  const home = !!one('.home .card.selected');
   const live = Array.from(document.querySelectorAll('.home .bar .button')).find(b => b.textContent === 'Live TV');
   if (!live) return { available: false };
   let up = 0;
@@ -9,7 +8,8 @@ lightTrial('live', async ({ press, hold, until, sleep, memory }) => {
   const across = places.indexOf(live) - places.indexOf(one('.bar .selected'));
   const moves = n => Array(Math.abs(n)).fill(n > 0 ? 'Right' : 'Left');
   await press(...moves(across));
-  const channels = await until('Enter', () => one('.channels .selected .live-current').textContent !== '…');
+  await until('Enter', () => one('.guide .selected'));
+  const channels = await until('Back', () => one('.channels .selected .live-current').textContent !== '…');
   const guide = await until('Right', () => one('.guide .live-cell.selected') &&
     Array.from(document.querySelectorAll('.live-cell')).every(cell => cell.textContent !== '…'));
   const rounds = [];
@@ -31,9 +31,7 @@ lightTrial('live', async ({ press, hold, until, sleep, memory }) => {
     if (one('.live-buttons .selected')) firstMovement = null;
   } finally {
     await until('Back', () => one('.channels'));
-    await until('Back', () => one('.home .bar .selected'));
-    await press(...moves(-across));
-    if (home) await press(...Array(up).fill('Down'));
+    await until('Back', () => one('.home .card.selected'));
   }
   return { channels, guide, rounds, firstMovement };
 });
