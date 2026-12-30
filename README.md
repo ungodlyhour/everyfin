@@ -26,7 +26,7 @@ On a Fire TV, first see whether it can have the app: open Settings, then "My Fir
 2. Allow Downloader to install apps.
    - **Fire TV:** in "About", press OK on the name of the device seven times. Go back once and open "Developer Options", then "Install unknown apps", and turn on Downloader.
    - **Android TV and Google TV:** wait until the TV says that Downloader may not do that. Choose "Settings" there, and turn it on. If the TV has no such button, open Settings, "Apps", "Security & Restrictions", "Unknown sources". On older ones "Security & Restrictions" is in "Device Preferences".
-3. Open Downloader and type `https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
+3. Open Downloader and type `everyfin.org/apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
 4. Downloader then offers to delete the file. Do that: the app stays.
 
 You need Downloader only once. The app says when a new version is there. Press Install, and it fetches and installs that itself, over the old one. Many TVs ask once more, as they did with Downloader. Everybody stays signed in. The first time, it opens the page where you allow Everyfin what you allowed Downloader before. Turn it on there and go back.

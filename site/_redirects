@@ -1,2 +1,3 @@
+/apk https://github.com/ungodlyhour/everyfin/releases/latest/download/everyfin.apk 302
 /linux/apt/pool/* https://github.com/ungodlyhour/everyfin/releases/download/:splat 302
 /linux/rpm/v* https://github.com/ungodlyhour/everyfin/releases/download/v:splat 302
