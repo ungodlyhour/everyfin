@@ -71,10 +71,7 @@ sub paintFavorites()
             layoutShelf(shelf,row,index,y,i = 0 and active < 0)
             y += m.s[row.shape].h+m.s.rowExtra
         else if shelf.index <> invalid
-            for each tile in shelf.tiles
-                tile.poster.uri = ""
-                tile.id = invalid
-            end for
+            clearShelf(shelf)
             shelf.index = invalid
         end if
     end for

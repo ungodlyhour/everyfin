@@ -187,6 +187,10 @@ sub main()
     playerChecks()
     choicesChecks()
     libraryChecks()
+    orderChecks()
+    filterChecks()
+    listToolChecks()
+    libraryRowChecks()
     searchChecks()
     recordRules()
     print m.total; " checks,"; m.failed; " failures"
@@ -349,35 +353,54 @@ sub choicesChecks()
     check(line.edges.count() = 2 and line.intro.last = 9, "Skip intro and the mark share the boundaries")
 end sub
 
-sub libraryChecks()
-    places = rokuLibraries({Items:[{id:"c",name:"Other",collectionType:"music"},{id:"b",name:"Shows",collectionType:"TvShows"},{id:"a",name:"Films",collectionType:"movies"}]})
-    check(places.count() = 3 and places[0].music and places[1].series and places[2].id = "a", "music, series and films stay in the person's order")
-    sets = rokuLibraries([{id:"x",name:"Sets",collectionType:"BoxSets"},{id:"p",name:"Lists",collectionType:"playlists"}])
-    check(sets.count() = 2 and sets[0].kind = "BoxSet" and sets[1].kind = "Playlist","collections and playlists have places in the order of this person")
-    for each view in sets
-        listing = libraryList(view,7)
-        path = listPath(listing,"one",21)
-        check(instr(1,path,"includeItemTypes="+view.kind) > 0 and instr(1,path,"startIndex=21") > 0,"only the requested kind goes on the shelf")
-        group = {name:"Example",id:"set",type:view.kind}
-        check(validLibraryPage([group]) and not libraryTitle(group),"a group opens from its own library without appearing in a title search")
-        child = contentGrid(listing,group)
-        path = listPath(child,"one",0)
-        check(instr(1,path,"sortBy") = 0 and child.parent.view.id = view.id,"a group keeps its own order and the list it came from")
-        if view.kind = "Playlist" then check(instr(1,path,"/Playlists/set/Items?userId=one") = 1,"playlist order comes from the selected playlist")
-        if view.kind = "BoxSet" then check(instr(1,path,"parentId=set") > 0,"only titles inside the collection appear")
+' A library as it opens, with this many cards beside each other.
+function openedList(view as object, columns as integer, tab = 0 as integer) as object
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    grid = libraryList(view,librarySections(view,words),{})
+    useSection(grid,tab)
+    grid.columns = columns
+    grid.size = 3*columns
+    return grid
+end function
+
+function keysOf(list as object) as string
+    keys = []
+    for each entry in list
+        if isMap(entry) then keys.push(entry.key) else keys.push(entry)
     end for
+    return keys.join(" ")
+end function
+
+function has(path as string, part as string) as boolean
+    return instr(1,path,part) > 0
+end function
+
+sub libraryChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    places = rokuLibraries({Items:[{id:"c",name:"Other",collectionType:"music"},{id:"b",name:"Shows",collectionType:"TvShows"},{id:"a",name:"Films",collectionType:"movies"}]})
+    check(places.count() = 3 and places[0].collection = "music" and places[1].collection = "tvshows" and places[2].id = "a", "music, series and films stay in the person's order")
+    sets = rokuLibraries([{id:"x",name:"Sets",collectionType:"BoxSets"},{id:"p",name:"Lists",collectionType:"playlists"}])
+    check(sets.count() = 2 and sets[0].collection = "boxsets" and sets[1].collection = "playlists","collections and playlists have places in the order of this person")
+    check(keysOf(librarySections(places[2],words)) = "films suggestions favorites collections genres studios playlists","a library of films has seven tabs")
+    check(keysOf(librarySections(places[1],words)) = "series suggestions upcoming favorites episodes genres studios collections playlists","a library of series has nine")
+    check(keysOf(librarySections(places[0],words)) = "suggestions albums albumartists artists playlists songs genres","music has seven of its own")
+    check(keysOf(librarySections(sets[0],words)) = "collections favorites genres" and keysOf(librarySections(sets[1],words)) = "playlists favorites","collections and playlists have few")
+    path = sectionPath(openedList(sets[0],7),"one",words)
+    check(has(path,"includeItemTypes=BoxSet") and has(path,"parentId=x"),"only the requested kind goes on the shelf")
     liked = favoriteQueries("one")
     check(liked[0].kind = "Movie" and liked[1].kind = "Series" and liked.peek().kind = "TvChannel","the heart uses the order of the app")
     for each request in liked
-        check(instr(1,request.path,"userId=one") > 0 and instr(1,request.path,"isFavorite=true") > 0 and instr(1,request.path,"limit=20") > 0,"favourites are limited and belong to the person who asked")
+        check(has(request.path,"userId=one") and has(request.path,"isFavorite=true") and has(request.path,"limit=20"),"favourites are limited and belong to the person who asked")
     end for
     mixed = rokuLibraries([{id:"r",name:"Kept",type:"CollectionFolder"},{id:"m",name:"Videos",collectionType:""},{id:"x",name:"Incomplete"}])
     check(mixed.count() = 2,"a recordings folder keeps its own name without guessing the kind of an incomplete view")
     recorded = {type:"Recording",id:"k",name:"Kept"}
     check(playable(recorded) and validLibraryPage([recorded]),"a saved programme opens like a film")
-    path = listPath(libraryList({recordings:true},7),"one",21)
-    check(instr(1,path,"/LiveTv/Recordings?userId=one&isInProgress=false") = 1 and instr(1,path,"startIndex=21") > 0,"the next page asks for completed recordings")
-    grid = libraryList(places[1],7)
+    page = listPage(invalid,{name:"Recorded"},{key:"contents",contents:"Recordings",shape:"wide"},{})
+    path = sectionPath(page,"one",words)+orderQuery(page,words)+pagingQuery(21,21)
+    check(instr(1,path,"/LiveTv/Recordings?userId=one&isInProgress=false") = 1 and has(path,"startIndex=21"),"the next page asks for completed recordings")
+    check(listShape(page) = "wide" and listTools(page,words).count() = 0,"recordings have nothing to choose above them")
+    grid = openedList(places[1],7)
     grid.total = 5000
     grid.index = 4997
     check(nextCard(grid,"down") = 4999 and nextCard(grid,"right") = 4997, "the last column leads down to the last card of a short row")
@@ -391,18 +414,123 @@ sub libraryChecks()
         if grid.pages.count() > 3 then exit for
     end for
     check(grid.index = 4998 and grid.pages.count() = 2 and gridCard(grid,4998).id = "4998", "five thousand films keep at most three pages")
-    grid.section = 1
-    grid.filter = "IsUnplayed"
-    path = listPath(grid,"one",4998)
-    check(instr(1,path,"collapseBoxSetItems=false") > 0 and instr(1,listPath(grid,"one",0,"nameLessThan=C"),"collapseBoxSetItems=false") > 0, "collections expand for both posters and letter counts")
     grid.pages["0"] = {items:[{id:"bad",type:"Movie"},{name:"Missing ID",type:"Movie"},{id:"x",name:"Good",type:"Movie"}]}
     check(not validLibraryPage(grid.pages["0"].items) and not validLibraryPage([{id:" ",name:"Title",type:"Movie"}]), "a malformed library page offers a retry without compacting its offsets")
     check(validLibraryPage([grid.pages["0"].items[2]]) and validLibraryPage([]), "a named film and an empty library are valid answers")
     check(gridCard(grid,0) = invalid and gridCard(grid,1) = invalid and gridCard(grid,2).id = "x", "missing names and IDs never reach letters or Play and later cards keep their positions")
-    check(instr(1,path,"startIndex=4998&limit=21") > 0 and instr(1,path,"isFavorite=true&filters=IsUnplayed") > 0, "a page is sorted and filtered on the server")
     check(letterPlace(grid, 938, 12) = 938 and letterPlace(grid,5000,0) = 4999, "a letter jumps by count even when the letter is absent")
-    grid.descending = true
-    check(letterPlace(grid,938,12) = 4050 and instr(1,listPath(grid,"one",0,"nameLessThan=H"),"limit=1&enableImages=false&nameLessThan=H") > 0, "letters run backwards too without fetching earlier pages")
+    grid.left.descending = true
+    check(letterPlace(grid,938,12) = 4050, "letters run backwards too without fetching earlier pages")
+end sub
+
+sub orderChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    films = openedList({id:"f",collection:"movies"},7)
+    check(orderQuery(films,words) = "&sortBy=SortName&sortOrder=Ascending" and inNameOrder(films),"films begin in the order of their names")
+    chooseOrder(films,"name",words)
+    check(isTurned(films,words) and orderQuery(films,words) = "&sortBy=SortName&sortOrder=Descending","the same order once more turns it around")
+    chooseOrder(films,"added",words)
+    check(orderQuery(films,words) = "&sortBy=DateCreated,SortName&sortOrder=Descending" and not inNameOrder(films),"what was added last comes first")
+    chooseOrder(films,"added",words)
+    check(not isTurned(films,words),"and turns to the oldest")
+    chooseOrder(films,"random",words)
+    chooseOrder(films,"random",words)
+    check(films.left.descending = invalid and instr(1,mixedPath(films,"one",words),"/Items?userId=one&parentId=f") = 1 and has(mixedPath(films,"one",words),"sortBy=Random"),"random has no direction and asks for its order once")
+    memory = films.memory
+    useSection(films,2)
+    check(films.left.order = "name","each tab has its own order")
+    useSection(films,0)
+    check(films.left.order = "random","and finds it as it was left")
+    again = libraryList({id:"f",collection:"movies"},films.sections,memory)
+    check(again.left.order = "random","also when someone comes back to the library")
+    episodes = openedList({id:"s",collection:"tvshows"},7,4)
+    check(orderQuery(episodes,words) = "&sortBy=SeriesSortName,SortName&sortOrder=Ascending" and has(sectionPath(episodes,"one",words),"isMissing=false"),"episodes stay with their series, and what is not there is left out")
+    check(listShape(episodes) = "wide" and not hasLetters(episodes,0),"episodes are wide and have no letters")
+    songs = openedList({id:"m",collection:"music"},1,5)
+    check(orderQuery(songs,words) = "&sortBy=Album,SortName&sortOrder=Ascending" and listShape(songs) = "songRows","songs begin with their albums")
+    folders = listPage(films,{id:"d",name:"Folder"},folderSection("Folder"),{})
+    check(has(orderQuery(folders,words),"sortBy=IsFolder,SortName&sortOrder=Ascending,Ascending") and not has(sectionPath(folders,"one",words),"recursive"),"folders stand before the rest, one level at a time")
+    check(folders.parent.view.id = "f" and folders.heading = "Folder","a page knows the list it came from")
+    ordered = inOrder(["a","b","c","d"],1,3,[{id:"d"},{id:"b"}])
+    check(ordered.count() = 3 and ordered[0].id = "b" and ordered[1] = invalid and ordered[2].id = "d","a random page has its own order, with a gap for what is gone")
+    films.starts = "B"
+    check(isNarrowed(films) and hasLetters(films,40),"letters stay while one is chosen")
+    films.starts = invalid
+    films.total = 39
+    check(not hasLetters(films,40),"a short list has none")
+end sub
+
+sub filterChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    choices = toggleChoice({},"status","IsPlayed","IsUnplayed")
+    choices = toggleChoice(choices,"status","IsFavorite",invalid)
+    check(choices.status.join(" ") = "IsPlayed IsFavorite","a group can have several choices")
+    choices = toggleChoice(choices,"status","IsUnplayed","IsPlayed")
+    check(choices.status.join(" ") = "IsFavorite IsUnplayed","nothing is watched and unwatched at once")
+    check(chosenWords(choices,"status",{},words) = words.filter_is_favorite+", "+words.filter_is_unplayed and chosenWords(choices,"years",{},words) = words.any,"a group says what was chosen in it")
+    check(toggleChoice({years:["1999"]},"years","1999",invalid).count() = 0,"a group without choices is gone")
+    check(chosenWords({audio:["ger"]},"audio",{ger:"German"},words) = "German","a language has its name")
+    films = openedList({id:"f",collection:"movies"},7,2)
+    films.left.choices = choices
+    path = sectionPath(films,"one",words)
+    check(has(path,"filters=IsFavorite,IsUnplayed") and not has(path,"IsFavorite,IsFavorite"),"the tab and the choices ask once for each")
+    films.left.choices = {genres:["Drama","War, Peace"],years:["1999","2001"],video:["uhd","BluRay"],audio:["ger","eng"],features:["trailers"]}
+    path = sectionPath(films,"one",words)
+    check(has(path,"genres=Drama%7CWar%2C%20Peace") and has(path,"years=1999,2001") and has(path,"audioLanguages=ger,eng"),"names with a comma stay whole")
+    check(has(path,"is4K=true") and has(path,"videoTypes=BluRay") and has(path,"hasTrailer=true"),"each choice asks in its own way")
+    check(missingQuery({}) = "&isMissing=false" and missingQuery({episodes:["missing"]}) = "&isMissing=true&isUnaired=false" and missingQuery({episodes:["unaired"]}) = "&isUnaired=true" and missingQuery({episodes:["missing","unaired"]}) = "&isMissing=true","episodes that are not there come only when asked for")
+    check(keysOf(filterGroups(films.sections[0])) = "status features video genres studios years ratings tags audio subtitles" and filterGroups(films.sections[5]).count() = 0,"films have all groups and studios none")
+    check(offeredChoices("years",{Years:[1999,2020]})[0].value = "2020" and offeredChoices("studios",{Items:[{name:"A"},{}]}).count() = 1,"the newest years come first, and what has no name is left out")
+    check(offeredChoices("audio",{AudioLanguages:[{name:"German",value:"ger"}]})[0].name = "German" and offeredChoices("genres",invalid).count() = 0,"languages come with their names")
+    check(instr(1,choicesPath(films,"audio","one"),"/Items/Filters2?") = 1 and instr(1,choicesPath(films,"studios","one"),"/Studios?") = 1 and instr(1,choicesPath(films,"tags","one"),"/Items/Filters?") = 1,"each group knows where its choices are")
+end sub
+
+sub listToolChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    films = openedList({id:"f",collection:"movies"},7)
+    check(keysOf(listTools(films,words)) = "order filter look search","nothing can be played before the list is here")
+    films.total = 2
+    check(keysOf(listTools(films,words)) = "order filter look play shuffle surprise search","films have all tools")
+    check(has(playablePath(films,"one",words,true),"sortBy=Random") and has(playablePath(films,"one",words,false),"limit=300"),"what plays has an end")
+    series = openedList({id:"s",collection:"tvshows"},7)
+    series.total = 1
+    check(keysOf(listTools(series,words)) = "order filter look play shuffle search" and has(playablePath(series,"one",words,false),"includeItemTypes=Episode"),"one series is no surprise, and its episodes play")
+    series.left.choices = {genres:["Drama"]}
+    check(playablePath(series,"one",words,false) = "" and listTools(series,words)[1].label = words.filter_count.replace("{count}","1"),"part of a list of series has no episodes of its own")
+    albums = openedList({id:"m",collection:"music"},7,1)
+    albums.total = 3
+    check(keysOf(listTools(albums,words)) = "shuffle order filter","all albums can be mixed")
+    genre = listPage(albums,{name:"Baroque"},albumSection(words),{})
+    genre.whole = {id:"g",type:"MusicGenre"}
+    genre.about = "genreIds=g"
+    genre.total = 1
+    check(keysOf(listTools(genre,words)) = "play shuffle mix order filter" and has(sectionPath(genre,"one",words),"genreIds=g"),"a genre plays as a whole")
+    path = surprisePath(films,"one",words,false)
+    check(has(path,"filters=IsUnplayed") and has(path,"limit=2") and films.left.choices.count() = 0,"a surprise is something new and leaves the filters alone")
+    check(has(surprisePath(films,"one",words,true),"filters=IsPlayed"),"or something seen, once there is nothing new")
+    films.left.choices = {status:["IsPlayed"]}
+    check(surprisePath(films,"one",words,true) = "" and has(surprisePath(films,"one",words,false),"filters=IsPlayed"),"unless someone chose which")
+end sub
+
+sub libraryRowChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    films = {id:"f",name:"Films",collection:"movies"}
+    parts = rowParts("suggestions",films,"one",words)
+    check(parts.count() = 3 and parts[0].kind = "continue_watching" and has(parts[0].path,"parentId=f") and parts[2].kind = "advice","films suggest what was begun, what is new and what is alike")
+    parts = rowParts("suggestions",{id:"s",name:"Series",collection:"tvshows"},"one",words)
+    check(parts.count() = 4 and parts[1].kind = "next_up" and parts[3].kind = "watched","series have the next episodes as well")
+    check(rowParts("suggestions",{id:"m",name:"Music",collection:"music"},"one",words).count() = 6,"music has six rows")
+    advice = adviceRows([{baselineItemName:"Hero",recommendationType:"SimilarToRecentlyPlayed",items:[{id:"a",name:"A"},{id:"b"}]},{baselineItemName:"Jo",recommendationType:"HasDirectorFromRecentlyPlayed",items:[]},7],words)
+    check(advice.count() = 2 and advice[0].title = words.because_watched.replace("{name}","Hero") and advice[0].items.count() = 1 and advice[1].title = words.directed_by.replace("{names}","Jo"),"each row says why it is there")
+    found = lastSeries({items:[{seriesId:"1",seriesName:"One"},{seriesId:"1"},{seriesId:"2"},{},{seriesId:"3"},{seriesId:"4"}]})
+    check(found.last.count() = 3 and found.last[0].name = "One" and found.known.count() = 4,"the three series watched last lead to others")
+    rows = [titleRow("like","One","poster",[{id:"1"},{id:"5"},{id:"6"},{id:"7"},{id:"8",userData:{played:true}}]),titleRow("like","Two","poster",[{id:"5"},{id:"6"},{id:"9"}])]
+    rows = siftRows(rows,found.known)
+    check(rows.count() = 1 and rows[0].items.count() = 3,"what someone knows is no suggestion, and a short row is no help")
+    genres = genreRows([{id:"g",name:"Drama"},{id:"h"}],films,"one",words)
+    check(genres.count() = 1 and genres[0].items[0].type = "All" and has(genres[0].path,"genreIds=g") and has(genres[0].path,"limit=12"),"a genre begins with the way to all of it")
+    days = dayRows([{id:"a",name:"A",premiereDate:"2026-12-30T00:00:00Z"},{id:"b",name:"B",premiereDate:"2026-12-30T21:00:00Z"},{id:"c",name:"C",premiereDate:"2026-12-31T00:00:00Z"},{id:"d",name:"D"}])
+    check(days.count() = 2 and days[0].items.count() = 2 and days[1].day = "2026-12-31","each day has a row")
 end sub
 
 sub searchChecks()
@@ -429,7 +557,7 @@ sub searchChecks()
     check(dialPage({items:bad},{term:"94",mask:"dd"}).items.count() = 0,"only named films and series with an ID can suggest a word")
     check(resultRows([{kind:"numbers",items:bad}],"wi",words,0).count() = 0,"an untyped number match never becomes a selectable card")
     for each start in [0,150]
-        path = searchPath("numbers",{id:"library",series:false},"one",start)
+        path = searchPath("numbers",{id:"library",collection:"movies"},"one",start)
         grouped = [{id:"set",type:"BoxSet",name:"Animation"}]
         if instr(1,path,"collapseBoxSetItems=false") > 0 then grouped = [{id:"film",type:"Movie",name:"Wing It!"}]
         check(dialPage({items:grouped},{term:"94",mask:"dd"}).items.count() = 1,"a grouped film is found by its own digits on every page")
@@ -447,7 +575,7 @@ sub searchChecks()
         history = searchHistory(history,i.toStr())
     end for
     check(history.count() = 10 and history[9] = "3", "only the ten most recent searches stay with the person")
-    check(searchKinds({series:false},true).count() = 1 and instr(1,searchPath("suggestions",{id:"films",series:false},"one"),"Movie,Series") = 0, "a films library asks for film suggestions alone")
+    check(searchKinds({collection:"movies"},true).count() = 1 and instr(1,searchPath("suggestions",{id:"films",collection:"movies"},"one"),"Movie,Series") = 0, "a films library asks for film suggestions alone")
     film = {Name:"Wing It!",Id:"w",Type:"Movie"}
     other = {Name:"Spring",Id:"s",Type:"Movie"}
     f = {focus:"history",recent:2,history:["one","two"],reading:"",parts:[{kind:"suggestions",items:[film]}]}
@@ -473,7 +601,7 @@ sub searchChecks()
     check(pictureOf(song,false) = "/Items/album/Images/Primary?tag=cover&", "a song uses the cover of its own album")
     stream = songStream("https://test","a","device")
     check(instr(1,stream,"/Audio/a/stream.mp3?") > 0 and instr(1,stream,"api_key") = 0, "a song asks for an MP3 stream with credentials kept in the header")
-    check(searchKinds({series:true},false).join(",") = "Series,Episode", "a series library keeps other places out until Everywhere")
+    check(searchKinds({collection:"tvshows"},false).join(",") = "Series,Episode", "a series library keeps other places out until Everywhere")
 end sub
 
 sub guideChecks()
@@ -561,7 +689,7 @@ sub tunerChecks()
     check(liveList(playlist,base).length = 4.5, "only the time in listed pieces can be played")
     check(liveList("Not ready",base).length = 0, "an empty channel can be tried again before handing it to the player")
     places = rokuLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
-    check(places[1].live and places[2].series,"Live TV keeps its place between the person's libraries")
+    check(places[1].live and places[2].collection = "tvshows","Live TV keeps its place between the person's libraries")
     names = {guide:"Guide",programmes:"Shows",channels:"Channels",recordings:"Saved",schedule:"Planned",series:"Series"}
     watcher = {words:names,place:2,tab:"guide",filled:{}}
     check(liveTabs(watcher).count() = 3,"whoever may not record finds no empty places")
@@ -713,7 +841,7 @@ sub playlistChecks()
     left = {unplayedItemCount:3}
     check(unwatchedIn({type:"BoxSet",userData:left}) = 3 and unwatchedIn({type:"Playlist",mediaType:"Video",userData:left}) = 3,"collections and playlists say how much is left")
     check(unwatchedIn({type:"Playlist",mediaType:"Audio",userData:left}) = invalid and unwatchedIn({type:"Movie",userData:left}) = invalid and unwatchedIn({type:"Series"}) = invalid,"music does not")
-    check(gridShape({kind:"Playlist"}) = "square" and gridShape({kind:"BoxSet"}) = "poster" and gridShape({}) = "poster","playlists have square covers")
+    check(listShape(openedList({id:"p",collection:"playlists"},6)) = "square" and listShape(openedList({id:"b",collection:"boxsets"},7)) = "poster","playlists have square covers")
     check(afterChange("a h b c","h",{item:"b",first:1}) = "a h c","a hidden title stays when another is taken out")
     job = {document:"playlist",user:"a",edit:{list:"l",item:"b",first:1}}
     check(playlistAnswer(job,500,invalid) = 502,"without the order nothing is changed")
@@ -778,10 +906,10 @@ sub answerChecks()
     for each views in [[],[{id:"a",name:"Films",collectionType:"movies"}]]
         check(not completePlaces({libraries:views}) and completePlaces({libraries:views,allLibraries:true}),"an older plugin always needs UserViews")
     end for
-    parent = libraryList({},7)
-    parent.heart = true
+    parent = {heart:true,pages:{}}
     libraryChanging(parent,"favorite","songMark",7)
-    child = contentGrid(parent,{id:"one",name:"Playlist",type:"Playlist"})
+    child = openedList({id:"one",collection:"movies"},7)
+    child.parent = parent
     check(not librarySettled(child,"songMark",7) and parent.changes.count() = 0,"a song reply releases the retained heart without refreshing its child")
     entries = [{id:"one",name:"One",type:"Audio"},{id:"other",name:"Other",type:"UnknownKind"},{id:"three",name:"Three",type:"Movie"}]
     child.pages["0"] = {items:entries}
@@ -873,15 +1001,11 @@ function london(stamp as integer) as integer
 end function
 
 sub musicChecks()
-    words = {sort_added:"albums",sort_heard:"played",sort_most_heard:"often",favorite_artists:"artists",favorite_albums:"liked",favorite_songs:"songs"}
-    genre = musicQueries("room","person",6,48)[0]
-    check(instr(1,genre,"/Genres?") = 1 and instr(1,genre,"&parentId=room&") > 0,"genres use the music folder on both servers")
-    paths = musicQueries("room","person",0,0)
+    paths = musicQueries("room","person")
     check(paths.count() = 6 and instr(1,paths[0],"/Items/Latest") = 1 and instr(1,paths[1],"DatePlayed") > 0,"music suggestions start with the new albums and recently played songs")
     check(instr(1,paths[3],"/Artists?") = 1 and instr(1,paths[4],"isFavorite=true") > 0,"the last three shelves are favourites")
-    for tabIndex = 1 to 6
-        path = musicQueries("room","person",tabIndex,48)[0]
-        check(instr(1,path,"userId=person") > 0 and instr(1,path,"startIndex=48&limit=48") > 0,"music lists take one page for this person")
+    for each path in paths
+        check(has(path,"userId=person") and has(path,"parentId=room") and has(path,"limit=20"),"each belongs to this person and this library")
     end for
     a = {id:"a",name:"A",type:"Audio",artists:[invalid,"Artist"]}
     b = {id:"b",name:"B",type:"Audio"}
@@ -889,10 +1013,6 @@ sub musicChecks()
     album = {id:"album",name:"Album",type:"MusicAlbum"}
     tracks = musicCards([a,b,c,album,{name:"no id"},invalid],true)
     check(tracks.count() = 3 and a.artists.count() = 1,"a queue contains only named songs")
-    shelves = musicRows([[album],tracks,invalid,[],[],[]],words,0,6)
-    check(shelves.count() = 2 and shelves[1].title = "played","a missing shelf leaves the others in place")
-    check(musicRows([tracks],words,5,2).count() = 2,"the last partial row is shown")
-    check(instr(1,genreSongs({id:"g"},"person",50),"startIndex=50") > 0,"a genre continues after the first fifty songs")
     song = {server:"server",rate:"192000",plan:{session:"same"},item:b,offset:28,node:{position:5}}
     check(instr(1,songAddress(song,"device"),"playSessionId=same&startTimeTicks=280000000") > 0,"a jump continues the same song at the requested time")
     check(songPoint(song) = 33,"the reported position includes the part before the jump")
@@ -1368,7 +1488,7 @@ sub recordRules()
     atmos = {type:"Audio",codec:"eac3",audioSpatialFormat:"DolbyAtmos",channels:6,bitRate:1540000}
     check(songBadges([{mediaStreams:[atmos]}])[0].special and songBadges([{mediaStreams:[atmos]}])[1].text = "1.5 Mbps","sound of cinemas has a colour")
     check(soundName({codec:"pcm_s16le"}) = "PCM" and soundName({codec:"dts",profile:"DTS-HD MA",channels:8}) = "DTS-HD MA 7.1" and soundName({}) = "","kinds of sound are called what people call them")
-    check(recordActions(album,true,words).count() = 4 and recordActions(album,true,words)[1].label = "" and recordActions(artist,true,words)[1].label = "Shuffle" and recordActions(artist,false,words).count() = 1,"without songs only the heart is left")
+    check(recordActions(album,true,words).count() = 4 and recordActions(album,true,words)[1].label = "" and recordActions(artist,true,words)[1].label = "Shuffle" and recordActions(artist,true,words)[3].key = "songs" and recordActions(artist,false,words).count() = 1,"without songs only the heart is left")
     song = songs[0]
     song.albumId = "x"
     song.userData = {isFavorite:true}

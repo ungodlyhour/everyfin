@@ -49,7 +49,15 @@ save the change. If that fails, OK retries and Back keeps the previous list.
 
 Up from the first row or Back from a row leads to the bar. Down on Home opens the top row.
 Right in the bar reaches the libraries in the person's order. OK goes to the grid. Down goes to the
-sections and tools. Right from the last card in a row reaches the letters in a long list.
+tabs and tools. Right from the last card in a row reaches the letters in a long list.
+
+`rules/lists.brs` says which tabs a library has, and which orders, filters and tools each of them.
+It also builds the path for the server. A tab is a list or has rows, which are in `rules/shelves.brs`
+and `components/Shelves.brs`. `components/Lists.brs` has the menus of the tools. How a tab was left stays
+in `m.memory` until the app ends or the person changes. Random lists ask once for the whole order and
+then for each page by its IDs, because the server would mix again for every page. A list over another page,
+such as all with a person, is a grid with a `heading` and its `parent`. `openList` opens it and `leaveList` goes back.
+
 The grid keeps at most three pages of three rows each, with at most four rows of posters.
 A failed page can be retried from the grid. The other controls stay available.
 Poster, letter and number searches all expand collections. A change that can affect membership
@@ -58,7 +66,7 @@ Collections keep the order inside each group. Back from a group returns
 to its poster. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
 of 50 entries and draws only the rows in sight. OK acts when it is let go, because holding it opens
 the menu of an entry. `source/playlists.brs` reads the whole order before it moves or removes anything. The heart before Settings shows up to twenty favourites per kind.
-Mixed folders such as Recordings use their actual name and show their video items.
+Libraries without a kind, such as Recordings, use their actual name and begin with their folders.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
 OK shows the full story. More opens information about the title or its file. Down visits the
@@ -106,7 +114,7 @@ check of what the person can see. A rare name may need several requests.
 
 ## Music
 
-Music opens with suggestions. Browse albums, artists, playlists, songs and genres.
+Music is a library like the others. Its songs are a list from `components/Songs.brs` whose pages come from the grid.
 An album and an artist have pages of their own in `components/Records.brs`, with their songs as rows from
 `components/Songs.brs`. Songs from an instant mix, an artist or for the queue are fetched by `gather` in
 `components/Song.brs` and arrive on whatever page is open by then. Play on an album starts the first song. A queue begins with
@@ -266,7 +274,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Entries,Songs,Records,Programme,Plans,Song,Music,NowPlaying,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Entries,Songs,Records,Programme,Plans,Song,NowPlaying,Preferences,Settings}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists}.brs apps/roku/test/session.brs
 ```
 

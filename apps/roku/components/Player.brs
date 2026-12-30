@@ -70,8 +70,8 @@ sub onVideoState()
         m.playing = true
         if m.plan.subtitle <> invalid then m.video.subtitleTrack = m.plan.subtitle
         reportProgress("")
-        ' Season and shuffle lists omit chapters and preview sheets. Fetch just the episode in use.
-        if m.playItem.type = "Episode" and m.playItem.trickplay = invalid and m.playItem.chapters = invalid
+        ' Lists omit chapters and preview sheets. Fetch just those of the title in use.
+        if (m.playItem.type = "Episode" or m.queue <> invalid) and m.playItem.trickplay = invalid and m.playItem.chapters = invalid
             ask("timeline", "/Items/" + m.plan.source + "?userId=" + m.user)
         end if
     else if state = "paused" or state = "playing"

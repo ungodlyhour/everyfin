@@ -1,10 +1,10 @@
 ' The audio node and its controls belong to the signed-in person, not a page.
-sub listenToSong(item as object, playKey as boolean)
+sub listenToSong(item as object)
     if m.song <> invalid and m.song.item.id = item.id
-        if playKey then controlSong("toggle") else showSong()
-        return
+        controlSong("toggle")
+    else
+        startQueue(musicCards([item],true),0,false)
     end if
-    startQueue(musicCards([item],true),0,not playKey)
 end sub
 
 ' Songs from the server that play now, as they are or mixed, or that join what plays.

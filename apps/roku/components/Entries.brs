@@ -213,7 +213,7 @@ end function
 ' OK was let go on an entry.
 sub entryChosen()
     page = m.details
-    if m.pageName = "title" and recordPage(m.item)
+    if songsHere()
         songChosen()
         return
     end if
@@ -228,9 +228,14 @@ sub entryChosen()
     end if
 end sub
 
+function songsHere() as boolean
+    if m.pageName = "library" then return m.catalog.list <> invalid
+    return m.pageName = "title" and recordPage(m.item)
+end function
+
 sub entryHeld()
     page = m.details
-    if m.pageName = "title" and recordPage(m.item)
+    if songsHere()
         songHeld()
         return
     end if

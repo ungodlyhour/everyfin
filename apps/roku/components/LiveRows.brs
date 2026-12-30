@@ -123,12 +123,13 @@ sub paintLiveRows(view as object)
         if view.remaining > 0
             quietMessage(view,m.words.connecting,"")
         else if view.failed
-            quietMessage(view,m.words.page_failed+chr(10)+m.words.try_again,"refresh")
+            quietMessage(view,m.words.page_failed,"refresh",m.words.try_again)
         else if m.tv.tab = "programmes"
             quietMessage(view,m.words.programmes_empty,"")
         else
             quietMessage(view,emptyWords("recordings"),"")
         end if
+        lightMessage(view,m.tv.focus = "cells")
         return
     end if
     quietMessage(view,"","")
@@ -146,10 +147,7 @@ sub paintLiveRows(view as object)
         if shelf.area.visible
             layoutShelf(shelf,view.rows[i],i,i*extent,i = view.index and m.tv.focus = "cells")
         else
-            for each tile in shelf.tiles
-                tile.poster.uri = ""
-                tile.id = invalid
-            end for
+            clearShelf(shelf)
         end if
     end for
     view.stack.translation = [0,-offset*m.scale]
@@ -192,41 +190,57 @@ sub openLiveCard(item as object, play as boolean)
         return
     end if
     disposeLive()
-    anchor = libraryList({series:false},gridColumns())
-    anchor.place = tv.place
-    anchor.returnToRecordings = true
-    m.grid = anchor
+    m.grid = libraryList({},[{key:"recordings",contents:"Recordings",shape:"wide"}],{})
+    m.grid.place = tv.place
+    m.grid.returnToRecordings = true
     if item.folder = true
-        m.grid = contentGrid(anchor,item)
-        m.grid.view.mixed = true
-        m.grid.view.recordings = item.allRecorded
-        showLibrary()
+        openLibraryCard(item,false)
     else
         openRelated(item,play)
     end if
 end sub
 
-' What stands where a list has nothing, in the middle of what is below the places.
-sub quietMessage(view as object, message as string, icon as string)
+' What stands where a list has nothing, in the middle of what is below the places. OK does the one thing there is to do.
+sub quietMessage(view as object, message as string, icon as string, action = "" as string)
     if view.quiet <> invalid
         if view.quiet.message = message then return
         view.root.removeChild(view.quiet.root)
     end if
-    view.quiet = {message:message,root:view.root.createChild("Group")}
+    view.quiet = {message:message,root:view.root.createChild("Group"),lines:[]}
     if message = "" then return
     s = m.s
-    lines = message.split(chr(10))
+    width = s.canvas.w-2*s.gutter
+    lines = storyLines(message,width,3,m.t.heading)
     line = m.t.heading.height*m.t.heading.fontSize
     height = lines.count()*line
     if icon <> "" then height += s.messageIcon+s.messageGap
+    if action <> "" then height += s.buttonHeight+s.messageGap
     y = view.y+(s.canvas.h-view.y-height)/2
     if icon <> ""
         label(view.quiet.root,chr(m.icons[icon]),(s.canvas.w-s.messageIcon)/2,y,s.messageIcon,m.t.messageIcon)
         y += s.messageIcon+s.messageGap
     end if
     for each text in lines
-        label(view.quiet.root,text,s.gutter,y,s.canvas.w-2*s.gutter,m.t.heading).horizAlign = "center"
+        node = label(view.quiet.root,text,s.gutter,y,width,m.t.heading)
+        node.horizAlign = "center"
+        view.quiet.lines.push(node)
         y += line
+    end for
+    if action = "" then return
+    across = textWidth(action,m.t.label)+2*s.actionInset
+    view.quiet.action = actionButton(view.quiet.root,{key:"remedy",label:action},(s.canvas.w-across)/2,y+s.messageGap)
+end sub
+
+' With nothing to do here, the message itself shows whether the remote is on it.
+sub lightMessage(view as object, lit as boolean)
+    if view.quiet.action <> invalid
+        focusAction(view.quiet.action,lit)
+        return
+    end if
+    ink = m.c.textMuted
+    if lit then ink = m.c.text
+    for each line in view.quiet.lines
+        line.color = ink
     end for
 end sub
 

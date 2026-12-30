@@ -42,11 +42,13 @@ end sub
 
 sub paintPlans(view as object)
     words = ""
+    action = ""
     if view.agenda.entries.count() = 0
         if view.remaining > 0
             words = m.words.connecting
         else if view.failed = true
-            words = m.words.page_failed+chr(10)+m.words.try_again
+            words = m.words.page_failed
+            action = m.words.try_again
         else
             words = emptyWords(m.tv.tab)
         end if
@@ -54,7 +56,8 @@ sub paintPlans(view as object)
     icon = "schedule"
     if m.tv.tab = "series" then icon = "recordSeries"
     if view.remaining > 0 then icon = ""
-    quietMessage(view,words,icon)
+    quietMessage(view,words,icon,action)
+    lightMessage(view,m.tv.focus = "cells")
     paintAgenda(view.agenda,m.tv.focus = "cells")
 end sub
 

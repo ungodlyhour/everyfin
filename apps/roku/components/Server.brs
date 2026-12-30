@@ -66,7 +66,7 @@ sub signedIn(account as object)
     m.find = invalid
     m.libraries = []
     m.grid = invalid
-    m.music = invalid
+    m.memory = {}
     m.gathering = invalid
     m.face = account.face
     m.current = account
@@ -160,10 +160,7 @@ sub useRows(lists as object, complete = true as boolean)
     m.rows = rows
     m.bar = -1
     drawHome(true)
-    if not m.launched
-        m.beaconClock = CreateObject("roTimespan")
-        m.beacon.control = "start"
-    end if
+    beginLaunchClock()
 end sub
 
 sub openTitle(id as string, play as boolean, replaceEpisode = false as boolean)
@@ -276,18 +273,16 @@ sub onReply()
         if m.pageName = "favorites" then favoriteReply(reply,ok)
         return
     end if
-    if kind = "records" or kind = "tracks"
-        musicReply(reply,ok)
-        return
-    end if
     if m.tv <> invalid
         liveReply(reply,ok)
         return
     end if
     if kind = "preferencesFailed"
         if m.pageName = "search" or m.pageName = "settings" then openMenu(m.words.people_save_failed,[])
-    else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"
+    else if kind = "library" or kind = "mixed" or kind = "beforeLetter" or kind = "ownLetter"
         if m.pageName = "library" then libraryReply(reply,ok)
+    else if kind = "shelf" or kind = "genreRow" or kind = "offered" or kind = "playList" or kind = "surprise"
+        if m.pageName = "library" then listReply(reply,ok)
     else if kind = "videoMark" or kind = "segments" or kind = "timeline"
         if m.pageName = "video" then playerReply(kind, ok, data)
     else if kind = "pinIdentity"
@@ -316,7 +311,7 @@ sub onReply()
         if m.pageName = "search" then searchReply(reply,ok)
     else if kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle"
         showReply(reply, ok)
-    else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark" or kind = "browse"
+    else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark"
         titleReply(reply, ok)
     else if kind = "entries" or kind = "entryRight" or kind = "lineup" or kind = "entryChange"
         if m.item <> invalid and entryList(m.item) then entriesReply(reply,ok)
@@ -441,6 +436,12 @@ sub returnToTitle()
     m.queue = invalid
     m.playItem = invalid
     m.autoPlay = false
+    ' What was played from a list has no page to go back to.
+    if m.item = invalid
+        m.turn++
+        showLibrary()
+        return
+    end if
     if m.details <> invalid and m.details.playOnly = true then m.details = invalid
     if (seriesTitle(m.item) or (m.item.type = "Episode" and m.item.seriesId <> invalid)) and (m.details = invalid or m.details.loading <> invalid)
         waiting()

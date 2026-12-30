@@ -14,18 +14,17 @@ function rokuLibraries(answer as dynamic) as object
         else
             continue for
         end if
-        if kind = "" or kind = "unknown" then places.push({id:view.id,name:view.name,mixed:true,series:false})
-        if kind = "boxsets" then places.push({id:view.id,name:view.name,kind:"BoxSet",series:false})
-        if kind = "playlists" then places.push({id:view.id,name:view.name,kind:"Playlist",series:false})
-        if kind = "music" then places.push({id:view.id,name:view.name,music:true})
+        if kind = "" or kind = "unknown" then places.push({id:view.id,name:view.name,collection:"mixed"})
         if kind = "livetv" then places.push({id:view.id,name:view.name,live:true})
-        if kind = "movies" or kind = "tvshows" then places.push({id:view.id, name:view.name, series:kind = "tvshows"})
+        if kind = "movies" or kind = "tvshows" or kind = "boxsets" or kind = "playlists" or kind = "music" then places.push({id:view.id,name:view.name,collection:kind})
     end for
     return places
 end function
 
-function libraryList(view as object, columns as integer) as object
-    return {view:view, columns:columns, section:0, tool:0, focus:"bar", order:"SortName", descending:false, filter:"", names:true, letter:0, pages:{}, index:0, size:columns * 3}
+function libraryList(view as object, sections as object, memory as object) as object
+    grid = {view:view,sections:sections,memory:memory,focus:"bar",letter:0}
+    useSection(grid,0)
+    return grid
 end function
 
 ' How much of a series, a collection or a playlist of films is left to watch.
@@ -35,19 +34,6 @@ function unwatchedIn(item as object) as dynamic
     return item.userData.unplayedItemCount
 end function
 
-function gridShape(view as object) as string
-    if view.kind = "Playlist" then return "square"
-    return "poster"
-end function
-
-function contentGrid(parent as object, item as object) as object
-    grid = libraryList({contents:item.type,series:false,id:item.id,name:item.name},parent.columns)
-    grid.place = parent.place
-    grid.parent = parent
-    grid.focus = "cards"
-    return grid
-end function
-
 function favoriteQueries(user as string) as object
     kinds = ["Movie","Series","Season","Episode","BoxSet","Playlist","Studio","Person","MusicArtist","MusicAlbum","Audio","TvChannel"]
     paths = []
@@ -55,31 +41,6 @@ function favoriteQueries(user as string) as object
         paths.push({kind:kind,path:searchPath(kind,invalid,user,0,true)})
     end for
     return paths
-end function
-
-function listPath(grid as object, user as string, start as integer, range = "" as string) as string
-    paging = "&enableTotalRecordCount=true&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1&startIndex=" + start.toStr() + "&limit=" + grid.size.toStr()
-    if grid.view.recordings = true then return "/LiveTv/Recordings?userId="+user+"&isInProgress=false"+paging
-    if grid.view.contents = "Playlist" then return "/Playlists/"+grid.view.id+"/Items?userId="+user+paging
-    if grid.view.contents = "BoxSet" then return "/Items?userId="+user+"&parentId="+grid.view.id+"&includeItemTypes=Movie,Series,Season,Episode,MusicAlbum,Audio&collapseBoxSetItems=false"+paging
-    kind = "Movie"
-    if grid.view.series then kind = "Series"
-    if grid.view.mixed = true then kind = "Movie,Series,Episode,Video,Recording"
-    path = "/Items?userId=" + user
-    if grid.view.kind <> invalid
-        kind = grid.view.kind
-    else
-        path += "&parentId=" + grid.view.id
-    end if
-    path += "&recursive=true&collapseBoxSetItems=false&includeItemTypes=" + kind
-    if grid.section = 1 then path += "&isFavorite=true"
-    if grid.filter <> "" then path += "&filters=" + grid.filter
-    if grid.starts = "#" then path += "&nameLessThan=A"
-    if grid.starts <> invalid and grid.starts <> "#" then path += "&nameStartsWith=" + grid.starts
-    if range <> "" then return path + "&enableTotalRecordCount=true&limit=1&enableImages=false&" + range
-    path += "&sortBy=" + grid.order + "&sortOrder="
-    if grid.descending then path += "Descending" else path += "Ascending"
-    return path + paging
 end function
 
 function pageKey(grid as object, index as integer) as string
@@ -94,35 +55,54 @@ function gridCard(grid as object, index as integer) as dynamic
     return item
 end function
 
-sub libraryChanging(grid as dynamic, field as string, kind as string, turn as integer)
-    if grid = invalid then return
+' Whether a title can come or go in a list when it is marked. Rows of suggestions follow what was watched.
+function dependsOn(grid as object, field as string) as boolean
+    section = grid.sections[grid.section]
+    if section.rows = true then return section.key = "suggestions"
+    status = itemsOf(grid.left.choices.status)
     if field = "favorite"
-        if grid.section <> 1 and grid.heart <> true then return
-    else if grid.filter = ""
-        return
+        if section.only = "IsFavorite" or itemsOf(grid.left.choices.liked).count() > 0 then return true
+        for each value in status
+            if value = "IsFavorite" then return true
+        end for
+        return false
     end if
-    ' An insertion or removal changes every later offset, including prefetched pages.
-    if grid.changes = invalid then grid.changes = {}
-    grid.changes[kind + turn.toStr()] = true
-    grid.pages = {}
-    grid.total = invalid
-    grid.jump = invalid
+    for each value in status
+        if value <> "IsFavorite" then return true
+    end for
+    return grid.left.order = "played" or grid.left.order = "plays"
+end function
+
+sub libraryChanging(grid as dynamic, field as string, kind as string, turn as integer)
+    while grid <> invalid
+        if grid.heart = true or dependsOn(grid,field)
+            ' An insertion or removal changes every later offset, including prefetched pages.
+            if grid.changes = invalid then grid.changes = {}
+            grid.changes[kind + turn.toStr()] = true
+            grid.pages = {}
+            grid.total = invalid
+            grid.jump = invalid
+            grid.stale = true
+        end if
+        grid = grid.parent
+    end while
 end sub
 
 function librarySettled(grid as dynamic, kind as string, turn as dynamic) as boolean
     if turn = invalid then return false
     key = kind + turn.toStr()
+    settled = false
     visible = true
     origin = grid
     while origin <> invalid
         if origin.changes <> invalid and origin.changes.doesExist(key)
             origin.changes.delete(key)
-            return origin.changes.count() = 0 and visible
+            if visible then settled = origin.changes.count() = 0
         end if
         origin = origin.parent
         visible = false
     end while
-    return false
+    return settled
 end function
 
 function pageWindow(grid as object) as object
@@ -163,28 +143,9 @@ end function
 
 function letterPlace(grid as object, preceding as integer, own as integer) as integer
     index = preceding
-    if grid.descending then index = grid.total - preceding - own
+    if grid.left.descending = true then index = grid.total - preceding - own
     if index >= grid.total then index = grid.total - 1
     return intAtLeast(index,0)
-end function
-
-function libraryTools(grid as object, words as object) as object
-    arrow = "ascending"
-    if grid.descending then arrow = "descending"
-    order = words.sort_name
-    if grid.order = "DateCreated" then order = words.sort_added
-    if grid.order = "PremiereDate" then order = words.sort_released
-    filter = words.filter
-    if grid.filter <> "" then filter = words.filter_count.replace("{count}", "1")
-    look = {key:"look",label:"",icon:"look"}
-    if grid.parent <> invalid or grid.view.recordings = true then return [look]
-    actions = [
-        {key:"sort",label:words.sort + ": " + order,icon:arrow}
-        {key:"filter",label:filter,icon:"filter"}
-        look
-    ]
-    if grid.view.kind = invalid and grid.view.mixed <> true then actions.push({key:"search",label:"",icon:"search"})
-    return actions
 end function
 
 function retryGridPage(grid as object, page as dynamic) as boolean

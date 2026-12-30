@@ -7,8 +7,6 @@ sub leaveTitle()
             showSearch()
         else if m.grid <> invalid
             showLibrary()
-        else if m.music <> invalid
-            showMusic()
         else
             drawHome()
         end if
@@ -51,22 +49,23 @@ sub nextExample()
 end sub
 
 sub titleReply(reply as object, ok as boolean)
-    if m.pageName <> "title" and not ((m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library") and reply.kind = "browse") then return
+    if m.pageName <> "title" and not (m.pageName = "library" and reply.kind = "mark") then return
     page = m.details
     if reply.kind = "mark"
-        request = m.detailsView.mark
-        m.detailsView.mark = invalid
+        view = markingView()
+        request = view.mark
+        view.mark = invalid
         if not ok
             openMenu(m.words.page_failed, [])
             return
         end if
         applyMark(request.item, request)
-        if entryList(m.item) then return
         if request.item.type = "Audio"
             numberEntry(request.item)
             paintSongs()
             return
         end if
+        if entryList(m.item) then return
         if seriesTitle(m.item) and request.key = "watched"
             markEpisodes(page, m.item)
             if m.item.type = "Season"
@@ -85,23 +84,6 @@ sub titleReply(reply as object, ok as boolean)
         syncCard(m.item, false)
         updateEnding()
         drawActions(request.key)
-        return
-    else if reply.kind = "browse"
-        menu = m.menu
-        if menu = invalid or menu.serial <> reply.index then return
-        if not ok
-            openMenu(m.words.page_failed, [])
-        else
-            matches = []
-            for each item in itemsOf(reply.data)
-                if validCard(item) and (playable(item) or seriesTitle(item) or item.type = "Audio" or item.type = "Program" or recordPage(item)) then matches.push(item)
-            end for
-            if matches.count() = 0
-                openMenu(m.words.nothing_found, [])
-            else
-                openMenu(menu.title, matches)
-            end if
-        end if
         return
     else if reply.kind = "soon"
         page.tvReady = true
@@ -144,10 +126,15 @@ sub syncCard(item as object, played = true as boolean)
     if m.find <> invalid then updateCards(m.find.rows, item)
     if m.grid <> invalid
         if played and m.lastStop <> invalid then libraryChanging(m.grid,"watched","progress",m.lastStop)
-        for each key in m.grid.pages
-            page = m.grid.pages[key]
-            if page.items <> invalid then updateCards([page], item)
-        end for
+        grid = m.grid
+        while grid <> invalid
+            if grid.rows <> invalid then updateCards(grid.rows, item)
+            for each key in grid.pages
+                page = grid.pages[key]
+                if page.items <> invalid then updateCards([page], item)
+            end for
+            grid = grid.parent
+        end while
     end if
     if played and m.rows.count() > 0
         kept = afterPlayback(m.rows, item)
@@ -179,24 +166,20 @@ sub openRelated(card as object, play as boolean)
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return
     end if
+    ' A song on its own is where a mix starts.
     if card.type = "Audio"
-        listenToSong(card,play)
+        if play then listenToSong(card) else gather(mixPath(card,m.user),"")
         return
     end if
-    if m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library"
-        path = searchGroupPath(card,m.user)
-        if path <> ""
-            openMenu(card.name,[{name:m.words.connecting}])
-            ask("browse",path,invalid,m.menuSerial)
-            return
-        end if
+    if card.type = "BoxSet" or card.type = "Studio"
+        openLibraryCard(card,play)
+        return
     end if
-    query = invalid
-    if card.type = "Group" or card.type = "Studio" then query = card.query
+    query = ""
+    if card.type = "Group" then query = card.query
+    if card.type = "Group" and usableText(card.tag) then query += card.tag.encodeUriComponent()
     if card.type = "Person" then query = "personIds=" + card.id
-    if not usableText(query) then return
-    openMenu(card.name, [{name:m.words.connecting}])
-    ask("browse", relatedPath(50, "sortBy=SortName&" + query), invalid, m.menuSerial, card)
+    if query <> "" then openList(listPage(m.grid,{name:card.name},subjectSection(card.name),{}),query)
 end sub
 
 sub closeMenu()
@@ -281,16 +264,12 @@ function menuKey(key as string) as boolean
         selected = menu.choices[menu.index]
         closeMenu()
         if selected <> invalid
-            if m.pageName = "library" and selected.key <> invalid
-                applyLibraryOption(selected)
-            else if selected.track <> invalid
+            if selected.track <> invalid
                 selectTrack(selected)
             else if selected.entry <> invalid
                 useSong(selected,menu.about)
             else if selected.key <> invalid
                 showAbout(selected.key = "file")
-            else if playable(selected) or seriesTitle(selected) or selected.type = "Audio" or selected.type = "Program" or recordPage(selected)
-                openRelated(selected, key = "play")
             end if
         end if
     else

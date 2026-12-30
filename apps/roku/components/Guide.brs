@@ -95,10 +95,13 @@ function wallTime(stamp as integer) as integer
 end function
 
 function dayName(stamp as integer) as string
+    now = CreateObject("roDateTime").asSeconds()
+    if m.tv <> invalid then now = m.tv.now
     day = CreateObject("roDateTime")
     day.fromSeconds(stamp)
     day.toLocalTime()
-    difference = localDate(day.asSeconds())-localDate(wallTime(m.tv.now))
+    difference = localDate(day.asSeconds())-localDate(wallTime(now))
+    if difference = -86400 then return m.words.yesterday
     if difference = 0 then return m.words.today
     if difference = 86400 then return m.words.tomorrow
     return dayText(day.getDayOfWeek(),day.getDayOfMonth(),day.getMonth(),m.words)

@@ -248,6 +248,15 @@ def read(client=CLIENT):
         sectionInset=measure("components/tabbed_view", r"const SizedBox\(height: (\d+)\)", "section spacing"),
         toolGap=measure("screens/item_list_view", r"const SizedBox\(height: (\d+)\)", "tool spacing"),
         lettersFrom=measure("screens/item_list_view", r"_lettersFrom = (\d+);", "letters threshold"),
+        headingGap=measure("screens/item_list_view", r"textBaseline: TextBaseline.alphabetic,\s+spacing: (\d+)", "space beside the title of a list"),
+        musicTitleGap=measure("screens/music/music_list_view", r"copyWith\(bottom: (\d+)\),\s+child: Text\(title", "space below the title of a list of music"),
+        musicToolGap=measure("screens/music/music_list_view", r"copyWith\(bottom: (\d+)\),\s+child: Row", "space below the tools of a list of music"),
+        songsEnd=measure("screens/music/song_list", r"inset: SongRow.inset\).copyWith\(bottom: (\d+)\)", "space below a list of songs"),
+        cornerWidth=measure("screens/screen_corner", r"class _Person [\s\S]*?static const width = (\d+)\.0;", "person in the corner")
+        + measure("screens/screen_corner", r"static const _gap = (\d+)\.0;", "space beside the corner"),
+        namedInset=measure(card, r"padding: const EdgeInsets.all\((\d+)\),\s+alignment", "margin of a name as a picture"),
+        allIcon=measure("components/shelf_row", r"Icon\(AppIcons.look, size: (\d+)", "icon of the way to a whole row"),
+        allGap=measure("components/shelf_row", r"spacing: (\d+),\s*children: \[\s*Icon\(AppIcons.look", "space below that icon"),
         rail=measure("components/letter_rail", r"_seenWidth = (\d+)\.0;", "letters width"),
     )
     sizes.update(
@@ -469,6 +478,7 @@ def read(client=CLIENT):
     typefaces["digit"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.1", "key digits"), height=1.1)
     typefaces["alphabet"] = dict(typefaces["label"], fontSize=measure(keyboard, r"label.copyWith\(fontSize: (\d+), height: 1.2", "pad letters"), height=1.2)
     typefaces["messageIcon"] = dict(typefaces["icon"], fontSize=sizes["messageIcon"], color=palette["textMuted"])
+    typefaces["all"] = dict(typefaces["icon"], fontSize=sizes["allIcon"])
     typefaces["planMark"] = dict(typefaces["icon"], fontSize=sizes["planMark"], color=palette["recording"])
     typefaces["optionIcon"] = dict(typefaces["icon"], fontSize=sizes["optionIcon"])
     typefaces["missing"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"< _large => (\d+)", "missing picture icon"), color=palette["textMuted"])

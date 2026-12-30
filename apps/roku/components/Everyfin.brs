@@ -25,6 +25,7 @@ sub init()
     m.find = invalid
     m.libraries = []
     m.grid = invalid
+    m.memory = {}
     m.posters = []
     m.sending = false
     m.address = ""
@@ -82,7 +83,7 @@ sub forgetAccount()
     m.current = invalid
     m.sync = invalid
     m.options = invalid
-    m.music = invalid
+    m.memory = {}
     m.gathering = invalid
     m.token = ""
     m.user = invalid
@@ -125,6 +126,13 @@ function letGo(key as string) as boolean
     return true
 end function
 
+' The first page counts as shown once its pictures are here, or after a while.
+sub beginLaunchClock()
+    if m.launched or m.beaconClock <> invalid then return
+    m.beaconClock = CreateObject("roTimespan")
+    m.beacon.control = "start"
+end sub
+
 sub checkPictures()
     loaded = 0
     pending = 0
@@ -150,7 +158,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
     dropHold()
     if m.song <> invalid and songKey(key) then return true
     if m.tv <> invalid then return liveKey(key)
-    if m.pageName = "music" then return musicKey(key)
     if m.change <> invalid
         if m.change.checking <> invalid and key = "back"
             m.change = invalid
@@ -206,8 +213,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
             showSearch()
         else if m.grid <> invalid
             showLibrary()
-        else if m.music <> invalid
-            showMusic()
         else if m.rows.count() > 0
             drawHome()
         else if m.token = ""

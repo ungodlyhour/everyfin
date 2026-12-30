@@ -62,6 +62,11 @@ sub main()
     entryPageChecks()
     longQueueChecks()
     recordPageChecks()
+    listPageChecks()
+    listMenuChecks()
+    aboutListChecks()
+    rowPageChecks()
+    songListChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -664,19 +669,17 @@ sub filteredLibraryChecks()
     m.find = invalid
     m.rows = []
     for each origin in ["mark","videoMark","songMark","stationMark"]
-        m.grid = libraryList({},7)
-        m.grid.heart = true
+        m.grid = {heart:true,pages:{},index:0,size:7}
         ask(origin,"/item",invalid,0,markRequest({id:"a"},"favorite"))
         check(pageWindow(m.grid).count() = 0 and librarySettled(m.grid,origin,m.turn),"the heart waits for the "+origin+" change after Back")
     end for
     for each kind in ["favorite","watched","playback"]
-        g = libraryList({id:"films",series:false},1)
+        films = {id:"films",name:"Films",collection:"movies"}
+        g = libraryList(films,librarySections(films,m.words),{})
+        g.columns = 1
+        g.size = 3
         m.grid = g
-        g.filter = "IsUnplayed"
-        if kind = "favorite"
-            g.filter = ""
-            g.section = 1
-        end if
+        if kind = "favorite" then useSection(g,2) else g.left.choices = {status:["IsUnplayed"]}
         g.total = 5
         g.index = 3
         g.pages["0"] = {items:[]}
@@ -813,7 +816,15 @@ function panel(parent as object,x as float,y as float,w as float,h as float) as 
 end function
 
 function anyNode() as object
-    return {createChild:childNode,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+    return {createChild:childNode,getChildCount:noChildren,subtype:plainKind,setHttpAgent:ignoreFields,unobserveField:ignoreField,position:0,removeChild:removeSound,appendChild:removeSound,addFields:ignoreFields,observeField:ignoreFields2,visible:true,translation:[0,0]}
+end function
+
+function noChildren() as integer
+    return 0
+end function
+
+function plainKind() as string
+    return "Group"
 end function
 
 function childNode(kind as string) as object
@@ -1429,11 +1440,11 @@ sub openAlbum(kind as string)
     m.top.removeChild = removeSound
     m.top.createChild = childNode
     m.info = {getRandomUUID:oneSession}
-    m.pageName = "music"
     m.item = invalid
     m.trail = []
     m.find = invalid
-    m.music = {place:3,tab:0,focus:"cards",rows:[],row:0,remaining:0,failed:0}
+    m.memory = {}
+    openLibraryFixture("music")
     m.opened = invalid
     openTitle("x",false)
     onReplyOf("title",{id:"x",name:"X",type:kind,albumArtists:[{id:"a",name:"Ann"}],genres:["Folk"]})
@@ -1542,7 +1553,7 @@ sub recordPageChecks()
     leaveTitle()
     check(m.item.id = "x" and m.details.section = 0 and m.pageName = "title","Back leads to this one")
     leaveTitle()
-    check(m.pageName = "music" and m.music.place = 3,"and then to the music")
+    check(m.pageName = "library" and m.grid.view.collection = "music","and then to the music")
     openAlbum("MusicAlbum")
     onReplyOf("songs",invalid)
     check(m.pageName = "error","an album without its songs is an error")
@@ -1550,7 +1561,7 @@ sub recordPageChecks()
     onReplyOf("songs",songsFixture(9))
     page = m.details
     view = m.detailsView
-    check(page.rows[0].kind = "songs" and page.rows[0].items.count() = 5 and view.buttons.count() = 4,"an artist shows five songs")
+    check(page.rows[0].kind = "songs" and page.rows[0].items.count() = 5 and view.buttons.count() = 5,"an artist shows five songs")
     titleKey("down")
     check(page.section = 1 and view.list.lit,"they are below the buttons")
     titleKey("left")
@@ -1565,6 +1576,10 @@ sub recordPageChecks()
     m.top.request = {}
     titleKey("play")
     check(instr(1,m.top.request.url,"artistIds=x&sortBy=Album") > 0,"Play takes everything of an artist")
+    recordAction("songs")
+    check(m.pageName = "library" and m.grid.heading = "X" and m.catalog.list <> invalid and instr(1,m.top.request.url,"artistIds=x") > 0,"all songs of an artist are a list")
+    libraryKey("back")
+    check(m.pageName = "title" and m.item.id = "x","Back leads to the artist")
     openAlbum("MusicArtist")
     onReplyOf("songs",invalid)
     check(m.pageName = "title" and m.detailsView.buttons.count() = 1,"an artist without songs still has a page")
@@ -1577,7 +1592,7 @@ sub recordPageChecks()
     m.item = invalid
     m.details = invalid
     m.detailsView = invalid
-    m.music = invalid
+    m.grid = invalid
 end sub
 
 sub longQueueChecks()
@@ -1626,6 +1641,357 @@ sub longQueueChecks()
     m.mix = invalid
     m.item = invalid
     m.details = invalid
+end sub
+
+sub openLibraryFixture(collection as string)
+    m.libraries = [{id:"l",name:"Library",collection:collection}]
+    m.pageName = "home"
+    m.menu = invalid
+    m.detailsView = invalid
+    openLibrary(2)
+end sub
+
+' A page of titles, with a number for all of them.
+sub givePage(first as string, count as integer, total as integer, kind = "Movie" as string, start = 0 as integer)
+    items = []
+    for i = 0 to count-1
+        items.push({id:first+i.toStr(),name:first+i.toStr(),type:kind,userData:{},imageTags:{}})
+    end for
+    onReplyOf("library",{items:items,totalRecordCount:total},start)
+end sub
+
+sub pressAll(keys as string)
+    for each key in keys.split(" ")
+        libraryKey(key)
+    end for
+end sub
+
+sub useKey(key as string)
+    for i = 0 to m.catalog.buttons.count()-1
+        if m.catalog.buttons[i].key = key then m.grid.tool = i
+    end for
+    m.grid.focus = "tools"
+    libraryKey("OK")
+end sub
+
+function asked() as string
+    if m.top.request.url = invalid then return ""
+    return m.top.request.url
+end function
+
+sub listPageChecks()
+    m.memory = {}
+    openLibraryFixture("movies")
+    g = m.grid
+    check(m.pageName = "library" and m.catalog.tabs.count() = 7 and g.focus = "bar" and m.catalog.buttons.count() = 4,"a library opens with its tabs and tools")
+    givePage("f",14,60)
+    check(m.catalog.buttons.count() = 7 and m.catalog.count.text = "60 items" and m.catalog.rail.visible,"the other tools and the letters come with the titles")
+    pressAll("down down")
+    check(g.focus = "tools" and g.tool = 0,"down leads past the tabs to the tools")
+    pressAll("down right down")
+    check(g.focus = "cards" and g.index = 8,"and to the titles")
+    pressAll("up up")
+    check(g.focus = "tools","up leads back to the tools")
+    pressAll("up right right")
+    check(g.focus = "tabs" and g.sections[g.section].key = "favorites" and instr(1,asked(),"filters=IsFavorite") > 0,"the tabs change as the highlight moves")
+    givePage("x",0,0)
+    check(m.catalog.quiet.message = m.words.library_empty and m.catalog.quiet.action = invalid,"an empty list says so")
+    pressAll("down down")
+    check(g.focus = "tools","there is nothing below the tools then")
+    onReplyOf("library",invalid)
+    check(m.catalog.quiet.message = m.words.page_failed and m.catalog.quiet.action <> invalid,"a failure can be tried again")
+    g.total = invalid
+    pressAll("down OK")
+    check(instr(1,asked(),"startIndex=0") > 0 and m.grid.pages["0"].pending = true,"OK does that")
+    pressAll("back back")
+    check(m.pageName = "home" or m.pageName = "people","Back leads to the places and then to Home")
+    openLibraryFixture("movies")
+    givePage("f",14,14)
+    pressAll("down down down")
+    openLibraryCard({id:"b",name:"Set",type:"BoxSet"},false)
+    check(m.grid.heading = "Set" and m.grid.focus = "cards" and instr(1,asked(),"parentId=b") > 0,"a collection has its name above its titles")
+    givePage("s",2,2)
+    libraryKey("back")
+    check(m.grid.view.id = "l" and m.grid.focus = "cards" and m.grid.pages.count() = 1,"Back leads to the same place in the list")
+    m.grid = invalid
+end sub
+
+' A device that plays what there is.
+function deviceFixture() as object
+    return {getRandomUUID:oneSession,getDisplayProperties:plainScreen,canDecodeVideo:canDecodeAny,canDecodeAudio:canDecodeAny,getVideoMode:plainMode}
+end function
+
+function plainScreen() as object
+    return {}
+end function
+
+function plainMode() as string
+    return "1080p"
+end function
+
+function canDecodeAny(question as object) as object
+    return {result:true}
+end function
+
+sub drawKeys(top as float)
+end sub
+
+sub focusReadings()
+end sub
+
+sub focusKeys()
+end sub
+
+sub paintSearchLine()
+end sub
+
+sub keyHints()
+end sub
+
+sub aboutListChecks()
+    m.memory = {}
+    m.info = deviceFixture()
+    openLibraryFixture("movies")
+    givePage("f",14,14)
+    m.item = {id:"film",type:"Movie",name:"Film",userData:{},people:[],genres:[]}
+    m.details = invalid
+    showTitle()
+    openRelated({id:"p",name:"Ann",type:"Person"},false)
+    check(m.grid.heading = "Ann" and instr(1,asked(),"personIds=p") > 0,"a person leads to everything they are in")
+    openRelated({id:"tag",name:"R&B",type:"Group",query:"tags=",tag:"R&B"},false)
+    check(instr(1,asked(),"tags=R%26B&") > 0,"a tag keeps its signs")
+    libraryKey("back")
+    check(m.pageName = "library" and m.grid.heading = "Ann","Back leads through the lists")
+    libraryKey("back")
+    check(m.pageName = "title" and m.item.id = "film" and m.trail.count() = 0,"and to the film")
+    leaveTitle()
+    check(m.pageName = "library" and m.grid.view.id = "l","and to where it was opened")
+    m.grid = invalid
+    openSearch()
+    openRelated({id:"s",name:"Set",type:"BoxSet"},false)
+    check(m.grid.heading = "Set" and m.find = invalid,"a collection opens from the search")
+    libraryKey("back")
+    check(m.pageName = "search" and m.grid = invalid,"and leads back there")
+    m.find = invalid
+    m.item = invalid
+    m.details = invalid
+end sub
+
+sub listMenuChecks()
+    m.memory = {}
+    m.info = deviceFixture()
+    openLibraryFixture("movies")
+    givePage("f",14,60)
+    g = m.grid
+    useKey("order")
+    check(m.menu.title = m.words.sort and m.menu.index = 0 and m.menu.choices[0].detail = m.words.sort_turn,"the order in force is ticked and can turn around")
+    pressAll("down OK")
+    check(m.menu = invalid and g.left.order = "added" and instr(1,asked(),"sortBy=DateCreated,SortName&sortOrder=Descending") > 0,"another one orders the list")
+    givePage("f",14,60)
+    useKey("order")
+    check(m.menu.index = 1,"the menu begins there next time")
+    pressAll("up")
+    pressAll("up OK")
+    givePage("f",14,60)
+    useKey("order")
+    for i = 1 to 9
+        libraryKey("down")
+    end for
+    libraryKey("OK")
+    check(m.top.request.kind = "mixed","a random list asks for its order first")
+    onReplyOf("mixed",{items:[{id:"c"},{id:"a"},{id:"b"}]})
+    check(instr(1,asked(),"ids=c,a,b") > 0 and g.total = 3,"and then for its titles")
+    onReplyOf("library",{items:[{id:"a",name:"A",type:"Movie"},{id:"c",name:"C",type:"Movie"}],totalRecordCount:2})
+    check(gridCard(g,0).id = "c" and gridCard(g,1).id = "a" and gridCard(g,2) = invalid,"which keep that order")
+    chooseOrder(g,"name",m.words)
+    reloadLibrary()
+    givePage("f",14,60)
+    useKey("filter")
+    check(m.menu.choices.count() = 10 and m.menu.choices[0].detail = m.words.any,"each group says what was chosen in it")
+    pressAll("OK down OK")
+    check(m.menu.within.group = "status" and m.menu.choices[1].ticked and not m.menu.choices[0].ticked,"a group stays open while someone chooses")
+    m.top.request = {}
+    libraryKey("back")
+    check(instr(1,asked(),"filters=IsUnplayed") > 0 and m.menu.title = m.words.filter and m.menu.choices[0].detail = m.words.filter_is_unplayed and m.menu.choices.peek().reset = true,"the list follows once the group is left")
+    pressAll("down down down OK")
+    serial = m.menuSerial
+    check(m.top.request.kind = "offered" and m.menu.choices[0].name = m.words.connecting,"genres come from the server")
+    onReplyOf("offered",{Genres:["Drama","Comedy"]},serial-1)
+    check(m.menu.choices.count() = 1 and m.menu.choices[0].name = m.words.connecting,"an answer for an earlier menu is left alone")
+    onReplyOf("offered",{Genres:["Drama","Comedy"]},serial)
+    check(m.menu.choices.count() = 2 and m.menu.within.index = 3,"then they can be chosen")
+    pressAll("OK back")
+    check(m.menu.index = 3 and m.menu.choices[3].detail = "Drama" and instr(1,asked(),"genres=Drama") > 0,"both groups count")
+    m.top.request = {}
+    pressAll("OK back")
+    check(m.top.request.url = invalid,"looking changes nothing")
+    libraryKey("back")
+    check(m.menu = invalid and m.grid.focus = "tools","Back leads to the tools")
+    givePage("f",0,0)
+    check(m.catalog.quiet.action <> invalid and m.catalog.buttons[1].label = m.words.filter_count.replace("{count}","2"),"nothing matches")
+    pressAll("down OK")
+    check(g.left.choices.count() = 0 and instr(1,asked(),"genres=") = 0,"which OK clears")
+    givePage("f",14,60)
+    useKey("look")
+    libraryKey("OK")
+    check(g.left.wide and listShape(g) = "wide" and m.menu.choices[0].detail = m.words.on,"wide pictures are a choice")
+    pressAll("down OK")
+    check(not g.left.names and m.menu.index = 1,"and so are the names below them")
+    libraryKey("back")
+    g.left.wide = false
+    drawList()
+    givePage("f",14,60)
+    g.index = 2
+    refreshLibrary()
+    check(m.catalog.named.text = "f2","without those the highlighted one is named above")
+    useKey("shuffle")
+    check(m.top.request.kind = "playList" and instr(1,asked(),"sortBy=Random") > 0,"Shuffle asks for a mixed list")
+    onReplyOf("playList",{items:[{id:"p",name:"P",type:"Movie",userData:{}},{id:"o",name:"O",type:"Folder"},{id:"q",name:"Q",type:"Movie",userData:{}}]})
+    check(m.top.request.kind = "stream" and m.playItem.id = "p" and m.queue.count() = 1,"and plays what can be played")
+    returnToTitle()
+    check(m.pageName = "library" and m.queue = invalid and m.grid.index = 2,"afterwards the list is there again")
+    useKey("play")
+    onReplyOf("playList",{items:[]})
+    check(m.pageName = "library" and m.notice <> invalid,"a list without films says so")
+    useKey("surprise")
+    onReplyOf("surprise",{items:[]},0)
+    check(instr(1,asked(),"filters=IsPlayed") > 0,"with everything seen, a surprise is something seen")
+    onReplyOf("surprise",{items:[{id:"z",name:"Z"}]},1)
+    check(m.top.request.kind = "title" and instr(1,asked(),"/Items/z?") > 0,"it opens")
+    m.grid.focus = "letters"
+    m.grid.letter = 3
+    m.pageName = "library"
+    goToLetter()
+    check(m.top.request.kind = "beforeLetter" and instr(1,asked(),"nameLessThan=C") > 0,"a letter is a place in the order of names")
+    onReplyOf("beforeLetter",{totalRecordCount:20},m.grid.jump.serial)
+    check(m.grid.index = 20 and m.grid.focus = "cards","the list goes there")
+    chooseOrder(m.grid,"added",m.words)
+    m.grid.letter = 3
+    goToLetter()
+    check(m.grid.starts = "C" and instr(1,asked(),"nameStartsWith=C") > 0,"in any other order it is a choice")
+    goToLetter()
+    check(m.grid.starts = invalid,"which the same letter takes back")
+    m.grid = invalid
+    m.item = invalid
+end sub
+
+sub rowPageChecks()
+    m.memory = {}
+    m.launched = false
+    m.beacon = {}
+    m.beaconClock = invalid
+    m.posters = []
+    openLibraryFixture("tvshows")
+    pressAll("down right")
+    g = m.grid
+    check(g.sections[g.section].key = "suggestions" and g.waiting = 4 and m.catalog.quiet.message = m.words.connecting,"suggestions come in rows")
+    onReplyOf("shelf",[{id:"n",name:"N",type:"Series"}],2)
+    onReplyOf("shelf",{items:[]},0)
+    onReplyOf("shelf",invalid,1)
+    onReplyOf("shelf",{items:[{seriesId:"1",seriesName:"One"}]},3)
+    check(g.waiting = 1 and g.rows = invalid and instr(1,asked(),"/Items/1/Similar") > 0,"what was watched leads to what is alike")
+    onReplyOf("shelf",{items:[{id:"a",name:"A",type:"Series"},{id:"b",name:"B",type:"Series"},{id:"c",name:"C",type:"Series"}]},4)
+    check(g.rows.count() = 2 and g.rows[1].title = m.words.because_watched.replace("{name}","One"),"rows without anything stay away")
+    check(m.beacon.control = "start","a library without a Home before it counts as shown with its first rows")
+    m.launched = true
+    pressAll("down")
+    check(g.focus = "cards" and g.row = 0,"there are no tools between")
+    pressAll("down right")
+    check(g.row = 1 and g.rows[1].column = 1 and m.catalog.shelves[0].row = 0 and m.catalog.shelves[1].active,"the row above stays in sight")
+    libraryKey("OK")
+    check(m.top.request.kind = "title" and instr(1,asked(),"/Items/b?") > 0,"OK opens it")
+    m.lastStop = 77
+    libraryChanging(m.grid,"watched","progress",77)
+    m.item = invalid
+    leaveTitle()
+    check(m.pageName = "library" and g.rows.count() = 2 and g.parts = invalid,"the rows wait for what the server keeps")
+    m.top.reply = {kind:"progress",turn:77,status:204}
+    onReply()
+    check(g.rows.count() = 2 and g.waiting = 4,"and are asked for again while the old ones stay")
+    onReplyOf("shelf",{items:[]},0)
+    onReplyOf("shelf",{items:[]},1)
+    onReplyOf("shelf",{items:[]},2)
+    onReplyOf("shelf",{items:[]},3)
+    check(g.rows.count() = 0 and g.focus = "tabs" and m.catalog.quiet.message = m.words.suggestions_empty,"nothing to suggest is no failure")
+    pressAll("right")
+    onReplyOf("shelf",{items:[{id:"e",name:"E",type:"Episode",premiereDate:CreateObject("roDateTime").toISOString()}]},0)
+    check(g.rows.count() = 1 and g.rows[0].title = m.words.today,"what is expected stands below its day")
+    chooseSection(5)
+    onReplyOf("shelf",{items:[{id:"g",name:"Drama"},{id:"h",name:"Crime"}]},0)
+    check(m.top.request.kind = "genreRow" and g.rows[0].items.count() = 1,"a genre asks for a few titles once it is near")
+    onReplyOf("genreRow",{items:[{id:"t",name:"T",type:"Series"}]},0)
+    check(g.rows[0].items.count() = 2 and g.rows[0].path = invalid,"and shows them after the way to all")
+    g.focus = "cards"
+    libraryKey("OK")
+    check(m.grid.heading = "Drama" and instr(1,asked(),"genreIds=g") > 0 and m.grid.view.id = "l","that is a list of its own")
+    libraryKey("back")
+    check(m.grid.sections[m.grid.section].key = "genres" and m.grid.rows.count() = 2,"Back leads to the genres")
+    chooseSection(1)
+    for i = 0 to 3
+        onReplyOf("shelf",invalid,i)
+    end for
+    check(m.catalog.quiet.message = m.words.page_failed and g.failed = 4,"without any answer it is a failure")
+    pressAll("down OK")
+    check(g.waiting = 4 and g.failed = 0,"which OK tries again")
+    m.grid = invalid
+end sub
+
+sub songListChecks()
+    m.memory = {}
+    m.info = {getRandomUUID:oneSession}
+    m.top.removeChild = removeSound
+    m.top.createChild = childNode
+    openLibraryFixture("music")
+    chooseSection(5)
+    songs = songsFixture(50)
+    songs.totalRecordCount = 120
+    onReplyOf("library",songs)
+    g = m.grid
+    check(m.catalog.list <> invalid and m.catalog.count.text = m.words.song_count_other.replace("{count}","120") and m.catalog.buttons.count() = 4,"songs are a list with tools of its own")
+    g.focus = "cards"
+    pressAll("down down down")
+    check(g.index = 3 and m.catalog.list.lit,"down goes through them")
+    libraryKey("left")
+    check(g.focus = "tools","left leads to the tools, as the top can be far away")
+    libraryKey("down")
+    libraryKey("OK")
+    check(m.hold <> invalid,"a song waits for OK to be let go")
+    letGo("OK")
+    check(m.mix.index = 3 and m.mix.items.count() = 50 and m.mix.source.next = 50 and m.mix.source.total = 120,"it plays from there, and the rest comes later")
+    m.menu = invalid
+    libraryKey("options")
+    check(m.menu.about.id = "s4","a song has its menu here too")
+    for i = 0 to m.menu.choices.count()-1
+        if m.menu.choices[i].entry = "favorite" then m.menu.index = i
+    end for
+    libraryKey("OK")
+    check(m.top.request.kind = "mark" and instr(1,asked(),"/UserFavoriteItems/s4") > 0,"its heart goes to the server")
+    onReplyOf("mark",{})
+    check(gridCard(g,3).userData.isFavorite and m.catalog.mark = invalid,"and shows")
+    useKey("shuffle")
+    check(m.top.request.kind = "gather" and instr(1,asked(),"includeItemTypes=Audio") > 0 and instr(1,asked(),"sortBy=Random") > 0,"Shuffle mixes all of them")
+    chooseSection(6)
+    onReplyOf("library",{items:[{id:"g",name:"Baroque",type:"MusicGenre"}],totalRecordCount:1})
+    check(m.catalog.tools = invalid and m.catalog.tiles[0].spelled <> invalid,"genres have their name as a picture and no tools")
+    g.focus = "tabs"
+    pressAll("down OK")
+    check(m.grid.heading = "Baroque" and m.grid.whole.id = "g" and instr(1,asked(),"genreIds=g") > 0,"a genre shows its albums")
+    givePage("a",2,2,"MusicAlbum")
+    useKey("mix")
+    check(instr(1,asked(),"/Items/g/InstantMix") > 0,"and can begin a mix")
+    libraryKey("back")
+    chooseSection(0)
+    onReplyOf("shelf",{items:[]},0)
+    onReplyOf("shelf",songsFixture(2),1)
+    for i = 2 to 5
+        onReplyOf("shelf",{items:[]},i)
+    end for
+    g.focus = "cards"
+    libraryKey("OK")
+    check(m.top.request.kind = "gather" and instr(1,asked(),"/Items/s1/InstantMix") > 0,"a song on its own is where a mix starts")
+    m.mix = invalid
+    m.song = invalid
+    m.grid = invalid
 end sub
 
 sub liveRowChecks()

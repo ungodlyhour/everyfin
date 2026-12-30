@@ -183,6 +183,10 @@ function inSongs(page as object) as boolean
 end function
 
 sub paintSongs()
+    if m.pageName = "library"
+        if m.catalog.list <> invalid then paintAgenda(m.catalog.list,m.grid.focus = "cards")
+        return
+    end if
     if m.pageName <> "title" or m.detailsView = invalid or m.detailsView.list = invalid then return
     view = m.detailsView
     active = inSongs(m.details)
@@ -230,13 +234,27 @@ function recordKey(key as string) as boolean
 end function
 
 sub songChosen()
-    if m.menu = invalid and inSongs(m.details) then startQueue(m.details.songs,m.details.at,true)
+    if m.menu <> invalid then return
+    if m.pageName = "library"
+        playSongs(m.grid.index)
+    else if inSongs(m.details)
+        startQueue(m.details.songs,m.details.at,true)
+    end if
 end sub
 
 sub songHeld()
-    if m.menu <> invalid or not inSongs(m.details) then return
-    song = m.details.songs[m.details.at]
-    openMenu(song.name,songChoices(song,m.song <> invalid,m.item.id,m.words))
+    if m.menu <> invalid then return
+    page = ""
+    if m.pageName = "library"
+        song = gridCard(m.grid,m.grid.index)
+        if isMap(m.grid.whole) then page = m.grid.whole.id
+    else
+        if not inSongs(m.details) then return
+        song = m.details.songs[m.details.at]
+        page = m.item.id
+    end if
+    if song = invalid then return
+    openMenu(song.name,songChoices(song,m.song <> invalid,page,m.words))
     m.menu.about = song
 end sub
 
@@ -255,6 +273,10 @@ sub recordAction(key as string)
         return
     else if key = "mix"
         gather(mixPath(m.item,m.user),"")
+    else if key = "songs"
+        page = listPage(m.grid,{name:m.item.name},songSection(m.words),{})
+        page.whole = m.item
+        openList(page,"artistIds="+m.item.id)
     else if m.item.type = "MusicArtist"
         way = ""
         if key = "shuffle" then way = "mixed"

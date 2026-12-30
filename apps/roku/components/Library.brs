@@ -61,7 +61,6 @@ sub focusNavigation(active as integer)
     current = 1
     if m.grid <> invalid then current = m.grid.place
     if m.tv <> invalid then current = m.tv.place
-    if m.music <> invalid then current = m.music.place
     if m.pageName = "settings" then current = nav.places.count()
     focusAction(nav.search,active = -2)
     if m.pageName = "search"
@@ -90,40 +89,48 @@ end function
 
 sub openLibrary(index as integer)
     m.turn++
-    m.music = invalid
+    m.grid = invalid
     if index < 2
-        m.grid = invalid
         m.bar = 1
         if m.rows.count() > 0 then drawHome() else showPeople()
         return
     end if
     if index = m.libraries.count()+2
-        m.grid = libraryList({name:m.words.favorites},gridColumns())
-        m.grid.place = index
-        m.grid.heart = true
-        m.grid.row = 0
+        m.grid = {view:{name:m.words.favorites},heart:true,place:index,row:0,focus:"bar",pages:{}}
         showLibrary()
         return
     end if
     if index = m.libraries.count()+3
-        m.grid = invalid
         enterSettings()
         return
     end if
-    if m.libraries[index-2].music = true
-        enterMusic(index)
-        return
-    end if
-    if m.libraries[index-2].live = true
-        m.grid = invalid
+    library = m.libraries[index-2]
+    if library.live = true
         enterLive(index)
         return
     end if
-    library = m.libraries[index - 2]
-    m.grid = libraryList(library,gridColumns(gridShape(library)))
+    m.grid = libraryList(library,librarySections(library,m.words),m.memory)
     m.grid.place = index
     showLibrary()
 end sub
+
+' How many cards stand beside each other depends on the shape, and what is asked for at once on that.
+sub shapeList(g as object)
+    shape = listShape(g)
+    columns = 1
+    size = 50
+    if shape <> "songRows"
+        columns = gridColumns(shape)
+        size = 3*columns
+    end if
+    if g.size <> size then g.pages = {}
+    g.columns = columns
+    g.size = size
+end sub
+
+function isRows(g as object) as boolean
+    return g.sections[g.section].rows = true
+end function
 
 sub showLibrary()
     if m.grid.returnToRecordings = true
@@ -140,51 +147,136 @@ sub showLibrary()
     s = m.s
     g = m.grid
     g.jump = invalid
+    g.parts = invalid
+    g.mixing = false
+    g.gathering = false
     for each key in g.pages
         if g.pages[key].items = invalid then g.pages[key] = invalid
     end for
-    drawNavigation()
-    first = m.words.films
-    if g.view.series then first = m.words.series
-    tabs = []
-    x = s.gutter - s.actionInset
-    if g.view.kind <> invalid or g.view.mixed = true then first = g.view.name
-    names = [first,m.words.favorites]
-    if g.parent <> invalid then names = [left(g.view.name,32)]
-    for each name in names
-        entry = actionButton(m.page, {key:"section",label:name},x,s.topBar,true)
-        tabs.push(entry)
-        x += entry.width + s.quietGap
-    end for
+    m.catalog = {tabs:[],letters:"#ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+    if g.heading = invalid
+        drawNavigation()
+        x = s.gutter - s.actionInset
+        strip = place(m.page,"Group",0,s.topBar)
+        for each section in g.sections
+            entry = actionButton(strip,{key:"section",label:left(section.name,32)},x,0,true)
+            entry.x = x
+            m.catalog.tabs.push(entry)
+            x += entry.width + s.quietGap
+        end for
+        m.catalog.strip = strip
+    else
+        section = g.sections[0]
+        y = s.titleTop
+        ' Beside the tools it is in the middle of them.
+        if section.music <> true and section.contents <> "Recordings" then y += (s.buttonHeight - m.t.title.height * m.t.title.fontSize) / 2
+        m.catalog.heading = label(m.page,g.heading,s.gutter,y,s.titleWidth,m.t.title)
+        titleFace(m.page)
+    end if
+    drawList()
+end sub
+
+' What stands below the tabs. Every tab has its own.
+sub drawList()
+    s = m.s
+    g = m.grid
+    shelf = m.catalog
+    if shelf.below <> invalid then m.page.removeChild(shelf.below)
+    shelf.below = m.page.createChild("Group")
     y = s.topBar + s.gridButton + s.sectionInset
-    tools = place(m.page,"Group",s.gutter,y)
-    count = label(m.page,"",s.canvas.w - s.gutter - s.buttonWidth,y + s.gap,s.buttonWidth,m.t.small)
-    count.horizAlign = "right"
-    top = y + s.buttonHeight + s.toolGap
-    area = place(m.page,"Group",0,top)
-    area.clippingRect = [0,0,s.canvas.w * m.scale,(s.canvas.h - top) * m.scale]
-    stack = area.createChild("Group")
-    stack.id = "posters"
-    message = centred("",s.rowsTop,m.t.heading)
-    m.catalog = {tabs:tabs,tools:tools,count:count,stack:stack,scroll:motion(stack.id),tiles:[],message:message,first:0}
-    m.catalog.height = s.canvas.h - top
-    m.catalog.letters = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    m.catalog.rail = place(m.page,"Group",s.canvas.w - s.gutter + s.gap,top)
-    m.catalog.stepY = (s.canvas.h - top - s.gridTop) / len(m.catalog.letters)
-    drawTools()
+    x = s.gutter
+    line = s.buttonHeight
+    shelf.root = shelf.below
+    shelf.y = y
+    shelf.quiet = invalid
+    shelf.shelves = invalid
+    shelf.tiles = invalid
+    shelf.list = invalid
+    shelf.tools = invalid
+    shelf.count = invalid
+    shelf.named = invalid
+    shelf.buttons = []
+    if isRows(g)
+        shelf.shelves = [newShelf(shelf.below,0),newShelf(shelf.below,1),newShelf(shelf.below,2)]
+        refreshLibrary()
+        return
+    end if
+    shapeList(g)
+    section = g.sections[g.section]
+    gap = s.toolGap
+    if section.music = true then gap = s.musicToolGap
+    if g.heading <> invalid
+        y = s.titleTop
+        if section.music = true
+            y += m.t.title.height*m.t.title.fontSize + s.musicTitleGap
+        else
+            x += textWidth(g.heading,m.t.title) + s.headingGap
+        end if
+    end if
+    ' A list without any tools has no line for them.
+    top = y
+    if section.music <> true or filterGroups(section).count() > 0
+        shelf.tools = place(shelf.below,"Group",x,y)
+        right = s.canvas.w - s.gutter
+        countTop = y + s.gap
+        if g.heading <> invalid and section.music <> true
+            right -= s.cornerWidth + s.headingGap
+            countTop += s.lineInset - s.overlap
+        end if
+        shelf.count = label(shelf.below,"",right - s.buttonWidth,countTop,s.buttonWidth,m.t.small)
+        shelf.count.horizAlign = "right"
+        shelf.ends = right - s.gutter
+        shelf.named = label(shelf.below,"",x,y + (s.buttonHeight - m.t.label.height * m.t.label.fontSize) / 2,s.buttonWidth,m.t.label)
+        shelf.named.horizAlign = "right"
+        if section.contents = "Recordings" then line = m.t.title.height * m.t.title.fontSize
+        top += line + gap
+    end if
+    shelf.y = top
+    shelf.height = s.canvas.h - top
+    if listShape(g) = "songRows"
+        shelf.list = newSongs(shelf.below,"songRows",top,0,[],{height:shelf.height,below:s.songsEnd,numbered:false,artists:true,albums:true,headings:[]})
+        shelf.list.book = g
+        shelf.list.index = g.index
+    else
+        area = place(shelf.below,"Group",0,top)
+        area.clippingRect = [0,0,s.canvas.w * m.scale,shelf.height * m.scale]
+        shelf.stack = area.createChild("Group")
+        m.tileSerial++
+        shelf.stack.id = "posters" + m.tileSerial.toStr()
+        shelf.scroll = motion(shelf.stack.id)
+        shelf.tiles = []
+        shelf.first = 0
+        shelf.rail = place(shelf.below,"Group",s.canvas.w - s.gutter + s.gap,top)
+        shelf.stepY = (shelf.height - s.gridTop) / len(shelf.letters)
+    end if
+    shelf.toolKeys = ""
     refreshLibrary()
 end sub
 
+' The tools change with what is in the list. The highlight stays on the same one.
 sub drawTools()
     shelf = m.catalog
+    if shelf.tools = invalid then return
+    g = m.grid
+    actions = listTools(g,m.words)
+    keys = ""
+    for each action in actions
+        keys += action.key + action.label + action.icon + " "
+    end for
+    if keys = shelf.toolKeys then return
+    before = ""
+    if shelf.buttons[g.tool] <> invalid then before = shelf.buttons[g.tool].key
+    shelf.toolKeys = keys
     if shelf.tools.getChildCount() > 0 then shelf.tools.removeChildrenIndex(shelf.tools.getChildCount(),0)
     shelf.buttons = []
     x = 0
-    for each action in libraryTools(m.grid,m.words)
+    for each action in actions
+        if action.key = before then g.tool = shelf.buttons.count()
         b = actionButton(shelf.tools,action,x,0)
         shelf.buttons.push(b)
         x += b.width + m.s.actionSpace
     end for
+    if g.tool >= actions.count() then g.tool = 0
 end sub
 
 sub refreshLibrary()
@@ -194,49 +286,117 @@ sub refreshLibrary()
         return
     end if
     shelf = m.catalog
-    selected = -1
-    if g.focus = "bar" then selected = g.place
-    focusNavigation(selected)
+    if g.heading = invalid
+        selected = -1
+        if g.focus = "bar" then selected = g.place
+        focusNavigation(selected)
+        focusTabs()
+    end if
+    if isRows(g)
+        askRows()
+        paintRows()
+        return
+    end if
+    drawTools()
+    for i = 0 to shelf.buttons.count() - 1
+        focusAction(shelf.buttons[i],g.focus = "tools" and g.tool = i)
+    end for
+    askPages()
+    message = ""
+    action = ""
+    page = g.pages[pageKey(g,g.index)]
+    if page <> invalid and page.failed = true
+        message = m.words.page_failed
+        action = m.words.try_again
+    else if g.total = 0
+        message = m.words.library_empty
+        if isNarrowed(g)
+            message = m.words.list_no_match
+            action = m.words.filter_reset
+        end if
+    end if
+    quietMessage(shelf,message,"",action)
+    lightMessage(shelf,g.focus = "cards")
+    if shelf.count <> invalid
+        shelf.count.text = ""
+        if g.total <> invalid and g.total > 0 then shelf.count.text = countWords(g)
+    end if
+    if shelf.list <> invalid
+        shelf.list.index = g.index
+        paintAgenda(shelf.list,g.focus = "cards")
+        nameCard("")
+    else
+        drawGrid()
+        drawLetters()
+    end if
+end sub
+
+function countWords(g as object) as string
+    many = m.words.items_other
+    one = m.words.items_one
+    if g.sections[g.section].kinds = "Audio"
+        many = m.words.song_count_other
+        one = m.words.song_count_one
+    end if
+    if g.total = 1 then many = one
+    return many.replace("{count}",g.total.toStr())
+end function
+
+' There are more of them than fit. The one in use is always in sight.
+sub focusTabs()
+    g = m.grid
+    shelf = m.catalog
     for i = 0 to shelf.tabs.count() - 1
         entry = shelf.tabs[i]
         focusAction(entry,g.focus = "tabs" and i = g.section)
         if g.focus <> "tabs" and i = g.section then entry.caption.color = m.c.text
     end for
-    for i = 0 to shelf.buttons.count() - 1
-        focusAction(shelf.buttons[i],g.focus = "tools" and g.tool = i)
-    end for
+    entry = shelf.tabs[g.section]
+    over = entry.x + entry.width - (m.s.canvas.w - m.s.gutter)
+    if over < 0 then over = 0
+    shelf.strip.translation = [-over * m.scale,m.s.topBar * m.scale]
+end sub
+
+sub askPages()
+    g = m.grid
+    if g.left.order = "random" and g.ids = invalid
+        if g.mixing <> true
+            g.mixing = true
+            ask("mixed",mixedPath(g,m.user,m.words))
+        end if
+        return
+    end if
     for each start in pageWindow(g)
         key = pageKey(g,start)
         if g.pages[key] = invalid
             g.pages[key] = {pending:true}
-            ask("library",listPath(g,m.user,start),invalid,start)
+            ask("library",pagePath(g,start),invalid,start)
         end if
     end for
-    shelf.message.text = ""
-    page = g.pages[pageKey(g,g.index)]
-    if page <> invalid and page.failed = true
-        shelf.message.text = m.words.try_again
-    else if g.total = 0
-        shelf.message.text = m.words.nothing_found
-    end if
-    shelf.count.text = ""
-    if g.total <> invalid
-        pattern = m.words.items_other
-        if g.total = 1 then pattern = m.words.items_one
-        shelf.count.text = pattern.replace("{count}",g.total.toStr())
-    end if
-    drawGrid()
-    drawLetters()
 end sub
+
+function pagePath(g as object, start as integer) as string
+    if g.ids = invalid then return listPath(g) + pagingQuery(start,g.size)
+    ids = []
+    for i = start to start + g.size - 1
+        if i < g.ids.count() then ids.push(g.ids[i])
+    end for
+    return "/Items?userId=" + m.user + "&ids=" + ids.join(",") + pagingQuery(0,g.size)
+end function
+
+function listPath(g as object) as string
+    return sectionPath(g,m.user,m.words) + startsQuery(g.starts) + orderQuery(g,m.words)
+end function
 
 sub drawGrid()
     g = m.grid
     s = m.s
     shelf = m.catalog
     row = int(g.index / g.columns)
-    shape = gridShape(g.view)
+    shape = listShape(g)
+    names = g.left.names
     stepY = s[shape].h + s.gridGap
-    if g.names then stepY += s.gridCaption
+    if names then stepY += s.gridCaption
     stepX = (s.canvas.w - 2 * s.gutter + s.cardGap) / g.columns
     scroll = row * stepY
     if g.total <> invalid
@@ -247,6 +407,7 @@ sub drawGrid()
     move = scroll - shelf.first
     shelf.first = scroll
     row = int(scroll / stepY)
+    lit = invalid
     cells = g.columns * 4
     for offset = -g.columns to cells - g.columns - 1
         index = row * g.columns + offset
@@ -273,15 +434,40 @@ sub drawGrid()
         tile.root.visible = true
         if tile.id <> item.id
             item.count = unwatchedIn(item)
-            bindTile(tile,item,{kind:"library",shape:shape})
+            kind = "library"
+            if g.sections[g.section].music = true then kind = "music"
+            bindTile(tile,item,{kind:kind,shape:shape})
             if not libraryCard(item) then tile.detail.text = m.words.nothing_to_play
         end if
         tile.root.translation = [(s.gutter + (index mod g.columns) * stepX) * m.scale,(s.gridTop + int(index / g.columns) * stepY - scroll) * m.scale]
-        tile.name.visible = g.names
-        tile.detail.visible = g.names
+        tile.name.visible = names and item.type <> "MusicGenre"
+        tile.detail.visible = names
         zoomTile(tile,index = g.index and g.focus = "cards")
+        if index = g.index then lit = tile
     end for
+    message = ""
+    if not names and lit <> invalid
+        message = lit.name.text
+        if lit.detail.text <> "" then message += " · " + lit.detail.text
+    end if
+    nameCard(message)
     if move <> 0 and abs(move) <= stepY then glide(shelf.stack,shelf.scroll,0,move)
+end sub
+
+' Without titles below the cards, the one in use has its name beside the tools.
+sub nameCard(message as string)
+    shelf = m.catalog
+    if shelf.named = invalid then return
+    s = m.s
+    begins = shelf.tools.translation[0] / m.scale
+    for each b in shelf.buttons
+        begins += b.width + s.actionSpace
+    end for
+    ends = m.s.canvas.w - s.gutter
+    if shelf.count.text <> "" then ends = shelf.ends + s.gutter - textWidth(shelf.count.text,m.t.small) - s.headingGap
+    shelf.named.text = message
+    shelf.named.translation = [begins * m.scale,shelf.named.translation[1]]
+    shelf.named.width = (ends - begins) * m.scale
 end sub
 
 sub drawLetters()
@@ -289,8 +475,7 @@ sub drawLetters()
     g = m.grid
     s = m.s
     rail = shelf.rail
-    rail.visible = g.starts <> invalid or (g.total <> invalid and g.total >= s.lettersFrom)
-    if g.parent <> invalid or g.view.recordings = true then rail.visible = false
+    rail.visible = hasLetters(g,s.lettersFrom)
     if not rail.visible then return
     if rail.getChildCount() = 0
         for i = 1 to len(shelf.letters)
@@ -310,30 +495,65 @@ sub drawLetters()
     end for
 end sub
 
+' The list anew, after its order or what it was narrowed down by has changed.
 sub reloadLibrary()
     m.turn++
     g = m.grid
     g.pages = {}
     g.total = invalid
+    g.ids = invalid
+    g.mixing = false
     g.jump = invalid
     g.index = 0
-    drawTools()
     refreshLibrary()
+end sub
+
+sub chooseSection(index as integer)
+    m.turn++
+    g = m.grid
+    useSection(g,index)
+    g.rows = invalid
+    g.parts = invalid
+    g.mixing = false
+    drawList()
 end sub
 
 sub libraryReply(reply as object, ok as boolean)
     g = m.grid
     data = reply.data
-    if reply.kind = "library"
+    kind = reply.kind
+    if kind = "library"
         key = pageKey(g,reply.index)
         if g.pages[key] = invalid then return
         if ok
-            g.total = data.totalRecordCount
-            if g.index >= g.total then g.index = intAtLeast(g.total - 1,0)
-            if g.total = 0 and g.focus = "cards" then g.focus = "tabs"
-            g.pages[key] = {items:data.items}
+            items = data.items
+            if g.ids = invalid
+                g.total = data.totalRecordCount
+            else
+                items = inOrder(g.ids,reply.index,g.size,items)
+            end if
+            for each item in items
+                if item <> invalid
+                    numberEntry(item)
+                    item.caption = ""
+                    if not isMap(item.userData) then item.userData = {}
+                    if isMap(item.imageTags) then item.primary = item.imageTags.primary
+                end if
+            end for
+            g.pages[key] = {items:items}
         else
             g.pages[key] = {failed:true}
+        end if
+    else if kind = "mixed"
+        g.mixing = false
+        g.ids = []
+        if ok
+            for each item in data.items
+                if isMap(item) and usableText(item.id) then g.ids.push(item.id)
+            end for
+            g.total = g.ids.count()
+        else
+            g.pages[pageKey(g,g.index)] = {failed:true}
         end if
     else
         jump = g.jump
@@ -343,24 +563,37 @@ sub libraryReply(reply as object, ok as boolean)
             openMenu(m.words.page_failed,[])
             return
         end if
-        jump[reply.kind] = data.totalRecordCount
+        jump[kind] = data.totalRecordCount
         if jump.beforeLetter = invalid or jump.ownLetter = invalid then return
         g.index = letterPlace(g,jump.beforeLetter,jump.ownLetter)
         g.jump = invalid
         g.focus = "cards"
     end if
+    if g.total <> invalid
+        if g.index >= g.total then g.index = intAtLeast(g.total - 1,0)
+        if g.total = 0 and g.focus = "cards" and not isNarrowed(g) then leaveCards()
+    end if
     refreshLibrary()
-    if not m.launched and m.beaconClock = invalid and reply.kind = "library" and reply.index = 0
-        m.beaconClock = CreateObject("roTimespan")
-        m.beacon.control = "start"
+    if kind = "library" and reply.index = 0 then beginLaunchClock()
+end sub
+
+' Up from the cards, or away from a list that turned out to be empty.
+sub leaveCards()
+    g = m.grid
+    if m.catalog.buttons <> invalid and m.catalog.buttons.count() > 0
+        g.focus = "tools"
+    else if g.heading = invalid
+        g.focus = "tabs"
     end if
 end sub
 
 sub goToLetter()
     g = m.grid
     letter = mid(m.catalog.letters,g.letter+1,1)
-    if g.order <> "SortName"
-        if g.starts = letter then g.starts = invalid else g.starts = letter
+    if not inNameOrder(g)
+        starts = letter
+        if g.starts = letter then starts = invalid
+        g.starts = starts
         g.focus = "cards"
         reloadLibrary()
         return
@@ -368,16 +601,14 @@ sub goToLetter()
     m.menuSerial++
     jump = {serial:m.menuSerial, ownLetter:0}
     g.jump = jump
-    own = "nameStartsWith=" + letter
     if letter = "#"
         jump.beforeLetter = 0
-        own = "nameLessThan=A"
     else
-        ask("beforeLetter",listPath(g,m.user,0,"nameLessThan=" + letter),invalid,jump.serial)
+        ask("beforeLetter",letterPath(g,"&nameLessThan=" + letter),invalid,jump.serial)
     end if
-    if g.descending
+    if isTurned(g,m.words)
         jump.ownLetter = invalid
-        ask("ownLetter",listPath(g,m.user,0,own),invalid,jump.serial)
+        ask("ownLetter",letterPath(g,startsQuery(letter)),invalid,jump.serial)
     else if letter = "#"
         g.index = 0
         g.jump = invalid
@@ -385,76 +616,26 @@ sub goToLetter()
     end if
 end sub
 
-sub openKeyMenu(title as string, choices as object, key as dynamic)
-    openMenu(title,choices)
-    for i = 0 to choices.count()-1
-        if choices[i].key = key
-            m.menu.index = i
-            m.menu.selected = i
-        end if
-    end for
-    paintMenu()
-end sub
-
-sub libraryOptions()
-    g = m.grid
-    if g.parent <> invalid or g.view.recordings = true
-        named = "off"
-        if g.names then named = "on"
-        openKeyMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}],named)
-    else if g.tool = 0
-        openKeyMenu(m.words.sort,[{name:m.words.sort_name,key:"SortName"},{name:m.words.sort_added,key:"DateCreated"},{name:m.words.sort_released,key:"PremiereDate"}],g.order)
-    else if g.tool = 1
-        openKeyMenu(m.words.filter,[{name:m.words.all,key:""},{name:m.words.filter_is_unplayed,key:"IsUnplayed"},{name:m.words.filter_is_played,key:"IsPlayed"}],g.filter)
-    else if g.tool = 3
-        openSearch(g.view)
-    else
-        named = "off"
-        if g.names then named = "on"
-        openKeyMenu(m.words.view_titles,[{name:m.words.on,key:"on"},{name:m.words.off,key:"off"}],named)
-    end if
-end sub
-
-sub applyLibraryOption(choice as object)
-    g = m.grid
-    if g.tool = 0 and g.parent = invalid and g.view.recordings <> true
-        if g.order = choice.key
-            g.descending = not g.descending
-        else
-            g.order = choice.key
-            g.descending = g.order <> "SortName"
-        end if
-    else if g.tool = 1
-        g.filter = choice.key
-    else
-        g.names = choice.key = "on"
-        drawGrid()
-        return
-    end if
-    g.starts = invalid
-    reloadLibrary()
-end sub
+function letterPath(g as object, range as string) as string
+    return sectionPath(g,m.user,m.words) + range + "&enableTotalRecordCount=true&limit=1&enableImages=false"
+end function
 
 function libraryKey(key as string) as boolean
-    if m.menu <> invalid then return menuKey(key)
+    if m.menu <> invalid then return listMenuKey(key)
     g = m.grid
-    if g.jump <> invalid then g.jump = invalid
-    page = g.pages[pageKey(g,g.index)]
+    g.jump = invalid
     if key = "back"
-        if g.parent <> invalid
-            m.turn++
-            m.grid = g.parent
-            showLibrary()
-            return true
-        end if
-        if g.focus = "bar"
+        if g.heading <> invalid
+            leaveList()
+        else if g.focus = "bar"
             openLibrary(1)
-            return true
+        else
+            g.focus = "bar"
+            refreshLibrary()
         end if
-        g.focus = "bar"
-    else if key = "OK" and retryGridPage(g,page)
-        g.pages.delete(pageKey(g,g.index))
-    else if g.focus = "bar"
+        return true
+    end if
+    if g.focus = "bar"
         if key = "left" or (key = "right" and g.place < m.libraries.count() + 3)
             index = g.place - 1
             if key = "right" then index = g.place + 1
@@ -464,22 +645,28 @@ function libraryKey(key as string) as boolean
         if key = "down" then g.focus = "tabs"
         if key = "OK" then g.focus = "cards"
     else if g.focus = "tabs"
+        index = g.section
         if key = "up" then g.focus = "bar"
-        if key = "down" then g.focus = "tools"
         if key = "OK" then g.focus = "cards"
-        if (key = "left" and g.section = 1) or (key = "right" and g.section = 0 and m.catalog.tabs.count() > 1)
-            g.section = 1 - g.section
-            g.starts = invalid
-            reloadLibrary()
+        if key = "down"
+            g.focus = "cards"
+            if m.catalog.buttons.count() > 0 then g.focus = "tools"
+        end if
+        if key = "left" and index > 0 then index--
+        if key = "right" and index + 1 < g.sections.count() then index++
+        if index <> g.section
+            chooseSection(index)
             return true
         end if
+    else if isRows(g)
+        return rowsKey(key)
     else if g.focus = "tools"
         if key = "left" and g.tool > 0 then g.tool--
         if key = "right" and g.tool < m.catalog.buttons.count() - 1 then g.tool++
-        if key = "up" then g.focus = "tabs"
-        if key = "down" and g.total <> 0 then g.focus = "cards"
+        if key = "up" and g.heading = invalid then g.focus = "tabs"
+        if key = "down" and (g.total <> 0 or isNarrowed(g)) then g.focus = "cards"
         if key = "OK"
-            libraryOptions()
+            useTool(m.catalog.buttons[g.tool].key)
             return true
         end if
     else if g.focus = "letters"
@@ -489,14 +676,59 @@ function libraryKey(key as string) as boolean
         end if
         if key = "down" and g.letter + 1 < len(m.catalog.letters) then g.letter++
         if key = "OK" then goToLetter()
-    else if key = "OK" or key = "play"
-        item = gridCard(g,g.index)
-        if item <> invalid
-            openLibraryCard(item,key = "play")
+    else
+        return cardsKey(g,key)
+    end if
+    refreshLibrary()
+    return true
+end function
+
+function cardsKey(g as object, key as string) as boolean
+    page = g.pages[pageKey(g,g.index)]
+    if key = "OK" and retryGridPage(g,page)
+        g.pages.delete(pageKey(g,g.index))
+        if g.ids <> invalid and g.ids.count() = 0 then g.ids = invalid
+        refreshLibrary()
+        return true
+    end if
+    if g.total = 0
+        if key = "up" then leaveCards()
+        if key = "OK"
+            g.left.choices = {}
+            g.starts = invalid
+            reloadLibrary()
+        else
+            refreshLibrary()
+        end if
+        return true
+    end if
+    if m.catalog.list <> invalid
+        if key = "left" or (key = "up" and g.index = 0)
+            leaveCards()
+        else if key = "OK"
+            holdOK()
+            return true
+        else if key = "options"
+            entryHeld()
+            return true
+        else if key = "play"
+            songChosen()
+            return true
+        else if moveAgenda(m.catalog.list,key)
+            g.index = m.catalog.list.index
+        else
             return true
         end if
-    else if key = "up" and g.index < g.columns
-        g.focus = "tools"
+        refreshLibrary()
+        return true
+    end if
+    if key = "OK" or key = "play"
+        item = gridCard(g,g.index)
+        if item <> invalid then openLibraryCard(item,key = "play")
+        return true
+    end if
+    if key = "up" and g.index < g.columns
+        leaveCards()
     else if g.total <> invalid
         before = g.index
         g.index = nextCard(g,key)
@@ -507,21 +739,63 @@ function libraryKey(key as string) as boolean
 end function
 
 sub openLibraryCard(item as object, play as boolean)
-    if not libraryCard(item)
+    if item.type = "All"
+        openList(listPage(m.grid,{id:m.grid.view.id,name:item.genre.name,collection:m.grid.view.collection},genreSection(m.grid.view,item.genre.name),{}),"genreIds="+item.genre.id)
+    else if item.type = "MusicGenre"
+        if play
+            gather(holderPath(item,m.user),"")
+            return
+        end if
+        page = listPage(m.grid,{name:item.name},albumSection(m.words),{})
+        page.whole = item
+        openList(page,"genreIds="+item.id)
+    else if item.type = "Studio"
+        openList(listPage(m.grid,{name:item.name},subjectSection(item.name),{}),"studioIds="+item.id)
+    else if item.type = "Folder" or item.type = "CollectionFolder" or item.folder = true
+        if item.allRecorded = true
+            openList(listPage(m.grid,{name:item.name},{key:"contents",name:item.name,contents:"Recordings",shape:"wide"},{}))
+        else
+            openList(listPage(m.grid,{id:item.id,name:item.name},folderSection(item.name),{}))
+        end if
+    else if not libraryCard(item)
         openMenu(item.name,[{name:m.words.nothing_to_play}])
     else if item.type = "BoxSet"
-        m.turn++
-        m.grid = contentGrid(m.grid,item)
-        showLibrary()
-    else if item.type = "Audio" and m.grid.parent <> invalid
-        items = m.grid.pages[pageKey(m.grid,m.grid.index)].items
-        tracks = musicCards(items,true)
-        index = 0
-        for i = 0 to (m.grid.index mod m.grid.size)-1
-            if items[i].type = "Audio" then index++
-        end for
-        startQueue(tracks,index,true)
+        openList(listPage(m.grid,{id:item.id,name:item.name},{key:"contents",name:item.name,contents:"BoxSet",shape:"poster"},{}))
     else
         openRelated(item,play)
     end if
+end sub
+
+function genreSection(view as object, name as string) as object
+    return {key:"about",name:name,kinds:holdings(view),shape:"poster"}
+end function
+
+' A list over the page that is open. Back leads there again, also to the page of a title and to a search.
+sub openList(page as object, about = "" as string)
+    m.turn++
+    page.about = about
+    if m.pageName = "title" or m.pageName = "search"
+        if m.pageName = "title" then m.trail.push({item:m.item,details:m.details})
+        page.over = m.trail
+        page.find = m.find
+        m.trail = []
+        m.find = invalid
+        m.item = invalid
+        m.details = invalid
+    end if
+    m.grid = page
+    showLibrary()
+end sub
+
+sub leaveList()
+    m.turn++
+    page = m.grid
+    m.grid = page.parent
+    if page.over = invalid
+        showLibrary()
+        return
+    end if
+    m.find = page.find
+    m.trail = page.over
+    leaveTitle()
 end sub

@@ -1,21 +1,10 @@
-' MusicLibrary.getSuggestions and MusicView use the same order on every screen.
-function musicSections(words as object) as object
-    return [words.suggestions,words.albums,words.album_artists,words.artists,words.playlists,words.songs,words.genres]
-end function
-
-function musicQueries(view as string, user as string, section as integer, offset as integer) as object
-    options = "userId="+user+"&imageTypeLimit=1&enableImageTypes=Primary&recursive=true"
-    local = options+"&parentId="+view
-    albums = "/Items?includeItemTypes=MusicAlbum&"+local
-    songs = "/Items?includeItemTypes=Audio&"+local
-    artists = "/Artists?"+local
-    if section > 0
-        paths = ["",albums,"/Artists/AlbumArtists?"+local,artists,"/Items?includeItemTypes=Playlist&mediaTypes=Audio&"+options,songs,"/Genres?"+local]
-        return [paths[section]+"&sortBy=SortName&startIndex="+offset.toStr()+"&limit=48"]
-    end if
+' MusicLibrary.getSuggestions uses the same order on every screen.
+function musicQueries(view as string, user as string) as object
+    options = "userId="+user+"&imageTypeLimit=1&enableImageTypes=Primary&recursive=true&parentId="+view
+    songs = "/Items?includeItemTypes=Audio&"+options
     played = songs+"&filters=IsPlayed&sortOrder=Descending&sortBy="
     fav = "&isFavorite=true&sortBy=SortName"
-    paths = ["/Items/Latest?includeItemTypes=Audio&"+local,played+"DatePlayed",played+"PlayCount",artists+fav,albums+fav,songs+fav]
+    paths = ["/Items/Latest?includeItemTypes=Audio&"+options,played+"DatePlayed",played+"PlayCount","/Artists?"+options+fav,"/Items?includeItemTypes=MusicAlbum&"+options+fav,songs+fav]
     for i = 0 to paths.count()-1
         paths[i] += "&limit=20&enableTotalRecordCount=false"
     end for
@@ -34,30 +23,6 @@ function musicCards(data as dynamic, tracks = false as boolean) as object
         cards.push(item)
     end for
     return cards
-end function
-
-function musicRows(parts as object, words as object, section as integer, columns as integer) as object
-    rows = []
-    titles = [words.sort_added,words.sort_heard,words.sort_most_heard,words.favorite_artists,words.favorite_albums,words.favorite_songs]
-    for i = 0 to parts.count()-1
-        items = parts[i]
-        if items = invalid or items.count() = 0 then continue for
-        shape = "square"
-        if items[0].type = "MusicArtist" then shape = "round"
-        if section = 0
-            rows.push(titleRow("music",titles[i],shape,items))
-        else
-            for j = 0 to items.count()-1
-                if j mod columns = 0 then rows.push(titleRow("music","",shape,[]))
-                rows.peek().items.push(items[j])
-            end for
-        end if
-    end for
-    return rows
-end function
-
-function genreSongs(genre as object, user as string, offset as integer) as string
-    return "/Items?genreIds="+genre.id+"&includeItemTypes=Audio&recursive=true&userId="+user+"&sortBy=Album,"+albumOrder()+"&limit=50&startIndex="+offset.toStr()
 end function
 
 function songAddress(song as object, device as string) as string

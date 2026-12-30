@@ -86,6 +86,7 @@ function recordActions(item as object, hasSongs as boolean, words as object) as 
         if isArtist
             actions[1].label = words.shuffle
             actions[2].label = words.instant_mix
+            actions.push({key:"songs",icon:"queue",label:words.all_songs})
         end if
     end if
     heart = "favoriteBorder"

@@ -313,11 +313,18 @@ sub runAction(key as string)
     end if
 end sub
 
+' Songs in a list are marked there. One mark is on its way at a time.
+function markingView() as object
+    if m.pageName = "library" then return m.catalog
+    return m.detailsView
+end function
+
 sub markTitle(item as object, key as string)
-    if m.detailsView.mark <> invalid then return
+    view = markingView()
+    if view.mark <> invalid then return
     change = markRequest(item, key)
     change.item = item
-    m.detailsView.mark = change
+    view.mark = change
     body = invalid
     if change.method = "POST" then body = {}
     ask("mark", change.path + "?userId=" + m.user, body, 0, change)

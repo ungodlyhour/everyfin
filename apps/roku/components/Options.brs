@@ -41,7 +41,7 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
             slot.glyph.text = chr(m.icons[row.icon])
             leftEdge += s.optionIcon+s.optionGap
         end if
-        slot.tick.visible = first+i = selected
+        slot.tick.visible = first+i = selected or row.ticked = true
         width = list.width-leftEdge-s.optionInset
         if slot.tick.visible then width -= s.optionIcon+s.optionGap
         height = m.t.label.height*m.t.label.fontSize

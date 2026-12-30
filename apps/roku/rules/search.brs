@@ -45,7 +45,14 @@ end function
 function searchKinds(scope as dynamic, empty as boolean) as object
     if empty then return ["suggestions"]
     if scope = invalid then return ["Movie","Series","Episode","Person","Studio","Playlist","MusicArtist","MusicAlbum","Audio","Program","TvChannel","BoxSet"]
-    if scope.series then return ["Series","Episode"]
+    return scopeKinds(scope)
+end function
+
+function scopeKinds(scope as object) as object
+    if scope.collection = "tvshows" then return ["Series","Episode"]
+    if scope.collection = "boxsets" then return ["BoxSet"]
+    if scope.collection = "playlists" then return ["Playlist"]
+    if scope.collection = "mixed" then return ["Movie","Series","Episode"]
     return ["Movie"]
 end function
 
@@ -54,10 +61,7 @@ function searchPath(kind as string, scope as dynamic, user as string, start = 0 
     limit = 40
     if kind = "suggestions" or kind = "numbers"
         types = "Movie,Series"
-        if scope <> invalid
-            types = "Movie"
-            if scope.series then types = "Series"
-        end if
+        if scope <> invalid then types = scopeKinds(scope)[0]
         path += "&includeItemTypes=" + types
         if kind = "suggestions"
             if scope = invalid then path += ",MusicArtist"
@@ -133,7 +137,7 @@ function resultRows(parts as object, term as string, words as object, now as int
         for each item in source
             if not validCard(item) or seen[item.id] = true then continue for
             if part.kind = "suggestions"
-                if item.type <> "Movie" and item.type <> "Series" and item.type <> "MusicArtist" then continue for
+                if item.type <> "Movie" and item.type <> "Series" and item.type <> "MusicArtist" and item.type <> "BoxSet" and item.type <> "Playlist" then continue for
             else if part.kind = "numbers"
                 if not libraryTitle(item) then continue for
             else if item.type <> part.kind
@@ -170,13 +174,6 @@ function nextLetters(rows as object, term as string) as string
         if at > 0 then letters += mid(name,at + 1 + len(term),1)
     end for
     return letters
-end function
-
-function searchGroupPath(item as object, user as string) as string
-    suffix = "&userId=" + user + "&limit=50&enableTotalRecordCount=false"
-    if item.type = "TvChannel" then return "/LiveTv/Programs?channelIds=" + item.id + "&hasAired=false&sortBy=StartDate&fields=Overview" + suffix
-    if item.type = "BoxSet" then return "/Items?parentId=" + item.id + suffix
-    return ""
 end function
 
 function songStream(server as string, id as string, device as string, rate = "320000" as string) as string

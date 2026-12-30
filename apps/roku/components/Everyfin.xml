@@ -29,7 +29,11 @@
   <script type="text/brightscript" uri="pkg:/rules/player.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Controls.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/library.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/lists.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/shelves.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Library.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Lists.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Shelves.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Favorites.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
@@ -40,7 +44,6 @@
   <script type="text/brightscript" uri="pkg:/components/Keyboard.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Song.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/music.brs"/>
-  <script type="text/brightscript" uri="pkg:/components/Music.brs"/>
   <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/guide.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/live.brs"/>
@@ -66,6 +69,7 @@
   <!-- trial -->
   <script type="text/brightscript" uri="pkg:/rules/look.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Home.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Tiles.brs"/>
   <script type="text/brightscript" uri="pkg:/components/People.brs"/>
   <children>
     <Group id="page"/>

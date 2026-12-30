@@ -140,6 +140,14 @@ function clientLook() as object
             "sectionInset": 14
             "toolGap": 14
             "lettersFrom": 40
+            "headingGap": 26
+            "musicTitleGap": 16
+            "musicToolGap": 16
+            "songsEnd": 40
+            "cornerWidth": 68
+            "namedInset": 18
+            "allIcon": 34
+            "allGap": 10
             "rail": 26
             "pinLength": 4
             "pinWidth": 340
@@ -312,6 +320,7 @@ function clientLook() as object
             "digit": {"color": "#F1F4F9", "height": 1.1, "fontSize": 22, "fontWeight": 600}
             "alphabet": {"color": "#F1F4F9", "height": 1.2, "fontSize": 15, "fontWeight": 600}
             "messageIcon": {"color": "#9BA6B8", "height": 1, "fontSize": 52, "fontWeight": 0}
+            "all": {"color": "#F1F4F9", "height": 1, "fontSize": 34, "fontWeight": 0}
             "planMark": {"color": "#E5484D", "height": 1, "fontSize": 22, "fontWeight": 0}
             "optionIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 24, "fontWeight": 0}
             "missing": {"color": "#9BA6B8", "height": 1, "fontSize": 34, "fontWeight": 0}
