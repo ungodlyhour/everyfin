@@ -42,6 +42,9 @@ final class Device {
     case ("showIcon", let name as String):
       showIcon(name)
       return nil
+    case ("pressTitleBar", _):
+      window.pressTitleBar()
+      return nil
     case ("close", _):
       // As with Cmd+Q, once this has its answer.
       NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0)

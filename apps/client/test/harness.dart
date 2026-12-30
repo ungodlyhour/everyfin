@@ -1437,9 +1437,13 @@ class TestContext {
     return ctx;
   }
 
-  TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
-    : server = FakeServer({...defaultAnswers, ...answers}),
-      platform = FakePlatform(nearby: nearby, now: () => testNow(tester));
+  TestContext(
+    this.tester,
+    Map<String, Object?> answers, {
+    List<DiscoveredServer> nearby = const [],
+    FakePlatform? platform,
+  }) : server = FakeServer({...defaultAnswers, ...answers}),
+       platform = platform ?? FakePlatform(nearby: nearby, now: () => testNow(tester));
 
   final WidgetTester tester;
   final FakeServer server;

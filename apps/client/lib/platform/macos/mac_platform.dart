@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
@@ -27,7 +28,7 @@ import 'mac_menus.dart';
 import 'mpv_library.dart';
 import 'video_layer.dart';
 
-class MacPlatform extends ComputerPlatform {
+class MacPlatform extends ComputerPlatform implements WithTitleBar {
   MacPlatform._({
     required this.deviceName,
     required MacComputer computer,
@@ -115,6 +116,9 @@ class MacPlatform extends ComputerPlatform {
 
   @override
   final AppMenus menus = MacMenus();
+
+  @override
+  void pressTitleBar() => unawaited(_mac.pressTitleBar());
 
   @override
   PlaybackCapabilities get capabilities => mpvCapabilities(_abilities, hdr: _video.hdr);

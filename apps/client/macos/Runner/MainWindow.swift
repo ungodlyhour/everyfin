@@ -67,6 +67,27 @@ final class MainWindow: NSWindow {
     setFrameAutosaveName("main")
   }
 
+  /// Someone clicked twice at the top of the page, which looks like the bar of the window. So the bar gets these clicks. It
+  /// fills the screen, goes into the Dock or does nothing, as its owner has chosen in the settings of the system, and AppKit
+  /// has no other way to ask for that.
+  func pressTitleBar() {
+    guard !styleMask.contains(.fullScreen) else { return }
+
+    let bar = NSPoint(x: frame.width / 2, y: (contentLayoutRect.maxY + frame.height) / 2)
+    for count in 1...2 {
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        guard
+          let event = NSEvent.mouseEvent(
+            with: type, location: bar, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)
+        else { continue }
+
+        // After a press the bar waits for the end of it by itself, so that has to be in the queue by then.
+        NSApp.postEvent(event, atStart: false)
+      }
+    }
+  }
+
   func bringBack() {
     if isMiniaturized {
       deminiaturize(nil)

@@ -13,6 +13,7 @@ import 'components/parked_gate.dart';
 import 'components/pull_back.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
+import 'components/title_strip.dart';
 import 'components/toasts.dart';
 import 'components/way_back.dart';
 import 'components/zoom_host.dart';
@@ -202,7 +203,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                                 services: _services,
                                 session: session,
                                 navigator: _navigator,
-                                child: _withMenus(
+                                child: _inWindow(
                                   session == null
                                       ? _navigate(
                                           Observe(
@@ -252,10 +253,17 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     null => child,
   };
 
-  Widget _withMenus(Widget child) => switch (_services.platform.menus) {
-    final AppMenus menus => MenuHost(menus: menus, session: _session, navigator: _navigator, child: child),
-    null => child,
-  };
+  /// What the window has around the page.
+  Widget _inWindow(Widget page) {
+    final child = switch (_services.platform) {
+      final WithTitleBar platform => TitleStrip(onDoublePress: platform.pressTitleBar, child: page),
+      _ => page,
+    };
+    return switch (_services.platform.menus) {
+      final AppMenus menus => MenuHost(menus: menus, session: _session, navigator: _navigator, child: child),
+      null => child,
+    };
+  }
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,

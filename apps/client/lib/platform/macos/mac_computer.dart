@@ -16,4 +16,6 @@ class MacComputer extends Computer {
 
   /// Shows which apps may look around at home, for its owner to change.
   Future<void> openSettings() => Computer.channel.invokeMethod('openSettings');
+
+  Future<void> pressTitleBar() => Computer.channel.invokeMethod('pressTitleBar');
 }

@@ -359,6 +359,12 @@ abstract interface class AppMenus {
   void offer(Set<MenuChoice> choices);
 }
 
+/// A device whose windows have a bar that looks like a part of our page below it.
+abstract interface class WithTitleBar {
+  /// Someone clicked twice where nothing of ours is. The system does what its owner wants of that.
+  void pressTitleBar();
+}
+
 /// Falling asleep and waking up, on a device that says so beforehand.
 abstract interface class SleepWatch {
   /// The device waits a moment for [onSleep], and calls [onWake] once someone is there again. Returns what ends this.
