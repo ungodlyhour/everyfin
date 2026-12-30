@@ -1813,6 +1813,7 @@
   "subtitles_later": "{seconds} s later",
   "subtitles_plugin": "With the plugin Subtitle Extract, your server can have subtitles ready before anyone turns them on",
   "subtitles_refused": "Your server couldn't fetch these subtitles",
+  "subtitles_roku": "Subtitles on this Roku",
   "suggested_liked": "Suggested because you like {name}.",
   "suggested_watched": "Suggested because you watched {name}.",
   "suggestions": "Suggestions",

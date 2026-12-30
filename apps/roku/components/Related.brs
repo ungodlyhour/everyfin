@@ -3,7 +3,7 @@ sub leaveTitle()
     m.item = invalid
     m.details = invalid
     if m.trail.count() = 0
-        drawHome()
+        if m.grid <> invalid then showLibrary() else drawHome()
     else
         previous = m.trail.pop()
         m.item = previous.item
@@ -73,7 +73,7 @@ sub titleReply(reply as object, ok as boolean)
         drawActions(request.key)
         return
     else if reply.kind = "browse"
-        menu = m.detailsView.menu
+        menu = m.menu
         if menu = invalid or menu.serial <> reply.index then return
         if not ok
             openMenu(m.words.page_failed, [])
@@ -127,6 +127,12 @@ end sub
 
 sub syncCard(item as object, played = true as boolean)
     updateCards(m.rows, item)
+    if m.grid <> invalid
+        for each key in m.grid.pages
+            page = m.grid.pages[key]
+            if page.items <> invalid then updateCards([page], item)
+        end for
+    end if
     if played and m.rows.count() > 0
         kept = afterPlayback(m.rows, item)
         m.row = keepSelection(m.rows, m.row, kept)
@@ -148,7 +154,7 @@ end sub
 sub openRelated(card as object, play as boolean)
     if card.type = "Program"
         openMenu(airing(card), [])
-        menu = m.detailsView.menu
+        menu = m.menu
         label(menu.root, card.name, m.s.canvas.w - m.s.menuWidth + m.s.actionInset, m.s.topBar, m.s.menuWidth - 2 * m.s.actionInset, m.t.heading)
         if card.overview <> invalid then label(menu.root, card.overview, m.s.canvas.w - m.s.menuWidth + m.s.actionInset, m.s.topBar + m.s.titleTop, m.s.menuWidth - 2 * m.s.actionInset, m.t.body, 6)
         return
@@ -165,9 +171,8 @@ sub openRelated(card as object, play as boolean)
 end sub
 
 sub closeMenu()
-    view = m.detailsView
-    if view.menu <> invalid then m.page.removeChild(view.menu.root)
-    view.menu = invalid
+    if m.menu <> invalid then m.page.removeChild(m.menu.root)
+    m.menu = invalid
 end sub
 
 sub openMenu(title as string, choices as object)
@@ -179,7 +184,7 @@ sub openMenu(title as string, choices as object)
     drawer = panel(root, s.canvas.w - s.menuWidth, 0, s.menuWidth, s.canvas.h)
     label(drawer, title, s.actionInset, s.titleTop, s.menuWidth - 2 * s.actionInset, m.t.title)
     menu = {serial:m.menuSerial, root:root, title:title, choices:choices, index:0, slots:[]}
-    m.detailsView.menu = menu
+    m.menu = menu
     y = s.topBar
     while menu.slots.count() < choices.count() and y + s.menuRow < s.canvas.h
         fill = panel(drawer, s.gap, y, s.menuWidth - 2 * s.gap, s.menuRow)
@@ -191,7 +196,7 @@ sub openMenu(title as string, choices as object)
 end sub
 
 sub paintMenu()
-    menu = m.detailsView.menu
+    menu = m.menu
     first = menu.index - menu.slots.count() + 1
     if first < 0 then first = 0
     for i = 0 to menu.slots.count() - 1
@@ -204,16 +209,18 @@ end sub
 sub showAbout(file as boolean)
     s = m.s
     title = m.words.about_title
-    paragraphs = m.detailsView.about
+    item = m.item
+    if m.pageName = "video" then item = m.playItem
+    paragraphs = aboutLines(item, m.words)
     if file
         title = m.words.media_info
-        paragraphs = [fileBadges(m.item, m.words).join("   ·   ")]
-        for each track in itemsOf(fileOf(m.item).mediaStreams)
+        paragraphs = [fileBadges(item, m.words).join("   ·   ")]
+        for each track in itemsOf(fileOf(item).mediaStreams)
             if track.displayTitle <> invalid then paragraphs.push(track.displayTitle)
         end for
     end if
     openMenu(title, [])
-    menu = m.detailsView.menu
+    menu = m.menu
     lines = []
     for each paragraph in paragraphs
         for each line in storyLines(paragraph, s.menuWidth - 2 * s.actionInset, len(paragraph) + 1)
@@ -227,7 +234,7 @@ sub showAbout(file as boolean)
 end sub
 
 function menuKey(key as string) as boolean
-    menu = m.detailsView.menu
+    menu = m.menu
     if key = "back"
         closeMenu()
     else if menu.lines <> invalid
@@ -251,7 +258,11 @@ function menuKey(key as string) as boolean
         selected = menu.choices[menu.index]
         closeMenu()
         if selected <> invalid
-            if selected.key <> invalid
+            if m.pageName = "library"
+                applyLibraryOption(selected)
+            else if selected.track <> invalid
+                selectTrack(selected)
+            else if selected.key <> invalid
                 showAbout(selected.key = "file")
             else if playable(selected) or seriesTitle(selected)
                 openRelated(selected, key = "play")

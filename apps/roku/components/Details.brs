@@ -30,9 +30,10 @@ sub showTitle()
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
     if m.face <> invalid
-        avatar = picture(content, x, y, s.avatar, s.avatar)
+        face = place(content, "MaskGroup", x, y)
+        face.maskUri = "pkg:/images/mask-avatar-" + m.density + ".png"
+        avatar = picture(face, 0, 0, s.avatar, s.avatar)
         loadPicture(avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
-        picture(content, x, y, s.avatar, s.avatar, "avatar-" + m.density)
     else
         label(content, chr(m.icons.person), x, y, s.avatar, m.t.icon)
     end if
@@ -86,7 +87,7 @@ sub drawHeading(parent as object)
     timer.control = "start"
     if tags.count() > 0 and tags[0] <> ""
         y -= s.summaryLeading + s.lineInset
-        label(parent, tags[0], s.gutter, y, s.titleWidth, m.t.body)
+        label(parent, tags[0], s.gutter, y, s.titleWidth, m.t.body, 1, true)
     end if
     name = item.name
     if item.type = "Episode" and item.seriesName <> invalid
@@ -218,7 +219,7 @@ end sub
 function titleKey(key as string) as boolean
     view = m.detailsView
     page = m.details
-    if view.menu <> invalid then return menuKey(key)
+    if m.menu <> invalid then return menuKey(key)
     if page.shuffling = true and key <> "back" then return true
     if key = "back"
         leaveTitle()

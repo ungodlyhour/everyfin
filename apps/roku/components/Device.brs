@@ -68,3 +68,11 @@ function elapsedShare(item as object) as double
     if when <= first or when >= last then return 0
     return (when - first) / (last - first)
 end function
+
+function pinMark(salt as string, digits as string) as string
+    digest = CreateObject("roEVPDigest")
+    digest.setup("sha256")
+    bytes = CreateObject("roByteArray")
+    bytes.fromAsciiString(salt + ":" + digits)
+    return digest.process(bytes)
+end function

@@ -1840,11 +1840,11 @@ Everyfin on Roku looks and behaves like the other clients. The TV uses the same 
 
 ### ROK-1: people and Home
 
-- Enter the server address and confirm the six digits of Quick Connect in Jellyfin on another device. The TV remembers each person. With several it asks who is watching. Choose a face to switch, or add someone. Down offers to remove the person from this TV, with a question first. If the TV cannot save a change, keep the old list and offer to try again.
+- Enter the server address. Confirm the six digits of Quick Connect in Jellyfin on another device or choose a name and enter a password. Someone else lets you type the name too. When Quick Connect is off the names stand on their own. The TV remembers each person. With several it asks who is watching. Choose a face to switch, or add someone. Down offers to set, change or clear a four-digit PIN and to remove the person from this TV. Enter a new PIN twice. Watching as that person, changing the PIN and removal all need the old PIN. A sign-in without a password keeps that protection. If the TV cannot save a change, keep the old list and offer to try again.
 - Up from the first row leads to the bar. The face and the star on Home both open the choice of people. On an empty or unreachable Home, OK tries again and Back or the star leads to the same choice.
 - The plugin sends the person's rows in one answer. Continue watching, On now, Next up and new titles in each library follow the person's order. Empty rows stay out. Leave out the libraries the person has excluded. Grouped libraries have one row together. A programme with missing times still has a card, without the time range or progress line. The heading follows the highlighted card. The large picture waits for the highlight to rest. Each row remembers its place.
 
-**Check:** at both sizes, sign in twice as different people, close the app, switch people and remove one. Try a server that has moved and an account without libraries. Try a full registry and a failed save. Change the row order in Jellyfin, group two libraries and leave another out. Compare the first four rows and the bar to the other TV app. Move quickly and back again, checking the heading, picture, highlight and progress.
+**Check:** at both sizes, sign in twice as different people, close the app, switch people and remove one. Set a PIN, try a wrong one, sign in again without a password, then change and clear the PIN. Try with Quick Connect off. Try a server that has moved and an account without libraries. Try a full registry and a failed save. Change the row order in Jellyfin, group two libraries and leave another out. Compare the first four rows and the bar to the other TV app. Move quickly and back again, checking the heading, picture, highlight and progress.
 
 ### ROK-2: watching
 
@@ -1863,15 +1863,29 @@ Everyfin on Roku looks and behaves like the other clients. The TV uses the same 
 
 **Check:** open a series with a watched episode, another partly watched and one to follow. Check the Play button, the season, the highlight and the tick. Move across several seasons quickly, then down before the pictures change. Open an episode, play part of it and go back. Check the position and try Shuffle. Repeat with a series with no listings or no poster.
 
+### ROK-4: the player
+
+- OK on the line pauses or goes on. Left and Right move the mark as in PLY-1. The server supplies the small pictures when it has them for that version. OK goes there now. Back cancels the move, hides the bar and leaves the video in that order.
+- Down leads to the buttons. Choose subtitles or another sound track where available, change Favourite or open More to read about the title or file. Skip intro appears during a known intro with the bar away. Next episode follows the season or shuffle order when another episode is in the list.
+
+**Check:** compare a film and an episode at both sizes. Tap, hold, reverse direction, release and cancel with Back. Try with and without preview pictures. Check the server sees a single jump. Pause, choose a track, change Favourite and return to the title. Check the star and volume still belong to the TV.
+
+### ROK-5: libraries
+
+- The top bar shows film and series libraries in the person's order. The face stays in sight as the bar moves. Down leads to the sections and then to the tools. OK on the library goes straight to its posters. Back returns to the bar and then to Home.
+- Choose the whole library or its favourites. Change the order, filter by watched or unwatched, or hide the captions. At forty titles, Right at the end of a row leads to the letters. OK jumps to a letter in name order and filters by it in other orders. Left returns to the posters.
+
+**Check:** with fourteen libraries, reach the last one and return. With five thousand films jump to a late letter in both directions of name order. Open a title and go back. Try a short last row, a failed page, no favourites and a library with one series. Check only nearby pages and pictures are kept.
+
 ### Differences in the first trial
 
-- Roku takes the server address on its own keyboard. Quick Connect is the only sign-in built so far. The password panel, phone picture and PIN are still missing, so anyone with the remote can choose any saved person.
-- The bar shows the face, Home and the clock. Only places that open appear. Browsing libraries, search, the favourites page, settings and playing live TV are still missing. On now opens the programme description. Music, requests and the person's extra or combined rows are outside this trial.
+- Roku uses its own keyboard for the address, name and password. Quick Connect shows the number without a phone picture. Password recovery still needs Jellyfin. A PIN is local to this Roku. Returning from the background and switching people over a playing video are still to be tried on a device.
+- The bar shows only places that open. More sections, filters, play queues from a library, search, the combined favourites page, settings and playing live TV are still missing. On now opens the programme description. Music, requests and the person's extra or combined rows are outside this trial.
 - To limit the first wait, rows stop at twenty cards and the plugin looks at up to twenty recently watched series for Next up. Older series can be missing. Without the plugin the TV asks Jellyfin for unfinished titles, Next up, films and episodes in a fixed order. The other rows can appear while Next up is still loading. It can only resume versions Jellyfin lets it see.
-- On players with little or unknown memory or graphics support the picture changes without a fade, rows move in steps and idle cards have square corners to save memory and drawing time. On these players the white frame grows at once. On faster players it grows over 130 ms. Roku lays out the letters itself. The TV fonts have no italic face for taglines. Long headings are cut short and line breaks can differ.
-- The film page shows file badges when it has file details. There is no preferences page to turn them off yet. More offers the information available here. People and groups open a short list of up to fifty results while the full library browser is missing. To bound memory the TV remembers up to eight previous titles.
+- On players with little or unknown memory or graphics support the picture changes without a fade, rows move in steps and idle cards have square corners to save memory and drawing time. On these players the white frame grows at once. On faster players it grows over 130 ms. Roku lays out the letters itself. The taglines use a slanted copy of the same letters. Where the player lacks OpenGL the picture of a person on a title can be square because Roku cannot mask it. Long headings are cut short and line breaks can differ.
+- The film page shows file badges when it has file details. There is no preferences page to turn them off yet. More offers the information available here. People and groups open a short list of up to fifty results until those lists can be paged too. To bound memory the TV remembers up to eight previous titles.
 - For now a series shows episodes available on the server. There are no requests or listings of missing episodes. The season list uses a plain focus border. The TV uses a 24-hour clock and English dates until it has settings for these.
-- The player still uses Roku's controls, including the star for text subtitles, until the Everyfin bar and its keys are built. Leaving through the TV's Home key can stop the app before the server hears the last position.
+- Roku offers the sound tracks it can switch to in the stream. Changing the caption mode affects the whole Roku. The star and volume keys stay with Roku. To limit memory, a nearby preview on a different sheet shows just its time. Exact landing after a jump and repeats from a held remote key still need a device test. Leaving through the TV's Home key can stop the app before the server hears the last position.
 
 **Check:** try a 512 MB stick and a 4K player. Compare both with the same person on another TV, with and without the plugin. Record any other difference.
 

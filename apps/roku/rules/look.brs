@@ -24,6 +24,9 @@ function clientLook() as object
             "black": "#000000"
             "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
             "ahead": "#FFFFFF99"
+            "track": "#FFFFFF33"
+            "trackRange": "#FFFFFF4D"
+            "target": "#6FE0CF73"
         }
         sizes: {
             "canvas": {"w": 1280.0, "h": 720.0}
@@ -60,7 +63,6 @@ function clientLook() as object
             "codeWidth": 540
             "codeGap": 26
             "icon": 22
-            "signBottom": 20
             "lineInset": 8
             "barHeight": 5
             "tick": 24
@@ -119,6 +121,43 @@ function clientLook() as object
             "summaryLeading": 25
             "menuWidth": 480
             "menuRow": 58
+            "gridBottom": 40
+            "maxCount": 99
+            "gridTop": 10
+            "gridGap": 16
+            "gridCaption": 54
+            "sectionInset": 14
+            "toolGap": 14
+            "lettersFrom": 40
+            "rail": 26
+            "pinLength": 4
+            "pinWidth": 340
+            "pinHeight": 60
+            "pinGap": 8
+            "pinDot": 22
+            "pinStroke": 2
+            "pinSpace": 22
+            "pinMessage": 64
+            "pinTitleGap": 30
+            "doorGap": 70
+            "doorInset": 16
+            "listFace": 38
+            "playerHead": 90
+            "playerLine": 42
+            "playerButtons": 45
+            "playerBottom": 34
+            "playerGap": 10
+            "playerTitleGap": 8
+            "playerBefore": 136
+            "playerAfter": 100
+            "playerIcon": 26
+            "playerDot": 11
+            "playerThickness": 9
+            "playerThin": 7
+            "playerPreview": 256
+            "quietGap": 4
+            "iconInset": 13
+            "gridButton": 43
         }
         styles: {
             "display": {"color": "#F1F4F9", "height": 1.1, "fontSize": 46.0, "fontWeight": 700}
@@ -134,6 +173,7 @@ function clientLook() as object
             "fact": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
             "detail": {"color": "#9BA6B8", "height": 1.25, "fontSize": 13, "fontWeight": 500}
             "icon": {"color": "#F1F4F9", "height": 1, "fontSize": 22, "fontWeight": 0}
+            "playerIcon": {"color": "#F1F4F9", "height": 1, "fontSize": 26, "fontWeight": 0}
             "add": {"color": "#F1F4F9", "height": 1, "fontSize": 60, "fontWeight": 0}
             "watched": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
             "count": {"color": "#000000", "height": 1, "fontSize": 15.0, "fontWeight": 700}
@@ -147,6 +187,7 @@ function clientLook() as object
             "backdropFade": 400
             "focusDuration": 130
             "scrollDuration": 220
+            "controlsTimeout": 4000
         }
         icons: {
             "play": 58571

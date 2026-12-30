@@ -31,7 +31,11 @@ sub beginVideo(answer as object)
     content.url = m.plan.url
     content.streamFormat = m.plan.format
     content.subtitleTracks = m.plan.tracks
+    m.top.backgroundColor = m.c.clear
     m.video = m.page.createChild("Video")
+    m.video.enableUI = false
+    m.video.enableTrickPlay = false
+    m.video.notificationInterval = .25
     useServer(m.video)
     m.video.content = content
     m.video.observeField("state", "onVideoState")
@@ -42,20 +46,26 @@ sub beginVideo(answer as object)
     m.pulse.observeField("fire", "pausedProgress")
     m.playing = false
     m.lastSent = m.position
-    m.video.setFocus(true)
+    drawControls()
     if m.position > 0 then m.video.seek = m.position
     m.video.control = "play"
+    ask("segments", "/MediaSegments/" + m.plan.source)
 end sub
 
 sub onVideoState()
     if m.video = invalid then return
     state = m.video.state
+    stateChanged(state)
     m.pulse.control = "stop"
     if keepPaused(m.plan.method, state) then m.pulse.control = "start"
     '@trial trialState(state)
     if state = "playing" and not m.playing
         m.playing = true
         reportProgress("")
+        ' Season and shuffle lists omit chapters and preview sheets. Fetch just the episode in use.
+        if m.playItem.type = "Episode" and m.playItem.trickplay = invalid and m.playItem.chapters = invalid
+            ask("timeline", "/Items/" + m.plan.source + "?userId=" + m.user)
+        end if
     else if state = "paused" or state = "playing"
         reportProgress("/Progress")
     else if state = "finished" or state = "stopped" or state = "error"
@@ -72,6 +82,7 @@ end sub
 sub onPosition()
     if m.video = invalid or not m.playing then return
     m.position = m.video.position
+    videoAdvanced()
     if abs(m.lastSent - m.position) >= 5
         reportProgress("/Progress")
     else
@@ -95,7 +106,7 @@ sub reportProgress(path as string)
     m.top.request = request
 end sub
 
-sub stopFilm(finished as boolean)
+sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invalid as dynamic)
     m.pulse.control = "stop"
     m.pulse.unobserveField("fire")
     m.video.unobserveField("state")
@@ -115,9 +126,15 @@ sub stopFilm(finished as boolean)
             if seriesTitle(m.item) then advanceSeries(m.details, m.playItem, finished)
         end if
     end if
+    closeControls()
+    m.top.backgroundColor = m.c.background
     m.video.control = "stop"
     m.video = invalid
     m.playItem = invalid
+    if following <> invalid
+        startFilm(true, following, queue)
+        return
+    end if
     if finished and m.queue <> invalid and m.queue.count() > 0
         startFilm(true, m.queue.shift(), m.queue)
         return

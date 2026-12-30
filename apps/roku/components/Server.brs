@@ -17,6 +17,7 @@ sub connect()
     m.candidates = addressCandidates(m.address)
     m.probes = {}
     m.servers = {}
+    m.serverIds = {}
     if m.candidates.count() = 0 then trouble(m.words.connect_error_not_jellyfin)
     for i = 0 to m.candidates.count() - 1
         ask("probe", "/System/Info/Public", invalid, i)
@@ -25,7 +26,10 @@ end sub
 
 sub chooseServer(reply as object)
     data = reply.data
-    if isMap(data) then m.servers[reply.index.toStr()] = data.serverName
+    if isMap(data)
+        m.servers[reply.index.toStr()] = data.serverName
+        m.serverIds[reply.index.toStr()] = data.id
+    end if
     m.probes[reply.index.toStr()] = isMap(data) and data.id <> invalid and data.version <> invalid and data.startupWizardCompleted = true
     for i = 0 to m.candidates.count() - 1
         answer = m.probes[i.toStr()]
@@ -34,7 +38,8 @@ sub chooseServer(reply as object)
             m.turn++
             m.server = m.candidates[i]
             m.serverName = m.servers[i.toStr()]
-            ask("code", "/QuickConnect/Initiate", {})
+            m.serverId = m.serverIds[i.toStr()]
+            startDoor()
             return
         end if
     end for
@@ -42,14 +47,18 @@ sub chooseServer(reply as object)
 end sub
 
 sub pollCode()
-    if m.pageName = "code" then ask("poll", "/QuickConnect/Connect?secret=")
+    if m.pageName = "code" and m.secret <> invalid then ask("poll", "/QuickConnect/Connect?secret=")
 end sub
 
 sub signedIn(account as object)
     m.lastStop = invalid
+    m.guard = invalid
+    m.door = invalid
     m.server = account.server
     m.token = account.token
     m.user = account.userId
+    m.libraries = []
+    m.grid = invalid
     m.face = account.face
     m.current = account
     m.address = m.server
@@ -108,7 +117,15 @@ sub useRows(lists as object, complete = true as boolean)
     if rows.count() = 0
         if complete
             m.rows = []
-            trouble(m.words.nothing_to_play)
+            if m.viewsTurn = m.turn
+                m.awaitingLibraries = true
+                return
+            end if
+            if m.libraries <> invalid and m.libraries.count() > 0
+                openLibrary(2)
+            else
+                trouble(m.words.nothing_to_play)
+            end if
         end if
         return
     end if
@@ -171,14 +188,35 @@ sub onReply()
     end if
     '@trial if not acceptsTrialReply(m.stage) then return
     if reply.turn <> m.turn then return
-    if kind = "remember"
+    if kind = "views"
+        m.viewsTurn = invalid
+        if ok
+            m.libraries = videoLibraries(data)
+            if m.pageName = "home" and m.nav <> invalid
+                drawPlaces()
+                focusNavigation(m.bar)
+            end if
+        end if
+        if m.awaitingLibraries = true
+            m.awaitingLibraries = false
+            useRows([])
+        end if
+    else if kind = "library" or kind = "beforeLetter" or kind = "ownLetter"
+        if m.pageName = "library" then libraryReply(reply,ok)
+    else if kind = "videoMark" or kind = "segments" or kind = "timeline"
+        if m.pageName = "video" then playerReply(kind, ok, data)
+    else if kind = "remember"
         savedPeople(ok)
     else if kind = "probe"
         chooseServer(reply)
-    else if kind = "poll" and (reply.status = 404 or reply.status = 410)
-        ask("code", "/QuickConnect/Initiate", {})
-    else if kind = "code" and (reply.status = 401 or reply.status = 403 or reply.status = 404)
-        trouble(m.words.approve_off)
+    else if kind = "public" or kind = "code" or kind = "poll"
+        doorReply(reply,ok)
+    else if kind = "signIn" and (not ok or not isMap(data) or data.accessToken = invalid or not isMap(data.user) or data.user.id = invalid)
+        if m.door <> invalid
+            signInFailed(reply.status)
+        else
+            trouble(m.words.page_failed)
+        end if
     else if reply.status = 401 and m.token <> ""
         index = personIndex(m.people, m.current)
         forgetAccount()
@@ -192,10 +230,18 @@ sub onReply()
     else if kind = "soon" or kind = "similar" or kind = "example" or kind = "mark" or kind = "browse"
         titleReply(reply, ok)
     else if kind = "home"
+        m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
         '@trial if not ok and reply.status <> 404 then recordError(kind, reply.status)
         if m.pageName = "home" and reply.status <> 404 and (not ok or not isMap(data) or type(data.rows) <> "roArray") then return
         m.plugin = ok and isMap(data) and type(data.rows) = "roArray"
+        if m.plugin and type(data.libraries) = "roArray"
+            m.libraries = videoLibraries(data.libraries)
+            if m.pageName = "home" and m.nav <> invalid then drawPlaces()
+        else if m.libraries = invalid or m.libraries.count() = 0
+            m.viewsTurn = m.turn
+            ask("views", "/UserViews?userId=" + m.user)
+        end if
         if m.plugin
             if data.face <> invalid then m.face = data.face
             useRows(data.rows)
@@ -241,23 +287,18 @@ sub onReply()
     else if not ok or not isMap(data)
         '@trial recordError(kind, reply.status)
         trouble(m.words.page_failed)
-    else if kind = "code" and data.code <> invalid and data.secret <> invalid
-        m.secret = data.secret
-        codePage(data.code)
-    else if kind = "poll"
-        if data.authenticated = true
-            waiting()
-            ask("signIn", "/Users/AuthenticateWithQuickConnect", {Secret: m.secret})
-            m.secret = invalid
-        else
-            m.poll.control = "start"
-        end if
-    else if kind = "signIn" and data.accessToken <> invalid and isMap(data.user) and data.user.id <> invalid
-        account = {server: m.server, token: data.accessToken, userId: data.user.id}
+    else if kind = "signIn"
+        account = {server:m.server, token:data.accessToken, userId:data.user.id, serverId:m.serverId}
+        if data.serverId <> invalid then account.serverId = data.serverId
         account.name = data.user.name
         account.face = data.user.primaryImageTag
         if m.persist
-            savePeople({account:account})
+            account = identityFor(m.people,account)
+            if account.pin <> invalid and m.door <> invalid and not m.door.proof
+                choosePerson("login",account)
+            else
+                savePeople({account:account})
+            end if
         else
             signedIn(account)
         end if

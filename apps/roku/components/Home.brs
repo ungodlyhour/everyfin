@@ -32,26 +32,7 @@ sub drawHome(initial = false as boolean)
     m.delay.duration = m.look.durations.backdropDelay / 1000
     m.delay.observeField("fire", "loadBackdrop")
     backdropFades()
-    m.avatar = picture(m.page, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar)
-    m.avatarEdge = picture(m.page, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar, "avatar-" + m.density)
-    if m.face <> invalid
-        loadPicture(m.avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
-    else
-        label(m.page, chr(m.icons.person), s.gutter, s.navTop + s.gap, s.avatar, m.t.icon)
-    end if
-    m.homeTab = button(m.words.home, s.gutter + s.avatar + s.gap, s.navTop)
-    m.homeTab.background.width = s.navWidth * m.scale
-    m.homeTab.caption.width = m.homeTab.background.width
-    m.homeTab.edge.visible = false
-    m.tabEdge = picture(m.homeTab.background, 0, 0, s.navWidth, s.navHeight, "button-" + s.navWidth.toStr())
-    m.time = label(m.page, clockTime(), s.canvas.w - s.gutter - s.navWidth, s.navTop + s.gap, s.navWidth, m.t.fact)
-    m.time.horizAlign = "right"
-    m.time.color = m.c.textMuted
-    timer = m.page.createChild("Timer")
-    timer.duration = 30
-    timer.repeat = true
-    timer.observeField("fire","refreshTime")
-    timer.control = "start"
+    drawNavigation()
     topY = s.topBar + s.headGap
     m.heading = label(m.page, "", s.gutter, topY - s.smallGap, s.titleWidth, m.t.display)
     m.subheading = label(m.page, "", s.gutter, topY + s.factsTop - s.lineInset, s.titleWidth, m.t.heading)
@@ -111,7 +92,7 @@ sub glide(node as object, effect as dynamic, dx as float, dy as float)
 end sub
 
 sub refreshTime()
-    if m.pageName = "home" then m.time.text = clockTime()
+    if m.pageName = "home" or m.pageName = "library" then m.time.text = clockTime()
 end sub
 
 sub loadBackdrop()
@@ -183,11 +164,10 @@ function makeTile(parent as object) as object
     s = m.s
     root = place(parent, "Group", 0, s.cardTop)
     art = place(root, "Group", 0, 0)
-    fill = panel(art, 0, 0, s.wide.w, s.wide.h)
-    poster = picture(art, 0, 0, s.wide.w, s.wide.h)
-    sign = picture(art, s.lineInset, 0, s.sign, s.sign, "sign")
-    glyph = label(sign, chr(m.icons.play), 0, (s.sign - s.icon) / 2, s.sign, m.t.icon)
-    glyph.horizAlign = "center"
+    clipped = art
+    if m.smooth and m.pageName = "title" then clipped = place(art, "MaskGroup", 0, 0)
+    fill = panel(clipped, 0, 0, s.wide.w, s.wide.h)
+    poster = picture(clipped, 0, 0, s.wide.w, s.wide.h)
     bar = panel(art, s.lineInset, 0, s.wide.w, s.barHeight)
     bar.color = m.c.ahead
     progress = panel(art, s.lineInset, 0, s.wide.w, s.barHeight)
@@ -200,7 +180,7 @@ function makeTile(parent as object) as object
     edge = picture(art, 0, 0, s.wide.w, s.wide.h, "wide-" + m.density)
     name = label(root, "", 0, 0, s.wide.w, m.t.small)
     detail = label(root, "", 0, 0, s.wide.w, m.t.detail)
-    return {root:root, art:art, fill:fill, poster:poster, sign:sign, bar:bar, progress:progress, tick:tick, badge:badge, mark:mark, edge:edge, name:name, detail:detail}
+    return {root:root, art:art, fill:fill, poster:poster, clipped:clipped, bar:bar, progress:progress, tick:tick, badge:badge, mark:mark, edge:edge, name:name, detail:detail}
 end function
 
 sub bindTile(tile as object, item as object, row as object)
@@ -255,13 +235,19 @@ sub bindTile(tile as object, item as object, row as object)
         if item.seriesName <> invalid then tile.name.text = item.seriesName
         tile.detail.text = seasonPart(item) + " · " + item.name
     end if
-    tile.sign.translation = [s.lineInset * m.scale, (h - s.signBottom - s.sign) * m.scale]
-    tile.sign.visible = row.kind = "continue_watching" or row.kind = "on_now" or row.kind = "next_up" or row.kind = "episodes_in_season"
     tile.tick.translation = [(w - s.lineInset - s.tick) * m.scale, s.lineInset * m.scale]
     tile.tick.visible = row.kind <> "latest_in" and isMap(item.userData) and item.userData.played = true
     tile.badge.translation = [(w - s.lineInset - s.count) * m.scale, s.lineInset * m.scale]
     tile.badge.visible = row.kind = "latest_in" and item.count <> invalid and item.count > 1
-    if tile.badge.visible then tile.mark.text = item.count.toStr()
+    if row.kind = "library"
+        tile.badge.visible = not tile.tick.visible and item.count <> invalid and item.count > 0
+        tile.badge.uri = "pkg:/images/sign.png"
+        tile.mark.color = m.c.text
+    end if
+    if tile.badge.visible
+        tile.mark.text = item.count.toStr()
+        if item.count > s.maxCount then tile.mark.text = s.maxCount.toStr() + "+"
+    end if
     pct = elapsedShare(item)
     tile.bar.visible = pct > 0
     tile.progress.visible = tile.bar.visible
@@ -269,6 +255,9 @@ sub bindTile(tile as object, item as object, row as object)
     tile.progress.translation = tile.bar.translation
     tile.bar.width = (w - 2 * s.lineInset) * m.scale
     tile.progress.width = tile.bar.width * pct
+    if tile.clipped.subtype() = "MaskGroup" and tile.shape <> row.shape
+        tile.clipped.maskUri = "pkg:/images/mask-" + row.shape + "-" + m.density + ".png"
+    end if
     tile.id = item.id
     tile.active = invalid
     tile.shape = row.shape
@@ -311,8 +300,13 @@ sub zoomTile(tile as object, active as boolean)
         tile.art.scale = [scale,scale]
         tile.art.translation = origin
     end if
+    if tile.clipped <> invalid and tile.clipped.subtype() = "MaskGroup"
+        name = "rim-" + tile.shape
+        tile.edge.visible = active
+    else
+        tile.edge.visible = active or m.smooth or tile.shape = "face"
+    end if
     tile.edge.uri = "pkg:/images/" + name + "-" + m.density + ".png"
-    tile.edge.visible = active or m.smooth or tile.shape = "face"
     tile.edge.translation = [-rim * m.scale,-rim * m.scale]
     tile.edge.width = (size.w + 2 * rim) * m.scale
     tile.edge.height = (size.h + 2 * rim) * m.scale
@@ -326,7 +320,7 @@ sub putCard(shelf as object, row as object, col as integer, stepX as integer, se
     item = row.items[col]
     if tile.id <> item.id or tile.shape <> row.shape or tile.kind <> row.kind then bindTile(tile, item, row)
     zoomTile(tile, selected)
-    if not m.launched and m.pageName = "home" then m.posters.push(tile.poster)
+    if not m.launched and (m.pageName = "home" or m.pageName = "library") then m.posters.push(tile.poster)
     if selected then m.focus = tile.root
 end sub
 
@@ -393,14 +387,7 @@ sub refreshHome(change = 0 as integer)
         m.shelves.unshift(m.shelves.pop())
         dy = -(s[m.rows[m.row].shape].h + s.rowExtra)
     end if
-    highlight(m.homeTab, m.bar = 1)
-    m.tabEdge.visible = m.bar = 1
-    if m.bar <> 1
-        m.homeTab.background.color = m.c.clear
-        m.homeTab.caption.color = m.c.focus
-    end if
-    m.avatarEdge.uri = "pkg:/images/avatar-" + m.density + ".png"
-    if m.bar = 0 then m.avatarEdge.uri = "pkg:/images/avatar-focus-" + m.density + ".png"
+    focusNavigation(m.bar)
     for i = 0 to 2
         shelf = m.shelves[i]
         index = m.row + i
@@ -439,6 +426,10 @@ sub navigate(key as string)
         m.bar = -1
     else if destination = "place"
         if key = "left" then m.bar = 0
+        if key = "right" and m.bar = 1 and m.libraries.count() > 0
+            openLibrary(2)
+            return
+        end if
         if key = "right" then m.bar = 1
     else if destination = "bar"
         m.bar = 1

@@ -4,7 +4,7 @@ function place(parent as object, kind as string, x as float, y as float) as obje
     return node
 end function
 
-function label(parent as object, words as string, x as float, y as float, width as float, style as object, lines = 1 as integer) as object
+function label(parent as object, words as string, x as float, y as float, width as float, style as object, lines = 1 as integer, slanted = false as boolean) as object
     node = place(parent, "Label", x, y)
     node.width = width * m.scale
     node.height = int(style.fontSize * style.height * lines * m.scale + 1)
@@ -13,9 +13,11 @@ function label(parent as object, words as string, x as float, y as float, width 
     node.maxLines = lines
     node.color = style.color
     key = style.fontWeight.toStr() + "-" + style.fontSize.toStr()
+    if slanted then key += "-slanted"
     if m.fonts[key] = invalid
         font = CreateObject("roSGNode", "Font")
         font.uri = "pkg:/fonts/figtree-" + style.fontWeight.toStr() + ".ttf"
+        if slanted then font.uri = "pkg:/fonts/figtree-slanted.ttf"
         if style.fontWeight = 0 then font.uri = "pkg:/fonts/icons.otf"
         font.size = int(style.fontSize * m.scale + 0.5)
         m.fonts[key] = font
@@ -92,11 +94,11 @@ sub newPage(name as string)
     m.fade = invalid
     m.blend = invalid
     m.faces = invalid
-    m.remove = invalid
+    m.actions = invalid
     m.avatar = invalid
     m.avatarEdge = invalid
-    m.homeTab = invalid
-    m.tabEdge = invalid
+    m.nav = invalid
+    m.catalog = invalid
     m.backdrop = invalid
     m.delay = invalid
     m.focus = invalid
@@ -108,6 +110,7 @@ sub newPage(name as string)
     m.connect = invalid
     m.selection = invalid
     m.counter = invalid
+    m.menu = invalid
     m.pageName = name
     m.tileSerial = 0
     m.detailsView = invalid
@@ -125,25 +128,6 @@ sub addressPage()
     m.keyboard.setFocus(true)
 end sub
 
-sub codePage(code as string)
-    newPage("code")
-    s = m.s
-    title = m.words.sign_in
-    if m.serverName <> invalid then title = m.words.sign_in_title.replace("{server}", m.serverName)
-    label(m.page, title, s.signInLeft, s.signInTop - s.smallGap, s.titleWidth, m.t.display)
-    y = s.signInTop + m.t.display.fontSize * m.t.display.height + s.faceGap
-    label(m.page, m.words.sign_in_code_title, s.signInLeft, y, s.codeWidth, m.t.heading)
-    y += m.t.heading.fontSize * m.t.heading.height + s.codeGap
-    digits = label(m.page, left(code, 3) + "  " + mid(code, 4), s.signInLeft, y, s.codeWidth, m.t.code)
-    digits.color = m.c.accent
-    y += m.t.code.fontSize + s.codeGap
-    help = label(m.page, m.words.sign_in_code_number, s.signInLeft, y, s.codeWidth, m.t.body, 5)
-    help.vertAlign = "top"
-    help.color = m.c.textMuted
-    highlight(button(m.words.another_server, s.signInLeft, y + s.summaryHeight), true)
-    m.poll.control = "start"
-end sub
-
 sub waiting()
     newPage("loading")
     heading = centred(m.words.connecting + "…", m.s.canvas.h / 2 - m.s.titleTop, m.t.title)
@@ -154,7 +138,7 @@ sub trouble(message as string)
     '@trial trialError(m.pageName)
     newPage("error")
     centred(message, m.s.rowsTop - m.s.topBar - m.s.cardGap, m.t.title, 2)
-    if m.change = invalid and canForget(m.token, m.item, m.rows) then centred("*  " + m.words.people_title, m.s.titleLine, m.t.label)
+    if m.change = invalid and m.grid = invalid and canForget(m.token, m.item, m.rows) then centred("*  " + m.words.people_title, m.s.titleLine, m.t.label)
     highlight(button(m.words.try_again, (m.s.canvas.w - m.s.buttonWidth) / 2, m.s.rowsTop + m.s.navHeight), true)
 end sub
 
@@ -178,8 +162,15 @@ end function
 
 function capsule(parent as object, x as float, y as float, width as float, height as float, radius as float, tone as string) as object
     group = place(parent, "Group", x, y)
+    group.translation = [int(x * m.scale + .5), int(y * m.scale + .5)]
     middle = panel(group, radius, 0, width - 2 * radius, height)
+    pixels = int(width * m.scale + .5)
+    inset = int(radius * m.scale + .5)
+    middle.translation = [inset, 0]
+    middle.width = pixels - 2 * inset
+    middle.height = int(height * m.scale + .5)
     cap = {group:group, middle:middle, first:picture(group,0,0,radius,height), last:picture(group,width-radius,0,radius,height)}
+    cap.last.translation = [pixels - inset, 0]
     paintCapsule(cap, tone)
     return cap
 end function
@@ -192,17 +183,20 @@ sub paintCapsule(cap as object, tone as string)
     cap.last.uri = "pkg:/images/" + tone + "-right-" + m.density + ".png"
 end sub
 
-function actionButton(parent as object, action as object, x as integer, y as integer) as object
+function actionButton(parent as object, action as object, x as integer, y as integer, quiet = false as boolean) as object
     s = m.s
-    width = textWidth(action.label, m.t.label) + s.actionInset * 2
     offset = s.actionInset
-    if action.icon <> invalid then width += s.icon + s.iconGap
+    if action.label = "" then offset = s.iconInset
+    width = textWidth(action.label, m.t.label) + offset * 2
+    if action.icon <> invalid then width += s.icon
+    if action.icon <> invalid and action.label <> "" then width += s.iconGap
     result = capsule(parent, x, y, width, s.buttonHeight, s.radius, "surfaceRaised")
     if action.icon <> invalid
         result.glyph = label(result.group, chr(m.icons[action.icon]), offset, (s.buttonHeight - s.icon) / 2, s.icon, m.t.icon)
         offset += s.icon + s.iconGap
     end if
-    result.caption = label(result.group, action.label, offset, s.gap, width - offset, m.t.label)
+    result.quiet = quiet
+    if action.label <> "" then result.caption = label(result.group, action.label, offset, s.gap, width - offset, m.t.label)
     result.width = width
     result.key = action.key
     return result
@@ -215,8 +209,14 @@ sub focusAction(action as object, active as boolean)
         ink = m.c.onFocus
         tone = "focus"
     end if
+    if action.quiet
+        action.middle.visible = active
+        action.first.visible = active
+        action.last.visible = active
+        if not active then ink = m.c.textMuted
+    end if
     paintCapsule(action, tone)
-    action.caption.color = ink
+    if action.caption <> invalid then action.caption.color = ink
     if action.glyph <> invalid then action.glyph.color = ink
 end sub
 

@@ -122,6 +122,18 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
         }
 
         var rows = new List<object>();
+        var places = views.GetUserViews(new UserViewQuery { User = user }).ToArray();
+        var libraries = places.Select(place => new
+        {
+            id = place.Id.ToString("N"),
+            place.Name,
+            collectionType = place switch
+            {
+                CollectionFolder folder => folder.CollectionType.ToString(),
+                UserView group => group.CollectionType.ToString(),
+                _ => null
+            }
+        }).Where(place => place.collectionType?.ToLowerInvariant() is "movies" or "tvshows");
         var leftOut = removed.LeftOut(user.Id);
         var excluded = user.GetPreferenceValues<Guid>(PreferenceKind.LatestItemExcludes);
         var grouped = user.GetPreferenceValues<Guid>(PreferenceKind.GroupedFolders);
@@ -212,7 +224,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
                     Add("next_up", Next(series, user, recent.OfType<Episode>().Select(item => item.SeriesId)));
                     break;
                 case HomeSectionType.LatestMedia:
-                    foreach (var view in views.GetUserViews(new UserViewQuery { User = user }).Where(view => !excluded.Contains(view.Id)))
+                    foreach (var view in places.Where(view => !excluded.Contains(view.Id)))
                     {
                         Guid[] parents = folders.Contains(view.Id) ? [view.Id] : view is UserView group
                             ? [.. roots.OfType<CollectionFolder>().Where(root => grouped.Contains(root.Id) && root.CollectionType == group.CollectionType).Select(root => root.Id)]
@@ -235,6 +247,6 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
             }
         }
 
-        return Results.Json(new { rows, face = user.ProfileImage is null ? null : pictures.GetImageCacheTag(user) }, Json);
+        return Results.Json(new { rows, libraries, face = user.ProfileImage is null ? null : pictures.GetImageCacheTag(user) }, Json);
     }
 }

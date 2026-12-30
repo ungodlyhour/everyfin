@@ -2,7 +2,9 @@
 
 `GET /everyfin/api/home/1` gives the signed-in person [their first rows](../../examples/home/rows.json).
 An app can ask at start without waiting for `about`. A server without this version answers 404.
-An empty home is a success with `{"rows":[]}`.
+An empty home is a success with an empty `rows` list. The same answer includes film and series `libraries` for the bar,
+in the order of `/UserViews`. Each has just `id`, `name` and `collectionType`. Leaving a library out of
+the latest rows does not hide its place in the bar. Older answers without this field need `/UserViews`.
 
 Keep the [order](../../examples/home/order.json) of the person's Jellyfin Home slots and libraries.
 The first occurrence wins. Each `kind` names a translation in the app. Leave out unknown kinds.

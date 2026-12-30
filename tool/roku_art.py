@@ -26,6 +26,10 @@ def rounded(w, h, radius, border, ground, focus):
         dx = max(0, radius + border - min(x, w - x - 1) - 0.5)
         dy = max(0, radius + border - min(y, h - y - 1) - 0.5)
         d = math.hypot(dx, dy) - radius
+        if focus is None:
+            return *ground, round(255 * min(1, max(0, .5 - d)))
+        if d > border and ground is None:
+            return *focus, 0
         if d > border:
             return *ground, 255
         return *focus, round(255 * min(1, max(0, d + 0.5)))
@@ -43,7 +47,28 @@ def pictures():
     gradients = re.findall(r"colors: \[(.+?)\],\s+stops: \[(.+?)\]", source)
     if len(gradients) != 2:
         raise ValueError("Check the two fades in backdrop.dart.")
+    controls = (look.CLIENT / "screens/player_controls.dart").read_text()
+    stop = re.search(r"colors: \[Palette.clear, Palette.scrim\],\s+stops: \[0, ([.\d]+)\]", controls)
+    if not stop:
+        raise ValueError("Cannot read the player fade in player_controls.dart.")
     for suffix, scale in (("hd", 1), ("fhd", 1.5)):
+        diameter = int(scale * sizes["pinDot"])
+        for state in ("next", "empty", "filled"):
+            colour = rgb("textMuted" if state == "empty" else "accent")
+            def dot(x, y):
+                r = diameter / 2
+                d = r - math.hypot(x + .5 - r, y + .5 - r)
+                alpha = min(d, sizes["pinStroke"] * scale - d) if state != "filled" else d
+                return *colour, round(255 * min(1, max(0, alpha + .5)))
+            art[f"images/pin-{state}-{suffix}.png"] = png(diameter, diameter, dot)
+        diameter = int(scale * sizes["playerDot"] * 2)
+        art[f"images/dot-{suffix}.png"] = rounded(diameter, diameter, diameter / 2, 0, white, None)
+        title = data["styles"]["title"]
+        room = sum(sizes["player" + key] for key in ("Head", "Line", "Gap", "Buttons", "Bottom", "TitleGap"))
+        length = round(scale * (room + title["fontSize"] * title["height"]))
+        fade_end = length * float(stop[1])
+        scrim = rgb("scrim")
+        art[f"images/player-{suffix}.png"] = png(1, length, lambda x, y: (*scrim[:3], round(scrim[3] * min(1, (y + .5) / fade_end))))
         for (colours, stops), axis in zip(gradients, ("w", "h")):
             colours = colours.replace("Palette.background", "FF").replace("Palette.clear", "00")
             alpha = [int(c, 16) for c in re.sub(r"Color\(0x(..)000000 \| Palette.ground\)", r"\1", colours).split(", ")]
@@ -55,13 +80,17 @@ def pictures():
                 return *black, round(level)
             length = int(scale * (sizes["backdrop"][axis] + sizes["overlap"]))
             art[f"images/fade-{axis}-{suffix}.png"] = png(length if axis == "w" else 1, length if axis == "h" else 1, fade)
-        for shape in ("poster", "wide", "portrait", "episode", "face", "avatar"):
+        for shape in ("listFace", "poster", "wide", "portrait", "episode", "face", "avatar"):
             size = sizes[shape] if isinstance(sizes[shape], dict) else dict.fromkeys(("w", "h"), sizes[shape])
-            radius = size["w"] / 2 if shape in ("face", "avatar") else sizes["radius"]
+            radius = size["w"] / 2 if shape in ("face", "avatar", "listFace") else sizes["radius"]
             for active in (False, True):
                 factor = scale * (sizes["zoom"] if active else 1)
                 border = round(sizes["border"] * factor) if active else 0
                 w, h = (round(size[k] * factor) + border * 2 for k in ("w", "h"))
+                if not active and shape != "face":
+                    art[f"images/mask-{shape}-{suffix}.png"] = rounded(w, h, factor * radius, 0, white, None)
+                if active and shape not in ("avatar", "face", "listFace"):
+                    art[f"images/rim-{shape}-{suffix}.png"] = rounded(w, h, factor * radius, border, None, white)
                 name = shape + ("-focus" if active else "")
                 art[f"images/{name}-{suffix}.png"] = rounded(w, h, factor * radius, border, black, white if active else black)
         height = round(scale * sizes["wide"]["h"])
@@ -79,7 +108,7 @@ def pictures():
     for w in (sizes["navWidth"], sizes["faceButton"], sizes["buttonWidth"]):
         art[f"images/button-{w}.png"] = rounded(w, sizes["buttonHeight"], sizes["radius"], 0, black, black)
     for kind, colour in (("sign", "scrim"), ("tick", "accent")):
-        d = int(sizes["sign" if kind == "sign" else "count"])
+        d = int(sizes["tick" if kind == "sign" else "count"])
         value = rgb(colour)
         art[f"images/{kind}.png"] = png(d, d, lambda x, y: (*value[:3], (value[3:] or b'\xff')[0] if math.hypot(x+.5-d/2,y+.5-d/2)<d/2 else 0))
     return art

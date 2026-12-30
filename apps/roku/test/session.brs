@@ -18,6 +18,8 @@ sub main()
     programmeChecks()
     peopleChecks()
     registryChecks()
+    controlChecks()
+    identityChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -90,6 +92,11 @@ sub homeChecks()
     m.top.reply = {kind:"progress",turn:turn - 1,status:204}
     onReply()
     check(m.turn = turn and not m.refresh and m.rows.count() = 0, "another person's stop cannot refresh this Home")
+    m.words.nothing_to_play = "empty"
+    answer("home", 200, {rows:[]})
+    check(m.pageName = "loading" and m.top.request.kind = "views", "an empty Home waits for the list of libraries on older servers")
+    answer("views", 503)
+    check(m.pageName = "error", "an empty Home offers a retry when the libraries fail too")
 end sub
 
 sub deliveryChecks()
@@ -214,4 +221,98 @@ sub registryChecks()
     check(not storePeople(registry, []) and registry.saved = "previous", "a failed flush restores the last list")
     registry.commits = true
     check(storePeople(registry, []) and not registry.legacy and registry.saved = "[]", "the new list takes over only once stored")
+end sub
+
+function keyTime() as integer
+    return m.now
+end function
+
+sub controlChecks()
+    m.pageName = "video"
+    m.icons = {play:1,pause:2}
+    m.video = {}
+    line = seekLine(100, true, [])
+    watch = {now:100,totalMilliseconds:keyTime}
+    bar = {watch:watch,line:line,root:{visible:true},sign:{},tick:{},timeout:{},index:-1,paused:true}
+    m.controls = bar
+    m.position = 41
+    moveMark(line, m.position, -1, 0)
+    line.length = 0
+    videoKey("back",true)
+    check(line.place = invalid and m.video.seek = invalid and bar.root.visible, "Back cancels a pending jump without hiding the line")
+    videoKey("left",true)
+    check(line.place = invalid and bar.ignore = -1, "repeats after Back are ignored")
+    watch.now = 650
+    videoKey("left",true)
+    check(bar.ignore = invalid, "a missing release after Back cannot disable that arrow forever")
+    videoKey("left",false)
+    line.length = 100
+    moveMark(line, m.position, 1, 200)
+    watch.now = 235
+    line.length = 0
+    videoKey("OK",true)
+    check(m.video.seek = 71 and line.place = invalid and bar.jump = 71, "OK commits exactly one jump while the arrow is still held")
+    videoKey("right",false)
+    videoKey("back",true)
+    check(not bar.root.visible and bar.ignore = invalid, "Back hides the controls before leaving playback")
+    check(not videoKey("options",true) and not videoKey("volumeup",true), "the star and volume keys stay with Roku")
+    m.menu = {}
+    check(not videoKey("options",true) and not videoKey("volumeup",true), "Roku still receives its own keys while a track panel is open")
+    m.menu = invalid
+    bar.root.visible = true
+    m.playing = true
+    bar.wanted = false
+    stateChanged("paused")
+    check(m.video.control = "resume", "Play during a jump is honoured even when the video lands paused")
+    stateChanged("playing")
+    check(bar.wanted = invalid, "the player stops asking once playback resumes")
+    m.plan = {source:"episode"}
+    m.scale = 1
+    m.s = {playerPreview:250}
+    m.playItem = {id:"episode",type:"Episode"}
+    info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
+    playerReply("timeline",true,{Id:"episode",Chapters:[{StartPositionTicks:90000000}],Trickplay:{episode:{"320":info}}})
+    check(bar.sheet <> invalid and bar.line.edges.count() = 1, "a play from the season gains preview pictures and chapters after the stream starts")
+    selectTrack({audio:true,track:"2"})
+    selectTrack({audio:false,track:"captions"})
+    check(m.video.audioTrack = "2" and m.video.subtitleTrack = "captions" and m.video.globalCaptionMode = "On", "the player receives the selected tracks")
+    selectTrack({audio:false,track:""})
+    check(m.video.globalCaptionMode = "Off", "Off turns the captions off")
+end sub
+
+sub identityChecks()
+    m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    person = {userId:"a",name:"Viewer",server:"one",serverId:"stable",salt:"first",pin:pinMark("first","4186")}
+    fresh = identityFor([person],{userId:"a",server:"other",serverId:"stable"})
+    check(fresh.pin = person.pin and fresh.salt = person.salt, "the same server at a second address still asks for the PIN")
+    check(personIndex([person],{userId:"a",server:"other",serverId:"different"}) = -1, "another server is a different person")
+    check(pinMark(person.salt,"4187") <> person.pin and pinMark("second","4186") <> person.pin, "a PIN is checked with its own salt")
+    check(moveDigit(6,"down") = 10 and moveDigit(10,"left") = 10 and moveDigit(10,"right") = 11, "the cursor skips the empty key below seven")
+    check(manageActions(person,m.words).count() = 3 and manageActions({},m.words).count() = 2, "only a locked person can remove a PIN")
+    m.people = [person]
+    m.persist = true
+    m.current = invalid
+    m.guard = {person:person,action:"clear"}
+    allowPerson()
+    check(m.people[0].pin <> invalid and m.top.request.people[0].pin = invalid, "a change to a PIN waits until the list is saved")
+    answer("remember",500)
+    check(m.people[0].pin = person.pin and m.pageName = "error", "a failed write leaves the existing PIN in force")
+    m.change = invalid
+    m.door = {username:"Viewer",proof:false}
+    m.server = "one"
+    m.token = ""
+    submitLogin("temporary")
+    check(m.door.proof and m.top.request.body.Pw = "temporary" and instr(1,m.top.request.url,"temporary") = 0, "only the body carries the typed password")
+    answer("signIn",200,{user:{name:"Viewer",id:"a"},accessToken:"new"})
+    check(m.change.account.pin = person.pin and m.change.account.token = "new", "a password sign-in refreshes the session and keeps the PIN")
+    m.change = invalid
+    m.door = {username:"Viewer",proof:true}
+    submitLogin("")
+    check(not m.door.proof, "a blank password cannot stand in for a PIN")
+    m.secret = "sample"
+    old = m.turn
+    m.turn++
+    m.top.reply = {kind:"poll",turn:old,status:200,data:{authenticated:true}}
+    onReply()
+    check(m.secret = "sample", "a late Quick Connect reply cannot replace a password sign-in")
 end sub

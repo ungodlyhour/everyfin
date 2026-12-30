@@ -165,7 +165,11 @@ end function
 function personIndex(people as object, account as dynamic) as integer
     if account <> invalid
         for i = 0 to people.count() - 1
-            if people[i].server = account.server and people[i].userId = account.userId then return i
+            other = people[i]
+            if other.userId = account.userId
+                if other.server = account.server then return i
+                if account.serverId <> invalid and other.serverId = account.serverId then return i
+            end if
         end for
     end if
     return -1

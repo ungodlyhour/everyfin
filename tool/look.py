@@ -175,7 +175,6 @@ def read(client=CLIENT):
         codeWidth=measure(door, r"static const _codeWidth = (\d+)\.0;", "code width"),
         codeGap=measure(door, r"get _gap => SizedBox\(height: _isTight \? \d+ : (\d+)\);", "code spacing"),
         icon=measure(play, r"Icon\(AppIcons.play, size: (\d+),", "play icon"),
-        signBottom=measure(play, r"bottom: (\d+),", "play inset"),
         lineInset=measure(card, r"Positioned\(left: (\d+), right:", "line inset"),
         barHeight=measure(card, r"ProgressLine\(.*this.height = (\d+)\}", "line height"),
         tick=measure(card, r"Icon\(AppIcons.watched, size: (\d+),", "watched icon"),
@@ -226,10 +225,67 @@ def read(client=CLIENT):
                  buttonWidth=280, buttonHeight=44, summaryHeight=200, storyTop=277,
                  smallGap=4, gap=12, faceButton=234, actionGap=40, keyboardLeft=176, keyboardTop=150,
                  connectTop=548, titleLine=476, summaryLeading=25, menuWidth=480, menuRow=58)
+    sizes.update(
+        gridBottom=measure("components/item_grid", r"_bottom = (\d+)\.0;", "grid bottom"),
+        maxCount=measure(card, r"_most = (\d+);", "largest count"),
+        gridTop=measure("components/item_grid", r"_top = (\d+)\.0;", "grid top"),
+        gridGap=measure("components/item_grid", r"_rowGap = (\d+)\.0;", "grid gap"),
+        gridCaption=measure("components/picture_card", r"labelHeightOf\(BuildContext context\) => (\d+) \*", "grid caption"),
+        sectionInset=measure("components/tabbed_view", r"const SizedBox\(height: (\d+)\)", "section spacing"),
+        toolGap=measure("screens/item_list_view", r"const SizedBox\(height: (\d+)\)", "tool spacing"),
+        lettersFrom=measure("screens/item_list_view", r"_lettersFrom = (\d+);", "letters threshold"),
+        rail=measure("components/letter_rail", r"_seenWidth = (\d+)\.0;", "letters width"),
+    )
+    sizes.update(
+        pinLength=measure("constants", r"const pinLength = (\d+);", "PIN length"),
+        pinWidth=measure("components/digit_input", r"_keyboardWidth = (\d+)\.0", "PIN width"),
+        pinHeight=measure("components/digit_pad", r"bestKey = (\d+)\.0", "PIN keys"),
+        pinGap=measure("components/digit_pad", r"gap = (\d+)\.0", "PIN key spacing"),
+        pinDot=measure("screens/pin_screen", r"const size = (\d+)\.0", "PIN dots"),
+        pinStroke=measure("screens/pin_screen", r"Palette.textMuted, width: (\d+)\)", "PIN outline"),
+        pinSpace=measure("screens/pin_screen", r"spacing: (\d+),", "PIN spacing"),
+        pinMessage=measure("screens/pin_screen", r"_messageHeight = (\d+)\.0", "PIN message"),
+        pinTitleGap=measure("screens/pin_screen", r"const SizedBox\(height: (\d+)\)", "PIN title"),
+        doorGap=measure(door, r"SizedBox\(width: _isTight \? \d+ : (\d+)\)", "sign-in columns"),
+        doorInset=measure(door, r"const SizedBox\(height: (\d+)\)", "sign-in options"),
+        listFace=measure("components/avatar", r"inList = (\d+)\.0", "list face"),
+    )
+    controls = "screens/player_controls"
+    timeline = "screens/player/timeline"
+    sizes.update(
+        playerHead=measure(controls, r"_headRoom = (\d+)\.0;", "player heading"),
+        playerLine=measure(controls, r"_timelineRoom = (\d+)\.0;", "player timeline"),
+        playerButtons=measure(controls, r"_buttonsRoom = (\d+)\.0;", "player buttons"),
+        playerBottom=measure(controls, r"marginsOf\(context, bottom: (\d+)\)", "player inset"),
+        playerGap=measure(controls, r"const SizedBox\(height: (\d+)\)", "player gap"),
+        playerTitleGap=measure(controls, r"maxLines: 1, overflow: TextOverflow.ellipsis\),\s+const SizedBox\(height: (\d+)\)", "title gap"),
+        playerBefore=measure(timeline, r"_besideLine = \(before: (\d+)\.0", "time before"),
+        playerAfter=measure(timeline, r"_besideLine = .*after: (\d+)\.0", "time after"),
+        playerIcon=measure(timeline, r"AppIcons.pause, size: (\d+)", "player icon"),
+        playerDot=measure(timeline, r"true => isForFingers \? \d+ : (\d+),", "player mark"),
+        playerThickness=measure(timeline, r"_thickness => switch \(hasFocus\) \{\s+true => (\d+),", "timeline thickness"),
+        playerThin=measure(timeline, r"false => isForFingers \? \d+ : (\d+),", "quiet timeline"),
+        playerPreview=measure("screens/player/seek_preview", r"usualWidth = (\d+)\.0;", "seek preview"),
+        quietGap=measure(buttons, r"get _gap => widget.isQuiet \? (\d+) :", "quiet spacing"),
+        iconInset=measure(buttons, r"name == null \? (\d+) : inset;", "icon inset"),
+    )
+    timeout = measure("constants", r"const controlsTimeout = Duration\(seconds: (\d+)\);", "controls timeout")
+    durations["controlsTimeout"] = timeout * 1000
+    line = (client / (timeline + ".dart")).read_text()
+    for key, pattern in (("track", "line"), ("trackRange", r"between\(first, last\)")):
+        match = re.search(r"drawRect\(" + pattern + r", Paint\(\)\.\.color = const Color\(0x([A-F\d]{2})([A-F\d]{6})\)", line)
+        if not match:
+            raise ValueError("Cannot read the timeline colours in timeline.dart.")
+        palette[key] = "#" + match[2] + match[1]
+    alpha = measure(timeline, r"Palette.accent.withValues\(alpha: 0\.(\d\d)\)", "target colour")
+    palette["target"] = palette["accent"] + f"{round(255 * alpha / 100):02X}"
     typefaces = styles(theme, palette)
+    inset = measure(buttons, r"vertical: (\d+)\)", "button padding")
+    sizes["gridButton"] = round(2 * inset + typefaces["label"]["height"] * typefaces["label"]["fontSize"])
     typefaces["fact"] = dict(typefaces["small"], fontSize=measure("components/facts_line", r"small.copyWith\(fontSize: (\d+)\)", "facts"))
     typefaces["detail"] = dict(typefaces["small"], fontSize=13)
     typefaces["icon"] = dict(typefaces["label"], fontSize=sizes["icon"], fontWeight=0, height=1)
+    typefaces["playerIcon"] = dict(typefaces["icon"], fontSize=sizes["playerIcon"])
     typefaces["add"] = dict(typefaces["icon"], fontSize=sizes["addSize"])
     typefaces["watched"] = dict(typefaces["icon"], fontSize=sizes["tick"], color=palette["accent"])
     typefaces["count"] = dict(typefaces["small"], fontWeight=700, height=1, color=palette["onFocus"])

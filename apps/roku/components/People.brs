@@ -26,7 +26,10 @@ sub savedPeople(ok as boolean)
     m.change = invalid
     if change.remove = personIndex(m.people, m.current) then forgetAccount()
     m.people = change.people
-    if change.account <> invalid
+    if change.managed = true
+        if personIndex(m.people,m.current) = personIndex(m.people,change.account) then m.current = change.account
+        showPeople()
+    else if change.account <> invalid
         signedIn(change.account)
     else if change.expired = true
         trouble(m.words.error_signed_out)
@@ -36,23 +39,23 @@ sub savedPeople(ok as boolean)
 end sub
 
 sub showPeople()
+    index = personIndex(m.people,m.current)
+    if m.current <> invalid and m.current.pin <> invalid then forgetAccount()
+    m.guard = invalid
+    m.door = invalid
+    m.secret = invalid
     m.turn++
     newPage("people")
-    m.person = personIndex(m.people, m.current)
+    m.person = index
     if m.person < 0 then m.person = 0
-    m.onRemove = false
+    m.management = -1
     s = m.s
     m.faces = []
     topY = (s.canvas.h - (m.t.display.fontSize * m.t.display.height + s.peopleGap + s.face + s.faceWords + s.actionGap + s.navHeight + s.smallGap)) / 2
     centred(m.words.people_title, topY - s.smallGap, m.t.display)
     m.faceTop = topY + m.t.display.fontSize * m.t.display.height + s.peopleGap
-    m.remove = button(m.words.remove_person.replace("{device}", m.words.device_on_tv), (s.canvas.w - s.faceButton) / 2, m.faceTop + s.face + s.faceWords + s.actionGap + s.overlap)
-    m.remove.background.width = s.faceButton * m.scale
-    m.remove.caption.width = m.remove.background.width - s.icon * m.scale
-    m.remove.caption.translation = [s.icon * m.scale, s.gap * m.scale]
-    m.remove.glyph = label(m.remove.background, chr(m.icons.signOut), s.cardGap, (s.navHeight - s.icon) / 2, s.icon, m.t.icon)
-    m.remove.edge.visible = false
-    picture(m.remove.background,0,0,s.faceButton,s.navHeight,"button-" + s.faceButton.toStr())
+    m.actions = m.page.createChild("Group")
+    m.actedOn = invalid
     refreshPeople()
 end sub
 
@@ -83,12 +86,15 @@ sub refreshPeople()
             edge = picture(art,0,0,s.face,s.face,"face-" + m.density)
             name = label(root,"",0,s.face + s.cardGap, s.face,m.t.heading)
             name.horizAlign = "center"
-            m.faces.push({art:art, initial:initial, photo:photo, edge:edge, name:name, shape:"face"})
+            lock = label(root,chr(m.icons.lock),0,s.face + s.cardGap,s.icon,m.t.icon)
+            lock.color = m.c.textMuted
+            m.faces.push({lock:lock,art:art, initial:initial, photo:photo, edge:edge, name:name, shape:"face"})
         end if
         tile = m.faces[i]
         if tile.index <> index
             tile.index = index
             tile.photo.uri = ""
+            tile.lock.visible = false
             tile.initial.text = chr(m.icons.add)
             tile.name.text = m.words.add_person
             if index < m.people.count()
@@ -96,6 +102,11 @@ sub refreshPeople()
                 tile.name.text = m.words.sign_in
                 if person.name <> invalid then tile.name.text = person.name
                 tile.initial.text = chr(m.icons.person)
+                tile.lock.visible = person.pin <> invalid
+                if tile.lock.visible
+                    offset = (s.face - textWidth(tile.name.text, m.t.heading)) / 2 - s.icon - s.smallGap
+                    tile.lock.translation = [offset * m.scale,(s.face + s.cardGap) * m.scale]
+                end if
                 if person.face <> invalid
                     useServer(tile.photo, person.token)
                     tile.photo.loadWidth = tile.photo.width
@@ -104,12 +115,26 @@ sub refreshPeople()
                 end if
             end if
         end if
-        zoomTile(tile, index = m.person and not m.onRemove)
+        zoomTile(tile, index = m.person and m.management < 0)
         x += s.faceSlot
     end for
-    m.remove.background.visible = m.person < m.people.count()
-    highlight(m.remove, m.onRemove)
-    m.remove.glyph.color = m.remove.caption.color
+    if m.actedOn <> m.person
+        m.actedOn = m.person
+        if m.actions.getChildCount() > 0 then m.actions.removeChildrenIndex(m.actions.getChildCount(),0)
+        m.buttons = []
+        x = 0
+        if m.person < m.people.count()
+            for each action in manageActions(m.people[m.person],m.words)
+                b = actionButton(m.actions,action,x,0)
+                x += b.width + s.actionSpace
+                m.buttons.push(b)
+            end for
+            m.actions.translation = [(s.canvas.w - x + s.actionSpace) / 2 * m.scale,(m.faceTop + s.face + s.faceWords + s.actionGap + s.overlap) * m.scale]
+        end if
+    end if
+    for i = 0 to m.buttons.count() - 1
+        focusAction(m.buttons[i], m.management = i)
+    end for
 end sub
 
 function peopleKey(key as string) as boolean
@@ -123,41 +148,37 @@ function peopleKey(key as string) as boolean
         end if
         return true
     end if
-    if key = "back" and not m.onRemove
-        if m.current <> invalid
-            if m.rows.count() > 0
-                drawHome()
-            else
-                loadHome()
-            end if
-        else
+    if key = "back" and m.management < 0
+        if m.current = invalid
             m.top.request = {kind:"exit"}
+        else if m.rows.count() > 0
+            drawHome()
+        else
+            loadHome()
         end if
         return true
     end if
     if key = "OK"
-        if m.onRemove
-            wording = m.remove.caption.text
-            title = m.faces[m.person - m.firstFace].name.text
-            newPage("remove")
-            centred(title, m.s.rowsTop - m.s.topBar, m.t.title)
-            m.buttons = [button(m.words.cancel, m.s.canvas.w / 2 - m.s.buttonWidth - m.s.gap, m.s.rowsTop), button(wording, m.s.canvas.w / 2 + m.s.gap, m.s.rowsTop)]
-            selectButton(0)
+        if m.management >= 0
+            choosePerson(m.buttons[m.management].key)
         else if m.person = m.people.count()
-            m.current = invalid
-            m.token = ""
-            m.rows = []
-            m.user = invalid
+            forgetAccount()
+            if m.address = "" and m.people.count() > 0 then m.address = m.people[0].server
             signIn()
         else
-            signedIn(m.people[m.person])
+            choosePerson("watch")
         end if
         return true
     end if
-    if key = "left" and not m.onRemove and m.person > 0 then m.person--
-    if key = "right" and not m.onRemove and m.person < m.people.count() then m.person++
-    if key = "down" and m.person < m.people.count() then m.onRemove = true
-    if key = "up" or key = "back" then m.onRemove = false
+    if m.management < 0
+        if key = "left" and m.person > 0 then m.person--
+        if key = "right" and m.person < m.people.count() then m.person++
+        if key = "down" and m.person < m.people.count() then m.management = 0
+    else
+        if key = "left" and m.management > 0 then m.management--
+        if key = "right" and m.management + 1 < m.buttons.count() then m.management++
+        if key = "up" or key = "back" then m.management = -1
+    end if
     refreshPeople()
     return true
 end function

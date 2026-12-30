@@ -169,6 +169,9 @@ sub main()
     check(firstPicture(1470, 164, 16, 10) = 6, "at the end only the last pool of cards is needed")
     detailsChecks()
     seriesChecks()
+    playerChecks()
+    choicesChecks()
+    libraryChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -266,4 +269,89 @@ sub seriesChecks()
     check(shufflePath("one","person","two").endsWith("seasonId=two&sortBy=Random&limit=300"), "a shuffled season stays in that season")
     check(releaseDate("2016-01-30T00:00:00Z",words) = "30 January 2016" and releaseDate("2016",words) = "2016", "the date is readable even with only a year")
     check(episodesOf({items:[first,{id:"m",name:"Later",type:"Episode",isMissing:true},show]}, "one").count() = 1, "a missing episode cannot start playback")
+end sub
+
+sub playerChecks()
+    line = seekLine(7200, true, [{StartPositionTicks:1300000000#}])
+    moveMark(line, 60, 1, 0)
+    releaseMark(line, 1, 90)
+    check(line.place = 90 and not jumpReady(line, 399) and jumpReady(line, 400), "one forward tap waits less for a file")
+    moveMark(line, 62, -1, 400)
+    check(line.place = 80 and not jumpReady(line, 2399) and jumpReady(line, 2400), "another tap goes from the mark, a missing key-up expires")
+    line = seekLine(7200, false, [])
+    moveMark(line, 60, 1, 0)
+    moveMark(line, 60, 1, 200)
+    moveMark(line, 60, 1, 600)
+    check(abs(runAt(line, 600).speed - 60) < .01 and runAt(line, 600).pace = 1, "a held arrow doubles speed every 400 ms")
+    line.edges = [106]
+    releaseMark(line, 1, 850)
+    check(line.place = 106 and not jumpReady(line, 2349) and jumpReady(line, 2350), "release goes back a quarter second and finds the chapter")
+    moveMark(line, 62, -1, 1200)
+    check(line.place = 101, "the first turn after a slow run moves five seconds")
+    moveMark(line, 62, 1, 1210)
+    check(line.place = 103, "another turn moves two seconds")
+    line = seekLine(47, false, [])
+    moveMark(line, 20, 1, 100)
+    releaseMark(line, 1, 120)
+    check(line.place = 45 and jumpReady(line,800) and not jumpReady(line,799), "a converted video waits longer and stops short of the end")
+    moveMark(line, 20, -1, 900)
+    moveMark(line, 20, -1, 1300)
+    check(runAt(line,1700).speed < 10 and not jumpReady(line,1800) and line.place = 35, "a short video never races, a lost release stops at the last repeat")
+    moveMark(line, 20, -1, 2000)
+    moveMark(line, 20, -1, 2400)
+    moveMark(line, 20, -1, 2800)
+    check(jumpReady(line,3300) = false and line.place < 22 and line.place > 20, "loss of repeats ends a run where the last one came")
+    info = {Width:320,Height:180,TileWidth:4,TileHeight:3,ThumbnailCount:17,Interval:5000}
+    layout = previewLayout({Trickplay:{"real": {"320":info}}}, "real", 256)
+    tile = previewTile(layout, 85)
+    check(tile.sheet = 1 and tile.x = 0 and tile.y = 1, "the last preview is inside a partly filled sheet")
+    check(previewLayout({Trickplay:{"real": {"320":info}}}, "other", 256) = invalid, "another cut has different previews")
+    info.interval = 0
+    check(previewLayout({Trickplay:{"real": {"320":info}}}, "real", 256) = invalid, "broken preview data leaves just the time")
+end sub
+
+sub choicesChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    audio = trackChoices([{Track:"0", Language:"eng"}, {Track:"1", Description:"Commentary"}], true, words)
+    subs = trackChoices([{TrackName:"captions", Description:"English"}, {}], false, words)
+    check(audio[0].name = "eng" and audio[1].name = "Commentary" and audio[1].track = "1", "the audio panel selects the player's track identifier")
+    check(subs.count() = 2 and subs[0].track = "" and subs[1].name = "English", "subtitles can be switched off and broken entries are left out")
+    a = {type:"Episode",id:"a",userData:{}}
+    b = {type:"Episode",id:"b",userData:{}}
+    page = {episodes:{items:[a,b]}}
+    check(playNext(page,a,invalid).id = "b" and playNext(page,b,invalid) = invalid, "the last episode has no next button")
+    check(playNext(page,b,[a]).id = "a" and playNext(page,a,[]) = invalid, "Shuffle keeps its order to the end")
+    choices = playerActions(a, subs, audio, words, b)
+    check(choices[0].key = "subtitles" and choices[1].key = "audio" and choices[3].key = "next", "only available controls on the TV")
+    choices = playerActions(b, [], [audio[0]], words, invalid)
+    check(choices.count() = 1 and choices[0].key = "favorite", "one sound track and no text need no panels")
+    line = seekLine(1000, true, [])
+    addSegments(line, {Items:[{Type:"Intro", StartTicks:10000000, EndTicks:90000000},{Type:"Intro"}]})
+    check(line.edges.count() = 2 and line.intro.last = 9, "Skip intro and the mark share the boundaries")
+end sub
+
+sub libraryChecks()
+    places = videoLibraries({Items:[{id:"c",name:"Other",collectionType:"music"},{id:"b",name:"Shows",collectionType:"TvShows"},{id:"a",name:"Films",collectionType:"movies"}]})
+    check(places.count() = 2 and places[0].series and places[1].id = "a", "only film and series libraries, in the person's order")
+    grid = libraryList(places[1],7)
+    grid.total = 5000
+    grid.index = 4997
+    check(nextCard(grid,"down") = 4999 and nextCard(grid,"right") = 4997, "the last column leads down to the last card of a short row")
+    grid.index = 0
+    check(nextCard(grid,"channelup") = 0 and nextCard(grid,"channeldown") = 14, "the page keys move two rows")
+    for i = 0 to 4999 step 7
+        grid.index = i
+        for each start in pageWindow(grid)
+            grid.pages[pageKey(grid,start)] = {items:[{id:start}]}
+        end for
+        if grid.pages.count() > 3 then exit for
+    end for
+    check(grid.index = 4998 and grid.pages.count() = 2 and gridCard(grid,4998).id = 4998, "five thousand films keep at most three pages")
+    grid.section = 1
+    grid.filter = "IsUnplayed"
+    path = listPath(grid,"one",4998)
+    check(instr(1,path,"startIndex=4998&limit=21") > 0 and instr(1,path,"isFavorite=true&filters=IsUnplayed") > 0, "a page is sorted and filtered on the server")
+    check(letterPlace(grid, 938, 12) = 938 and letterPlace(grid,5000,0) = 4999, "a letter jumps by count even when the letter is absent")
+    grid.descending = true
+    check(letterPlace(grid,938,12) = 4050 and instr(1,listPath(grid,"one",0,"nameLessThan=H"),"limit=1&enableImages=false&nameLessThan=H") > 0, "letters run backwards too without fetching earlier pages")
 end sub

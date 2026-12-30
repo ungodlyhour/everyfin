@@ -20,6 +20,8 @@ sub init()
     m.trail = []
     m.details = invalid
     m.rows = []
+    m.libraries = []
+    m.grid = invalid
     m.posters = []
     m.sending = false
     m.address = ""
@@ -45,7 +47,8 @@ sub begin()
     if m.people.count() > 1
         showPeople()
     else if m.people.count() = 1
-        signedIn(m.people[0])
+        m.person = 0
+        choosePerson("watch")
     else
         signIn()
     end if
@@ -53,6 +56,8 @@ end sub
 
 sub signIn()
     m.turn++
+    m.secret = invalid
+    m.door = invalid
     if not m.dialogOpen and not m.launched
         m.top.signalBeacon("AppDialogInitiate")
         m.dialogOpen = true
@@ -73,6 +78,8 @@ sub forgetAccount()
     m.trail = []
     m.details = invalid
     m.rows = []
+    m.libraries = []
+    m.grid = invalid
     m.item = invalid
     m.posters = []
 end sub
@@ -97,6 +104,7 @@ sub checkPictures()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if m.pageName = "video" then return videoKey(key, press)
     if not press then return false
     if m.change <> invalid
         if m.pageName = "error"
@@ -109,7 +117,10 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
+    if m.pageName = "pin" then return pinKey(key)
+    if m.pageName = "code" or m.pageName = "username" or m.pageName = "password" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
+    if m.pageName = "library" then return libraryKey(key)
     if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)
     if key = "back"
         m.retry = invalid
@@ -125,7 +136,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             showPeople()
             return true
         end if
-        if m.pageName = "error" and canForget(m.token, m.item, m.rows)
+        if m.pageName = "error" and m.grid = invalid and canForget(m.token, m.item, m.rows)
             showPeople()
             return true
         end if
@@ -134,14 +145,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
         m.turn++
-        if m.pageName = "video"
-            stopFilm(false)
-        else if m.pageName = "loading" and m.playItem = invalid and m.rows.count() > 0
+        if m.pageName = "loading" and m.playItem = invalid and m.rows.count() > 0
             leaveTitle()
         else if m.item = invalid and m.trail.count() > 0
             leaveTitle()
         else if m.item <> invalid
             returnToTitle()
+        else if m.grid <> invalid
+            showLibrary()
         else if m.rows.count() > 0
             drawHome()
         else if m.token = ""
@@ -151,9 +162,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
-    if m.pageName = "code" and key = "OK"
-        signIn()
-    else if m.pageName = "address"
+    if m.pageName = "address"
         if key = "play" or (key = "OK" and not m.keyboard.isInFocusChain())
             connect()
         else if key = "right" or key = "down"
@@ -184,7 +193,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else
             navigate(key)
         end if
-    else if m.pageName = "error" and key = "options" and canForget(m.token, m.item, m.rows)
+    else if m.pageName = "error" and key = "options" and m.grid = invalid and canForget(m.token, m.item, m.rows)
         showPeople()
     else if m.pageName = "error" and key = "OK"
         if m.retry <> invalid

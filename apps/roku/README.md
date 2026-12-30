@@ -28,15 +28,24 @@ and `--console-port` (8085). Open the console before reproducing a problem. Pict
 the sideloaded app's menus. Roku keeps the video plane out of screenshots.
 [Control by mobile apps](https://developer.roku.com/dev/docs/external-control-api) must allow remote commands.
 
-On the keyboard press Play or move down to Connect. Authorise the six digits in Jellyfin.
-A single saved person
-goes straight to Home. With several people, choose a face. The star on Home or the face
-in the bar opens that choice. Down offers removal, with confirmation. Anyone with the
-remote can use every saved sign-in. On a failed or empty Home, use Back or the star to
+On the keyboard press Play or move down to Connect. Authorise the six digits in Jellyfin
+or choose a name and enter the password. Someone else opens the keyboard for a name.
+Roku's [password field](https://developer.roku.com/dev/docs/texteditbox) masks the text.
+The TV saves the session. It never saves the password.
+
+With several people, choose a face. The star on Home or the face in the bar opens that choice.
+Down offers PIN management and removal. A new PIN needs four digits twice. A locked face
+asks again on startup, on switching, before changing or removing its PIN and before removal.
+Only a salted digest is stored beside the session. The PIN helps people sharing a remote.
+It offers little protection against someone who can read the app's registry.
+On a failed or empty Home, use Back or the star to
 change people or servers. OK retries. Adding or removing a person waits for the TV to
 save the change. If that fails, OK retries and Back keeps the previous list.
 
 Up from the first row or Back from a row leads to the bar. Down on Home opens the top row.
+Right in the bar reaches film and series libraries. OK goes to the grid. Down goes to the
+sections and tools. Right from the last card in a row reaches the letters in a long list.
+The grid keeps at most three pages of three rows each, with at most four rows of posters.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
 OK shows the full story. More opens information about the title or its file. Down visits the
@@ -47,7 +56,11 @@ Down leads to the seasons and Down again to the episodes. OK on a season opens a
 Left from the list leads to Play, Shuffle and the other actions. Right returns to the episodes.
 Only available episodes are shown. Soon on TV opens programme information.
 
-Use Roku's controls and the star for captions. When backing
+The Everyfin bar sits over the [Video node](https://developer.roku.com/dev/docs/video).
+OK pauses or resumes. Tap or hold an arrow, then rest or press OK to jump. Down reaches
+the available buttons. Back cancels a pending jump, hides the controls and leaves the video.
+The sound panel uses the tracks Roku reports. Choosing subtitles changes the device's
+caption mode. The star and volume keys stay with Roku. When backing
 out of the app, allow up to 2.2 seconds to send the last stop. A forced exit can interrupt delivery.
 A temporary failure gets two retries, ahead of the next film. Returning to Home shows the
 local progress first. Once Jellyfin acknowledges the stop, Home checks the rows again
@@ -59,7 +72,8 @@ list the pages and controls still missing.
 ## How Home is made
 
 The [plugin](../../plugin/Everyfin/Home/README.md) sends the person's first rows in one
-answer, with the image tags and short facts. Jellyfin alone supplies a fixed set of rows.
+answer, with the image tags, short facts and ordered places in the bar. Older versions
+and plain Jellyfin use `/UserViews` for the bar. Jellyfin alone supplies a fixed set of rows.
 The fallback asks for no total counts and can show the other rows before Next up arrives.
 
 [Roku lists PNG, JPEG, GIF and BMP](https://developer.roku.com/dev/docs/media) and supports
@@ -128,7 +142,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/reports.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn}.brs \
   apps/roku/source/{http,reports,registry}.brs apps/roku/test/session.brs
 ```
 
