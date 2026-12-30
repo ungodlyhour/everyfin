@@ -76,9 +76,8 @@ class Picture {
         page.findViewById<ViewGroup>(android.R.id.content).addView(next, 0)
     }
 
-    /** Until another page brings a view, there is nowhere to show anything. */
+    /** Until another page brings a view, there is nowhere to show anything. What still plays by then has its picture there. */
     fun takeAway() {
-        isWanted = false
         view = null
         onSurface(null)
     }
