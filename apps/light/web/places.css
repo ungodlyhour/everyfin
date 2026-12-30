@@ -24,8 +24,6 @@
 .split-info .name { line-height: var(--title-height); }
 .entry-actions .button .glyph { margin-right: var(--gridGap); }
 .recorded { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: left; background: var(--textMuted); border-radius: inherit; }
-.options .button.liveTv { font-size: var(--label-fontSize); }
-.options .button.liveTv::before { margin-right: var(--buttonIconGap); }
 .live-section .viewport { top: calc(var(--topBar) + var(--navHeight) + var(--navPad)); }
 .live-section .sub-bar .button + .button { margin-left: var(--smallGap); }
 .live-section .card:not(.selected) .caption { color: var(--textMuted); }

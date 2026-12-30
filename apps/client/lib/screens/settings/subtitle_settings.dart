@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/edges.dart';
@@ -28,7 +29,7 @@ class SubtitleSettings extends StatefulWidget {
           label: t('subtitle_mode'),
           icon: AppIcons.subtitles,
           choices: [for (final mode in SubtitleChoice.values) mode.value],
-          describe: (mode) => _describeMode(SubtitleChoice.of(mode)),
+          describe: (mode) => describeSubtitleMode(SubtitleChoice.of(mode)),
         ),
         languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
       ],
@@ -49,24 +50,10 @@ class SubtitleSettings extends StatefulWidget {
           label: t('drawn_in_subtitles'),
           icon: AppIcons.server,
           choices: DrawnInSubtitles.values,
-          describe: _describeDrawnIn,
+          describe: describeDrawnIn,
         ),
     ];
   }
-
-  static String _describeMode(SubtitleChoice mode) => switch (mode) {
-    SubtitleChoice.standard => t('subtitle_mode_default'),
-    SubtitleChoice.smart => t('subtitle_mode_smart'),
-    SubtitleChoice.onlyForced => t('subtitle_mode_forced'),
-    SubtitleChoice.always => t('subtitle_mode_always'),
-    SubtitleChoice.none => t('subtitle_mode_none'),
-  };
-
-  static String _describeDrawnIn(DrawnInSubtitles choice) => switch (choice) {
-    DrawnInSubtitles.pictures => t('drawn_in_pictures'),
-    DrawnInSubtitles.styled => t('drawn_in_styled'),
-    DrawnInSubtitles.all => t('drawn_in_all'),
-  };
 
   @override
   State<SubtitleSettings> createState() => _SubtitleSettingsState();
@@ -155,7 +142,7 @@ List<SettingRow> _ownLookRows(PersonPreferences person) => [
     person.subtitleSize,
     label: t('subtitle_size'),
     icon: AppIcons.zoomIn,
-    choices: const [60, 80, 100, 120, 140, 170, 200],
+    choices: subtitleSizeChoices,
     describe: (size) => '$size %',
   ),
   SettingRow.choice(
@@ -163,51 +150,29 @@ List<SettingRow> _ownLookRows(PersonPreferences person) => [
     label: t('subtitle_color'),
     icon: AppIcons.edit,
     choices: SubtitleColor.values,
-    describe: (color) => switch (color) {
-      SubtitleColor.original => t('color_original'),
-      SubtitleColor.white => t('color_white'),
-      SubtitleColor.grey => t('color_grey'),
-      SubtitleColor.yellow => t('color_yellow'),
-      SubtitleColor.green => t('color_green'),
-      SubtitleColor.cyan => t('color_cyan'),
-    },
+    describe: describeSubtitleColor,
   ),
   SettingRow.choice(
     person.subtitleBackground,
     label: t('subtitle_background'),
     icon: AppIcons.photo,
     choices: SubtitleBackground.values,
-    describe: (background) => switch (background) {
-      SubtitleBackground.none => t('background_none'),
-      SubtitleBackground.shaded => t('background_shaded'),
-      SubtitleBackground.solid => t('background_solid'),
-    },
+    describe: describeSubtitleBackground,
   ),
   SettingRow.choice(
     person.subtitleEdge,
     label: t('subtitle_edge'),
     icon: AppIcons.filter,
     choices: SubtitleEdge.values,
-    describe: (edge) => switch (edge) {
-      SubtitleEdge.shadow => t('edge_shadow'),
-      SubtitleEdge.outline => t('edge_outline'),
-      SubtitleEdge.raised => t('edge_raised'),
-      SubtitleEdge.depressed => t('edge_depressed'),
-      SubtitleEdge.none => t('edge_none'),
-    },
+    describe: describeSubtitleEdge,
   ),
   SettingRow.flag(person.isSubtitleBold, label: t('subtitle_bold'), icon: AppIcons.edit),
   SettingRow.choice(
     person.subtitleHeight,
     label: t('subtitle_position'),
     icon: AppIcons.sort,
-    choices: const [0, 5, 10, 15, 20, 30, 50, 100],
-    describe: (height) => switch (height) {
-      0 => t('position_bottom'),
-      50 => t('position_middle'),
-      100 => t('position_top'),
-      _ => t('position_higher', {'percent': height}),
-    },
+    choices: subtitleHeightChoices,
+    describe: describeSubtitleHeight,
   ),
 ];
 

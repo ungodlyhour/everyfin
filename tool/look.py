@@ -365,6 +365,11 @@ def light(data):
         ("glowBlur", "../screens/music/cover", r"_blur = (\d+)"),
         ("panel", "panel", r"_ => (\d+),"),
         ("smallFace", "face", r"const small = (\d+)"),
+        ("faceRing", "face", r"const _ring = (\d+)"),
+        ("faceName", "face", r"const _nameHeight = (\d+)"),
+        ("faceSpace", "face", r"const SizedBox\(height: (\d+)"),
+        ("faceCount", "face", r"const _most = (\d+)"),
+        ("faceAdd", "../screens/person_sheet", r"Icon\(AppIcons.add, size: (\d+)"),
         ("inList", "avatar", r"const inList = (\d+)"),
         ("guideRow", "../screens/live_tv/guide_painter", r"const rowHeight = (\d+)"),
         ("guideHeader", "../screens/live_tv/guide_painter", r"const headerHeight = (\d+)"),
@@ -414,6 +419,13 @@ def light(data):
         ("padHeight", "tv_keyboard", r"_padHeight = (\d+)"),
         ("keyGap", "tv_keyboard", r"_gap = (\d+)"),
         ("playingCover", "../screens/music/now_playing_screen", r"size: _coverSize\(\s*(\d+)"),
+        ("personActions", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: \d+\),\s*SizedBox\(\s*height: (\d+)"),
+        ("actionsGap", "../screens/people_screen", r"if \(!_hasMenus\) \.\.\.\[\s*const SizedBox\(height: (\d+)"),
+        ("pinWidth", "digit_input", r"_keyboardWidth = (\d+)"),
+        ("pinLock", "../screens/people_screen", r"Icon\(AppIcons.lock, size: (\d+)"),
+        ("settingHeight", "../screens/settings/settings_view", r"_rowHeight = (\d+)"),
+        ("settingTop", "../screens/settings/settings_page", r"_buildHead\(top: (\d+)"),
+        ("settingGap", "../screens/settings/settings_page", r"_buildHead\(top: \d+, bottom: (\d+)"),
         ("settingsWidth", "../screens/settings/settings_page", r"const width = (\d+)"),
         ("playingWidth", "../screens/music/now_playing_screen", r"_titleWidth = (\d+)"),
         ("playingGap", "../screens/music/now_playing_screen", r"spacing: (\d+),\s*children: \[\s*Cover"),
@@ -421,6 +433,24 @@ def light(data):
         ("albumSide", "../screens/music/album_screen", r"_sideWidth = (\d+)"),
         ("songHeight", "../screens/music/song_list", r"isNarrow \? \d+ : (\d+)"),
         ("songTimeline", "../screens/music/now_playing_screen", r"_timelineWidth = (\d+)"),
+        ("songSide", "../screens/music/now_playing_screen", r"_sideWidth = (\d+)"),
+        ("songTop", "../screens/music/now_playing_screen", r"sidesOf\(context, top: (\d+)"),
+        ("songBottom", "../screens/music/now_playing_screen", r"sidesOf\(context, top: \d+, bottom: (\d+)"),
+        ("songSpace", "../screens/music/now_playing_screen", r"spacing: (\d+),\s*children: \[\s*SizedBox\("),
+        ("songTitle", "../screens/music/now_playing_screen", r"TextStyles.title.copyWith\(fontSize: (\d+)"),
+        ("verseSize", "../screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)"),
+        ("versePad", "../screens/music/lyrics_panel", r"horizontal: (\d+), vertical"),
+        ("verseGap", "../screens/music/lyrics_panel", r"vertical: Hands.canTouch\(context\) \? \d+ : (\d+)"),
+        ("controlGap", "../screens/music/transport", r"_usualGap = (\d+)"),
+        ("controlLabel", "../screens/music/transport", r"_labelHeight = (\d+)"),
+        ("controlIcon", "../screens/music/transport", r"iconSize: button.isMain \? (\d+)"),
+        ("songBefore", "../screens/music/transport", r"gap: \d+, before: (\d+), after"),
+        ("songAfter", "../screens/music/transport", r"gap: \d+, before: \d+, after: (\d+)"),
+        ("songKnob", "../screens/music/transport", r"_knob = (\d+)"),
+        ("songRail", "../screens/music/transport", r"thickness: isLit \? \d+ : (\d+)"),
+        ("railLit", "../screens/music/transport", r"thickness: isLit \? (\d+)"),
+        ("railDim", "../screens/player/timeline", r"false => isForFingers \? \d+ : (\d+)"),
+        ("railRadius", "../screens/player/timeline", r"true => isForFingers \? \d+ : (\d+)"),
         ("mainControl", "../screens/music/transport", r"mainSize = (\d+)"),
         ("control", "../screens/music/transport", r"usualSize = (\d+)"),
         ("preview", "../screens/player/seek_preview", r"const usualWidth = (\d+)"),
@@ -493,6 +523,19 @@ def light(data):
     cover = (CLIENT / "screens/music/cover.dart").read_text()
     shade = colour(re.search(r"shade = const (Color\(0x\w+\))", cover)[1], data["palette"])
     data["palette"]["coverOpacity"] = int(shade[1:3], 16) / 255
+    transport = (CLIENT / "screens/music/transport.dart").read_text()
+    lyrics = (CLIENT / "screens/music/lyrics_panel.dart").read_text()
+    data["palette"].update(
+        controlGround=colour(re.search(r"isMain \? const (Color\(0x\w+\))", transport)[1], data["palette"]),
+        controlFaint=float(re.search(r"isFaint => color.withValues\(alpha: ([\d.]+)", transport)[1]),
+        eyeLine=float(re.search(r"_eyeLine = ([\d.]+);", lyrics)[1]),
+        quietVerse=float(re.search(r"\(([\d.]+) - distance.abs", lyrics)[1]),
+        verseStep=float(re.search(r"_dimPerVerse = ([\d.]+);", lyrics)[1]),
+        verseLimit=float(re.search(r"_dimmest = ([\d.]+);", lyrics)[1]),
+        plainVerse=float(re.search(r"null => ([\d.]+),", lyrics)[1]),
+    )
+    shades = data["palette"]
+    sizes["dimAfter"] = int((shades["quietVerse"] - shades["verseLimit"]) / shades["verseStep"]) + 1
     shared = (CLIENT / "screens/details/shared_row.dart").read_text()
     fade = re.search(r"colors: \[(Color\(0x\w+\)), (Color\(0x\w+\))\]", shared)
     for name, value in zip(("sharedTop", "sharedBottom"), fade.groups(), strict=True):
@@ -501,6 +544,8 @@ def light(data):
     for name, value in re.findall(r"Subtitle(?:Color|Background)\.(\w+): (Color\(0x\w+\))", subtitles):
         data["palette"]["subtitle-" + name] = colour(value, data["palette"])
     constants = (CLIENT / "constants.dart").read_text()
+    for name in ("pinLength", "quickConnectLength"):
+        sizes[name] = int(re.search(r"const " + name + r" = (\d+);", constants)[1])
     for name in ("holdDelay", "restDelay", "searchDelay"):
         data["durations"][name] = int(re.search(r"const " + name + r" = Duration\(milliseconds: (\d+)\)", constants)[1])
     for name in ("controlsTimeout", "offerTimeout", "noticeDuration", "lyricsReturnDelay", "guideTick"):

@@ -17,15 +17,23 @@ class _Options {
   late int at;
   Action? back;
   static const shown = 9;
-  String? Function(int)? detail;
+  String? Function(int)? detail, icon;
 
-  void show(String title, List<_Choice> options, {int? focus, Action? onBack, String? Function(int)? detail}) {
+  void show(
+    String title,
+    List<_Choice> options, {
+    int? focus,
+    Action? onBack,
+    String? Function(int)? detail,
+    String? Function(int)? icon,
+  }) {
     clear();
-    final panel = root = add(page.root, 'drawer $style');
+    final panel = root = add(parent, 'drawer $style');
     add(panel, 'name', title);
     list = add(add(panel, 'clip'), 'choices');
     choices = options;
     this.detail = detail;
+    this.icon = icon;
     back = onBack;
     select((focus ?? choices.indexWhere((c) => c.on)).clamp(0, choices.length - 1));
   }
@@ -37,22 +45,27 @@ class _Options {
     lines.show(Iterable.generate(shown, (i) => first + i).takeWhile((i) => i < choices.length), (i) {
       final choice = choices[i];
       final row = add(list, choice.on ? 'button chosen' : 'button');
+      if (icon?.call(i) case final glyph?) add(row, 'glyph $glyph');
       add(row, 'option-label', choice.name);
       if (detail?.call(i) case final text?) add(row, 'option-detail type-small', text);
       row.style.top = '${i * step}px';
       return row;
     }, (line) => line.remove());
     list.style.transform = 'translateY(-${first * step}px)';
-    page.select(lines[at]);
+    highlight(lines[at]);
   }
 
   void clear() {
     root?.remove();
     root = null;
     choices = [];
+    detail = icon = null;
     lines.clear((line) => line.remove());
     back = null;
   }
+
+  web.HTMLElement get parent => page.root;
+  void highlight(web.HTMLElement row) => page.select(row);
 
   void closed() {}
 

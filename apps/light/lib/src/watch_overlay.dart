@@ -2,28 +2,35 @@ part of 'pages.dart';
 
 /// A cue changes only its own line. Moving through a list never rebuilds it.
 class _Captions {
-  _Captions(web.Element root, PersonPreferences person)
-    : original = person.subtitleColor.value == SubtitleColor.original {
-    final area = add(root, 'captions');
+  _Captions(web.Element root, PersonPreferences person) : area = add(root, 'captions') {
+    top = add(area, 'upper');
+    bottom = add(area, 'lower');
+    style(person);
+  }
+
+  final web.HTMLElement area;
+
+  void style(PersonPreferences person) {
+    original = person.subtitleColor.value == SubtitleColor.original;
     final background = switch (person.subtitleBackground.value) {
       SubtitleBackground.shaded => 'var(--subtitle-shaded)',
       SubtitleBackground.solid => 'var(--black)',
       SubtitleBackground.none => 'var(--clear)',
     };
     final color = person.subtitleColor.value;
-    area.classList.add(person.subtitleEdge.value.name);
+    area.className = 'captions ${person.subtitleEdge.value.name}';
     area.style
       ..fontSize = 'calc(var(--subtitle-fontSize) * ${person.subtitleSize.value / 100})'
       ..fontWeight = person.isSubtitleBold.value ? 'var(--subtitle-fontWeight)' : 'var(--body-fontWeight)'
       ..color = color == SubtitleColor.original || color == SubtitleColor.white
           ? 'var(--focus)'
           : 'var(--subtitle-${color.name})';
-    top = add(area, 'upper')..style.background = background;
-    bottom = add(area, 'lower')..style.background = background;
+    top.style.background = background;
+    bottom.style.background = background;
     bottom.style.bottom = '${person.subtitleHeight.value}%';
   }
 
-  final bool original;
+  late bool original;
   late final web.HTMLElement top, bottom;
 
   void show(SubtitleText text) {

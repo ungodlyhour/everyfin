@@ -63,10 +63,11 @@ class _Bar {
     }
     final clock = add(line, 'clock type-label');
     void tick() {
-      clock.textContent = formatTime(page.app.platform.clock.now());
+      clock.textContent = places.session.preferences.hasClock.value ? formatTime(page.app.platform.clock.now()) : '';
     }
 
     tick();
+    _stop = places.session.preferences.hasClock.listen((_) => tick());
     _minute = Timer.periodic(const Duration(minutes: 1), (_) => tick());
     focused = places.preview;
     if (focused) _select();
@@ -76,6 +77,7 @@ class _Bar {
   final Page page;
   final buttons = <web.HTMLElement>[];
   late final web.HTMLElement track;
+  late final Action _stop;
   late final Timer _minute;
   Timer? _change;
   web.HTMLElement? under;
@@ -107,6 +109,7 @@ class _Bar {
   }
 
   void dispose() {
+    _stop();
     _minute.cancel();
     _change?.cancel();
   }

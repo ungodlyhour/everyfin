@@ -38,6 +38,7 @@ class IdleWatch {
   final _readingTimes = <Duration>[];
   final _protections = <Duration>[];
   Timer? _timer;
+  Duration? _waitingFor;
 
   /// When someone was there for the last time, or something had to be seen.
   Duration _since;
@@ -103,18 +104,33 @@ class IdleWatch {
 
   void _waitAnew() {
     _since = _steady();
-    _wait();
+    _wait(elapsed: Duration.zero);
   }
 
   /// Songs come and go while nobody is there, so what is left of the wait goes by the last key.
-  void _wait() {
-    _timer?.cancel();
-    final limits = [?_limit(), ..._protections]..sort();
-    if (limits.isNotEmpty && _isInSight && !isHeldBack && (_canRest?.call() ?? true)) {
-      final waited = _steady() - _since;
-      final due = limits.first > waited ? limits.first : waited;
-      _timer = Timer(due - waited, () => _restUnlessReading(due));
+  void _wait({Duration? elapsed}) {
+    var limit = _limit();
+    for (final protection in _protections) {
+      if (limit == null || protection < limit) limit = protection;
     }
+    if (limit == null || !_isInSight || isHeldBack || !(_canRest?.call() ?? true)) return stop();
+    // A run of keys only moves the deadline. Keep the timer and check
+    // what is left when it rings, unless the limit itself changed.
+    if (limit == _waitingFor && (_timer?.isActive ?? false)) return;
+    _timer?.cancel();
+    _waitingFor = limit;
+    _timer = Timer(limit - (elapsed ?? _steady() - _since), _check);
+  }
+
+  void _check() {
+    final waited = _steady() - _since;
+    final left = _waitingFor! - waited;
+    if (left > Duration.zero) {
+      _timer = Timer(left, _check);
+      return;
+    }
+    _waitingFor = null;
+    _restUnlessReading(waited);
   }
 
   /// Only once the usual time is up does it matter whether something is read.

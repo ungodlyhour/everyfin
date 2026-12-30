@@ -6,6 +6,7 @@ cd "$root/apps/light"
 dart=${DART:-$dart}
 esbuild=${ESBUILD:-esbuild}
 version=$(sed -n 's/^version: //p' ../client/pubspec.yaml)
+source_address=$(sed -n "s/^const sourceAddress = '\(.*\)';/\1/p" ../client/lib/constants.dart)
 out=build/Everyfin${MEASURE:+Trial}
 mkdir -p "$out"
 "$dart" pub get ${PUB_OFFLINE:+--offline}
@@ -24,7 +25,7 @@ print(json.dumps({key: english.get(key + '_on_tv', english[key]).replace('{devic
 PY
 )
 layout=$(python3 ../../tool/look.py layout)
-"$dart" compile js -O4 --no-source-maps "-DVERSION=$version" "-DWORDS=$words" \
+"$dart" compile js -O4 --no-source-maps "-DVERSION=$version" "-DSOURCE=$source_address" "-DWORDS=$words" \
   "-DLAYOUT=$layout" "-DMEASURE=${MEASURE:-}" -o build/main.js lib/main.dart
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
 cp ../client/web/icon.png ../../tool/fonts/{figtree-*.ttf,icons.otf,figtree.txt,apache-2.0.txt} "$out/"

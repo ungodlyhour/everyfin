@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
@@ -6,7 +7,6 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/sheet.dart';
 import '../../components/way_back.dart';
-import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -135,13 +135,4 @@ class _SubtitleTiming extends StatelessWidget {
       ),
     ),
   );
-}
-
-String describeSubtitleOffset(Duration offset) {
-  final seconds = formatNumber(offset.inMilliseconds.abs() / 1000, decimals: 1);
-  if (offset == Duration.zero) {
-    return t('subtitles_as_written');
-  }
-
-  return offset.isNegative ? t('subtitles_later', {'seconds': seconds}) : t('subtitles_earlier', {'seconds': seconds});
 }

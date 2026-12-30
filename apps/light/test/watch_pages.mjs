@@ -37,6 +37,16 @@ async function press(...names) {
     await keyEvent(name, 'keyUp');
   }
 }
+async function more(label) {
+  await press('Down');
+  for (let i = 0; i < 8 && !await run("!!document.querySelector('.options .more.selected')"); i++) await press('Right');
+  await press('Enter');
+  for (let i = 0; i < 16; i++) {
+    if ((await text('.drawer .selected .option-label')) === label) return press('Enter');
+    await press('Down');
+  }
+  assert.fail('Missing ' + label);
+}
 async function type(text) {
   for (const key of text) {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
@@ -187,18 +197,37 @@ async function checkFilm() {
   await run('tv.offset = 0');
   await press('Enter');
   await wait("tv.state === 'playing'");
+  await see('.options .more');
+  // Only the button has side padding. A second inset on the heart moves More out of place.
+  const heart = ".options .glyph.favoriteBorder, .options .glyph.favorite";
+  assert.equal(await run(`parseFloat(getComputedStyle(document.querySelector('${heart}')).paddingLeft)`), 0);
+  const favorite = await run("document.querySelector('.options .favoriteBorder, .options .favorite').title");
+  await press('Down');
+  for (let i = 0; i < 7 && !await run("!!document.querySelector('.options .selected.favoriteBorder, .options .selected.favorite')"); i++) {
+    await press('Right');
+  }
+  await press('Enter');
+  await wait(`document.querySelector('.options .selected').title !== ${JSON.stringify(favorite)}`);
+  await press('Enter');
+  await wait(`document.querySelector('.options .selected').title === ${JSON.stringify(favorite)}`);
+  await press('Escape');
   await press('Down', 'Enter', 'Down', 'Enter');
   assert.equal(await run('tv.audio'), 2);
-  await press('Down', 'Right', 'Right', 'Enter', 'Down', 'Enter');
+  await more('Picture size');
+  await press('Down', 'Enter');
   assert.deepEqual(await run('tv.frames.slice(-1)[0]'), [0, 0, 1920, 1080]);
-  await press('Down', 'Right', 'Right', 'Right', 'Enter');
+  await more('Playback information');
   await see('.watch-info');
   assert.match(await text('.watch-info'), /original file/);
-  await press('Down', 'Right', 'Right', 'Right', 'Enter');
+  await more('Playback information');
   await press('Down', 'Right', 'Enter', 'Down', 'Enter');
   await wait("document.querySelector('.lower').textContent === 'Across the river'");
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '40px');
   assert.equal(await run("getComputedStyle(document.querySelector('.captions')).color"), 'rgb(255, 228, 92)');
+  await more('Subtitle timing and style');
+  await press('Enter', 'Left');
+  assert.match(await text('.drawer .selected'), /earlier/i);
+  await press('Right', 'Enter');
   await shot('controls');
   await run("window.words = document.querySelector('.lower span')");
   await press('Down', 'Right', 'Enter');
@@ -382,7 +411,7 @@ try {
     await press('Escape', 'Escape');
     await see('.home .card.selected');
     await checkPlaylist({ run, press, wait, see, advance, text, keyEvent });
-    await checkRecording({ run, press, wait, see, advance, text, live: server.live, keyEvent });
+    await checkRecording({ run, press, wait, see, advance, text, live: server.live, keyEvent, shot });
   }
   assert.deepEqual(page.problems, []);
 } catch (error) {

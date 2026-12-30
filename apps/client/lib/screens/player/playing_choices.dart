@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/option_menu.dart';
@@ -85,8 +85,6 @@ Future<void> chooseSpeed(BuildContext context) async {
   }
 }
 
-const _sleepTimes = [Duration(minutes: 30), Duration(minutes: 60), Duration(minutes: 90)];
-
 /// For people who fall asleep over it.
 Future<void> chooseSleep(BuildContext context) async {
   final QueuePlayer(:sleep, :playback) = SessionScope.of(context).player;
@@ -101,26 +99,11 @@ Future<void> chooseSleep(BuildContext context) async {
     },
     options: [
       Option(value: sleep.cancel, label: t('off')),
-      for (final time in _sleepTimes) Option(value: () => sleep.stopIn(time), label: plural('minutes', time.inMinutes)),
-      if (item != null && !isLive) Option(value: sleep.stopAfterThis, label: _describeEnd(item)),
+      for (final time in sleepTimes) Option(value: () => sleep.stopIn(time), label: plural('minutes', time.inMinutes)),
+      if (item != null && !isLive) Option(value: sleep.stopAfterThis, label: describeSleepEnd(item)),
     ],
   );
   choice?.value();
 }
 
-/// Null while there is none.
-String? describeSleep(BuildContext context) {
-  final QueuePlayer(:sleep, :playback) = SessionScope.of(context).player;
-  return switch (sleep.plan.value) {
-    null => null,
-    SleepAt() => t('sleep_ends', {'time': formatRuntime(sleep.left! + const Duration(seconds: 30))}),
-    SleepAfterThis() => _describeEnd(playback.state.value.item!),
-  };
-}
-
-String _describeEnd(BaseItemDto item) => switch (item.type) {
-  BaseItemKind.episode => t('sleep_end_episode'),
-  BaseItemKind.movie => t('sleep_end_movie'),
-  BaseItemKind.audio => t('sleep_end_song'),
-  _ => t('sleep_end_other'),
-};
+String? describeSleep(BuildContext context) => sleepDescription(SessionScope.of(context).player);

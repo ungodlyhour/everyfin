@@ -1,0 +1,267 @@
+part of 'pages.dart';
+
+typedef _Option = ({String name, Action choose, String? detail, String? icon});
+
+_Option _option(String name, Action choose, {String? detail, String? icon}) =>
+    (name: name, choose: choose, detail: detail, icon: icon);
+
+/// Nested panels keep the position that opened each one. A change of title
+/// cancels the entire stack, including any choice about the old file.
+class _PlayingOptions extends _Options {
+  _PlayingOptions(Page page, this.session, this.parent, this.done) : super(page, 'library-options');
+
+  @override
+  final web.HTMLElement parent;
+  final Session session;
+  final Action done;
+  QueuePlayer get player => session.player;
+  Playback get playback => session.playback;
+  PersonPreferences get person => session.preferences;
+  web.HTMLElement? _offset;
+  bool get adjusting => _offset != null;
+  @override
+  void highlight(web.HTMLElement row) => page.highlight(row);
+  @override
+  void closed() => done();
+
+  void menu(String title, List<_Option> options, {int focus = 0, Action? onBack}) {
+    show(
+      title,
+      [
+        for (final (index, option) in options.indexed)
+          (
+            name: option.name,
+            on: false,
+            choose: () {
+              option.choose();
+              if (open) back ??= () => menu(title, options, focus: index, onBack: onBack);
+            },
+          ),
+      ],
+      focus: focus,
+      onBack: onBack,
+      detail: (i) => options[i].detail,
+      icon: (i) => options[i].icon,
+    );
+  }
+
+  void choose<T>(String title, Iterable<T> values, T current, String Function(T) describe, void Function(T) change) =>
+      show(title, [
+        for (final value in values) (name: describe(value), on: current == value, choose: () => change(value)),
+      ]);
+
+  _Option setting<T>(
+    String name,
+    Observable<T> setting,
+    Iterable<T> values,
+    String Function(T) describe, {
+    String? icon,
+  }) => _option(
+    name,
+    () => choose(name, values, setting.value, describe, (v) => setting.value = v),
+    detail: describe(setting.value),
+    icon: icon,
+  );
+
+  _Option flag(String name, Observable<bool> setting, {String? icon}) =>
+      _option(name, () => setting.value = !setting.value, detail: setting.value ? t('on') : t('off'), icon: icon);
+
+  _Option get sleep => _option(
+    t('sleep_timer'),
+    () {
+      final sleep = player.sleep;
+      show(t('sleep_timer'), [
+        (name: t('off'), on: sleep.plan.value == null, choose: sleep.cancel),
+        for (final time in sleepTimes)
+          (name: plural('minutes', time.inMinutes), on: false, choose: () => sleep.stopIn(time)),
+        if (playback.state.value.item case final item? when !playback.state.value.isLive)
+          (name: describeSleepEnd(item), on: sleep.plan.value is SleepAfterThis, choose: sleep.stopAfterThis),
+      ]);
+    },
+    detail: sleepDescription(player) ?? t('off'),
+    icon: 'sleep',
+  );
+
+  void chapters() {
+    final chapters = player.chapters.value;
+    final here = chapters.indexAt(playback.place);
+    show(t('chapters'), [
+      for (final (index, chapter) in chapters.indexed)
+        (name: chapter.name, on: here == index, choose: () => player.seekTo(chapter.start)),
+    ], detail: (i) => formatClock(chapters[i].start));
+  }
+
+  void videoMore() {
+    final state = playback.state.value;
+    final queue = player.queue.state.value;
+    final versions = state.item?.mediaSources.where((v) => v.id != null).toList() ?? [];
+    final capabilities = session.platform.playing.capabilities;
+    final shift = playback.subtitleOffset.value;
+    String delivery(Delivery? way) => switch (way) {
+      null => t('automatic'),
+      Delivery.original => t('info_original'),
+      Delivery.repackaged => t('info_repackaged'),
+      Delivery.converted => t('music_converted'),
+    };
+    String repeat(RepeatMode mode) => switch (mode) {
+      RepeatMode.repeatOne => t('repeat_this'),
+      RepeatMode.repeatAll => t('repeat_queue'),
+      _ => t('off'),
+    };
+    menu(t('more'), [
+      if (state.item case final item? when item.overview?.isNotEmpty == true)
+        _option(t('about_title'), () => story(item), icon: 'info'),
+      if (!state.isLive && queue.entries.length > 1)
+        _option(
+          t('queue'),
+          () => show(t('queue'), [
+            for (final entry in queue.entries)
+              (name: entry.item.name ?? '', on: entry == queue.current, choose: () => player.goTo(entry)),
+          ], detail: (i) => queue.entries[i].item.episodeCode),
+          icon: 'playlist',
+          detail: t('queue_position', {'number': queue.index + 1, 'count': queue.entries.length}),
+        ),
+      if (versions.length > 1)
+        _option(
+          t('version'),
+          () => show(t('version'), [
+            for (final v in versions)
+              (name: v.name ?? v.id!, on: state.source?.id == v.id, choose: () => player.selectVersion(v.id!)),
+          ]),
+          icon: 'movie',
+          detail: state.source?.name,
+        ),
+      if (session.profile.policy?.enableVideoPlaybackTranscoding != false)
+        _option(
+          t('quality'),
+          () => choose<Quality>(
+            t('quality'),
+            [
+              Quality.best,
+              Quality.automatic,
+              for (final step in listQualities(
+                chosen: state.custom == null ? state.maxBitrate : null,
+                fileBitrate: state.source?.bitrate,
+              ))
+                Quality.upTo(step),
+              if (person.customQuality.value case final custom?) Quality.custom(custom),
+            ],
+            state.quality,
+            describeQuality,
+            player.setQuality,
+          ),
+          detail: describeQuality(state.quality),
+          icon: 'quality',
+        ),
+      if (capabilities.speeds.length > 1 && player.canSetSpeed)
+        _option(
+          t('speed'),
+          () => choose(t('speed'), capabilities.speeds, state.speed, describeSpeed, player.setSpeed),
+          detail: describeSpeed(state.speed),
+          icon: 'speed',
+        ),
+      if (capabilities.pictureShapes.length > 1)
+        _option(
+          t('picture_size'),
+          () => show(t('picture_size'), _trackChoices(session, _Menu.shape)),
+          detail: _trackChoices(session, _Menu.shape).where((s) => s.on).firstOrNull?.name,
+          icon: 'aspectRatio',
+        ),
+      _option(
+        t('subtitle_look'),
+        () => subtitles(timing: true),
+        detail: shift == Duration.zero ? null : describeSubtitleOffset(shift),
+        icon: 'subtitles',
+      ),
+      if (!state.isLive)
+        _option(
+          t('repeat'),
+          () => choose(
+            t('repeat'),
+            [RepeatMode.repeatNone, RepeatMode.repeatOne, RepeatMode.repeatAll],
+            queue.repeat,
+            repeat,
+            player.queue.setRepeat,
+          ),
+          detail: repeat(queue.repeat),
+          icon: 'repeat',
+        ),
+      sleep,
+      _option(t('switch_person'), page.app.lock, icon: 'switchPerson', detail: session.account.userName),
+      if (session.canGoUnnoted) flag(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
+      if (player.deliveries.isNotEmpty)
+        _option(
+          t('how_played'),
+          () => choose<Delivery?>(
+            t('how_played'),
+            [null, ...player.deliveries],
+            playback.chosenDelivery,
+            delivery,
+            player.selectDelivery,
+          ),
+          detail: delivery(playback.chosenDelivery),
+          icon: 'server',
+        ),
+      flag(t('playback_info'), person.isInfoShown, icon: 'statistics'),
+    ]);
+  }
+
+  void story(BaseItemDto item) {
+    show(t('about_title'), [(name: item.overview!, on: false, choose: () => videoMore())]);
+    root!.classList.add('story');
+  }
+
+  void musicSettings() => menu(t('music_settings'), musicRows);
+
+  List<_Option> get musicRows => [
+    if (session.profile.policy?.enableAudioPlaybackTranscoding != false)
+      setting(
+        t('music_quality'),
+        session.platform.device.musicQuality,
+        [Quality.best, Quality.automatic, ...musicQualitySteps.map(Quality.upTo)],
+        describeQuality,
+        icon: 'quality',
+      ),
+    flag(t('lyrics_shown'), person.isShowingLyrics, icon: 'lyrics'),
+  ];
+
+  void subtitles({bool timing = false}) => menu(t('subtitle_look'), subtitleRows(timing: timing));
+  List<_Option> subtitleRows({bool timing = false}) => [
+    if (timing)
+      _option(
+        t('subtitle_timing'),
+        () {
+          show(t('subtitle_timing'), [
+            (name: describeSubtitleOffset(playback.subtitleOffset.value), on: false, choose: () {}),
+          ], detail: (_) => t('subtitle_timing_help'));
+          _offset = lines[0].querySelector('.option-label') as web.HTMLElement;
+        },
+        detail: describeSubtitleOffset(playback.subtitleOffset.value),
+        icon: 'schedule',
+      ),
+    setting(t('subtitle_size'), person.subtitleSize, subtitleSizeChoices, (size) => '$size %', icon: 'zoomIn'),
+    setting(t('subtitle_color'), person.subtitleColor, SubtitleColor.values, describeSubtitleColor, icon: 'edit'),
+    setting(
+      t('subtitle_background'),
+      person.subtitleBackground,
+      SubtitleBackground.values,
+      describeSubtitleBackground,
+      icon: 'photo',
+    ),
+    setting(t('subtitle_edge'), person.subtitleEdge, SubtitleEdge.values, describeSubtitleEdge, icon: 'filter'),
+    flag(t('subtitle_bold'), person.isSubtitleBold, icon: 'edit'),
+    setting(t('subtitle_position'), person.subtitleHeight, subtitleHeightChoices, describeSubtitleHeight, icon: 'sort'),
+  ];
+
+  void shift(Key key, bool repeated) {
+    final step = repeated ? heldSubtitleStep : subtitleStep;
+    playback.setSubtitleOffset(playback.subtitleOffset.value + (key == Key.left ? step : -step));
+    _offset!.textContent = describeSubtitleOffset(playback.subtitleOffset.value);
+  }
+
+  @override
+  void clear() {
+    _offset = null;
+    super.clear();
+  }
+}

@@ -28,6 +28,7 @@ class MusicStrip {
 
   void attach(Page next) {
     _opening = null;
+    _playing?.dispose();
     page = next;
     _saved = null;
     _selected = false;
@@ -118,7 +119,7 @@ class MusicStrip {
   void dismiss() {
     if (!_selected) return;
     _opening = null;
-    _playing?.root.remove();
+    _playing?.dispose();
     _playing = null;
     _selected = false;
     page.highlight(_saved);
@@ -126,10 +127,10 @@ class MusicStrip {
     _bar?.style.display = '';
   }
 
-  bool press(Key key) {
+  bool press(Key key, {required bool repeat}) {
     if (!_selected) return false;
     if (_playing case final playing?) {
-      playing.press(key);
+      playing.press(key, repeat);
     } else if (key == Key.ok) {
       open();
     } else {
@@ -169,6 +170,7 @@ class MusicStrip {
   }
 
   void hide() {
+    _playing?.mark.cancel();
     if (visible) session.suspend();
   }
 
@@ -183,6 +185,6 @@ class MusicStrip {
     _ticker?.cancel();
     _bar?.remove();
     _black?.remove();
-    _playing?.root.remove();
+    _playing?.dispose();
   }
 }

@@ -28,7 +28,7 @@ export function recordingFixture(sample) {
   };
 }
 
-export async function checkRecording({run, press, wait, see, advance, text, live, keyEvent}) {
+export async function checkRecording({run, press, wait, see, advance, text, live, keyEvent, shot}) {
   await see('.navigation [data-library=livetv]');
   for (let i = 0; i < 12 && !await run('!!document.querySelector(".navigation .selected")'); i++) await press('Up');
   const index = await run('Array.from(document.querySelectorAll(".navigation .button")).findIndex(b => b.textContent === "Recordings")');
@@ -53,6 +53,7 @@ export async function checkRecording({run, press, wait, see, advance, text, live
   await wait('tv.time > 1500');
   await press('Down');
   assert.equal(await text('.options .selected'), 'Go to live');
+  await shot?.('go-to-live');
   await press('Enter');
   await advance(500);
   await wait('tv.time > 95000');

@@ -18,6 +18,7 @@ extension Accounts on App {
     if (accounts.active.value case final Account account) {
       accounts.leave(Absence.idle);
       final next = session = Session(platform, account, begin);
+      next.updateReading();
       next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
       home(next);
     } else if (accounts.all.value.isNotEmpty) {
@@ -97,7 +98,7 @@ extension Accounts on App {
           form.submit(
             () async {
               final account = await login.withPassword(username: username.value, password: password.value);
-              if (account != null && form.page.active) begin();
+              if (account != null && form.page.active) signedIn();
             },
             describe: (error) {
               password.value = '';
@@ -153,106 +154,11 @@ extension Accounts on App {
     };
     request.run().then(
       (account) {
-        if (account != null && form.page.active) begin();
+        if (account != null && form.page.active) signedIn();
       },
       onError: (Object error) {
         if (form.page.active) form.message.textContent = problem(error);
       },
     );
-  }
-
-  void people(Action back, {Page? over}) {
-    final page = over ?? open('people', back);
-    final previous = page.press;
-    final bar = page.bar;
-    final saved = bar?.under;
-    final root = over == null ? page.root : add(page.root, 'people side');
-    final all = accounts.all.value;
-    final multiple = all.map((account) => account.serverId).toSet().length > 1;
-    web.HTMLElement? manage, settings;
-    if (over != null) {
-      bar!.focused = false;
-      final head = add(root, 'person-head type-title', session!.account.userName);
-      settings = add(head, 'button glyph settings');
-      final foot = add(root, 'person-foot type-heading', t('people_title'));
-      manage = add(foot, 'button', t('manage'));
-    } else {
-      add(root, 'heading', t('people_title'));
-    }
-    final line = add(root, 'faces');
-    final faces = <web.HTMLElement>[];
-    for (final person in all) {
-      final face = add(line, 'face');
-      faces.add(face);
-      final portrait = add(face, 'portrait', String.fromCharCodes(person.userName.runes.take(1)));
-      final route = accounts.addressesOf(person.serverId);
-      if (route != null && person.imageTag != null) {
-        _portrait(portrait, platform.client(route), person.userId, person.imageTag!);
-      }
-      add(face, 'name', person.userName);
-      if (person.isSignedOut || multiple) {
-        add(face, 'label', person.isSignedOut ? t('sign_in_again') : person.serverName);
-      }
-    }
-    final extra = add(line, 'face');
-    faces.add(extra);
-    add(extra, 'portrait glyph add');
-    add(extra, 'name', over == null ? t('add_person') : t('add'));
-    final remote = Remote([
-      faces.length,
-    ], column: all.indexWhere((p) => p.id == accounts.last?.id).clamp(0, all.length));
-    void select() {
-      page.select(faces[remote.column]);
-      final width = over == null ? widthOf('canvas') - size('gutter') * 2 : size('panel') - 2 * size('tick');
-      final step = over == null ? size('faceSlot') : width ~/ 5;
-      final strip = Strip(count: faces.length, step: step, extent: width, focus: remote.column);
-      line.style.transform = 'translateX(-${strip.offset}px)';
-    }
-
-    select();
-    page.press = (key) async {
-      if (key == Key.back) {
-        if (over == null) return back();
-        root.remove();
-        page.press = previous;
-        bar!.enter();
-        bar.under = saved;
-        return;
-      }
-      if (over != null) {
-        if (key == Key.up) return page.select(page.focus == settings || page.focus == manage ? settings : manage);
-        if (key == Key.down && page.focus == settings) return page.select(manage);
-        if (key == Key.down) return select();
-        if (key == Key.ok && page.focus == manage) return people(back);
-        if (key == Key.ok && page.focus == settings) return this.settings(session!, back);
-      } else if (key == Key.up) {
-        return page.upToMusic();
-      }
-      if (remote.move(key)) select();
-      if (key != Key.ok) return;
-      void again() => people(back);
-      final person = all.elementAtOrNull(remote.column);
-      if (person == null) {
-        address(again, all.isEmpty ? '' : platform.accounts.addressesOf(all.first.serverId)!.address.toString());
-      } else if (person.isSignedOut || person.pin != null) {
-        final url = accounts.addressesOf(person.serverId)!.address;
-        load(
-          () => platform.connector.connect(url.toString()),
-          (server) => signIn(server, again, name: person.userName),
-          again,
-        );
-      } else {
-        await accounts.activate(person);
-        if (page.active) begin();
-      }
-    };
-  }
-
-  void settings(Session session, Action back) {
-    final form = menu('settings', t('settings'), back);
-    add(form.panel, 'name', session.account.userName);
-    add(form.panel, 'label', session.account.serverName);
-    form.button(t('sign_out'), () => begin(signOut: true));
-    add(form.panel, 'label', "${t('version')}  $version");
   }
 }

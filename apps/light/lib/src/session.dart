@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:core/web.dart';
+import 'package:core/words.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:jellyfin_api/web.dart';
 
@@ -60,6 +61,17 @@ class Session {
   );
 
   late final library = Library(client: client, logger: platform.log);
+  late final own = OwnAccount(client: client, userId: account.userId);
+  late final languages = Languages(client);
+  late final plugin = ServerPlugin(
+    client: client,
+    events: events,
+    store: platform.store,
+    accountId: account.id,
+    isKnown: _known,
+    logger: platform.log,
+  );
+  bool get canGoUnnoted => profile.hasAgeLimit == false && !WatchTime.wasLimited(plugin.answer.value);
   late final profile = Profile(client: client, logger: platform.log);
   late final details = DetailsLoader(
     client: client,
@@ -131,7 +143,36 @@ class Session {
         : platform.canOpen(item) || canListen(item),
   );
 
-  late final preferences = PersonPreferences(platform.store, account.id);
+  late final settings = FollowingSettings(
+    store: platform.store,
+    client: client,
+    accountId: account.id,
+    now: platform.clock.now,
+    isKnown: _known,
+    logger: platform.log,
+  );
+  late final preferences = PersonPreferences(settings, account.id);
+
+  Future<void> syncSettings() async {
+    await settings.sync();
+    if (!_known()) return;
+    updateReading();
+    await plugin.ask();
+    if (_known() && _player != null && !canGoUnnoted) _player!.isUnnoted.value = false;
+  }
+
+  void updateReading() {
+    final format = preferences.reading;
+    final before = reading.value;
+    reading.value = (
+      language: before.language,
+      local: before.local,
+      texts: before.texts,
+      is24Hour: format.clock.value != ClockFormat.hours12,
+      dates: format.dates.value == DateOrder.automatic ? DateOrder.dayFirst : format.dates.value,
+    );
+  }
+
   static final _byServer = <String, OpenStreams>{};
   late final _streams = _byServer.putIfAbsent(account.serverId, OpenStreams.new);
   late final _kept = platform.canExit
@@ -144,6 +185,12 @@ class Session {
           logger: platform.log,
         )
       : null;
+  late final connection = Connection(
+    client: client,
+    device: platform.device,
+    logger: platform.log,
+    now: platform.clock.steadyNow,
+  );
   late final _queue = PlayQueue();
   QueuePlayer? _player;
   bool get hasVideo => _player?.hasVideo ?? false;
@@ -154,12 +201,7 @@ class Session {
     library: library,
     extras: VideoExtras(client: client, logger: platform.log),
     profile: profile,
-    connection: Connection(
-      client: client,
-      device: platform.device,
-      logger: platform.log,
-      now: platform.clock.steadyNow,
-    ),
+    connection: connection,
     device: platform.device,
     person: preferences,
     logger: platform.log,

@@ -1,6 +1,6 @@
 part of 'pages.dart';
 
-enum _Menu { live, audio, subtitles, shape, information }
+enum _Menu { live, audio, subtitles, shape, chapters, previous, next, heart, more }
 
 class _Controls {
   _Controls(this.page, this.session, this.mark) {
@@ -19,20 +19,18 @@ class _Controls {
     length = add(row, 'length');
     note = add(bar, 'watch-note');
     buttons = add(bar, 'options');
-    drawer = add(page.root, 'drawer')..concealed = true;
   }
 
   final Page page;
   final Session session;
   final Scrubber mark;
   Playback get playback => session.playback;
-  late final web.HTMLElement bar, title, end, recorded, fill, marker, play, place, length, note, buttons, drawer;
+  late final web.HTMLElement bar, title, end, recorded, fill, marker, play, place, length, note, buttons;
   late final _Preview preview;
   final _buttons = <_Menu, web.HTMLElement>{};
-  List<_Choice> _choices = [];
-  List<web.HTMLElement> _lines = [];
+  late final panel = _PlayingOptions(page, session, page.root, _returnToBar);
   _Menu? _menu;
-  int _at = 0;
+  bool _saving = false;
   Timer? _notice;
   bool get visible => !bar.concealed;
   bool get inMenu => _menu != null;
@@ -49,35 +47,47 @@ class _Controls {
     play.className = state.phase == PlaybackPhase.paused ? 'state paused glyph play' : 'state glyph pause';
     play.title = state.phase == PlaybackPhase.paused ? t('play') : t('pause');
     preview.update(item, state.source);
-    final available = [
-      if (playback.isComingIn && playback.canSeek) _Menu.live,
-      if (state.audioStreams.isNotEmpty) _Menu.audio,
-      _Menu.subtitles,
-      if (session.platform.playing.capabilities.pictureShapes.length > 1) _Menu.shape,
-      _Menu.information,
-    ];
-    if (_buttons.length != available.length || !available.every(_buttons.containsKey)) {
+    _offer(state);
+    time();
+  }
+
+  bool get _canCatchUp => playback.isBehind && playback.canSeek;
+
+  void _offer(PlaybackState state) {
+    final item = state.item;
+    final player = session.player;
+    final queue = player.queue.state.value;
+    final available = {
+      if (_canCatchUp) _Menu.live: (t('go_to_live'), 'liveTv'),
+      if (state.audioStreams.length > 1) _Menu.audio: (t('audio'), 'audio'),
+      if (state.subtitleStreams.isNotEmpty) _Menu.subtitles: (t('subtitles'), 'subtitles'),
+      if (player.chapters.value.length > 1) _Menu.chapters: (t('chapters'), 'chapters'),
+      if (queue.before != null) _Menu.previous: (t('previous'), 'previous'),
+      if (queue.after case final next?)
+        _Menu.next: (next.item.type == BaseItemKind.episode ? t('next_episode') : t('next'), 'next'),
+      if (item != null)
+        _Menu.heart: (
+          item.isFavorite ? t('favorite_remove') : t('favorite_add'),
+          item.isFavorite ? 'favorite' : 'favoriteBorder',
+        ),
+      _Menu.more: (t('more'), 'more'),
+    };
+    if (_buttons.length != available.length || !available.keys.every(_buttons.containsKey)) {
       closeMenu();
       buttons.textContent = '';
       _buttons.clear();
-      for (final option in available) {
-        final name = switch (option) {
-          _Menu.live => t('go_to_live'),
-          _Menu.audio => t('audio'),
-          _Menu.subtitles => t('subtitles'),
-          _Menu.shape => t('picture_size'),
-          _Menu.information => t('playback_info'),
-        };
-        final icon = switch (option) {
-          _Menu.live => 'liveTv',
-          _Menu.information => 'info',
-          _Menu.shape => 'aspectRatio',
-          _ => option.name,
-        };
-        _buttons[option] = add(buttons, 'button glyph $icon', name)..title = name;
-      }
     }
-    time();
+    for (final option in available.keys) {
+      final (label, glyph) = available[option]!;
+      final button = _buttons[option] ??= add(buttons, 'button');
+      if (button.title == label) continue;
+      button.title = label;
+      button.className = 'button $glyph';
+      button.textContent = '';
+      add(button, 'glyph $glyph');
+      if (option != _Menu.heart) add(button, 'word', label);
+      if (_menu == option && !panel.open) button.classList.add('selected');
+    }
   }
 
   void show() {
@@ -97,6 +107,8 @@ class _Controls {
 
   void time() {
     if (!visible) return;
+    // Nothing moves under someone who is choosing.
+    if (!inMenu && _buttons.isNotEmpty && _buttons.containsKey(_Menu.live) != _canCatchUp) _offer(playback.state.value);
     final target = mark.target.value;
     final at = target ?? playback.position.value;
     final duration = mark.length;
@@ -145,6 +157,10 @@ class _Controls {
       _ => null,
     };
     if (text == null) return;
+    _say(text);
+  }
+
+  void _say(String text) {
     note.textContent = text;
     _notice?.cancel();
     _notice = Timer(delay('noticeDuration'), () {
@@ -156,38 +172,47 @@ class _Controls {
   void openMenu() => _select(_buttons.keys.first);
 
   void _select(_Menu menu) {
+    page.root.classList.add('buttons-focused');
     _menu = menu;
     page.select(_buttons[menu]);
   }
 
-  void _closeList() {
-    drawer.concealed = true;
-    drawer.textContent = '';
+  void _returnToBar() {
     page.root.classList.remove('has-list');
-    _choices = [];
-    _lines = [];
+    if (_menu case final menu?) _select(menu);
   }
 
   void closeMenu() {
     if (!inMenu) return;
-    _closeList();
+    panel.clear();
+    page.root.classList.remove('has-list');
+    page.root.classList.remove('buttons-focused');
     _menu = null;
     page.select(null);
   }
 
-  void press(Key key) {
-    final menu = _menu!;
-    if (_choices.isNotEmpty) {
-      if (key == Key.back || key == Key.left) {
-        _closeList();
-        _select(menu);
-      } else if (key == Key.ok) {
-        final choice = _choices[_at];
-        closeMenu();
-        choice.choose();
-      } else if (key == Key.up || key == Key.down) {
-        _focus((_at + (key == Key.down ? 1 : -1)).clamp(0, _choices.length - 1));
+  Future<void> _favorite(BaseItemDto item) async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      final data = await session.library.setFavorite(item.id!, isFavorite: !item.isFavorite);
+      final current = playback.state.value.item;
+      if (page.active && current?.id == item.id && current != null) {
+        playback.updateItem(BaseItemDto({...current.json, 'UserData': data.json}));
       }
+    } on Exception {
+      if (page.active) _say(t('error_unexpected'));
+    } finally {
+      _saving = false;
+    }
+  }
+
+  void press(Key key, {required bool repeat}) {
+    final menu = _menu!;
+    if (panel.open) {
+      if (panel.adjusting && (key == Key.left || key == Key.right)) return panel.shift(key, repeat);
+      panel.press(key);
+      if (!panel.open && key == Key.ok) closeMenu();
       return;
     }
     if (key == Key.up || key == Key.back) return closeMenu();
@@ -195,37 +220,30 @@ class _Controls {
       final menus = _buttons.keys.toList();
       final index = menus.indexOf(menu) + (key == Key.right ? 1 : -1);
       if (index >= 0 && index < menus.length) _select(menus[index]);
-    } else if (key == Key.ok || key == Key.down) {
-      if (menu == _Menu.live) {
-        closeMenu();
-        unawaited(session.player.catchUp());
-        return;
+    } else if (key == Key.ok) {
+      switch (menu) {
+        case _Menu.live:
+          closeMenu();
+          unawaited(session.player.catchUp());
+        case _Menu.audio || _Menu.subtitles || _Menu.shape:
+          panel.show(_buttons[menu]!.title, _trackChoices(session, menu));
+        case _Menu.chapters:
+          panel.chapters();
+        case _Menu.previous:
+          unawaited(session.player.previous());
+        case _Menu.next:
+          unawaited(session.player.next());
+        case _Menu.heart:
+          if (playback.state.value.item case final item?) unawaited(_favorite(item));
+        case _Menu.more:
+          panel.videoMore();
       }
-      if (menu == _Menu.information) {
-        final setting = session.preferences.isInfoShown;
-        setting.value = !setting.value;
-        return closeMenu();
-      }
-      _choices = _trackChoices(session, menu);
-      if (_choices.isEmpty) return;
-      page.root.classList.add('has-list');
-      drawer.concealed = false;
-      add(drawer, 'name', _buttons[menu]!.textContent);
-      final list = add(add(drawer, 'clip'), 'choices');
-      _lines = [for (final choice in _choices) add(list, choice.on ? 'button chosen' : 'button', choice.name)];
-      _focus(_choices.indexWhere((choice) => choice.on).clamp(0, _choices.length - 1));
+      if (panel.open) page.root.classList.add('has-list');
     }
   }
 
-  void _focus(int index) {
-    _at = index;
-    final first = (index - 4).clamp(0, _lines.length > 9 ? _lines.length - 9 : 0);
-    (_lines[index].parentElement as web.HTMLElement).style.transform =
-        'translateY(-${first * (size('navHeight') + size('lineInset'))}px)';
-    page.select(_lines[index]);
-  }
-
   void dispose() {
+    closeMenu();
     _notice?.cancel();
     preview.clear();
   }

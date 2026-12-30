@@ -61,6 +61,20 @@ class _Watch {
       player.state.listen((_) => _update()),
       playback.state.listen((_) => _update()),
       playback.subtitle.listen(captions.show),
+      player.chapters.listen((_) => _refreshButtons()),
+      player.queue.state.listen((_) => _refreshButtons()),
+      for (final setting in [
+        session.preferences.subtitleSize,
+        session.preferences.subtitleHeight,
+        session.preferences.subtitleColor,
+        session.preferences.subtitleEdge,
+        session.preferences.isSubtitleBold,
+        session.preferences.subtitleBackground,
+      ])
+        setting.listen((_) {
+          captions.style(session.preferences);
+          captions.show(playback.subtitle.value);
+        }),
       player.offer.listen(_offer),
       if (const String.fromEnvironment('MEASURE') != '')
         playback.isSeeking.listen((seeking) => page.root.classList.toggle('seeking', seeking)),
@@ -125,6 +139,10 @@ class _Watch {
     mark.cancel();
     controls.dispose();
     info.hide();
+  }
+
+  void _refreshButtons() {
+    if (_active && player.canSelectTracks) controls.update(playback.state.value);
   }
 
   void _update() {
@@ -254,7 +272,7 @@ class _Watch {
       return;
     }
     if (controls.inMenu) {
-      controls.press(key);
+      controls.press(key, repeat: repeat);
       info.update();
     } else if (_winding && (key == Key.ok || key == Key.back)) {
       key == Key.ok ? mark.confirm() : mark.cancel();

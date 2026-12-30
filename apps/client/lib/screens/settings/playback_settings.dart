@@ -1,6 +1,6 @@
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
@@ -143,7 +143,7 @@ class PlaybackSettings extends StatelessWidget {
       for (final type in PersonPreferences.segmentTypes)
         SettingRow.choice(
           person.segmentAction(type),
-          label: _describeSegment(type),
+          label: describeSegmentType(type),
           choices: const [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
           describe: (action) => switch (action) {
             SegmentAction.ask => t('segment_ask'),
@@ -153,14 +153,6 @@ class PlaybackSettings extends StatelessWidget {
         ),
     ];
   }
-
-  static String _describeSegment(MediaSegmentType type) => switch (type) {
-    MediaSegmentType.intro => t('segment_intro'),
-    MediaSegmentType.outro => t('segment_credits'),
-    MediaSegmentType.recap => t('segment_recap'),
-    MediaSegmentType.preview => t('segment_preview'),
-    _ => t('segment_commercial'),
-  };
 
   static void _openConverting(BuildContext context) =>
       openSettings(context, title: t('converting'), rows: convertingRowsIn(context));

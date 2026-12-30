@@ -227,9 +227,6 @@ const liveTvRefresh = Duration(minutes: 5);
 const clockRefresh = Duration(seconds: 5);
 const infoRefresh = Duration(seconds: 3);
 
-/// How far one press moves the subtitles in time, and how far while the key is held.
-const subtitleStep = Duration(milliseconds: 100);
-const heldSubtitleStep = Duration(milliseconds: 500);
 const pinLength = 4;
 const quickConnectLength = 6;
 

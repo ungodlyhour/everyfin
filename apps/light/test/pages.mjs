@@ -3,7 +3,23 @@ import { openBrowser } from '../../../tool/cast_page/browser.mjs';
 import { serve } from './server.mjs';
 import { checkLive } from './live.mjs';
 
-const server = await serve(process.env.LIGHT_BUILD);
+// The other TV has hidden the clock. This TV should read it, then send the newer choice back.
+let followed = { clock_shown: ['off', 42] };
+const server = await serve(process.env.LIGHT_BUILD, 0, {
+  reply({ path, search, body, json, send }) {
+    if (path === '/QuickConnect/Authorize') {
+      json(new URLSearchParams(search).get('code') === '123456');
+      return true;
+    }
+    if (!path.endsWith('/DisplayPreferences/settings')) return;
+    assert.equal(new URLSearchParams(search).get('client'), 'everyfin');
+    if (body) {
+      followed = JSON.parse(body.CustomPrefs.settings);
+      send(204);
+    } else json({ Id: 'settings', CustomPrefs: { settings: JSON.stringify(followed) } });
+    return true;
+  },
+});
 const address = process.env.LIGHT_PAGE || server.origin;
 const browser = await openBrowser(process.env.BROWSER, address);
 let page = browser;
@@ -67,6 +83,7 @@ try {
   await press('Enter', 'Enter');
   try {
     await wait(() => server.requests.includes('/UserViews') && server.requests.some(path => path.startsWith('/DisplayPreferences/')));
+    assert.ok(!server.requests.includes('/DisplayPreferences/settings'), 'Home gets the first requests for its rows');
   } finally {
     finishViews();
   }
@@ -86,6 +103,8 @@ try {
   await wait("Array.from(document.querySelectorAll('.home .row-title')).some(title => title.textContent === 'On now')");
   await see('.item-menu .selected');
   await press('Escape');
+  await wait(() => server.requests.includes('/DisplayPreferences/settings'));
+  assert.ok(server.requests.indexOf('/UserItems/Resume') < server.requests.indexOf('/DisplayPreferences/settings'));
   assert.ok(await run("firstTitle === document.querySelector('.home .selected')"), 'Late rows keep the first card in place');
   assert.ok(await run("firstCover === document.querySelector('.selected img')"), 'Late rows leave the first cover in place');
   console.log('Home opens before On now answers and keeps the menu and selected cover');
@@ -173,7 +192,53 @@ try {
   await see('.home');
   await press('Up', ...Array(10).fill('Right'), 'Enter');
   await see('.settings');
+  assert.equal(await run("document.querySelectorAll('.settings .setting').length"), 9);
+  await press('Down', 'Enter');
+  await see('.subject .setting.selected');
+  assert.match(await selected(), /Clock.*Off/);
+  await press('Enter');
+  await wait(() => followed.clock_shown[0] === null && followed.clock_shown[1] > 42);
+  await press('Escape', 'Down', 'Enter');
+  await see('.subject .setting.selected');
+  assert.match(await selected(), /Rows/);
+  await press('Down', 'Down', 'Enter');
+  await see('.drawer .chosen.selected');
+  await press('Up', 'Enter');
+  await wait(() => followed.next_up_days?.[0] === '180');
+  await press('Escape', 'Down', 'Enter');
+  assert.match(await selected(), /Quality at home/);
+  await press('Enter');
+  await see('.drawer .chosen.selected');
+  await press('Escape', 'Escape', 'Down', 'Enter');
+  await see('.subject .setting.selected');
+  assert.match(await selected(), /Show subtitles/);
+  await press('Down', 'Enter');
+  await wait("document.querySelector('.drawer') && document.querySelector('.drawer').innerText.includes('No preference')");
+  await press('Escape', 'Escape', 'Down', 'Enter');
+  assert.match(await selected(), /Quality of music/);
+  await press('Down', 'Enter');
+  await wait(() => followed.lyrics?.[0] === 'off');
+  await press('Escape', 'Down', 'Enter', 'Enter', 'Down', 'Enter');
+  await press(...Array(6).fill('Down'), 'Enter');
+  await see('.saver .moving');
+  await press('Escape');
+  assert.match(await selected(), /Show it now/);
+  await press('Escape', 'Down', 'Enter', 'Down', 'Enter');
+  await see('.drawer .selected');
+  assert.ok((await selected()).includes(new URL(server.origin).host));
+  await press('Escape', 'Escape', 'Down', 'Enter');
+  assert.match(await run('document.body.innerText'), /Mozilla Public License/);
+  assert.ok(await run("[...document.querySelectorAll('.settings-list .label')].every(p => p.scrollWidth <= p.clientWidth)"));
+  await press('Escape', ...Array(8).fill('Up'), 'Enter');
   assert.match(await run('document.body.innerText'), /Alex/);
+  await press('Down', 'Enter');
+  await see('.approval');
+  await press(...'123456');
+  await see('.notice .selected');
+  assert.match(await run('document.body.innerText'), /signing in as Alex/);
+  await press('Enter');
+  await press(...Array(8).fill('Down'));
+  assert.match(await selected(), /Sign outAlex/);
   await press('Enter');
   await see('.people');
   await press('Enter');
@@ -181,8 +246,10 @@ try {
   assert.equal(await run("document.querySelector('.bar .button').textContent"), 'Sam');
   assert.ok(server.requests.includes('/Sessions/Logout'));
   await press('Up', 'Left', 'Left', 'Enter', 'Enter');
+  await see('.bar .button.selected');
+  assert.equal(await selected(), 'Home');
   await see('.home .row + .row .card img');
-  await press('Down');
+  await press('Down', 'Down');
   await run("window.firstCover = document.querySelector('.card.selected img')");
   assert.ok(await run("firstCover && firstCover.hasAttribute('src')"));
   await press(...Array(11).fill('Right'));
@@ -192,6 +259,15 @@ try {
   assert.ok(await run("document.querySelector('.card.selected').getBoundingClientRect().right <= innerWidth"));
   assert.deepEqual(page.problems, []);
   assert.deepEqual(server.reports, []);
+  await press('Up', 'Up', 'Left', 'Left', 'Enter', 'Up', 'Enter');
+  await see('.people .face-actions');
+  await press('Down', 'Right', 'Enter');
+  await see('.remove-person .selected');
+  await press('Enter');
+  await see('.people .face.selected');
+  await press('Down', 'Right', 'Enter', 'Down', 'Enter');
+  await see('.address');
+  assert.deepEqual(page.problems, []);
   console.log('Passed sign-in, home, titles, people and settings');
 } catch (error) {
   console.error(await run('document.body.innerText.slice(0,900)'), page.logged.slice(-5), page.problems, server.requests.slice(-12));

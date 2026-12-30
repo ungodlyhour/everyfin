@@ -6,6 +6,8 @@ import 'package:core/core.dart';
 import 'package:core/file_words.dart';
 import 'package:core/library_words.dart';
 import 'package:core/live_words.dart';
+import 'package:core/playing_words.dart';
+import 'package:core/quality_words.dart' show describeQuality;
 import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
 import 'package:core/web.dart';
@@ -42,12 +44,17 @@ part 'live_strip.dart';
 part 'live_tv.dart';
 part 'music_page.dart';
 part 'music_strip.dart';
+part 'now_playing.dart';
+part 'people.dart';
 part 'place_library.dart';
 part 'places.dart';
+part 'playing_options.dart';
 part 'playlist.dart';
 part 'programme.dart';
 part 'recordings.dart';
 part 'search_page.dart';
+part 'settings.dart';
+part 'screensaver.dart';
 part 'watch.dart';
 part 'watch_controls.dart';
 part 'watch_overlay.dart';
@@ -94,15 +101,19 @@ class App {
   Page? current;
   Session? session;
   MusicStrip? music;
+  late final saver = _Saver(this);
   Places? places;
 
+  bool away = false;
   bool noticePress() {
+    if (away) return true;
     if (accounts.comeBack(Absence.idle, isPlaying: session?.isMoving ?? false)) {
       begin();
       return true;
     }
     accounts.leave(Absence.idle);
-    return music?.wake() ?? false;
+    final woke = saver.touch();
+    return (music?.wake() ?? false) || woke;
   }
 
   void start() {
@@ -117,7 +128,12 @@ class App {
       }
     });
     keys.channels.listen((direction) {
-      if (!noticePress() && music?.selected != true) current?.onChannel?.call(direction);
+      if (noticePress()) return;
+      if (music?._playing case final playing?) {
+        playing.channel(direction);
+      } else if (music?.selected != true) {
+        current?.onChannel?.call(direction);
+      }
     });
     keys.presses.listen((request) {
       if (noticePress()) return;
@@ -159,7 +175,7 @@ class App {
         if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
         if (event.repeat && (key == Key.ok || key == Key.back)) return;
-        if (music?.press(key) ?? false) return;
+        if (music?.press(key, repeat: event.repeat) ?? false) return;
         if (page.handleBar(key)) return;
         if (key == Key.ok &&
             page.hold != null &&
@@ -174,19 +190,23 @@ class App {
     web.document.addEventListener(
       'keyup',
       ((web.KeyboardEvent event) {
-        if (music?.selected == true) return;
         if (Key.of(event.keyCode) case final key?) {
+          if (music?.selected == true) {
+            music?._playing?.release(key);
+            return;
+          }
           if (key == Key.ok && current?.finishHold() == true) return;
           current?.release?.call(key);
         }
       }).toJS,
     );
     final end = PageEnd.instance;
-    var away = false;
+
     void visibility() {
       final hidden = web.document.hidden || end.isGone;
       if (hidden == away) return;
       away = hidden;
+      saver.idle.isInSight = !hidden;
       session?.hidden = hidden;
       if (hidden) {
         accounts.leave(Absence.outOfSight);
@@ -196,6 +216,7 @@ class App {
       } else if (accounts.comeBack(Absence.outOfSight)) {
         begin();
       } else {
+        if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
         music?.resume();
       }
@@ -204,12 +225,24 @@ class App {
     web.document.addEventListener('visibilitychange', ((web.Event _) => visibility()).toJS);
     end.ends.listen((_) => visibility());
     end.returns.listen((_) => visibility());
+    platform.store.changes.listen((key) {
+      if (key != null && key != AccountStore.accountsKey) return;
+      final before = accounts.active.value;
+      accounts.reread();
+      final after = accounts.active.value;
+      if (before?.pin != after?.pin || before?.token != after?.token || current?.root.className == 'pin') {
+        lock();
+      } else if (current?.root.className == 'people') {
+        people(askExit);
+      }
+    });
     begin();
   }
 
   Page open(String name, Action back) {
     current?.cancelHold();
     current?.bar?.dispose();
+    saver.touch();
     current?.leave();
     screen.textContent = '';
     final root = add(screen, name);

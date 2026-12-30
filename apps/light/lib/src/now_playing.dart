@@ -1,0 +1,355 @@
+part of 'pages.dart';
+
+enum _SongButton { lyrics, queue, shuffle, previous, playPause, next, repeat, heart, more }
+
+enum _SongFocus { buttons, timeline, side }
+
+/// The listening page covers the current page. Back uncovers it in place.
+class NowPlaying {
+  NowPlaying(this.strip) {
+    glow = add(root, 'glow', null, 'img') as web.HTMLImageElement;
+    clock = add(timeline, 'song-time');
+    final rail = add(timeline, 'rail');
+    fill = add(rail, 'elapsed');
+    knob = add(rail, 'marker');
+    left = add(timeline, 'song-left');
+    final buttons = add(root, 'controls');
+    for (final action in _SongButton.values) {
+      controls[action] = add(buttons, 'button ${action.name}');
+    }
+    stops = [
+      player.queue.state.listen((_) => update()),
+      mark.target.listen((_) => time()),
+      session.preferences.isShowingLyrics.listen((_) => update()),
+    ];
+    page.highlight(controls[button]);
+  }
+
+  final MusicStrip strip;
+  Page get page => strip.page;
+  Session get session => strip.session;
+  QueuePlayer get player => session.player;
+  late final root = add(strip.app.screen, 'listening');
+  late final cover = add(root, 'cover');
+  late final info = add(root, 'record');
+  late final name = add(info, 'heading type-display');
+  late final artist = add(info, 'type-title');
+  late final album = add(info, 'type-heading');
+  late final sound = add(info, 'type-small');
+  late final side = add(root, 'song-side');
+  late final timeline = add(root, 'song-timeline type-label');
+  late final web.HTMLElement clock, fill, knob, left;
+  late final web.HTMLImageElement glow;
+  late final List<Action> stops;
+  late final mark = Scrubber(player: player, profile: session.profile, steady: () => strip.now);
+  late final panel = _PlayingOptions(page, session, root, update);
+  final controls = <_SongButton, web.HTMLElement>{};
+  final rows = Window<web.HTMLElement>();
+  _SongButton button = _SongButton.playPause;
+  _SongFocus focus = _SongFocus.buttons;
+  String? songId;
+  bool queue = false;
+  int at = 0;
+  int? reading;
+  Duration? follow;
+  (Lyrics?, int?, int, int)? _shown;
+  (QueueState, int)? _queueShown;
+  Lyrics? get lyrics => !queue && session.preferences.isShowingLyrics.value ? session.listening.lyrics.value : null;
+
+  void dispose() {
+    for (final stop in stops) {
+      stop();
+    }
+    mark.cancel();
+    root.remove();
+  }
+
+  void update() {
+    final song = strip.song;
+    if (song == null) return;
+    if (song.id != songId) {
+      if (!queue && focus == _SongFocus.side) focus = _SongFocus.buttons;
+      songId = song.id;
+      panel.clear();
+      mark.cancel();
+      reading = null;
+      albumArt(cover, song, session, pixels(size('playingCover')));
+      name.textContent = song.name;
+      artist.textContent = song.playedLine;
+      album.textContent = song.albumLine;
+      final art = song.poster;
+      if (art == null) {
+        glow.removeAttribute('src');
+      } else {
+        glow.src = art.uri(session.client, width: size('glowWidth'), blur: size('glowBlur')).toString();
+      }
+    }
+    final paused = session.playback.state.value.phase == PlaybackPhase.paused || player.hasFailed;
+    final state = player.queue.state.value;
+    final hasLyrics = session.listening.lyrics.value != null;
+    final hasSide = queue || lyrics != null;
+    root.classList.toggle('beside', hasSide);
+    if (!hasSide && focus == _SongFocus.side) focus = _SongFocus.buttons;
+    void icon(_SongButton action, String glyph, String label, {bool on = false, bool faint = false}) {
+      final control = controls[action]!;
+      if (control.getAttribute('data-label') != label) {
+        control.setAttribute('data-label', label);
+        control.textContent = '';
+        add(control, 'glyph $glyph');
+      }
+      control.classList.toggle('on', on);
+      control.classList.toggle('faint', faint);
+    }
+
+    icon(
+      _SongButton.lyrics,
+      'lyrics',
+      hasLyrics ? t('lyrics') : t('lyrics_none'),
+      on: lyrics != null,
+      faint: !hasLyrics,
+    );
+    icon(_SongButton.queue, 'queue', t('queue'), on: queue);
+    icon(_SongButton.shuffle, 'shuffle', state.isShuffled ? t('shuffle_on') : t('shuffle_off'), on: state.isShuffled);
+    icon(_SongButton.previous, 'previous', t('previous_song'));
+    icon(_SongButton.playPause, paused ? 'play' : 'pause', paused ? t('play') : t('pause'));
+    icon(_SongButton.next, 'next', t('next_song'), faint: state.after == null);
+    icon(_SongButton.repeat, state.repeat == RepeatMode.repeatOne ? 'repeatOne' : 'repeat', switch (state.repeat) {
+      RepeatMode.repeatAll => t('repeat_all'),
+      RepeatMode.repeatOne => t('repeat_song'),
+      _ => t('repeat_off'),
+    }, on: state.repeat != RepeatMode.repeatNone);
+    icon(
+      _SongButton.heart,
+      song.isFavorite ? 'favorite' : 'favoriteBorder',
+      song.isFavorite ? t('favorite_remove') : t('favorite_add'),
+      on: song.isFavorite,
+    );
+    icon(_SongButton.more, 'more', t('more'));
+    _write(sound, player.hasFailed ? t('music_error_unplayable') : playingSound(session.playback.state.value));
+    time();
+    if (queue) {
+      _drawQueue(state);
+    } else {
+      _drawLyrics(lyrics);
+    }
+    if (!panel.open) {
+      page.highlight(switch (focus) {
+        _SongFocus.buttons => controls[button],
+        _SongFocus.timeline => timeline,
+        _SongFocus.side => queue ? rows[at] : side,
+      });
+    }
+  }
+
+  void time() {
+    final position = mark.target.value ?? session.playback.position.value;
+    final duration = mark.length;
+    _write(clock, formatClock(position));
+    _write(left, '-${formatClock(duration - position)}');
+    final fraction = duration == Duration.zero ? 0 : (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
+    fill.style.transform = 'scaleX($fraction)';
+    knob.style.transform = 'translateX(${fraction * 100}%)';
+  }
+
+  void _drawQueue(QueueState state) {
+    if (state.entries.isEmpty) {
+      focus = _SongFocus.buttons;
+      return;
+    }
+    if (focus != _SongFocus.side) at = state.index;
+    at = at.clamp(0, state.entries.length - 1);
+    if (_queueShown == (state, at)) return;
+    if (_queueShown?.$1 != state) {
+      _shown = null;
+      rows.clear((e) => e.remove());
+      side.textContent = '';
+      add(side, 'type-title', t('queue'));
+      add(add(side, 'song-queue'), 'queue-lines');
+    }
+    _queueShown = (state, at);
+    final clip = side.lastElementChild as web.HTMLElement;
+    final list = clip.firstElementChild as web.HTMLElement;
+    final strip = Strip(count: state.entries.length, step: size('optionHeight'), extent: clip.clientHeight, focus: at);
+    rows.show(strip.kept, (i) {
+      final song = state.entries[i].item;
+      final row = add(list, i == state.index ? 'button current' : 'button');
+      row.style.top = '${i * size('optionHeight')}px';
+      add(row, 'option-label', song.name);
+      add(row, 'option-detail type-small', song.playedLine);
+      return row;
+    }, (row) => row.remove());
+    list.style.transform = 'translateY(-${strip.offset}px)';
+  }
+
+  void _drawLyrics(Lyrics? lyrics) {
+    final position = session.playback.position.value;
+    if (reading != null && lyrics?.isTimed == true && follow != null && strip.now >= follow!) {
+      reading = null;
+      focus = _SongFocus.buttons;
+    }
+    final sung = lyrics?.indexAt(position) ?? -1;
+    final cut = sung < 0 ? 0 : lyrics!.verses[sung].sungAt(position);
+    final state = (lyrics, reading, sung, cut);
+    if (_shown == state && _queueShown == null) return;
+    if (_shown?.$1 != lyrics || _queueShown != null) {
+      rows.clear((e) => e.remove());
+      side.textContent = '';
+      _queueShown = null;
+      if (lyrics != null) add(side, 'verses type-title');
+    }
+    _shown = state;
+    if (lyrics == null) {
+      reading = null;
+      return;
+    }
+    final list = side.firstElementChild as web.HTMLElement;
+    final middle = (reading ?? sung).clamp(0, lyrics.verses.length - 1);
+    final reach = side.clientHeight ~/ size('verseSize') + 1;
+    final first = (middle - reach).clamp(0, middle);
+    final last = (middle + reach).clamp(middle, lyrics.verses.length - 1);
+    // Keep just the verses around the eye line. Wrapped lines have different heights.
+    rows.show(Iterable.generate(last - first + 1, (i) => first + i), (i) {
+      final line = add(list, 'verse', lyrics.verses[i].text);
+      line.style.order = '$i';
+      return line;
+    }, (e) => e.remove());
+    for (var i = first; i <= last; i++) {
+      final line = rows[i];
+      final verse = lyrics.verses[i];
+      line.classList.toggle('reading', reading == i);
+      line.style.setProperty('--distance', '${(i - sung).abs()}');
+      line.classList.toggle('timed', lyrics.isTimed);
+      line.classList.toggle('current', i == sung);
+      line.classList.toggle('dim', (i - sung).abs() >= size('dimAfter'));
+      if (i == sung) {
+        line.textContent = '';
+        add(line, 'sung', verse.text.substring(0, cut), 'span');
+        add(line, 'rest', verse.text.substring(cut), 'span');
+      } else if (line.firstElementChild != null) {
+        line.textContent = verse.text;
+      }
+    }
+    final line = rows[middle];
+    final offset = lyrics.isTimed
+        ? 'calc(var(--eyeLine) * ${side.clientHeight}px - ${line.offsetTop + line.offsetHeight / 2}px)'
+        : '-${line.offsetTop.clamp(0, (list.scrollHeight - side.clientHeight).clamp(0, list.scrollHeight))}px';
+    list.style.transform = 'translateY($offset)';
+  }
+
+  void _more() {
+    final item = strip.song!;
+    panel.menu(t('more'), [
+      if (item.isSong) _option(t('instant_mix'), () => session.listening.playMix(item), icon: 'mix'),
+      if (player.queue.state.value.entries.length > 1)
+        _option(t('queue_clear'), player.queue.keepCurrent, icon: 'delete'),
+      panel.sleep,
+      if (session.canGoUnnoted) panel.flag(t('unnoted'), player.isUnnoted, icon: 'visibilityOff'),
+      _option(t('music_settings'), panel.musicSettings, icon: 'volume'),
+      _option(t('music_stop'), () => strip.control(const ControlPress(ControlButton.stop)), icon: 'stop'),
+    ]);
+  }
+
+  void _act() {
+    final playQueue = player.queue;
+    switch (button) {
+      case _SongButton.lyrics:
+        if (session.listening.lyrics.value == null) return;
+        final pref = session.preferences.isShowingLyrics;
+        pref.value = queue || !pref.value;
+        queue = false;
+      case _SongButton.queue:
+        queue = !queue;
+      case _SongButton.shuffle:
+        playQueue.toggleShuffle();
+      case _SongButton.previous:
+        unawaited(player.previous());
+      case _SongButton.playPause:
+        strip.control(const ControlPress(ControlButton.playPause));
+      case _SongButton.next:
+        unawaited(player.next());
+      case _SongButton.repeat:
+        playQueue.setRepeat(playQueue.state.value.repeat.after);
+      case _SongButton.heart:
+        unawaited(session.listening.toggleFavorite());
+      case _SongButton.more:
+        _more();
+    }
+  }
+
+  void _sideKey(Key key) {
+    final state = player.queue.state.value;
+    final words = lyrics;
+    final count = queue ? state.entries.length : words!.verses.length;
+    final here = queue ? at : reading!;
+    if (key == Key.left || key == Key.down && here >= count - 1) {
+      focus = _SongFocus.timeline;
+      reading = null;
+    } else if (key == Key.up || key == Key.down) {
+      final next = (here + (key == Key.down ? 1 : -1)).clamp(0, count - 1);
+      if (queue) {
+        at = next;
+      } else {
+        reading = next;
+        follow = strip.now + delay('lyricsReturnDelay');
+      }
+    } else if (queue) {
+      final entry = state.entries[at];
+      if (key == Key.ok) unawaited(player.goTo(entry));
+      if (key == Key.right && count > 1) {
+        panel.menu(entry.item.name ?? '', [
+          if (at > 0) _option(t('move_to_top'), () => player.queue.move(entry.id, 0)),
+          if (at < count - 1) _option(t('move_to_end'), () => player.queue.move(entry.id, count - 1)),
+          if (entry != state.current) _option(t('queue_remove'), () => player.queue.remove(entry.id)),
+        ]);
+      }
+    } else if (key == Key.ok && words!.isTimed) {
+      unawaited(player.seekTo(words.verses[here].start!));
+      reading = null;
+      focus = _SongFocus.buttons;
+    }
+  }
+
+  void channel(int direction) {
+    if (!panel.open) unawaited(direction > 0 ? player.next() : player.previous());
+  }
+
+  void release(Key key) {
+    if (key == Key.left || key == Key.right) mark.release(key == Key.right ? 1 : -1);
+  }
+
+  void press(Key key, bool repeat) {
+    if (panel.open) return panel.press(key);
+    if (mark.target.value != null && (key == Key.ok || key == Key.back)) {
+      key == Key.ok ? mark.confirm() : mark.cancel();
+    } else if (key == Key.back) {
+      return strip.dismiss();
+    } else if (focus == _SongFocus.buttons) {
+      if (key == Key.left || key == Key.right) {
+        final buttons = _SongButton.values;
+        button = buttons[(button.index + (key == Key.left ? -1 : 1)).clamp(0, buttons.length - 1)];
+      } else if (key == Key.up) {
+        focus = _SongFocus.timeline;
+      } else if (key == Key.ok) {
+        _act();
+      }
+    } else if (focus == _SongFocus.side) {
+      _sideKey(key);
+    } else if (key == Key.down) {
+      focus = _SongFocus.buttons;
+    } else if (key == Key.up) {
+      if (queue) {
+        focus = _SongFocus.side;
+      } else if (lyrics case final words? when words.isTimed || side.scrollHeight > side.clientHeight) {
+        focus = _SongFocus.side;
+        reading = words.indexAt(session.playback.position.value).clamp(0, words.verses.length - 1);
+        follow = strip.now + delay('lyricsReturnDelay');
+      }
+    } else if (key == Key.left || key == Key.right) {
+      final direction = key == Key.right ? 1 : -1;
+      repeat ? mark.repeat(direction) : mark.press(direction);
+    } else if (key == Key.ok) {
+      strip.control(const ControlPress(ControlButton.playPause));
+    }
+    if (strip._playing == this) update();
+  }
+}

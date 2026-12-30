@@ -1,6 +1,8 @@
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart' show HeldTimers;
+
 const _short = Duration(milliseconds: 20);
 const _long = Duration(hours: 1);
 
@@ -12,6 +14,34 @@ IdleWatch _newWatch({Duration? limit, bool Function()? canRest}) {
 Future<void> _wait() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 void main() {
+  test('Moving along a row keeps one timer and leaves the whole delay after the last press', () {
+    final time = HeldTimers();
+    time.run(() {
+      final sut = IdleWatch(limit: () => _short, steady: () => time.elapsed)..touch();
+      for (var i = 0; i < 3; i++) {
+        time.pass(_short ~/ 4);
+        sut.touch();
+      }
+      expect(time.delays.single, _short ~/ 4);
+      time.pass(_short ~/ 2);
+      expect(sut.isIdle.value, isFalse);
+      time.pass(_short ~/ 2);
+      expect(sut.isIdle.value, isTrue);
+    });
+  });
+
+  test('A shorter delay takes effect with the key that chose it', () {
+    final time = HeldTimers();
+    time.run(() {
+      var delay = _long;
+      final sut = IdleWatch(limit: () => delay, steady: () => time.elapsed)..touch();
+      delay = _short;
+      sut.touch();
+      time.pass(_short);
+      expect(sut.isIdle.value, isTrue);
+    });
+  });
+
   test('nothing happens while it may not rest, however long nobody is there', () async {
     var canRest = false;
     final sut = _newWatch(limit: _short, canRest: () => canRest)

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/playing_words.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -185,28 +186,15 @@ class _RowsPage extends StatelessWidget {
     PinnedRow(:final name) => name,
     HomeSlot(:final index) => switch (home.sectionIn(index)) {
       HomeSection.none => null,
-      final section => _describe(section),
+      final section => describeHomeSection(section),
     },
   };
 
   /// Also says when a row is only there on other devices, and in the official apps.
   static String _describeHere(BuildContext context, HomeSection section) {
-    final name = _describe(section);
+    final name = describeHomeSection(section);
     return section.isLibraries && !HomeShell.hasBar(context) ? t('home_row_elsewhere', {'row': name}) : name;
   }
-
-  static String _describe(HomeSection section) => switch (section) {
-    HomeSection.libraries => t('home_row_tiles'),
-    HomeSection.libraryButtons => t('home_row_buttons'),
-    HomeSection.continueWatching => t('continue_watching'),
-    HomeSection.continueListening => t('continue_listening'),
-    HomeSection.continueReading => t('continue_reading'),
-    HomeSection.onNow => t('on_now'),
-    HomeSection.nextUp => t('next_up'),
-    HomeSection.latest => t('home_row_latest'),
-    HomeSection.recordings => t('recording_now'),
-    HomeSection.none => t('home_row_none'),
-  };
 }
 
 /// Makes one library of several with the same kind of thing in them.

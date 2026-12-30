@@ -17,7 +17,8 @@ lightTrial('music', async ({ press, until, memory }) => {
   for (let i = 0; i < 30 && !has('.home .bar .selected'); i++) await press('Up');
   await until('Up', () => has('.music-strip.selected'));
   await until('Enter', () => has('.listening'));
-  await press('Right', 'Right', 'Right');
+  await press('Right', 'Right', 'Right', 'Right', 'Enter');
+  for (let i = 0; i < 6; i++) await press('Down');
   await until('Enter', () => !has('.music-strip'));
   await until('Down', () => has('.home .card.selected'));
   return { albums, album, songPage, song, listening, playing, ...moves };
