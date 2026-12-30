@@ -18,7 +18,6 @@ if [[ ${FOR_SHOPS:-} == yes ]]; then
   set -- --dart-define=FOR_SHOPS=yes --build-number "$number" "$@"
   if [[ ${TRY_SIGNING:-} == yes ]]; then
     target=lib/dev/mac_sandbox.dart
-    set -- --dart-define=TRY_SIGNING=yes "$@"
   fi
 elif [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
@@ -38,7 +37,7 @@ rm -rf "$copy/apps/client/build/macos/Build/Products"
 (
   cd "$copy/apps/client"
   "${flutter[@]}" pub get --enforce-lockfile
-  "${flutter[@]}" build macos --no-pub --release --target "$target" "$@"
+  "${flutter[@]}" build macos --no-pub --release --target "$target" "--dart-define=TRY_SIGNING=${TRY_SIGNING:-no}" "$@"
 )
 
 folder=$root/apps/client/build/macos

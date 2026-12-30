@@ -198,7 +198,9 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     ),
     VersionFailed(:final release, :final problem) => _ask(
       t('new_version_missing', _names(release)),
-      detail: t('new_version_${keyOf(problem)}', {'app': appTitle, 'address': sourceAddress}),
+      detail: _restarts && problem == InstallProblem.otherKey
+          ? t('new_version_other_signer')
+          : t('new_version_${keyOf(problem)}', {'app': appTitle, 'address': sourceAddress}),
       actions: problem.isFinal || problem == InstallProblem.changed || !_versions.canHave
           ? [RowAction(label: t('ok'), onSelect: _leave)]
           : [RowAction(label: t('try_again'), onSelect: _install), _later],

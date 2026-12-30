@@ -344,17 +344,25 @@ class NewVersions {
     if ((step.value, state.value.way) case (VersionReady(:final release), VersionInstalled(:final installer))) {
       step.value = VersionInstalling(release);
       await _store.flush();
+      if (installer is BundleInstaller) {
+        final problem = await installer.prepare('${release.version}');
+        if (problem != null) return _fail(installer, release, problem);
+      }
       if (state.value.way is VersionRestart && canRestart?.call() == false) {
         step.value = VersionReady(release);
         return;
       }
-      final problem = await installer
-          .install()
+      final answer = installer is BundleInstaller ? installer.installIf(canRestart) : installer.install();
+      final problem = await answer
           .timeout(installAnswerLimit, onTimeout: () => InstallProblem.declined)
           .onError<Exception>((error, stack) {
             _logger.error('Could not hand over the new version', error, stack);
             return InstallProblem.failed;
           });
+      if (problem == null) {
+        step.value = VersionReady(release);
+        return;
+      }
       await _fail(installer, release, problem);
     }
   }

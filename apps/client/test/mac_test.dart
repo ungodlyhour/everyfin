@@ -45,6 +45,7 @@ void main() {
         'shared/input_methods',
         'shared/window_icon',
         'macos/mac_computer',
+        'macos/mac_installer',
       ])
         for (final match in RegExp(
           r"channel\.invoke\w+(?:<.+>)?\('(\w+)'",
@@ -88,6 +89,10 @@ void main() {
 
     test('is known by the name that its owner gave the Mac', () async {
       expect((await load()).deviceName, "Anna's MacBook Air");
+    });
+
+    test('a development copy leaves new versions alone', () async {
+      expect(await (await load()).findVersionWay(), isNull);
     });
 
     test('goes on behind other windows, and without its own only with music', () async {

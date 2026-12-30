@@ -45,6 +45,27 @@ final class Device {
     case ("pressTitleBar", _):
       window.pressTitleBar()
       return nil
+    #if !FOR_SHOPS
+      case ("diskImages", let text as String):
+        // Property lists can contain dates and aliases that the channel cannot carry.
+        guard let info = try? PropertyListSerialization.propertyList(from: Data(text.utf8), format: nil) as? [String: Any],
+          let images = info["images"] as? [[String: Any]]
+        else { return nil }
+        return images.map { image -> [String: Any] in
+          let entities = image["system-entities"] as? [[String: Any]] ?? []
+          return [
+            "image-path": image["image-path"] as? String ?? "",
+            "system-entities": entities.map { $0.compactMapValues { $0 as? String } },
+          ]
+        }
+      case ("restart", let path as String):
+        do {
+          try delegate.restart(at: path)
+          return nil
+        } catch {
+          return FlutterError(code: "failed", message: "Cannot restart", details: nil)
+        }
+    #endif
     case ("close", _):
       // As with Cmd+Q, once this has its answer.
       NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0)

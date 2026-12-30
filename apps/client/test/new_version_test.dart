@@ -421,6 +421,18 @@ void main() {
   });
 
   group('a new version is installed', () {
+    testWidgets('a different signer on a computer leaves the installed copy alone', (tester) async {
+      final ctx = await open(tester);
+      ctx.platform.versionWay = VersionRestart(installer);
+      await rest(ctx);
+      await ctx.press([select]);
+      installer.answer.complete(InstallProblem.otherKey);
+      await ctx.settle();
+      expect(find.textContaining('Someone else signed the download'), findsOneWidget);
+      expect(ctx.isHighlighted('OK'), isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('one press on the Deck shows progress and reopens the app', (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final input = StreamController<PadReading>.broadcast(sync: true);

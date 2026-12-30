@@ -75,7 +75,7 @@ sealed class FileFacts {
   final String sha256;
 }
 
-/// A runnable image for this processor. The release identifies it by size and sum.
+/// An image the release identifies by size and sum.
 class AppImageFacts extends FileFacts {
   const AppImageFacts({required super.sha256, required this.size});
 
@@ -136,4 +136,12 @@ abstract interface class AppInstaller {
 
   /// Throws the file away, and calls back what the system was handed.
   Future<void> clear();
+}
+
+/// The image must match the release before it is opened. Checking the app inside can take long enough for a film to start.
+abstract interface class BundleInstaller implements AppInstaller {
+  Future<InstallProblem?> prepare(String version);
+
+  /// A restart that became unsafe during the final check leaves the download ready for another press.
+  Future<InstallProblem?> installIf(bool Function()? canRestart);
 }

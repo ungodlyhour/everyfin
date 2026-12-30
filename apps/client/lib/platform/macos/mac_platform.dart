@@ -24,11 +24,12 @@ import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
 import '../shared/window_icon.dart';
 import 'mac_computer.dart';
+import 'mac_installer.dart';
 import 'mac_menus.dart';
 import 'mpv_library.dart';
 import 'video_layer.dart';
 
-class MacPlatform extends ComputerPlatform implements WithTitleBar {
+class MacPlatform extends ComputerPlatform implements WithRestart, WithTitleBar {
   MacPlatform._({
     required this.deviceName,
     required MacComputer computer,
@@ -39,6 +40,9 @@ class MacPlatform extends ComputerPlatform implements WithTitleBar {
     required VideoLayer video,
     required Logger logger,
   }) : _mac = computer,
+       _installer = isForShops || !kReleaseMode || devBridgeUrl.isNotEmpty
+           ? null
+           : MacInstaller(File(Platform.resolvedExecutable).parent.parent.parent, files.store),
        _video = video,
        _abilities = mpv?.abilities ?? ComputerPlatform.withoutPlayer,
        _player = mpv == null ? null : MpvPlayer(mpv, screen: video, logger: logger),
@@ -77,6 +81,7 @@ class MacPlatform extends ComputerPlatform implements WithTitleBar {
   Stream<PadReading> get gamepads => const EventChannel('client/gamepads').receiveBroadcastStream().map(macReading);
 
   final MacComputer _mac;
+  final MacInstaller? _installer;
   final VideoLayer _video;
   final MpvAbilities _abilities;
   final MpvPlayer? _player;
@@ -89,10 +94,14 @@ class MacPlatform extends ComputerPlatform implements WithTitleBar {
 
   @override
   Future<VersionWay?> findVersionWay() async {
-    final bundle = File(Platform.resolvedExecutable).parent.parent.parent;
+    final installer = _installer;
+    if (installer == null) return null;
     final prefix = Platform.environment['HOMEBREW_PREFIX'] ?? '/opt/homebrew';
-    return await isInCaskroom(bundle, prefix) ? null : const VersionOnPage();
+    return await isInCaskroom(installer.bundle, prefix) ? null : installer.findWay();
   }
+
+  @override
+  Future<void> opened() async => _installer?.opened();
 
   /// Homebrew leaves a link to the app it installed, even with a custom applications folder.
   @visibleForTesting

@@ -8,6 +8,7 @@ final class AppDelegate: FlutterAppDelegate {
   private var window: MainWindow!
   private var isQuitting = false
   private var isWantedAgain = false
+  private var isRestarting = false
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     if let other = findOther() {
@@ -72,18 +73,30 @@ final class AppDelegate: FlutterAppDelegate {
     alarm(quitSeconds)
     window.orderOut(nil)
     window.askToLeave {
-      if self.isWantedAgain {
-        self.openOnceGone()
-      }
+      #if !FOR_SHOPS
+        if self.isWantedAgain && !self.isRestarting {
+          try? self.openOnceGone(Bundle.main.bundlePath)
+        }
+      #endif
       sender.reply(toApplicationShouldTerminate: true)
     }
     return .terminateLater
   }
 
-  private func openOnceGone() {
-    #if !FOR_SHOPS
-      let wait = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.1; done; open \"$0\""
-      _ = try? Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", wait, Bundle.main.bundlePath])
-    #endif
-  }
+  #if !FOR_SHOPS
+    /// Start the waiter while Dart can still put the old app back if that fails.
+    func restart(at path: String) throws {
+      try openOnceGone(path)
+      isRestarting = true
+      NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0)
+    }
+
+    private func openOnceGone(_ path: String) throws {
+      let wait = """
+        while kill -0 \(getpid()) 2>/dev/null; do /bin/sleep 0.1; done
+        /usr/bin/open "$@" || { /bin/sleep 1; exec /usr/bin/open "$@"; }
+        """
+      _ = try Process.run(URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", wait, "restart", path])
+    }
+  #endif
 }

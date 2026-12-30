@@ -120,7 +120,11 @@ It is for Macs with Apple silicon (M1 and later) and macOS 12 or later. So far i
    Up to version 0.2.0 it says instead that it could not check the app, because nobody had paid Apple for that. Press Done, not Move to Bin. Then open System Settings, Privacy & Security, and scroll down to Security. Beside the line about Everyfin, press Open Anyway, and confirm it with your password or your finger. The button is only there for an hour. On macOS 14 and earlier there is a shorter way: hold Ctrl, click the app, and choose Open, twice if need be.
 3. From macOS 15 on, it also asks whether Everyfin may find devices on your local network. Allow it, or it cannot reach a server in your home.
 
-The app says when a new version is there, and opens the page to download it from. Drag that one over the old one. Everybody stays signed in. After version 0.2.0 macOS asks once more about your local network, and then no more.
+When a new version is there, press Install. Everyfin shows how far the download has come, closes and opens again in its place. Everybody stays signed in. If something is playing or downloading, press Install again when it has finished.
+
+If you see "Open the download page", download the image and drag Everyfin over the old one. That happens with older versions, on the image itself and where Everyfin cannot replace the app. After version 0.2.0 macOS asks once more about your local network, and then no more.
+
+If the new one fails to open, press Shift+Cmd+. in the folder with the app to show hidden files. The earlier copy is in a folder beginning with `.everyfin-update-`. Move it back in place of the new one.
 
 **With [Homebrew](https://brew.sh)** it is one line, and `brew upgrade --cask everyfin` brings new versions:
 

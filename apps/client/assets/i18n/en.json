@@ -1021,6 +1021,7 @@
   "new_version_no_room": "There isn't enough room on this device. Remove an app you don't need, then try again.",
   "new_version_offer": "{app} {version} is there",
   "new_version_other_key": "This copy of {app} was signed by someone else, and no device puts one over the other. Remove this copy, then install the new one from {address}. After that you have to sign in again.",
+  "new_version_other_signer": "Someone else signed the download. The version you have stays.",
   "new_version_out": "{version} is out. Looked on {time}",
   "new_version_page": "Open the download page",
   "new_version_permit": "{app} may not install anything yet",
