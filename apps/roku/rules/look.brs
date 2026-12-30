@@ -24,6 +24,7 @@ function clientLook() as object
             "black": "#000000"
             "people": ["#3D7A8C", "#8C5A3D", "#6B5BA6", "#4F8A52", "#A6506B", "#8A7A35"]
             "ahead": "#FFFFFF99"
+            "coverShade": "#5A5A5A"
             "track": "#FFFFFF33"
             "trackRange": "#FFFFFF4D"
             "target": "#6FE0CF73"
@@ -158,6 +159,22 @@ function clientLook() as object
             "searchSpace": 18
             "wordHeight": 44
             "faint": 0.35
+            "glowWidth": 80
+            "glowBlur": 12
+            "songSign": 260
+            "songThumb": 36
+            "songCover": 430
+            "lyricSpace": 64
+            "lyricInset": 18
+            "lyricGap": 9
+            "songSpace": 60
+            "songSide": 350
+            "songWidth": 560
+            "songTimeline": 1040
+            "songTop": 44
+            "songGap": 14
+            "songMain": 72
+            "songButton": 54
             "playerHead": 90
             "playerLine": 42
             "playerButtons": 45
@@ -223,6 +240,8 @@ function clientLook() as object
             "longTitle": {"color": "#F1F4F9", "height": 1.1, "fontSize": 34, "fontWeight": 700}
             "credit": {"color": "#9BA6B8", "height": 1.25, "fontSize": 16, "fontWeight": 500}
             "badge": {"color": "#F1F4F9", "height": 1.25, "fontSize": 15.0, "fontWeight": 600}
+            "songTitle": {"color": "#F1F4F9", "height": 1.25, "fontSize": 26, "fontWeight": 700}
+            "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}
             "person": {"color": "#9BA6B8", "height": 1, "fontSize": 38, "fontWeight": 0}
         }
         durations: {

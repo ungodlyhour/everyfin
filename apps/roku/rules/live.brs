@@ -1,3 +1,9 @@
+function liveSections(words as object, recordings as boolean) as object
+    names = [words.guide,words.programmes,words.channels]
+    if recordings then names.push(words.recordings)
+    return names
+end function
+
 function tuneReady(millis as integer) as boolean
     return millis >= 400
 end function

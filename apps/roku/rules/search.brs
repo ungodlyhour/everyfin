@@ -49,7 +49,7 @@ function searchKinds(scope as dynamic, empty as boolean) as object
     return ["Movie"]
 end function
 
-function searchPath(kind as string, scope as dynamic, user as string, start = 0 as integer) as string
+function searchPath(kind as string, scope as dynamic, user as string, start = 0 as integer, favorites = false as boolean) as string
     path = "/Items?recursive=true"
     limit = 40
     if kind = "suggestions" or kind = "numbers"
@@ -81,9 +81,13 @@ function searchPath(kind as string, scope as dynamic, user as string, start = 0 
     else
         path += "&includeItemTypes=" + kind
     end if
+    if favorites
+        path += "&isFavorite=true&collapseBoxSetItems=false&sortBy=SortName"
+        limit = 20
+    end if
     if scope <> invalid then path += "&parentId=" + scope.id
     path += "&userId=" + user + "&limit=" + limit.toStr() + "&enableTotalRecordCount=false&enableImageTypes=Primary,Thumb,Backdrop&imageTypeLimit=1"
-    if kind <> "suggestions" and kind <> "numbers" then path += "&searchTerm="
+    if not favorites and kind <> "suggestions" and kind <> "numbers" then path += "&searchTerm="
     return path
 end function
 
@@ -112,7 +116,7 @@ function firstShowings(items as object, now as integer) as object
 end function
 
 function resultRows(parts as object, term as string, words as object, now as integer) as object
-    names = {suggestions:words.suggestions, Movie:words.films, Series:words.series, Episode:words.episodes, Person:words.people, Studio:words.studios, Program:words.programmes}
+    names = {suggestions:words.suggestions, Movie:words.films, Series:words.series, Season:words.seasons, Episode:words.episodes, Person:words.people, Studio:words.studios, Program:words.programmes}
     names.append({MusicArtist:words.artists,MusicAlbum:words.albums,Audio:words.songs,Playlist:words.playlists,BoxSet:words.collections,TvChannel:words.channels})
     rows = []
     best = []

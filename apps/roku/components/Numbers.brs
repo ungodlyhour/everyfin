@@ -1,6 +1,6 @@
 function channelKey(key as string) as string
     if left(key,4) = "Lit_" then key = mid(key,5)
-    if len(key) = 1 and instr(1,"0123456789.",key) > 0 then return key
+    if len(key) = 1 and instr(1,"0123456789.-",key) > 0 then return key
     return ""
 end function
 
@@ -38,13 +38,14 @@ sub drawNumber()
     end for
     matches = numberMatches(tv.all,dial.text)
     dial.matches = matches.rows
+    dial.more = matches.more
     dial.number.text = dial.text
     dial.name.text = m.words.channel_number_type
     dial.logo.visible = false
     dial.parts.text = ""
     if dial.text = "" then return
     if matches.rows.count() = 0
-        dial.name.text = m.words.channel_number_unknown
+        if dial.unknown = true then dial.name.text = m.words.channel_number_unknown
         return
     end if
     station = tv.all[matches.rows[dial.pick]]
@@ -77,39 +78,51 @@ sub numberKey(key as string)
         end if
         digit = mid("123456789.0",dial.index+1,1)
     end if
+    now = tv.watch.totalMilliseconds()
     if key = "backspace" and dial.text <> ""
+        if dial.unknown = true or len(dial.text) = 1
+            numberKey("back")
+            return
+        end if
         dial.text = left(dial.text,len(dial.text)-1)
-        dial.pick = 0
-        if dial.text = "" then dial.due = invalid
-        drawNumber()
-        return
-    end if
-    if digit <> ""
-        if digit = "." and instr(1,dial.text,".") > 0 then return
-        if len(dial.text) < 12 then dial.text += digit
-        dial.pick = 0
-        matches = numberMatches(tv.all,dial.text)
-        dial.due = tv.watch.totalMilliseconds()+2000
-        if matches.rows.count() = 0 then dial.due = tv.watch.totalMilliseconds()+1000
-        if matches.exact >= 0 and not matches.more then dial.due = 0
+    else if digit <> ""
+        if dial.unknown = true and (now >= dial.again or dial.text = "." or dial.text = "-") then dial.text = ""
+        if len(dial.text) >= 6 then return
+        dial.text += digit
+        dial.again = now+1000
     else if dial.pad
         if key = "left" and dial.index mod 3 > 0 then dial.index--
         if key = "right" and dial.index mod 3 < 2 then dial.index++
         if key = "up" and dial.index > 2 then dial.index -= 3
         if key = "down" and dial.index < 9 then dial.index += 3
-        if dial.matches.count() > 0 then dial.due = tv.watch.totalMilliseconds()+2000
+        if dial.matches.count() > 0 then dial.due = now+2000
+        drawNumber()
+        return
     else
-        if (key = "up" or key = "left") and dial.pick > 0 then dial.pick--
-        if (key = "down" or key = "right") and dial.pick+1 < dial.matches.count() then dial.pick++
-        if dial.matches.count() > 0 then dial.due = tv.watch.totalMilliseconds()+2000
+        count = dial.matches.count()
+        if count < 2 then return
+        if key = "up" or key = "left" then dial.pick = (dial.pick+count-1) mod count
+        if key = "down" or key = "right" then dial.pick = (dial.pick+1) mod count
+        dial.due = now+2000
+        drawNumber()
+        return
     end if
+    dial.unknown = false
+    dial.pick = 0
+    dial.due = now+2000
     drawNumber()
-    if dial.due = 0 then acceptNumber()
+    if not dial.more then acceptNumber()
 end sub
 
 sub acceptNumber()
     tv = m.tv
     dial = tv.dial
+    if dial.matches.count() = 0 and dial.unknown <> true and dial.text <> ""
+        dial.unknown = true
+        dial.due = tv.watch.totalMilliseconds()+2000
+        drawNumber()
+        return
+    end if
     m.page.removeChild(dial.root)
     tv.dial = invalid
     if dial.matches.count() = 0 then return
@@ -120,7 +133,8 @@ sub acceptNumber()
     end if
     tv.row = index
     tv.focus = "cells"
-    if tv.list <> invalid
+    if tv.list <> invalid or tv.side <> invalid
+        tv.moved = true
         drawListing()
     else
         chooseStation(tv.all[index],false)

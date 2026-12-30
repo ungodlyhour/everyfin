@@ -272,6 +272,31 @@ def read(client=CLIENT):
         faint=measure(keyboard, r"color.withValues\(alpha: 0\.(\d+)\)", "faint letters") / 100,
     )
     controls = "screens/player_controls"
+    music = "screens/music/now_playing_screen"
+    cover = "screens/music/cover"
+    shade = re.search(r"this.shade = const Color\(0xFF([0-9A-F]{2})\1\1\)", (client / (cover + ".dart")).read_text())
+    if not shade:
+        raise ValueError("Cannot read the cover shade in cover.dart.")
+    palette["coverShade"] = "#" + shade[1] * 3
+    transport = "screens/music/transport"
+    sizes.update(
+        glowWidth=measure(cover, r"_width = (\d+);", "blurred cover width"),
+        glowBlur=measure(cover, r"_blur = (\d+);", "cover blur"),
+        songSign=measure("screens/music/music_sign", r"width = (\d+)\.0;", "music sign"),
+        songThumb=measure("screens/music/music_sign", r"_coverSize = (\d+)\.0;", "music sign cover"),
+        songCover=measure(music, r"size: _coverSize\(\s+(\d+),", "song cover"),
+        lyricSpace=measure(music, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+),", "cover beside lyrics"),
+        lyricInset=measure("screens/music/lyrics_panel", r"_inset = EdgeInsets.symmetric\(horizontal: (\d+),", "lyrics inset"),
+        lyricGap=measure("screens/music/lyrics_panel", r"vertical: Hands.canTouch\(context\) \? \d+ : (\d+)", "lyrics gap"),
+        songSpace=measure(music, r"spacing: (\d+),", "cover spacing"),
+        songSide=measure(music, r"_sideWidth = (\d+)\.0;", "small cover"),
+        songWidth=measure(music, r"_titleWidth = (\d+)\.0;", "song title"),
+        songTimeline=measure(music, r"_timelineWidth = (\d+)\.0;", "song timeline"),
+        songTop=measure(music, r"sidesOf\(context, top: (\d+),", "song top"),
+        songGap=measure(transport, r"_usualGap = (\d+)\.0;", "transport spacing"),
+        songMain=measure(transport, r"mainSize = (\d+)\.0;", "pause button"),
+        songButton=measure(transport, r"usualSize = (\d+)\.0;", "song buttons"),
+    )
     timeline = "screens/player/timeline"
     sizes.update(
         playerHead=measure(controls, r"_headRoom = (\d+)\.0;", "player heading"),
@@ -346,6 +371,8 @@ def read(client=CLIENT):
     typefaces["longTitle"] = dict(typefaces["display"], fontSize=measure(head, r"display.copyWith\(fontSize: (\d+)\)", "long title"))
     typefaces["credit"] = dict(typefaces["small"], fontSize=measure(head, r"small.copyWith\(fontSize: (\d+)", "credits"))
     typefaces["badge"] = dict(typefaces["small"], color=palette["text"], fontWeight=600)
+    typefaces["songTitle"] = dict(typefaces["title"], fontSize=measure(music, r"title.copyWith\(fontSize: (\d+)", "small song title"))
+    typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))
     typefaces["person"] = dict(typefaces["icon"], fontSize=38, color=palette["textMuted"])
     return dict(palette=palette, sizes=sizes, styles=typefaces, durations=durations, icons=icons)
 

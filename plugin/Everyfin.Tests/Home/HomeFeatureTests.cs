@@ -51,7 +51,12 @@ public sealed class HomeFeatureTests
         Assert.True(HomeFeature.ShowPlace("Movies", user));
         user.SetPermission(PermissionKind.EnableLiveTvAccess, true);
         Assert.True(HomeFeature.ShowPlace("LiveTv", user));
-        Assert.False(HomeFeature.ShowPlace("music", user));
+        Assert.True(HomeFeature.ShowPlace("music", user));
+        Assert.True(HomeFeature.ShowPlace("BoxSets", user));
+        Assert.True(HomeFeature.ShowPlace("Playlists", user));
+        Assert.True(HomeFeature.ShowPlace("", user));
+        Assert.False(HomeFeature.ShowPlace(null, user));
+        Assert.False(HomeFeature.ShowPlace("books", user));
     }
 
     [Fact]

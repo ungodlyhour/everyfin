@@ -1,4 +1,4 @@
-' The cursor and guide blocks are in UTC seconds. Local time is only for labels.
+' The cursor and guide blocks use UTC seconds. The day picker follows the local calendar.
 function guideBlock(stamp as integer) as integer
     return stamp - (stamp mod 14400)
 end function
@@ -21,7 +21,8 @@ function guideStep(cells as object, stamp as integer, direction as integer) as i
         if direction > 0 then return cell.last
         return cell.first - 1
     end if
-    dest = stamp + direction * 1800
+    dest = stamp - stamp mod 1800
+    if direction > 0 then dest += 1800 else dest--
     for each other in cells
         if direction > 0 and other.first > stamp and other.first < dest then dest = other.first
         if direction < 0 and other.last <= stamp and other.last > dest then dest = other.last - 1
@@ -30,30 +31,102 @@ function guideStep(cells as object, stamp as integer, direction as integer) as i
 end function
 
 function channelDigits(value as string) as string
-    while left(value,1) = "0" and len(value) > 1 and mid(value,2,1) <> "."
-        value = mid(value,2)
-    end while
-    return value
+    runs = CreateObject("roRegex","[^0-9]+","").replaceAll(value,"-").split("-")
+    parts = []
+    for each part in runs
+        if part = "" then continue for
+        while left(part,1) = "0" and len(part) > 1
+            part = mid(part,2)
+        end while
+        parts.push(part)
+    end for
+    return parts.join("-")
 end function
 
+' ChannelDial keeps possible continuations apart from destinations.
 function numberMatches(list as object, typed as string) as object
     result = {exact:-1,more:false,rows:[]}
-    if typed = "" then return result
-    prefix = channelDigits(typed)
-    for i = 0 to list.count() - 1
-        number = channelDigits(list[i].number)
-        if left(number,len(prefix)) = prefix
-            if number = prefix
-                result.exact = i
-                result.rows.unshift(i)
-            else
-                result.more = true
-                result.rows.push(i)
-            end if
+    start = channelDigits(typed)
+    if start = "" then return result
+    separated = instr(1,typed,".") > 0 or instr(1,typed,"-") > 0
+    unfinished = right(typed,1) = "." or right(typed,1) = "-"
+    stem = start+"-"
+    if unfinished then start = stem
+    joined = []
+    below = []
+    for i = 0 to list.count()-1
+        number = list[i].dial
+        if number = invalid then number = channelDigits(list[i].number)
+        if number = "" then continue for
+        digits = number
+        if not separated then digits = number.replace("-","")
+        if number = start
+            if result.exact < 0 then result.exact = i
+            result.rows.push(i)
+        else if not separated and digits = start
+            joined.push(i)
+        else
+            if (unfinished or not separated) and left(number,len(stem)) = stem then below.push(i)
+            if start = "0" or left(digits,len(start)) = start then result.more = true
         end if
     end for
+    result.rows.append(joined)
+    if result.rows.count() > 1 then result.more = true
+    if result.rows.count() = 0 then result.rows = below
     return result
 end function
+
+' Use a date on the local calendar and the wall time at the left edge.
+' Resolve its UTC offset at the destination, including a change overnight.
+function guideDays(first as integer, shown as integer, finish as integer, localize as object) as object
+    days = []
+    today = localDate(localize(first))
+    last = localDate(localize(finish-1))
+    clock = localize(shown) mod 86400
+    for day = today to last step 86400
+        target = day+clock
+        stamp = target-(localize(target)-target)
+        adjustment = target-localize(stamp)
+        if adjustment <> 0
+            corrected = stamp+adjustment
+            if localize(corrected) = target or corrected > stamp then stamp = corrected
+        end if
+        if stamp < first then stamp = first
+        if stamp >= finish then stamp = finish-1
+        days.push(stamp)
+    end for
+    if days.count() = 0 then days.push(first)
+    return days
+end function
+
+function localDate(stamp as integer) as integer
+    return stamp-stamp mod 86400
+end function
+
+function guideTiles(cells as object, edge as integer, finish as integer) as object
+    tiles = []
+    for each cell in cells
+        if cell.first >= finish then exit for
+        if cell.last <= edge then continue for
+        gapTiles(tiles,edge,cell.first)
+        if cell.first > edge then edge = cell.first
+        last = cell.last
+        if last > finish then last = finish
+        tiles.push({first:edge,last:last,cell:cell})
+        edge = last
+    end for
+    gapTiles(tiles,edge,finish)
+    return tiles
+end function
+
+sub gapTiles(tiles as object, edge as integer, finish as integer)
+    while edge < finish
+        boundary = edge-edge mod 1800+1800
+        if boundary > finish then boundary = finish
+        tiles.push({first:edge,last:boundary})
+        edge = boundary
+    end while
+end sub
 
 function guideTime(stamp as dynamic) as integer
     if getInterface(stamp,"ifString") = invalid then return 0
@@ -99,7 +172,29 @@ function guideRows(data as dynamic, batch as object) as object
         cell = programmeCell(item)
         if cell <> invalid then rows[item.channelId].push(cell)
     end for
+    for each id in batch.ids
+        rows[id] = guideShows(rows[id])
+    end for
     return rows
+end function
+
+' Trim before taking a slice. A short interruption must not bring back
+' the earlier programme when the band requests only one second.
+function guideShows(cells as object) as object
+    cells.sortBy("first")
+    shows = []
+    for each cell in cells
+        if shows.count() > 0
+            prior = shows.peek()
+            if prior.first = cell.first
+                shows.pop()
+            else if prior.last > cell.first
+                prior.last = cell.first
+            end if
+        end if
+        shows.push(cell)
+    end for
+    return shows
 end function
 
 function stationIndex(list as object, id as dynamic) as integer
@@ -122,7 +217,8 @@ function showsBetween(tv as object, row as integer, start as integer, span as in
         if batch = invalid or batch.rows = invalid or batch.rows[id] = invalid then continue for
         for each cell in batch.rows[id]
             if cell.last <= start or cell.first >= start + span then continue for
-            if result.count() > 0 and result.peek().id = cell.id then continue for
+            ' Only the later block can see a following show that cuts this one short.
+            if result.count() > 0 and result.peek().id = cell.id then result.pop()
             result.push(cell)
         end for
     end for

@@ -115,7 +115,9 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "video" then return videoKey(key, press)
     if not press then return false
+    if m.song <> invalid and songKey(key) then return true
     if m.tv <> invalid then return liveKey(key)
+    if m.pageName = "music" then return musicKey(key)
     if m.change <> invalid
         if m.change.checking <> invalid and key = "back"
             m.change = invalid
@@ -134,6 +136,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.pageName = "code" or m.pageName = "username" or m.pageName = "password" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
     if m.pageName = "search" then return searchKey(key)
+    if m.pageName = "favorites" then return favoritesKey(key)
     if m.pageName = "library" then return libraryKey(key)
     if m.pageName = "settings" then return settingsKey(key)
     if m.pageName = "people" or m.pageName = "remove" then return peopleKey(key)

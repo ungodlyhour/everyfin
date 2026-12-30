@@ -1,8 +1,19 @@
-function videoLibraries(answer as dynamic) as object
+function rokuLibraries(answer as dynamic) as object
     places = []
     for each view in itemsOf(answer)
-        if not validCard(view) or view.collectionType = invalid then continue for
-        kind = lcase(view.collectionType)
+        if not validCard(view) then continue for
+        kind = ""
+        if view.collectionType = invalid
+            if view.type <> "CollectionFolder" then continue for
+        else if getInterface(view.collectionType,"ifString") <> invalid
+            kind = lcase(view.collectionType)
+        else
+            continue for
+        end if
+        if kind = "" or kind = "unknown" then places.push({id:view.id,name:view.name,mixed:true,series:false})
+        if kind = "boxsets" then places.push({id:view.id,name:view.name,kind:"BoxSet",series:false})
+        if kind = "playlists" then places.push({id:view.id,name:view.name,kind:"Playlist",series:false})
+        if kind = "music" then places.push({id:view.id,name:view.name,music:true})
         if kind = "livetv" then places.push({id:view.id,name:view.name,live:true})
         if kind = "movies" or kind = "tvshows" then places.push({id:view.id, name:view.name, series:kind = "tvshows"})
     end for
@@ -13,10 +24,38 @@ function libraryList(view as object, columns as integer) as object
     return {view:view, columns:columns, section:0, tool:0, focus:"bar", order:"SortName", descending:false, filter:"", names:true, letter:0, pages:{}, index:0, size:columns * 3}
 end function
 
+function contentGrid(parent as object, item as object) as object
+    grid = libraryList({contents:item.type,series:false,id:item.id,name:item.name},parent.columns)
+    grid.place = parent.place
+    grid.parent = parent
+    grid.focus = "cards"
+    return grid
+end function
+
+function favoriteQueries(user as string) as object
+    kinds = ["Movie","Series","Season","Episode","BoxSet","Playlist","Studio","Person","MusicArtist","MusicAlbum","Audio","TvChannel"]
+    paths = []
+    for each kind in kinds
+        paths.push({kind:kind,path:searchPath(kind,invalid,user,0,true)})
+    end for
+    return paths
+end function
+
 function listPath(grid as object, user as string, start as integer, range = "" as string) as string
+    paging = "&enableTotalRecordCount=true&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1&startIndex=" + start.toStr() + "&limit=" + grid.size.toStr()
+    if grid.view.recordings = true then return "/LiveTv/Recordings?userId="+user+"&isInProgress=false"+paging
+    if grid.view.contents = "Playlist" then return "/Playlists/"+grid.view.id+"/Items?userId="+user+paging
+    if grid.view.contents = "BoxSet" then return "/Items?userId="+user+"&parentId="+grid.view.id+"&includeItemTypes=Movie,Series,Season,Episode,MusicAlbum,Audio&collapseBoxSetItems=false"+paging
     kind = "Movie"
     if grid.view.series then kind = "Series"
-    path = "/Items?userId=" + user + "&parentId=" + grid.view.id + "&recursive=true&collapseBoxSetItems=false&includeItemTypes=" + kind
+    if grid.view.mixed = true then kind = "Movie,Series,Episode,Video,Recording"
+    path = "/Items?userId=" + user
+    if grid.view.kind <> invalid
+        kind = grid.view.kind
+    else
+        path += "&parentId=" + grid.view.id
+    end if
+    path += "&recursive=true&collapseBoxSetItems=false&includeItemTypes=" + kind
     if grid.section = 1 then path += "&isFavorite=true"
     if grid.filter <> "" then path += "&filters=" + grid.filter
     if grid.starts = "#" then path += "&nameLessThan=A"
@@ -24,8 +63,7 @@ function listPath(grid as object, user as string, start as integer, range = "" a
     if range <> "" then return path + "&enableTotalRecordCount=true&limit=1&enableImages=false&" + range
     path += "&sortBy=" + grid.order + "&sortOrder="
     if grid.descending then path += "Descending" else path += "Ascending"
-    path += "&enableTotalRecordCount=true&enableUserData=true&enableImageTypes=Primary&imageTypeLimit=1"
-    return path + "&startIndex=" + start.toStr() + "&limit=" + grid.size.toStr()
+    return path + paging
 end function
 
 function pageKey(grid as object, index as integer) as string
@@ -36,14 +74,14 @@ function gridCard(grid as object, index as integer) as dynamic
     page = grid.pages[pageKey(grid,index)]
     if page = invalid or page.items = invalid then return invalid
     item = page.items[index mod grid.size]
-    if not libraryTitle(item) then return invalid
+    if not libraryCard(item) then return invalid
     return item
 end function
 
 sub libraryChanging(grid as dynamic, field as string, kind as string, turn as integer)
     if grid = invalid then return
     if field = "favorite"
-        if grid.section <> 1 then return
+        if grid.section <> 1 and grid.heart <> true then return
     else if grid.filter = ""
         return
     end if
@@ -114,12 +152,15 @@ function libraryTools(grid as object, words as object) as object
     if grid.order = "PremiereDate" then order = words.sort_released
     filter = words.filter
     if grid.filter <> "" then filter = words.filter_count.replace("{count}", "1")
-    return [
+    look = {key:"look",label:"",icon:"look"}
+    if grid.parent <> invalid or grid.view.recordings = true then return [look]
+    actions = [
         {key:"sort",label:words.sort + ": " + order,icon:arrow}
         {key:"filter",label:filter,icon:"filter"}
-        {key:"look",label:"",icon:"look"}
-        {key:"search",label:"",icon:"search"}
+        look
     ]
+    if grid.view.kind = invalid and grid.view.mixed <> true then actions.push({key:"search",label:"",icon:"search"})
+    return actions
 end function
 
 function retryGridPage(grid as object, page as dynamic) as boolean

@@ -2,10 +2,11 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "title" or kind = "stream" then m.retry = {kind:kind, path:path, body:body}
     request = {kind: kind, turn: m.turn, index: index, url: m.server + path, body: body, auth: authorization()}
     if extra <> invalid
-        if kind = "mark" or kind = "videoMark" then libraryChanging(m.grid,extra.key,kind,m.turn)
+        if kind = "mark" or kind = "videoMark" or kind = "songMark" or kind = "stationMark" then libraryChanging(m.grid,extra.key,kind,m.turn)
         request.method = extra.method
         request.tag = extra.tag
         request.dial = extra.dial
+        request.timer = extra.timer
     end if
     if kind = "probe" then request.url = m.candidates[index] + path
     if kind = "poll" then request.secret = m.secret
@@ -196,11 +197,15 @@ sub onReply()
     kind = reply.kind
     data = reply.data
     ok = reply.status >= 200 and reply.status < 300
-    if librarySettled(m.grid,kind,reply.turn) and m.pageName = "library" then refreshLibrary()
+    if librarySettled(m.grid,kind,reply.turn) and (m.pageName = "library" or m.pageName = "favorites") then refreshLibrary()
     if kind <> "progress" and (not ok or not acceptAnswer(kind,data))
         reply.data = invalid
         data = invalid
         ok = false
+    end if
+    if kind = "lyrics" or kind = "songMark"
+        songReply(reply,ok)
+        return
     end if
     if kind = "choices" or kind = "saveChoices"
         choicesReply(reply,ok)
@@ -226,7 +231,7 @@ sub onReply()
         if m.viewsTurn = invalid or reply.turn <> m.viewsTurn then return
         m.viewsTurn = invalid
         if ok
-            m.libraries = videoLibraries(data)
+            m.libraries = rokuLibraries(data)
             if m.pageName = "home" and m.nav <> invalid
                 drawPlaces()
                 focusNavigation(m.bar)
@@ -248,6 +253,14 @@ sub onReply()
             m.refresh = true
             refreshAfterStop()
         end if
+        return
+    end if
+    if kind = "liked"
+        if m.pageName = "favorites" then favoriteReply(reply,ok)
+        return
+    end if
+    if kind = "records" or kind = "tracks"
+        musicReply(reply,ok)
         return
     end if
     if m.tv <> invalid
@@ -298,7 +311,7 @@ sub onReply()
         m.plugin = ok
         if m.plugin and type(data.libraries) = "roArray"
             m.viewsTurn = invalid
-            m.libraries = videoLibraries(data.libraries)
+            m.libraries = rokuLibraries(data.libraries)
             if m.pageName = "home" and m.nav <> invalid then drawPlaces()
         else if m.libraries = invalid or m.libraries.count() = 0
             m.viewsTurn = m.turn

@@ -28,6 +28,7 @@
   <script type="text/brightscript" uri="pkg:/components/Controls.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/library.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Library.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Favorites.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
@@ -36,6 +37,9 @@
   <script type="text/brightscript" uri="pkg:/components/Search.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Keyboard.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Song.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/music.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Music.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/guide.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/live.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Live.brs"/>

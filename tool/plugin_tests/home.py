@@ -34,9 +34,10 @@ def check(jellyfin):
     expect("reading home", status, 200)
     status, views = app.ask("GET", "/UserViews")
     expect("reading libraries", status, 200)
+    kinds = {"movies", "tvshows", "music", "boxsets", "playlists"}
     assert [(v["id"], v["name"], v["collectionType"].lower()) for v in home["libraries"]
-            if v["collectionType"].lower() in ("movies", "tvshows")] == [
-                (v["Id"], v["Name"], v["CollectionType"]) for v in views["Items"] if v.get("CollectionType") in ("movies", "tvshows")]
+            if v["collectionType"].lower() in kinds] == [
+                (v["Id"], v["Name"], v["CollectionType"]) for v in views["Items"] if v.get("CollectionType") in kinds]
     films = next(row["items"] for row in home["rows"] if row["kind"] == "latest_in" and row["library"] == "Home films")
     assert 1 <= len(films) <= 20
     island = next(item for item in films if item["name"] == "Island")

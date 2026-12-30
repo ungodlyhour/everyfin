@@ -10,6 +10,7 @@ sub main()
     m.total = 0
     m.failed = 0
     settingsChecks()
+    musicChecks()
     answerChecks()
     guideChecks()
     tunerChecks()
@@ -342,8 +343,33 @@ sub choicesChecks()
 end sub
 
 sub libraryChecks()
-    places = videoLibraries({Items:[{id:"c",name:"Other",collectionType:"music"},{id:"b",name:"Shows",collectionType:"TvShows"},{id:"a",name:"Films",collectionType:"movies"}]})
-    check(places.count() = 2 and places[0].series and places[1].id = "a", "only film and series libraries, in the person's order")
+    places = rokuLibraries({Items:[{id:"c",name:"Other",collectionType:"music"},{id:"b",name:"Shows",collectionType:"TvShows"},{id:"a",name:"Films",collectionType:"movies"}]})
+    check(places.count() = 3 and places[0].music and places[1].series and places[2].id = "a", "music, series and films stay in the person's order")
+    sets = rokuLibraries([{id:"x",name:"Sets",collectionType:"BoxSets"},{id:"p",name:"Lists",collectionType:"playlists"}])
+    check(sets.count() = 2 and sets[0].kind = "BoxSet" and sets[1].kind = "Playlist","collections and playlists have places in the order of this person")
+    for each view in sets
+        listing = libraryList(view,7)
+        path = listPath(listing,"one",21)
+        check(instr(1,path,"includeItemTypes="+view.kind) > 0 and instr(1,path,"startIndex=21") > 0,"only the requested kind goes on the shelf")
+        group = {name:"Example",id:"set",type:view.kind}
+        check(validLibraryPage([group]) and not libraryTitle(group),"a group opens from its own library without appearing in a title search")
+        child = contentGrid(listing,group)
+        path = listPath(child,"one",0)
+        check(instr(1,path,"sortBy") = 0 and child.parent.view.id = view.id,"a group keeps its own order and the list it came from")
+        if view.kind = "Playlist" then check(instr(1,path,"/Playlists/set/Items?userId=one") = 1,"playlist order comes from the selected playlist")
+        if view.kind = "BoxSet" then check(instr(1,path,"parentId=set") > 0,"only titles inside the collection appear")
+    end for
+    liked = favoriteQueries("one")
+    check(liked[0].kind = "Movie" and liked[1].kind = "Series" and liked.peek().kind = "TvChannel","the heart uses the order of the app")
+    for each request in liked
+        check(instr(1,request.path,"userId=one") > 0 and instr(1,request.path,"isFavorite=true") > 0 and instr(1,request.path,"limit=20") > 0,"favourites are limited and belong to the person who asked")
+    end for
+    mixed = rokuLibraries([{id:"r",name:"Kept",type:"CollectionFolder"},{id:"m",name:"Videos",collectionType:""},{id:"x",name:"Incomplete"}])
+    check(mixed.count() = 2,"a recordings folder keeps its own name without guessing the kind of an incomplete view")
+    recorded = {type:"Recording",id:"k",name:"Kept"}
+    check(playable(recorded) and validLibraryPage([recorded]),"a saved programme opens like a film")
+    path = listPath(libraryList({recordings:true},7),"one",21)
+    check(instr(1,path,"/LiveTv/Recordings?userId=one&isInProgress=false") = 1 and instr(1,path,"startIndex=21") > 0,"the next page asks for completed recordings")
     grid = libraryList(places[1],7)
     grid.total = 5000
     grid.index = 4997
@@ -454,6 +480,32 @@ sub guideChecks()
     check(numberMatches(list,"010.2").exact = 3, "a padded subchannel tunes directly")
     check(numberMatches(list,"777").rows.count() = 0, "an unknown number does not visit seven")
     check(numberMatches(list,"70").more = false, "a complete channel goes at once")
+    longer = [{number:"101"},{number:"102"}]
+    match = numberMatches(longer,"10")
+    check(match.rows.count() = 0 and match.more,"even after OK, ten cannot choose 101")
+    parts = [{number:"010-01"},{number:"10.02"}]
+    check(numberMatches(parts,"10").rows.count() = 2 and numberMatches(parts,"102").rows[0] = 1,"ten offers its subchannels and 102 reaches ten point two")
+    check(numberMatches(parts,"10-2").exact = 1,"a dash and a point both separate padded digits")
+    parts.push({number:"102"})
+    parts.push({number:"10"})
+    check(numberMatches(parts,"10").rows.count() = 1 and numberMatches(parts,"10.").rows.count() = 2,"ten wins unless a separator asks for subchannels")
+    check(numberMatches(parts,"102").rows[0] = 2 and numberMatches(parts,"102").rows[1] = 1,"the whole number comes before the joined digits")
+    check(numberMatches(longer,"0").more,"a leading zero waits for digits")
+    guideCalendarChecks()
+    gap = [{id:"news",first:1800,last:2100}]
+    tiles = guideTiles(gap,0,4000)
+    check(tiles[0].cell = invalid and tiles[0].last = 1800 and tiles[1].first = 1800,"a half-hour gap ends where the first programme starts")
+    check(tiles.count() = 4 and tiles[2].first = 2100 and tiles[2].last = 3600,"gaps after a short bulletin end on the half hour")
+    check(guideStep(gap,2150,1) = 3600 and guideStep(gap,3700,-1) = 3599,"moving through gaps follows the painted edges")
+    tv = {channels:[{id:"a"}],blocks:{}}
+    tv.blocks[scheduleKey(0,0)] = {rows:{a:guideShows([{id:"new",first:600,last:800},{id:"old",first:100,last:1200}])}}
+    shows = showsBetween(tv,0,0,1500)
+    check(atTime(shows,599).last = 600 and atTime(shows,600).id = "new" and atTime(shows,850) = invalid,"the later programme cuts off the earlier one even for OK and the band")
+    check(atTime(showsBetween(tv,0,850,1),850) = invalid,"the old show does not return after a shorter overlap")
+    tv.blocks[scheduleKey(0,0)] = {rows:{a:[{id:"long",first:14300,last:15000}]}}
+    tv.blocks[scheduleKey(0,14400)] = {rows:{a:guideShows([{id:"long",first:14300,last:15000},{id:"short",first:14500,last:14700}])}}
+    tiles = guideTiles(showsBetween(tv,0,14300,700),14300,15000)
+    check(tiles.count() = 3 and tiles[0].last = 14500 and tiles[1].cell.id = "short" and tiles[2].cell = invalid,"the later block shortens a programme that crosses the boundary before a short bulletin")
     check(guideBlock(1800123456) = 1800115200, "the guide shares one four-hour block across rows")
     cells = [{first:0,last:3600},{first:3600,last:3610},{first:3610,last:5000}]
     check(atTime(cells,3600).last = 3610, "a ten-second programme gets its own stop")
@@ -488,18 +540,7 @@ sub guideChecks()
 end sub
 
 sub tunerChecks()
-    lease = {server:"base",index:3}
-    check(tunerRelease(lease) = invalid, "Back while a channel opens does not guess at its stream number")
-    lease.stream = openedStream({MediaSources:[{liveStreamId:"late"}]}).liveStreamId
-    returned = tunerRelease(lease)
-    check(returned.url = "base/LiveStreams/Close?liveStreamId=" and returned.tag = "late", "a late opening goes back by number")
-    check(tunerRelease(lease) = invalid, "a second Back cannot close another viewer's tuner")
-    lease = {server:"base",stream:"our",busy:true,report:{LiveStreamId:"our",PlaySessionId:"session"}}
-    check(tunerRelease(lease) = invalid, "stop waits for the start report")
-    lease.busy = false
-    returned = tunerRelease(lease)
-    check(returned.url = "base/Sessions/Playing/Stopped" and returned.body.liveStreamId = "our" and returned.body.playSessionId = "session", "watching gives back the tuner and the conversion together")
-    check(tunerRelease(lease) = invalid, "an answered stop cannot be sent twice")
+    tunerOrderChecks()
     path = liveAddress("/master.m3u8?api_key=secret&AllowAudioStreamCopy=true&LiveStreamId=test",true)
     check(path = "/master.m3u8?LiveStreamId=test&AllowAudioStreamCopy=false&AllowVideoStreamCopy=false","a retry keeps the stream number, drops credentials and converts both tracks")
     lf = chr(10)
@@ -511,8 +552,10 @@ sub tunerChecks()
     playlist = "#EXTM3U"+lf+"#EXTINF:2.5,"+lf+"0.ts"+lf+"#EXTINF:2,"+lf+"1.ts"
     check(liveList(playlist,base).length = 4.5, "only the time in listed pieces can be played")
     check(liveList("Not ready",base).length = 0, "an empty channel can be tried again before handing it to the player")
-    places = videoLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
+    places = rokuLibraries([{id:"f",name:"Films",collectionType:"movies"},{id:"live",name:"TV",collectionType:"livetv"},{id:"s",name:"Series",collectionType:"tvshows"}])
     check(places[1].live and places[2].series,"Live TV keeps its place between the person's libraries")
+    sections = {guide:"Guide",programmes:"Shows",channels:"Channels",recordings:"Saved"}
+    check(liveSections(sections,true).peek() = "Saved" and liveSections(sections,false).peek() = "Channels","recordings follow channels outside the player")
 end sub
 
 sub answerChecks()
@@ -564,8 +607,272 @@ sub settingsChecks()
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
     check(rows.count() = 1 and rows[0].key = "merged_next_up","a server without the Home plugin offers only a choice it can show")
     o.plugin = true
+    rows = settingsRows(o,who,[{id:"m",music:true},{id:"c",kind:"BoxSet"},{id:"tv",live:true}],words)
+    check(rows.count() = 2,"only film and series libraries can be included in what is new")
     o.configuration = {hidePlayedInLatest:true}
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
     check(rows.count() = 4 and rows[3].detail = words.on,"a plugin server can change all four Home options")
     check(resumeTicks(25000000&,"10") = 0 and resumeTicks(500000000&,"10") = 400000000&,"resuming earlier never seeks before the beginning")
+end sub
+
+' Run the production message-port scheduler against a counted, one-seat server.
+' The London clock changes at 01:00 UTC on 29 March and 25 October 2026.
+function london(stamp as integer) as integer
+    if stamp >= 1774746000 and stamp < 1792890000 then return stamp+3600
+    return stamp
+end function
+
+sub musicChecks()
+    words = {sort_added:"albums",sort_heard:"played",sort_most_heard:"often",favorite_artists:"artists",favorite_albums:"liked",favorite_songs:"songs"}
+    paths = musicQueries("room","person",0,0)
+    check(paths.count() = 6 and instr(1,paths[0],"/Items/Latest") = 1 and instr(1,paths[1],"DatePlayed") > 0,"music suggestions start with the new albums and recently played songs")
+    check(instr(1,paths[3],"/Artists?") = 1 and instr(1,paths[4],"isFavorite=true") > 0,"the last three shelves are favourites")
+    for tabIndex = 1 to 6
+        path = musicQueries("room","person",tabIndex,48)[0]
+        check(instr(1,path,"userId=person") > 0 and instr(1,path,"startIndex=48&limit=48") > 0,"music lists take one page for this person")
+    end for
+    a = {id:"a",name:"A",type:"Audio",artists:[invalid,"Artist"]}
+    b = {id:"b",name:"B",type:"Audio"}
+    c = {id:"c",name:"C",type:"Audio"}
+    album = {id:"album",name:"Album",type:"MusicAlbum"}
+    tracks = musicCards([a,b,c,album,{name:"no id"},invalid],true)
+    check(tracks.count() = 3 and a.artists.count() = 1,"an album queue contains only named songs")
+    shelves = musicRows([[album],tracks,invalid,[],[],[]],words,0,6)
+    check(shelves.count() = 2 and shelves[1].title = "played","a missing shelf leaves the others in place")
+    check(musicRows([tracks],words,5,2).count() = 2,"the last partial row is shown")
+    check(instr(1,musicTracks(album,"person",50),"startIndex=50") > 0,"an album continues after the first fifty songs")
+    song = {server:"server",rate:"192000",plan:{session:"same"},item:b,offset:28,node:{position:5}}
+    check(instr(1,songAddress(song,"device"),"playSessionId=same&startTimeTicks=280000000") > 0,"a jump continues the same song at the requested time")
+    check(songPoint(song) = 33,"the reported position includes the part before the jump")
+    q = songQueue(tracks,1)
+    shuffleSongs(q)
+    check(q.items[0].id = "b" and q.index = 0 and q.items.count() = 3,"Shuffle keeps the current song")
+    q.index = 1
+    playing = q.items[1].id
+    shuffleSongs(q)
+    check(q.items[q.index].id = playing and q.items[0].id = "a","turning Shuffle off keeps the song and restores the order")
+    q.index = 2
+    check(nextSongIndex(q,1,true) = -1 and nextSongIndex(q,1) = 0,"the queue ends unless somebody asks for another song")
+    q.loop = 1
+    check(nextSongIndex(q,1,true) = 0,"repeat all starts over")
+    q.loop = 2
+    check(nextSongIndex(q,1,true) = 2 and nextSongIndex(q,-1) = 1,"repeat one still lets the listener go back")
+    lines = songLines({lyrics:[invalid,{text:"first",start:0},{text:"next",start:20000000}]})
+    check(lines.count() = 2 and sungLine(lines,1) = 0 and sungLine(lines,2) = 1,"lyrics move on the beat supplied by Jellyfin")
+end sub
+
+sub guideCalendarChecks()
+    first = guideTime("2026-10-24T23:30:00Z")
+    days = guideDays(first,first,first+180000,london)
+    check(days.count() = 3 and days[1]-first = 90000,"the repeated hour gives one Today and a 25-hour step to Tomorrow")
+    first = guideTime("2026-03-28T23:30:00Z")
+    days = guideDays(first,first,first+94000,london)
+    check(days.count() = 3 and days[1]-first = 82800,"the short night skips no day and the last partial day is listed")
+    check(days.peek() < first+94000 and localDate(london(days.peek()))-localDate(london(first)) = 172800,"the last choice lands inside the remaining guide")
+    days = guideDays(first,first-3600,first+94000,london)
+    check(days[1]-first = 79200,"changing day keeps the time shown at the left")
+end sub
+
+' A second open before the release answer fails even if a stop is on the wire.
+function tunerFixture() as object
+    return {time:10#,count:0,opens:0,returns:0,trace:[]}
+end function
+
+sub queueChannel(d as object, index as integer)
+    tunerMessage(d,{kind:"liveOpen",index:index,turn:1,device:"tv",server:"base",auth:"original",url:"base/PlaybackInfo"})
+end sub
+
+function outgoing(d as object, expected as string) as object
+    r = nextTuner(d,d.time)
+    check(r <> invalid and r.kind = expected,"next is "+expected+" after "+d.trace.join(" "))
+    if r = invalid then return {}
+    d.trace.push(r.kind+r.index.toStr())
+    if r.kind = "liveOpen"
+        check(d.count = 0,"the last tuner has been returned before another opens")
+        d.opens++
+        d.count++
+    end if
+    r.sentAt = d.time
+    r.sent = true
+    return r
+end function
+
+sub settled(d as object,r as object,status = 204 as integer,data = invalid as dynamic)
+    if r.kind = "released" and r.sent and status = 204
+        check(r.auth = "original" and d.count = 1,"a single return uses the original account")
+        d.count--
+        d.returns++
+    end if
+    if r.kind = "liveOpen" and data = invalid
+        data = {playSessionId:"play",mediaSources:[{id:"a",liveStreamId:"ours",path:d.path,transcodingUrl:"/index"}]}
+    end if
+    tunerAnswer(d,r,status,data,d.time)
+end sub
+
+sub noRequest(d as object,why as string)
+    check(nextTuner(d,d.time) = invalid,why)
+end sub
+
+sub leftChannel(d as object)
+    tunerMessage(d,{kind:"liveLeave",index:1})
+end sub
+
+sub checkedReturns(d as object, label as string)
+    noRequest(d,label+" leaves no work")
+    check(d.opens = d.returns and d.count = 0 and d.tuner = invalid,label+" returns exactly what it opened")
+    print label;"  ";d.trace.join(" -> ")
+end sub
+
+function preparedChannel(shared = false as boolean) as object
+    d = tunerFixture()
+    if shared then d.path = "host/LiveTv/LiveStreamFiles/stream"
+    queueChannel(d,1)
+    settled(d,outgoing(d,"liveOpen"),200)
+    r = outgoing(d,"claim")
+    check(r.body.count() = 3 and r.body.isPaused and r.body.liveStreamId = "ours" and r.body.playSessionId = "play","claim without starting playback")
+    settled(d,r)
+    r = outgoing(d,"handover")
+    check(r.body.count() = 1 and r.body.isPaused,"the session drops both numbers before conversion")
+    settled(d,r)
+    tunerMessage(d,{kind:"liveStart",index:1,body:{playSessionId:"play",itemId:"channel"}})
+    start = outgoing(d,"liveStart")
+    check(start.body.liveStreamId = invalid,"a converted start has no tuner number")
+    settled(d,start)
+    tunerMessage(d,{kind:"liveList",index:1})
+    return d
+end function
+
+sub tunerOrderChecks()
+    for each why in ["Back","Home","change","error","app close","late list","busy report"]
+        d = preparedChannel(why <> "error")
+        list = outgoing(d,"liveList")
+        if why <> "late list" then settled(d,list,200)
+        if why = "busy report"
+            tunerMessage(d,{kind:"livePulse",index:1,body:{playSessionId:"play"}})
+            pulse = outgoing(d,"livePulse")
+            check(pulse.body.liveStreamId = invalid,"progress never reclaims a conversion")
+        end if
+        if why = "app close" or why = "Home"
+            closeTuner(d)
+        else
+            leftChannel(d)
+        end if
+        if why = "change" or why = "busy report"
+            queueChannel(d,2)
+            queueChannel(d,3)
+        end if
+        if why = "busy report"
+            noRequest(d,"no second tuner during an outstanding report")
+            settled(d,pulse)
+        end if
+        if why <> "Home" and why <> "app close" and why <> "error"
+            ending = outgoing(d,"endConversion")
+            check(ending.method = "DELETE" and ending.tag = "play","end just the current conversion first")
+            settled(d,outgoing(d,"lend"))
+            noRequest(d,"no stop while the encoder owns the input")
+            d.time += 2
+            settled(d,outgoing(d,"withdraw"))
+            settled(d,ending)
+        end if
+        release = outgoing(d,"released")
+        check(release.body.liveStreamId = "ours" and release.body.itemId = invalid,"a stop names the stream without marking a title")
+        check((release.body.playSessionId = "play") = (why = "Home" or why = "app close" or why = "error"),"only goodbye and an unshared source end both together")
+        leftChannel(d)
+        noRequest(d,"the return must finish before the next channel opens")
+        settled(d,release)
+        if why = "late list"
+            noRequest(d,"the first list is still observed after the return")
+            settled(d,list,200)
+            late = outgoing(d,"lateEnd")
+            check(late.tag = "play" and late.method = "DELETE" and late.body.liveStreamId = invalid,"the late list ends the encoder alone")
+            settled(d,late)
+        end if
+        if why = "change" or why = "busy report"
+            opening = outgoing(d,"liveOpen")
+            check(opening.index = 3,"only the latest channel is opened")
+            closeTuner(d)
+            settled(d,opening,200)
+            settled(d,outgoing(d,"released"))
+        end if
+        checkedReturns(d,why)
+    end for
+    for each why in ["late open","failed claim","unanswered claim","during handover"]
+        d = tunerFixture()
+        queueChannel(d,1)
+        opening = outgoing(d,"liveOpen")
+        if why = "late open"
+            queueChannel(d,2)
+            noRequest(d,"an unanswered opening may already hold the tuner")
+            closeTuner(d)
+        end if
+        settled(d,opening,200)
+        if why <> "late open"
+            claim = outgoing(d,"claim")
+            if why = "failed claim" then claim.sent = false
+            if why = "during handover"
+                settled(d,claim)
+                claim = outgoing(d,"handover")
+            end if
+            leftChannel(d)
+            noRequest(d,"leaving does not overtake a claim")
+            settled(d,claim,0)
+        end if
+        r = outgoing(d,"released")
+        if why = "late open" or why = "failed claim"
+            check(r.tag = "ours" and r.url = "base/LiveStreams/Close?liveStreamId=","only a definitely unclaimed opening closes by number")
+        else
+            check(r.body.liveStreamId = "ours" and r.tag = invalid,"an uncertain claim never gets a second counted close")
+        end if
+        settled(d,r)
+        checkedReturns(d,why)
+    end for
+    d = preparedChannel()
+    list = outgoing(d,"liveList")
+    closeTuner(d)
+    release = outgoing(d,"released")
+    settled(d,list,200)
+    noRequest(d,"a late list on exit cannot overtake the counted stop")
+    settled(d,release)
+    endOnly = outgoing(d,"lateEnd")
+    check(endOnly.body.playSessionId = "play" and endOnly.body.liveStreamId = invalid,"a private receiver ends its late player without naming a stream again")
+    settled(d,endOnly)
+    checkedReturns(d,"closing with late private list")
+
+    d = preparedChannel(true)
+    list = outgoing(d,"liveList")
+    queueChannel(d,2)
+    ending = outgoing(d,"endConversion")
+    settled(d,outgoing(d,"lend"))
+    settled(d,ending,0)
+    release = outgoing(d,"released")
+    check(release.body.playSessionId = "play","if ending the encoder failed, stop ends it and gives back the tuner together")
+    settled(d,release)
+    settled(d,list,500)
+    ending = outgoing(d,"lateEnd")
+    noRequest(d,"the next opening waits for late encoder cleanup even after a failed list")
+    settled(d,ending)
+    second = outgoing(d,"liveOpen")
+    settled(d,second,200)
+    closeTuner(d)
+    unsent = outgoing(d,"released")
+    d.trace.pop()
+    d.trace.push("not sent")
+    unsent.sent = false
+    settled(d,unsent,0)
+    settled(d,outgoing(d,"released"))
+    checkedReturns(d,"unsent return")
+
+    d = preparedChannel()
+    list = outgoing(d,"liveList")
+    d.time += 10
+    ping = outgoing(d,"ping")
+    check(ping.tag = "play" and ping.body.liveStreamId = invalid,"the pending first list is kept alive by play session only")
+    settled(d,ping)
+    settled(d,list)
+    d.time += 49
+    settled(d,outgoing(d,"ping"),0)
+    d.time += 1
+    leftChannel(d)
+    noRequest(d,"after fifty seconds of silence only Jellyfin may return the conversion")
+    check(d.tuner = invalid and d.waitUntil > d.time,"no attempt to take a recording's seat while the converter expires")
 end sub

@@ -28,6 +28,9 @@ sub main()
     focusChecks()
     searchFailureChecks()
     liveChecks()
+    liveExitChecks()
+    channelKeyChecks()
+    recordingChecks()
     songChecks()
     preferenceChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -43,6 +46,13 @@ sub liveChecks()
     p.pending = false
     watchReply({kind:"liveOpen",index:2,data:{}},false)
     check(p.ticket = 3 and m.top.request.kind = invalid, "a failed earlier tune cannot stop the new one")
+    p.plan = {session:"session",source:"channel",method:"Transcode",liveStreamId:"tuner"}
+    p.tuned = {id:"channel"}
+    for each first in [true,false]
+        liveReport(first)
+        body = m.top.request.body
+        check(body.playSessionId = "session" and body.liveStreamId = invalid,"the video reports playback without taking the tuner from the conversion")
+    end for
     p.video = {position:17,duration:26}
     p.seek = 5
     p.seekAt = 400
@@ -62,6 +72,98 @@ sub liveChecks()
     watchTick(4500)
     check(p.landing = invalid and p.behind = 18,"the strip follows the picture when the seek arrives")
     m.tv = invalid
+end sub
+
+sub liveExitChecks()
+    m.page = {removeChild:removeSound}
+    m.look = {durations:{controlsTimeout:1000}}
+    m.top = {setFocus:ignoreFocus,request:{}}
+    node = {state:"stopped",isSameNode:sameNode,unobserveField:ignoreField}
+    p = {video:node,played:true,ticket:77,attempt:0,changed:0,pending:false,bar:{root:{}}}
+    m.tv = {player:p,list:{},watch:{now:100,totalMilliseconds:keyTime}}
+    event = {getRoSGNode:eventNode,node:node}
+    stationState(event)
+    check(m.top.request.kind = "liveLeave" and m.top.request.index = 77 and not p.played,"a stopped picture gives its tuner back and ends its progress")
+    m.top.request = {}
+    stationState(event)
+    check(m.top.request.kind = invalid,"a second stop on the detached picture does nothing")
+    m.rows = [{}]
+    m.libraries = [{live:true},{id:"films"}]
+    for each failed in [false,true]
+        m.tv = {tick:{unobserveField:ignoreField},place:2,error:failed}
+        liveKey("left")
+        check(m.tv = invalid,"the bar works while channels are loading and when they fail")
+    end for
+    m.tv = {tick:{unobserveField:ignoreField},place:0,origin:"title",cursor:1,lookup:true}
+    liveKey("back")
+    check(m.tv = invalid and m.pageName = "title","Back leaves an unanswered programme lookup")
+    for each ok in [true,false]
+        m.tv = {all:[],card:{id:"old"},player:{ticket:88},hold:{},summaries:{},lookup:false,play:true}
+        liveReply({kind:"programmeInfo",data:{id:"old",channelId:"one"}},ok)
+        check(m.tv.error <> true and m.tv.player.ticket = 88,"a late programme reply cannot replace or cover a newer channel")
+    end for
+    m.tv = invalid
+end sub
+
+sub channelKeyChecks()
+    m.look = clientLook()
+    m.s = m.look.sizes
+    m.c = m.look.palette
+    m.words.channel_number_unknown = "unknown"
+    stations = [{number:"101",id:"a",name:"A"},{number:"102",id:"b",name:"B"}]
+    m.tv = {filter:false,watch:{now:0,totalMilliseconds:keyTime},all:stations,channels:stations,top:0,row:0,now:900,blocks:{},requests:{a:{},b:{}}}
+    tv = m.tv
+    dial = {root:{},pad:false,text:"",index:0,pick:0,buttons:[],logo:{},parts:{},name:{},number:{}}
+    tv.dial = dial
+    numberKey("1")
+    numberKey("0")
+    check(dial.matches.count() = 0 and dial.due = 2000,"10 waits for more digits without offering 101")
+    if dial.matches.count() = 0
+        numberKey("OK")
+        check(tv.dial <> invalid and dial.name.text = "unknown" and tv.row = 0,"confirming a prefix leaves the channel alone")
+        tv.watch.now = 1100
+        numberKey("1")
+        check(dial.text = "1","after reading unknown the next digit starts over")
+    end if
+    tv.player = {station:stations[0],behind:0}
+    tv.side = {rows:[]}
+    for i = 0 to 6
+        tv.side.rows.push({root:{},number:{},outer:{},name:{},title:{},back:{},played:{},logo:{}})
+    end for
+    tv.dial = dial
+    dial.matches = [1]
+    acceptNumber()
+    check(tv.row = 1 and tv.side <> invalid and tv.side.rows[1].outer.visible and tv.player.station.id = "a","typing in the drawer moves the highlight and leaves the picture alone")
+    m.tv = invalid
+end sub
+
+sub recordingChecks()
+    m.tv = {canRecord:true,now:10,words:m.words}
+    cell = {id:"news",first:20,last:30}
+    requestTimer(cell)
+    request = m.top.request
+    check(request.kind = "timerDefaults","Record asks Jellyfin for its recording preferences")
+    m.tv = invalid
+    m.turn++
+    delivery = {reports:[]}
+    deliver(invalid,delivery,request,200,{programId:"news",prePaddingSeconds:25})
+    post = delivery.recording
+    check(post <> invalid and post.kind = "timerChange" and post.body.prePaddingSeconds = 25,"leaving before the answer still saves the recording with Jellyfin's choices")
+    if post <> invalid
+        check(post.url = m.server+"/LiveTv/Timers" and post.turn = request.turn and post.auth = request.auth,"the person who chose Record owns the request")
+        delivery.recording = invalid
+        deliver(invalid,delivery,request,200,{programId:"different"})
+        check(delivery.recording = invalid,"a reply for a different programme cannot create a timer")
+        deliver(invalid,delivery,request,503,{programId:"news"})
+        check(delivery.recording = invalid,"a failed answer does not create a recording")
+        for each kind in ["timerDefaults","timerChange","stationMark","songMark","mark","videoMark","saveChoices","saveSections","saveConfiguration"]
+            check(waitingForChanges({one:{kind:kind}}),"closing waits for "+kind)
+        end for
+        check(not waitingForChanges({one:{kind:"schedule"}}),"the guide cannot keep the app open")
+    end if
+end sub
+
+sub ignoreFocus(value as boolean)
 end sub
 
 sub retryChecks()
@@ -506,6 +608,12 @@ end sub
 sub filteredLibraryChecks()
     m.find = invalid
     m.rows = []
+    for each origin in ["mark","videoMark","songMark","stationMark"]
+        m.grid = libraryList({},7)
+        m.grid.heart = true
+        ask(origin,"/item",invalid,0,markRequest({id:"a"},"favorite"))
+        check(pageWindow(m.grid).count() = 0 and librarySettled(m.grid,origin,m.turn),"the heart waits for the "+origin+" change after Back")
+    end for
     for each kind in ["favorite","watched","playback"]
         g = libraryList({id:"films",series:false},1)
         m.grid = g
@@ -564,6 +672,14 @@ sub removeSound(node as object)
 end sub
 
 sub songChecks()
+    m.song = {item:{id:"b"},lines:[]}
+    m.trackSerial = 2
+    answer = {kind:"lyrics",index:1,data:{lyrics:[{text:"Verse",start:10000000}]}}
+    songReply(answer,true)
+    check(m.song.lines.count() = 0,"late words do not replace the new song")
+    answer.index = 2
+    songReply(answer,true)
+    check(m.song.lines.count() = 1 and m.song.lines[0].at = 1,"the playing song gets its own words")
     for each reason in ["finished","replacement","person","video","exit"]
         node = {state:"playing",position:0,isSameNode:sameNode,unobserveField:ignoreField}
         event = {getRoSGNode:eventNode,node:node}
@@ -580,7 +696,8 @@ sub songChecks()
         m.top.request = {}
         songState(event)
         check(m.top.request.kind = invalid,"playing twice sends only one start")
-        node.position = 7
+        m.song.offset = 5
+        node.position = 2
         songPosition(event)
         check(m.top.request.path = "/Progress" and m.top.request.body.positionTicks = positionTicks(7),"a song reports its position")
         node.state = "paused"
@@ -589,6 +706,7 @@ sub songChecks()
         node.state = "playing"
         songState(event)
         check(not m.top.request.body.isPaused,"a song reports carrying on")
+        m.song.offset = 0
         node.position = 8
         songPosition(event)
         rememberPlayback(d,m.top.request)
@@ -598,6 +716,7 @@ sub songChecks()
             if reason = "finished"
                 node.state = "finished"
                 node.position = 0
+                songPosition(event)
                 songState(event)
             else if reason = "person"
                 forgetAccount()

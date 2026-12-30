@@ -19,7 +19,7 @@ sub showListing()
         label(root,m.words.guide,s.gutter,s.titleTop,s.side,m.t.title)
     end if
     x = s.gutter-s.actionInset
-    for each name in [m.words.guide,m.words.programmes,m.words.channels]
+    for each name in liveSections(m.words,tv.player = invalid and tv.place > 0)
         section = actionButton(root,{label:name},x,s.topBar,true)
         view.tabs.push(section)
         x += section.width + s.quietGap
@@ -74,17 +74,20 @@ function slotTime(stamp as integer) as string
     return clockTime(guideIso(stamp))
 end function
 
+function wallTime(stamp as integer) as integer
+    local = CreateObject("roDateTime")
+    local.fromSeconds(stamp)
+    local.toLocalTime()
+    return local.asSeconds()
+end function
+
 function dayName(stamp as integer) as string
     day = CreateObject("roDateTime")
     day.fromSeconds(stamp)
     day.toLocalTime()
-    today = CreateObject("roDateTime")
-    today.fromSeconds(m.tv.now)
-    today.toLocalTime()
-    if day.getDayOfMonth() = today.getDayOfMonth() and day.getMonth() = today.getMonth() then return m.words.today
-    today.fromSeconds(m.tv.now+86400)
-    today.toLocalTime()
-    if day.getDayOfMonth() = today.getDayOfMonth() and day.getMonth() = today.getMonth() then return m.words.tomorrow
+    difference = localDate(day.asSeconds())-localDate(wallTime(m.tv.now))
+    if difference = 0 then return m.words.today
+    if difference = 86400 then return m.words.tomorrow
     return day.getDayOfMonth().toStr() + "/" + day.getMonth().toStr()
 end function
 
@@ -152,15 +155,10 @@ sub drawListing()
         row.cursor = tv.cursor
         row.version = tv.version
         cells = showsBetween(tv,index,tv.start,guideSpan())
-        edge = tv.start
         n = 0
-        for each cell in cells
-            if cell.first > edge then n = paintCell(row,n,edge,cell.first,invalid)
-            if cell.last <= edge then continue for
-            n = paintCell(row,n,edge,cell.last,cell)
-            edge = cell.last
+        for each tile in guideTiles(cells,tv.start,tv.start+guideSpan())
+            n = paintCell(row,n,tile.first,tile.last,tile.cell)
         end for
-        if edge < tv.start+guideSpan() then n = paintCell(row,n,edge,tv.start+guideSpan(),invalid)
         while n < row.cells.count()
             row.cells[n].root.visible = false
             n++

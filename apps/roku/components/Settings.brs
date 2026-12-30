@@ -147,7 +147,7 @@ function settingsKey(key as string) as boolean
         return true
     end if
     if key = "left" and o.index = -1
-        openLibrary(m.libraries.count()+1)
+        openLibrary(m.libraries.count()+2)
     else if (key = "down" or (key = "OK" and o.index < 0)) and o.index+1 < o.rows.count()
         o.index++
         paintSettings()

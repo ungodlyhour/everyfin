@@ -180,7 +180,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         if o.plugin <> true then return [merged]
         rows.push({key:"rows",name:words.home_rows,icon:"look"})
         for each lib in libraries
-            if lib.live <> true
+            if lib.live <> true and lib.music <> true and lib.kind = invalid and lib.mixed <> true
                 rows.push({key:"libraries",name:words.libraries,icon:"folder",detail:words.roku_libraries})
                 exit for
             end if
@@ -211,7 +211,7 @@ function settingsRows(o as object, who as object, libraries as object, words as 
             rows.push(choiceRow("latest","watched",words.latest_hides_watched,played,flags))
         else if o.page = "libraries"
             for each lib in libraries
-                if lib.live = true then continue for
+                if lib.live = true or lib.music = true or lib.kind <> invalid or lib.mixed = true then continue for
                 icon = "ticked"
                 if libraryHidden(o.configuration,lib.id) then icon = "unticked"
                 rows.push({key:lib.id,icon:icon,name:lib.name})

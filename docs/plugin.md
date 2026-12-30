@@ -64,7 +64,7 @@ Each has a line here and its addresses in a `README.md` in its own folder.
 
 - [watching](../plugin/Everyfin/ContinueWatching/README.md) lets people take titles out of Continue watching and Next up in every app and keep their place. The answer says whether anything changed so the app knows when to offer Undo.
 
-- [home](../plugin/Everyfin/Home/README.md) gives a TV the person's first rows and the facts and pictures needed for the heading in one request.
+- [home](../plugin/Everyfin/Home/README.md) gives a TV the person's first rows, library order and the facts and pictures needed for the heading in one request.
 
 ## Adding a feature
 

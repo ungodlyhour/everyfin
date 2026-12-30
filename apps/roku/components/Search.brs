@@ -313,10 +313,6 @@ function searchKey(key as string) as boolean
     if m.menu <> invalid then return menuKey(key)
     f = m.find
     f.enter = false
-    if key = "options" and m.song <> invalid
-        songMenu()
-        return true
-    end if
     if key = "back"
         if f.focus = "dial" and f.term <> ""
             chooseSearchKey("erase")

@@ -76,6 +76,15 @@ sub drawChannels(view as object, side as boolean)
     end for
 end sub
 
+function moveLiveBar(key as string) as boolean
+    index = m.tv.place
+    if key = "left" then index--
+    if key = "right" and index < m.libraries.count()+3 then index++
+    if index = m.tv.place then return false
+    exitLive(index)
+    return true
+end function
+
 sub listingKey(key as string)
     tv = m.tv
     tv.moved = true
@@ -96,17 +105,20 @@ sub listingKey(key as string)
         end if
         tv.focus = "bar"
     else if tv.focus = "bar"
-        index = tv.place
-        if key = "left" then index--
-        if key = "right" and index < m.libraries.count()+2 then index++
-        if index <> tv.place
-            exitLive(index)
-            return
-        end if
+        if moveLiveBar(key) then return
         if key = "OK" or key = "down" then tv.focus = "tabs"
     else if tv.focus = "tabs"
         old = tv.tab
         if key = "left" and tv.tab > 0 then tv.tab--
+        if key = "right" and tv.tab = 2 and tv.player = invalid and tv.place > 0
+            disposeLive()
+            m.grid = libraryList({recordings:true,series:false},posterColumns())
+            m.grid.place = tv.place
+            m.grid.section = 3
+            m.grid.focus = "tabs"
+            showLibrary()
+            return
+        end if
         if key = "right" and tv.tab < 2 then tv.tab++
         if old <> tv.tab
             tv.tool = 0
@@ -196,9 +208,7 @@ sub liveTool(key as string)
     end if
     if key = "date"
         choices = []
-        for i = 0 to 13
-            stamp = tv.now+i*86400
-            if stamp >= tv.limit then exit for
+        for each stamp in guideDays(tv.now,tv.start,tv.limit,wallTime)
             choices.push({name:dayName(stamp),stamp:stamp})
         end for
         openMenu(m.words.guide,choices)
@@ -230,6 +240,9 @@ sub listingMenuKey(key as string)
     if menu.action = "date"
         tv.cursor = menu.choices[menu.index].stamp
         tv.start = tv.cursor-tv.cursor mod 1800
+        while tv.start+guideSpan()-1800 >= tv.limit and tv.start-1800 >= tv.now
+            tv.start -= 1800
+        end while
     else if menu.action = "filter"
         tv.filter = menu.index = 1
         tv.channels = []

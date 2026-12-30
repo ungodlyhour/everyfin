@@ -20,10 +20,17 @@ function libraryTitle(item as dynamic) as boolean
     return validCard(item) and (item.type = "Movie" or item.type = "Series")
 end function
 
+function libraryCard(item as dynamic) as boolean
+    if not validCard(item) then return false
+    kind = item.type
+    if kind = "Movie" or kind = "Series" or kind = "Season" or kind = "Episode" or kind = "Recording" or kind = "Video" then return true
+    return kind = "BoxSet" or kind = "Playlist" or kind = "MusicAlbum" or kind = "Audio"
+end function
+
 function validLibraryPage(cards as dynamic) as boolean
     if type(cards) <> "roArray" then return false
     for each card in cards
-        if not libraryTitle(card) then return false
+        if not libraryCard(card) then return false
     end for
     return true
 end function
@@ -58,7 +65,9 @@ sub cleanMedia(item as object)
 end sub
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "public" or kind = "row" or kind = "segments"
+    if kind = "songMark" then return true
+    if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
+    if kind = "records" or kind = "tracks" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
@@ -80,7 +89,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "library" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
     if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
-    if kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "browse" or kind = "soon" or kind = "similar" or kind = "example"
+    if kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "browse" or kind = "soon" or kind = "similar" or kind = "example"
         return type(data.items) = "roArray"
     end if
     if kind = "title"

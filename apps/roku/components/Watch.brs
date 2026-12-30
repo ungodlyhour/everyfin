@@ -1,5 +1,8 @@
 sub chooseStation(station as object, playKey as boolean, delayed = false as boolean)
+    if m.song <> invalid then stopSong()
     tv = m.tv
+    tv.lookup = false
+    tv.card = invalid
     hideListing()
     if tv.filter and stationIndex(tv.channels,station.id) < 0 then clearChannelFilter()
     tv.row = stationIndex(tv.channels,station.id)
@@ -98,7 +101,7 @@ sub tuneStation()
     m.tuneNumber++
     p.ticket = m.tuneNumber
     if tv.codecs = invalid then tv.codecs = capabilities(m.info)
-    m.top.request = {kind:"liveOpen",index:p.ticket,turn:m.turn,server:m.server,auth:authorization(),
+    m.top.request = {kind:"liveOpen",index:p.ticket,turn:m.turn,server:m.server,device:m.boot.device,auth:authorization(),
         url:m.server + "/Items/" + p.station.id + "/PlaybackInfo?userId=" + m.user,
         body:channelRequest(tv.codecs,m.user,p.attempt >= 3)}
     showStrip()
@@ -213,7 +216,7 @@ sub stationState(event as object)
     p = m.tv.player
     if p.video = invalid or not event.getRoSGNode().isSameNode(p.video) then return
     state = p.video.state
-    if state = "error" or state = "finished"
+    if state = "error" or state = "finished" or (state = "stopped" and p.played)
         tuneFailed()
     else if state = "playing" or state = "paused"
         if not p.played
@@ -313,7 +316,7 @@ sub watchTick(now as integer)
         p.landing = now+2000
         p.giveUp = now+8000
     end if
-    if now-p.last > 20000 then liveReport(false)
+    if now-p.last >= 10000 then liveReport(false)
     if p.hide <> invalid and now >= p.hide and not p.paused and tv.side = invalid and tv.list = invalid and tv.dial = invalid then hideStrip()
     if p.drawn <> invalid and now-p.drawn < 500 then return
     p.drawn = now

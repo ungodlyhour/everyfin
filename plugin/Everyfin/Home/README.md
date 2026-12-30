@@ -2,7 +2,7 @@
 
 `GET /everyfin/api/home/1` gives the signed-in person [their first rows](../../examples/home/rows.json).
 An app can ask at start without waiting for `about`. A server without this version answers 404.
-An empty home is a success with an empty `rows` list. The same answer includes film, series and live TV `libraries` for the bar,
+An empty home is a success with an empty `rows` list. The same answer includes film, series, live TV, music, collection, playlist and mixed `libraries` for the bar,
 in the order of `/UserViews`. Each has just `id`, `name` and `collectionType`. Leaving a library out of
 the latest rows does not hide its place in the bar. Older answers without this field need `/UserViews`.
 

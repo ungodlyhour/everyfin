@@ -19,7 +19,7 @@ sub requestTimer(cell as object)
     if tv.changing <> invalid or recordChoice(tv,cell) = invalid then return
     if cell.timer = invalid
         tv.changing = cell
-        ask("timerDefaults","/LiveTv/Timers/Defaults?programId="+cell.id)
+        ask("timerDefaults","/LiveTv/Timers/Defaults?programId="+cell.id,invalid,0,{timer:{id:cell.id,url:m.server+"/LiveTv/Timers"}})
     else if cell.first > tv.now
         cancelTimer(cell)
     else
@@ -39,10 +39,6 @@ sub timerReply(reply as object, ok as boolean)
     tv = m.tv
     cell = tv.changing
     if cell = invalid then return
-    if ok and reply.kind = "timerDefaults" and isMap(reply.data)
-        ask("timerChange","/LiveTv/Timers",reply.data)
-        return
-    end if
     if ok and reply.kind = "timerChange"
         ask("timerRefresh","/LiveTv/Programs/"+cell.id)
         return

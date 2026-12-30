@@ -46,12 +46,15 @@ change people or servers. OK retries. Adding or removing a person waits for the 
 save the change. If that fails, OK retries and Back keeps the previous list.
 
 Up from the first row or Back from a row leads to the bar. Down on Home opens the top row.
-Right in the bar reaches film and series libraries. OK goes to the grid. Down goes to the
+Right in the bar reaches the libraries in the person's order. OK goes to the grid. Down goes to the
 sections and tools. Right from the last card in a row reaches the letters in a long list.
 The grid keeps at most three pages of three rows each, with at most four rows of posters.
 A failed page can be retried from the grid. The other controls stay available.
 Poster, letter and number searches all expand collections. A change that can affect membership
 clears the filtered pages. The grid waits for the server and reloads at the nearest position.
+Collections and playlists keep the order inside each group. Back from a group returns
+to its poster. The heart before Settings shows up to twenty favourites per kind.
+Mixed folders such as Recordings use their actual name and show their video items.
 OK on a film or episode opens its page. Resume and the remote's Play key use the saved position.
 Play from the start begins again. Watched and Favourite change the marks in Jellyfin. Up and
 OK shows the full story. More opens information about the title or its file. Down visits the
@@ -97,9 +100,16 @@ of film and series names on the network thread. Only matches cross to the screen
 This trades the instant local name index for a smaller memory footprint and a fresh
 check of what the person can see. A rare name may need several requests.
 
-OK on a song starts it and opens the controls. Select it again to reopen them.
-One song can play while browsing. A video or a change of person stops the song.
-Its own playback session reports the start, position, pause, resume and stop to Jellyfin.
+## Music
+
+Music opens with suggestions. Browse albums, artists, playlists, songs and genres.
+Play on an album starts the first song. OK opens its list. A queue holds the current
+page of up to 50 songs. Back leaves it playing. Options or Replay brings it back.
+A video or a change of person stops it. The Audio node asks Jellyfin for MP3.
+Seeking starts a new response from that time in the same play session. The TV adds
+that offset to positions it sends for progress, pause, resume and stop.
+## Server replies
+
 Incomplete replies pass through `source/answers.brs` before dispatch. A missing required
 field fails the request. Lists drop individual broken entries unless that would move
 the rest of a numbered page. The network thread checks number matches before filtering.
@@ -138,16 +148,29 @@ asks for four hours on ten channels at a time, with at most two requests in flig
 It reuses eight rows, keeps only nearby blocks and reads a description after a rest.
 The [Roku clock setting](https://developer.roku.com/dev/docs/ifdeviceinfo) sets the time format.
 
-The main message loop owns the tuner. Never cancel an opening request. The answer
-contains the stream ID needed to return a late opening through LiveStreams/Close.
-Once playback has been reported, Sessions/Playing/Stopped returns that ID and ends
-conversion together. Sending both can stop another viewer’s stream. The player uses
-the server’s HLS list with AAC sound. The guide and channel list reuse the same tuner
-until a different channel is chosen. An hour on pause releases it.
+The message loop owns one tuner. It keeps the latest choice while waiting for the
+previous return, including unanswered openings. An opening that comes too late
+or whose claim could not be sent goes back through LiveStreams/Close. A progress
+report claims the stream, then a second clears it from the session before HLS
+conversion. Playback reports leave out the stream ID. See [the server behaviour](../../docs/design.md).
+
+For a shared input, end the conversion first and lend the stream to the session
+while that runs, for up to two seconds. A stop gives the stream back once. On
+exit or with a private input the stop names both IDs. A late playlist can end
+its encoder again without a second counted return. After 50 seconds without
+contact, leave the return to the server. If an opening never answers, its ID
+is unknown and another opening has to wait. The player requests HLS with AAC sound.
+
+Channel numbers follow ChannelDial. A prefix alone waits, and confirming it
+leaves the picture alone. Inside either list, the number moves the highlight.
+The day picker keeps the local time shown at the left edge where possible.
+The port also finishes Record after leaving the programme and waits for changes
+to recordings and favourites on a normal exit.
 
 Try long pauses, a held key, seeking in live HLS, a recording running alongside and
 leaving with the system Home key on a device. A forced exit can interrupt release.
-The recording library, playing a recording from its start and series rules are still open.
+Right from Channels opens finished recordings. Left on that tab returns to Channels.
+Starting a still growing file at its beginning and managing series rules are still open.
 
 ## How Home is made
 
@@ -222,7 +245,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers,Song,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Favorites,Pin,SignIn,Search,Live,Guide,Watch,LiveBar,Channels,Numbers,Timers,Song,Music,NowPlaying,Preferences,Settings}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers}.brs apps/roku/test/session.brs
 ```
 

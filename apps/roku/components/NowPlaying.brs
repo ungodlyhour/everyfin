@@ -1,0 +1,342 @@
+sub songSign()
+    s = m.s
+    sign = picture(m.top,s.canvas.w-s.songSign-s.gutter,s.canvas.h-s.corner-s.gap,s.songSign,s.corner,"music-sign-"+m.density)
+    m.song.sign = sign
+    inset = (s.corner-s.songThumb)/2
+    cover = picture(sign,inset,inset,s.songThumb,s.songThumb)
+    loadPicture(cover,pictureOf(m.song.item,false))
+    leftEdge = s.corner+s.smallGap
+    title = label(sign,m.song.item.name,leftEdge,inset,s.songSign-leftEdge-s.titleTop,m.t.small)
+    title.color = m.c.text
+    label(sign,itemsOf(m.song.item.artists).join(", "),leftEdge,s.corner/2,s.songSign-leftEdge-s.titleTop,m.t.detail)
+    m.song.indicator = label(sign,chr(m.icons.playing),s.songSign-s.titleTop,(s.corner-s.icon)/2,s.icon,m.t.icon)
+end sub
+
+sub hideSong()
+    if m.nowPlaying = invalid then return
+    m.top.removeChild(m.nowPlaying.root)
+    m.nowPlaying = invalid
+    m.song.sign.visible = true
+end sub
+
+sub showSong()
+    if m.nowPlaying <> invalid then return
+    song = m.song
+    s = m.s
+    song.sign.visible = false
+    root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
+    root.color = m.c.background
+    if m.smooth and setting(m.current,"backdrops") <> "off"
+        wall = picture(root,0,0,s.canvas.w,s.canvas.h)
+        wall.loadDisplayMode = "scaleToZoom"
+        wall.loadWidth = s.glowWidth
+        wall.loadHeight = s.glowWidth
+        wall.uri = m.server+pictureOf(song.item,false)+"format=Jpg&maxWidth="+s.glowWidth.toStr()+"&blur="+s.glowBlur.toStr()
+        wall.opacity = val(mid(m.c.coverShade,2,2),16)/255
+    end if
+    view = {root:root,button:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
+    m.nowPlaying = view
+    frame = "Group"
+    if m.smooth then frame = "MaskGroup"
+    view.frame = root.createChild(frame)
+    view.cover = picture(view.frame,0,0,s.songCover,s.songCover)
+    view.title = label(root,song.item.name,0,0,s.songWidth,m.t.display)
+    view.small = label(root,song.item.name,0,0,s.songSide,m.t.songTitle)
+    view.artist = label(root,itemsOf(song.item.artists).join(", "),0,0,s.songWidth,m.t.title)
+    view.byline = label(root,view.artist.text,0,0,s.songSide,m.t.heading)
+    album = song.item.album
+    if not usableText(album) then album = ""
+    if song.item.productionYear <> invalid then album += " · "+song.item.productionYear.toStr()
+    view.album = label(root,album,0,0,s.songWidth,m.t.heading)
+    view.album.color = m.c.textMuted
+    view.record = label(root,album,0,0,s.songSide,m.t.label)
+    view.record.color = m.c.textMuted
+    sound = "MP3   "+m.words.roku_rate.replace("{rate}",int(val(song.rate)/1000).toStr())+"   "+m.words.music_converted
+    view.sound = label(root,sound,0,0,s.songWidth,m.t.small)
+    x = s.gutter+s.songSide+s.lyricSpace+s.lyricInset
+    for i = 0 to 9
+        view.lines.push(label(root,"",x,0,s.canvas.w-s.gutter-x,m.t.verse,2))
+    end for
+    y = s.canvas.h-s.playerBottom-s.songMain-s.songMain/2-s.smallGap
+    x = (s.canvas.w-s.songTimeline)/2
+    view.before = label(root,"",x,y-s.factHeight/2,s.navWidth,m.t.label)
+    view.after = label(root,"",s.canvas.w-x-s.navWidth,y-s.factHeight/2,s.navWidth,m.t.label)
+    view.after.horizAlign = "right"
+    view.width = s.songTimeline-2*s.navWidth
+    view.base = panel(root,x+s.navWidth,y,view.width,s.smallGap)
+    view.base.color = m.c.ahead
+    view.fill = panel(root,x+s.navWidth,y,view.width,s.smallGap)
+    view.fill.color = m.c.accent
+    view.dot = picture(root,0,0,s.playerDot*2,s.playerDot*2,"dot-"+m.density)
+    view.note = label(root,"",s.gutter,s.canvas.h-s.playerBottom-s.lineInset,s.canvas.w-2*s.gutter,m.t.small)
+    view.note.horizAlign = "center"
+    y = s.canvas.h-s.playerBottom-s.songMain/2-s.playerTitleGap-s.smallGap
+    for i = 0 to 8
+        width = s.songButton
+        file = "songButton"
+        x = s.canvas.w/2+(i-4)*(s.songButton+s.songGap)
+        if i = 4
+            width = s.songMain
+            file = "songMain"
+        else if i < 4
+            x -= (s.songMain-s.songButton)/2
+        else
+            x += (s.songMain-s.songButton)/2
+        end if
+        ring = picture(root,x-width/2,y-width/2,width,width,file+"-"+m.density)
+        icon = label(root,"",x-width/2,y-s.playerIcon/2,width,m.t.playerIcon)
+        icon.horizAlign = "center"
+        view.buttons.push({ring:ring,icon:icon})
+    end for
+    songSide("")
+end sub
+
+sub songSide(side as string)
+    v = m.nowPlaying
+    v.side = side
+    v.browsing = false
+    s = m.s
+    wide = side = ""
+    v.title.visible = wide
+    v.artist.visible = wide
+    v.small.visible = not wide
+    v.byline.visible = not wide
+    v.album.visible = wide
+    v.record.visible = not wide
+    for each line in v.lines
+        line.visible = not wide
+    end for
+    if wide
+        w = s.songCover
+        x = (s.canvas.w-s.songWidth-w-s.songSpace)/2
+        y = s.songTop+s.songMain/2
+        leftEdge = x+w+s.songSpace
+        base = y+w/2-s.icon
+        v.title.translation = [leftEdge*m.scale,(base-s.menuRow-s.gap)*m.scale]
+        v.artist.translation = [leftEdge*m.scale,base*m.scale]
+        v.album.translation = [leftEdge*m.scale,(base+s.buttonHeight)*m.scale]
+        v.sound.translation = [leftEdge*m.scale,(base+s.navWidth+s.smallGap)*m.scale]
+        v.album.width = s.songWidth*m.scale
+        v.sound.width = v.album.width
+    else
+        w = s.songSide
+        x = s.gutter
+        y = s.songTop
+        base = y+w+s.actionInset
+        v.small.translation = [x*m.scale,base*m.scale]
+        v.byline.translation = [x*m.scale,(base+s.titleTop)*m.scale]
+        v.record.translation = [x*m.scale,(base+s.songMain-s.smallGap)*m.scale]
+        v.sound.translation = [x*m.scale,(base+s.songMain+s.factHeight-s.smallGap)*m.scale]
+        v.sound.width = v.album.width
+        v.line = m.mix.index
+        if side = "lyrics" then v.line = sungLine(m.song.lines,m.song.position)
+    end if
+    v.frame.translation = [x*m.scale,y*m.scale]
+    if m.smooth
+        mask = "songCover"
+        if not wide then mask = "songSide"
+        v.frame.maskUri = "pkg:/images/mask-"+mask+"-"+m.density+".png"
+    end if
+    v.cover.width = w*m.scale
+    v.cover.height = w*m.scale
+    loadPicture(v.cover,pictureOf(m.song.item,false))
+    paintSong()
+end sub
+
+sub paintSong()
+    v = m.nowPlaying
+    if v = invalid then return
+    song = m.song
+    s = m.s
+    icons = m.icons
+    words = m.words
+    mix = m.mix
+    labels = [words.lyrics,words.queue,words.shuffle,words.previous_song,words.pause,words.next_song,words.repeat,words.favorite,words.music_stop]
+    glyphs = [icons.lyrics,icons.queue,icons.shuffle,icons.previous,icons.pause,icons.next,icons.repeat,icons.favoriteBorder,icons.stop]
+    if song.paused
+        labels[4] = words.play
+        glyphs[4] = icons.play
+    end if
+    if mix.loop = 1 then labels[6] = words.repeat_all
+    if mix.loop = 2
+        labels[6] = words.repeat_song
+        glyphs[6] = icons.repeatOne
+    end if
+    if isMap(song.item.userData) and song.item.userData.isFavorite = true then glyphs[7] = icons.favorite
+    if song.lines.count() = 0 then labels[0] = words.lyrics_none
+    for i = 0 to 8
+        control = v.buttons[i]
+        control.icon.text = chr(glyphs[i])
+        control.ring.visible = i = v.button and not v.browsing
+        control.icon.color = m.c.text
+        if i = 0 and song.lines.count() = 0 then control.icon.color = m.c.textMuted
+        if (i = 0 and v.side = "lyrics") or (i = 1 and v.side = "queue") or (i = 2 and mix.original <> invalid) or (i = 6 and mix.loop <> 0) then control.icon.color = m.c.accent
+        if control.ring.visible then control.icon.color = m.c.onFocus
+    end for
+    v.note.text = ""
+    if v.button >= 0 and not v.browsing then v.note.text = labels[v.button]
+    v.before.text = clockLabel(int(song.position))
+    v.after.text = "-"+clockLabel(intAtLeast(int(song.length-song.position),0))
+    fraction = 0
+    if song.length > 0 then fraction = song.position/song.length
+    if fraction > 1 then fraction = 1
+    v.fill.width = fraction*v.width*m.scale
+    v.dot.visible = v.button = -1 and not v.browsing
+    v.dot.translation = [v.fill.translation[0]+v.fill.width-s.playerDot*m.scale,v.fill.translation[1]-s.playerDot*m.scale]
+    if v.side = "" then return
+    if v.side = "lyrics" and (not v.browsing or v.watch.totalMilliseconds() >= 8000)
+        v.line = sungLine(song.lines,song.position)
+        v.browsing = false
+    end if
+    lyric = v.side = "lyrics"
+    timed = lyric and song.lines.count() > 0 and song.lines[0].at <> invalid
+    height = m.t.verse.fontSize*m.t.verse.height
+    advance = height+2*s.lyricGap
+    start = intAtLeast(v.line-3,0)
+    y = s.songTop
+    if timed then y = s.songTop+s.songSide/2+s.lyricGap-(v.line-start)*advance
+    for i = 0 to v.lines.count()-1
+        line = v.lines[i]
+        index = start+i
+        line.text = ""
+        line.opacity = 1
+        line.color = m.c.text
+        if lyric
+            if index < song.lines.count() then line.text = song.lines[index].text
+        else
+            if index < mix.items.count() then line.text = mix.items[index].name
+        end if
+        line.visible = line.text <> "" and y+height < s.canvas.h-s.songSide/2
+        if not line.visible then continue for
+        line.translation = [line.translation[0],y*m.scale]
+        line.height = height*m.scale
+        if textWidth(line.text,m.t.verse)*m.scale > line.width then line.height = height*2*m.scale
+        if index = v.line
+            if v.browsing then line.color = m.c.accent
+        else if timed
+            line.opacity = .62-.13*abs(index-v.line)
+            if line.opacity < .25 then line.opacity = .25
+        else if not lyric
+            line.color = m.c.textMuted
+        end if
+        y += line.height/m.scale+2*s.lyricGap
+    end for
+end sub
+
+sub songReply(reply as object, ok as boolean)
+    if m.song = invalid or reply.index <> m.trackSerial then return
+    song = m.song
+    if reply.kind = "songMark"
+        if ok
+            if not isMap(song.item.userData) then song.item.userData = {}
+            song.item.userData.isFavorite = song.mark
+        end if
+        song.mark = invalid
+    else if ok
+        song.lines = songLines(reply.data)
+    end if
+    paintSong()
+end sub
+
+sub songSeek(point as double)
+    if point < 0 then point = 0
+    if m.song.length <= 0 then return
+    if point >= m.song.length then point = m.song.length-1
+    m.song.hold = m.song.paused
+    openAudio(point)
+    if m.song.started = true then reportSong("/Progress")
+end sub
+
+sub songButton(index as integer)
+    v = m.nowPlaying
+    mix = m.mix
+    song = m.song
+    if index = 0 or index = 1
+        side = "queue"
+        if index = 0
+            if song.lines.count() = 0 then return
+            side = "lyrics"
+        end if
+        if v.side = side then side = ""
+        songSide(side)
+    else if index = 2
+        shuffleSongs(mix)
+        if v.side = "queue" then v.line = mix.index
+    else if index = 3 or index = 5
+        playSong(nextSongIndex(mix,index-4),true)
+    else if index = 4 or index = -1
+        controlSong("toggle")
+    else if index = 6
+        mix.loop = (mix.loop+1) mod 3
+    else if index = 7 and song.mark = invalid
+        change = markRequest(song.item,"favorite")
+        song.mark = change.method <> "DELETE"
+        ask("songMark",change.path+"?userId="+m.user,{},m.trackSerial,change)
+    else if index = 8
+        stopSong()
+    end if
+end sub
+
+function songKey(key as string) as boolean
+    v = m.nowPlaying
+    if key = "play"
+        controlSong("toggle")
+        return true
+    else if key = "rewind" or key = "fastforward"
+        by = 1
+        if key = "rewind" then by = -1
+        playSong(nextSongIndex(m.mix,by),v <> invalid)
+        return true
+    else if v = invalid
+        if key <> "options" and key <> "replay" then return false
+        showSong()
+        return true
+    end if
+    if key = "back"
+        if v.browsing
+            v.browsing = false
+        else if v.side <> ""
+            songSide("")
+        else
+            hideSong()
+        end if
+    else if v.browsing
+        v.watch.mark()
+        count = m.mix.items.count()
+        if v.side = "lyrics" then count = m.song.lines.count()
+        if key = "up" and v.line > 0 then v.line--
+        if key = "down"
+            if v.line+1 < count then v.line++ else v.browsing = false
+        end if
+        if key = "OK"
+            if v.side = "queue"
+                playSong(v.line,true)
+            else if m.song.lines[v.line].at <> invalid
+                songSeek(m.song.lines[v.line].at)
+                v.browsing = false
+            end if
+        end if
+    else if key = "up"
+        if v.button < 0 and v.side <> ""
+            v.browsing = true
+            v.watch.mark()
+        end if
+        v.button = -1
+    else if key = "down" and v.button < 0
+        v.button = 4
+    else if key = "left" or key = "right"
+        by = 1
+        if key = "left" then by = -1
+        if v.button < 0
+            songSeek(m.song.position+10*by)
+        else if v.button+by >= 0 and v.button+by < v.buttons.count()
+            v.button += by
+        end if
+    else if key = "OK"
+        songButton(v.button)
+    else
+        return false
+    end if
+    paintSong()
+    return true
+end function

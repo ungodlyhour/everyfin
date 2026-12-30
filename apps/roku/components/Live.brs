@@ -1,10 +1,18 @@
-sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as boolean)
-    if m.song <> invalid then stopSong()
+sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as boolean, section = 0 as integer)
     m.turn++
     tv = {words:m.words,place:placeIndex,origin:m.pageName,card:card,play:play,all:[],channels:[],blocks:{},requests:{},serial:0,
         row:0,top:0,tab:0,tool:0,focus:"bar",mode:"guide",filter:false,showNew:true,showLive:true,version:0,summaries:{},lastTick:0}
+    if section > 0
+        tv.tab = section
+        tv.focus = "tabs"
+    end if
     m.tv = tv
     newPage("live")
+    if placeIndex > 0
+        tv.navigation = m.page.createChild("Group")
+        drawNavigation(tv.navigation)
+        focusNavigation(placeIndex)
+    end if
     tv.hold = centred(m.words.connecting,m.s.rowsTop,m.t.heading)
     if m.tuneNumber = invalid then m.tuneNumber = 0
     tv.tick = m.page.createChild("Timer")
@@ -27,13 +35,18 @@ sub getStations(start as integer)
     ask("stations","/LiveTv/Channels?userId=" + m.user + "&addCurrentProgram=false&enableFavoriteSorting=false&enableImageTypes=Primary&imageTypeLimit=1&startIndex=" + start.toStr() + "&limit=100",invalid,start)
 end sub
 
-sub exitLive(destination = -1 as integer)
+sub disposeLive()
     tv = m.tv
     tv.tick.control = "stop"
     tv.tick.unobserveField("fire")
     leaveWatch()
     m.turn++
     m.tv = invalid
+end sub
+
+sub exitLive(destination = -1 as integer)
+    tv = m.tv
+    disposeLive()
     if destination >= 1
         openLibrary(destination)
     else if tv.origin = "search"
@@ -92,7 +105,7 @@ sub liveReply(reply as object, ok as boolean)
             tag = invalid
             if isMap(station.imageTags) then tag = station.imageTags.primary
             favorite = isMap(station.userData) and station.userData.isFavorite = true
-            tv.all.push({name:station.name,id:station.id,number:number.toStr(),tag:tag,favorite:favorite})
+            tv.all.push({name:station.name,id:station.id,number:number.toStr(),dial:channelDigits(number.toStr()),tag:tag,favorite:favorite})
         end for
         offset = reply.index + items.count()
         if items.count() > 0 and data.totalRecordCount <> invalid and offset < data.totalRecordCount
@@ -127,7 +140,8 @@ sub liveReply(reply as object, ok as boolean)
         drawListing()
         updateStrip()
     else if reply.kind = "synopsis" or reply.kind = "programmeInfo"
-        tv.reading = invalid
+        if reply.kind = "programmeInfo" and tv.lookup <> true then return
+        if reply.kind = "synopsis" then tv.reading = invalid
         if ok and isMap(data) and data.id <> invalid
             if tv.summaries.count() >= 24 then tv.summaries = {}
             summary = ""
@@ -162,6 +176,7 @@ sub launchStation(card as object, play as boolean)
         ask("programmeInfo","/LiveTv/Programs/" + card.id)
         return
     end if
+    tv.lookup = false
     index = stationIndex(tv.all,id)
     if index < 0
         tv.hold.visible = true
@@ -249,11 +264,14 @@ end sub
 function liveKey(key as string) as boolean
     tv = m.tv
     if key = "options" or key = "volumeup" or key = "volumedown" or key = "volumemute" then return false
+    if tv.place > 0 and (tv.error = true or tv.cursor = invalid)
+        if moveLiveBar(key) then return true
+    end if
     if tv.error = true
         if key = "OK"
-            tv.tick.control = "stop"
+            disposeLive()
             origin = tv.origin
-            enterLive(tv.place,tv.card,tv.play)
+            enterLive(tv.place,tv.card,tv.play,tv.tab)
             m.tv.origin = origin
         else if key = "back"
             exitLive()
@@ -262,6 +280,8 @@ function liveKey(key as string) as boolean
         if key = "back" then exitLive()
     else if tv.dial <> invalid
         numberKey(key)
+    else if tv.lookup = true and key = "back"
+        exitLive()
     else if m.menu <> invalid
         listingMenuKey(key)
     else if tv.detail <> invalid

@@ -49,7 +49,7 @@ sub nextExample()
 end sub
 
 sub titleReply(reply as object, ok as boolean)
-    if m.pageName <> "title" and not (m.pageName = "search" and reply.kind = "browse") then return
+    if m.pageName <> "title" and not ((m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library") and reply.kind = "browse") then return
     page = m.details
     if reply.kind = "mark"
         request = m.detailsView.mark
@@ -173,7 +173,7 @@ sub openRelated(card as object, play as boolean)
         listenToSong(card,play)
         return
     end if
-    if m.pageName = "search"
+    if m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library"
         path = searchGroupPath(card,m.user)
         if path <> ""
             openMenu(card.name,[{name:m.words.connecting}])
@@ -277,10 +277,8 @@ function menuKey(key as string) as boolean
         selected = menu.choices[menu.index]
         closeMenu()
         if selected <> invalid
-            if m.pageName = "library"
+            if m.pageName = "library" and selected.key <> invalid
                 applyLibraryOption(selected)
-            else if selected.songAction <> invalid
-                controlSong(selected.songAction)
             else if selected.track <> invalid
                 selectTrack(selected)
             else if selected.key <> invalid

@@ -49,7 +49,7 @@ internal sealed class HomeFeature(IUserManager users, ILibraryManager library, I
 
     internal static bool ShowPlace(string? kind, User user) => kind?.ToLowerInvariant() switch
     {
-        "movies" or "tvshows" => true,
+        "movies" or "tvshows" or "music" or "boxsets" or "playlists" or "" or "unknown" => true,
         "livetv" => user.HasPermission(PermissionKind.EnableLiveTvAccess),
         _ => false,
     };

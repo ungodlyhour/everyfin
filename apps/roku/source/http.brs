@@ -33,14 +33,14 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
         transfer: transfer, clock: CreateObject("roTimespan"), timeout: 8000
         kind: request.kind, turn: request.turn, index: request.index, dial:request.dial
     }
+    if request.kind = "timerDefaults"
+        call.timer = request.timer
+        call.auth = request.auth
+    end if
     if request.kind = "probe" then call.timeout = 3500
-    if request.kind = "liveList"
-        call.url = request.url
-        call.timeout = 60000
-    end if
-    if request.lease <> invalid
-        call.lease = request.lease
-    end if
+    if request.kind = "liveList" then call.url = request.url
+    call.sent = started
+    call.sentAt = request.sentAt
     if started
         pending[transfer.getIdentity().toStr()] = call
     else
@@ -48,12 +48,28 @@ sub sendRequest(request as object, port as object, pending as object, scene as d
     end if
 end sub
 
+function waitingForChanges(pending as object) as boolean
+    for each key in pending
+        kind = pending[key].kind
+        if kind = "timerDefaults" or kind = "timerChange" then return true
+        if kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
+        if kind = "saveChoices" or kind = "saveConfiguration" or kind = "saveSections" then return true
+    end for
+    return false
+end function
+
 sub deliver(scene as dynamic, delivery as object, call as object, status as integer, answer as dynamic)
-    if call.lease <> invalid
-        if not tunerAnswer(call,answer,delivery.port,delivery.pending,delivery) then return
+    if call.sentAt <> invalid
+        if not tunerAnswer(delivery,call,status,answer,tunerNow()) then return
+        if call.failed = true then status = 502
     end if
     if call.kind = "progress"
         if not reportSettled(delivery, status, delivery.clock.totalMilliseconds()) then return
+    end if
+    ' Record is one action across two requests. The page may already be gone.
+    if call.kind = "timerDefaults" and status = 200 and acceptAnswer(call.kind,answer) and answer.programId = call.timer.id
+        delivery.recording = {kind:"timerChange",turn:call.turn,index:call.index,url:call.timer.url,auth:call.auth,body:answer}
+        return
     end if
     if scene = invalid then return
     if call.kind = "numbers" and status = 200 then answer = dialPage(answer,call.dial)

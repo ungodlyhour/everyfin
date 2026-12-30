@@ -104,6 +104,7 @@ sub newPage(name as string)
     m.nav = invalid
     m.navRoot = m.page
     m.catalog = invalid
+    m.music = invalid
     m.backdrop = invalid
     m.delay = invalid
     m.focus = invalid
