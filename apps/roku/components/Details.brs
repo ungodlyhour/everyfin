@@ -30,6 +30,11 @@ sub showTitle()
     m.detailsView = {stack:stack, content:content, scroll:motion(stack.id), shelves:[], actionsTop:s.headingHeight, head:s.headingHeight + s.actionHeight + s.sectionGap, peek:s.peek}
     drawHeading(content)
     drawActions()
+    if collectionPage(m.item) and m.details.rows.count() = 0
+        empty = label(content, m.words.nothing_in_it, s.gutter, m.detailsView.head, s.titleWidth, m.t.heading)
+        empty.color = m.c.textMuted
+    end if
+    if m.details.book <> invalid then dropPending(m.details.book)
     layoutTitle()
     titleFace(content)
     requestRelated()
@@ -38,7 +43,9 @@ end sub
 sub titleWall()
     s = m.s
     wall = picture(m.page, s.canvas.w - s.backdrop.w, 0, s.backdrop.w, s.backdrop.h)
-    if setting(m.current,"backdrops") = "on" then loadPicture(wall, pictureOf(m.item, true, true))
+    shown = m.item
+    if collectionPage(shown) and not hasBackdrop(shown) then shown = m.details.target
+    if setting(m.current,"backdrops") = "on" and hasBackdrop(shown) then loadPicture(wall, pictureOf(shown, true, true))
     backdropFades()
 end sub
 
@@ -64,7 +71,11 @@ sub drawHeading(parent as object)
     view.about = aboutLines(item, m.words)
     view.hasStory = view.about.count() > 0
     story = item.overview
-    if view.hasStory and (story = invalid or story = "") then story = m.words.about_more
+    colour = m.c.text
+    if view.hasStory and (story = invalid or story = "")
+        story = m.words.about_more
+        colour = m.c.textMuted
+    end if
     limit = 3
     tags = itemsOf(item.taglines)
     if item.type = "Episode" and tags.count() > 0 and tags[0] <> "" then limit = 2
@@ -72,7 +83,11 @@ sub drawHeading(parent as object)
     lines = storyLines(story, width, limit)
     view.highlight = panel(parent, s.gutter - s.storyInset, storyTop - s.storySpace, width + 2 * s.storyInset, lines.count() * s.summaryLeading + 2 * s.storySpace)
     view.highlight.color = m.c.surfaceRaised
-    putStory(storyLabels(parent, width, limit), lines, storyTop)
+    labels = storyLabels(parent, width, limit)
+    for each node in labels
+        node.color = colour
+    end for
+    putStory(labels, lines, storyTop)
     y = storyTop - s.factHeight - s.sectionGap + s.border
     label(parent, creditsLine(item, m.words), s.gutter, y, width, m.t.credit)
     y -= s.factHeight + s.lineInset
@@ -113,7 +128,8 @@ sub drawHeading(parent as object)
     lines = storyLines(name, s.titleWidth, 3, style)
     view.title = place(parent, "Group", 0, 0)
     advance = style.fontSize * style.height
-    y = view.baseline - lines.count() * advance
+    ' Roku puts letters of this size lower than the other clients.
+    y = view.baseline - lines.count() * advance - s.smallGap
     for each line in lines
         label(view.title, line, s.gutter, y, s.titleWidth, style)
         y += advance
@@ -213,6 +229,8 @@ sub layoutTitle()
     for each row in m.details.rows
         if row.kind = "seasons"
             heights.push(s.seasonHeight)
+        else if row.book <> invalid
+            heights.push(postersHeight(row))
         else if row.kind = "songs"
             heights.push(s.shelfTitle + row.items.count() * s.songRow + s.artistEnd)
         else
@@ -230,6 +248,11 @@ sub layoutTitle()
         if row.kind = "seasons" or row.kind = "songs"
             if row.kind = "seasons" then drawTabs()
             if view.shelves.count() = i then view.shelves.push(invalid)
+            y += heights[i]
+            continue for
+        end if
+        if row.book <> invalid
+            layoutPosters(row, i, y, m.details.section = i + 1)
             y += heights[i]
             continue for
         end if
@@ -261,6 +284,7 @@ function titleKey(key as string) as boolean
     if m.item.type = "Season" then return seasonKey(key)
     if page.section = 1 and page.tabs <> invalid and tabKey(key) then return true
     if recordPage(m.item) and recordKey(key) then return true
+    if collectionPage(m.item) and collectionKey(key) then return true
     if key = "OK" or key = "play"
         if page.section > 0
             row = page.rows[page.section - 1]
@@ -296,6 +320,8 @@ end function
 sub runAction(key as string)
     if recordPage(m.item) and key <> "favorite"
         recordAction(key)
+    else if collectionPage(m.item) and (key = "play" or key = "shuffle")
+        playContents(key = "shuffle")
     else if key = "play" or key = "restart"
         startFilm(key = "restart", m.details.target)
     else if key = "shuffle"

@@ -770,8 +770,6 @@ sub openLibraryCard(item as object, play as boolean)
         end if
     else if not libraryCard(item)
         openMenu(item.name,[{name:m.words.nothing_to_play}])
-    else if item.type = "BoxSet"
-        openList(listPage(m.grid,{id:item.id,name:item.name},{key:"contents",name:item.name,contents:"BoxSet",shape:"poster"},{}))
     else
         openRelated(item,play)
     end if

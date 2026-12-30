@@ -175,9 +175,9 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "code" then return usableText(data.code) and usableText(data.secret)
     if kind = "home" then return type(data.rows) = "roArray"
     if kind = "entryRight" then return data.canEdit <> invalid
-    if kind = "library" or kind = "entries" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
+    if kind = "library" or kind = "entries" or kind = "contents" then return data.totalRecordCount <> invalid and validLibraryPage(data.items)
     if kind = "beforeLetter" or kind = "ownLetter" then return data.totalRecordCount <> invalid
-    if kind = "lineup" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example"
+    if kind = "lineup" or kind = "inside" or kind = "liked" or kind = "find" or kind = "numbers" or kind = "views" or kind = "stations" or kind = "schedule" or kind = "seasons" or kind = "nextEpisode" or kind = "seasonEpisodes" or kind = "shuffle" or kind = "soon" or kind = "similar" or kind = "example"
         return type(data.items) = "roArray"
     end if
     if kind = "title"

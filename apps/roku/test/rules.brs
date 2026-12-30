@@ -262,6 +262,33 @@ sub detailsChecks()
     check(sharedQueries({type:"Episode", genres:["Animals"]}).count() = 0, "episodes have no Find more row")
     check(filmFacts({runTimeTicks:480000000, productionYear:2019}, words, "11:23") = "2019     1m     Ends at 11:23", "the heading says when the film ends")
     check(sectionOffset([276,327,255], 2, 500, 80) = 696, "More like this leaves the last caption in sight")
+    collectionRules(words)
+end sub
+
+sub collectionRules(words as object)
+    set = {id:"set",name:"Set",type:"BoxSet",productionYear:2008,childCount:23,runTimeTicks:480000000}
+    check(filmFacts(set,words,"") = "2008     23 items","a collection says how much is in it instead of how long it takes")
+    check(titleActions(set,words).count() = 1 and titleActions(set,words,set).count() = 4,"an empty one can only be a favourite")
+    check(contentsPath("a","u",0,500).endsWith("startIndex=0&limit=500") and not has(contentsPath("a","u",0,500),"sortBy"),"the order is that of its maker")
+    items = [{id:"1",type:"BoxSet"},{id:"2",type:"Trailer"},{id:"3",type:"Video"},{id:"4",type:"Movie"},{id:"5",type:"Playlist"},{id:"6",type:"MusicAlbum"}]
+    rows = contentRows(items,words)
+    names = []
+    for each row in rows
+        names.push(row.title+" "+row.shape+" "+row.items.count().toStr())
+    end for
+    check(names.join(", ") = "Films poster 1, Videos wide 1, Albums square 1, Collections poster 1, Other poster 2","every kind has its place and the rest comes last")
+    check(rows[2].kind = "music" and rows[0].kind = "library","only what can be watched has a tick")
+    row = posterRow(rows[4],rows[4].items,2,7)
+    check(row.book.pages["0"].items.count() = 2 and gridCard({size:2,pages:row.book.pages},2) = invalid,"nothing stands after the last one")
+    row.book.index = 1
+    again = posterRow(rows[0],rows[0].items,1,7)
+    again.title = row.title
+    keepPlaces([again],[row])
+    check(again.book.index = 0,"the highlight stays within what is left")
+    check(holdsOthers({type:"Series"},false) and not holdsOthers({type:"Series"},true) and holdsOthers({type:"MusicAlbum"},true) and holdsOthers({type:"Playlist",mediaType:"Video"},false) and not holdsOthers({type:"Movie"},false),"what holds others is opened to play it")
+    special = {id:"s",name:"S",type:"Episode",parentIndexNumber:0}
+    check(insideCards([special],false).count() = 1 and insideCards([special,{id:"e",name:"E",type:"Episode",parentIndexNumber:1}],false)[0].id = "e","specials only play when there is nothing else")
+    check(hasBackdrop({backdropImageTags:["a"]}) and hasBackdrop({parentBackdropItemId:"p",parentBackdropImageTags:["a"]}) and not hasBackdrop({imageTags:{primary:"a"}}) and not hasBackdrop(invalid),"a poster does not stand behind a page")
 end sub
 
 sub seriesChecks()

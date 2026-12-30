@@ -124,6 +124,12 @@ function pictureOf(item as object, wide as boolean, large = false as boolean) as
     return path
 end function
 
+' Of its own, or of what it belongs to. Without one there is nothing behind a page.
+function hasBackdrop(item as dynamic) as boolean
+    if item = invalid then return false
+    return itemsOf(item.backdropImageTags).count() > 0 or (usableText(item.parentBackdropItemId) and itemsOf(item.parentBackdropImageTags).count() > 0)
+end function
+
 function durationText(ticks as longinteger, words as object) as string
     minutes = int(ticks / 600000000#)
     if minutes < 1 then minutes = 1

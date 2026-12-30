@@ -65,6 +65,8 @@ sub main()
     listPageChecks()
     listMenuChecks()
     aboutListChecks()
+    collectionChecks()
+    failedPageChecks()
     rowPageChecks()
     songListChecks()
     print m.total; " checks,"; m.failed; " failures"
@@ -884,6 +886,9 @@ end sub
 function newShelf(parent as object,index as integer) as object
     return {area:{},tiles:[]}
 end function
+
+sub along(row as object, previous as integer, shelf = invalid as dynamic)
+end sub
 
 sub layoutShelf(shelf as object,row as object,index as integer,y as integer,active as boolean)
     shelf.row = index
@@ -1708,8 +1713,8 @@ sub listPageChecks()
     openLibraryFixture("movies")
     givePage("f",14,14)
     pressAll("down down down")
-    openLibraryCard({id:"b",name:"Set",type:"BoxSet"},false)
-    check(m.grid.heading = "Set" and m.grid.focus = "cards" and instr(1,asked(),"parentId=b") > 0,"a collection has its name above its titles")
+    openLibraryCard({id:"b",name:"Group",type:"Folder"},false)
+    check(m.grid.heading = "Group" and m.grid.focus = "cards" and instr(1,asked(),"parentId=b") > 0,"a folder has its name above its titles")
     givePage("s",2,2)
     libraryKey("back")
     check(m.grid.view.id = "l" and m.grid.focus = "cards" and m.grid.pages.count() = 1,"Back leads to the same place in the list")
@@ -1768,13 +1773,220 @@ sub aboutListChecks()
     check(m.pageName = "library" and m.grid.view.id = "l","and to where it was opened")
     m.grid = invalid
     openSearch()
-    openRelated({id:"s",name:"Set",type:"BoxSet"},false)
-    check(m.grid.heading = "Set" and m.find = invalid,"a collection opens from the search")
+    openRelated({id:"s",name:"Works",type:"Studio"},false)
+    check(m.grid.heading = "Works" and m.find = invalid,"a studio opens from the search")
     libraryKey("back")
     check(m.pageName = "search" and m.grid = invalid,"and leads back there")
     m.find = invalid
     m.item = invalid
     m.details = invalid
+end sub
+
+sub openCollection(items as object, total = -1 as integer, play = false as boolean)
+    m.memory = {}
+    m.info = deviceFixture()
+    m.trail = []
+    m.find = invalid
+    m.item = invalid
+    m.details = invalid
+    m.mix = invalid
+    m.opened = invalid
+    m.lastStop = invalid
+    m.rows = []
+    openLibraryFixture("movies")
+    givePage("f",14,14)
+    openLibraryCard({id:"set",name:"Set",type:"BoxSet"},play)
+    onReplyOf("title",{id:"set",name:"Set",type:"BoxSet",childCount:items.count(),userData:{}})
+    giveContents(items,total)
+end sub
+
+sub giveContents(items as object, total = -1 as integer, start = -1 as integer)
+    if total < 0 then total = items.count()
+    onReplyOf("contents",{items:items,totalRecordCount:total},start)
+    m.opened = invalid
+end sub
+
+' One title for each word, such as Movie or Series, with the number of its place as its ID.
+function heldFixture(kinds as string, start = 0 as integer) as object
+    items = []
+    for each kind in kinds.split(" ")
+        number = (start+items.count()).toStr()
+        items.push({id:number,name:kind+number,type:kind,seriesId:"show",userData:{},imageTags:{}})
+    end for
+    return items
+end function
+
+function manyFilms(count as integer, start = 0 as integer) as object
+    items = []
+    for i = start to start+count-1
+        items.push({id:i.toStr(),name:"F"+i.toStr(),type:"Movie",userData:{},imageTags:{}})
+    end for
+    return items
+end function
+
+' What the page asked to be played, and what comes after it.
+function lined() as string
+    if m.playItem = invalid then return ""
+    ids = [m.playItem.id]
+    for each item in itemsOf(m.queue)
+        ids.push(item.id)
+    end for
+    return ids.join(" ")
+end function
+
+sub titleKeys(keys as string)
+    for each key in keys.split(" ")
+        m.opened = invalid
+        titleKey(key)
+    end for
+end sub
+
+function buttonKeys() as string
+    keys = []
+    for each button in m.detailsView.buttons
+        keys.push(button.key)
+    end for
+    return keys.join(" ")
+end function
+
+sub collectionChecks()
+    m.playItem = invalid
+    openCollection(heldFixture("Movie MusicAlbum Episode Movie"))
+    rows = m.details.rows
+    check(m.pageName = "title" and rows.count() = 3 and rows[0].title = m.words.films and rows[1].shape = "wide" and rows[2].shape = "square","a collection has a row for each kind")
+    check(buttonKeys() = "play shuffle watched favorite","and the buttons of a title")
+    titleKeys("down right down down OK")
+    check(instr(1,asked(),"/Items/1?") > 0 and m.trail.count() = 1,"a card opens its page")
+    leaveTitle()
+    check(m.item.id = "set" and m.details.section = 3 and m.details.rows[0].column = 1,"Back finds the same card")
+    leaveTitle()
+    check(m.pageName = "library" and m.trail.count() = 0,"and then the list it was opened from")
+
+    openCollection(manyFilms(23))
+    book = m.details.book
+    check(m.details.rows.count() = 1 and book.columns = 7 and book.total = 23,"one kind stands in rows below each other")
+    titleKeys("down down right down down down")
+    check(m.details.section = 1 and book.index = 22 and m.detailsView.shelves[0].first > 0,"the highlight moves through them to the end")
+    titleKeys("channelup up")
+    check(book.index = 1 and m.detailsView.shelves[0].first = 0,"and in larger steps")
+    titleKeys("up")
+    check(m.details.section = 0 and book.index = 1,"the buttons are above the first row")
+    titleKeys("down OK")
+    check(instr(1,asked(),"/Items/1?") > 0,"a card there opens its page as well")
+    leaveTitle()
+    check(m.details.section = 1 and m.details.book.index = 1,"and Back finds it again")
+
+    m.top.request = {}
+    openCollection(manyFilms(500),700)
+    book = m.details.book
+    check(book.size = 21 and book.total = 700 and instr(1,asked(),"startIndex=21&limit=21") > 0,"of a long one, the next page is asked for ahead")
+    giveContents(manyFilms(21,21),700,21)
+    check(gridCard(book,30).id = "30","and takes its place")
+    titleKeys("down down down down")
+    check(instr(1,asked(),"startIndex=42") > 0,"the next follows on the way")
+    onReplyOf("contents",invalid,42)
+    check(m.pageName = "title" and book.pages["2"].failed,"one that fails leaves the rest in sight")
+    titleKeys("down down down OK")
+    check(book.pages["2"].pending = true,"OK on an empty place asks again")
+    leaveTitle()
+
+    openCollection([])
+    check(m.details.rows.count() = 0 and buttonKeys() = "favorite","an empty one offers nothing to play")
+    titleKeys("down play")
+    check(m.details.section = 0 and m.details.shuffling <> true,"and nothing below the buttons")
+    leaveTitle()
+    collectionPlayChecks()
+    collectionMarkChecks()
+end sub
+
+sub collectionPlayChecks()
+    openCollection(heldFixture("Movie Series MusicAlbum Movie"))
+    titleKeys("OK")
+    check(instr(1,asked(),"/Shows/1/Episodes") > 0 and m.details.shuffling,"Play asks for the episodes of a series")
+    special = {id:"extra",name:"Extra",type:"Episode",seriesId:"1",parentIndexNumber:0}
+    onReplyOf("inside",{items:[special,{id:"e1",name:"E1",type:"Episode",seriesId:"1",parentIndexNumber:1},{id:"e2",name:"E2",type:"Episode",seriesId:"1",parentIndexNumber:1}]})
+    check(m.top.request.kind = "stream" and lined() = "0 e1 e2 3","everything to watch plays in the order of the collection")
+    returnToTitle()
+    check(m.pageName = "title" and m.item.id = "set" and m.details.shuffling = false,"and leads back to it")
+    titleKeys("right OK")
+    check(instr(1,asked(),"parentId=set") > 0 and instr(1,asked(),"sortBy=Random") > 0,"Shuffle lets the server mix it")
+    onReplyOf("inside",{items:manyFilms(2,5)})
+    check(lined() = "5 6","and plays that order")
+    returnToTitle()
+    titleKeys("OK")
+    onReplyOf("inside",invalid)
+    check(m.menu.title = m.words.page_failed and m.details.shuffling = false,"a failure is told")
+    closeMenu()
+    leaveTitle()
+
+    m.playItem = invalid
+    openCollection(manyFilms(3),3,true)
+    check(m.top.request.kind = "stream" and lined() = "0 1 2","the Play key on its card starts it")
+    returnToTitle()
+    leaveTitle()
+
+    m.playItem = invalid
+    openCollection(heldFixture("MusicAlbum MusicAlbum"))
+    titleKeys("play")
+    check(instr(1,asked(),"includeItemTypes=Audio&parentId=0") > 0,"with nothing to watch, its songs play")
+    onReplyOf("inside",songsFixture(2))
+    check(instr(1,asked(),"parentId=1") > 0,"one album after the other")
+    onReplyOf("inside",{items:[{id:"t",name:"T",type:"Audio"}]})
+    check(queued() = "s1 s2 t @0" and lined() = "","in the order of the collection")
+    stopSong()
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+end sub
+
+sub collectionMarkChecks()
+    openCollection(heldFixture("Movie Series"))
+    m.top.request = {}
+    titleKeys("right right OK")
+    check(m.top.request.kind = "mark" and instr(1,asked(),"/UserPlayedItems/set") > 0,"Watched counts for all of it")
+    onReplyOf("mark",{})
+    check(m.top.request.kind = "contents" and m.item.userData.played,"then its titles are asked for again")
+    titleKeys("down")
+    seen = heldFixture("Movie Series")
+    seen[0].userData.played = true
+    giveContents(seen)
+    check(m.details.section = 1 and m.details.rows[0].items[0].userData.played,"and get their marks where they stand")
+    giveContents(heldFixture("Series"))
+    check(m.details.rows.count() = 1 and m.details.book <> invalid and m.pageName = "title","fewer kinds change the page")
+
+    m.top.request = {}
+    m.lastStop = 7
+    syncCard({id:"0",type:"Movie",name:"F",userData:{played:true}})
+    renewContents()
+    check(m.top.request.kind = invalid,"after a film the server hears of its end first")
+    m.top.reply = {kind:"progress",turn:7,status:204,busy:false}
+    onReply()
+    check(m.top.request.kind = "contents","and then says what is left")
+    m.item = invalid
+    m.details = invalid
+    m.trail = []
+end sub
+
+' Try again after the title came and what is in it did not.
+sub failedPageChecks()
+    for each kind in ["Playlist","MusicAlbum","BoxSet"]
+        openLibraryFixture("movies")
+        m.item = invalid
+        m.details = invalid
+        m.trail = []
+        openTitle("x",false)
+        onReplyOf("title",{id:"x",name:"X",type:kind,seriesId:"show",userData:{}})
+        first = "contents"
+        if kind = "Playlist" then first = "entries"
+        if kind = "MusicAlbum" then first = "songs"
+        if kind = "BoxSet" then onReplyOf(first,invalid,-1) else onReplyOf(first,invalid)
+        check(m.pageName = "error",kind+": a failure has a page of its own")
+        m.top.request = {}
+        returnToTitle()
+        check(m.top.request.kind <> invalid and m.pageName = "loading","Try again asks for a "+kind+" once more")
+        m.item = invalid
+        m.details = invalid
+    end for
 end sub
 
 sub listMenuChecks()

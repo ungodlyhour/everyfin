@@ -62,8 +62,9 @@ The grid keeps at most three pages of three rows each, with at most four rows of
 A failed page can be retried from the grid. The other controls stay available.
 Poster, letter and number searches all expand collections. A change that can affect membership
 clears the filtered pages. The grid waits for the server and reloads at the nearest position.
-Collections keep the order inside each group. Back from a group returns
-to its poster. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
+A collection has the page of a title. `components/Collection.brs` puts what it holds below the buttons. `rules/collection.brs`
+sorts that into rows by kind. A single kind, or more than five hundred titles, becomes one row with a `book` of pages,
+which `paintPosters` draws like a library. A playlist has a page of its own in `components/Entries.brs`. It keeps up to three pages
 of 50 entries and draws only the rows in sight. OK acts when it is let go, because holding it opens
 the menu of an entry. `source/playlists.brs` reads the whole order before it moves or removes anything. The heart before Settings shows up to twenty favourites per kind.
 Libraries without a kind, such as Recordings, use their actual name and begin with their folders.
@@ -274,7 +275,7 @@ With a separate installation of brs-node, run the rules and event handlers from 
 
 ```sh
 brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/source/{reports,dial,tuner,answers,documents,playlists}.brs apps/roku/measure/run.brs apps/roku/test/rules.brs
-brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Entries,Songs,Records,Programme,Plans,Song,NowPlaying,Preferences,Settings}.brs \
+brs-cli --root "$PWD" apps/roku/rules/*.brs apps/roku/components/{Device,Everyfin,Server,People,Related,Player,Controls,Library,Lists,Shelves,Tiles,Favorites,Pin,SignIn,Search,Live,Guide,Watch,Recordings,LiveRows,LiveBar,Channels,Numbers,Options,Agenda,Details,Collection,Entries,Songs,Records,Programme,Plans,Song,NowPlaying,Preferences,Settings}.brs \
   apps/roku/source/{http,reports,registry,dial,tuner,answers,documents,playlists}.brs apps/roku/test/session.brs
 ```
 

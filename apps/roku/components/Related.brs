@@ -76,6 +76,10 @@ sub titleReply(reply as object, ok as boolean)
             end if
         end if
         syncCard(m.item, false)
+        if collectionPage(m.item) and request.key = "watched"
+            page.stale = true
+            renewContents()
+        end if
         updateEnding()
         drawActions(request.key)
         return
@@ -135,8 +139,15 @@ sub syncCard(item as object, played = true as boolean)
         m.row = keepSelection(m.rows, m.row, kept)
         m.rows = kept
     end if
-    if m.details <> invalid then updateBook(m.details.book, item)
+    if m.details <> invalid
+        updateBook(m.details.book, item)
+        if collectionPage(m.item) and m.item.id <> item.id
+            updateCards(m.details.rows, item)
+            m.details.stale = true
+        end if
+    end if
     for each previous in m.trail
+        if collectionPage(previous.item) then previous.details.stale = true
         updateBook(previous.details.book, item)
         if previous.item.id = item.id then previous.item.userData = item.userData
         updateCards(previous.details.rows, item)
@@ -155,7 +166,7 @@ sub openRelated(card as object, play as boolean)
         enterLive(0,card,play)
         return
     end if
-    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card)
+    if playable(card) or seriesTitle(card) or entryList(card) or recordPage(card) or collectionPage(card)
         m.opened = CreateObject("roTimespan")
         openTitle(card.id, play, m.item <> invalid and m.item.type = "Episode" and card.type = "Episode")
         return
@@ -165,7 +176,7 @@ sub openRelated(card as object, play as boolean)
         if play then listenToSong(card) else gather(mixPath(card,m.user),"")
         return
     end if
-    if card.type = "BoxSet" or card.type = "Studio"
+    if card.type = "Studio"
         openLibraryCard(card,play)
         return
     end if

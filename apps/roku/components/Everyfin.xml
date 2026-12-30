@@ -23,6 +23,8 @@
   <script type="text/brightscript" uri="pkg:/rules/details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Details.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Related.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/collection.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Collection.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/series.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Series.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Season.brs"/>

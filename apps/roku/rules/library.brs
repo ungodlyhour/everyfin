@@ -50,7 +50,8 @@ end function
 ' What was still on its way when its page was left does not come any more.
 sub dropPending(grid as object)
     for each key in grid.pages.keys()
-        if grid.pages[key].items = invalid then grid.pages.delete(key)
+        page = grid.pages[key]
+        if page = invalid or page.items = invalid then grid.pages.delete(key)
     end for
 end sub
 

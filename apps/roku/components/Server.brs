@@ -119,6 +119,7 @@ sub jellyfinRows(includeNext as boolean)
 end sub
 
 sub refreshAfterStop()
+    renewContents()
     if m.refresh <> true or m.pageName <> "home" then return
     m.turn++
     ask("home", "/everyfin/api/home/1")
@@ -313,6 +314,8 @@ sub onReply()
         if m.item <> invalid and entryList(m.item) then entriesReply(reply,ok)
     else if kind = "songs" or kind = "recordPart"
         if recordPage(m.item) then recordReply(reply,ok)
+    else if kind = "contents" or kind = "inside"
+        if collectionPage(m.item) then contentsReply(reply,ok)
     else if kind = "home"
         m.awaitingLibraries = false
         '@trial m.report.plugin = ok and isMap(data) and type(data.rows) = "roArray"
@@ -392,6 +395,10 @@ sub onReply()
         m.retry = invalid
         m.item = editableTitle(data)
         prepareRecord()
+    else if kind = "title" and collectionPage(data)
+        m.retry = invalid
+        m.item = editableTitle(data)
+        prepareContents()
     else if kind = "title" and (playable(data) or seriesTitle(data))
         m.retry = invalid
         m.item = editableTitle(data)
@@ -443,6 +450,17 @@ sub returnToTitle()
         waiting()
         m.turn++
         prepareShow()
+    else if m.details = invalid and (entryList(m.item) or recordPage(m.item) or collectionPage(m.item))
+        ' What is in it did not come.
+        waiting()
+        m.turn++
+        if entryList(m.item)
+            prepareEntries()
+        else if recordPage(m.item)
+            prepareRecord()
+        else
+            prepareContents()
+        end if
     else
         showTitle()
     end if

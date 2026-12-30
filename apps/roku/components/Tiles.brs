@@ -39,7 +39,7 @@ sub bindTile(tile as object, item as object, row as object)
         tile.spelled = invalid
     end if
     named = item.type = "All" or (item.type = "MusicGenre" and item.primary = invalid)
-    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or (m.pageName = "title" and recordPage(m.item))) and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and (row.shape <> "wide" or (item.type = "Studio" and item.imageTags.thumb = invalid))
+    missing = (m.pageName = "search" or m.pageName = "favorites" or m.pageName = "library" or m.pageName = "title") and isMap(item.imageTags) and item.imageTags.primary = invalid and item.albumPrimaryImageTag = invalid and (row.shape <> "wide" or (item.type = "Studio" and item.imageTags.thumb = invalid))
     if item.folder = true or item.type = "Folder" then missing = true
     if named
         tile.poster.uri = ""

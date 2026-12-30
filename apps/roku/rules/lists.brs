@@ -378,7 +378,6 @@ end function
 ' A list has one source, some kinds of which the server keeps apart from what lies in a library.
 function sectionPath(grid as object, user as string, words as object) as string
     section = grid.sections[grid.section]
-    if section.contents = "BoxSet" then return "/Items?userId="+user+"&parentId="+grid.view.id+"&includeItemTypes=Movie,Series,Season,Episode,MusicAlbum,Audio&collapseBoxSetItems=false"
     if section.contents = "Recordings" then return "/LiveTv/Recordings?userId="+user+"&isInProgress=false"
     path = "/Items"
     if section.kinds = "Studio" then path = "/Studios"

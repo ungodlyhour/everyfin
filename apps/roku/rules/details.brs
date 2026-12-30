@@ -79,7 +79,13 @@ end function
 
 function titleActions(item as object, words as object, target = invalid as dynamic) as object
     actions = []
-    if seriesTitle(item)
+    empty = collectionPage(item) and target = invalid
+    if collectionPage(item)
+        if not empty
+            actions.push({key:"play", icon:"play", label:words.play})
+            actions.push({key:"shuffle", icon:"shuffle", label:words.shuffle})
+        end if
+    else if seriesTitle(item)
         if target <> invalid
             caption = words.play
             if item.type = "Series" and seasonPart(target) <> ""
@@ -104,7 +110,7 @@ function titleActions(item as object, words as object, target = invalid as dynam
         if item.userData.played = true then tick = "watched"
         if item.userData.isFavorite = true then heart = "favorite"
     end if
-    actions.push({key:"watched", icon:tick, label:words.watched})
+    if not empty then actions.push({key:"watched", icon:tick, label:words.watched})
     actions.push({key:"favorite", icon:heart, label:words.favorite})
     if aboutLines(item, words).count() > 0 or fileBadges(item, words).count() > 0 then actions.push({key:"more", icon:"more", label:words.more})
     return actions
@@ -220,12 +226,17 @@ function filmFacts(item as object, words as object, ending as string) as string
             if item.childCount = 1 then count = words.season_count_one
             parts.push(count.replace("{count}", item.childCount.toStr()))
         end if
-    else if item.runTimeTicks <> invalid and item.runTimeTicks > 0
+    else if item.type <> "BoxSet" and item.runTimeTicks <> invalid and item.runTimeTicks > 0
         parts.push(durationText(item.runTimeTicks, words))
         parts.push(words.ends_at.replace("{time}",ending))
     end if
     if item.officialRating <> invalid and item.officialRating <> "" then parts.push(item.officialRating)
     if item.communityRating <> invalid then parts.push(item.communityRating.toStr())
+    if item.type = "BoxSet" and item.childCount <> invalid
+        count = words.items_other
+        if item.childCount = 1 then count = words.items_one
+        parts.push(count.replace("{count}", item.childCount.toStr()))
+    end if
     return parts.join("     ")
 end function
 
@@ -288,7 +299,7 @@ sub updateCards(rows as object, item as object)
     for each row in rows
         for i = 0 to row.items.count() - 1
             card = row.items[i]
-            if card.id = item.id and (playable(card) or seriesTitle(card))
+            if card.id = item.id and (playable(card) or seriesTitle(card) or collectionPage(card))
                 card = editableTitle(card)
                 card.userData = item.userData
                 if item.runTimeTicks <> invalid then card.runTimeTicks = item.runTimeTicks
