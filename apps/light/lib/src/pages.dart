@@ -11,8 +11,7 @@ import 'library_grid.dart';
 import 'live_rules.dart';
 import 'music_rest.dart';
 import 'platform.dart';
-import 'player/samsung.dart' show hasSamsungPlayer;
-import 'player/samsung_keys.dart';
+import 'player/av_player.dart';
 import 'remote.dart';
 import 'session.dart';
 import 'words.dart';
@@ -29,6 +28,9 @@ part 'music_page.dart';
 part 'music_strip.dart';
 part 'search_page.dart';
 part 'watch.dart';
+part 'watch_controls.dart';
+part 'watch_overlay.dart';
+part 'watch_style.dart';
 
 typedef Action = void Function();
 
@@ -82,38 +84,70 @@ class App {
     return music?.wake() ?? false;
   }
 
-  void digit(String digit) {
-    if (!noticePress() && music?.selected != true) current?.onDigit?.call(digit);
-  }
-
   void start() {
     add(web.document.head!, '', libraryStyle, 'style');
-    if (hasSamsungPlayer) samsungKeys.digits.listen(digit);
-    platform.playing.presses.listen((request) {
-      if (music != null && !noticePress()) music?.control(request);
+    final keys = platform.playing.keys;
+    keys.digits.listen((digit) {
+      if (noticePress() || music?.selected == true) return;
+      final page = current;
+      if (page?.onDigit != null) {
+        page!.onDigit!(digit);
+      } else {
+        page?.onOther?.call();
+      }
+    });
+    keys.channels.listen((direction) {
+      if (!noticePress() && music?.selected != true) current?.onChannel?.call(direction);
+    });
+    keys.presses.listen((request) {
+      if (noticePress()) return;
+      if (music case final strip? when strip.visible) {
+        strip.control(request);
+      } else {
+        current?.control?.call(request);
+      }
     });
     web.document.addEventListener(
       'keydown',
       ((web.KeyboardEvent event) {
-        if (noticePress()) {
-          event.preventDefault();
-          return;
-        }
         final code = event.keyCode;
-        if (music?.selected != true && current?.onDigit != null && code >= 48 && code <= 57) {
-          if (!event.repeat) current!.onDigit!('${code - 48}');
-          event.preventDefault();
-          return;
-        }
         final key = Key.of(code);
-        if (key == null) {
-          if (music?.mediaKey(event.key) ?? false) event.preventDefault();
-          return;
+        final typing = web.document.activeElement?.tagName == 'INPUT';
+        if (key == null && !typing) {
+          // The TV intercepts registered keys. Plain keyboards use the same handlers.
+          final name = switch (code) {
+            >= 48 && <= 57 => '${code - 48}',
+            >= 96 && <= 105 => '${code - 96}',
+            33 => 'ChannelUp',
+            34 => 'ChannelDown',
+            _ when event.key == '.' || event.key == '-' => 'Minus',
+            _ => event.key,
+          };
+          if (keys.press(name, repeat: event.repeat)) return event.preventDefault();
         }
-        if (web.document.activeElement?.tagName == 'INPUT' && (key == Key.left || key == Key.right)) return;
+        if (noticePress()) return event.preventDefault();
+        final page = current;
+        if (page == null) return;
+        if (key == null) {
+          if (music?.selected == true) return;
+          if (code == 36 && page.onHome != null) {
+            event.preventDefault();
+            return page.onHome!();
+          }
+          return page.onOther?.call();
+        }
+        if (typing && (key == Key.left || key == Key.right)) return;
         event.preventDefault();
         if (event.repeat && (key == Key.ok || key == Key.back)) return;
-        if (!(music?.press(key) ?? false)) current?.press(key);
+        if (music?.press(key) ?? false) return;
+        (event.repeat ? page.repeat ?? page.press : page.press)(key);
+      }).toJS,
+    );
+    web.document.addEventListener(
+      'keyup',
+      ((web.KeyboardEvent event) {
+        if (music?.selected == true) return;
+        if (Key.of(event.keyCode) case final key?) current?.release?.call(key);
       }).toJS,
     );
     web.document.addEventListener(
@@ -128,6 +162,7 @@ class App {
         } else if (accounts.comeBack(Absence.outOfSight)) {
           begin();
         } else {
+          current?.onShow?.call();
           music?.resume();
         }
       }).toJS,
@@ -198,7 +233,10 @@ class Page {
   final Action back;
   bool get active => app.current == this;
   late void Function(Key) press;
-  Action? onHide;
+  void Function(Key)? repeat, release;
+  Action? onOther, onHome, onShow, onHide;
+  void Function(ControlRequest)? control;
+  void Function(int)? onChannel;
   void Function(String)? onDigit;
   void upToMusic() => app.music?.select();
   Action leave = () {};

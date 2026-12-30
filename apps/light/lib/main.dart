@@ -6,11 +6,9 @@ import 'package:web/web.dart' as web;
 import 'src/browser_player.dart';
 import 'src/pages.dart';
 import 'src/platform.dart';
-import 'src/player/samsung.dart' show installArrayAt;
 import 'src/player/samsung_parts.dart';
 
 void main() {
-  installArrayAt();
   run(LightPlatform(hasSamsungPlayer ? samsungParts() : browserParts()));
 }
 

@@ -35,12 +35,7 @@ String _channelName(BaseItemDto channel) => [?channel.channelNumber, ?channel.na
 class _LivePage {
   _LivePage(this.page, this.session) {
     cursor.fit(rows: LiveWindow.rows.toDouble());
-    final keys = session.platform.playing;
     final end = PageEnd.instance.ends.listen((_) => stop(hidden: true));
-    final digits = keys.digits.listen(dial.type);
-    final controls = keys.presses.listen(_control);
-    final keyboard = _keyboard.toJS;
-    web.document.addEventListener('keydown', keyboard);
     final refresh = Timer.periodic(const Duration(seconds: 15), (_) {
       cursor.tick();
       listing?.draw(refresh: true);
@@ -52,22 +47,26 @@ class _LivePage {
         strip?.draw();
       }),
     ];
-    page.press = _press;
+    page
+      ..press = _press
+      ..control = _control
+      ..onChannel = _step
+      ..onDigit = dial.type
+      ..onHome = () {
+        if (!dial.open) listing?.now();
+      };
     page.onHide = () => stop(hidden: true);
     page.leave = () {
       for (final cancel in updates) {
         cancel();
       }
       refresh.cancel();
-      digits.cancel();
-      controls.cancel();
       end.cancel();
-      web.document.removeEventListener('keydown', keyboard);
       dial.close();
       listing?.remove();
       cursor.dispose();
       strip?.remove();
-      if (strip != null) session.player.stop();
+      if (strip != null) unawaited(session.stop());
     };
     browse(guideMode: false);
     session.liveTv.getGuideEnd().then((end) => cursor.end = end).ignore();
@@ -83,22 +82,6 @@ class _LivePage {
   _LiveStrip? strip;
   bool wasGuide = false;
 
-  void _keyboard(web.KeyboardEvent event) {
-    final code = event.keyCode;
-    if (code >= 48 && code <= 57 || code >= 96 && code <= 105) {
-      if (!event.repeat) dial.type('${code >= 96 ? code - 96 : code - 48}');
-    } else if (event.key == '.' || event.key == '-') {
-      dial.type('-');
-    } else if (code == 33 || code == 34) {
-      _step(code == 33 ? 1 : -1);
-    } else if (code == 36 && listing != null && !dial.open) {
-      listing!.now();
-    } else {
-      return;
-    }
-    event.preventDefault();
-  }
-
   void _press(Key key) {
     if (strip != null) session.player.noteActivity();
     if (dial.open) return dial.press(key);
@@ -110,10 +93,6 @@ class _LivePage {
     if (request case ControlPress(button: ControlButton.stop)) return stop();
     if (dial.open) return;
     switch (request) {
-      case ControlPress(button: ControlButton.next):
-        _step(1);
-      case ControlPress(button: ControlButton.previous):
-        _step(-1);
       case ControlPress(button: ControlButton.play || ControlButton.playPause) when listing != null:
         final channel = guide.channels.value[cursor.place.value.row];
         if (channel != null) tune(channel, playKey: true);
@@ -124,7 +103,7 @@ class _LivePage {
       case ControlPress(button: ControlButton.playPause):
         strip?.toggle();
       case ControlSkip(:final by):
-        strip?.wind(by);
+        strip?.wind(session.step(by));
       default:
         break;
     }
@@ -182,7 +161,7 @@ class _LivePage {
     // Suspend starts the parting report. Clear the queue now too, cancelling
     // any channel key still waiting for the remote to fall quiet.
     if (hidden) unawaited(session.playback.suspend());
-    unawaited(session.player.stop());
+    unawaited(session.stop());
     if (listing == null) browse(guideMode: wasGuide);
     listing!.goTo(playing.channel);
   }

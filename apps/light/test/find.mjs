@@ -170,6 +170,11 @@ async function play() {
   // The sample episode also uses a full-screen display rectangle.
   page = await openBrowser(browser, server.origin, { early: tv + "\nwebapis.avplay.setDisplayMethod = mode => check(/AUTO_ASPECT_RATIO|FULL_SCREEN/.test(mode));" });
   await signIn();
+  await bar('Search');
+  await see('.keyboard .selected');
+  await press('2');
+  assert.match(await text('.search .field'), /(?:^|\D)2$/);
+  await press('back', 'back');
   await bar('Films');
   await see('.grid .card.selected img');
   await press('down', 'down', 'down');
@@ -235,6 +240,10 @@ async function play() {
   await see('.play.selected');
   const episodesBefore = server.requests.filter(path => path.endsWith('/Episodes')).length;
   const homeBefore = server.requests.filter(path => path === '/UserItems/Resume').length;
+  await press('pause');
+  await wait('state === "PAUSED"');
+  await see('.detail .play.selected');
+  assert.match(await run('result.files[result.files.length - 1]'), /\/Audio\//);
   await press('ok');
   await wait('state === "PLAYING" && result.files[result.files.length-1].includes("/Videos/")');
   assert.equal(await run('!!document.querySelector(".music-strip")'), false);

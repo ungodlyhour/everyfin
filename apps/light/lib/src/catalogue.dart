@@ -76,7 +76,8 @@ extension Catalogue on App {
           if (old.row == j + 1) remote.row = i + 1;
           final column = old.at(j + 1);
           final id = before[j].items[column].id;
-          final found = row.items.indexWhere((item) => item.id == id);
+          final heir = id == null ? null : session.played?.heirOf(id);
+          final found = row.items.indexWhere((item) => item.id == (heir ?? id));
           remote.remember(i + 1, found < 0 ? column : found);
         }
       }
@@ -138,14 +139,18 @@ extension Catalogue on App {
       },
       (answer) {
         final (details, seasons) = answer;
-        final next = details.nextUp;
+        final episode = details.item.type == BaseItemKind.episode;
+        final following = episode && next?.id != item.id ? next : null;
+        final nextUp = details.nextUp;
         detail(
           session,
           details.item,
           back,
-          target: details.item.isHolder ? next : details.version,
+          target: details.item.isHolder ? nextUp : details.version,
+          following: following ?? details.following,
+          preferNext: following != null,
           related: seasons.isEmpty ? null : Titles(t('seasons'), seasons),
-          initial: next == null ? 0 : findSeason(seasons, next),
+          initial: nextUp == null ? 0 : findSeason(seasons, nextUp),
           place: place,
         );
       },
@@ -161,10 +166,16 @@ extension Catalogue on App {
     Titles? related,
     int initial = 0,
     DetailPlace? place,
+    BaseItemDto? following,
+    bool preferNext = false,
   }) {
     final rows = [if (related != null && related.items.isNotEmpty) related];
     final canPlay = target != null && target.canPlay && session.profile.canPlayMedia;
-    final remote = Remote([1, for (final row in rows) row.items.length]);
+    final hasNext = canPlay && following != null && platform.canOpen(following);
+    final remote = Remote([
+      hasNext ? 2 : 1,
+      for (final row in rows) row.items.length,
+    ], column: hasNext && preferNext ? 1 : 0);
     if (rows.isNotEmpty) {
       final found = rows.first.items.indexWhere((item) => item.id == place?.id);
       remote.remember(1, found >= 0 ? found : place?.column ?? initial);
@@ -174,7 +185,19 @@ extension Catalogue on App {
     void show() {
       if (played != session.played) {
         final column = rows.isEmpty ? 0 : remote.at(1);
-        title(session, item, back, place: (row: remote.row, column: column, id: rows.firstOrNull?.items[column].id));
+        final last = session.played;
+        final id = switch (item.type) {
+          BaseItemKind.season => last?.item.id,
+          BaseItemKind.series => last?.upNext?.seasonId ?? last?.item.seasonId,
+          _ => null,
+        };
+        title(
+          session,
+          item,
+          back,
+          next: last?.upNext,
+          place: (row: remote.row, column: column, id: id ?? rows.firstOrNull?.items[column].id),
+        );
         return;
       }
       final page = open('detail', back);
@@ -204,14 +227,24 @@ extension Catalogue on App {
       if (target?.episodeCode case final String code when item.type == BaseItemKind.series) {
         add(actions, 'following', '$code    ${target?.name ?? ''}');
       }
-      final cards = Cards(page, session, remote, rows, [button]);
+      final cards = Cards(page, session, remote, rows, [
+        button,
+        if (hasNext) add(actions, 'button following', t('next_episode')),
+      ]);
       cards.onAction = () {
         if (!canPlay) return back();
-        watch(session, target, () {
+        watch(session, remote.column == 1 ? following! : target, () {
           session.watched();
           show();
         });
       };
+      if (canPlay) {
+        page.control = (request) {
+          if (request case ControlPress(button: ControlButton.play || ControlButton.playPause) when remote.row == 0) {
+            cards.onAction();
+          }
+        };
+      }
       cards.onTitle = (chosen) => title(session, chosen, show, next: target);
       cards.draw();
     }

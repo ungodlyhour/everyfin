@@ -62,19 +62,24 @@ void main() {
 
   test('A held channel key keeps stepping and the number keys include the separator', () async {
     final keys = AvKeys();
-    final steps = <ControlButton>[];
+    final steps = <int>[];
+    final tracks = <ControlButton>[];
     final digits = <String>[];
-    keys.presses.listen((request) => steps.add((request as ControlPress).button));
+    keys.channels.listen(steps.add);
+    keys.presses.listen((request) => tracks.add((request as ControlPress).button));
     keys.digits.listen(digits.add);
     keys
       ..press('ChannelUp')
       ..press('ChannelUp', repeat: true)
       ..press('ChannelDown')
+      ..press('MediaTrackNext')
+      ..press('MediaTrackPrevious')
       ..press('1')
       ..press('Minus')
       ..press('2');
     await pumpEventQueue();
-    expect(steps, [ControlButton.next, ControlButton.next, ControlButton.previous]);
+    expect(steps, [1, 1, -1]);
+    expect(tracks, [ControlButton.next, ControlButton.previous]);
     expect(digits, ['1', '-', '2']);
   });
 

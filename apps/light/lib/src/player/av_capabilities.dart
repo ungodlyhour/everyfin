@@ -51,6 +51,7 @@ class AvCapabilities {
       segmentAudioCodecs: _sounds,
       surroundCodec: 'ac3',
       opensPieceLists: true,
+      overshoots: true,
       canSeekGrowing: true,
       maxStreams: 32,
       // Cropping with setVideoRoi is for signage only.

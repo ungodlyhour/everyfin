@@ -59,9 +59,13 @@ class SignInCheck implements ApiTransport {
   }
 }
 
-/// Playback.stop can return before the last turn on the device has finished.
-Future<void> endPlayer(QueuePlayer player) async {
-  await player.close();
-  await player.playback.closed;
+/// Only a change of person needs to wait for the last turn on the shared device.
+Future<void> endPlayer(QueuePlayer player, {bool close = true}) async {
+  if (close) {
+    await player.close();
+    await player.playback.closed;
+  } else {
+    await player.stop();
+  }
   await player.playback.reported.timeout(lastReportLimit, onTimeout: () {});
 }

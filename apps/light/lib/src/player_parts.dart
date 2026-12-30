@@ -1,6 +1,8 @@
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'player/av_keys.dart';
+
 typedef NewPlanner =
     PlaybackPlanner Function({
       required JellyfinClient client,
@@ -17,8 +19,7 @@ class PlayerParts {
     required this.capabilities,
     this.newPlanner = PlaybackPlanner.new,
     this.lists,
-    this.presses = const Stream.empty(),
-    this.digits = const Stream.empty(),
+    required this.keys,
   });
 
   final VideoPlayer player;
@@ -26,7 +27,5 @@ class PlayerParts {
   final NewPlanner newPlanner;
   final PlaylistRelay? lists;
 
-  /// The buttons of a remote for pausing and winding.
-  final Stream<ControlRequest> presses;
-  final Stream<String> digits;
+  final AvKeys keys;
 }

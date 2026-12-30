@@ -1,0 +1,300 @@
+// Run like pages.mjs. With WATCH_MEASURE set, use a trial build and its own hands.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { openBrowser } from '../../../tool/cast_page/browser.mjs';
+import { serve } from './server.mjs';
+import { television, watchAnswers, watchLibrary } from './watch_tv.mjs';
+
+const measuring = !!process.env.WATCH_MEASURE;
+const requests = [];
+let account;
+const server = await serve(process.env.LIGHT_BUILD, measuring ? 8231 : 0, {
+  prepare(recorded) {
+    watchLibrary(recorded);
+    account = 'everyfin-light:' + recorded.server.Id + '/' + recorded.people[0].Id;
+  },
+  reply: watchAnswers(requests),
+});
+const page = await openBrowser(process.env.BROWSER, server.origin, {
+  early: '(' + television + ')(' + measuring + ',' + JSON.stringify(account) + ')',
+  more: ['--disable-dev-shm-usage', '--enable-precise-memory-info', '--disable-background-networking'],
+});
+const run = page.run;
+const keys = { Enter: 13, Escape: 27, Left: 37, Up: 38, Right: 39, Down: 40 };
+async function keyEvent(name, type, autoRepeat = false) {
+  const key = keys[name] >= 37 ? 'Arrow' + name : name;
+  await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: keys[name] || 0, autoRepeat });
+}
+async function press(...names) {
+  for (const name of names) {
+    await keyEvent(name, 'keyDown');
+    await keyEvent(name, 'keyUp');
+  }
+}
+async function type(text) {
+  for (const key of text) {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+  }
+}
+async function wait(condition, limit = 5000) {
+  const end = Date.now() + limit;
+  do {
+    if (await run(condition)) return;
+    if (page.problems.length) throw Error(page.problems.join('\n'));
+    await run('new Promise(requestAnimationFrame)');
+  } while (Date.now() < end);
+  throw Error('Not seen: ' + condition);
+}
+const see = selector => wait(`!!document.querySelector('${selector}')`);
+const text = selector => run(`document.querySelector('${selector}').innerText`);
+const shot = async name => {
+  if (process.env.LIGHT_SHOTS) await page.shoot(process.env.LIGHT_SHOTS + '/' + name + '.png');
+};
+async function advance(ms) {
+  const end = await run('performance.now()') + ms;
+  for (let i = 0; i < 1000; i++) if (!await run(`advance(${end})`)) return;
+  throw Error('The clock did not stop');
+}
+
+async function checkFilm() {
+  await press('Enter');
+  await see('.detail .play.selected');
+  await run('tv.offset = 1');
+  await press('Enter');
+  await wait("tv.state === 'playing'");
+  await run('tv.offset = 0; tv.move(18000)');
+  await advance(3000);
+  await press('Up');
+  await see('.has-bar');
+  assert.match(await text('.transport'), /Spring/);
+  assert.match(await text('.transport'), /Ends at \d\d:\d\d/);
+  assert.equal(await text('.place'), '0:18');
+  assert.equal(await text('.length'), '/   2:00:00');
+  await advance(4100);
+  assert.equal(await run("!!document.querySelector('.has-bar')"), false);
+  await press('ChannelUp', 'ChannelDown');
+  assert.equal(await run('tv.time'), 18000);
+  assert.equal(await run("!!document.querySelector('.has-bar')"), false);
+  await press('MediaFastForward');
+  assert.equal(await text('.place'), '0:25');
+  await press('MediaRewind');
+  assert.equal(await text('.place'), '0:20');
+  await press('Escape');
+  const before = await run('tv.times.length');
+  await press('Right', 'Right', 'MediaFastForward', 'MediaRewind', 'Left');
+  assert.equal(await text('.place'), '0:29');
+  await see('.tile:not([hidden])');
+  await shot('mark');
+  assert.equal(await run('tv.times.length'), before);
+  await advance(450);
+  assert.equal(await run('tv.times.length'), before + 1);
+  assert.equal(await run('tv.time'), 29000);
+  await press('Left', 'Escape');
+  await advance(500);
+  assert.equal(await run('tv.time'), 29000);
+  await press(...Array(9).fill('Right'), 'Enter');
+  await run('tv.move(93000)');
+  await advance(500);
+  await see('.offer:not([hidden])');
+  assert.equal(await text('.offer'), 'Skip intro');
+  await advance(8100);
+  assert.ok(await run("document.querySelector('.offer').hidden"));
+  await press('Up');
+  await see('.offer:not([hidden])');
+  await press('Enter');
+  assert.equal(await run('tv.time'), 110000);
+  await run('tv.move(111000)');
+  await advance(500);
+  await run('tv.move(120000)');
+  await advance(500);
+  await press('Enter');
+  assert.equal(await run('tv.state'), 'paused');
+  await advance(60500);
+  await press('Enter');
+  assert.equal(await run('tv.time'), 117000);
+  await run('tv.move(118000)');
+  await advance(500);
+  await run('visible(false)');
+  await wait("tv.state === 'none'");
+  await run('tv.offset = -1; visible(true)');
+  await wait("tv.state === 'ready' || tv.state === 'paused'");
+  await see('.has-bar .paused');
+  assert.equal(await run('tv.time'), 117999);
+  await run('tv.offset = 0');
+  await press('Enter');
+  await wait("tv.state === 'playing'");
+  await press('Down', 'Enter', 'Down', 'Enter');
+  assert.equal(await run('tv.audio'), 2);
+  await press('Down', 'Right', 'Right', 'Enter', 'Down', 'Enter');
+  assert.deepEqual(await run('tv.frames.slice(-1)[0]'), [0, 0, 1920, 1080]);
+  await press('Down', 'Right', 'Right', 'Right', 'Enter');
+  await see('.watch-info');
+  assert.match(await text('.watch-info'), /original file/);
+  await press('Down', 'Right', 'Right', 'Right', 'Enter');
+  await press('Down', 'Right', 'Enter', 'Down', 'Enter');
+  await wait("document.querySelector('.lower').textContent === 'Across the river'");
+  assert.equal(await run("getComputedStyle(document.querySelector('.captions')).fontSize"), '67.5px');
+  assert.equal(await run("getComputedStyle(document.querySelector('.captions')).color"), 'rgb(255, 228, 92)');
+  await shot('controls');
+  await run("window.words = document.querySelector('.lower span')");
+  await press('Down', 'Right', 'Enter');
+  await press(...Array(10).fill('Down'));
+  assert.ok(await run("words === document.querySelector('.lower span')"));
+  await shot('tracks');
+  assert.match(await text('.drawer .selected'), /Dialogue 11/);
+  assert.ok(await run("document.querySelector('.drawer .selected').getBoundingClientRect().bottom < innerHeight"));
+  await press('MediaPause', 'Escape', 'Escape');
+  assert.equal(await run('tv.state'), 'paused');
+  await press(...Array(19).fill('Left'), 'Enter');
+  await wait("document.querySelector('.lower').textContent === 'In the valley'");
+  assert.match(await text('.upper'), /Above\s+the hills/);
+  await advance(9000);
+  assert.equal(await text('.lower'), 'In the valley');
+  await press('Right', 'Enter');
+  assert.equal(await text('.lower'), 'Across the river');
+  await press('Down', 'Right', 'Enter', 'Up', 'Enter');
+  assert.equal(await text('.lower'), '');
+  await keyEvent('Right', 'keyDown');
+  for (let i = 0; i < 9; i++) {
+    await keyEvent('Right', 'keyDown', true);
+    await advance(180);
+  }
+  assert.match(await text('.aim'), /›/);
+  await keyEvent('Right', 'keyUp');
+  assert.ok(await run('tv.time < 32000'));
+  await press('Enter');
+  assert.ok(await run('tv.time > 60000'));
+  await press('Down', 'Right', 'Enter', ...Array(13).fill('Down'), 'Enter');
+  await wait("tv.opens.some(url => url.includes('.m3u8'))");
+  const request = requests.at(-1);
+  assert.equal(request.SubtitleStreamIndex, 15);
+  assert.ok(request.DeviceProfile.SubtitleProfiles.some(s => s.Format === 'pgssub' && s.Method === 'Encode'));
+  await press('Escape');
+  await see('.detail .play.selected');
+  console.log('Passed controls, winding, intro, long pause, return, tracks and timed subtitles');
+}
+
+async function checkClose() {
+  await press('Enter');
+  await wait("tv.state === 'playing'");
+  await run('tv.hold = true');
+  await press('Right', 'Enter');
+  await wait('!!tv.reply');
+  await press('Escape');
+  await see('.detail .play.selected');
+  const before = await run('tv.opens.length');
+  await press('Enter');
+  await see('.watch');
+  assert.equal(await run('tv.opens.length'), before);
+  await run('tv.hold = false; tv.reply()');
+  await wait(`tv.opens.length === ${before + 1} && tv.state === 'playing'`);
+  await run('tv.move(tv.time + 100)');
+  await advance(12500);
+  await wait(`tv.opens.length === ${before + 2}`);
+  await advance(12500);
+  await wait("document.body.innerText.includes('Try again')");
+  assert.match(await text('.watch-message'), /Spring didn't start playing/);
+  await press('Enter');
+  await wait("tv.state === 'playing'");
+  await press('MediaStop');
+  await see('.detail .play.selected');
+  assert.deepEqual(await run('tv.invalid'), []);
+  assert.equal(await run('tv.opens.length'), await run('tv.closes'));
+  console.log('Passed leaving during a jump, a frozen start and Try again');
+}
+
+async function checkEpisodes() {
+  await press('Escape', 'Down', 'Down', 'Enter');
+  await see('.detail .play.selected');
+  await press('Down', 'Enter');
+  await see('.detail .card.selected');
+  assert.match(await text('.card.selected'), /Gran Dillama/);
+  await press('Enter');
+  await see('.detail .play.selected');
+  await press('Enter');
+  await wait("tv.state === 'playing'");
+  await press('Down', 'Enter', 'Down', 'Enter');
+  assert.equal(await run('tv.audio'), 2);
+  await press('Down', 'Right', 'Enter', 'Down', 'Enter');
+  await wait("document.querySelector('.lower').textContent.length > 0");
+  await press('ChannelUp');
+  assert.equal(await run('tv.state'), 'playing');
+  assert.match(await text('.watch-title'), /Gran Dillama/);
+  await run('tv.end()');
+  await wait("document.body.innerText.includes('Llamigos')");
+  await press('MediaPause');
+  await advance(9000);
+  assert.equal(await run('tv.state'), 'none');
+  await press('MediaTrackNext');
+  await wait("tv.state === 'playing'");
+  await wait("document.querySelector('.lower').textContent.length > 0");
+  assert.ok(server.requests.some(p => p.includes('/Subtitles/30/')));
+  assert.ok(requests.some(request => request.AudioStreamIndex === 22));
+  await press('Up');
+  assert.match(await text('.watch-title'), /Llamigos/);
+  await press('Escape');
+  await see('.detail .following.selected');
+  await press('MediaPlay');
+  await wait("tv.state === 'playing'");
+  await press('Up');
+  assert.match(await text('.watch-title'), /Llamigos/);
+  await press('Escape');
+  await see('.detail .following.selected');
+  await press('Escape');
+  await see('.detail .card.selected');
+  assert.match(await text('.card.selected'), /Llamigos/);
+  console.log('Passed next episode and remembered subtitles with different stream numbers');
+}
+
+try {
+  await see('.address input.selected');
+  if (measuring) await page.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await type(server.origin);
+  await press('Enter', 'Enter');
+  await see('.sign-in .button.selected');
+  await press('Down');
+  await type('Alex');
+  await press('Enter');
+  await type('films');
+  await press('Enter', 'Enter');
+  await see('.home .card.selected');
+  if (measuring) {
+    const samples = [];
+    const end = Date.now() + 220000;
+    while (!server.reports.some(r => r.step === 'end') && Date.now() < end) {
+      if (process.env.WATCH_MEMORY && server.reports.length) {
+        const stat = readFileSync('/sys/fs/cgroup/memory.stat', 'utf8');
+        const used = name => Number(new RegExp('^' + name + ' (\\d+)', 'm').exec(stat)[1]);
+        samples.push({ at: await run('performance.now()'), bytes: used('anon') + used('shmem') });
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const report = server.reports.find(r => r.step === 'watch');
+    assert.ok(report && !report.stopped, JSON.stringify(report));
+    assert.deepEqual(report.errors, []);
+    assert.equal(report.words, true);
+    assert.equal(report.arrows.hits, 10);
+    assert.equal(report.jumps.length, 10);
+    assert.ok(report.jumps.every(jump => jump.ms > 0));
+    assert.equal(await run('tv.times.length'), 11); // Resume and ten separate jumps.
+    assert.equal(server.requests.filter(p => p.includes('/Trickplay/')).length, 1);
+    if (samples.length) {
+      const before = samples.filter(s => s.at <= report.film.at).at(-1);
+      const peak = Math.max(...samples.filter(s => s.at > report.film.at && s.at <= report.withControls.at).map(s => s.bytes));
+      console.log(JSON.stringify({ before, peak, extraMiB: (peak - before.bytes) / 1048576 }));
+    }
+  } else {
+    await checkFilm();
+    await checkClose();
+    await checkEpisodes();
+  }
+  assert.deepEqual(page.problems, []);
+} catch (error) {
+  console.error(await run('document.body.innerText.slice(0,650)'), await run('[tv.state,tv.time,tv.times,tv.invalid,tv.opens.length]'), page.problems, page.logged.slice(-4), server.requests.slice(-8));
+  await shot('failure');
+  throw error;
+} finally {
+  await page.close();
+  server.close();
+}

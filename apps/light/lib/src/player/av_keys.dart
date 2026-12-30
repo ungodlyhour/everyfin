@@ -15,11 +15,13 @@ class AvKeys {
     'MediaPlay': ControlButton.play,
     'MediaPause': ControlButton.pause,
     'MediaStop': ControlButton.stop,
-    'ChannelUp': ControlButton.next,
-    'ChannelDown': ControlButton.previous,
+    'MediaTrackNext': ControlButton.next,
+    'MediaTrackPrevious': ControlButton.previous,
   };
   static final names = {
     ..._buttons.keys,
+    'ChannelUp',
+    'ChannelDown',
     'MediaRewind',
     'MediaFastForward',
     'Minus',
@@ -28,6 +30,8 @@ class AvKeys {
 
   final Duration Function() _now;
   final _presses = StreamController<ControlRequest>.broadcast();
+  final _channels = StreamController<int>.broadcast();
+  Stream<int> get channels => _channels.stream;
   final _digits = StreamController<String>.broadcast();
   Stream<ControlRequest> get presses => _presses.stream;
   Stream<String> get digits => _digits.stream;
@@ -37,7 +41,11 @@ class AvKeys {
 
   bool press(String name, {bool media = false, bool repeat = false}) {
     if (!names.contains(name)) return false;
-    if (repeat && name != 'ChannelUp' && name != 'ChannelDown') return true;
+    if (name == 'ChannelUp' || name == 'ChannelDown') {
+      _channels.add(name == 'ChannelUp' ? 1 : -1);
+      return true;
+    }
+    if (repeat) return true;
     final now = _now();
     _recent.removeWhere((key) => now - key.time >= _echo);
     final echo = _recent.indexWhere((key) => key.media != media && _same(key.name, name));

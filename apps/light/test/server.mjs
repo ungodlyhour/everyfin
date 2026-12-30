@@ -7,7 +7,7 @@ import { liveServer } from './live_server.mjs';
 const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', png: 'image/png', woff2: 'font/woff2' };
 
 /** The site's sample library, with two ways in and a server that never answers. */
-export async function serve(folder, port = 0) {
+export async function serve(folder, port = 0, { prepare, reply } = {}) {
   const recorded = JSON.parse(readFileSync('site/try/library.json'));
   // Leave four moves down and one across the second row after removing music and live TV.
   const films = recorded.views.find(view => view.CollectionType === 'movies');
@@ -25,6 +25,7 @@ export async function serve(folder, port = 0) {
   }
   for (const song of recorded.items.filter(item => item.Type === 'Audio')) song.HasLyrics = true;
   Object.assign(recorded.display.CustomPrefs, { homesection5: 'latestmedia', homesection6: 'nextup' });
+  prepare?.(recorded);
   const server = new Server(recorded, { readFile: async () => null, placeOf: file => file });
   const live = liveServer(recorded, server);
   server.people[0].password = 'films';
@@ -56,6 +57,7 @@ export async function serve(folder, port = 0) {
     for await (const part of request) raw += part;
     const body = raw && JSON.parse(raw);
     if (live.answer(path, search, body, json, send)) return;
+    if (reply?.({ path, search, body, send, json, server })) return;
     if (path === '/report') {
       state.reports.push(body);
       console.log(JSON.stringify(body));

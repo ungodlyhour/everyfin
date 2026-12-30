@@ -129,28 +129,12 @@ class MusicStrip {
     return true;
   }
 
-  bool mediaKey(String key) {
-    if (!visible) return false;
-    final button = switch (key) {
-      'MediaTrackNext' => ControlButton.next,
-      'MediaTrackPrevious' => ControlButton.previous,
-      'MediaPlayPause' => ControlButton.playPause,
-      'MediaPause' => ControlButton.pause,
-      'MediaPlay' => ControlButton.play,
-      'MediaStop' => ControlButton.stop,
-      _ => null,
-    };
-    if (button == null) return false;
-    control(ControlPress(button));
-    return true;
-  }
-
   void control(ControlRequest request) {
     if (!visible) return;
     final player = session.player;
     switch (request) {
       case ControlPress(button: ControlButton.stop):
-        player.stop();
+        unawaited(session.stop());
       case ControlPress(button: ControlButton.pause):
         player.pause();
       case ControlPress(button: ControlButton.play):
@@ -168,7 +152,7 @@ class MusicStrip {
       case ControlPress(button: ControlButton.shuffle):
         player.queue.toggleShuffle();
       case ControlSkip(:final by):
-        player.seekBy(by);
+        player.seekBy(session.step(by));
       default:
         break;
     }
@@ -176,11 +160,11 @@ class MusicStrip {
   }
 
   void hide() {
-    if (visible) session.suspendMusic();
+    if (visible) session.suspend();
   }
 
   void resume() {
-    if (visible) unawaited(session.resumeMusic());
+    if (visible) unawaited(session.resume());
   }
 
   void dispose() {

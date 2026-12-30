@@ -22,12 +22,12 @@ class Session {
   final SignInCheck _signIn;
   JellyfinClient get client => _signIn.client;
   List<BaseItemDto> views = [];
-  int played = 0;
+  LastPlayed? played;
   Future<void>? refreshingHome;
   bool hidden = false;
 
   void watched() {
-    played++;
+    played = player.lastPlayed.value;
     final refresh = refreshingHome = home.shelves.renew();
     refresh.whenComplete(() {
       if (refreshingHome == refresh) refreshingHome = null;
@@ -158,6 +158,7 @@ class Session {
     relay: platform.playing.lists,
     logger: platform.log,
     files: platform.network,
+    subtitleLook: Observable(SubtitleLook.own),
     background: const PageBackground(),
     now: platform.clock.steadyNow,
     streams: _streams,
@@ -180,11 +181,15 @@ class Session {
 
   Future<void>? _suspending;
 
-  void suspendMusic() {
+  Duration step(Duration by) => by.isNegative ? -profile.skipBackLength : profile.skipForwardLength;
+
+  Future<void> stop() => endPlayer(player, close: false);
+
+  void suspend() {
     _suspending ??= player.suspend().whenComplete(() => _suspending = null);
   }
 
-  Future<void> resumeMusic() async {
+  Future<void> resume() async {
     await _suspending;
     if (!hidden && _ending == null) player.resume();
   }

@@ -13,5 +13,10 @@ line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")'
 # Each has a browser and a server of its own.
 node $line apps/light/test/find.mjs &
 find=$!
-node $line apps/light/test/pages.mjs
-wait $find
+node $line apps/light/test/watch_pages.mjs &
+watch=$!
+status=0
+node $line apps/light/test/pages.mjs || status=$?
+wait "$find" || status=$?
+wait "$watch" || status=$?
+exit "$status"

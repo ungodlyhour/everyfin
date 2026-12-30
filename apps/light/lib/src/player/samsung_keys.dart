@@ -66,6 +66,8 @@ AvKeys _register() {
     'play': 'MediaPlay',
     'pause': 'MediaPause',
     'stop': 'MediaStop',
+    'nexttrack': 'MediaTrackNext',
+    'previoustrack': 'MediaTrackPrevious',
     'seekbackward': 'MediaRewind',
     'seekforward': 'MediaFastForward',
   };

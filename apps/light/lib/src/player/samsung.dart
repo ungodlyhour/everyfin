@@ -61,6 +61,9 @@ void installArrayAt() {
 AvPlayer _attach() {
   final native = _ask(() => _native);
   final player = AvPlayer(native == null ? null : _Samsung(native));
+  if (const String.fromEnvironment('MEASURE') != '') {
+    player.onFirstMovement = () => web.document.querySelector('.watch')?.classList.add('moving');
+  }
   void visibility(web.Event? _) => player.setHidden(web.document.hidden);
   web.document.addEventListener('visibilitychange', visibility.toJS);
   web.window.addEventListener('pagehide', ((web.Event _) => player.rest()).toJS);

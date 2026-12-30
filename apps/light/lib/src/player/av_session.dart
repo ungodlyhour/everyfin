@@ -31,6 +31,9 @@ class AvSession implements PlayerSession {
   PlayerException? _problem;
   Completer<void>? _visible;
   Completer<void>? _pending;
+  Completer<void>? _releaseAfter;
+  Completer<void>? _released;
+  Timer? _limit;
   int _generation = 0;
   bool _openNow = false;
   bool _prepared = false;
@@ -41,6 +44,8 @@ class AvSession implements PlayerSession {
   bool _checkingTracks = false;
   bool _buffering = false;
   bool _moved = false;
+  Duration _beganAt = Duration.zero;
+  int? _preparedAt;
   final _sinceOpen = Stopwatch()..start();
   Duration? _firstMovement;
   Timer? _watch;
@@ -82,7 +87,23 @@ class AvSession implements PlayerSession {
     }
   }
 
-  void _open() {
+  Future<void> _open() async {
+    if (_owner._closing case final closing?) {
+      final released = closing._released!;
+      if (released.isCompleted) {
+        // The TV may have gone quiet without telling us the jump ended.
+        closing._tryClose();
+      } else {
+        await released.future;
+      }
+      _check();
+      if (_visible != null) return;
+      if (_owner._closing != null) {
+        const problem = PlayerException('AVPlayBusy');
+        _fail(problem);
+        throw problem;
+      }
+    }
     final generation = _generation;
     bool here() => generation == _generation;
     _openNow = true;
@@ -150,7 +171,14 @@ class AvSession implements PlayerSession {
     if (_problem case final problem?) throw problem;
   }
 
-  /// No other native call while a seek owns the decoder. Close can always break the wait.
+  /// The caller can leave before the TV answers. Only that answer may finish a deferred close.
+  void _answered(Completer<void> answer) {
+    if (_releaseAfter == answer) {
+      _releaseAfter = null;
+      _tryClose();
+    }
+  }
+
   Future<void> _wait(
     void Function(void Function() done, void Function(String) failed) begin, {
     required Duration limit,
@@ -164,9 +192,11 @@ class AvSession implements PlayerSession {
     try {
       begin(
         () {
+          _answered(answer);
           if (!answer.isCompleted) answer.complete();
         },
         (name) {
+          _answered(answer);
           if (!answer.isCompleted) answer.completeError(_error(name));
         },
       );
@@ -187,7 +217,11 @@ class AvSession implements PlayerSession {
           await visible.future;
           continue;
         }
-        if (!_openNow) _open();
+        if (!_openNow) {
+          await _open();
+          _check();
+          if (!_openNow) continue;
+        }
         if (_prepared && !_ready) {
           await _load();
           if (!_openNow) continue;
@@ -225,8 +259,13 @@ class AvSession implements PlayerSession {
       _measure();
       _check();
       if (_position > Duration.zero && (!growing || _prepared)) {
+        _preparedAt = _position.inMilliseconds;
         await _jump(_position, Duration.zero, Duration.zero);
+      } else if (growing) {
+        // A channel can open well into the list without a seek.
+        _position = Duration(milliseconds: _try(_av.getCurrentTime) ?? _position.inMilliseconds);
       }
+      _beganAt = _position;
     } on PlayerException catch (error) {
       _fail(error);
       rethrow;
@@ -270,6 +309,7 @@ class AvSession implements PlayerSession {
         return;
       }
       _playing = true;
+      _preparedAt = null;
       _paused = false;
       _av.play();
       _check();
@@ -323,10 +363,13 @@ class AvSession implements PlayerSession {
       }
     }
     if (!_moved) {
-      _watch?.cancel();
+      if (_firstMovement == null) _owner.onFirstMovement?.call();
       _firstMovement ??= _sinceOpen.elapsed;
+      if (at - _beganAt >= const Duration(seconds: 1)) {
+        _watch?.cancel();
+        _moved = true;
+      }
     }
-    _moved = true;
     _position = at;
   }
 
@@ -351,12 +394,18 @@ class AvSession implements PlayerSession {
 
   @override
   Future<void> seek(Duration position, {Duration early = Duration.zero, Duration late = Duration.zero}) =>
-      _run(() => _jump(position, early, late));
+      _run(() async {
+        // Core confirms the start it gave prepare. The nearest picture may be a little to either side.
+        final prepared = _preparedAt;
+        _preparedAt = null;
+        if (prepared != position.inMilliseconds) await _jump(position, early, late);
+      });
 
   Future<void> _jump(Duration position, Duration early, Duration late) async {
     _requireReady();
     if (position.isNegative) throw const PlayerException('Before the beginning');
     final target = position.inMilliseconds;
+    final before = _try(_av.getCurrentTime);
     if (growing) {
       final window = _window();
       if (window != null && (target < window.start || target > window.end)) {
@@ -364,7 +413,7 @@ class AvSession implements PlayerSession {
       }
     } else {
       if (position > (_length ?? position)) throw const PlayerException('Past the end');
-      if (position == _position && _try(_av.getCurrentTime) == target) return;
+      if (position == _position && before == target) return;
     }
     _watch?.cancel();
     try {
@@ -375,11 +424,17 @@ class AvSession implements PlayerSession {
       );
       _requireReady();
       final actual = _av.getCurrentTime();
-      if (!_moved && !_prepared && actual == 0 && target > 0) throw _still;
-      if (actual < target - early.inMilliseconds || actual > target + late.inMilliseconds) {
+      if (!_prepared && actual == 0 && target > 1) throw _still;
+      // Core corrects the landing for a film it planned. A standalone seek or a live window
+      // still needs the requested latitude. No movement at all is a refusal in either case.
+      final canCorrect = !_prepared || (_offer != null && !growing);
+      if ((!canCorrect || actual == before) &&
+          (actual - target).abs() > 1 &&
+          (actual < target - early.inMilliseconds || actual > target + late.inMilliseconds)) {
         throw const PlayerException('Missed seek');
       }
       _position = Duration(milliseconds: actual);
+      _beganAt = _position;
       _words?.add([InnerJump(_position)]);
     } finally {
       _place();
@@ -522,19 +577,43 @@ class AvSession implements PlayerSession {
     _watch?.cancel();
     if (_pending case final pending? when !pending.isCompleted) pending.completeError(cause);
     _ready = _playing = _paused = _buffering = _moved = false;
+    _preparedAt = null;
     _sent = null;
     _mode = null;
     _audio = null;
     _text = const [];
     if (_openNow) {
       _openNow = false;
-      _try(_av.stop);
-      _try(_av.close);
+      if (!_tryClose()) {
+        _releaseAfter = _pending;
+        _owner._closing = this;
+        final closing = _released = Completer<void>();
+        _limit = Timer(seekLimit, () {
+          if (!_tryClose()) closing.complete();
+        });
+      }
     }
+  }
+
+  bool _tryClose() {
+    _try(_av.stop);
+    try {
+      _av.close();
+    } on Object {
+      return false;
+    }
+    _limit?.cancel();
+    _releaseAfter = null;
+    final closing = _released;
+    _released = null;
+    _owner._closing = null;
+    if (closing != null && !closing.isCompleted) closing.complete();
+    return true;
   }
 
   void _fail(PlayerException problem) {
     if (_problem != null) return;
+    if (problem == _still) _owner._frozen = _offer?.item;
     if (!_isLive && !_moved && (problem == _still || _offer?.retry == true)) _owner._stalled = _offer;
     _finish(problem, _prepared ? PlayerFailed(problem.reason, isRefusal: problem.isRefusal) : null);
   }

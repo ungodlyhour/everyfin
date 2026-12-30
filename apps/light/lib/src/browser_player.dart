@@ -4,11 +4,12 @@ import 'dart:js_interop';
 import 'package:core/core.dart';
 import 'package:web/web.dart' as web;
 
+import 'player/av_keys.dart';
 import 'player_parts.dart';
 
 PlayerParts browserParts() {
   final player = BrowserPlayer();
-  return PlayerParts(player: player, capabilities: player.capabilities);
+  return PlayerParts(player: player, capabilities: player.capabilities, keys: AvKeys());
 }
 
 /// For trying the pages on a computer. Only whole files the browser itself can play.

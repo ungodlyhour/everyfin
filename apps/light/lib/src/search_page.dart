@@ -213,6 +213,7 @@ extension Find on App {
         results?.dispose();
       };
       page.onDigit = (value) {
+        if (value == '-') return;
         useNumbers = true;
         digit(value);
       };

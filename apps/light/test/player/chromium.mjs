@@ -82,6 +82,10 @@ async function run(name, failures = false) {
     assert.equal(await evaluate('document.querySelectorAll("object").length'), 1);
     assert.deepEqual(await centre(), [21, 190, 85, 255]);
     await advance(52000);
+  } else {
+    // Reading a Response body can finish on a later browser turn. Only then
+    // does the player schedule preparation on the test clock.
+    while (!await evaluate('result.status || result.errors.length')) await advance(1000);
   }
   const result = await evaluate('result');
   console.log(name, failures ? 'with failures' : 'normal', JSON.stringify(result.report || result.status));
