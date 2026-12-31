@@ -36,18 +36,6 @@ import 'request_actions.dart';
 void openRequests(BuildContext context, {required RequestFilter filter}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(RequestListScreen(filter: filter))));
 
-/// The lists there are for someone.
-List<RequestFilter> requestFiltersOf(SeerrPerson? person) => [
-  for (final filter in RequestFilter.values)
-    if (filter.allows(person)) filter,
-];
-
-String describeFilter(RequestFilter filter) => switch (filter) {
-  RequestFilter.waiting => t('waiting'),
-  RequestFilter.all => t('all'),
-  RequestFilter.own => t('yours'),
-};
-
 /// Requests under each other, with who asked and what became of it.
 class RequestListScreen extends StatefulWidget {
   const RequestListScreen({super.key, required this.filter});
@@ -89,7 +77,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
   }
 
   void _openLists() {
-    _lists = {for (final filter in requestFiltersOf(_session.seerr.person)) filter: _session.discover.openList(filter)};
+    _lists = {for (final filter in RequestFilter.of(_session.seerr.person)) filter: _session.discover.openList(filter)};
   }
 
   void _renew(RequestFilter filter, PagedList<RequestEntry> list) {

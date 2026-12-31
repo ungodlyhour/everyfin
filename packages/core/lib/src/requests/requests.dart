@@ -26,6 +26,12 @@ enum RequestFilter {
   all,
   own;
 
+  /// The lists there are for someone.
+  static List<RequestFilter> of(SeerrPerson? person) => [
+    for (final filter in values)
+      if (filter.allows(person)) filter,
+  ];
+
   bool allows(SeerrPerson? person) => switch (this) {
     waiting => person?.canDecide ?? false,
     all => person?.canSeeOthers ?? false,

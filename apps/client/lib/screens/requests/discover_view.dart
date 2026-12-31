@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:core/request_words.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
@@ -101,7 +102,7 @@ class _DiscoverViewState extends State<DiscoverView> {
 
   /// The rows of requests are only there while they have something new. This leads to the lists at any time.
   Section _requestsSection(BuildContext context) {
-    final filters = requestFiltersOf(_session.seerr.person);
+    final filters = RequestFilter.of(_session.seerr.person);
     final isOnlyOwn = filters.length == 1;
     return buttonSection(
       context,

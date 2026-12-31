@@ -46,6 +46,12 @@ String describeRefusal(Refusal reason) => switch (reason) {
   Refusal.silent => t('request_error_silent'),
 };
 
+String describeFilter(RequestFilter filter) => switch (filter) {
+  RequestFilter.waiting => t('waiting'),
+  RequestFilter.all => t('all'),
+  RequestFilter.own => t('yours'),
+};
+
 /// Null for someone without a limit.
 String? describeAllowance(Allowance allowance, {required bool isSeries}) => switch (allowance) {
   Allowance(:final int limit, :final int left) => t('request_left', {
