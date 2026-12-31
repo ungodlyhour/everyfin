@@ -144,7 +144,7 @@ def read(client=CLIENT):
             sizes[name] = dict(w=float(w), h=float(h))
         else:
             sizes[name] = float(require(r"\d+(?:\.\d+)?", value, name)[0])
-    constants = (client / "constants.dart").read_text()
+    constants = (client / "constants.dart").read_text() + CONSTANTS.read_text()
     for name in ("backdropDelay", "backdropFade", "focusDuration", "scrollDuration", "searchDelay"):
         m = re.search(r"^const " + name + r" = Duration\(milliseconds: (\d+)\);$", constants, re.M)
         if not m:

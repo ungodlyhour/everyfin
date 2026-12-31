@@ -241,6 +241,24 @@ void main() {
       await time.pass(waitAgainDelay);
       expect(ctx.boxes.met, isEmpty);
     });
+
+    test('comes back at once where the line was good for a while, because the code is still on the screen', () async {
+      final ctx = _Context()..boxes.hasMeeting = true;
+      final time = FakeTime();
+      await time.run(ctx.sut.start);
+      final before = ctx.code;
+      await time.pass(waitAgainDelay);
+
+      ctx.boxes.met.values.single.breakOff();
+      await time.pass(Duration.zero);
+
+      expect(ctx.boxes.met, hasLength(1));
+      expect(ctx.code, same(before));
+      ctx.boxes.met.values.single.breakOff();
+      await time.pass(waitAgainDelay ~/ 2);
+      expect(ctx.boxes.met, isEmpty, reason: 'one that breaks each time is not tried without a rest');
+      ctx.sut.stop();
+    });
   });
 
   group('sendHome', () {

@@ -23,6 +23,9 @@ void main() {
     'keyHeight': 52,
     'albumSize': 300,
     'requestWidth': 585,
+    'entryLeft': 110,
+    'entrySpace': 70,
+    'serverSide': 450,
     'splitCover': 176,
     'splitLeast': 50,
     'playingCover': 430,
@@ -47,7 +50,7 @@ void main() {
       [sizes['playingCover'], sizes['songSide'], sizes['songBeside'], sizes['songTimeline']],
       [286, 206, 350, 912],
     );
-    expect(sizes['requestWidth'], 729);
+    expect([sizes['requestWidth'], sizes['serverSide']], [729, 333]);
     expect(sizes['backdrop'], usual['backdrop']);
     expect(sizes['growth'], 1);
     expect(sizes['navHeight'], 44);

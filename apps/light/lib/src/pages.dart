@@ -13,13 +13,14 @@ import 'package:core/title_words.dart';
 import 'package:core/track_words.dart';
 import 'package:core/web.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
-import 'package:jellyfin_api/web.dart' show PageEnd;
+import 'package:jellyfin_api/web.dart' show PageEnd, WebSocketConnector;
 import 'package:web/web.dart' as web;
 
 import 'library_grid.dart';
 import 'live_rules.dart';
 import 'look.dart';
 import 'music_rest.dart';
+import 'network.dart' show WebLetterBoxes;
 import 'platform.dart';
 import 'player/av_player.dart';
 import 'remote.dart';
@@ -30,6 +31,7 @@ part 'accounts.dart';
 part 'catalogue.dart';
 part 'collection.dart';
 part 'details.dart';
+part 'entry.dart';
 part 'favorites.dart';
 part 'home.dart';
 part 'library_page.dart';
@@ -101,7 +103,9 @@ class App {
   AccountStore get accounts => platform.accounts;
   Page? current;
   Session? session;
-  bool _debugNotice = false;
+
+  /// What people here should know, for the next page that is not busy with something else.
+  final _news = <String>{};
   MusicStrip? music;
   late final saver = _Saver(this);
   Places? places;
@@ -222,7 +226,7 @@ class App {
       } else {
         if (session case final active?) unawaited(active.syncSettings());
         current?.onShow?.call();
-        _showDebugNotice();
+        _showNews();
         music?.resume();
       }
     }
@@ -257,8 +261,14 @@ class App {
       page.bar = tabs.mount(page);
     }
     music?.attach(page);
-    _showDebugNotice();
+    _showNews();
     return page;
+  }
+
+  /// The server keeps one sign-in of a person for each device. A newer one that was given up has ended the one in use.
+  void renewSession() {
+    final now = accounts.active.value;
+    if (session?.account case final open? when now?.id == open.id && now!.token != open.token) unawaited(begin());
   }
 
   Menu menu(String name, String title, Action back) => Menu(open(name, back), title);
@@ -456,15 +466,22 @@ class Menu {
     }
   }
 
-  Future<void> submit(Future<void> Function() work, {String Function(Object) describe = problem}) async {
+  int _tries = 0;
+
+  /// Returns whether that went well, and nothing newer has taken its place since.
+  Future<bool> submit(Future<void> Function() work, {String Function(Object) describe = problem}) async {
+    final number = ++_tries;
+    bool isNewest() => number == _tries;
     busy = true;
     message.textContent = '…';
     try {
       await work();
+      return isNewest();
     } on Object catch (error) {
-      if (page.active) message.textContent = describe(error);
+      if (page.active && isNewest()) message.textContent = describe(error);
+      return false;
     } finally {
-      busy = false;
+      if (isNewest()) busy = false;
     }
   }
 }

@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
-import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';

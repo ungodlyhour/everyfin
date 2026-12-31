@@ -268,9 +268,6 @@ const titleWishLimit = Duration(minutes: 5);
 /// Of a picture on the start page of a TV, which draws it about as large on a screen of any size.
 const startPictureWidth = 640;
 
-/// How long someone may take over one page of a book or another long text, or for typing a code on their phone.
-const readingLimit = Duration(minutes: 10);
-
 /// How long the faces of the people on a server are waited for before someone can type their name.
 const faceLimit = Duration(seconds: 3);
 

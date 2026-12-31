@@ -11,7 +11,9 @@ const flags = ['--headless', '--no-sandbox', '--mute-audio', '--disable-gpu', '-
 const SAID = 600;
 /** In milliseconds. Nothing here takes so long, so the browser hangs. */
 const ANSWERS = 90000;
-const free = ['--autoplay-policy=no-user-gesture-required', '--ignore-certificate-errors', '--remote-debugging-port=0'];
+const free = ['--autoplay-policy=no-user-gesture-required', '--ignore-certificate-errors', '--remote-debugging-port=0',
+  // No test meets anybody on the web.
+  '--host-resolver-rules=MAP meet.everyfin.org ~NOTFOUND'];
 
 /** Opens [url] in the browser at [path]. [early] runs before anything of the page does. [more] are switches of the browser. */
 export async function openBrowser(path, url, { width = 1920, height = 1080, early, more = [] } = {}) {

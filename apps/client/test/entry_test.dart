@@ -40,6 +40,9 @@ class _Tv {
     await _wait.start();
     return '${_wait.code.value!.getAddress()}';
   }
+
+  /// One that got no answer waits for ever otherwise.
+  void leave() => _wait.stop();
 }
 
 /// A TV with nobody on it.
@@ -105,6 +108,7 @@ void main() {
 
       expect(tv.answers, isEmpty);
       expect(ctx.door.approved, isEmpty);
+      tv.leave();
       await ctx.finish();
     });
 
@@ -164,6 +168,7 @@ void main() {
 
       expect(tv.answers, isEmpty);
       expect(find.textContaining('Bedroom TV'), findsNothing);
+      tv.leave();
       await ctx.finish();
     });
 
@@ -186,6 +191,8 @@ void main() {
       expect(find.text('Sign in Kitchen TV'), findsNothing);
       expect(find.text(_sheet), findsOneWidget);
       expect(first.answers, isEmpty);
+      first.leave();
+      second.leave();
       await ctx.finish();
     });
 
@@ -202,6 +209,7 @@ void main() {
       await ctx.settle();
 
       expect(find.text('Sign in as Ben'), findsOneWidget);
+      tv.leave();
       await ctx.finish();
     });
 
@@ -225,6 +233,7 @@ void main() {
       await ctx.settle();
 
       expect(find.text('Sign in the other device'), findsOneWidget);
+      tv.leave();
       await ctx.finish();
     });
   });

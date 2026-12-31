@@ -43,6 +43,10 @@ class WebSocketConnector implements ApiSocketConnector {
       unawaited(line.close());
       throw const ServerUnreachable('No answer in time');
     }
+    if (ping != null) {
+      final beat = Timer.periodic(ping, (_) => line.send(const <String, Object>{}));
+      unawaited(line._ended.whenComplete(beat.cancel));
+    }
     return line;
   }
 }

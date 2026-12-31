@@ -47,6 +47,7 @@ class EntryWait {
   ApiSocket? _line;
   Timer? _openAgain;
   Timer? _meetAgain;
+  Timer? _proof;
   int _run = 0;
 
   /// Begins with a new key each time, and goes on until [stop] where one of the two ways is closed: a network can come later.
@@ -86,9 +87,12 @@ class EntryWait {
 
   /// Returns whether the meeting point is there. Goes back to it when the line breaks.
   Future<bool> _meet(LetterKey key, int run) async {
+    var isProven = false;
     void comeAgain() {
       if (run == _run) {
-        _meetAgain = Timer(waitAgainDelay, () => unawaited(_meet(key, run)));
+        _proof?.cancel();
+        // A line that was good for a while is missed at once, because the code is still on the screen.
+        _meetAgain = Timer(isProven ? Duration.zero : waitAgainDelay, () => unawaited(_meet(key, run)));
       }
     }
 
@@ -107,6 +111,7 @@ class EntryWait {
     }
 
     _line = line;
+    _proof = Timer(waitAgainDelay, () => isProven = true);
     line.messages.listen(
       (message) => switch (message) {
         {'id': final Object id, 'letter': final String letter} => line.send({
@@ -143,6 +148,7 @@ class EntryWait {
     _run++;
     _openAgain?.cancel();
     _meetAgain?.cancel();
+    _proof?.cancel();
     _box?.close();
     unawaited(_line?.close());
     _box = null;

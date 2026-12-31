@@ -14,6 +14,7 @@ const resized = [
   'keyHeight',
   'albumSize',
   'requestWidth',
+  'serverSide',
   'splitCover',
   'playingCover',
   'songSide',
@@ -41,6 +42,8 @@ Sizes sizesAt(Sizes usual, int percent) {
   final room = wide - 2 * number('gutter');
   int cover(String name, int most) => [number(name) - missing, number(name) * 2, most].reduce(min);
 
+  // What two columns share is what is beside and between them.
+  final columns = 2 * number('entryLeft') + number('entrySpace');
   final side = cover('songSide', wide ~/ 3);
   final shelf = height('poster') + number('shelfTitle') + number('labelHeight') + number('belowShelf');
   final square = height('square');
@@ -61,6 +64,7 @@ Sizes sizesAt(Sizes usual, int percent) {
     'albumSize': number('albumSize') - taken ~/ 2,
     // Beside the code its explanation takes fewer lines then.
     'requestWidth': number('requestWidth') + taken,
+    'serverSide': number('serverSide') * (wide - columns) ~/ (width('canvas') - columns),
     'splitCover': max(square * number('splitLeast') ~/ 100, square - taken ~/ 2),
     'playingCover': cover('playingCover', max(wide ~/ 4, room - number('playingGap') - number('playingWidth'))),
     'songSide': side,

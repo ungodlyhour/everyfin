@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:client/components/line_mouse.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/components/zoom_box.dart';
-import 'package:client/constants.dart';
 import 'package:client/screens/books/book_picture.dart';
 import 'package:client/screens/books/book_screen.dart';
 import 'package:client/screens/books/comic_page.dart';

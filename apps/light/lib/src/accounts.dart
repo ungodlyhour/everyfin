@@ -1,12 +1,12 @@
 part of 'pages.dart';
 
 extension Accounts on App {
-  void _showDebugNotice() {
+  void _showNews() {
     final page = current;
-    if (!_debugNotice || away || page == null || session?.hasVideo == true) return;
+    if (_news.isEmpty || away || page == null || session?.hasVideo == true) return;
     if (page.root.classList.contains('watch') || page.root.classList.contains('loading')) return;
-    _debugNotice = false;
-    _notice(page, t('debug_sharing'));
+    _notice(page, _news.join(' · '));
+    _news.clear();
   }
 
   Future<void> begin({bool signOut = false}) async {
@@ -30,8 +30,8 @@ extension Accounts on App {
       next.updateReading();
       next.debugInformation.until.listen((end) {
         if (next != session) return;
-        _debugNotice = end != null;
-        _showDebugNotice();
+        end == null ? _news.remove(t('debug_sharing')) : _news.add(t('debug_sharing'));
+        _showNews();
       });
       next.debugInformation.start();
       next.names.start(isBusy: () => next.hidden || next.hasVideo || current?.settling?.isActive == true);
@@ -46,17 +46,27 @@ extension Accounts on App {
   void address(Action back, [String initial = '']) {
     final form = menu('address', t('connect_title'), back);
     final field = form.input(t('server_address'), value: initial, hint: t('server_address_hint'));
-    form.button(
-      t('connect'),
-      () => form.submit(() async {
-        final input = field.value;
-        final server = await platform.connector.connect(input);
-        if (form.page.active) signIn(server, () => address(back, input));
-      }),
+    void again() => address(back, field.value);
+    Future<void> connect([EntryPage? page]) async {
+      late final ServerInfo server;
+      final isThere = await form.submit(() async => server = await platform.connector.connect(field.value));
+      if (isThere && form.page.active) signIn(server, again, page: page);
+    }
+
+    form.button(t('connect'), connect);
+    _PhoneEntry(
+      this,
+      form,
+      onAddress: (address, page) {
+        field.value = address;
+        return connect(page);
+      },
+      again: again,
     );
   }
 
-  void signIn(ServerInfo server, Action back, {String name = '', bool byHand = false}) {
+  /// The [page] is where somebody has typed the address on a phone. It goes on to where the server lets this TV in.
+  void signIn(ServerInfo server, Action back, {String name = '', bool byHand = false, EntryPage? page}) {
     final login = platform.signIn(server);
     load(
       () async {
@@ -78,6 +88,7 @@ extension Accounts on App {
       },
       (answer) {
         final (enabled, users) = answer;
+        if (enabled && page != null) return quick(server, () => signIn(server, back), page: page);
         if (users.isNotEmpty) {
           final form = menu('login-list', t('sign_in_title', {'server': server.name}), back);
           add(form.panel, 'name', t('sign_in_with_password'));
@@ -113,7 +124,8 @@ extension Accounts on App {
           form.submit(
             () async {
               final account = await login.withPassword(username: username.value, password: password.value);
-              if (account != null && form.page.active) signedIn();
+              if (account == null) return renewSession();
+              if (form.page.active) signedIn();
             },
             describe: (error) {
               password.value = '';
@@ -131,7 +143,7 @@ extension Accounts on App {
     );
   }
 
-  void quick(ServerInfo server, Action back) {
+  void quick(ServerInfo server, Action back, {EntryPage? page}) {
     final form = menu('quick', t('sign_in_code_title'), back);
     final login = platform.signIn(server);
     final request = login.quickConnect();
@@ -140,25 +152,32 @@ extension Accounts on App {
     final picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
     final instructions = add(help, 'instructions type-body');
     form.button(t('back'), back);
+    var isLed = page == null;
     final stop = request.codes.listen((codes) {
       number.textContent = codes.firstOrNull ?? '…';
       picture.hidden = codes.isEmpty.toJS;
       if (codes.isEmpty) return;
-      final address = DeviceRequest.of(server, codes: codes, device: t('device_on_tv')).getAddress();
-      if (!paintCode(picture, address.toString())) {
+      final wish = DeviceRequest.of(server, codes: codes, device: t('device_on_tv'));
+      if (!isLed) page?.leadOn(wish);
+      isLed = true;
+      if (!paintCode(picture, '${wish.getAddress()}')) {
         picture.hidden = true.toJS;
         instructions.textContent = t('sign_in_code_number');
         return;
       }
       instructions.textContent = t('sign_in_code_help', {'app': appName, 'action': t('sign_in_tv')});
     });
+    final stopReading = saver.idle.leaveTime(readingLimit);
     form.page.leave = () {
+      stopReading();
       stop();
+      page?.stop();
       login.cancel();
     };
     request.run().then(
       (account) {
-        if (account != null && form.page.active) signedIn();
+        if (account == null) return renewSession();
+        if (form.page.active) signedIn();
       },
       onError: (Object error) {
         if (form.page.active) form.message.textContent = problem(error);
@@ -176,7 +195,11 @@ bool paintCode(web.HTMLCanvasElement picture, String text) {
     return false;
   }
   final size = code.size + 2 * QrCode.margin;
-  picture.width = picture.height = size;
+  picture
+    ..width = size
+    ..height = size
+    // A test has no camera.
+    ..setAttribute('data-text', text);
   final context = picture.getContext('2d') as web.CanvasRenderingContext2D;
   for (var y = 0; y < code.size; y++) {
     for (var x = 0; x < code.size; x++) {

@@ -76,10 +76,12 @@ class LightPlatform {
     client: appName,
     version: version,
     device: t('device_on_tv'),
-    deviceId: _deviceId(),
+    deviceId: deviceId,
   );
 
-  String _deviceId() {
+  late final deviceId = _readDeviceId();
+
+  String _readDeviceId() {
     const key = 'device_id';
     if (store.read(key) case final String id) return id;
     final random = Random.secure();

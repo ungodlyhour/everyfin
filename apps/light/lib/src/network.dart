@@ -11,6 +11,31 @@ import 'package:web/web.dart' as web;
 @JS('Date.parse')
 external double _date(String value);
 
+/// To our meeting point. Nobody at home can bring a letter to a page.
+class WebLetterBoxes implements LetterBoxes {
+  const WebLetterBoxes();
+
+  @override
+  Future<LetterBox> open(String name, {required bool Function(Uint8List letter) onLetter}) async =>
+      throw const LetterBoxFailed('A page has none');
+
+  @override
+  Future<bool> deliver(Uri address, Uint8List letter) async {
+    final xhr = web.XMLHttpRequest();
+    final done = Completer<void>();
+    try {
+      xhr
+        ..open('POST', '$address')
+        ..onloadend = ((web.Event _) => done.complete()).toJS
+        ..send(letter.toJS);
+      await done.future;
+    } on Object {
+      return false;
+    }
+    return xhr.status == 204;
+  }
+}
+
 class NetworkRequests implements ApiTransport, FileReader {
   NetworkRequests(this.clock);
 

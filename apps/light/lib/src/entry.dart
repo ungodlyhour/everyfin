@@ -1,0 +1,113 @@
+part of 'pages.dart';
+
+/// The code beside the field for the address, as on the ConnectScreen of the client. Nothing at home can come to this app by
+/// itself, so every phone reaches it by way of our meeting point.
+class _PhoneEntry {
+  _PhoneEntry(this.app, this.form, {required this.onAddress, required this.again}) {
+    final root = add(form.page.root, 'phone-entry');
+    add(root, 'type-heading', t('entry_title'));
+    final help = add(root, 'help');
+    _picture = add(help, 'qr', null, 'canvas') as web.HTMLCanvasElement;
+    add(help, 'instructions type-body', t('entry_help', {'app': appName}));
+    final stop = _wait.code.listen(_show);
+    final stopReading = app.saver.idle.leaveTime(readingLimit);
+    form.page.leave = () {
+      _isGone = true;
+      stopReading();
+      stop();
+      _wait.stop();
+      _page?.stop();
+      _signIn?.cancel();
+    };
+    form.page.onHide = _wait.stop;
+    form.page.onShow = _start;
+    _hasRoom = true;
+    unawaited(_start());
+  }
+
+  final App app;
+  final Menu form;
+
+  /// Goes to the server at an address that somebody has typed on our page, on a phone without the app.
+  final Future<void> Function(String address, EntryPage page) onAddress;
+
+  /// Comes back to this page.
+  final Action again;
+  late final web.HTMLCanvasElement _picture;
+  bool _isGone = false, _isEntering = false;
+  SignIn? _signIn;
+
+  /// Where the address was typed, and whether no server was there. It hears so with the next code.
+  EntryPage? _page;
+  bool _isPageWrong = false;
+
+  late final _wait = EntryWait(
+    deviceId: app.platform.deviceId,
+    device: t('device_on_tv'),
+    boxes: null,
+    meeting: const WebSocketConnector(),
+    logger: app.platform.log,
+    onAnswer: (word, key) => unawaited(_enter(word, key)),
+  );
+
+  /// There is room for a code until it is clear that there is none.
+  set _hasRoom(bool hasRoom) => form.page.root.classList.toggle('has-code', hasRoom);
+
+  void _show(EntryCode? code) {
+    _picture.concealed = code == null;
+    if (code == null) return;
+    _hasRoom = paintCode(_picture, '${code.getAddress()}');
+    if (_isPageWrong) _page?.askAgain(code.key);
+    _isPageWrong = false;
+  }
+
+  /// Only while somebody can read the code.
+  Future<void> _start() async {
+    if (_isGone || _isEntering || app.away) return;
+    if (!await _wait.start() && !_isGone) _hasRoom = false;
+  }
+
+  /// A code is good for one answer. Whoever stays on this page gets another one.
+  Future<void> _enter(EntryWord word, LetterKey key) async {
+    _isEntering = true;
+    _page?.stop();
+    _page = null;
+    switch (word) {
+      case EntryAddress(:final address):
+        final page = _page = EntryPage(key, boxes: const WebLetterBoxes());
+        await onAddress(address, page);
+        _isPageWrong = true;
+      case EntryAnswer():
+        await _letIn(word);
+      case EntryQuestion():
+        break;
+    }
+    _isEntering = false;
+    unawaited(_start());
+  }
+
+  /// Lets in those whom a phone has said yes to, or asks at their server who is there.
+  Future<void> _letIn(EntryAnswer answer) async {
+    ServerInfo? server;
+    ({Account? watcher, bool isComplete})? result;
+    final isDone = await form.submit(() async {
+      server = await app.platform.connector.findByAnswer(answer.addresses, id: answer.serverId);
+      if (server case final server? when answer.secrets.isNotEmpty && !_isGone) {
+        result = await (_signIn = app.platform.signIn(server)).withSecrets(answer.secrets);
+      }
+    }, describe: (error) => server == null ? problem(error) : '${t('guests_none_in')}\n${problem(error)}');
+    if (_isGone) return app.renewSession();
+    if (!isDone) return;
+    switch ((server, result)) {
+      case (null, _):
+        form.message.textContent = t('error_server_unreachable');
+      case (_, final result?):
+        if (!result.isComplete) app._news.add(t('guests_some_in'));
+        app.signedIn();
+      case (final server?, null) when answer.secrets.isEmpty:
+        app.signIn(server, again);
+      case _:
+        form.message.textContent = t('guests_none_in');
+    }
+  }
+}

@@ -15,8 +15,11 @@ node $line apps/light/test/find.mjs &
 find=$!
 node $line apps/light/test/watch_pages.mjs &
 watch=$!
+node $line apps/light/test/entry.mjs &
+entry=$!
 status=0
 node $line apps/light/test/pages.mjs || status=$?
 wait "$find" || status=$?
 wait "$watch" || status=$?
+wait "$entry" || status=$?
 exit "$status"

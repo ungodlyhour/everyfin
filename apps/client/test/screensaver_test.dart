@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:client/components/stored_picture.dart';
 import 'package:client/components/toasts.dart';
-import 'package:client/constants.dart';
 import 'package:client/platform/webos/back_button.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/music/music_rest.dart';
