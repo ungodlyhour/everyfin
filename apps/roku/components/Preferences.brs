@@ -56,7 +56,7 @@ end sub
 sub saveChoice(key as string,value as string)
     stamp = CreateObject("roDateTime")
     setChoice(m.current,key,value,stamp.asSeconds()*1000& + stamp.getMilliseconds())
-    if key = "merged_next_up" then m.refresh = true
+    if key = "merged_next_up" or key = "next_up_days" or key = "rewatching" then m.refresh = true
     renewWishes()
     readChoices()
     cacheChoices()
@@ -82,8 +82,10 @@ sub saveOption(row as object, value as string)
     o.busy = true
     if o.page = "rows"
         requestDocument("sections",{key:"section",id:o.sections.id,slot:row.slot,value:value})
-    else if o.page = "libraries"
-        requestDocument("configuration",{key:"library",id:row.key,value:not row.hidden})
+    else if row.ids <> invalid
+        requestDocument("configuration",{key:"field",name:row.field,value:row.ids})
+    else if row.key = "listed"
+        requestDocument("configuration",{key:"listed",name:row.field,id:row.listed,value:value = "on"})
     else
         requestDocument("configuration",{key:"field",name:row.field,value:fieldValue(row,value)})
     end if

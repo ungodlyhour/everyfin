@@ -157,7 +157,7 @@ end function
 function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "songMark" or kind = "cardMark" or kind = "cardDrop" or kind = "cardForget" or kind = "cardJoin" or kind = "cardGone" or kind = "cardRefresh" or kind = "entryChange" or kind = "neighbour" or kind = "looked" or kind = "entryCode" or kind = "entry" or kind = "farewell" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
-    if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "conversion"
+    if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments" or kind = "following" or kind = "earlier" or kind = "intros" or kind = "cultures" or kind = "conversion" or kind = "folders"
         if type(data) = "roArray" then return true
         return isMap(data) and type(data.items) = "roArray"
     end if
@@ -188,7 +188,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)
     if kind = "tvClock" then return usableText(data.responseTransmissionTime)
     if kind = "tvEnd" then return usableText(data.endDate)
-    if kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "joinLists" or kind = "work" or kind = "subject" then return type(data.items) = "roArray"
+    if kind = "arrangement" or kind = "onShelf" or kind = "plans" or kind = "filled" or kind = "rulePlans" or kind = "coming" or kind = "running" or kind = "activeTimers" or kind = "possibleVersions" or kind = "joinLists" or kind = "work" or kind = "subject" then return type(data.items) = "roArray"
     if kind = "recordedVersion" then return usableText(data.id) and usableText(data.timerId)
     if kind = "recordOpen" then return recordingSource(data) <> invalid
     if kind = "liveList" then return data.length <> invalid and data.first <> invalid

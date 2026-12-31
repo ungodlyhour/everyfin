@@ -44,10 +44,21 @@ sub drawSettings()
     o.facts = capabilities(m.info)
     o.kept = m.memory.kept
     o.languages = m.languages
+    o.agenda = invalid
+    if librariesThere(o)
+        o.rows = []
+        o.list = invalid
+        drawLibraries(x,y+s.overlap/2)
+        return
+    end if
     o.rows = settingsRows(o,m.current,m.libraries,m.words)
     if o.index >= o.rows.count() then o.index = 0
     o.list = newOptions(m.page,x,y,shape,width,o.extent)
-    if o.rows.count() = 0 and o.page <> "privacy" then label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
+    if o.page = "combine" and o.folders <> invalid and o.folders.count() = 0
+        label(m.page,m.words.libraries_combine_none,x,y,s.optionWidth,m.t.heading)
+    else if o.rows.count() = 0 and o.page <> "privacy"
+        label(m.page,m.words.connecting+"…",x,y,s.optionWidth,m.t.label)
+    end if
     paintSettings()
 end sub
 
@@ -138,6 +149,7 @@ end sub
 sub settingsPage(row as object)
     o = m.options
     o.trail.push({page:o.page,name:o.name,index:o.index,text:o.text})
+    o.view = row.view
     o.text = row.text
     o.page = row.key
     o.name = row.name
@@ -145,7 +157,9 @@ sub settingsPage(row as object)
     o.failed = false
     m.turn++
     if o.page = "playback" or o.page = "subtitles" then askLanguages()
-    if o.page = "rows" or o.page = "libraries" or (o.page = "home" and o.plugin = true) or o.page = "subtitles" or o.page = "playback" then fetchOptions()
+    if o.page = "libraries" then askViews()
+    if o.page = "combine" then askFolders()
+    if o.page = "rows" or o.page = "libraries" or o.page = "combine" or o.page = "home" or o.page = "subtitles" or o.page = "playback" then fetchOptions()
     drawSettings()
 end sub
 
@@ -162,9 +176,13 @@ sub chooseSetting(row as object)
     else if row.key = "licence"
         tellInPanel(row.name,readAsciiFile("pkg:/fonts/"+row.file+".txt").split(chr(10)+chr(10)))
     else if row.key = "retry"
+        if o.page = "libraries" then askViews()
+        if o.page = "combine" then askFolders()
         fetchOptions()
-    else if o.page = "libraries"
-        saveOption(row,"")
+    else if row.key = "move"
+        settingsBack()
+        o.carried = {first:o.index,last:o.index}
+        drawSettings()
     else if row.choices = invalid
         settingsPage(row)
     else if row.language = true
@@ -215,7 +233,7 @@ sub pickLanguage()
 end sub
 
 sub useSetting(row as object, value as string)
-    if row.key = "section" or row.key = "field"
+    if row.key = "section" or row.key = "field" or row.key = "listed"
         saveOption(row,value)
         return
     end if
@@ -231,6 +249,15 @@ sub useSetting(row as object, value as string)
     drawSettings()
 end sub
 
+sub settingsBack()
+    o = m.options
+    m.turn++
+    o.append(o.trail.pop())
+    o.failed = false
+    o.busy = false
+    o.configuration = m.configuration
+end sub
+
 function settingsKey(key as string) as boolean
     o = m.options
     if m.menu <> invalid
@@ -243,13 +270,10 @@ function settingsKey(key as string) as boolean
         end if
         return menuKey(key)
     end if
+    if librariesKey(key) then return true
     if key = "back"
         if o.trail.count() > 0
-            m.turn++
-            o.append(o.trail.pop())
-            o.failed = false
-            o.busy = false
-            o.configuration = m.configuration
+            settingsBack()
             drawSettings()
         else if o.index >= 0
             o.index = -1

@@ -1467,10 +1467,10 @@ sub settingsChecks()
     swapSection(data,1,"resume")
     check(sectionAt(data,0) = "nextup" and sectionAt(data,1) = "resume" and sectionAt(data,2) = "resumeaudio","moving a row swaps two places and leaves the other rows alone")
     host = parseJson("{""LatestItemsExcludes"":[""other""]}")
-    toggleLibrary(host,"films")
-    check(host.count() = 1 and host.latestItemsExcludes.count() = 2 and libraryHidden(host,"films"),"hiding this library leaves other hidden libraries alone")
-    toggleLibrary(host,"films")
-    check(not libraryHidden(host,"films") and libraryHidden(host,"other"),"the library can return to Home")
+    toggleListed(host,"LatestItemsExcludes","films")
+    check(host.count() = 1 and host.latestItemsExcludes.count() = 2 and listedIn(host,"LatestItemsExcludes","films"),"leaving out this library leaves the others alone")
+    toggleListed(host,"LatestItemsExcludes","films")
+    check(not listedIn(host,"LatestItemsExcludes","films") and listedIn(host,"LatestItemsExcludes","other"),"the library can return to Home")
     one = {id:"a",seriesId:"show"}
     other = {id:"b",seriesId:"show"}
     movie = {id:"f"}
@@ -1481,21 +1481,20 @@ sub settingsChecks()
     words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     o = {page:"home",failed:false,plugin:false}
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
-    check(rows.count() = 1 and rows[0].key = "merged_next_up","a server without the Home plugin offers only a choice it can show")
+    check(keysOf(rows) = "libraries next_up_days merged_next_up rewatching" and rows[1].detail = "Watched in the last 365 days","without the plugin the rows of Home are fixed")
     o.plugin = true
-    rows = settingsRows(o,who,[{id:"m",music:true},{id:"c",kind:"BoxSet"},{id:"tv",live:true}],words)
-    check(rows.count() = 2,"only film and series libraries can be included in what is new")
     o.configuration = {hidePlayedInLatest:true}
     o.mayChange = true
     rows = settingsRows(o,who,[{id:"a",name:"A"}],words)
-    check(rows.count() = 4 and rows[3].detail = words.on,"a plugin server can change all four Home options")
+    check(keysOf(rows) = "rows libraries next_up_days merged_next_up rewatching field combine" and rows[5].detail = words.on,"Home has the choices of the client in its order")
     o.failed = true
     for each row in settingsRows(o,who,[{id:"a",name:"A"}],words)
-        check(row.key <> "libraries" and row.key <> "latest","a failed read cannot expose old library choices")
+        check(row.key <> "combine" and row.key <> "field","a failed read cannot expose what it was before")
     end for
     check(settingsRows(o,who,[],words).peek().key = "retry","a failed read offers another try")
     o.page = "libraries"
     check(settingsRows(o,who,[{id:"a",name:"A"}],words)[0].key = "retry","Libraries itself can recover from a failed read")
+    arrangementChecks(words)
     check(resumeTicks(25000000&,"10") = 10000000& and resumeTicks(500000000&,"10") = 400000000& and resumeTicks(0&,"10") = 0,"resuming earlier never leads to the very beginning, where trailers come first")
 end sub
 
@@ -2582,4 +2581,43 @@ sub insightChecks()
     check(graphTop(17) = 20 and graphTop(23) = 30 and graphTop(.2) = 2 and graphTop(170) = 200 and graphTop(51) = 100,"a graph ends at a round number")
     check(graphTop(19,30) = 30 and graphTop(15,30) = 20 and graphTop(31,30) = 50,"and does not jump for a little")
     check(waitText(14.23) = "14.2 s" and waitText(125) = "2:05" and oneDecimal(3) = "3.0","the numbers keep their width")
+end sub
+
+sub arrangementChecks(words as object)
+    films = {id:"f",name:"Films",type:"CollectionFolder",collectionType:"movies"}
+    tele = {id:"t",name:"Live TV",type:"UserView",collectionType:"livetv"}
+    books = {id:"b",name:"Books",type:"CollectionFolder",collectionType:"books"}
+    lists = {id:"p",name:"Playlists",type:"ManualPlaylistsFolder",collectionType:"playlists"}
+    config = {MyMediaExcludes:["b"],LatestItemsExcludes:["f"],GroupedFolders:["one"]}
+    o = {page:"library",view:films,views:[films,tele,books,lists],mayChange:true,configuration:config,kept:{}}
+    rows = settingsRows(o,{},[],words)
+    check(keysOf(rows) = "move listed listed shared" and rows[1].detail = words.off and rows[2].detail = words.on and rows[3].detail = words.films and rows[3].choices.count() = 7,"a library can be moved, hidden, left out and open elsewhere")
+    o.view = tele
+    rows = settingsRows(o,{},[],words)
+    check(keysOf(rows) = "move listed shared" and rows[2].shared = "landing-livetv" and rows[2].detail = words.guide and rows[2].choices[5].value = "seriestimers","live TV opens on one of its own places and has nothing that is new")
+    o.view = books
+    check(keysOf(settingsRows(o,{},[],words)) = "move listed listed","what has no page here has no tabs to choose from")
+    o.view = lists
+    check(keysOf(settingsRows(o,{},[],words)) = "move listed shared","nothing is new in playlists")
+    o.mayChange = false
+    check(keysOf(settingsRows(o,{},[],words)) = "shared","who may not change the profile chooses what is only kept for the apps")
+    o.mayChange = true
+    o.views = [films]
+    o.view = films
+    check(settingsRows(o,{},[],words)[0].key = "listed","a single library has nowhere to go")
+    check(libraryDetail(books,config,{},words) = words.library_hidden and libraryDetail(films,config,{f:1},words) = words.library_left_out and libraryDetail(tele,config,{},words) = "","the list says what is unusual")
+    kept = parseJson("{""landing-f"":""suggestions"",""landing-livetv"":""programs""}")
+    check(libraryDetail(films,config,kept,words) = "Opens on Suggestions · "+words.library_left_out and libraryDetail(tele,config,kept,words) = "Opens on Programmes","also where it opens")
+    check(libraryDetail(films,{},parseJson("{""landing-f"":""movies""}"),words) = "","its first tab is as usual")
+    check(landingTab({kept:kept}) = "programmes" and landingTab({kept:{}}) = "guide" and landingTab(invalid) = "guide" and landingTab({kept:parseJson("{""landing-livetv"":""else""}")}) = "guide","live TV opens there")
+    check(orderedIds(o.views,{first:0,last:0}).join("") = "f" and orderedIds([films,tele,books],{first:0,last:2}).join("") = "tbf" and orderedIds([films,tele,books],{first:2,last:0}).join("") = "bft","one is taken from its place and put into another")
+    o.page = "combine"
+    o.folders = [{id:"one",name:"One"},{id:"two",name:"Two"},{}]
+    rows = settingsRows(o,{},[],words)
+    check(rows.count() = 2 and rows[0].detail = words.on and rows[1].detail = words.off and rows[1].field = "GroupedFolders","folders are combined one by one")
+    check(viewIcon(films) = "movie" and viewIcon({}) = "folder" and viewIcon(tele) = "liveTv","each kind has its sign")
+    who = {settings:{next_up_days:["30",1],rewatching:["on",1]}}
+    check(homePath({}) = "/everyfin/api/home/1?nextUpDays=365&rewatching=false" and homePath(who) = "/everyfin/api/home/1?nextUpDays=30&rewatching=true","the plugin hears what somebody wants of Next up")
+    check(nextUpWishes(who,1767139200) = "&nextUpDateCutoff=2025-12-01T00:00:00Z&enableRewatching=true" and nextUpWishes({settings:{next_up_days:["0",1]}},1) = "","and so does Jellyfin itself")
+    check(isArranged({name:"OrderedViews"}) and isArranged({name:"MyMediaExcludes"}) and not isArranged({name:"SubtitleMode"}) and not isArranged(invalid),"the bar follows where libraries come, go or move")
 end sub

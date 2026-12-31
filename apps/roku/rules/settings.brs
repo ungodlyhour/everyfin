@@ -371,17 +371,17 @@ function settingsRows(o as object, who as object, libraries as object, words as 
     end if
     rows = []
     if o.page = "home"
-        merged = choiceRow("merged_next_up","collection",words.home_merged,setting(who,"merged_next_up"),flags)
-        if o.plugin <> true then return [merged]
-        rows.push({key:"rows",name:words.home_rows,icon:"look"})
-        for each lib in libraries
-            if o.failed or o.configuration = invalid then exit for
-            if lib.live <> true and lib.music <> true and lib.kind = invalid and lib.mixed <> true
-                rows.push({key:"libraries",name:words.libraries,icon:"folder",detail:words.roku_libraries})
-                exit for
-            end if
+        ' Without our plugin the rows are fixed.
+        if o.plugin = true then rows.push({key:"rows",name:words.home_rows,icon:"look"})
+        rows.push({key:"libraries",name:words.libraries,icon:"folder",detail:words.libraries_detail})
+        lengths = []
+        for each days in ["30","90","180","365"]
+            lengths.push({value:days,name:words.next_up_within.replace("{time}",words.days_other.replace("{count}",days))})
         end for
-        rows.push(merged)
+        lengths.push({value:"0",name:words.next_up_always})
+        rows.push(choiceRow("next_up_days","next",words.next_up_days,setting(who,"next_up_days"),lengths))
+        rows.push(choiceRow("merged_next_up","collection",words.home_merged,setting(who,"merged_next_up"),flags))
+        rows.push(choiceRow("rewatching","replay",words.next_up_rewatching,setting(who,"rewatching"),flags))
     end if
     if o.failed
         rows.push(retryRow(words))
@@ -406,14 +406,14 @@ function settingsRows(o as object, who as object, libraries as object, words as 
         end for
     else if o.configuration <> invalid
         if o.page = "home"
-            if o.mayChange then rows.push(fieldRow("HidePlayedInLatest","watched",words.latest_hides_watched,o.configuration,flags))
-        else if o.page = "libraries"
-            for each lib in libraries
-                if lib.live = true or lib.music = true or lib.kind <> invalid or lib.mixed = true then continue for
-                icon = "ticked"
-                if libraryHidden(o.configuration,lib.id) then icon = "unticked"
-                rows.push({key:lib.id,icon:icon,name:lib.name,hidden:icon = "unticked"})
-            end for
+            if o.mayChange
+                rows.push(fieldRow("HidePlayedInLatest","watched",words.latest_hides_watched,o.configuration,flags))
+                rows.push({key:"combine",icon:"collection",name:words.libraries_combine,text:words.libraries_combine_text})
+            end if
+        else if o.page = "library"
+            rows = libraryRows(o,words,flags)
+        else if o.page = "combine"
+            rows = combineRows(o.folders,o.configuration,flags)
         else if o.page = "subtitles"
             modes = [
                 {value:"Default",name:words.subtitle_mode_default}

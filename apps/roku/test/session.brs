@@ -103,6 +103,7 @@ sub main()
     qualityLineChecks()
     captionChecks()
     playbackPageChecks()
+    libraryPageChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -1134,17 +1135,17 @@ sub configurationChecks()
     deliver(m.top,d,reread,200,configurationFixture())
     check(m.top.reply.refused and m.top.reply.data.configuration.subtitleMode = "Always" and nextDocument(d) = invalid,"an uncommitted edit shows the actual value without repeating the write")
     m.options.page = "libraries"
-    saveOption({key:"x",hidden:false},"")
+    saveOption({key:"listed",field:"LatestItemsExcludes",listed:"x"},"on")
     d.documents.push(parseJson(formatJson(m.top.request)))
     get = nextDocument(d)
     deliver(m.top,d,get,200,configurationFixture())
     check(nextDocument(d) = invalid and m.top.reply.status = 200,"another device has already hidden the same library so it stays hidden")
-    saveOption({key:"y",hidden:false},"")
+    saveOption({key:"listed",field:"LatestItemsExcludes",listed:"y"},"on")
     d.documents.push(parseJson(formatJson(m.top.request)))
     get = nextDocument(d)
     deliver(invalid,d,get,200,configurationFixture())
     posted = nextDocument(d)
-    check(libraryHidden(posted.body,"x") and libraryHidden(posted.body,"y"),"hiding another library keeps the latest exclusions even after leaving")
+    check(listedIn(posted.body,"LatestItemsExcludes","x") and listedIn(posted.body,"LatestItemsExcludes","y"),"leaving out another library keeps the latest exclusions even after leaving")
     deliver(invalid,d,posted,204,invalid)
     for each bad in ["partial","other user","other server","bad list","wrong flag"]
         data = configurationFixture()
@@ -4899,6 +4900,67 @@ sub channelComes(session as string)
     p.video.duration = 60
     p.played = true
     p.position = 30
+end sub
+
+sub libraryPageChecks()
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.sync = {serial:7}
+    m.memory = {kept:{},keptId:"kept"}
+    m.menu = invalid
+    m.plugin = true
+    m.libraries = [{id:"f",name:"Films",collection:"movies"}]
+    data = configurationFixture()
+    m.configuration = data.configuration
+    m.mayChange = true
+    data.policy = {isAdministrator:true}
+    enterSettings()
+    m.options.trail = [{page:"main",index:2}]
+    settingsPage({key:"home",name:"Home"})
+    m.options.index = 1
+    chooseSetting(m.options.rows[1])
+    check(m.options.page = "libraries" and m.options.agenda = invalid,"the libraries are asked for")
+    onReplyOf("arrangement",{items:[{id:"f",name:"Films",type:"CollectionFolder",collectionType:"movies",imageTags:{primary:"p"}},{id:"s",name:"Series",type:"CollectionFolder",collectionType:"tvshows"},{id:"b",name:"Books",type:"CollectionFolder",collectionType:"books"}]})
+    list = m.options.agenda
+    check(list <> invalid and list.lit and list.slots[1].name.text = "Series" and list.slots[1].glyph.text <> "" and list.slots[0].glyph.text = "","all of them are there, with a picture or a sign")
+    settingsKey("down")
+    settingsKey("OK")
+    check(m.options.page = "library" and m.options.name = "Series" and m.options.rows[0].key = "move","each has a page of its own")
+    settingsKey("OK")
+    list = m.options.agenda
+    check(m.options.page = "libraries" and list.carried <> invalid and list.slots[1].detail.text = m.words.move_help,"Move leads back to the list with the library in the hand")
+    settingsKey("up")
+    check(list.slots[0].name.text = "Series" and list.slots[1].name.text = "Films","it goes along with the keys")
+    settingsKey("back")
+    check(m.options.page = "libraries" and list.carried = invalid and list.slots[0].name.text = "Films" and list.index = 1,"Back puts it where it was")
+    m.options.carried = {first:1,last:1}
+    drawSettings()
+    settingsKey("up")
+    settingsKey("OK")
+    edit = m.top.request.edit
+    check(edit.name = "OrderedViews" and edit.value.join("") = "sfb" and m.options.views[0].id = "s" and m.options.agenda.index = 0,"OK puts it there and tells the server")
+    m.viewsTurn = invalid
+    m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data,edited:true,arranged:true}
+    onReply()
+    check(m.top.request.kind = "views" and m.refresh,"the bar and Home follow")
+    settingsKey("OK")
+    settingsKey("down")
+    settingsKey("OK")
+    edit = m.top.request.edit
+    check(edit.key = "listed" and edit.name = "MyMediaExcludes" and edit.id = "s" and edit.value,"a library can be hidden")
+    m.top.reply = {kind:"configuration",turn:m.turn,status:200,index:7,data:data,edited:true,arranged:true}
+    onReply()
+    m.options.index = 3
+    settingsKey("OK")
+    m.menu.index = 1
+    settingsKey("OK")
+    check(m.memory.kept["landing-s"] = "suggestions" and m.options.rows[3].detail = m.words.suggestions,"and open on another tab")
+    settingsKey("back")
+    check(m.options.page = "libraries" and m.options.agenda.slots[0].detail.text = "Opens on Suggestions","which the list says")
+    settingsKey("back")
+    check(m.options.page = "home","Back leads to Home's settings")
+    onReplyOf("arrangement",invalid)
+    settingsKey("back")
+    m.libraries = []
 end sub
 
 sub liveMoreChecks()

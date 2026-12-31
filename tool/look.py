@@ -526,6 +526,8 @@ def read(client=CLIENT):
         rowRadius=measure("components/row_list", r"ClipRRect\(\s+borderRadius: BorderRadius.circular\((\d+)\)", "corners of a picture in a row"),
         rowLine=measure("components/row_list", r"spacing: isTight \? _tightGap : (\d+)", "lines beside a picture"),
         songEntry=measure("screens/details/playlist_screen", r"_square = Size.square\((\d+)", "song in a playlist"),
+        libraryEntry=dict(w=measure("screens/settings/libraries_page", r"_picture = Size\((\d+), \d+\)", "picture of a library"),
+                          h=measure("screens/settings/libraries_page", r"_picture = Size\(\d+, (\d+)\)", "height of the picture of a library")),
         filmEntry=dict(w=measure("screens/details/playlist_screen", r"_wide = Size\((\d+)", "film in a playlist"),
                        h=measure("screens/details/playlist_screen", r"_wide = Size\(\d+, (\d+)", "height of a film in a playlist")),
         splitPicture=measure("components/split_page", r"SizedBox\(height: (\d+)\),\s+_buildWords", "space below the picture"),
@@ -557,6 +559,8 @@ def read(client=CLIENT):
         **{name: dict(x=sizes["gutter"] + sizes["side"] + sizes["splitGap"], w=right - sizes["gutter"] - sizes["side"] - sizes["splitGap"], inset=0,
                       extent=high + sizes["listExtra"], h=high + sizes["listExtra"] - sizes["pictureGap"])
            for name, high in (("songList", sizes["songEntry"]), ("filmList", sizes["filmEntry"]["h"]))},
+        libraryList=dict(x=(sizes["canvas"]["w"] - sizes["optionWidth"]) / 2, w=sizes["optionWidth"], inset=0,
+                         extent=sizes["libraryEntry"]["h"] + sizes["listExtra"], h=sizes["libraryEntry"]["h"] + sizes["listExtra"] - sizes["pictureGap"]),
     )
     row = dict(inset=0, extent=sizes["songRow"], h=sizes["songRow"] - 2 * sizes["songMargin"])
     end = right + sizes["songInset"]

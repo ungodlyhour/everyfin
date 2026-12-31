@@ -8,6 +8,7 @@
   <script type="text/brightscript" uri="pkg:/rules/address.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/settings.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Settings.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Arrangement.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Preferences.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/journal.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Debug.brs"/>
@@ -101,6 +102,7 @@
   <script type="text/brightscript" uri="pkg:/components/Numbers.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/plans.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/entries.brs"/>
+  <script type="text/brightscript" uri="pkg:/rules/arrangement.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Options.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Entries.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Agenda.brs"/>

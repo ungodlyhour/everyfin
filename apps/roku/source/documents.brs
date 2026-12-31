@@ -1,6 +1,6 @@
 ' Same string values and per-setting UTC milliseconds as FollowingSettings.
 function settingDefaults() as object
-    return {audio_language_2:"", audio_language_3:"", audio_language_4:"", subtitle_language_2:"", subtitle_language_3:"", subtitle_language_4:"", backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
+    return {audio_language_2:"", audio_language_3:"", audio_language_4:"", subtitle_language_2:"", subtitle_language_3:"", subtitle_language_4:"", backdrops:"on", clock_shown:"on", cinema_mode:"on", clock:"automatic", file_badges:"on", merged_next_up:"off", next_up_days:"365", rewatching:"off", offer_next:"on", pause_step_back:"on", pinned_rows:"[]", resume_step_back:"0",
         segment_commercial:"none", segment_intro:"ask", segment_outro:"ask", segment_preview:"none", segment_recap:"none", still_watching:"long",
         subtitle_background:"none", subtitle_bold:"on", subtitle_color:"original", subtitle_edge:"shadow", subtitle_height:"0", subtitle_size:"100"}
 end function
@@ -71,20 +71,27 @@ sub swapSection(data as object, index as integer, value as string)
     data.customPrefs["homesection"+index.toStr()] = value
 end sub
 
-function libraryHidden(config as object, id as string) as boolean
-    for each excluded in itemsOf(config.latestItemsExcludes)
-        if usableText(excluded) and sameSource(excluded,id) then return true
+' Whether an edit changes which libraries there are to go to.
+function isArranged(edit as dynamic) as boolean
+    if edit = invalid then return false
+    return edit.name = "OrderedViews" or edit.name = "MyMediaExcludes" or edit.name = "GroupedFolders"
+end function
+
+' The profile has lists of libraries: those that are hidden, left out of what is new, or combined.
+function listedIn(config as object, field as string, id as string) as boolean
+    for each entry in itemsOf(config.lookupCI(field))
+        if usableText(entry) and sameSource(entry,id) then return true
     end for
     return false
 end function
 
-sub toggleLibrary(config as object,id as string)
+sub toggleListed(config as object, field as string, id as string)
     kept = []
-    for each excluded in itemsOf(config.latestItemsExcludes)
-        if usableText(excluded) and not sameSource(excluded,id) then kept.push(excluded)
+    for each entry in itemsOf(config.lookupCI(field))
+        if usableText(entry) and not sameSource(entry,id) then kept.push(entry)
     end for
-    if not libraryHidden(config,id) then kept.push(id)
-    replaceField(config,"LatestItemsExcludes",kept)
+    if not listedIn(config,field,id) then kept.push(id)
+    replaceField(config,field,kept)
 end sub
 
 ' A single queue owns the whole read, edit, write and (if needed) read-back.
@@ -132,7 +139,7 @@ function needsEdit(job as object,data as object) as boolean
     if edit.key = "section" then return sectionAt(data,edit.slot) <> edit.value
     if edit.key = "custom" then return data.customPrefs[edit.name] = invalid or data.customPrefs[edit.name] <> edit.value
     config = data.configuration
-    if edit.key = "library" then return libraryHidden(config,edit.id) <> edit.value
+    if edit.key = "listed" then return listedIn(config,edit.name,edit.id) <> edit.value
     return not sameField(config.lookupCI(edit.name),edit.value)
 end function
 
@@ -152,8 +159,8 @@ function applyEdit(job as object,data as object) as boolean
         swapSection(data,edit.slot,edit.value)
     else if edit.key = "custom"
         data.customPrefs[edit.name] = edit.value
-    else if edit.key = "library"
-        toggleLibrary(data.configuration,edit.id)
+    else if edit.key = "listed"
+        toggleListed(data.configuration,edit.name,edit.id)
     else if data.configuration.lookupCI(edit.name) = invalid
         data.configuration[edit.name] = edit.value
     else
@@ -191,5 +198,5 @@ function documentAnswer(d as object,status as integer,data as dynamic) as dynami
         return invalid
     end if
     d.documents.shift()
-    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused,quiet:job.edit <> invalid and job.edit.key = "custom"}
+    return {kind:job.document,turn:job.turn,index:job.index,status:status,data:data,edited:job.edit <> invalid,refused:refused,quiet:job.edit <> invalid and job.edit.key = "custom",arranged:isArranged(job.edit)}
 end function

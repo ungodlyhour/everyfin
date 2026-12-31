@@ -363,6 +363,7 @@ function clientLook() as object
             "rowRadius": 6
             "rowLine": 3
             "songEntry": 64
+            "libraryEntry": {"w": 128, "h": 72}
             "filmEntry": {"w": 142, "h": 80}
             "splitPicture": 16
             "splitFacts": 6
@@ -384,6 +385,7 @@ function clientLook() as object
             "seriesList": {"x": 56.0, "w": 1168.0, "inset": 12, "extent": 96, "h": 86}
             "songList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 98, "h": 88}
             "filmList": {"x": 446.0, "w": 778.0, "inset": 0, "extent": 114, "h": 104}
+            "libraryList": {"x": 300.0, "w": 680, "inset": 0, "extent": 106, "h": 96}
             "albumSongs": {"inset": 0, "extent": 58, "h": 54, "x": 446.0, "w": 794.0}
             "songRows": {"inset": 0, "extent": 58, "h": 54, "x": 40.0, "w": 1200.0}
             "gridButton": 43

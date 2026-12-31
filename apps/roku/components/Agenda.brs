@@ -21,7 +21,7 @@ function agendaCount(list as object) as integer
 end function
 
 function agendaEntry(list as object, index as integer) as object
-    if list.book = invalid then return list.entries[index]
+    if list.book = invalid then return list.entries[carriedFrom(index,list.carried)]
     card = gridCard(list.book,carriedFrom(index,list.carried))
     if card = invalid then return {serial:-1}
     return card
@@ -42,7 +42,7 @@ sub paintAgenda(list as object, active as boolean)
         root = place(list.content,"Group",0,0)
         if songs
             list.slots.push(songSlot(root,list))
-        else if list.book <> invalid
+        else if list.book <> invalid or list.shape = "libraryList"
             list.slots.push(entrySlot(root,list))
         else if list.shape = "seriesList"
             list.slots.push(ruleSlot(root,area))
@@ -76,6 +76,8 @@ sub paintAgenda(list as object, active as boolean)
             bindSong(slot,list,i,entry)
         else if list.book <> invalid
             bindEntry(slot,list,entry)
+        else if list.shape = "libraryList"
+            bindLibrary(slot,entry)
         else if list.shape = "seriesList"
             bindRule(slot,entry)
         else

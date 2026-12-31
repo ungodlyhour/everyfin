@@ -101,7 +101,9 @@ sub openLibrary(index as integer)
     end if
     library = m.libraries[index-2]
     if library.live = true
-        enterLive(index)
+        landing = landingTab(m.memory)
+        enterLive(index,invalid,false,landing)
+        m.tv.focus = "bar"
         return
     end if
     m.grid = libraryList(library,librarySections(library,m.words),m.memory)

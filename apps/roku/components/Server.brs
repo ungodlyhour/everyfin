@@ -82,13 +82,13 @@ sub loadHome()
         on_now: m.words.on_now, latest_in: m.words.latest_in
         films: m.words.films, episodes: m.words.episodes
     }
-    ask("home", "/everyfin/api/home/1")
+    ask("home", homePath(m.current))
 end sub
 
 sub jellyfinRows(includeNext as boolean)
     m.parts = [
         {kind: "continue_watching", path: "/UserItems/Resume?mediaTypes=Video&enableTotalRecordCount=false"}
-        {kind: "next_up", path: "/Shows/NextUp?enableResumable=false&enableTotalRecordCount=false"}
+        {kind: "next_up", path: "/Shows/NextUp?enableResumable=false&enableTotalRecordCount=false" + nextUpWishes(m.current, CreateObject("roDateTime").asSeconds())}
         {kind: "films", path: "/Items/Latest?includeItemTypes=Movie&groupItems=false"}
         {kind: "episodes", path: "/Items/Latest?includeItemTypes=Episode&groupItems=false"}
     ]
@@ -102,11 +102,16 @@ sub jellyfinRows(includeNext as boolean)
     end for
 end sub
 
+sub askLibraries()
+    m.viewsTurn = m.turn
+    ask("views", "/UserViews?userId=" + m.user)
+end sub
+
 sub refreshAfterStop()
     renewContents()
     if m.refresh <> true or m.pageName <> "home" then return
     m.turn++
-    ask("home", "/everyfin/api/home/1")
+    ask("home", homePath(m.current))
 end sub
 
 sub useRows(lists as object, complete = true as boolean)
@@ -269,6 +274,8 @@ sub onReply()
             if reply.edited = true
                 m.refresh = true
                 refreshAfterStop()
+                ' The bar follows as well, also when the page is gone.
+                if kind = "configuration" and ok and reply.arranged = true then askLibraries()
             end if
             if reply.turn = m.turn and m.pageName = "settings"
                 settingsReply(reply,ok)
@@ -332,6 +339,10 @@ sub onReply()
     end if
     if kind = "conversion"
         conversionReply(ok,data)
+        return
+    end if
+    if kind = "arrangement" or kind = "folders"
+        arrangementReply(reply,ok)
         return
     end if
     if m.tv <> invalid
@@ -407,8 +418,7 @@ sub onReply()
             m.libraries = rokuLibraries(data.libraries)
             if m.pageName = "home" and m.nav <> invalid then drawPlaces()
         else if m.libraries = invalid or m.libraries.count() = 0
-            m.viewsTurn = m.turn
-            ask("views", "/UserViews?userId=" + m.user)
+            askLibraries()
         end if
         if m.plugin
             if data.face <> invalid then m.face = data.face

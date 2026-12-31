@@ -348,6 +348,9 @@ function entrySlot(root as object, list as object) as object
     if list.shape = "songList"
         size = {w:s.songEntry,h:s.songEntry}
         name = "songEntry"
+    else if list.shape = "libraryList"
+        size = s.libraryEntry
+        name = "libraryEntry"
     end if
     slot = {root:root,size:size,heard:name = "songEntry"}
     frame = place(root,"Group",inset,inset)
@@ -387,20 +390,7 @@ sub bindEntry(slot as object, list as object, entry as object)
         if isMap(entry.imageTags) and entry.imageTags.primary = invalid and entry.albumPrimaryImageTag = invalid and (slot.heard or (entry.imageTags.thumb = invalid and itemsOf(entry.backdropImageTags).count() = 0)) then path = ""
     end if
     if slot.carried = true and m.details.placing <> true then line.detail = m.words.move_help
-    write(slot.name, line.name)
-    write(slot.detail, line.detail)
-    slot.length.text = line.length
-    room = slot.right-slot.x
-    if line.length <> "" then room -= textWidth(line.length,m.t.small)+s.rowSpace
-    slot.name.width = room*m.scale
-    slot.detail.width = room*m.scale
-    height = slot.line
-    if line.detail <> "" then height += s.rowLine+slot.small
-    y = (list.area.h-height)/2
-    slot.name.translation = [slot.x*m.scale,y*m.scale]
-    slot.detail.translation = [slot.x*m.scale,(y+slot.line+s.rowLine)*m.scale]
-    slot.photo.visible = path <> ""
-    if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)
+    showRow(slot,line,path,list.area.h)
     slot.glyph.text = ""
     if known and path = ""
         glyph = m.icons.movie
@@ -417,6 +407,24 @@ sub bindEntry(slot as object, list as object, entry as object)
     slot.done.visible = share > 0
     slot.done.width = (slot.size.w-2*s.lineInset)*m.scale*share
     slot.tick.visible = played
+end sub
+
+sub showRow(slot as object, line as object, path as string, high as float)
+    s = m.s
+    write(slot.name, line.name)
+    write(slot.detail, line.detail)
+    slot.length.text = line.length
+    room = slot.right-slot.x
+    if line.length <> "" then room -= textWidth(line.length,m.t.small)+s.rowSpace
+    slot.name.width = room*m.scale
+    slot.detail.width = room*m.scale
+    height = slot.line
+    if line.detail <> "" then height += s.rowLine+slot.small
+    y = (high-height)/2
+    slot.name.translation = [slot.x*m.scale,y*m.scale]
+    slot.detail.translation = [slot.x*m.scale,(y+slot.line+s.rowLine)*m.scale]
+    slot.photo.visible = path <> ""
+    if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)
 end sub
 
 ' What was watched since shows on the entries that are here.
