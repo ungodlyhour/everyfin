@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:client/constants.dart';
+import 'package:client/screens/photos/photo_info.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
-import 'photos_test.dart' show PhotoServer, openLibrary, shown;
+import 'photos_test.dart' show PhotoServer, newPhoto, openLibrary, shown;
 
 /// As long as the viewer needs to try again, and to load what it gets.
 Future<void> waitForRetry(TestContext ctx) async {
@@ -39,6 +42,42 @@ void main() {
     expect(shown(tester), 'Photo 1');
     await ctx.press([right]);
     expect(shown(tester), 'Photo 2');
+    await ctx.finish();
+  });
+
+  for (final failure in [500, const ServerUnreachable('')]) {
+    testWidgets('has the remote on Try again when the details of a photo fail with $failure', (tester) async {
+      final ctx = await openLibrary(tester)
+        ..servePictures();
+      await ctx.press([right, right, select, down, right, right, right, right, right]);
+      ctx.server.answers['GET /Items/p1'] = failure;
+      await ctx.press([select]);
+      expect(ctx.isHighlighted('Try again'), isTrue);
+
+      await ctx.press([up, down]);
+      expect(ctx.isHighlighted('Try again'), isTrue);
+      ctx.server.answers['GET /Items/p1'] = {...newPhoto(1), 'CameraMake': 'Fujifilm'};
+      await ctx.press([select]);
+
+      expect(find.text('Fujifilm'), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.text('Fujifilm'), findsNothing);
+      expect(shown(tester), 'Photo 1');
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('closes the details of a photo that are still on their way', (tester) async {
+    final ctx = await openLibrary(tester)
+      ..servePictures();
+    await ctx.press([right, right, select, down, right, right, right, right, right]);
+    ctx.server.answers['GET /Items/p1'] = Completer<Object?>();
+    await ctx.press([select]);
+    expect(find.byType(PhotoInfo), findsOneWidget);
+
+    await ctx.press([select]);
+
+    expect(find.byType(PhotoInfo), findsNothing);
     await ctx.finish();
   });
 

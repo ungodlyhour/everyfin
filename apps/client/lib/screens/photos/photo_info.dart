@@ -32,10 +32,12 @@ class _PhotoInfoState extends State<PhotoInfo> {
   static const _step = 160.0;
 
   final _scroll = ListScroll();
+  final _node = FocusNode();
 
   @override
   void dispose() {
     _scroll.dispose();
+    _node.dispose();
     super.dispose();
   }
 
@@ -58,14 +60,20 @@ class _PhotoInfoState extends State<PhotoInfo> {
 
   @override
   Widget build(BuildContext context) => RemoteArea(
-    isAutofocused: widget.onClose != null,
+    canFocus: false,
     onPress: _onPress,
     child: LoadView(
+      focusNode: widget.onClose == null ? null : _node,
       load: () => SessionScope.of(context).library.getItem(widget.item.id!),
-      builder: (context, photo) => SingleChildScrollView(
-        controller: _scroll,
-        padding: EdgeInsets.only(bottom: WithinEdges.lowerOf(context)),
-        child: _Facts(photo: photo),
+      builder: (context, photo) => RemoteArea(
+        focusNode: _node,
+        isAutofocused: widget.onClose != null,
+        onPress: (_) => false,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: EdgeInsets.only(bottom: WithinEdges.lowerOf(context)),
+          child: _Facts(photo: photo),
+        ),
       ),
     ),
   );
