@@ -146,6 +146,12 @@ extension Catalogue on App {
         () => session.library.setFavorite(item.id!, isFavorite: !item.isFavorite),
       );
     }
+    if (session.care.canPut(item)) {
+      option('home', t('care_more'), () {
+        form.page.back();
+        unawaited(openCare(session, back, title: item));
+      });
+    }
   }
 }
 

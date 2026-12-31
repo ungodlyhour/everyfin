@@ -111,6 +111,7 @@ class Session {
     isKnown: _known,
     now: platform.clock.now,
   );
+  late final care = Care(client: client, plugin: plugin, home: simple, me: account.userId);
   late final follower = SimpleFollower(
     home: simple,
     plugin: plugin,

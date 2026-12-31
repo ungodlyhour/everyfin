@@ -23,6 +23,8 @@ node $line apps/light/test/simple_watch.mjs &
 simple_watch=$!
 node $line apps/light/test/simple_afar.mjs &
 simple_afar=$!
+node $line apps/light/test/care.mjs &
+care=$!
 status=0
 node $line apps/light/test/pages.mjs || status=$?
 wait "$find" || status=$?
@@ -31,4 +33,5 @@ wait "$entry" || status=$?
 wait "$simple" || status=$?
 wait "$simple_watch" || status=$?
 wait "$simple_afar" || status=$?
+wait "$care" || status=$?
 exit "$status"

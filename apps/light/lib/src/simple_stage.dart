@@ -70,7 +70,7 @@ class _SimpleStage implements SimpleStage {
 }
 
 /// The others who can take over here: choosePerson in the client.
-class _WhoElse extends _Options {
+class _WhoElse extends _Drawer {
   _WhoElse(this.app, this.session, Page page) : super(page, 'library-options who');
 
   final App app;
@@ -79,29 +79,21 @@ class _WhoElse extends _Options {
     for (final account in app.accounts.all.value)
       if (account.id != session.account.id) account,
   ];
-  late void Function(Key) _before;
 
-  void ask(Action back) {
-    final options = [
-      for (final account in _others)
-        _option(
-          account.userName,
-          () => app._switchTo(account, back),
-          detail: account.isSignedOut ? t('signed_out') : account.serverName,
-        ),
+  void offer(Action back) => ask(session.account.userName, [
+    for (final account in _others)
       _option(
-        t('add_person'),
-        () => app.address(back, '${app.accounts.addressesOf(session.account.serverId)!.address}'),
-        icon: 'add',
+        account.userName,
+        () => app._switchTo(account, back),
+        detail: account.isSignedOut ? t('signed_out') : account.serverName,
       ),
-      _option(t('manage_people'), () => app.people(back), icon: 'person'),
-    ];
-    _before = page.press;
-    page.press = press;
-    show(session.account.userName, [
-      for (final option in options) (name: option.name, on: false, choose: option.choose),
-    ], look: (index) => options[index]);
-  }
+    _option(
+      t('add_person'),
+      () => app.address(back, '${app.accounts.addressesOf(session.account.serverId)!.address}'),
+      icon: 'add',
+    ),
+    _option(t('manage_people'), () => app.people(back), icon: 'person'),
+  ]);
 
   @override
   void select(int index) {
@@ -118,11 +110,5 @@ class _WhoElse extends _Options {
       }
       lines[index].insertBefore(face, lines[index].firstChild);
     }
-  }
-
-  @override
-  void closed() {
-    page.press = _before;
-    page.whenBrowsing?.call();
   }
 }

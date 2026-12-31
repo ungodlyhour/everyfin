@@ -9,12 +9,15 @@ abstract class _LargeList {
   final Action back;
 
   String get title;
+  String get titleStyle => 'type-whole';
   List<_Large> get tabs;
   int get trailing => 0;
   void choose(BaseItemDto item);
 
   /// Without this OK counts as soon as it goes down, however long somebody holds it.
   void Function(BaseItemDto)? get hold => null;
+  void play(BaseItemDto item) => unawaited(app.tryStart(session, item, show));
+  _Sheet newSheet(web.HTMLElement area, PagedList<BaseItemDto> items, int index) => _Sheet(this, area, items, index);
 
   /// Before there is a list, it is on its way, or [failure] is why there is none.
   bool isWaiting = false;
@@ -69,7 +72,7 @@ abstract class _LargeList {
         if (request case ControlPress(
           button: ControlButton.play || ControlButton.playPause,
         ) when _isBelow && _sheet?.item != null) {
-          unawaited(app.tryStart(session, _sheet!.item!, show));
+          play(_sheet!.item!);
         }
       }
       ..leave = () {
@@ -103,14 +106,14 @@ abstract class _LargeList {
       _buttons ??= _LargeButtons(here, here.root, kind: _LargeKind.tabs, trailing: trailing, at: _tab);
       _buttons!.draw(tabs, isWaiting: isWaiting);
     }
-    if (title.isNotEmpty) _title = add(here.root, 'large-title type-whole', title);
+    if (title.isNotEmpty) _title = add(here.root, 'large-title $titleStyle', title);
     final area = _area = add(here.root, 'large-area');
     if (failure case final failure?) {
       _sign(area, failure);
     } else if (isWaiting) {
       add(area, 'empty type-heading', '…');
     } else if (_items case final items?) {
-      _sheet = _Sheet(this, area, items, _index);
+      _sheet = newSheet(area, items, _index);
       _sheet!
         ..waitForRest()
         ..visit();
@@ -168,12 +171,12 @@ class _Sheet {
   final PagedList<BaseItemDto> items;
   late final web.HTMLElement track;
   late final LibraryGrid grid;
-  final _cards = Window<_LargeCard>();
+  final _cards = Window<_SheetCard>();
   web.HTMLElement? _note;
   Timer? _rest;
 
   int get columns => size('largeColumns');
-  late final int apart = size('largeApart');
+  int get apart => size('largeApart');
   late final int width = (widthOf('canvas') - 2 * size('gutter') - (columns - 1) * apart) ~/ columns;
   late final int height = width * 10 ~/ size('largeShape');
   late final int step = height + size('largeLabel') + size('gridGap');
@@ -187,6 +190,8 @@ class _Sheet {
   /// What the remote can be on.
   web.HTMLElement? get target =>
       _cards.has(grid.index) ? _cards[grid.index].root : _note?.querySelector('.button') as web.HTMLElement?;
+
+  _SheetCard newCard(int index) => _LargeCard(this, items[index]!, index);
 
   void visit() {
     list._index = grid.index;
@@ -211,11 +216,7 @@ class _Sheet {
     if (items.total != null) grid.jump(grid.index);
     if (_cards.values.any((card) => !identical(items[card.index], card.item))) _cards.clear((card) => card.remove());
     track.style.transform = 'translateY(-${_offset}px)';
-    _cards.show(
-      grid.kept.where((index) => items[index] != null),
-      (index) => _LargeCard(this, items[index]!, index),
-      (card) => card.remove(),
-    );
+    _cards.show(grid.kept.where((index) => items[index] != null), newCard, (card) => card.remove());
     _note?.remove();
     _note = null;
     if (item == null) {
@@ -251,7 +252,15 @@ class _Sheet {
   }
 }
 
-class _LargeCard {
+abstract interface class _SheetCard {
+  BaseItemDto get item;
+  int get index;
+  web.HTMLElement get root;
+  void load(Session session);
+  void remove();
+}
+
+class _LargeCard implements _SheetCard {
   _LargeCard(_Sheet sheet, this.item, this.index) : root = add(sheet.track, 'large-card') {
     root.style
       ..width = '${sheet.width}px'
@@ -266,19 +275,24 @@ class _LargeCard {
     if (describeCard(item) case final detail?) add(root, 'type-cardNote', detail);
   }
 
+  @override
   final BaseItemDto item;
+  @override
   final int index;
+  @override
   final web.HTMLElement root;
   late final web.HTMLElement _frame;
   late final int _width, _height;
   web.HTMLImageElement? _image;
   Artwork? get _art => item.channelLogo ?? item.wide ?? item.poster;
 
+  @override
   void load(Session session) {
     if (_art case final art? when _image == null)
       _image = picture(_frame, art, session, pixels(_width), pixels(_height));
   }
 
+  @override
   void remove() {
     _image?.removeAttribute('src');
     root.remove();
@@ -384,5 +398,24 @@ class _Everything extends _LargeList {
 
   @override
   void Function(BaseItemDto) get hold =>
-      (item) => app.itemMenu(session, item, show);
+      (item) => item.isTvChannel ? _channelMenu(item) : app.itemMenu(session, item, show);
+
+  void _channelMenu(BaseItemDto channel) {
+    final form = _choices(page!, channel.name ?? '');
+    void option(String icon, String label, Action choose) => add(form.button(label, choose), 'glyph $icon');
+    if (session.profile.canPlayMedia) option('play', t('watch'), () => choose(channel));
+    option(
+      channel.isFavorite ? 'favorite' : 'favoriteBorder',
+      channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
+      () => form.submit(() async {
+        await session.library.setFavorite(channel.id!, isFavorite: !channel.isFavorite);
+        if (form.page.active) show();
+      }),
+    );
+    if (!session.care.canPut(channel)) return;
+    option('home', t('care_more'), () {
+      form.page.back();
+      unawaited(app.openCare(session, show, title: channel));
+    });
+  }
 }

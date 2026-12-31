@@ -181,7 +181,7 @@ class _SimpleStart {
   }
 
   Future<void> _open(int number) async {
-    if (number == _Spot.greeting) return _WhoElse(app, session, _page).ask(app.startAgain);
+    if (number == _Spot.greeting) return _WhoElse(app, session, _page).offer(app.startAgain);
     final shown = _board.shown!;
     if (shown.action(number) == SimpleAction.everythingElse) return app.everything(session, app.startAgain);
     try {

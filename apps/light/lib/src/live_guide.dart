@@ -189,6 +189,12 @@ class _Listing {
         ...options.recordings(show),
         (name: t('open_details'), on: false, choose: () => details(show)),
       ],
+      if (show == null && live.session.care.canPut(channel))
+        (
+          name: t('care_more'),
+          on: false,
+          choose: () => unawaited(page.app.openCare(live.session, live.returnToList, title: channel)),
+        ),
     ]);
   }
 

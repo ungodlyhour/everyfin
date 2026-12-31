@@ -1043,6 +1043,7 @@ def light(data):
         for i, (c, stop) in enumerate(zip(colours.split(", "), stops.split(", "), strict=True)):
             data["palette"][name + str(i)] = colour(c.replace("Palette.", ""), data["palette"]) + f" {float(stop)*100:g}%"
     simple_home(data)
+    care(data)
     return data
 
 
@@ -1188,6 +1189,53 @@ def simple_home(data):
     palette.update({name + "Share": sizes[name] / 100 for name in ("logoSide", "logoAbove", "logoBelow")})
     palette.update(digitShare=digit, iconShare=float(re.search(r"size: font \* ([\d.]+)", pages["large_buttons"])[1]),
                    faceShare=float(re.search(r"size \* ([\d.]+)\)\),\s+\),\s+\),\s+\),", pages["places"])[1]))
+
+
+def care(data):
+    """The home page of somebody else, for whoever looks after it."""
+    sizes, palette = data["sizes"], data["palette"]
+    for name, file, pattern in (
+        ("careBeside", "care/care_page", r"Row\(\s+spacing: (\d+),\s+children: \[\s+Expanded\(\s+flex: 3"),
+        ("careApart", "care/care_page", r"crossAxisAlignment: CrossAxisAlignment\.stretch,\s+spacing: wide \? (\d+) :"),
+        ("careWhere", "care/care_page", r"spacing: (\d+),\s+children: \[\s+Text\(t\('care_where'\)"),
+        ("careTitle", "care/care_page", r"spacing: (\d+), children: \[picture, caption\]"),
+        ("careCover", "care/care_page", r"BorderRadius\.circular\((\d+)\),\s+child: AspectRatio"),
+        ("careRow", "care/care_page", r"EdgeInsets\.symmetric\(vertical: (\d+)\)"),
+        ("careFlag", "care/care_page", r"child: Row\(\s+spacing: (\d+),"),
+        ("careInset", "care/places", r"padding: const EdgeInsets\.all\((\d+)\)"),
+        ("careFrame", "care/places", r"BorderRadius\.circular\((\d+)\),\s+\),\s+child: PlaceGrid"),
+        ("careGap", "care/places", r"gap: Room\.of\(context\)\.isTight \? \d+ : (\d+)"),
+        ("careOutside", "care/places", r"BoxDecoration\(\s+borderRadius: BorderRadius\.circular\((\d+)\),\s+border: Border\.all\(\s+color: focused"),
+        ("careInside", "care/places", r"child: ClipRRect\(\s+borderRadius: BorderRadius\.circular\((\d+)\)"),
+        ("careSign", "care/places", r"size: small \? \d+ : (\d+)"),
+        ("careSignFoot", "care/places", r"EdgeInsets\.only\(bottom: small \? \d+ : (\d+)\)"),
+        ("careNameSide", "care/places", r"start: small \? \d+ : (\d+)"),
+        ("careNameFoot", "care/places", r"bottom: small \? \d+ : (\d+),\s+end:"),
+        ("careNameEnd", "care/places", r"end: small \? \d+ : (\d+)"),
+        ("careCheck", "care/places", r"color: Palette\.onFocus, size: (\d+)"),
+        ("careCheckEdge", "care/places", r"top: (\d+),\s+end: \d+"),
+        ("careLogo", "care/places", r"EdgeInsets\.fromLTRB\((\d+), \d+, \d+, space"),
+        ("broadHigh", "../../components/button_tiles", r"static const height = (\d+)\.0;\s+static const _padding = EdgeInsets\.symmetric\(horizontal: 12"),
+        ("broadGap", "../../components/button_tiles", r"/// Between the icon and the name\.\s+static const _gap = (\d+)\.0;"),
+        ("broadIcon", "../../components/button_tiles", r"class _Icon [\s\S]*?static const size = (\d+)\.0;"),
+        ("pickBelow", "care/pick_title", r"titleTop, bottom: (\d+)\)"),
+        ("stepFoot", "../../components/step_page", r"lowerOf\(context\) \+ (\d+)\)"),
+        ("cornerTop", "../screen_corner", r"_topIn\(Room room\) => room\.isAmple \? (\d+)"),
+        ("cornerInset", "../screen_corner", r"marginsOf\(context, inset: (\d+)\)"),
+        ("cornerPerson", "../screen_corner", r"class _Person [\s\S]*?static const width = (\d+)\.0;"),
+    ):
+        sizes[name] = measurement(CLIENT, "screens/simple_home/" + file, pattern, name)
+    # Of an icon that Flutter gives its usual size.
+    sizes["careArrow"] = 24
+    places = (CLIENT / "screens/simple_home/care/places.dart").read_text()
+    palette["careShade"] = fade(places, palette, "const DecoratedBox(\n                    decoration")
+    palette.update(
+        careRing=re.search(r"width: ([\d.]+),\s+strokeAlign", places)[1] + "px",
+        careShape=f"calc(100% / {re.search(r'4 / 3 : ([0-9.]+)', places)[1]})",
+        careCoverShape="calc(100% * 9 / 16)",
+        careLogoFoot=float(re.search(r"space\.maxHeight \* (\.\d+)\), child", places)[1]),
+        missingShare=float(re.search(r"size: space\.maxHeight \* ([\d.]+)", places)[1]),
+    )
 
 
 def example_sky():

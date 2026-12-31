@@ -30,6 +30,9 @@ import 'session.dart';
 import 'words.dart';
 
 part 'accounts.dart';
+part 'care.dart';
+part 'care_page.dart';
+part 'care_pick.dart';
 part 'catalogue.dart';
 part 'collection.dart';
 part 'details.dart';

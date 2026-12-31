@@ -1,0 +1,44 @@
+/* Looking after the home page of somebody else. */
+.care .corner, .large-list .corner {
+  position: absolute; z-index: 1; right: calc(var(--gutter) - var(--cornerInset)); top: var(--cornerTop); width: var(--cornerPerson); height: var(--corner);
+  display: flex; align-items: center; justify-content: center;
+}
+.care { height: 100%; overflow: hidden; }
+.care-sheet { position: relative; min-height: 100%; display: flex; align-items: center; padding: var(--titleTop) var(--gutter) var(--stepFoot); }
+.care-row { flex: 1; min-width: 0; display: flex; align-items: center; }
+.care-most { flex: 3; min-width: 0; }
+.care-side { flex: 2; min-width: 0; }
+.care-row > * + * { margin-left: var(--careBeside); }
+.care-most > * + *, .care-side > * + * { margin-top: var(--careApart); }
+.care-where > * + *, .care-buttons > * + * { margin-top: var(--careWhere); }
+.care-title > * + * { margin-top: var(--careTitle); }
+.care-hint { color: var(--textMuted); }
+.care-hint[hidden] { display: none; }
+.care-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: var(--careGap); padding: var(--careInset); border: var(--cardLine) solid var(--surfaceRaised); border-radius: var(--careFrame); }
+.care-place, .care-cover { position: relative; padding-top: var(--careShape); }
+.care-cover { padding-top: var(--careCoverShape); }
+.care-inside, .care-shade, .care-picture, .care-sign { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.care-inside { overflow: hidden; border-radius: var(--careInside); background: var(--surfaceRaised); }
+.care-place.chosen::after, .care-place.selected::after {
+  content: ""; position: absolute; top: calc(0px - var(--careRing)); right: calc(0px - var(--careRing)); bottom: calc(0px - var(--careRing)); left: calc(0px - var(--careRing));
+  border: var(--careRing) solid var(--accent); border-radius: var(--careOutside);
+}
+.care-place.selected::after { border-color: var(--focus); }
+.care-picture { display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--surfaceRaised); color: var(--textMuted); }
+.care-cover > .care-picture { border-radius: var(--careCover); }
+.care-picture.whole .art { object-fit: contain; padding: var(--careLogo) var(--careLogo) 0; height: calc(100% * (1 - var(--careLogoFoot))); }
+.care-sign { display: flex; align-items: center; justify-content: center; padding-bottom: var(--careSignFoot); font-size: var(--careSign); color: var(--textMuted); }
+.care-shade { background: var(--careShade); }
+.care-name { position: absolute; left: var(--careNameSide); right: var(--careNameEnd); bottom: var(--careNameFoot); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.care-check { position: absolute; top: var(--careCheckEdge); right: var(--careCheckEdge); font-size: var(--careCheck); border-radius: 50%; background: var(--accent); color: var(--onFocus); }
+.broad { display: flex; align-items: center; justify-content: center; min-height: var(--broadHigh); padding: 0 var(--broadGap); border-radius: var(--radius); background: var(--surfaceRaised); }
+.broad.selected { background: var(--focus); color: var(--onFocus); }
+.broad .glyph { font-size: var(--broadIcon); margin-right: var(--broadGap); }
+.broad .word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.care-choice { display: flex; align-items: center; padding: var(--careRow) 0; border-bottom: var(--cardLine) solid var(--surfaceRaised); }
+.care-choice.selected { background: var(--surfaceRaised); }
+.care-choice.selected .flag:not(.on) { border-color: var(--textMuted); }
+.care-choice .glyph { flex: none; font-size: var(--careArrow); color: var(--textMuted); }
+.care-words { flex: 1; min-width: 0; margin-right: var(--careFlag); }
+.large-title.pick-title { margin-bottom: var(--pickBelow); }
+.question-detail { white-space: pre-line; }

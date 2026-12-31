@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { serve } from './server.mjs';
 
 const API = '/everyfin/api/simple/1/';
+const CARE = '/everyfin/api/care/1/';
 const minutes = count => count * 60 * 10000000;
 const RUN_TIMES = [10, 4, 3, 12, 4, 11, 4, 5, 3, 15, 30, 10, 8, 5];
 
@@ -10,11 +11,12 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
   const lines = new Set();
   const asked = [];
   const pages = new Map();
-  const state = { on, isOffered: true, care: { on: true, administrator: false, looksAfter: false, hasHelpers: false }, asked, pages };
+  const state = { on, isOffered: true, care: { on: true, administrator: false, looksAfter: false, hasHelpers: false }, asked, pages, helpers: {} };
   let titles, serverId;
 
   const place = (title, { start = title, by = null, words = null, programme = null, stamp = 1 } = {}) =>
     ({ title, start, words, stamp, at: '2026-12-27T12:00:00Z', opened: !by, from: by, programme, version: null });
+  const askerOf = headers => server.people.find(person => (headers.authorization ?? '').includes(person.token)) ?? server.people[0];
   const pageOf = id => {
     if (!pages.has(id)) pages.set(id, { rev: 1, subtitles: 'off', places: state.fill(titles, place) });
     return pages.get(id);
@@ -58,6 +60,21 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
           .then(({ json: found }) => json({ ...found, Items: [...found.Items, ...programmes.map(show => server.guide.describe(show))] }));
         return true;
       }
+      if (path.startsWith(CARE)) {
+        const id = path.slice(CARE.length).split('/')[1];
+        asked.push({ who: id, what: 'care', body, method: data.method });
+        const asker = askerOf(data.headers);
+        const describe = person => ({ id: person.Id, name: person.Name, helpers: state.helpers[person.Id] ?? [], rev: String((state.helpers[person.Id] ?? []).length) });
+        if (id && data.method === 'PUT') state.helpers[id] = body.helpers;
+        if (id) {
+          state.care.administrator || state.helpers[id]?.includes(asker.Id) ? json(describe(server.people.find(one => one.Id === id))) : send(404);
+        } else {
+          const all = path.endsWith('/people');
+          json({ helpers: server.people.filter(one => state.helpers[asker.Id]?.includes(one.Id)).map(one => one.Name),
+            people: server.people.filter(one => all || state.helpers[one.Id]?.includes(asker.Id)).map(describe) });
+        }
+        return true;
+      }
       if (!path.startsWith(API)) return false;
       const [who, what, more] = path.slice(API.length).split('/');
       asked.push({ who, what, more, body, method: data.method });
@@ -72,6 +89,8 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
         return true;
       }
       const page = pageOf(who);
+      const isOwn = askerOf(data.headers).Id === who;
+      if (!isOwn && !state.care.administrator && !state.helpers[who]?.includes(askerOf(data.headers).Id)) return send(404), true;
       if (what === 'picture') return send(404), true;
       if (what === 'play') return json({ state: state.answer ?? 'sent' }), true;
       if (what === 'opened') page.places[body.number - 1].opened = true;
@@ -80,12 +99,13 @@ export async function serveSimple(folder, { port = 0, on = true, reply } = {}) {
         conflict = body.rev !== page.rev;
         if (!conflict) {
           page.rev++;
-          if ('on' in body) state.on = body.on;
+          if ('on' in body) isOwn ? state.on = body.on : page.on = body.on;
           if (body.subtitles) page.subtitles = body.subtitles;
           if (body.number) page.places[body.number - 1] = body.title === 'empty' ? null : place(body.title, { stamp: page.rev, words: body.words ?? null });
         }
       }
-      const answer = JSON.stringify({ ...page, on: state.on });
+      const shown = isOwn ? page.places : page.places.map(one => one && { title: one.title, words: one.words, stamp: one.stamp, at: one.at });
+      const answer = JSON.stringify({ rev: page.rev, subtitles: page.subtitles, places: shown, on: isOwn ? state.on : page.on ?? true });
       Promise.resolve(state.hold).then(() => send(conflict ? 409 : 200, answer));
       return true;
     },

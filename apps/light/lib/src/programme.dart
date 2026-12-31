@@ -16,26 +16,11 @@ void _notice(Page page, String text) {
 
 /// The server can take a while. Back still works, and a second OK cannot create a second timer.
 Future<void> _save(Page page, Future<void> Function() work, Action done) async {
-  if (page.saving) return;
-  page.saving = true;
-  final press = page.press;
-  page.press = (key) {
-    if (key == Key.back) page.back();
-  };
-  try {
+  final isDone = await _hold(page, () async {
     await work();
-    page.saving = false;
-    if (page.active) {
-      page.press = press;
-      done();
-    }
-  } on Exception catch (error) {
-    page.saving = false;
-    if (page.active) {
-      page.press = press;
-      _notice(page, problem(error));
-    }
-  }
+    return true;
+  }, problem);
+  if (isDone ?? false) done();
 }
 
 void _confirm(Page page, String title, String detail, String yes, Action accept) {
