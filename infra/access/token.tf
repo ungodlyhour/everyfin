@@ -21,7 +21,7 @@ locals {
   ) : group.name => group.id }
 }
 
-# It may change the records of this one zone and the files of this one Worker. It cannot sell, move or delete the domain,
+# It may change the records of this one zone and what is in these two Workers. It cannot sell, move or delete the domain,
 # and no other domain or Worker of the account is in its reach.
 #
 # Provider 5.30.0 mixes up policies when it changes a key in place (cloudflare/terraform-provider-cloudflare#7547).
@@ -41,7 +41,8 @@ resource "cloudflare_account_token" "domain" {
       permission_groups = [{ id = local.permissions["Individual Workers Editor"] }]
       resources = jsonencode({
         "com.cloudflare.api.account.${local.account}" = {
-          "com.cloudflare.edge.worker.script.${cloudflare_worker.site.id}" = "*"
+          for worker in [cloudflare_worker.site, cloudflare_worker.meet] :
+          "com.cloudflare.edge.worker.script.${worker.id}" => "*"
         }
       })
     },
