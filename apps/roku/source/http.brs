@@ -69,7 +69,7 @@ function waitingForChanges(pending as object) as boolean
         kind = pending[key].kind
         if kind = "timerDefaults" or kind = "timerChange" then return true
         if kind = "recordMark" or kind = "stationMark" or kind = "songMark" or kind = "mark" or kind = "videoMark" then return true
-        if kind = "document" then return true
+        if kind = "document" or kind = "farewell" then return true
     end for
     return false
 end function

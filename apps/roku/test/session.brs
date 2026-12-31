@@ -82,6 +82,7 @@ sub main()
     typingChecks()
     resetChecks()
     finsChecks()
+    leavingChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2838,6 +2839,31 @@ sub resetChecks()
     check(m.menu.answers[0].caption.color = m.c.onFocus and m.menu.answers[1].caption.color = m.c.text,"the first answer is lit")
     check(questionKey("right") and m.menu.index = 1 and m.menu.answers[1].caption.color = m.c.onFocus and m.menu.answers[0].caption.color = m.c.text,"then the one beside it")
     check(questionKey("right") and m.menu.index = 1 and not questionKey("OK") and questionKey("back") and m.menu = invalid,"OK is for whoever has asked")
+end sub
+
+sub leavingChecks()
+    people = m.people
+    m.people = [{userId:"a",name:"A",server:"http://nas:8096",serverId:"k",token:"one"},{userId:"b",name:"B",server:"http://nas:8096",serverId:"k",token:"two"}]
+    m.current = invalid
+    persist = m.persist
+    m.persist = true
+    savePeople({remove:0})
+    check(m.change.leaving.token = "one" and namesOf(m.change.people) = "b:two","the server hears of somebody who is removed")
+    saves()
+    check(namesOf(m.people) = "b:two" and m.top.request.kind = invalid,"once that is saved, and nothing of their sign-in stays behind")
+    savePeople({remove:0,expired:true})
+    check(m.change.leaving = invalid,"there is no need when the server has ended it")
+    m.change = invalid
+    m.server = "http://nas:8096"
+    m.serverId = "k"
+    m.serverName = "Home"
+    m.door = {numbers:[{account:{userId:"b",serverId:"k",server:"http://nas:8096",token:"new"}},{account:{userId:"c",serverId:"k",server:"http://nas:8096",token:"three"}}],goOn:{}}
+    m.pageName = "code"
+    leaveGuests()
+    check(namesOf(m.people) = "b:new" and m.top.request.kind = "preferences","whoever was let in and is here already stays signed in when somebody goes back")
+    m.door = invalid
+    m.people = people
+    m.persist = persist
 end sub
 
 sub finsChecks()

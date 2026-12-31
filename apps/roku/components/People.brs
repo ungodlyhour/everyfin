@@ -45,6 +45,7 @@ sub savePeople(change as object)
     if change.account <> invalid
         people = rememberPerson(people, change.account)
     else
+        if change.expired <> true then change.leaving = people[change.remove]
         people.delete(change.remove)
     end if
     m.change.people = people
@@ -53,6 +54,12 @@ sub savePeople(change as object)
     else
         savedPeople(true)
     end if
+end sub
+
+' The server forgets this device for whoever is not here any more, if it can be reached.
+sub sendAway(person as object)
+    m.top.request = {kind:"farewell", turn:m.turn, index:0, url:person.server + "/Sessions/Logout", auth:authorization(person.token), body:{}}
+    m.top.request = {}
 end sub
 
 ' Resolve a pre-upgrade record at its saved address, with its own session.
@@ -81,6 +88,7 @@ sub savedPeople(ok as boolean)
     m.change = invalid
     if change.remove = personIndex(m.people, m.current) then forgetAccount()
     m.people = change.people
+    if change.leaving <> invalid then sendAway(change.leaving)
     if change.resumeAction <> invalid
         m.person = personIndex(m.people,change.account)
         choosePerson(change.resumeAction)

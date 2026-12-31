@@ -156,6 +156,7 @@ function signInKey(key as string) as boolean
     if m.menu <> invalid
         doorMenuKey(key)
     else if key = "back"
+        leaveGuests()
         signIn()
     else if door.goOn <> invalid
         if key = "OK"

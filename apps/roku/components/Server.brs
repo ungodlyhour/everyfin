@@ -179,6 +179,7 @@ sub onReply()
         neighbourReply(reply)
         return
     end if
+    if kind = "farewell" then return
     if kind = "latePoll" or kind = "lateIn"
         lateReply(reply,ok)
         return

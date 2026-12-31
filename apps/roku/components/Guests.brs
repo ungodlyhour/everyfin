@@ -147,6 +147,22 @@ function guestsIn(door as object) as object
     return people
 end function
 
+' Somebody goes back while others were let in already.
+sub leaveGuests()
+    isChanged = false
+    for each person in guestsIn(m.door)
+        index = personIndex(m.people,person)
+        if index < 0
+            sendAway(person)
+        else
+            ' The server has ended the sign-in that they had here.
+            m.people[index].token = person.token
+            isChanged = true
+        end if
+    end for
+    if isChanged then m.top.request = {kind:"preferences", turn:m.turn, people:m.people}
+end sub
+
 sub enterGuests()
     people = guestsIn(m.door)
     m.turn++
