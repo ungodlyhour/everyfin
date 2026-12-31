@@ -58,7 +58,8 @@ end function
 sub useBroadcast(key as string, card as object)
     if m.tv = invalid and leadsToLive(key)
         enterLive(0,card)
-        m.tv.way = key
+        ' Its menu has asked already.
+        m.tv.append({way:key,lookup:false})
     else if card.type = "TvChannel"
         useStation(key,card)
     else if card.type = "SeriesTimer"

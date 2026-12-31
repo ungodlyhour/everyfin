@@ -28,6 +28,8 @@ sub enterLive(placeIndex as integer, card = invalid as dynamic, play = false as 
         askLiveFact(kind)
     end for
     getStations(0)
+    ' The plugin does not say what is being recorded.
+    if card <> invalid and card.brief = true then lookUp(card)
 end sub
 
 sub askLiveFact(kind as string)
@@ -202,17 +204,22 @@ sub liveReply(reply as object, ok as boolean)
         drawListing()
         updateStrip()
     else if reply.kind = "synopsis" or reply.kind = "programmeInfo"
-        if reply.kind = "programmeInfo" and tv.lookup <> true then return
+        if reply.kind = "programmeInfo"
+            if tv.lookup <> true then return
+            tv.lookup = false
+            if ok and tv.card <> invalid then tv.card = data
+        end if
         if reply.kind = "synopsis" then tv.reading = invalid
         if ok and isMap(data) and data.id <> invalid
             if tv.summaries.count() >= 24 then tv.summaries = {}
             summary = ""
             if data.overview <> invalid then summary = left(data.overview,700)
             tv.summaries[data.id] = summary
-            if reply.kind = "programmeInfo" and tv.card <> invalid
-                launchStation(data,tv.play)
-                return
-            end if
+        end if
+        if reply.kind = "programmeInfo" and tv.card <> invalid and usableText(tv.card.channelId)
+            ' Without an answer the card itself says enough.
+            if tv.cursor <> invalid then launchStation(tv.card,tv.play)
+            return
         else if reply.kind = "programmeInfo"
             tv.error = true
             tv.hold.visible = true
@@ -277,20 +284,24 @@ sub renewTabs()
     drawListing()
 end sub
 
+sub lookUp(card as object)
+    m.tv.lookup = true
+    ask("programmeInfo","/LiveTv/Programs/" + card.id)
+end sub
+
 sub launchStation(card as object, play as boolean)
     tv = m.tv
+    if tv.lookup = true then return
     if isGrowing(card)
         playRecording(card)
         return
     end if
     id = card.channelId
     if card.type = "TvChannel" then id = card.id
-    if id = invalid and tv.lookup <> true
-        tv.lookup = true
-        ask("programmeInfo","/LiveTv/Programs/" + card.id)
+    if id = invalid
+        lookUp(card)
         return
     end if
-    tv.lookup = false
     cell = programmeCell(card)
     ' What is not on tells about itself, also on a channel that is not in the list.
     if not play and tv.way = invalid and isOff(cell,tv.now)

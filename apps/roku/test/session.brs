@@ -3266,6 +3266,34 @@ sub growingCardChecks()
     check(m.pageName = "home","also on Home")
     cards = recordedCards({items:[{id:"done",name:"Done",type:"Recording"},growingFixture()]},false)
     check(cards.count() = 1 and not isGrowing(cards[0]),"what the server lists as recorded is not in the making")
+
+    ' It says nothing of timers either.
+    for each answer in ["running","no timer","no answer"]
+        freshPage()
+        now = CreateObject("roDateTime").asSeconds()
+        oneOnHome("on_now",{id:"p",type:"Program",name:"Boats",channelId:"two",brief:true,startDate:guideIso(now-60),endDate:guideIso(now+3600)})
+        presses("OK")
+        tv = m.tv
+        check(m.top.request.kind = "programmeInfo" and tv.lookup = true,"what is on is looked up while the channels are on their way")
+        data = showingFixture(now-60,{})
+        if answer = "running" then data.timerId = "t"
+        if answer = "no answer" then data = invalid
+        if answer = "no timer"
+            stationsCome(["One","Two"])
+            check(tv.player = invalid,"nothing starts before it is known")
+            onReplyOf("programmeInfo",data)
+        else
+            onReplyOf("programmeInfo",data)
+            stationsCome(["One","Two"])
+        end if
+        if answer = "running"
+            check(tv.player = invalid and m.menu <> invalid and m.menu.action = "watchRecording","what is being recorded asks how to watch it, as without the plugin")
+        else
+            check(tv.player <> invalid and tv.player.station.id = "two" and m.menu = invalid,"everything else starts: "+answer)
+        end if
+        m.tv = invalid
+        m.menu = invalid
+    end for
     blankSession()
 end sub
 
