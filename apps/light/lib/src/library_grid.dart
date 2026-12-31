@@ -17,6 +17,15 @@ class LibraryGrid {
   int letter = 0;
   GridPart part = GridPart.covers;
 
+  /// Stands where another one did, which had room for more or fewer.
+  void follow(LibraryGrid other) {
+    total = other.total;
+    index = other.index;
+    tool = other.tool;
+    letter = other.letter;
+    part = other.part;
+  }
+
   int get row => index ~/ columns;
   int get rowCount => (total + columns - 1) ~/ columns;
   int get first => min(row, max(0, rowCount - rows));

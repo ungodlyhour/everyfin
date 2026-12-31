@@ -21,6 +21,8 @@ const server = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin
     items.push(
       { ...collection, ParentId: films.Id, Id: 'b'.repeat(32), Name: 'Film collection' },
       { ...playlist, ParentId: films.Id, Id: 'c'.repeat(32), Name: 'Film playlist' },
+      { ...collection, ParentId: films.Id, Id: 'd'.repeat(32), Name: 'Long collection',
+        Holds: items.filter(item => item.ParentId === films.Id && item.Type === 'Movie').slice(0, 60).map(item => item.Id) },
     );
   },
 });
@@ -69,9 +71,9 @@ async function wait(expression) {
 }
 const see = selector => wait(`!!document.querySelector('${selector}')`);
 const includes = (selector, word) => wait(`document.querySelector('${selector}') && document.querySelector('${selector}').textContent.includes('${word}')`);
-async function signIn() {
+async function signIn(origin = server.origin) {
   await see('.address input.selected');
-  await type(server.origin);
+  await type(origin);
   await press('ok', 'ok');
   await see('.sign-in');
   await press('down');
@@ -637,8 +639,136 @@ async function lateMusic(dismiss = false) {
   console.log('A late song leaves only the page chosen from the music strip', { dismiss });
 }
 
+/** Somebody chooses another size and typeface on another device of theirs. */
+const sizes = (display_size, typeface) => ({ display_size: [display_size, Date.now() + 1e9], typeface: [typeface, Date.now() + 1e9] });
+const leave = isHidden => run(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${isHidden} });
+  document.dispatchEvent(new Event('visibilitychange'))`);
+const scale = () => run("document.querySelector('#screen').getBoundingClientRect().width / document.querySelector('#screen').offsetWidth");
+/** No card of which something is in sight stays without its cover. */
+const covered = selector => wait(`(() => {
+  const cards = Array.from(document.querySelectorAll('${selector} .card')).filter(card => {
+    const { top, bottom } = card.querySelector('.frame').getBoundingClientRect();
+    return bottom > 0 && top < innerHeight;
+  });
+  return cards.length > 0 && cards.every(card => card.querySelector('.art'));
+})()`);
+
+async function undisturbed() {
+  let songs;
+  const other = await serve(process.env.LIGHT_BUILD || 'apps/light/build/Everyfin', 0, {
+    prepare({ display, items }) {
+      display.CustomPrefs = { homesection0: 'resumeaudio', homesection1: 'latestmedia' };
+      songs = items.filter(item => item.Type === 'Audio').slice(0, 3);
+    },
+    reply({ path, search, json }) {
+      if (path !== '/UserItems/Resume' || !/audio/i.test(search)) return;
+      const Items = songs.map(({ Pictures, ...song }) => ({ ...song, UserData: { PlaybackPositionTicks: 1e8, Key: song.Id, ItemId: song.Id } }));
+      json({ Items, TotalRecordCount: Items.length });
+      return true;
+    },
+  });
+  const arrives = async (...choice) => {
+    await leave(true);
+    other.followed = sizes(...choice);
+    await leave(false);
+    await wait(`Object.keys(localStorage).some(key => /\\/display_size$/.test(key) && localStorage[key].includes("${choice[0]}"))`);
+    for (let i = 0; i < 5; i++) await run('new Promise(requestAnimationFrame)');
+  };
+  onTV = true;
+  page = await openBrowser(browser, other.origin, { early: tv });
+  await signIn(other.origin);
+  await see('.home .card.selected');
+  await run(`new MutationObserver(changes => {
+    for (const { addedNodes } of changes) for (const node of addedNodes) if (node.className.split(' ')[0] === 'home') window.homes++;
+  }).observe(document.querySelector('#screen'), { childList: true })`);
+  await press('ok');
+  await see('.listening');
+  await arrives('largest', 'readable');
+  assert.ok(await run("!!document.querySelector('.listening')"), 'Nobody is thrown out of the page of a song');
+  assert.equal(await scale(), 1.5);
+  await run('window.homes = 0');
+  await press('back');
+  await wait("document.querySelector('#screen').offsetWidth === 1024 && !!document.querySelector('.home .card.selected')");
+  assert.equal(await run('homes'), 1, 'Home is drawn anew once they are back');
+
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
+  await see('.item-menu .selected');
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
+  await arrives('80', 'ordinary');
+  assert.ok(await run("!!document.querySelector('.item-menu .selected')"), 'A menu stays as well');
+  await run('window.homes = 0');
+  await press('back');
+  await wait("document.querySelector('#screen').offsetWidth === 1600 && !!document.querySelector('.home .card.selected')");
+  assert.equal(await run('homes'), 1);
+
+  await run('window.homes = 0');
+  await arrives('largest', 'readable');
+  await wait("document.querySelector('#screen').offsetWidth === 1024 && !!document.querySelector('.home .card.selected')");
+  assert.equal(await run('homes'), 1, 'Size and typeface together draw it once');
+  onTV = false;
+  other.close();
+  console.log('What is open over Home stays when that changes, and Home changes once afterwards');
+}
+
+async function resized() {
+  onTV = false;
+  page = await openBrowser(browser, server.origin);
+  server.followed = sizes('largest', 'readable');
+  await signIn();
+  await see('.home .card.selected');
+  await wait("getComputedStyle(document.querySelector('.home .card.selected')).fontFamily.includes('atkinson')");
+  assert.equal(await scale(), 1.875, 'Home that is there already is drawn anew');
+  await leave(true);
+  server.followed = sizes('80', 'readable');
+  await leave(false);
+  await wait("document.querySelector('#screen').offsetWidth === 1600 && !!document.querySelector('.home .card.selected')");
+  await bar('Films');
+  await see('.grid .card.selected');
+  const columns = await run(`Array.from(document.querySelectorAll('.grid .card'))
+    .filter(card => card.style.top === document.querySelector('.grid .card.selected').style.top).length`);
+  assert.ok(columns > 4);
+  await covered('.grid');
+  await press(...repeat(columns - 1, 'right'), 'down');
+  await see('.grid .card.selected .caption');
+  const chosen = await text('.grid .card.selected .caption');
+  await leave(true);
+  server.followed = sizes('largest', 'readable');
+  await leave(false);
+  await wait('Object.keys(localStorage).some(key => /\\/display_size$/.test(key) && localStorage[key].includes("largest"))');
+  await press('ok');
+  await see('.detail .actions .selected');
+  assert.equal(await scale(), 1.875);
+  await press('back');
+  await see('.grid .card.selected');
+  assert.equal(await text('.grid .card.selected .caption'), chosen, 'The same title has the highlight');
+  assert.ok(await run(`(() => {
+    const card = document.querySelector('.grid .card.selected').getBoundingClientRect();
+    return card.left >= 0 && card.right <= innerWidth && card.top >= 0 && card.top < innerHeight;
+  })()`), 'and is in sight');
+  await leave(true);
+  server.followed = sizes('80', 'readable');
+  await leave(false);
+  await press('back');
+  await wait("document.querySelector('#screen').offsetWidth === 1600 && !!document.querySelector('.home .selected')");
+  await bar('Films');
+  await see('.grid .card.selected');
+  await press('up', 'up');
+  await see('.sub-bar .selected');
+  const tabs = await run("Array.from(document.querySelectorAll('.sub-bar .button'), b => b.textContent)");
+  await press(...repeat(tabs.indexOf('Collections') - tabs.indexOf(await text('.sub-bar .current')), 'right'), 'ok');
+  await includes('.grid .card.selected', 'Film collection');
+  await press('right', 'ok');
+  await includes('.collection-head .heading', 'Long collection');
+  await press('down');
+  await covered('.collection');
+  await press('down', 'down');
+  await covered('.collection');
+  server.followed = null;
+  console.log('A size and a typeface chosen on another device arrive on the page that is open');
+}
+
 try {
-  for (const test of [find, play, shufflePlaylist, playLibrary, lateMusic, () => lateMusic(true)]) {
+  for (const test of [find, play, shufflePlaylist, playLibrary, lateMusic, () => lateMusic(true), resized, undisturbed]) {
     try {
       await test();
       assert.deepEqual(page.problems, []);

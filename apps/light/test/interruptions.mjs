@@ -17,7 +17,7 @@ export async function checkSwitch(controls) {
   await press('Escape', 'Escape');
   await see('.home .card.selected');
   await settings(controls);
-  await press('Down', 'Down', 'Enter', 'Down', 'Down', 'Down');
+  await press('Down', 'Down', 'Enter', 'Down', 'Down', 'Down', 'Down');
   await see('.setting.selected .flag');
   let release;
   server.followed = {};

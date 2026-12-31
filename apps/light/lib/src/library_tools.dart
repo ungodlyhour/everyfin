@@ -148,10 +148,8 @@ extension _LibraryTools on _LibraryList {
         titles = !titles;
         settings?.hasTitles.value = titles;
       }
-      final previous = grid;
       grid = layout()
-        ..index = previous.index
-        ..tool = previous.tool
+        ..follow(grid)
         ..part = GridPart.tools;
       show();
       appearance(index);

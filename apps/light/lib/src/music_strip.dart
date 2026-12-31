@@ -128,6 +128,7 @@ class MusicStrip {
     page.highlight(_saved);
     _saved = null;
     _bar?.style.display = '';
+    page.whenBrowsing?.call();
   }
 
   bool press(Key key, {required bool repeat}) {

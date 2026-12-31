@@ -33,7 +33,7 @@
 .live-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
 .live-scale {
   position: absolute; left: var(--edge); right: 0; top: calc(var(--grid) - var(--guideHeader));
-  height: var(--guideHeader); color: var(--textMuted); font: var(--small-fontWeight) var(--guideTime)/var(--small-height) Figtree;
+  height: var(--guideHeader); color: var(--textMuted); font: var(--small-fontWeight) var(--guideTime)/var(--small-height) var(--typeface), sans-serif;
 }
 .live-day { width: var(--station); padding-left: var(--guideGutter); }
 .live-day, .midnight { color: var(--text); font-weight: var(--title-fontWeight); }
@@ -44,7 +44,7 @@
 .station-icon .art { object-fit: contain; }
 .station-number { order: -1; white-space: nowrap; overflow: hidden; }
 .live-row.playing .station-number { color: var(--accent); }
-.guide .station, .guide-sample, .guide-name { font: var(--label-fontWeight) var(--guideName)/var(--label-height) Figtree; }
+.guide .station, .guide-sample, .guide-name { font: var(--label-fontWeight) var(--guideName)/var(--label-height) var(--typeface), sans-serif; }
 .guide-sample { position: absolute; white-space: nowrap; visibility: hidden; }
 .guide .station {
   width: var(--station); height: calc(var(--guideRow) - var(--guideGap)); padding: 0 var(--guideGutter);
@@ -110,7 +110,7 @@
 .channels .live-viewport { right: var(--edge); }
 .channels .live-row {
   display: flex; align-items: center; height: calc(var(--channelRow) - var(--channelBottom));
-  border-radius: var(--radius); padding: 0 var(--channelInset); font: var(--label-fontWeight) var(--label-fontSize)/var(--label-height) Figtree;
+  border-radius: var(--radius); padding: 0 var(--channelInset); font: var(--label-fontWeight) var(--label-fontSize)/var(--label-height) var(--typeface), sans-serif;
 }
 .channels .live-row.selected { box-shadow: inset 0 0 0 var(--border) var(--focus); background: var(--surfaceRaised); }
 .channels .station, .programmes { display: contents; }

@@ -322,6 +322,11 @@ class _Settings {
     });
   }
 
+  static String _describeTypeface(Typeface typeface) => switch (typeface) {
+    Typeface.ordinary => t('typeface_ordinary'),
+    Typeface.readable => t('typeface_readable'),
+  };
+
   static String _percent(int level) => t('percent', {'number': level});
 
   List<_Group> _display(_PlayingOptions panel) => [
@@ -335,6 +340,17 @@ class _Settings {
           show();
         }),
         chosen: _percent(person.zoom.value),
+        leadsOn: true,
+      ),
+      _option(
+        t('typeface'),
+        () => panel.choose(t('typeface'), Typeface.values, person.typeface.value, _describeTypeface, (typeface) async {
+          person.typeface.value = typeface;
+          final page = panel.page;
+          await write(typeface);
+          if (page.active) show();
+        }),
+        chosen: _describeTypeface(person.typeface.value),
         leadsOn: true,
       ),
     ], title: t('display_text')),

@@ -255,6 +255,7 @@ class App {
     current?.leave();
     screen.textContent = '';
     enlarge(session?.preferences.zoom.value ?? DisplayZoom.usual);
+    unawaited(write(session?.preferences.typeface.value ?? Typeface.ordinary));
     final root = add(screen, name);
     final page = current = Page(this, root, back);
     if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:js_interop';
 import 'dart:math';
 
 import 'package:core/core.dart';
@@ -20,6 +21,21 @@ Duration delay(String name) => Duration(milliseconds: size(name));
 double scale = 1;
 int pixels(int logical) => (logical * scale).round();
 
+const _families = {Typeface.ordinary: 'figtree', Typeface.readable: 'atkinson'};
+web.CSSStyleDeclaration get _style => (web.document.documentElement! as web.HTMLElement).style;
+
+Future<void> _written = Future.value();
+
+/// Writes everything in the [typeface]. Done once its letters are here, so that a page can measure with them.
+Future<void> write(Typeface typeface) {
+  final family = _families[typeface]!;
+  if (_style.getPropertyValue('--typeface') == family) return _written;
+  _style.setProperty('--typeface', family);
+  return _written = [
+    for (final weight in const [400, 500, 600, 700]) web.document.fonts.load('$weight 1em $family').toDart,
+  ].wait;
+}
+
 final displayZoom = DisplayZoom(smallest: size('leastZoom'), largest: size('mostZoom').toDouble());
 var _percent = DisplayZoom.usual;
 
@@ -30,12 +46,11 @@ void enlarge(int chosen) {
   if (percent == _percent) return;
   _percent = percent;
   _layout = sizesAt(_usual, percent);
-  final style = (web.document.documentElement! as web.HTMLElement).style;
   for (final name in resized) {
     final value = _layout[name];
     final sides = value is Map ? value.map((side, length) => MapEntry('$name-$side', length)) : {name: value};
     for (final MapEntry(key: side, value: length) in sides.entries) {
-      style.setProperty('--$side', name == 'growth' ? '$length' : '${length}px');
+      _style.setProperty('--$side', name == 'growth' ? '$length' : '${length}px');
     }
   }
   fitScreen();

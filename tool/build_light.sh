@@ -28,7 +28,7 @@ layout=$(python3 ../../tool/look.py layout)
 "$dart" compile js -O4 --no-source-maps "-DVERSION=$version" "-DSOURCE=$source_address" "-DWORDS=$words" \
   "-DLAYOUT=$layout" "-DMEASURE=${MEASURE:-}" -o build/main.js lib/main.dart
 "$esbuild" build/main.js --target=chrome69 --minify --outfile="$out/light.js"
-cp ../client/web/icon.png ../../tool/fonts/{figtree-*.ttf,icons.otf,figtree.txt,apache-2.0.txt} "$out/"
+cp ../client/web/icon.png ../../tool/fonts/{figtree-?00.ttf,atkinson-?00.ttf,icons.otf,figtree.txt,atkinson.txt,apache-2.0.txt} "$out/"
 python3 ../../tool/look.py css >"$out/light.css"
 cat web/light.css web/live.css web/places.css >>"$out/light.css"
 sed "s/@VERSION@/$version/" web/config.xml >"$out/config.xml"
@@ -46,7 +46,8 @@ if address := os.environ.get('MEASURE'):
 (out / 'index.html').write_text(pathlib.Path('web/index.html').read_text().replace('<!-- trial -->', trial))
 with zipfile.ZipFile(out.with_suffix('.wgt'), 'w', zipfile.ZIP_DEFLATED) as widget:
     for name in ('config.xml', 'index.html', 'light.js', 'light.css', 'icon.png', 'figtree-400.ttf', 'figtree-500.ttf',
-                 'figtree-600.ttf', 'figtree-700.ttf', 'icons.otf', 'figtree.txt', 'apache-2.0.txt'):
+                 'figtree-600.ttf', 'figtree-700.ttf', 'atkinson-400.ttf', 'atkinson-500.ttf', 'atkinson-600.ttf',
+                 'atkinson-700.ttf', 'icons.otf', 'figtree.txt', 'atkinson.txt', 'apache-2.0.txt'):
         widget.write(out / name, name)
 PY
 echo "apps/light/$out and apps/light/$out.wgt (unsigned)"

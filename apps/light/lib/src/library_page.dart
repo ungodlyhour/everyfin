@@ -80,7 +80,7 @@ class _LibraryList {
   late PagedList<BaseItemDto> list;
   late Future<int> Function(String) findLetter;
   late var shown = (session.played, session.library.revision.value);
-  final space = widthOf('canvas') - 2 * size('gutter') + size('cardGap');
+  int get space => widthOf('canvas') - 2 * size('gutter') + size('cardGap');
   static const musicTabs = [MusicKind.albums, MusicKind.artists, MusicKind.playlists];
   late LibraryGrid grid = layout()..tool = music ? musicTabs.indexOf(kind!) : 0;
 
@@ -118,6 +118,8 @@ class _LibraryList {
   late web.HTMLElement count;
   void show() {
     final here = page = app.open('library', back);
+    // Everything can be larger since somebody was here last.
+    if (layout() case final room when room.columns != grid.columns) grid = room..follow(grid);
     final drawer = menu = _Options(here, 'library-options');
     if (music) here.root.classList.add('music');
     if (!titles) here.root.classList.add('pictures-only');

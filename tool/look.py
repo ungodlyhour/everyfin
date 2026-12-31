@@ -1018,6 +1018,7 @@ def css(data):
             yield f"  --{name}: {value}{unit};"
 
     yield ":root {"
+    yield "  --typeface: figtree;"
     for group, unit in (("palette", ""), ("sizes", "px"), ("durations", "ms")):
         for key, value in data[group].items():
             yield from flatten(key, value, "" if key in ("zoom", "growth") else unit)
@@ -1032,13 +1033,14 @@ def css(data):
         for kind, index in re.findall(r"ProgrammeKind\.(\w+): Palette.people\[(\d+)\]", painter):
             yield f".live-cell.{kind} {{--genre: var(--people-{index})}}"
         yield f":root {{--example: {example_sky()}; --tmdb: url(\"{tmdb_logo()}\")}}"
-    for weight in (400, 500, 600, 700):
-        yield f"@font-face {{font-family:Figtree;src:url(figtree-{weight}.ttf);font-weight:{weight}}}"
+    for face in ("figtree", "atkinson"):
+        for weight in (400, 500, 600, 700):
+            yield f"@font-face {{font-family:{face};src:url({face}-{weight}.ttf);font-weight:{weight}}}"
     yield "@font-face {font-family:Icons;src:url(icons.otf)}"
     for key in data["icons"]:
         yield f".glyph.{key}::before {{content:var(--icon-{key})}}"
     for name in data["styles"]:
-        yield (f".type-{name} {{font:var(--{name}-fontWeight) var(--{name}-fontSize)/var(--{name}-height) Figtree,sans-serif;"
+        yield (f".type-{name} {{font:var(--{name}-fontWeight) var(--{name}-fontSize)/var(--{name}-height) var(--typeface),sans-serif;"
                f"color:var(--{name}-color)}}")
 
 

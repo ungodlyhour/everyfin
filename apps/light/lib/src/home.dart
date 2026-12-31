@@ -94,8 +94,12 @@ extension HomePage on App {
         final tick = Timer.periodic(const Duration(minutes: 1), (_) => session.home.renew());
         Timer? refresh;
         void replace() {
-          if (!page.active) return;
-          if (page.bar == null || page.root.querySelector('.side') != null || rows.isNotEmpty && page.bar!.focused) {
+          // A menu, the page of a song or somebody on the bar keep it as it is until they are gone.
+          if (!page.active ||
+              page.bar == null ||
+              music?.selected == true ||
+              page.root.querySelector('.side') != null ||
+              rows.isNotEmpty && page.bar!.focused) {
             page.whenBrowsing = replace;
             return;
           }
@@ -124,8 +128,27 @@ extension HomePage on App {
             replace();
           });
         });
+        // Another device of this person can have changed them, which is known only once Home is there. Both come at once.
+        var isDue = false;
+        void look() {
+          if (isDue) return;
+          isDue = true;
+          scheduleMicrotask(() async {
+            await write(session.preferences.typeface.value);
+            isDue = false;
+            replace();
+          });
+        }
+
+        final stopLook = [
+          session.preferences.zoom.listen((_) => look()),
+          session.preferences.typeface.listen((_) => look()),
+        ];
         page.leave = () {
           stop();
+          for (final stop in stopLook) {
+            stop();
+          }
           refresh?.cancel();
           page.settling?.cancel();
           tick.cancel();
