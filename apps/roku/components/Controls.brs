@@ -316,9 +316,10 @@ function videoKey(key as string, press as boolean) as boolean
     else if bar.line.place <> invalid
         if key = "OK" then settleMark(true)
     else if key = "up" or key = "down" or way <> 0
-        if not bar.root.visible then showBar()
+        seen = bar.root.visible
+        if not seen then showBar()
         if key = "up"
-            if bar.index < 0 and offerShown() then bar.onOffer = true
+            if seen and bar.index < 0 and offerShown() then bar.onOffer = true
             focusLine(-1)
         else if key = "down" and bar.index < 0
             focusLine(0)
