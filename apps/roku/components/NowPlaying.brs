@@ -106,6 +106,7 @@ sub resumeSong(before as dynamic)
         v.browsing = true
         v.queue.held = before.queue.held
         v.queue.list.index = before.queue.list.index
+        v.queue.list.carried = before.queue.list.carried
     else if before.browsing
         v.button = v.last
     end if
@@ -331,13 +332,7 @@ end sub
 sub songReply(reply as object, ok as boolean)
     if m.song = invalid or reply.index <> m.trackSerial then return
     song = m.song
-    if reply.kind = "songMark"
-        if ok
-            if not isMap(song.item.userData) then song.item.userData = {}
-            song.item.userData.isFavorite = song.mark
-        end if
-        song.mark = invalid
-    else if ok
+    if ok
         song.lines = songLines(reply.data)
         if m.nowPlaying <> invalid and m.nowPlaying.side = "" and openSide() <> "" then songSide("lyrics")
     end if
@@ -380,10 +375,8 @@ sub songButton(index as integer)
         controlSong("toggle")
     else if index = 6
         mix.loop = (mix.loop+1) mod 3
-    else if index = 7 and song.mark = invalid
-        change = markRequest(song.item,"favorite")
-        song.mark = change.method <> "DELETE"
-        ask("songMark",change.path+"?userId="+m.user,{},m.trackSerial,change)
+    else if index = 7
+        likeSong(song.item)
     else if index = 8
         openCardMenu(song.item,song.item.id,songWays(mix,sleepText(),unnotedChoices(),m.words))
     end if
@@ -525,14 +518,17 @@ function songKey(key as string) as boolean
         return true
     end if
     if v.asks and sleepKey(key) then return true
-    if key = "back"
+    if key = "back" and v.queue <> invalid and v.queue.list.carried <> invalid
+        v.queue.list.index = v.queue.list.carried.first
+        v.queue.list.carried = invalid
+    else if key = "back"
         hideSong()
         return true
     else if key = "up" and v.card <> invalid and ((v.browsing and atTop(v)) or (v.button < 0 and v.side = ""))
         v.browsing = false
         v.asks = true
         warnOverMusic()
-    else if v.browsing and v.side = "queue" and key <> "options"
+    else if v.browsing and v.side = "queue"
         return queueKey(key)
     else if v.browsing
         v.watch.mark()

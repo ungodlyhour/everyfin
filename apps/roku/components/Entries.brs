@@ -145,7 +145,7 @@ sub paintEntries()
     page.empty.text = ""
     if total = 0
         page.empty.text = m.words.nothing_in_it
-        if page.canEdit then page.empty.text = m.words.playlist_empty
+        if page.canEdit then page.empty.text = m.words.playlist_empty_on_tv
     end if
     index = -1
     if page.side then index = page.action
@@ -211,7 +211,13 @@ end function
 ' OK was let go on an entry.
 sub entryChosen()
     page = m.details
-    if songsHere()
+    if m.menu <> invalid and m.menu.base <> invalid
+        menuKey("OK")
+        return
+    else if inSongQueue()
+        playSong(m.nowPlaying.queue.list.index,true)
+        return
+    else if songsHere()
         songChosen()
         return
     end if
@@ -233,7 +239,13 @@ end function
 
 sub entryHeld()
     page = m.details
-    if songsHere()
+    if m.menu <> invalid and m.menu.base <> invalid
+        openQueuedVideo()
+        return
+    else if inSongQueue()
+        openQueuedSong()
+        return
+    else if songsHere()
         songHeld()
         return
     end if
@@ -403,7 +415,7 @@ sub bindEntry(slot as object, list as object, entry as object)
         if slot.heard then shape = "poster"
         path = pictureOf(entry,shape)
     end if
-    if slot.carried = true and m.details.placing <> true then line.detail = m.words.move_help
+    if slot.carried = true and m.details.placing <> true then line.detail = m.words.move_help_on_tv
     showRow(slot,line,path,list.area.h)
     slot.glyph.text = ""
     if known and path = ""

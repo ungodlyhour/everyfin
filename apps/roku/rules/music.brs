@@ -65,6 +65,52 @@ function nearestEntry(items as object, serial as dynamic, near as integer) as in
     return found
 end function
 
+' Another order. [carriedFrom] says the same about a list that is only shown so.
+function carriedTo(items as object, first as integer, last as integer) as object
+    moved = []
+    for i = 0 to items.count()-1
+        moved.push(items[carriedFrom(i,{first:first,last:last})])
+    end for
+    return moved
+end function
+
+' Where the one at [index] is, once another was moved past it.
+function placeAfter(index as integer, first as integer, last as integer) as integer
+    if index = first then return last
+    if first < index and last >= index then return index-1
+    if first > index and last <= index then return index+1
+    return index
+end function
+
+' Mixed songs keep the order of their own.
+sub moveSong(queue as object, first as integer, last as integer)
+    queue.items = carriedTo(queue.items,first,last)
+    queue.index = placeAfter(queue.index,first,last)
+    if queue.original <> invalid
+        queue.order = carriedTo(queue.order,first,last)
+    else if queue.source <> invalid
+        if first < queue.source.at and last >= queue.source.at then queue.source.at--
+        if first >= queue.source.at and last < queue.source.at then queue.source.at++
+    end if
+end sub
+
+' The one that plays stays.
+sub dropSong(queue as object, index as integer)
+    if index = queue.index then return
+    at = index
+    queue.items.delete(index)
+    if index < queue.index then queue.index--
+    if queue.original <> invalid
+        at = queue.order[index]
+        queue.order.delete(index)
+        queue.original.delete(at)
+        for i = 0 to queue.order.count()-1
+            if queue.order[i] > at then queue.order[i]--
+        end for
+    end if
+    if queue.source <> invalid and at < queue.source.at then queue.source.at--
+end sub
+
 ' Only what plays now is left. Parts that are still on their way belong to the queue as it was.
 sub keepOnlyCurrent(queue as object)
     queue.items = [queue.items[queue.index]]

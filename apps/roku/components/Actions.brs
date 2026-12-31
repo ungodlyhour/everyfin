@@ -92,6 +92,8 @@ sub useCard(choice as object, card as object)
         playCard(card,act)
     else if act = "music"
         useSongWay(choice.way,card)
+    else if act = "queue"
+        useQueuedSong(choice)
     else if act = "open" and choice.id <> invalid
         behind = invalid
         if m.nowPlaying <> invalid then behind = leaveSong()

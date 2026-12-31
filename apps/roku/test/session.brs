@@ -32,6 +32,7 @@ sub main()
     m.seen = CreateObject("roTimespan")
     m.idle = anyNode()
     m.signs = []
+    m.likes = {}
     m.unnoted = false
     retryChecks()
     homeChecks()
@@ -118,6 +119,7 @@ sub main()
     songOverScreenChecks()
     songMenuChecks()
     songQueueChecks()
+    videoQueueChecks()
     personMenuChecks()
     unnotedChecks()
     lostChangeChecks()
@@ -5274,7 +5276,7 @@ sub libraryPageChecks()
     check(m.options.page = "library" and m.options.name = "Series" and m.options.rows[0].key = "move","each has a page of its own")
     settingsKey("OK")
     list = m.options.agenda
-    check(m.options.page = "libraries" and list.carried <> invalid and list.slots[1].detail.text = m.words.move_help,"Move leads back to the list with the library in the hand")
+    check(m.options.page = "libraries" and list.carried <> invalid and list.slots[1].detail.text = m.words.move_help_on_tv,"Move leads back to the list with the library in the hand")
     settingsKey("up")
     check(list.slots[0].name.text = "Series" and list.slots[1].name.text = "Films","it goes along with the keys")
     settingsKey("back")
@@ -6914,6 +6916,48 @@ sub songQueueChecks()
     hideSong()
     check(m.lit.mark = "below","the page below has its highlight back")
 
+    ' What can be done with one of them.
+    playsSongs(4)
+    m.mix.items[0].userData = {isFavorite:true}
+    songButton(1)
+    songKeys("up up down options")
+    check(m.menu.title = "S2" and menuNames().startsWith("Play, Play next, Move, Take out of the queue, Add to favourites, Save the queue as a playlist, Clear the queue, Add to a playlist"),"the star opens the menu of a song in the queue")
+    songKeys("back up OK")
+    heldOK()
+    check(m.menu.title = "S1" and menuNames().startsWith("Move, Remove from favourites, Save"),"holding OK does as well, and what plays can only be moved")
+    closeMenu()
+    songKeys("down down down options")
+    picks("Play next")
+    check(queued() = "s1 s4 s2 s3 @0" and queueShown().index = 1,"what plays next comes after this one, and the remote stays on it")
+    onKeyEvent("options",true)
+    picks("Take out of the queue")
+    check(queued() = "s1 s2 s3 @0" and queueShown().index = 1 and m.nowPlaying.browsing,"what is taken out leaves its place to the next one")
+    onKeyEvent("options",true)
+    picks("Move")
+    songKeys("down down down")
+    check(m.nowPlaying.queue.note.text = m.words.move_help_on_tv and queueShown().index = 2 and queued() = "s1 s2 s3 @0","one is moved along with the remote")
+    check(shownAt(1) = "s3" and shownAt(2) = "s2" and queueShown().slots[2].heart.visible,"and has a sign meanwhile")
+    onKeyEvent("back",true)
+    check(shownAt(1) = "s2" and queueShown().index = 1 and m.nowPlaying <> invalid,"Back puts it where it was")
+    songKeys("up options")
+    picks("Move")
+    onKeyEvent("down",true)
+    check(queueShown().playing = 1,"what plays keeps its sign on the way")
+    skipSong(1)
+    check(queueShown().carried <> invalid and queueShown().index = 1 and m.nowPlaying.browsing,"a song that begins meanwhile changes nothing about it")
+    onKeyEvent("OK",true)
+    check(queued() = "s2 s1 s3 @0" and queueShown().carried = invalid and queueShown().index = 1,"OK puts it there")
+    onKeyEvent("options",true)
+    picks("Remove from favourites")
+    check(m.top.request.kind = "songMark" and m.top.request.method = "DELETE" and m.mix.items[1].userData.isFavorite = false and queueShown().index = 1,"a heart changes at once")
+    m.notice = invalid
+    onReplyOf("songMark",invalid,m.likes.serial)
+    check(m.mix.items[1].userData.isFavorite and m.notice <> invalid,"and comes back when the server refuses")
+    onKeyEvent("options",true)
+    picks("Clear the queue")
+    check(queued() = "s2 @0" and queueShown().index = 0 and m.nowPlaying.browsing,"only what plays is left")
+    stopSong()
+
     ' While a song loads.
     playsSongs(2)
     v = m.nowPlaying
@@ -6946,6 +6990,83 @@ sub songKeys(keys as string)
         onKeyEvent(key,true)
     end for
 end sub
+
+function shownAt(index as integer) as string
+    return agendaEntry(queueShown(),index).id
+end function
+
+' The queue of a series, with the second of its episodes on.
+sub videoQueueChecks()
+    blankSession()
+    m.people = []
+    m.memory = {kept:{}}
+    m.here = {}
+    m.away = false
+    m.converts = true
+    m.sleep = invalid
+    m.alone = false
+    m.loop = "off"
+    playsEpisode("e2",["e3","e4"])
+    m.earlier = [{id:"e1",name:"e1",type:"Episode"}]
+    playerAction("more")
+    takes("Queue")
+    check(m.menu.index = 1 and m.menu.note.text = "2 of 4","the list opens where it is")
+    videoKeys("down OK")
+    check(m.menu.title = m.words.queue,"OK waits for being let go")
+    heldOK()
+    check(m.menu.title = "e3" and menuNames() = "Play, Play next, Move, Take out of the queue, Clear the queue","held, it opens what can be done with one")
+    videoKeys("back")
+    check(m.menu.title = m.words.queue and m.menu.index = 2,"from which Back leads to the list")
+    videoKeys("down OK")
+    heldOK()
+    picks("Play next")
+    check(seriesQueued() = "e1 (e2) e4 e3" and m.controls.following.id = "e4" and m.menu.index = 2,"it is the next one then, also for the button")
+    videoKeys("up up OK")
+    heldOK()
+    picks("Play next")
+    check(seriesQueued() = "(e2) e1 e4 e3" and m.menu.index = 1,"one from before comes again")
+    videoKeys("OK")
+    heldOK()
+    picks("Move")
+    check(m.menu.note.text = m.words.move_help_on_tv and m.menu.choices[1].moved,"or one is moved")
+    videoKeys("down down down")
+    check(m.menu.index = 3 and m.menu.choices[3].name = "e1" and seriesQueued() = "(e2) e1 e4 e3","along with the remote")
+    videoKeys("OK")
+    check(seriesQueued() = "(e2) e4 e3 e1" and m.menu.index = 3 and m.menu.carried = invalid,"until OK puts it there")
+    videoKeys("OK")
+    heldOK()
+    picks("Take out of the queue")
+    check(seriesQueued() = "(e2) e4 e3" and m.menu.index = 2 and m.menu.note.text = "1 of 3","or taken out")
+    videoKeys("up up OK")
+    heldOK()
+    check(menuNames() = "Move, Clear the queue","what plays stays")
+    picks("Move")
+    videoKeys("down back")
+    check(seriesQueued() = "(e2) e4 e3" and m.menu.index = 0,"Back puts it where it was")
+    videoKeys("OK")
+    heldOK()
+    picks("Clear the queue")
+    check(seriesQueued() = "(e2)" and m.controls.following = invalid and m.pageName = "video","only what plays is left")
+    closeMenu()
+end sub
+
+sub videoKeys(keys as string)
+    for each key in keys.split(" ")
+        videoKey(key,true)
+    end for
+end sub
+
+function seriesQueued() as string
+    names = []
+    for each entry in m.earlier
+        names.push(entry.id)
+    end for
+    names.push("(" + m.playItem.id + ")")
+    for each entry in m.queue
+        names.push(entry.id)
+    end for
+    return names.join(" ")
+end function
 
 function queueShown() as dynamic
     if m.nowPlaying.queue = invalid then return invalid

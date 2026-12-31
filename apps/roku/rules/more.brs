@@ -34,10 +34,7 @@ end function
 ' queue can be saved.
 function songWays(queue as object, sleep as dynamic, unnoted as object, words as object) as object
     ways = [{act:"music", way:"mix", name:words.instant_mix, icon:"mix"}]
-    if queue.items.count() > 1
-        ways.push({act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"})
-        ways.push({act:"music", way:"clear", name:words.queue_clear, icon:"delete"})
-    end if
+    ways.append(wholeWays(queue, words))
     timer = {act:"music", way:"sleep", name:words.sleep_timer, icon:"sleep"}
     if sleep <> invalid then timer.name += "  ·  " + sleep
     ways.push(timer)
@@ -47,6 +44,48 @@ function songWays(queue as object, sleep as dynamic, unnoted as object, words as
     ways.push({act:"music", way:"sound", name:words.music_settings, icon:"volume"})
     ways.push({act:"music", way:"stop", name:words.music_stop, icon:"stop"})
     return ways
+end function
+
+' What can be done with one of the queue: _openMenu in queue_panel.dart.
+function entryWays(isOn as boolean, count as integer, words as object) as object
+    ways = []
+    if not isOn
+        ways.push({way:"play", name:words.play, icon:"play"})
+        ways.push({way:"next", name:words.play_after_this, icon:"next"})
+    end if
+    if count > 1 then ways.push({way:"move", name:words.move, icon:"move"})
+    if not isOn then ways.push({way:"take", name:words.queue_remove, icon:"close"})
+    return ways
+end function
+
+function songEntryWays(queue as object, at as integer, words as object) as object
+    ways = entryWays(at = queue.index, queue.items.count(), words)
+    song = queue.items[at]
+    liked = likedChoice(song, words)
+    ways.push({way:"like", name:liked.name, icon:liked.icon})
+    for each way in ways
+        way.act = "queue"
+        way.at = at
+        way.serial = song.serial
+    end for
+    ways.append(wholeWays(queue, words))
+    return ways
+end function
+
+function videoEntryWays(steps as integer, count as integer, words as object) as object
+    ways = entryWays(steps = 0, count, words)
+    if count > 1 then ways.push({way:"clear", name:words.queue_clear, icon:"delete"})
+    for each way in ways
+        way.pick = "queued"
+        way.value = way.way
+        way.steps = steps
+    end for
+    return ways
+end function
+
+function wholeWays(queue as object, words as object) as object
+    if queue.items.count() < 2 then return []
+    return [{act:"music", way:"save", name:words.queue_save, icon:"playlistAdd"}, {act:"music", way:"clear", name:words.queue_clear, icon:"delete"}]
 end function
 
 ' The place and the name of the one with this value.

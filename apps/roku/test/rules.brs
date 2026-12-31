@@ -16,6 +16,7 @@ sub main()
     guideChecks()
     tunerChecks()
     unnotedRules()
+    queueRules()
     quietChannelChecks()
     growingChecks()
     planChecks()
@@ -2036,6 +2037,52 @@ sub growingChecks()
         checkedReturns(d,"no recording tuner during "+stage)
     end for
 end sub
+
+sub queueRules()
+    queue = songQueue(entriesNamed("a b c d e"),2,{path:"/x",next:5,total:9})
+    moveSong(queue,0,4)
+    check(idsOf(queue) = "b c d e a @1" and queue.source.at = 5,"one is moved to the end, and what plays goes on")
+    moveSong(queue,1,3)
+    check(idsOf(queue) = "b d e c a @3","what plays can be moved as well")
+    dropSong(queue,3)
+    check(idsOf(queue) = "b d e c a @3","and not taken out")
+    dropSong(queue,0)
+    check(idsOf(queue) = "d e c a @2" and queue.source.at = 4,"any other can")
+    extendQueue(queue,entriesNamed("f g"),2)
+    check(idsOf(queue) = "d e c a f g @2","the next part comes after the ones before")
+    joinQueue(queue,entriesNamed("z"),false)
+    moveSong(queue,6,0)
+    extendQueue(queue,entriesNamed("h i"),2)
+    check(idsOf(queue) = "z d e c a f g h i @3","also when one that joined at the end was moved to the front")
+
+    queue = songQueue(entriesNamed("a b c d"),1)
+    queue.original = queue.items
+    queue.items = entriesNamed("b d a c")
+    queue.order = [1,3,0,2]
+    queue.index = 0
+    moveSong(queue,3,1)
+    check(idsOf(queue) = "b c d a @0" and formatJson(queue.order) = "[1,2,3,0]","mixed songs can be moved")
+    dropSong(queue,3)
+    check(idsOf(queue) = "b c d @0" and formatJson(queue.order) = "[0,1,2]","and taken out")
+    shuffleSongs(queue)
+    check(idsOf(queue) = "b c d @0" and queue.original = invalid,"without a change to the order of their own")
+end sub
+
+function entriesNamed(names as string) as object
+    songs = []
+    for each name in names.split(" ")
+        songs.push({id:name,name:name,type:"Audio"})
+    end for
+    return songs
+end function
+
+function idsOf(queue as object) as string
+    ids = []
+    for each song in queue.items
+        ids.push(song.id)
+    end for
+    return ids.join(" ")+" @"+queue.index.toStr()
+end function
 
 sub unnotedRules()
     check(mayGoUnnoted({},invalid) and mayGoUnnoted({blockUnratedItems:[],blockedTags:["x"]},{}),"most people may watch without a note")

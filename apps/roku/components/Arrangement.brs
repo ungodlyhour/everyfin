@@ -63,7 +63,7 @@ sub bindLibrary(slot as object, view as object)
     s = m.s
     o = m.options
     detail = libraryDetail(view,o.configuration,o.kept,m.words)
-    if slot.carried = true then detail = m.words.move_help
+    if slot.carried = true then detail = m.words.move_help_on_tv
     path = pictureOf(view,"wide")
     showRow(slot,{name:view.name,detail:detail,length:""},path,s.libraryList.h)
     slot.glyph.text = ""

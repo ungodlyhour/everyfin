@@ -37,6 +37,8 @@ function chosenInMore(option as object) as boolean
         openMore(option.value)
     else if option.pick = "entry"
         goToEntry(option.value)
+    else if option.pick = "queued"
+        useQueuedVideo(option)
     else if option.pick = "playVersion"
         playVersion(option.value)
     else if option.pick = "channelSound" or option.pick = "channelSubtitle"

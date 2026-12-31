@@ -73,7 +73,9 @@ sub bindSong(slot as object, list as object, index as integer, song as object)
     slot.detail.translation = [slot.x*m.scale,(y+slot.line)*m.scale]
     slot.length.text = ""
     if song.runTimeTicks <> invalid and song.runTimeTicks > 0 then slot.length.text = clockLabel(int(song.runTimeTicks/10000000#))
-    slot.heart.visible = isMap(song.userData) and song.userData.isFavorite = true
+    slot.heart.visible = slot.carried or (isMap(song.userData) and song.userData.isFavorite = true)
+    slot.heart.text = chr(m.icons.favorite)
+    if slot.carried then slot.heart.text = chr(m.icons.move)
     if slot.album <> invalid
         write(slot.album, "")
         if usableText(song.album) then write(slot.album, song.album)

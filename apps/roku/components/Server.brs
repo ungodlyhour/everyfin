@@ -287,7 +287,11 @@ sub onReply()
         gathered(reply,ok)
         return
     end if
-    if kind = "lyrics" or kind = "songMark"
+    if kind = "songMark"
+        songLiked(reply,ok)
+        return
+    end if
+    if kind = "lyrics"
         songReply(reply,ok)
         return
     end if

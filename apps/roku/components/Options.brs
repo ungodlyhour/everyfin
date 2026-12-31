@@ -63,7 +63,9 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
             leftEdge += wide+s.optionGap
         end if
         if row.face <> invalid or slot.face <> invalid then paintListed(slot,row.face,(list.extent-s.listFace)/2)
-        slot.tick.visible = first+i = selected or row.ticked = true
+        slot.tick.visible = first+i = selected or row.ticked = true or row.moved = true
+        slot.tick.text = chr(m.icons.check)
+        if row.moved = true then slot.tick.text = chr(m.icons.move)
         width = list.width-leftEdge-s.optionInset
         if slot.tick.visible then width -= s.optionIcon+s.optionGap
         if row.chosen <> invalid or row.isOn <> invalid or row.leadsOn = true or slot.ended = true

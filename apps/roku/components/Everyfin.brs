@@ -45,6 +45,7 @@ sub init()
     m.dialogOpen = false
     m.unnoted = false
     m.signs = []
+    m.likes = {}
     m.persist = true
     m.top.setFocus(true)
 end sub

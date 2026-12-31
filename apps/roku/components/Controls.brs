@@ -307,6 +307,12 @@ end sub
 function videoKey(key as string, press as boolean) as boolean
     bar = m.controls
     if m.timing <> invalid and key <> "play" then return timingKey(key, press)
+    if m.menu <> invalid and (m.menu.base <> invalid or m.menu.steps <> invalid) and key <> "play"
+        used = queuedKey(key, press)
+        ' Another entry opens the video again.
+        if press and m.controls <> invalid then showBar()
+        return used
+    end if
     way = 0
     if key = "left" or key = "rewind" or key = "replay" then way = -1
     if key = "right" or key = "fastforward" then way = 1
