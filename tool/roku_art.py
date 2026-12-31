@@ -118,10 +118,16 @@ def pictures():
             for state in ("surfaceRaised", "focus"):
                 art[f"images/{name}-{state}-{suffix}.png"] = rounded(
                     width, round(scale * sizes[high]), sizes["keyRadius"] * scale, 0, rgb(state), None)
+        for cols in (10, 6, 5):
+            width = round(scale * ((sizes["typingWidth"] + sizes["keyGap"]) / cols - sizes["keyGap"]))
+            for state in ("surfaceRaised", "focus", *(["accent"] if cols == 5 else [])):
+                art[f"images/typing{cols}-{state}-{suffix}.png"] = rounded(
+                    width, round(scale * sizes["keyHeight"]), sizes["keyRadius"] * scale, 0, rgb(state), None)
         for name, inset, tone in (("outline", 0, "surfaceRaised"), ("line", sizes["overlap"], "surface")):
-            art[f"images/search-{name}-{suffix}.png"] = rounded(
-                round((side - inset * 2) * scale), round((sizes["searchLine"] - inset * 2) * scale),
-                (sizes["radius"] - inset) * scale, 0, rgb(tone), None)
+            for page, wide in (("search", side), ("typing", sizes["typingWidth"])):
+                art[f"images/{page}-{name}-{suffix}.png"] = rounded(
+                    round((wide - inset * 2) * scale), round((sizes["searchLine"] - inset * 2) * scale),
+                    (sizes["radius"] - inset) * scale, 0, rgb(tone), None)
         diameter = int(scale * sizes["pinDot"])
         for state in ("next", "empty", "filled"):
             colour = rgb("textMuted" if state == "empty" else "accent")

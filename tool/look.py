@@ -104,7 +104,7 @@ def cmap(font):
 
 
 def advances(weight):
-    """The ASCII advances in thousandths of an em for the TV's buttons and short lines."""
+    """The ASCII advances in thousandths of an em for the TV's buttons and short lines, and that of the dot for a secret."""
     font = (FONTS / f"figtree-{weight}.ttf").read_bytes()
     offsets = {font[i:i+4]: struct.unpack_from(">I", font, i+8)[0]
                for i in range(12, 12 + struct.unpack_from(">H", font, 4)[0] * 16, 16)}
@@ -114,7 +114,7 @@ def advances(weight):
     def width(code):
         offset = offsets[b"hmtx"] + 4 * min(glyphs[code], metrics - 1)
         return round(1000 * struct.unpack_from(">H", font, offset)[0] / units)
-    return [width(code) for code in range(32, 127)]
+    return [width(code) for code in (*range(32, 127), 0x2022)]
 
 
 def measurement(client, file, pattern, label):
@@ -275,8 +275,7 @@ def read(client=CLIENT):
     sizes.update(overlap=2, avatar=30, navHeight=44, navWidth=88, navTop=28, cardTop=40, captionTop=12,
                  detailTop=31, rowExtra=108, factsTop=63, overviewTop=95, episodeGap=30, titleWidth=840,
                  buttonWidth=280, buttonHeight=44, summaryHeight=200, storyTop=277,
-                 smallGap=4, gap=12, faceButton=234, actionGap=40, keyboardLeft=176, keyboardTop=150,
-                 connectTop=548, titleLine=476, summaryLeading=25, menuWidth=480, menuRow=58)
+                 smallGap=4, gap=12, faceButton=234, actionGap=40, titleLine=476, summaryLeading=25, menuWidth=480, menuRow=58)
     sizes.update(
         gridBottom=measure("components/item_grid", r"_bottom = (\d+)\.0;", "grid bottom"),
         maxCount=measure(card, r"_most = (\d+);", "largest count"),
@@ -319,6 +318,10 @@ def read(client=CLIENT):
         searchLine=measure(line_input, r"class TypedLine[\s\S]+?height = (\d+)\.0", "search line"),
         searchInset=measure(line_input, r"padding: const EdgeInsets.symmetric\(horizontal: (\d+)\)", "typing margin"),
         caret=measure(line_input, r"Container\(width: 2, height: (\d+)", "caret"),
+        typingWidth=measure("screens/text_entry_screen", r"PageColumn\(\s+width: (\d+)", "width of a page with a keyboard"),
+        typingDetail=measure("screens/text_entry_screen", r"only\(top: (\d+)\)", "space above its help"),
+        typingTop=measure("screens/text_entry_screen", r"const SizedBox\(height: (\d+)\)", "space above its line"),
+        typingGap=measure(line_input, r"crossAxisAlignment: CrossAxisAlignment.start,\s+spacing: (\d+)", "space below its line"),
         keyGap=measure(keyboard, r"const _gap = (\d+)\.0", "key spacing"),
         keyHeight=measure(keyboard, r"const _keyHeight = (\d+)\.0", "letter height"),
         keyRadius=measure(keyboard, r"BorderRadius.circular\((\d+)\)", "key corners"),

@@ -176,7 +176,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)
-    if m.pageName = "code" or m.pageName = "username" or m.pageName = "password" then return signInKey(key)
+    if m.pageName = "typing" then return typingKey(key)
+    if m.pageName = "code" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
     if m.pageName = "search" then return searchKey(key)
     if m.pageName = "favorites" then return favoritesKey(key)
@@ -191,11 +192,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         if m.pageName = "home"
             navigate(key)
-            return true
-        end if
-        if m.pageName = "address"
-            m.turn++
-            showServers()
             return true
         end if
         if m.pageName = "error" and m.grid = invalid and canForget(m.token, m.item, m.rows)
@@ -222,17 +218,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
-    if m.pageName = "address"
-        if key = "play" or (key = "OK" and not m.keyboard.isInFocusChain())
-            connectTo(m.keyboard.text)
-        else if key = "right" or key = "down"
-            m.top.setFocus(true)
-            highlight(m.connect, true)
-        else if key = "left" or key = "up"
-            highlight(m.connect, false)
-            m.keyboard.setFocus(true)
-        end if
-    else if m.pageName = "home"
+    if m.pageName = "home"
         if key = "OK" and m.bar = 0
             showPeople()
         else if (key = "OK" or key = "play") and m.bar < 0

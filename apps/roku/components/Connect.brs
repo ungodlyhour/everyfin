@@ -129,7 +129,11 @@ function serversKey(key as string) as boolean
     else if key = "OK"
         row = c.rows[c.index]
         c.moved = true
-        if row.key = "typed" then addressPage() else connectTo(row.address)
+        if row.key = "typed"
+            askFor({key:"address", title:m.words.server_address, text:c.typed, shortcuts:["https://","192.168.",".com",".net",".org",":8096"]})
+        else
+            connectTo(row.address)
+        end if
     end if
     return true
 end function
@@ -146,27 +150,19 @@ sub connectTo(address as string)
         connectFailed(m.words.connect_error_invalid_address)
         return
     end if
-    if m.pageName = "servers"
-        m.choose.connecting = true
-        paintServers()
-    else
-        waiting()
-    end if
+    m.choose.connecting = true
+    m.choose.message = ""
+    paintServers()
     for i = 0 to m.candidates.count() - 1
         ask("probe", "/System/Info/Public", invalid, i)
     end for
 end sub
 
-' Whoever has typed an address stays with it.
 sub connectFailed(message as string)
-    if m.pageName = "servers"
-        m.choose.connecting = false
-        m.choose.message = message
-        paintServers()
-        if m.choose.code = invalid then waitForPhone()
-    else
-        addressPage(message)
-    end if
+    m.choose.connecting = false
+    m.choose.message = message
+    paintServers()
+    if m.choose.code = invalid then waitForPhone()
 end sub
 
 sub chooseServer(reply as object)

@@ -26,7 +26,7 @@ class Packages(unittest.TestCase):
             files = b"".join(app.read(p) for p in app.namelist() if p.endswith((".brs", ".xml")))
             self.assertNotRegex(files.lower(), b"trial|measure|report\\.presses")
             self.assertEqual(files.count(b"/Users/AuthenticateByName"), 1)
-            self.assertIn(b"m.keyboard.textEditBox.secureMode = secret", files)
+            self.assertIn(b"typing.voice.secureMode = typing.isSecret", files)
             version = re.search(r"^version: (\S+)$", (roku.ROOT / "apps/client/pubspec.yaml").read_text(), re.M)[1]
             manifest = app.read("manifest").decode()
             self.assertEqual(".".join(re.findall(r"^\w+_version=(\d+)$", manifest, re.M)), version)

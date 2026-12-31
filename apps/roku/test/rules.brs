@@ -22,6 +22,7 @@ sub main()
     entryChecks()
     qrChecks()
     journalChecks()
+    typingRuleChecks()
     letterChecks()
     neighbourChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
@@ -1847,6 +1848,17 @@ sub journalChecks()
     ]}
     check(describeFile({file:file,heard:1,shown:3}) = "mkv, hevc Main 10 3840x2160 HDR10, sound dts 5.1, subtitles subrip, because of AudioCodecNotSupported,Subtitle","a file in one line")
     check(describeFile({file:{}}) = "","one without facts says nothing")
+end sub
+
+sub typingRuleChecks()
+    words = {shift:"Shift",space:"Space",delete:"Delete",done:"Done"}
+    typing = {shifted:false,symbols:false,shortcuts:[]}
+    rows = typingRows(typing,words)
+    check(rows.count() = 5 and rows[0].count() = 10 and rows[3].count() = 10 and rows[4].count() = 5,"the keys stand in five rows")
+    typing.symbols = true
+    rows = typingRows(typing,words)
+    check(rows[1].count() = 10 and rows[2].count() = 10 and rows[3].count() = 10 and rows[3][8].text = "€","so do the signs")
+    check(nearestKey(0,10,5) = 0 and nearestKey(9,10,5) = 4 and nearestKey(4,10,5) = 2 and nearestKey(1,5,10) = 2 and nearestKey(5,6,10) = 9,"up and down go to the nearest key")
 end sub
 
 sub letterChecks()

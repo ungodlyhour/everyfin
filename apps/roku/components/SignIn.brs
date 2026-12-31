@@ -115,24 +115,20 @@ sub refreshDoor()
     end for
 end sub
 
-sub credentialPage(secret as boolean)
-    m.turn++
-    s = m.s
-    if secret
-        newPage("password")
-        heading = m.words.password.replace("{name}",m.door.username)
-        label(m.page,m.words.password_none,s.gutter,s.topBar,s.widestText,m.t.body)
+sub askForPassword()
+    askFor({key:"password", title:m.words.password.replace("{name}",m.door.username), detail:m.words.password_none, isSecret:true})
+end sub
+
+' The keyboard of a phone puts a space after every word. No name begins or ends with one, but a password may.
+sub credentialTyped(key as string, text as string)
+    if key = "password"
+        submitLogin(text)
+    else if text.trim() = ""
+        resumeDoor()
     else
-        newPage("username")
-        heading = m.words.username
+        m.door.username = text.trim()
+        askForPassword()
     end if
-    label(m.page,heading,s.gutter,s.titleTop,s.titleWidth,m.t.title)
-    m.keyboard = place(m.page,"Keyboard",s.keyboardLeft,s.keyboardTop)
-    m.keyboard.textEditBox.secureMode = secret
-    action = m.words.next
-    if secret then action = m.words.sign_in
-    m.connect = button(action,s.keyboardLeft,s.connectTop)
-    m.keyboard.setFocus(true)
 end sub
 
 sub submitLogin(password as string)
@@ -152,48 +148,28 @@ end sub
 function signInKey(key as string) as boolean
     door = m.door
     if key = "back"
-        if m.pageName = "code"
-            signIn()
-        else
-            m.keyboard.text = ""
-            resumeDoor()
-        end if
-    else if m.pageName = "code" and door.goOn <> invalid
+        signIn()
+    else if door.goOn <> invalid
         if key = "OK"
             door.enough = true
             if door.busy <> true then enterGuests()
         end if
-    else if m.pageName = "code"
+    else if key = "OK"
+        person = door.people[door.index]
+        door.username = person.name
+        if person.id = invalid
+            m.turn++
+            askFor({key:"username", title:m.words.username})
+        else if person.hasPassword = false
+            submitLogin("")
+        else
+            m.turn++
+            askForPassword()
+        end if
+    else
         if key = "up" and door.index > 0 then door.index--
         if key = "down" and door.index + 1 < door.people.count() then door.index++
-        if key = "OK"
-            person = door.people[door.index]
-            door.username = person.name
-            if person.id <> invalid and person.hasPassword = false
-                submitLogin("")
-            else
-                credentialPage(person.id <> invalid)
-            end if
-        else
-            refreshDoor()
-        end if
-    else if key = "play" or (key = "OK" and not m.keyboard.isInFocusChain())
-        value = m.keyboard.text
-        m.keyboard.text = ""
-        if m.pageName = "username"
-            if value.trim() <> ""
-                door.username = value.trim()
-                credentialPage(true)
-            end if
-        else
-            submitLogin(value)
-        end if
-    else if key = "right" or key = "down"
-        m.top.setFocus(true)
-        highlight(m.connect,true)
-    else if key = "left" or key = "up"
-        highlight(m.connect,false)
-        m.keyboard.setFocus(true)
+        refreshDoor()
     end if
     return true
 end function

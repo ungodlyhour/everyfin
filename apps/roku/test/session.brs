@@ -79,6 +79,7 @@ sub main()
     connectChecks()
     entryChecks()
     guestChecks()
+    typingChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2603,11 +2604,6 @@ function serverNames() as string
     return names.join(" ")
 end function
 
-sub addressPage(message = "" as string)
-    m.pageName = "address"
-    m.said = message
-end sub
-
 sub approves(numbers as object, gone = [] as object)
     turn = m.turn
     for i = 0 to 5
@@ -2747,6 +2743,47 @@ sub guestChecks()
     check(m.pageName = "code" and m.door.code = "" and m.door.message = m.words.sign_in_error_refused,"a server that refuses them says so")
     m.people = people
     m.persist = persist
+end sub
+
+sub typeKeys(keys as object)
+    for each key in keys
+        onKeyEvent(key,true)
+    end for
+end sub
+
+sub typingChecks()
+    m.door = {numbers:[],unsaid:0,index:0,code:"",message:"",people:[{name:m.words.another_person}]}
+    m.pageName = "code"
+    signInKey("OK")
+    check(m.pageName = "typing" and m.typing.key = "username" and m.typing.rows.count() = 5 and m.typing.line.text = "","somebody else types their name first")
+    typeKeys(["OK","right","OK","down","OK"])
+    check(m.typing.text = "qws" and m.typing.line.text = "qws","the keys type what is on them")
+    typeKeys(["down","down"])
+    check(m.typing.rows[4][m.typing.column].key = "shift","below them is the wide key that is nearest")
+    typeKeys(["OK"])
+    check(m.typing.shifted and m.typing.rows[1][0].text = "Q","one key makes them capitals")
+    typeKeys(["up","OK"])
+    check(m.typing.text = "qwsZ" and not m.typing.shifted,"for one letter")
+    typeKeys(["down","right","OK"])
+    check(m.typing.rows[1][0].text = "!" and m.typing.rows[4][1].text = "abc","another one has the signs")
+    typeKeys(["right","OK","right","OK","backspace"])
+    check(m.typing.text = "qws","a space, and what takes away")
+    typeKeys(["Lit_é","Lit_ ","right","OK"])
+    check(m.pageName = "typing" and m.typing.key = "password" and m.door.username = "qwsé" and m.typing.text = "","Done leads to the password, without the space that a phone adds")
+    typeKeys(["Lit_a","Lit_b"])
+    check(m.typing.line.text = "••","a password is not to be read")
+    m.top.request = {}
+    typeKeys(["play"])
+    check(m.typing = invalid and m.top.request.kind = invalid and m.pageName = "loading","it goes to the server and stays nowhere")
+    signInFailed(401)
+    check(m.pageName = "code" and m.door.message = m.words.sign_in_error_password,"a wrong one says so")
+    signInKey("OK")
+    typeKeys(["play"])
+    check(m.pageName = "code","without a name nothing happens")
+    signInKey("OK")
+    typeKeys(["back"])
+    check(m.pageName = "code" and m.typing = invalid,"Back leads to the page for signing in")
+    m.door = invalid
 end sub
 
 sub givesCode(address as string, canMeet = true as boolean)
@@ -2895,13 +2932,16 @@ sub connectChecks()
     serversKey("down")
     serversKey("down")
     serversKey("down")
-    m.keyboard = {text:""}
     serversKey("OK")
-    check(m.pageName = "address","an address can be typed")
-    connectTo("not an address")
-    check(m.pageName = "address" and m.said = m.words.connect_error_invalid_address,"whoever typed it wrong stays there")
+    check(m.pageName = "typing" and m.typing.key = "address" and m.typing.rows.count() = 6,"an address can be typed")
+    m.typing.text = "not an address"
+    onKeyEvent("play",true)
+    check(m.pageName = "servers" and m.choose.status.text = m.words.connect_error_invalid_address,"one that is none says so beside the servers")
+    m.choose.index = m.choose.rows.count() - 1
+    serversKey("OK")
+    check(m.typing.text = "not an address","what was typed is still there")
     onKeyEvent("back",true)
-    check(m.pageName = "servers","Back leads to the servers")
+    check(m.pageName = "servers" and m.typing = invalid,"Back leads to the servers")
     m.choose.found = []
     m.top.request = {}
     m.top.reply = {kind:"looked",turn:0,status:200,index:m.choose.serial}

@@ -114,26 +114,13 @@ sub newPage(name as string)
     m.facts = invalid
     m.time = invalid
     m.summary = invalid
-    m.connect = invalid
     m.selection = invalid
     m.counter = invalid
     m.menu = invalid
     m.lit = invalid
     m.pageName = name
     m.detailsView = invalid
-    m.keyboard = invalid
     m.buttons = []
-end sub
-
-sub addressPage(message = "" as string)
-    newPage("address")
-    heading = label(m.page, m.words.server_address, m.s.gutter, m.s.titleTop, m.s.widestText, m.t.title)
-    heading.color = m.c.accent
-    if message <> "" then label(m.page, message, m.s.gutter, m.s.topBar, m.s.widestText, m.t.body)
-    m.keyboard = place(m.page, "Keyboard", m.s.keyboardLeft, m.s.keyboardTop)
-    m.keyboard.text = m.address
-    m.connect = button(m.words.connect, m.s.keyboardLeft, m.s.connectTop)
-    m.keyboard.setFocus(true)
 end sub
 
 sub waiting()
@@ -162,7 +149,11 @@ function textWidth(words as string, style as object) as integer
     total = 0
     for i = 1 to len(words)
         code = asc(mid(words,i,1))
-        if code < 32 or code > 126 then code = 110
+        if code = 8226
+            code = 127
+        else if code < 32 or code > 126
+            code = 110
+        end if
         total += widths[code - 32]
     end for
     return int(total * style.fontSize / 1000 + 0.5)
