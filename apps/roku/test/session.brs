@@ -6830,6 +6830,31 @@ sub songMenuChecks()
     songButton(5)
     check(m.mix.index = 1 and m.song <> invalid and m.nowPlaying.buttons[5].icon.color = m.c.nothing,"nor is there one after the last")
 
+    playsSongs(4)
+    songButton(1)
+    onKeyEvent("right",true)
+    skipSong(1)
+    v = m.nowPlaying
+    check(m.mix.index = 1 and v.button = 5 and v.side = "queue" and not v.browsing,"the next song leaves the remote and the queue where they were")
+    onKeyEvent("up",true)
+    onKeyEvent("down",true)
+    check(v.button = 5 and v.last = 5,"Down leads back to the button that was lit")
+    onKeyEvent("up",true)
+    onKeyEvent("up",true)
+    skipSong(1)
+    v = m.nowPlaying
+    check(v.browsing and v.side = "queue","also inside the queue")
+    onKeyEvent("left",true)
+    check(not v.browsing and v.button = 5,"which Left leaves for the buttons")
+    m.current = {userId:"one",name:"One",serverId:"s"}
+    m.sync = {serial:m.turn}
+    m.song.lines = [{text:"One"},{text:"Two"}]
+    songButton(0)
+    onKeyEvent("up",true)
+    onKeyEvent("up",true)
+    skipSong(1)
+    check(not m.nowPlaying.browsing and m.nowPlaying.button = 5,"words that are gone give the remote back to the buttons")
+
     ' A song that cannot be played, while somebody types a PIN.
     m.pageName = "pin"
     m.notice = invalid

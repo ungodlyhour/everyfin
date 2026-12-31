@@ -42,7 +42,7 @@ sub showSong()
     root = panel(m.top,0,0,s.canvas.w,s.canvas.h)
     root.color = m.c.background
     coverGlow(root,song.item)
-    view = {root:root,asks:false,button:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
+    view = {root:root,asks:false,button:4,last:4,buttons:[],side:"",lines:[],watch:CreateObject("roTimespan")}
     m.nowPlaying = view
     frame = "Group"
     if m.smooth then frame = "MaskGroup"
@@ -99,6 +99,22 @@ sub showSong()
         view.buttons.push({ring:ring,icon:icon,nameAt:x-s.songName/2})
     end for
     songSide(openSide())
+end sub
+
+' The next song has a page of its own. The remote and the queue stay where they were on this one.
+sub resumeSong(before as dynamic)
+    v = m.nowPlaying
+    if before = invalid or v = invalid then return
+    v.button = before.button
+    v.last = before.last
+    v.asked = before.card <> invalid and not before.asks
+    if before.side = "queue" then songSide("queue")
+    if before.browsing and before.side = "queue"
+        v.browsing = true
+    else if before.browsing
+        v.button = v.last
+    end if
+    paintSong()
 end sub
 
 ' The lyrics are there from the start for whoever wants them.
@@ -335,6 +351,7 @@ end sub
 ' For what has a page of its own. Returns the way back to what is behind the song.
 function leaveSong() as object
     behind = {page:m.pageName}
+    view = m.nowPlaying
     hideSong()
     tv = m.tv
     if tv <> invalid
@@ -357,12 +374,15 @@ function leaveSong() as object
     end if
     m.naming = invalid
     m.typing = invalid
+    behind.view = view
     return behind
 end function
 
 sub backToSong(behind as object)
     showAgain(behind)
-    if m.song <> invalid then showSong()
+    if m.song = invalid then return
+    showSong()
+    resumeSong(behind.view)
 end sub
 
 ' In the last minute before the music stops: a card with a question here, and a message on every other page.
@@ -381,8 +401,10 @@ sub warnOverMusic()
         v.card = {root:place(v.root,"Group",0,0),buttons:[],index:0}
         drawSleep(v.card)
         v.card.root.translation = [(m.s.canvas.w-m.s.gutter-v.card.width)*m.scale,m.s.songTop*m.scale]
-        v.asks = true
-        v.browsing = false
+        if v.asked <> true
+            v.asks = true
+            v.browsing = false
+        end if
         paintSong()
     else if not warns and v.card <> invalid
         v.root.removeChild(v.card.root)
@@ -450,6 +472,10 @@ function songKey(key as string) as boolean
         if key = "down"
             if v.line+1 < count then v.line++ else v.browsing = false
         end if
+        if key = "left"
+            v.browsing = false
+            v.button = v.last
+        end if
         if key = "OK"
             if v.side = "queue"
                 playSong(v.line,true)
@@ -459,13 +485,15 @@ function songKey(key as string) as boolean
             end if
         end if
     else if key = "up"
-        if v.button < 0 and v.side <> ""
+        if v.button >= 0
+            v.last = v.button
+        else if v.side <> ""
             v.browsing = true
             v.watch.mark()
         end if
         v.button = -1
     else if key = "down" and v.button < 0
-        v.button = 4
+        v.button = v.last
     else if key = "left" or key = "right"
         by = 1
         if key = "left" then by = -1

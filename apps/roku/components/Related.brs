@@ -30,7 +30,10 @@ sub leaveTitle()
         renewContents()
         if m.details.stale = true and entryList(m.item) then renewEntries(m.details)
     end if
-    if from <> invalid and m.song <> invalid then showSong()
+    if from <> invalid and m.song <> invalid
+        showSong()
+        resumeSong(from.behind.view)
+    end if
 end sub
 
 ' Append in reading order, even if the examples arrive before Similar.

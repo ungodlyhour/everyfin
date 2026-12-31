@@ -139,6 +139,7 @@ sub playSong(index as integer, open as boolean)
         stopSong()
         return
     end if
+    before = m.nowPlaying
     detachSong()
     m.mix.index = index
     item = m.mix.items[index]
@@ -153,7 +154,10 @@ sub playSong(index as integer, open as boolean)
     if queueRunsOut(m.mix) then askQueue(50)
     songSign()
     paintSongs()
-    if open then showSong()
+    if open
+        showSong()
+        resumeSong(before)
+    end if
     if m.menu <> invalid and m.menu.ofSong = true then m.top.appendChild(m.menu.root)
     keepRestInFront()
 end sub
