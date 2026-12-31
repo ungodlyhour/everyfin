@@ -22,6 +22,15 @@ class LibraryGrid {
   int get first => min(row, max(0, rowCount - rows));
   int offset(int step, int viewport) => min(row * step, max(0, rowCount * step - viewport));
   int get start => first * columns;
+
+  /// The covers of which something is in sight, once the rows are moved up by [offset]. Below the top of the first there is
+  /// [room] for them.
+  Iterable<int> inSight(int offset, int step, int room) sync* {
+    for (var i = offset ~/ step * columns; i < min(total, (offset + room + step - 1) ~/ step * columns); i++) {
+      yield i;
+    }
+  }
+
   int get end => min(total, start + rows * columns);
 
   Iterable<int> get kept sync* {

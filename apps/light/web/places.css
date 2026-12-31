@@ -5,7 +5,7 @@
 .collection-head .overview { color: var(--textMuted); }
 .playlist .corner, .programme .corner, .rule .corner { position: absolute; right: var(--gutter); top: var(--barTop); }
 .split-info { position: absolute; left: var(--gutter); top: var(--titleTop); width: var(--albumSide); }
-.split-info .cover { width: var(--square-w); height: var(--square-h); }
+.split-info .cover { width: var(--splitCover); height: var(--splitCover); }
 .split-info .name { font-size: var(--title-fontSize); font-weight: var(--title-fontWeight); white-space: normal; }
 .split-info .facts { margin-top: var(--smallGap); }
 .entry-actions { margin-top: calc(var(--cardGap) + var(--gridTop)); margin-left: calc(0px - var(--gridGap)); }

@@ -125,8 +125,8 @@ extension CollectionPage on App {
         card.root.style.top = '${size('gridTop') + height * (i ~/ grid.columns)}px';
         return card;
       }, (card) => card.remove());
-      for (final card in cards.values) {
-        if (card.index >= grid.start && card.index < grid.end) card.load(session);
+      for (final i in grid.inSight(grid.first * height, height, heightOf('canvas') - inset - size('gridTop'))) {
+        if (cards.has(i)) cards[i].load(session);
       }
       note.textContent = list.failure == null ? '' : t('try_again');
       page.select(

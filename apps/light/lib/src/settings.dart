@@ -142,7 +142,8 @@ class _Settings {
 
   void show() {
     final page = app.open('settings', back);
-    final list = add(page.root, 'setting-names');
+    final window = add(page.root, 'setting-names');
+    final list = add(window, 'setting-list');
     final pane = add(page.root, 'setting-pane');
     final names = <web.HTMLElement>[];
     final subjects = <_Subject>[];
@@ -157,6 +158,15 @@ class _Settings {
       }
     }
     var place = subject;
+    // All of them fit on a TV, but for one with everything larger.
+    final hidden = list.offsetHeight + size('cardsFoot') - window.clientHeight;
+    void light() {
+      final name = names[place];
+      page.select(name);
+      final wanted = name.offsetTop + name.offsetHeight ~/ 2 - window.clientHeight ~/ 2;
+      list.style.transform = 'translateY(-${hidden > 0 ? wanted.clamp(0, hidden) : 0}px)';
+    }
+
     Timer? calm;
     late _SettingSheet sheet;
     void open() {
@@ -184,7 +194,8 @@ class _Settings {
       calm?.cancel();
       stop();
     };
-    row == null ? page.select(names[place]) : enter();
+    light();
+    if (row != null) enter();
     page.press = (key) {
       if (sheet.panel.open) return sheet.panel.press(key);
       if (page.handleBar(key)) return;
@@ -192,14 +203,14 @@ class _Settings {
         if (key == Key.back || key == Key.left) {
           row = null;
           sheet.leave();
-          return page.select(names[place]);
+          return light();
         }
         // Whatever it leads to comes back to this row.
         if (key == Key.ok) row = sheet.at;
         sheet.press(key);
         if (sheet.isEmpty) {
           row = null;
-          page.select(names[place]);
+          light();
         }
         return;
       }
@@ -209,7 +220,7 @@ class _Settings {
       final next = place + (key == Key.up ? -1 : 1);
       if (key != Key.up && key != Key.down || next >= names.length) return;
       place = next;
-      page.select(names[place]);
+      light();
       // Whoever goes through the names sees each page once they stay there.
       calm?.cancel();
       calm = Timer(delay('namesCalm'), () {
@@ -311,7 +322,22 @@ class _Settings {
     });
   }
 
+  static String _percent(int level) => t('percent', {'number': level});
+
   List<_Group> _display(_PlayingOptions panel) => [
+    _group([
+      _option(
+        t('display_size'),
+        () => panel.choose(t('display_size'), displayZoom.choices(person.zoom.value), person.zoom.value, _percent, (
+          level,
+        ) {
+          person.zoom.value = level;
+          show();
+        }),
+        chosen: _percent(person.zoom.value),
+        leadsOn: true,
+      ),
+    ], title: t('display_text')),
     _group([
       panel.setting(
         t('clock_format'),

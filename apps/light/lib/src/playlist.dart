@@ -16,7 +16,7 @@ extension PlaylistPage on App {
         final page = open('playlist', back);
         avatar(add(page.root, 'corner'), session, session.account);
         final info = add(page.root, 'split-info');
-        albumArt(add(info, 'cover'), item, session, pixels(widthOf('square')));
+        albumArt(add(info, 'cover'), item, session, pixels(size('splitCover')));
         add(info, 'label type-small', t('playlist'));
         add(info, 'name type-title', item.name);
         final total = entries.total ?? 0;

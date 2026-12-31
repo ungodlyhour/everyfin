@@ -134,13 +134,8 @@ class _LibraryList {
     final cards = Window<_Card>();
     final shape = format;
     final height = shape.height + (titles ? size('labelHeight') : 0) + size('gridGap');
-    final viewport =
-        heightOf('canvas') -
-        size('topBar') -
-        2 * (size('navHeight') + size('buttonGap')) -
-        size('gridTop') -
-        size('gridBottom') +
-        size('gridGap');
+    final room = heightOf('canvas') - size('topBar') - 2 * (size('navHeight') + size('buttonGap')) - size('gridTop');
+    final viewport = room - size('gridBottom') + size('gridGap');
     final columns = grid.columns;
     var hasLetters = false;
     var turn = 0;
@@ -150,7 +145,7 @@ class _LibraryList {
 
     void pictures() {
       if (!here.active) return;
-      for (var i = grid.start; i < grid.end; i++) {
+      for (final i in grid.inSight(grid.offset(height, viewport), height, room)) {
         if (cards.has(i)) cards[i].load(session);
       }
     }

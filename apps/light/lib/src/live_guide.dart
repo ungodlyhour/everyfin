@@ -343,6 +343,7 @@ class _Listing {
       list.total ?? 0,
       guideMode ? place.start : cursor.earliest,
       width: live.guideWidth,
+      rows: cursor.rows.ceil(),
       span: live.span,
     );
     final scrolled = view.top != window?.top || view.total != window?.total;

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:math' show min;
 
 import 'package:core/captions.dart';
 import 'package:core/core.dart';
@@ -249,6 +250,7 @@ class App {
     saver.touch();
     current?.leave();
     screen.textContent = '';
+    enlarge(session?.preferences.zoom.value ?? DisplayZoom.usual);
     final root = add(screen, name);
     final page = current = Page(this, root, back);
     if (places case final tabs? when name == 'home' || name != 'people' && back == tabs.returnHome) {

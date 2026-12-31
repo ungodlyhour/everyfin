@@ -191,7 +191,7 @@ class _LivePage {
   void _step(int by) {
     if (dial.open || options.open) return;
     if (listing case final list?) {
-      cursor.moveBy(-by * (list.guideMode ? cursor.rows.floor() : 6));
+      cursor.moveBy(-by * cursor.rows.floor());
       list.draw();
     } else {
       strip?.step(by);
@@ -200,20 +200,14 @@ class _LivePage {
 
   void browse({required bool guideMode, bool bar = false, bool narrow = false}) {
     page.root.classList.toggle('tuned', strip != null);
-    cursor.fit(
-      rows: guideMode
-          ? (heightOf('canvas') -
-                    size('topBar') -
-                    size('navHeight') -
-                    size('buttonGap') -
-                    size('guideBand') -
-                    size('guideHeader')) /
-                size('guideRow')
-          : narrow
-          ? 7
-          : 6,
-      span: span,
-    );
+    // The rest of the page is for the rows. See live.css.
+    final above = narrow
+        ? size('gap') + size('smallGap')
+        : size('navHeight') +
+              size('buttonGap') +
+              (guideMode ? size('guideBand') + size('guideHeader') : size('navHeight') + size('listTop'));
+    final room = heightOf('canvas') - size('topBar') - above;
+    cursor.fit(rows: guideMode ? room / size('guideRow') : (room ~/ size('channelRow')).toDouble(), span: span);
     listing?.remove();
     if (!narrow) strip?.hide();
     final list = listing = _Listing(this, guideMode, narrow: narrow, bar: bar);

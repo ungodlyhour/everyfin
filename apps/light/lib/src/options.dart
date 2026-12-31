@@ -16,7 +16,11 @@ class _Options {
   late web.HTMLElement list;
   late int at;
   Action? back;
-  static const shown = 9;
+  static const most = 9;
+  int get step => style == 'live-options' ? size('navHeight') + size('lineInset') : size('optionHeight');
+
+  /// How many lines there is room for.
+  late int shown;
   String? Function(int)? detail;
   _Option Function(int)? look;
 
@@ -31,7 +35,9 @@ class _Options {
     clear();
     final panel = root = add(parent, 'drawer $style');
     add(panel, 'name', title);
-    list = add(add(panel, 'clip'), 'choices');
+    final clip = add(panel, 'clip');
+    list = add(clip, 'choices');
+    shown = min(most, (panel.clientHeight - clip.offsetTop - size('panelInset')) ~/ step);
     choices = options;
     this.detail = detail;
     this.look = look;
@@ -42,7 +48,6 @@ class _Options {
   void select(int index) {
     at = index;
     final first = (index - shown ~/ 2).clamp(0, choices.length > shown ? choices.length - shown : 0);
-    final step = style == 'live-options' ? size('navHeight') + size('lineInset') : size('optionHeight');
     lines.show(Iterable.generate(shown, (i) => first + i).takeWhile((i) => i < choices.length), (i) {
       final choice = choices[i];
       final row = _optionRow(

@@ -20,7 +20,7 @@ class _Captions {
     final color = person.subtitleColor.value;
     area.className = 'captions ${person.subtitleEdge.value.name}';
     area.style
-      ..fontSize = 'calc(var(--subtitle-fontSize) * ${person.subtitleSize.value / 100})'
+      ..fontSize = 'calc(var(--subtitle-fontSize) * var(--growth) * ${person.subtitleSize.value / 100})'
       ..fontWeight = person.isSubtitleBold.value ? 'var(--subtitle-fontWeight)' : 'var(--body-fontWeight)'
       ..color = color == SubtitleColor.original || color == SubtitleColor.white
           ? 'var(--focus)'

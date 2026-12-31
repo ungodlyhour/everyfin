@@ -179,7 +179,9 @@ class _Heading {
       ],
       ...formatFacts(item),
     ]);
-    overview.textContent = plainText(item.overview ?? '');
+    final lines = size(second?.isNotEmpty ?? false ? 'summaryBelow' : 'summaryLines');
+    overview.textContent = lines == 0 ? '' : plainText(item.overview ?? '');
+    overview.style.setProperty('-webkit-line-clamp', '$lines');
   }
 }
 

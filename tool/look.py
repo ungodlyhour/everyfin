@@ -3,6 +3,7 @@
 import argparse
 from functools import partial
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -846,6 +847,9 @@ def light(data):
         ("songHeight", "../screens/music/song_list", r"isNarrow \? \d+ : (\d+)"),
         ("songTimeline", "../screens/music/now_playing_screen", r"_timelineWidth = (\d+)"),
         ("songSide", "../screens/music/now_playing_screen", r"_sideWidth = (\d+)"),
+        ("songBeside", "../screens/music/now_playing_screen", r"_sideWidth = (\d+)"),
+        ("songShare", "../screens/music/now_playing_screen", r"_sideShare = 0\.(\d)"),
+        ("splitLeast", "split_page", r"_leastShare = 0\.(\d)"),
         ("songTop", "../screens/music/now_playing_screen", r"sidesOf\(context, top: (\d+)"),
         ("songBottom", "../screens/music/now_playing_screen", r"sidesOf\(context, top: \d+, bottom: (\d+)"),
         ("songSpace", "../screens/music/now_playing_screen", r"spacing: (\d+),\s*children: \[\s*SizedBox\("),
@@ -908,6 +912,17 @@ def light(data):
         ("overviewSpace", "item_heading", r"_overviewSpace = (\d+)"),
     ):
         sizes[name] = measurement(CLIENT, "components/" + file, pattern, name)
+    levels = [level for _, level in display_levels()]
+    sizes.update(growth=1, requestWidth=round((sizes["canvas"]["w"] - sizes["signInLeft"]) / 2),
+                 splitCover=round(sizes["square"]["h"]), songShare=10 * sizes["songShare"], splitLeast=10 * sizes["splitLeast"],
+                 leastZoom=levels[0], mostZoom=levels[-1])
+    line = {name: style["fontSize"] * style["height"] for name, style in data["styles"].items()}
+    # What stands above the summary of a title over the rows, without and with a second line.
+    sizes.update(summaryLines=measurement(CLIENT, "components/item_heading", r"_overviewLines = (\d+)", "lines of a summary"),
+                 summaryLine=line["body"], secondLine=sizes["smallGap"] + line["heading"],
+                 aboveSummary=sizes["headGap"] + measurement(CLIENT, "components/shelves_with_heading", r"_headingSpace = (\d+)", "space below the heading")
+                 + math.ceil(line["display"]) + sizes["gap"] + line["fact"] + sizes["overviewSpace"])
+    sizes["summaryBelow"] = sizes["summaryLines"]
     tv = CLIENT / "screens/live_tv"
     for name, file, pattern in (
         ("guideLogo", "guide_view", r"size: const Size\((\d+), (\d+)\)"),
@@ -1005,7 +1020,7 @@ def css(data):
     yield ":root {"
     for group, unit in (("palette", ""), ("sizes", "px"), ("durations", "ms")):
         for key, value in data[group].items():
-            yield from flatten(key, value, "" if key == "zoom" else unit)
+            yield from flatten(key, value, "" if key in ("zoom", "growth") else unit)
     for name, style in data["styles"].items():
         for key, value in style.items():
             yield from flatten(name + "-" + key, value, "px" if key in ("fontSize", "letterSpacing") else "")

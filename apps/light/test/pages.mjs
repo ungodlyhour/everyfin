@@ -225,7 +225,27 @@ try {
   await wait("document.querySelector('.setting-name.open').textContent === 'Display'");
   assert.equal(await selected(), 'Display', 'The remote stays on the names');
   assert.equal(await heading(), 'Display');
-  await press('Right', 'Down', 'Down');
+  await press('Right');
+  const size = async (name, ...keys) => {
+    assert.match(await selected(), /Text and picture size/);
+    await press('Enter');
+    await see('.drawer .chosen.selected');
+    await press(...keys, 'Enter');
+    await wait(() => followed.display_size?.[0] === name);
+    assert.equal(await heading(), 'Display');
+    return run(`(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const { width, height } = box('#screen');
+      return { width, height, name: box('.setting-name').height, right: box('.setting-card').right };
+    })()`);
+  };
+  const larger = await size('largest', 'Down', 'Down');
+  assert.match(await selected(), /125%/);
+  const usual = await size(null, 'Up', 'Up');
+  assert.deepEqual([larger.width, larger.height], [1920, 1080], 'The page still fills the screen');
+  assert.ok(Math.abs(larger.name / usual.name - 1.25) < .01, 'Everything on it is larger');
+  assert.ok(larger.right < 1920, 'and nothing is beside it');
+  await press('Down', 'Down', 'Down');
   assert.match(await selected(), /Clock above/);
   assert.ok(await run("!document.querySelector('.setting.selected .flag').classList.contains('on')"));
   await press('Enter');

@@ -6,9 +6,9 @@ import 'package:core/format.dart';
 /// The guide draws one spare row at either edge. Ask for programmes a few rows
 /// at a time, so holding Down doesn't send a request for every channel.
 class LiveWindow {
-  LiveWindow(this.top, this.total, this.start, {required this.width, this.span = guideSpan});
+  LiveWindow(this.top, this.total, this.start, {required this.width, this.rows = 8, this.span = guideSpan});
 
-  static const rows = 8;
+  final int rows;
   final int width;
   final Duration span;
   static const batch = 5;
