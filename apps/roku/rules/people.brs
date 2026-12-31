@@ -8,6 +8,23 @@ function samePerson(a as object, b as object) as boolean
     return a.server = b.server
 end function
 
+' Which of the colours for people without a photo, as Avatar in the client.
+function personTone(serverId as dynamic, userId as string, count as integer) as integer
+    total = 0
+    for each part in [serverId, "/", userId]
+        if part = invalid then continue for
+        for i = 1 to len(part)
+            total += asc(mid(part, i, 1))
+        end for
+    end for
+    return total mod count
+end function
+
+function initialOf(name as dynamic) as string
+    if not usableText(name) then return ""
+    return ucase(left(name.trim(), 1))
+end function
+
 function personIndex(people as object, account as dynamic) as integer
     if account = invalid then return -1
     for i = 0 to people.count()-1

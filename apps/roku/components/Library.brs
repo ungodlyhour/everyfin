@@ -2,13 +2,8 @@ sub drawNavigation(parent = invalid as dynamic)
     if parent = invalid then parent = m.page
     m.navRoot = parent
     s = m.s
-    m.avatar = picture(m.navRoot, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar)
+    m.avatar = ownFace(m.navRoot, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap)
     m.avatarEdge = picture(m.navRoot, s.gutter - s.lineInset, s.navTop + s.barHeight + s.overlap, s.avatar, s.avatar, "avatar-" + m.density)
-    if m.face <> invalid
-        loadPicture(m.avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
-    else
-        label(m.navRoot, chr(m.icons.person), s.gutter, s.navTop + s.gap, s.avatar, m.t.icon)
-    end if
     drawPlaces()
     m.time = label(m.navRoot, clockTime(), s.canvas.w - s.gutter - s.navWidth, s.navTop + s.gap, s.navWidth, m.t.fact)
     m.time.visible = setting(m.current,"clock_shown") = "on"

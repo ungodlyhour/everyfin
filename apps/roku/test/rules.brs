@@ -1160,6 +1160,8 @@ sub answerChecks()
 end sub
 
 sub identitySettingsChecks()
+    check(personTone("s1","u2",6) = 0 and personTone("s1","u3",6) = 1 and personTone(invalid,"u",6) = 2,"people without a photo have the colours of the other apps")
+    check(initialOf(" anna") = "A" and initialOf(invalid) = "","their initial stands on it")
     for each newerFirst in [true,false]
         early = {server:"old",userId:"me",serverId:"same",settings:{clock:["hours12",4],backdrops:["off",7],file_badges:["off",6]}}
         later = {server:"new",userId:"me",serverId:"same",settings:{clock:["hours24",5],backdrops:[invalid,9],merged_next_up:["on",11]}}

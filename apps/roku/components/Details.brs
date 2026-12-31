@@ -54,14 +54,9 @@ sub titleFace(content as object)
     s = m.s
     x = s.canvas.w - s.gutter - s.avatar + s.border
     y = s.navTop + s.smallGap
-    if m.face <> invalid
-        face = place(content, "MaskGroup", x, y)
-        face.maskUri = "pkg:/images/mask-avatar-" + m.density + ".png"
-        avatar = picture(face, 0, 0, s.avatar, s.avatar)
-        loadPicture(avatar, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
-    else
-        label(content, chr(m.icons.person), x, y, s.avatar, m.t.icon)
-    end if
+    mask = place(content, "MaskGroup", x, y)
+    mask.maskUri = "pkg:/images/mask-avatar-" + m.density + ".png"
+    ownFace(mask, 0, 0)
 end sub
 
 sub drawHeading(content as object)

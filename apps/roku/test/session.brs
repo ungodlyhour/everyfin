@@ -8,6 +8,7 @@ sub main()
     m.user = "one"
     m.boot = {device:"test",version:"1"}
     m.beat = {control:""}
+    m.current = {userId:"one",name:"One"}
     m.top = {}
     m.words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
     m.words.append({people_save_failed:"save", page_failed:"failed", error_signed_out:"expired"})
@@ -44,6 +45,7 @@ sub main()
     controlChecks()
     identityChecks()
     legacyChecks()
+    m.current = {userId:"one",name:"One"}
     searchSessionChecks()
     directEpisodeChecks()
     filteredLibraryChecks()

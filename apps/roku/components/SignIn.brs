@@ -79,9 +79,10 @@ sub showDoor()
     while y + s.optionHeight < s.canvas.h - s.titleTop and door.choices.count() < door.people.count()
         b = capsule(m.page,x,y,width,s.optionHeight - s.overlap,s.radius,"focus")
         b.quiet = true
-        b.glyph = label(b.group,chr(m.icons.person),s.optionInset + (s.listFace - s.icon) / 2,(s.optionHeight - s.overlap - s.icon) / 2,s.icon,m.t.icon)
+        b.glyph = label(b.group,chr(m.icons.add),s.optionInset + (s.listFace - s.icon) / 2,(s.optionHeight - s.overlap - s.icon) / 2,s.icon,m.t.icon)
         mask = place(b.group,"MaskGroup",s.optionInset,(s.optionHeight - s.overlap - s.listFace) / 2)
         mask.maskUri = "pkg:/images/mask-listFace-" + m.density + ".png"
+        b.initial = drawInitial(mask,0,0,s.listFace)
         b.face = picture(mask,0,0,s.listFace,s.listFace)
         offset = s.optionInset + s.listFace + s.actionSpace
         b.caption = label(b.group,"",offset,(s.optionHeight - s.overlap - s.factHeight) / 2,width - offset - s.optionInset,m.t.label)
@@ -114,9 +115,10 @@ sub refreshDoor()
         person = door.people[first + i]
         b.caption.text = person.name
         b.face.visible = person.primaryImageTag <> invalid
-        b.glyph.visible = not b.face.visible
-        b.glyph.text = chr(m.icons.person)
-        if person.id = invalid then b.glyph.text = chr(m.icons.add)
+        b.glyph.visible = person.id = invalid
+        b.initial.ground.visible = person.id <> invalid
+        b.initial.letter.visible = person.id <> invalid
+        if person.id <> invalid then showInitial(b.initial, m.serverId, person.id, person.name)
         if b.face.visible then loadPicture(b.face, "/UserImage?userId=" + person.id + "&tag=" + person.primaryImageTag + "&",true)
         focusAction(b,door.index = first + i)
         if door.index <> first + i

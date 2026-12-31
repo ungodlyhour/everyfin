@@ -118,6 +118,30 @@ sub showPeople()
     refreshPeople()
 end sub
 
+' Stands below the photo, which may not come. The parent makes it round.
+function drawInitial(parent as object, x as float, y as float, size as float) as object
+    ground = panel(parent, x, y, size, size)
+    ' Half a pixel would stand out beside a mark that hides its corners.
+    ground.width = int(size * m.scale)
+    ground.height = ground.width
+    letter = label(parent, "", x, y, size, {fontSize:size * .45, height:1 / .45, fontWeight:700, color:m.c.text})
+    letter.horizAlign = "center"
+    return {ground:ground, letter:letter}
+end function
+
+sub showInitial(face as object, serverId as dynamic, userId as string, name as dynamic)
+    face.ground.color = m.c.people[personTone(serverId, userId, m.c.people.count())]
+    face.letter.text = initialOf(name)
+end sub
+
+' Whoever is watching.
+function ownFace(parent as object, x as float, y as float) as object
+    showInitial(drawInitial(parent, x, y, m.s.avatar), m.current.serverId, m.user, m.current.name)
+    photo = picture(parent, x, y, m.s.avatar, m.s.avatar)
+    if m.face <> invalid then loadPicture(photo, "/UserImage?userId=" + m.user + "&tag=" + m.face + "&", true)
+    return photo
+end function
+
 sub refreshPeople()
     s = m.s
     count = m.people.count() + 1
@@ -136,8 +160,7 @@ sub refreshPeople()
         if i = m.faces.count()
             root = place(m.page,"Group", x, m.faceTop)
             art = place(root,"Group",0,0)
-            base = panel(art,0,0,s.face,s.face)
-            base.color = m.c.surfaceRaised
+            face = drawInitial(art,0,0,s.face)
             initial = label(art, "", 0, (s.face - s.addSize) / 2, s.face, m.t.add)
             initial.color = m.c.textMuted
             initial.horizAlign = "center"
@@ -147,7 +170,7 @@ sub refreshPeople()
             name.horizAlign = "center"
             lock = label(root,chr(m.icons.lock),0,s.face + s.cardGap,s.icon,m.t.icon)
             lock.color = m.c.textMuted
-            m.faces.push({lock:lock,art:art, initial:initial, photo:photo, edge:edge, name:name, shape:"face"})
+            m.faces.push({lock:lock,art:art, face:face, initial:initial, photo:photo, edge:edge, name:name, shape:"face"})
         end if
         tile = m.faces[i]
         if tile.index <> index
@@ -155,12 +178,15 @@ sub refreshPeople()
             tile.photo.uri = ""
             tile.lock.visible = false
             tile.initial.text = chr(m.icons.add)
+            tile.face.letter.text = ""
+            tile.face.ground.color = m.c.surfaceRaised
             tile.name.text = m.words.add_person
             if index < m.people.count()
                 person = m.people[index]
                 tile.name.text = m.words.sign_in
                 if person.name <> invalid then tile.name.text = person.name
-                tile.initial.text = chr(m.icons.person)
+                tile.initial.text = ""
+                showInitial(tile.face, person.serverId, person.userId, tile.name.text)
                 tile.lock.visible = person.pin <> invalid
                 if tile.lock.visible
                     offset = (s.face - textWidth(tile.name.text, m.t.heading)) / 2 - s.icon - s.smallGap
