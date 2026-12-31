@@ -596,6 +596,10 @@ sub onReply()
         m.retry = invalid
         m.item = editableTitle(data)
         prepareContents()
+    else if kind = "title" and isGrowing(data)
+        ' The plugin calls it a film as well.
+        m.retry = invalid
+        enterLive(0,data)
     else if kind = "title" and (playable(data) or seriesTitle(data) or not onServer(data))
         m.retry = invalid
         m.item = editableTitle(data)

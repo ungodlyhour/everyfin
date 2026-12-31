@@ -293,7 +293,7 @@ function pressKey(key as string) as boolean
             m.opened = CreateObject("roTimespan")
             row = m.rows[m.row]
             chosen = row.items[row.column]
-            if chosen.type = "Program" or chosen.type = "Audio"
+            if chosen.type = "Program" or chosen.type = "Audio" or isGrowing(chosen)
                 openRelated(chosen,key = "play")
             else
                 openTitle(homeTitle(chosen, row.kind, key = "play"), key = "play")

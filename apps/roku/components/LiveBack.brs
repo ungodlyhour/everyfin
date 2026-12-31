@@ -105,7 +105,7 @@ sub leaveWaiting()
 end sub
 
 sub openFromLive(card as object, play as boolean)
-    if card.type = "Program"
+    if card.type = "Program" or isGrowing(card)
         launchStation(card,play)
         return
     end if

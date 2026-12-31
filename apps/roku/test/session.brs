@@ -71,6 +71,7 @@ sub main()
     planEditChecks()
     livePageChecks()
     liveRowChecks()
+    growingCardChecks()
     broadcastChecks()
     programmeRowChecks()
     wayBackChecks()
@@ -3192,6 +3193,80 @@ sub liveRowChecks()
     liveReply({kind:"filled",index:2,data:{items:[{}]}},true)
     check(m.tv.list.tabs.count() = 4 and m.tv.list.tabs[3].key = "schedule","a place with something in it joins for whoever may not record")
     m.tv = invalid
+end sub
+
+function growingFixture(more = {} as object) as object
+    item = {id:"run",name:"Boats",type:"Recording",status:"InProgress",timerId:"t",channelName:"Two",userData:{}}
+    item.append(more)
+    return item
+end function
+
+sub stationsCome(names as object)
+    items = []
+    for each name in names
+        items.push({id:lcase(name),name:name,type:"TvChannel"})
+    end for
+    onReplyOf("stations",{items:items,totalRecordCount:items.count()})
+end sub
+
+' OK on a recording in the making plays it from the beginning, wherever its card is.
+sub growingCardChecks()
+    m.tuneNumber = 0
+    freshPage()
+    openLiveFixture(true)
+    m.pageName = "live"
+    m.current = {userId:"one",name:"One"}
+    tv = m.tv
+    liveNow(tv)
+    tv.tab = "recordings"
+    showListing()
+    onReplyOf("running",{items:[growingFixture()]},m.finding.serial)
+    onReplyOf("activeTimers",{items:[]},m.finding.serial)
+    m.top.request = {}
+    presses("OK")
+    p = tv.player
+    check(p <> invalid and m.top.request.kind = "liveOpen" and m.top.request.item = "run" and m.top.request.recording = "run","OK under Recording now plays it at once, whatever the server leaves out")
+    check(p <> invalid and p.station.id = "two","with its channel by name")
+    if p <> invalid then leaveWatch()
+    playRecording(growingFixture({channelName:"Gone"}))
+    check(tv.player.recording.id = "run","or any channel, when nobody knows which it is")
+    m.tv = invalid
+
+    ' From Home, a search and the page of a title.
+    freshPage()
+    oneOnHome("latest_in",growingFixture())
+    presses("OK")
+    check(m.pageName = "live" and m.top.request.kind <> "title","on Home it has no page either")
+    stationsCome(["One","Two"])
+    check(m.tv.player <> invalid and m.tv.player.recording.id = "run","it plays from there")
+    onKeyEvent("back",true)
+    check(m.tv = invalid and m.pageName = "home","and Back leads to Home")
+    openTitle("x",false)
+    onReplyOf("title",{id:"x",name:"X",type:"Movie",userData:{}})
+    onReplyOf("similar",{items:[growingFixture()]})
+    m.details.section = 1
+    presses("OK")
+    stationsCome(["One","Two"])
+    check(m.tv <> invalid and m.tv.player.recording.id = "run","so it does from the page of a title")
+    exitLive()
+    check(m.pageName = "title" and m.item.id = "x","which is there again after it")
+
+    ' The plugin says only that it is a film.
+    openTitle("run",false)
+    onReplyOf("title",growingFixture())
+    check(m.pageName = "live","what turns out to be one plays as well")
+    stationsCome(["One","Two"])
+    check(m.tv <> invalid and m.tv.player.recording.id = "run","from the beginning")
+    exitLive()
+    check(m.pageName = "title" and m.item.id = "x","with the way back to where its card was")
+    leaveTitle()
+    openTitle("run",false)
+    onReplyOf("title",growingFixture())
+    exitLive()
+    check(m.pageName = "home","also on Home")
+    cards = recordedCards({items:[{id:"done",name:"Done",type:"Recording"},growingFixture()]},false)
+    check(cards.count() = 1 and not isGrowing(cards[0]),"what the server lists as recorded is not in the making")
+    blankSession()
 end sub
 
 ' The cards of what is on TV have menus of their own, in live TV and elsewhere.

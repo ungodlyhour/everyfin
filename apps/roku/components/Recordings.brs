@@ -54,6 +54,18 @@ sub recordingAnswer(reply as object)
     end if
 end sub
 
+' The file plays by itself. The server names the channel it comes from, but not always its ID, and it is only needed for what is
+' around the picture.
+sub playRecording(card as object)
+    tv = m.tv
+    card.growing = true
+    station = tv.all[0]
+    for each other in tv.all
+        if other.id = card.channelId or (card.channelId = invalid and other.name = card.channelName) then station = other
+    end for
+    chooseStation(station,false,false,card)
+end sub
+
 function stationOf(cell as object) as dynamic
     index = stationIndex(m.tv.all,cell.channel)
     if index < 0 then return invalid

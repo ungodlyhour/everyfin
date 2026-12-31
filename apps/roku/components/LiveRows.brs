@@ -210,7 +210,7 @@ sub liveRowKey(key as string)
 end sub
 
 sub openLiveCard(item as object, play as boolean)
-    if item.growing = true
+    if isGrowing(item)
         launchStation(item,play)
     else if item.folder = true
         m.grid = libraryList({},[{key:"recordings",contents:"Recordings",shape:"wide"}],{})

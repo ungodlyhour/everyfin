@@ -252,7 +252,7 @@ sub syncCard(item as object, played = true as boolean)
 end sub
 
 sub openRelated(card as object, play as boolean)
-    if card.type = "Program" or card.type = "TvChannel"
+    if card.type = "Program" or card.type = "TvChannel" or isGrowing(card)
         enterLive(0,card,play)
         return
     end if

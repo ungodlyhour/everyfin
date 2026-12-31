@@ -53,6 +53,7 @@ function recordedCards(data as dynamic,folders as boolean) as object
         else
             if item.isInProgress = true or item.status = "InProgress" then continue for
             if not playable(item) then item.type = "Recording"
+            if item.type = "Recording" then item.status = "Completed"
         end if
         cards.push(item)
         if not folders and cards.count() = 20 then exit for

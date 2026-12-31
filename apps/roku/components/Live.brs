@@ -91,6 +91,9 @@ sub exitLive(destination = -1 as integer)
         showSearch()
     else if tv.origin = "title"
         showTitle()
+    else if tv.origin = "loading" or tv.origin = "error"
+        ' What was to be a page was a recording in the making.
+        leaveTitle()
     else if tv.place = 0 and m.grid <> invalid
         showLibrary()
     else if m.rows.count() = 0
@@ -276,6 +279,10 @@ end sub
 
 sub launchStation(card as object, play as boolean)
     tv = m.tv
+    if isGrowing(card)
+        playRecording(card)
+        return
+    end if
     id = card.channelId
     if card.type = "TvChannel" then id = card.id
     if id = invalid and tv.lookup <> true
@@ -286,7 +293,7 @@ sub launchStation(card as object, play as boolean)
     tv.lookup = false
     cell = programmeCell(card)
     ' What is not on tells about itself, also on a channel that is not in the list.
-    if card.growing <> true and not play and tv.way = invalid and isOff(cell,tv.now)
+    if not play and tv.way = invalid and isOff(cell,tv.now)
         programmePage(cell)
         return
     end if
@@ -306,9 +313,7 @@ sub launchStation(card as object, play as boolean)
         useBroadcast(way,card)
         return
     end if
-    if card.growing = true
-        chooseStation(tv.all[index],false,false,card)
-    else if onRecorder(cell,tv.now)
+    if onRecorder(cell,tv.now)
         watchProgramme(cell)
     else
         chooseStation(tv.all[index],false)
