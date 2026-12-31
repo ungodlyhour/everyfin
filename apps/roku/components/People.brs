@@ -140,7 +140,7 @@ end function
 
 sub showInitial(face as object, serverId as dynamic, userId as string, name as dynamic)
     face.ground.color = m.c.people[personTone(serverId, userId, m.c.people.count())]
-    face.letter.text = initialOf(name)
+    write(face.letter, initialOf(name))
 end sub
 
 ' Whoever is watching.
@@ -189,11 +189,11 @@ sub refreshPeople()
             tile.initial.text = chr(m.icons.add)
             tile.face.letter.text = ""
             tile.face.ground.color = m.c.surfaceRaised
-            tile.name.text = m.words.add_person
+            write(tile.name, m.words.add_person)
             if index < m.people.count()
                 person = m.people[index]
-                tile.name.text = m.words.sign_in
-                if person.name <> invalid then tile.name.text = person.name
+                write(tile.name, m.words.sign_in)
+                if person.name <> invalid then write(tile.name, person.name)
                 tile.initial.text = ""
                 showInitial(tile.face, person.serverId, person.userId, tile.name.text)
                 tile.lock.visible = person.pin <> invalid

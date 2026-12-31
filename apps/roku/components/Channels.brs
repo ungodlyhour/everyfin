@@ -48,24 +48,24 @@ sub drawChannels(view as object, side as boolean)
         row.number.color = m.c.text
         if tv.player <> invalid and tv.player.station.id = station.id then row.number.color = m.c.accent
         row.outer.visible = index = tv.row and (side or tv.focus = "cells")
-        row.name.text = station.name
+        write(row.name, station.name)
         shows = showsBetween(tv,index,tv.now,guideSpan())
         current = atTime(shows,tv.now)
-        row.title.text = m.words.no_guide
+        write(row.title, m.words.no_guide)
         row.back.visible = current <> invalid
         row.played.visible = current <> invalid
         if not side
             row.until.text = ""
-            row.next.text = ""
+            write(row.next, "")
             for each after in shows
                 if after.first > tv.now
-                    row.next.text = slotTime(after.first) + "   " + after.name
+                    write(row.next, slotTime(after.first) + "   " + after.name)
                     exit for
                 end if
             end for
         end if
         if current <> invalid
-            row.title.text = current.name
+            write(row.title, current.name)
             row.played.width = s.channelProgress*m.scale*(tv.now-current.first)/(current.last-current.first)
             if not side then row.until.text = m.words.until_time.replace("{time}",slotTime(current.last))
         end if

@@ -64,9 +64,9 @@ sub bindSong(slot as object, list as object, index as integer, song as object)
     s = m.s
     slot.tone = invalid
     slot.id = song.id
-    slot.name.text = song.name
-    slot.detail.text = ""
-    if list.songs.artists then slot.detail.text = artistLine(song)
+    write(slot.name, song.name)
+    write(slot.detail, "")
+    if list.songs.artists then write(slot.detail, artistLine(song))
     height = slot.line
     if slot.detail.text <> "" then height += slot.small
     y = (s.songRow-height)/2
@@ -76,8 +76,8 @@ sub bindSong(slot as object, list as object, index as integer, song as object)
     if song.runTimeTicks <> invalid and song.runTimeTicks > 0 then slot.length.text = clockLabel(int(song.runTimeTicks/10000000#))
     slot.heart.visible = isMap(song.userData) and song.userData.isFavorite = true
     if slot.album <> invalid
-        slot.album.text = ""
-        if usableText(song.album) then slot.album.text = song.album
+        write(slot.album, "")
+        if usableText(song.album) then write(slot.album, song.album)
     end if
     if slot.number <> invalid
         number = index+1
@@ -88,9 +88,9 @@ sub bindSong(slot as object, list as object, index as integer, song as object)
         if slot.pictured then loadPicture(slot.photo,pictureOf(song,false)) else slot.photo.uri = ""
     end if
     if slot.heading <> invalid
-        slot.heading.text = ""
+        write(slot.heading, "")
         for each heading in list.songs.headings
-            if heading.index = index then slot.heading.text = heading.name
+            if heading.index = index then write(slot.heading, heading.name)
         end for
     end if
 end sub

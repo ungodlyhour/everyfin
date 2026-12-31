@@ -205,13 +205,13 @@ sub paintSong()
     for i = 0 to v.lines.count()-1
         line = v.lines[i]
         index = start+i
-        line.text = ""
+        write(line, "")
         line.opacity = 1
         line.color = m.c.text
         if lyric
-            if index < song.lines.count() then line.text = song.lines[index].text
+            if index < song.lines.count() then write(line, song.lines[index].text)
         else
-            if index < mix.items.count() then line.text = mix.items[index].name
+            if index < mix.items.count() then write(line, mix.items[index].name)
         end if
         line.visible = line.text <> "" and y+height < s.canvas.h-s.songSide/2
         if not line.visible then continue for

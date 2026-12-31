@@ -52,11 +52,11 @@ sub paintOptions(list as object, rows as object, index as integer, selected = -1
         width = list.width-leftEdge-s.optionInset
         if slot.tick.visible then width -= s.optionIcon+s.optionGap
         height = m.t.label.height*m.t.label.fontSize
-        slot.name.text = row.name
+        write(slot.name, row.name)
         slot.name.width = width*m.scale
-        slot.detail.text = ""
+        write(slot.detail, "")
         if row.detail <> invalid
-            slot.detail.text = row.detail
+            write(slot.detail, row.detail)
             slot.detail.width = width*m.scale
             height += m.t.small.height*m.t.small.fontSize
         end if

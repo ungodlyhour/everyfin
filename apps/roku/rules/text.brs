@@ -9,6 +9,11 @@ function textWidth(words as string, style as object) as integer
         else if code = 8230
             code = 128
         else if code < 32 or code > 126
+            ' Accents make no letter wider. From Hangul and Kana on each takes a square.
+            if code >= 4352 and code < 65536 and not (code >= 7680 and code < 11904)
+                total += 1000
+                continue for
+            end if
             code = 110
         end if
         total += widths[code - 32]
@@ -26,6 +31,23 @@ function storyLines(text as dynamic, width as integer, limit as integer, style =
     for each word in text.replace(chr(10)," ").split(" ")
         if word = "" then continue for
         advance = textWidth(word, style)
+        ' Some scripts have no spaces. A line of theirs ends at any letter.
+        while advance > width and lines.count() + 1 < limit
+            room = width - used
+            if used > 0 then room -= space
+            part = beginning(word, room, style)
+            if part <> ""
+                if used > 0 then line += " "
+                line += part
+                word = mid(word, len(part) + 1)
+                advance = textWidth(word, style)
+            else if used = 0
+                exit while
+            end if
+            lines.push(line)
+            line = ""
+            used = 0
+        end while
         if used > 0 and used + space + advance > width
             if lines.count() + 1 = limit
                 lines.push(shortened(line + " " + word, width, style))
@@ -42,8 +64,25 @@ function storyLines(text as dynamic, width as integer, limit as integer, style =
         used += advance
         line += word
     end for
+    if used > width then line = shortened(line, width, style)
     if line <> "" then lines.push(line)
     return lines
+end function
+
+function beginning(word as string, width as integer, style as object) as string
+    part = ""
+    for i = 1 to len(word)
+        if textWidth(part + mid(word, i, 1), style) > width then return part
+        part += mid(word, i, 1)
+    end for
+    return part
+end function
+
+' Whether some of the letters are not in our font, which has those of most languages in Latin letters: tool/fonts. Written as an
+' address, a letter begins with one byte of its own.
+function isForeign(text as string) as boolean
+    if m.foreign = invalid then m.foreign = CreateObject("roRegex", "%(C[67A9DEF]|C8%(?!9[89AB])|D|E[03-9A-F]|E1%(?!BA%(8[0-5]|9E)|BB%B[23])|E2%(?!80|82%AC|84%A2|86%9|88%92|89%A[45])|F)", "")
+    return m.foreign.isMatch(text.encodeUriComponent())
 end function
 
 ' What does not fit ends with a sign for that, at whatever letter it is.

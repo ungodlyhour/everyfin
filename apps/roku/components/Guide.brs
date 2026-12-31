@@ -196,7 +196,7 @@ sub bindStation(row as object, station as object)
     row.start = invalid
     row.number.text = station.number
     row.logo.uri = ""
-    if row.fallback <> invalid then row.fallback.text = ""
+    if row.fallback <> invalid then write(row.fallback, "")
     if station.tag <> invalid
         logo = row.logo
         logo.loadDisplayMode = "scaleToFit"
@@ -204,7 +204,7 @@ sub bindStation(row as object, station as object)
         logo.loadHeight = logo.height
         logo.uri = m.server + "/Items/" + station.id + "/Images/Primary?format=Png&tag=" + station.tag + "&maxWidth=" + int(logo.width).toStr() + "&maxHeight=" + int(logo.height).toStr()
     else
-        if row.fallback <> invalid then row.fallback.text = station.name
+        if row.fallback <> invalid then write(row.fallback, station.name)
     end if
 end sub
 
@@ -289,7 +289,7 @@ function paintCell(row as object, index as integer, first as integer, last as in
     end if
     if tile.mark <> invalid then tile.mark.visible = planned
     tile.name.color = ink
-    tile.name.text = name
+    write(tile.name, name)
     tile.name.visible = width > s.guideInset*2
     tile.name.width = intAtLeast(int((width-2*s.guideInset)*m.scale),1)
     if planned then tile.name.width -= s.actionInset*m.scale
@@ -303,7 +303,7 @@ function paintCell(row as object, index as integer, first as integer, last as in
         end if
         offset = 0
         if badge <> "" then offset = textWidth(badge,m.t.detail)+s.badgeGap
-        tile.detail.text = detail
+        write(tile.detail, detail)
         tile.detail.color = m.c.textMuted
         tile.detail.translation = [(s.guideInset+offset)*m.scale,(s.avatar-s.overlap)*m.scale]
         tile.detail.width = intAtLeast(int(tile.name.width-offset*m.scale),1)
@@ -329,17 +329,17 @@ sub drawBand()
     cell = atTime(showsBetween(tv,tv.row,tv.cursor,1),tv.cursor)
     station = tv.channels[tv.row]
     view.facts.text = station.number
-    view.name.text = station.name
-    view.story.text = ""
+    write(view.name, station.name)
+    write(view.story, "")
     if cell = invalid then return
-    view.name.text = cell.name
+    write(view.name, cell.name)
     parts = [slotTime(cell.first)+" – "+slotTime(cell.last),station.name]
     if cell.detail <> "" then parts.push(cell.detail)
     parts.push(spanText(cell))
     view.facts.text = parts.join("   ")
     if cell.live and tv.showLive then view.facts.text = m.words.live+"   "+view.facts.text
     if tv.summaries[cell.id] <> invalid
-        view.story.text = tv.summaries[cell.id]
+        write(view.story, tv.summaries[cell.id])
     else if tv.readId <> cell.id
         tv.readId = cell.id
         tv.readAt = tv.watch.totalMilliseconds()+m.look.durations.backdropDelay

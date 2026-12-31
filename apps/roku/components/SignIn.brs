@@ -102,7 +102,7 @@ sub refreshDoor()
     for i = 0 to door.choices.count() - 1
         b = door.choices[i]
         person = door.people[first + i]
-        b.caption.text = person.name
+        write(b.caption, person.name)
         b.face.visible = person.primaryImageTag <> invalid
         b.glyph.visible = person.id = invalid
         if person.id = invalid then b.glyph.text = chr(m.icons[person.icon])

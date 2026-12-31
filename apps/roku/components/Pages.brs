@@ -12,20 +12,44 @@ function label(parent as object, words as string, x as float, y as float, width 
     node.wrap = lines > 1
     node.maxLines = lines
     node.color = style.color
+    node.font = lettering(style, slanted)
+    write(node, words)
+    return node
+end function
+
+function lettering(style as object, slanted = false as boolean) as object
     key = style.fontWeight.toStr() + "-" + style.fontSize.toStr()
     if slanted then key += "-slanted"
     if m.fonts[key] = invalid
         font = CreateObject("roSGNode", "Font")
+        font.id = key
         font.uri = "pkg:/fonts/figtree-" + style.fontWeight.toStr() + ".ttf"
         if slanted then font.uri = "pkg:/fonts/figtree-slanted.ttf"
         if style.fontWeight = 0 then font.uri = "pkg:/fonts/icons.otf"
         font.size = int(style.fontSize * m.scale + 0.5)
         m.fonts[key] = font
     end if
-    node.font = m.fonts[key]
-    node.text = words
-    return node
+    return m.fonts[key]
 end function
+
+' What others have named. For letters that are not in our font the Roku has some of its own.
+sub write(node as object, words as string)
+    node.text = words
+    font = node.font
+    own = font.id.replace("*","")
+    key = own
+    if left(own,2) <> "0-" and isForeign(words) then key += "*"
+    if key = font.id then return
+    if m.fonts[key] = invalid
+        name = "font:MediumSystemFont"
+        if val(own) > 500 then name = "font:MediumBoldSystemFont"
+        node.font = name
+        node.font.size = m.fonts[own].size
+        node.font.id = key
+        m.fonts[key] = node.font
+    end if
+    node.font = m.fonts[key]
+end sub
 
 function centred(words as string, y as integer, style as object, lines = 1 as integer) as object
     node = label(m.page, words, m.s.gutter, y, m.s.canvas.w - 2 * m.s.gutter, style, lines)
@@ -223,7 +247,7 @@ sub putStory(labels as object, lines as object, y as integer)
         node = labels[i]
         node.translation = [m.s.gutter * m.scale, (y + i * m.s.summaryLeading) * m.scale]
         node.visible = i < lines.count()
-        if node.visible then node.text = lines[i]
+        if node.visible then write(node, lines[i])
     end for
 end sub
 

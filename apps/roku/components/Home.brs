@@ -130,13 +130,13 @@ sub backdropReady()
 end sub
 
 sub describeCard(item as object)
-    m.heading.text = item.name
-    m.subheading.text = ""
+    write(m.heading, item.name)
+    write(m.subheading, "")
     extra = 0
     facts = []
     if item.type = "Episode"
-        if item.seriesName <> invalid then m.heading.text = item.seriesName
-        m.subheading.text = item.name
+        if item.seriesName <> invalid then write(m.heading, item.seriesName)
+        write(m.subheading, item.name)
         extra = m.s.episodeGap
     end if
     if item.type = "Program"
@@ -194,7 +194,7 @@ sub layoutShelf(shelf as object, row as object, index as integer, y as integer, 
     ' While a panel is open, nothing on the page behind it is lit.
     active = active and m.menu = invalid
     shelf.area.translation = [0, y * m.scale]
-    shelf.heading.text = row.title
+    write(shelf.heading, row.title)
     shelf.heading.color = m.c.textMuted
     if active then shelf.heading.color = m.c.text
     offset = rowOffset(row.items.count(), row.column, stepX, s.canvas.w - shelf.left - s.gutter * 2 + s.cardGap)

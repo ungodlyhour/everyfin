@@ -40,16 +40,16 @@ sub drawNumber()
     dial.matches = matches.rows
     dial.more = matches.more
     dial.number.text = dial.text
-    dial.name.text = m.words.channel_number_type
+    write(dial.name, m.words.channel_number_type)
     dial.logo.visible = false
     dial.parts.text = ""
     if dial.text = "" then return
     if matches.rows.count() = 0
-        if dial.unknown = true then dial.name.text = m.words.channel_number_unknown
+        if dial.unknown = true then write(dial.name, m.words.channel_number_unknown)
         return
     end if
     station = tv.all[matches.rows[dial.pick]]
-    dial.name.text = station.name
+    write(dial.name, station.name)
     dial.logo.visible = true
     bindStation({logo:dial.logo,number:{}},station)
     parts = []

@@ -270,6 +270,16 @@ sub detailsChecks()
     check(storyLines("one two three four",width,3).join("|") = "one two|three|four","a line ends before the word that does not fit")
     cut = storyLines("one two three four",width,2)
     check(cut.count() = 2 and cut[1].instr("three") = 0 and right(cut[1],1) = "…" and textWidth(cut[1],m.t.body) <= width,"what does not fit ends with a sign for that")
+    kana = string(30,"か")
+    parted = storyLines("One "+kana+" end",m.t.body.fontSize*20,4)
+    check(parted.count() = 2 and left(parted[0],5) = "One か" and parted.join("").replace(" ","") = "One"+kana+"end","a script without spaces goes on in the next line at any letter")
+    check(storyLines(kana,m.t.body.fontSize*20,1)[0].instr("…") > 0,"or ends with the sign on the last one")
+    for each own in ["Ångström ½ – “É” … 5 €","Dvořák ŵ Ș ½","100%C3 & <b>","A → B"]
+        check(not isForeign(own),"our font has "+own)
+    end for
+    for each other in ["Сталкер","Ωmega","千と千尋","기생충","עברית","♪ la","Tiếng Việt","😀"]
+        check(isForeign(other),"the Roku has "+other)
+    end for
     check(lifeLines({premiereDate:"1971-03-05T00:00:00Z",productionLocations:["Bergen"]},"2026-03-04T12:00:00Z",english).join("|") = "Born 5 March 1971, 54 years old|From Bergen","somebody is a year older on their birthday")
     check(lifeLines({premiereDate:"1971-03-05T00:00:00Z",endDate:"2001-03-05T00:00:00Z"},"2026-03-04T12:00:00Z",english).join("|") = "Born 5 March 1971|Died 5 March 2001, aged 30","or how old they became")
     check(lifeLines({},"2026-03-04T12:00:00Z",english).count() = 0,"or nothing is known")

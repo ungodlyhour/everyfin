@@ -387,8 +387,8 @@ sub bindEntry(slot as object, list as object, entry as object)
         if isMap(entry.imageTags) and entry.imageTags.primary = invalid and entry.albumPrimaryImageTag = invalid and (slot.heard or (entry.imageTags.thumb = invalid and itemsOf(entry.backdropImageTags).count() = 0)) then path = ""
     end if
     if slot.carried = true and m.details.placing <> true then line.detail = m.words.move_help
-    slot.name.text = line.name
-    slot.detail.text = line.detail
+    write(slot.name, line.name)
+    write(slot.detail, line.detail)
     slot.length.text = line.length
     room = slot.right-slot.x
     if line.length <> "" then room -= textWidth(line.length,m.t.small)+s.rowSpace

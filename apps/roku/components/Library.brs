@@ -467,7 +467,7 @@ sub nameCard(message as string)
     end for
     ends = m.s.canvas.w - s.gutter
     if shelf.count.text <> "" then ends = shelf.ends + s.gutter - textWidth(shelf.count.text,m.t.small) - s.headingGap
-    shelf.named.text = message
+    write(shelf.named, message)
     shelf.named.translation = [begins * m.scale,shelf.named.translation[1]]
     shelf.named.width = (ends - begins) * m.scale
 end sub

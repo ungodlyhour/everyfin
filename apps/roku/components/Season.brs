@@ -86,13 +86,13 @@ sub refreshSeason()
         if slot.id <> item.id
             slot.id = item.id
             loadPicture(slot.photo, pictureOf(item, true))
-            slot.title.text = item.name
-            if item.indexNumber <> invalid then slot.title.text = item.indexNumber.toStr() + ". " + item.name
+            write(slot.title, item.name)
+            if item.indexNumber <> invalid then write(slot.title, item.indexNumber.toStr() + ". " + item.name)
             slot.info.text = ""
             if item.runTimeTicks <> invalid then slot.info.text = durationText(item.runTimeTicks, m.words)
             if item.premiereDate <> invalid then slot.info.text += " · " + releaseDate(item.premiereDate, m.words)
-            slot.story.text = ""
-            if item.overview <> invalid then slot.story.text = item.overview
+            write(slot.story, "")
+            if item.overview <> invalid then write(slot.story, item.overview)
         end if
     end for
 end sub

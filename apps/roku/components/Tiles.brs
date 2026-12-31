@@ -57,7 +57,7 @@ sub bindTile(tile as object, item as object, row as object)
             tile.title = label(tile.shade, "", s.sharedInset, h - s.sharedInset - m.t.heading.fontSize * m.t.heading.height, w - 2 * s.sharedInset, m.t.heading)
         end if
         tile.symbol.text = chr(m.icons[item.icon])
-        tile.title.text = item.name
+        write(tile.title, item.name)
     else
         if item.type = "TvChannel"
             tile.poster.loadWidth = tile.poster.width
@@ -69,31 +69,31 @@ sub bindTile(tile as object, item as object, row as object)
         end if
     end if
     if tile.placeholder <> invalid then tile.placeholder.visible = not named and (noFace or missing)
-    tile.name.text = item.name
+    write(tile.name, item.name)
     tile.name.translation = [0, (h + s.captionTop) * m.scale]
     tile.detail.translation = [0, (h + s.detailTop) * m.scale]
-    tile.detail.text = yearsOf(item)
+    write(tile.detail, yearsOf(item))
     tile.name.horizAlign = "left"
     if row.shape = "round" then tile.name.horizAlign = "center"
     if item.type = "Audio" or (item.type = "MusicAlbum" and row.kind <> "albums")
-        tile.detail.text = artistLine(item)
+        write(tile.detail, artistLine(item))
     else if item.type = "Person" or item.type = "MusicArtist"
-        tile.detail.text = item.caption
+        write(tile.detail, item.caption)
     else if item.type = "Group"
-        tile.name.text = item.caption
+        write(tile.name, item.caption)
     else if named
-        tile.name.text = ""
+        write(tile.name, "")
     else if item.type = "Program"
-        tile.detail.text = airing(item)
+        write(tile.detail, airing(item))
         if item.channelName <> invalid
             if tile.detail.text <> "" then tile.detail.text += " · "
             tile.detail.text += item.channelName
         end if
     else if row.kind = "episodes_in_season"
-        tile.detail.text = episodeCaption(item, m.words)
+        write(tile.detail, episodeCaption(item, m.words))
     else if item.type = "Episode"
-        if item.seriesName <> invalid then tile.name.text = item.seriesName
-        tile.detail.text = seasonPart(item) + " · " + item.name
+        if item.seriesName <> invalid then write(tile.name, item.seriesName)
+        write(tile.detail, seasonPart(item) + " · " + item.name)
     end if
     tile.tick.translation = [(w - s.lineInset - s.tick) * m.scale, s.lineInset * m.scale]
     tile.tick.visible = row.kind <> "music" and row.kind <> "albums" and row.kind <> "latest_in" and isMap(item.userData) and item.userData.played = true

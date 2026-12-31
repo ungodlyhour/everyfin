@@ -922,6 +922,10 @@ sub layoutShelf(shelf as object,row as object,index as integer,y as integer,acti
     shelf.active = active
 end sub
 
+sub write(node as object, words as string)
+    node.text = words
+end sub
+
 function label(parent as object,words as string,x as float,y as float,w as float,style as object,lines = 1 as integer) as object
     node = anyNode()
     node.text = words
@@ -3279,7 +3283,9 @@ sub playingChecks()
     playKeys("right")
     check(m.controls.line.place <> invalid,"left and right are still for the line")
     playKeys("back")
-    showBar()
+    hideBar()
+    playKeys("up")
+    check(m.controls.root.visible and m.controls.onOffer = false,"the first press only brings the controls")
     playKeys("up")
     check(m.controls.onOffer = true and m.controls.index = -1,"above the line is what is offered")
     playKeys("down")

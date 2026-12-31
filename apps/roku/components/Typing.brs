@@ -100,7 +100,7 @@ sub paintTyping()
     text = typing.text
     if typing.isSecret then text = string(len(text),"•")
     text = typedEnd(text,s.typingWidth - 2*s.searchInset - s.gap,m.t.heading)
-    typing.line.text = text
+    write(typing.line, text)
     typing.caret.translation = [(s.searchInset + 2*s.overlap + textWidth(text,m.t.heading)) * m.scale,(s.searchLine - s.caret) * m.scale / 2]
 end sub
 

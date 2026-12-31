@@ -173,7 +173,7 @@ sub bindShowing(slot as object, list as object, index as integer)
     markPlan(slot.mark,planOf(cell))
     room = slot.right-s.whenWidth-s.gridGap
     if slot.mark.visible then room -= s.planMark+s.gridGap
-    slot.name.text = cell.name
+    write(slot.name, cell.name)
     slot.name.width = room*m.scale
     badge = showingBadge(cell,m.tv)
     x = s.whenWidth+s.gridGap
@@ -183,17 +183,17 @@ sub bindShowing(slot as object, list as object, index as integer)
         x += width
         room -= width
     end if
-    slot.detail.text = cell.detail
-    if cell.detail = "" then slot.detail.text = spanText(cell)
+    write(slot.detail, cell.detail)
+    if cell.detail = "" then write(slot.detail, spanText(cell))
     slot.detail.translation = [x*m.scale,slot.badge.translation[1]]
     slot.detail.width = room*m.scale
     if slot.hasChannel
-        slot.station.text = ""
+        write(slot.station, "")
         if usableText(cell.logo)
             loadLogo(slot.logo,cell.channel,cell.logo,s.rulePicture,s.navHeight)
         else
             slot.logo.uri = ""
-            if cell.channelName <> invalid then slot.station.text = cell.channelName
+            if cell.channelName <> invalid then write(slot.station, cell.channelName)
         end if
     end if
 end sub
@@ -265,8 +265,8 @@ function ruleSlot(root as object, area as object) as object
 end function
 
 sub bindRule(slot as object, rule as object)
-    slot.name.text = rule.name
-    slot.detail.text = ruleLine(rule,ruleClock(rule),m.words)
+    write(slot.name, rule.name)
+    write(slot.detail, ruleLine(rule,ruleClock(rule),m.words))
     path = rulePicturePath(rule)
     slot.photo.visible = path <> ""
     if path = "" then slot.photo.uri = "" else loadPicture(slot.photo,path)

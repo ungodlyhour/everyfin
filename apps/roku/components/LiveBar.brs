@@ -75,7 +75,7 @@ sub updateStrip()
     row = stationIndex(tv.channels,p.station.id)
     if bar.id <> p.station.id
         bar.id = p.station.id
-        bar.station.text = (p.station.number+"   "+p.station.name).trim()
+        write(bar.station, (p.station.number+"   "+p.station.name).trim())
         bindStation({logo:bar.logo,number:{}},p.station)
         x = s.gutter+textWidth(bar.station.text,m.t.heading)+s.actionSpace
         bar.logo.translation = [x*m.scale,(bar.middle-s.channelRow-s.playerLine-s.lineInset)*m.scale]
@@ -83,24 +83,24 @@ sub updateStrip()
     shows = showsBetween(tv,row,at,10800)
     cell = atTime(shows,at)
     bar.clock.text = slotTime(tv.now)
-    bar.title.text = m.words.no_guide
-    bar.next.text = ""
+    write(bar.title, m.words.no_guide)
+    write(bar.next, "")
     bar.before.text = slotTime(at)
     bar.after.text = ""
     fraction = 0
     if cell <> invalid
-        bar.title.text = cell.name
+        write(bar.title, cell.name)
         bar.after.text = slotTime(cell.last)
         fraction = (at-cell.first)/(cell.last-cell.first)
     end if
     for each nextShow in shows
         if nextShow.first > at
-            bar.next.text = m.words.next_at.replace("{time}",slotTime(nextShow.first)).replace("{name}",nextShow.name)
+            write(bar.next, m.words.next_at.replace("{time}",slotTime(nextShow.first)).replace("{name}",nextShow.name))
             exit for
         end if
     end for
-    if p.message <> "" then bar.next.text = p.message
-    if p.error then bar.next.text = m.words.player_error_channel
+    if p.message <> "" then write(bar.next, p.message)
+    if p.error then write(bar.next, m.words.player_error_channel)
     behind = not p.pending and (p.behind > 1 or p.paused)
     if behind then bar.after.text = "-" + clockLabel(int(p.behind))
     bar.sign.text = chr(m.icons.play)
@@ -118,7 +118,7 @@ sub updateStrip()
     end if
     if p.recording <> invalid
         span = recordingSpan(p.recording,tv.now,p.edge,p.complete)
-        bar.title.text = p.recording.name
+        write(bar.title, p.recording.name)
         bar.notice.text = p.message
         bar.clock.text = slotTime(tv.now)+"   "+m.words.ends_at.replace("{time}",slotTime(tv.now+int(span.total-recordingPoint(p))))
         bar.available.visible = not p.complete

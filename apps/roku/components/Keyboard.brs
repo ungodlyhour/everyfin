@@ -160,7 +160,7 @@ sub paintSearchLine()
         view.line.color = m.c.textMuted
     end if
     view.line.translation = [x*m.scale,view.line.translation[1]]
-    view.line.text = value
+    write(view.line, value)
 end sub
 
 sub focusKeys()
