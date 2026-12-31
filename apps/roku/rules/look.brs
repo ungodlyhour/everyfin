@@ -65,6 +65,11 @@ function clientLook() as object
             "faceWords": 80
             "peopleGap": 54
             "addSize": 60
+            "serversTop": 90
+            "serversGap": 10
+            "serverStatus": 34
+            "serverSpace": 18
+            "serverRow": 620
             "signInLeft": 110
             "signInTop": 90
             "codeWidth": 540

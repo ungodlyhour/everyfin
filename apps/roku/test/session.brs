@@ -76,6 +76,7 @@ sub main()
     pinnedChecks()
     doorChecks()
     debugChecks()
+    connectChecks()
     print m.total; " checks,"; m.failed; " failures"
 end sub
 
@@ -2580,3 +2581,77 @@ end function
 function nameFixture() as string
     return "test"
 end function
+
+sub neighbour(id as string,name as string)
+    m.top.reply = {kind:"neighbour",turn:0,status:200,index:m.choose.serial,data:{id:id,name:name,address:"http://"+id+":8096"}}
+    onReply()
+end sub
+
+function serverNames() as string
+    names = []
+    for each row in m.choose.rows
+        names.push(row.name)
+    end for
+    return names.join(" ")
+end function
+
+sub addressPage(message = "" as string)
+    m.pageName = "address"
+    m.said = message
+end sub
+
+sub connectChecks()
+    m.look = clientLook()
+    m.people = [{userId:"a",name:"A",server:"http://known:8096",serverId:"k",serverName:"Known"},{userId:"b",name:"B",server:"http://known:8096",serverId:"k",serverName:"Known"}]
+    m.choose = invalid
+    m.dialogOpen = true
+    signIn()
+    check(m.pageName = "servers" and m.top.request.kind = "look" and serverNames() = "Known Enter an address","the first page has the servers somebody is on, and looks for others")
+    check(instr(1,m.choose.status.text,"Looking for servers") = 1,"it says that it looks")
+    neighbour("k","Known")
+    neighbour("n","New")
+    neighbour("n","New")
+    check(serverNames() = "Known New Enter an address" and m.choose.index = 0 and m.choose.status.text = "","each server is there once")
+    serversKey("down")
+    serversKey("down")
+    neighbour("o","Other")
+    check(m.choose.index = 3 and serverNames() = "Known New Other Enter an address","one that comes in leaves the highlight where it is")
+    serversKey("up")
+    serversKey("OK")
+    check(m.top.request.kind = "probe" and asked() = "http://o:8096/System/Info/Public" and m.pageName = "servers" and m.choose.status.text = "Connecting…","the page stays while a server is asked")
+    onReplyOf("probe",invalid)
+    check(m.pageName = "servers" and m.choose.status.text = m.words.connect_error_not_jellyfin,"and says why that did not work")
+    serversKey("OK")
+    m.top.reply = {kind:"probe",turn:m.turn,status:0,index:0}
+    onReply()
+    check(m.choose.status.text = m.words.connect_error_unreachable,"nobody there is another thing")
+    serversKey("OK")
+    onReplyOf("probe",{id:"o",version:"12.4.0",serverName:"Other",startupWizardCompleted:true})
+    check(m.server = "http://o:8096" and m.serverName = "Other" and m.top.request.kind = "code","with an answer it goes on to signing in")
+    signIn()
+    serversKey("down")
+    serversKey("down")
+    serversKey("down")
+    m.keyboard = {text:""}
+    serversKey("OK")
+    check(m.pageName = "address","an address can be typed")
+    connectTo("not an address")
+    check(m.pageName = "address" and m.said = m.words.connect_error_invalid_address,"whoever typed it wrong stays there")
+    onKeyEvent("back",true)
+    check(m.pageName = "servers","Back leads to the servers")
+    m.choose.found = []
+    m.top.request = {}
+    m.top.reply = {kind:"looked",turn:0,status:200,index:m.choose.serial}
+    onReply()
+    check(m.top.request.kind = "look" and m.choose.status.text = m.words.connect_none_found,"without one it goes on looking")
+    m.top.reply = {kind:"looked",turn:0,status:200,index:m.choose.serial-1}
+    m.top.request = {}
+    onReply()
+    check(m.top.request.kind = invalid,"an earlier search says nothing any more")
+    serversKey("back")
+    check(m.pageName = "people","Back again leads to the people")
+    m.people = []
+    showServers()
+    serversKey("back")
+    check(m.top.request.kind = "exit","and out of the app where there are none")
+end sub

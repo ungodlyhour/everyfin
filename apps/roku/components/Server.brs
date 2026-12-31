@@ -15,42 +15,6 @@ sub ask(kind as string, path as string, body = invalid as dynamic, index = 0 as 
     if kind = "signIn" or kind = "poll" then m.top.request = {}
 end sub
 
-sub connect()
-    m.address = m.keyboard.text
-    waiting()
-    m.turn++
-    m.candidates = addressCandidates(m.address)
-    m.probes = {}
-    m.servers = {}
-    m.serverIds = {}
-    if m.candidates.count() = 0 then trouble(m.words.connect_error_not_jellyfin)
-    for i = 0 to m.candidates.count() - 1
-        ask("probe", "/System/Info/Public", invalid, i)
-    end for
-end sub
-
-sub chooseServer(reply as object)
-    data = reply.data
-    if isMap(data)
-        m.servers[reply.index.toStr()] = data.serverName
-        m.serverIds[reply.index.toStr()] = data.id
-    end if
-    m.probes[reply.index.toStr()] = isMap(data)
-    for i = 0 to m.candidates.count() - 1
-        answer = m.probes[i.toStr()]
-        if answer = invalid then return
-        if answer
-            m.turn++
-            m.server = m.candidates[i]
-            m.serverName = m.servers[i.toStr()]
-            m.serverId = m.serverIds[i.toStr()]
-            startDoor()
-            return
-        end if
-    end for
-    trouble(m.words.error_server_unreachable)
-end sub
-
 sub pollCode()
     if m.pageName = "code" and m.secret <> invalid then ask("poll", "/QuickConnect/Connect?secret=")
 end sub
@@ -202,6 +166,10 @@ sub onReply()
         reply.data = invalid
         data = invalid
         ok = false
+    end if
+    if kind = "neighbour" or kind = "looked"
+        neighbourReply(reply)
+        return
     end if
     if kind = "about" or kind = "debug"
         if kind = "about" then aboutReply(reply,ok) else debugReply(reply,ok)

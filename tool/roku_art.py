@@ -108,7 +108,7 @@ def pictures():
             round(scale * sizes["questionWidth"]), round(scale * sizes["questionWidth"] / 4),
             scale * sizes["questionRadius"], 0, rgb("surface"), None)
         for key, width, high in (("subject", "optionWidth", "subjectHeight"), ("option", "optionWidth", "optionHeight"),
-                                 *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow"))):
+                                 *((width, width, "optionHeight") for width in ("panelRow", "ruleWidth", "sideRow", "serverRow"))):
             art[f"images/{key}-{suffix}.png"] = rounded(
                 round(scale * sizes[width]), round(scale * (sizes[high] - sizes["smallGap"])),
                 scale * sizes["radius"], 0, white, None)

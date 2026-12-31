@@ -83,6 +83,7 @@ end sub
 
 sub newPage(name as string)
     jot("Page " + name)
+    if m.pageName = "servers" and name <> "servers" then m.top.request = {kind:"lookEnd"}
     m.top.setFocus(true)
     if m.keyboardView <> invalid
         m.keyboardView.delay.control = "stop"
@@ -124,10 +125,11 @@ sub newPage(name as string)
     m.buttons = []
 end sub
 
-sub addressPage()
+sub addressPage(message = "" as string)
     newPage("address")
     heading = label(m.page, m.words.server_address, m.s.gutter, m.s.titleTop, m.s.widestText, m.t.title)
     heading.color = m.c.accent
+    if message <> "" then label(m.page, message, m.s.gutter, m.s.topBar, m.s.widestText, m.t.body)
     m.keyboard = place(m.page, "Keyboard", m.s.keyboardLeft, m.s.keyboardTop)
     m.keyboard.text = m.address
     m.connect = button(m.words.connect, m.s.keyboardLeft, m.s.connectTop)

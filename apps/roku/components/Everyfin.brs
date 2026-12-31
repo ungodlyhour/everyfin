@@ -69,7 +69,7 @@ sub signIn()
         m.top.signalBeacon("AppDialogInitiate")
         m.dialogOpen = true
     end if
-    addressPage()
+    showServers()
 end sub
 
 sub forgetAccount()
@@ -175,6 +175,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
+    if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)
     if m.pageName = "code" or m.pageName = "username" or m.pageName = "password" then return signInKey(key)
     if m.pageName = "title" then return titleKey(key)
@@ -193,16 +194,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
             navigate(key)
             return true
         end if
-        if m.pageName = "address" and m.people.count() > 0
-            showPeople()
+        if m.pageName = "address"
+            m.turn++
+            showServers()
             return true
         end if
         if m.pageName = "error" and m.grid = invalid and canForget(m.token, m.item, m.rows)
             showPeople()
-            return true
-        end if
-        if m.pageName = "address"
-            m.top.request = {kind:"exit"}
             return true
         end if
         m.turn++
@@ -227,7 +225,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     if m.pageName = "address"
         if key = "play" or (key = "OK" and not m.keyboard.isInFocusChain())
-            connect()
+            connectTo(m.keyboard.text)
         else if key = "right" or key = "down"
             m.top.setFocus(true)
             highlight(m.connect, true)

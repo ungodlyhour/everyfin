@@ -24,7 +24,7 @@ sub main()
     closing = invalid
     while true
         timeout = 0
-        if pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid then timeout = 100
+        if delivery.look <> invalid or pending.count() > 0 or closing <> invalid or delivery.reports.count() > 0 or delivery.tuner <> invalid or delivery.wanted <> invalid then timeout = 100
         event = wait(timeout, port)
         if type(event) = "roSGScreenEvent" and event.isScreenClosed()
             closing = CreateObject("roTimespan")
@@ -42,6 +42,10 @@ sub main()
                 rememberPlayback(delivery, request)
             else if request.kind = "document"
                 delivery.documents.push(request)
+            else if request.kind = "look"
+                lookAround(delivery, request, port)
+            else if request.kind = "lookEnd"
+                endLook(delivery)
             else if request.kind = "declined"
                 if registry.write("declined", formatJson(request.declined)) then registry.flush()
             else if request.kind = "preferences"
@@ -57,6 +61,11 @@ sub main()
             end if
             request = invalid
             event = invalid
+        else if type(event) = "roSocketEvent"
+            if delivery.look <> invalid
+                heard = heardNeighbour(delivery.look, event.getSocketID())
+                if heard <> invalid and scene <> invalid then scene.reply = heard
+            end if
         else if type(event) = "roUrlEvent"
             key = event.getSourceIdentity().toStr()
             call = pending[key]
@@ -74,7 +83,15 @@ sub main()
                 deliver(scene, delivery, call, status, answer)
             end if
         end if
+        if delivery.look <> invalid
+            heard = askNeighbours(delivery.look, delivery.look.clock.totalMilliseconds())
+            if heard <> invalid
+                endLook(delivery)
+                if scene <> invalid then scene.reply = heard
+            end if
+        end if
         if closing <> invalid
+            endLook(delivery)
             closePlayback(delivery)
             closeTuner(delivery)
         end if

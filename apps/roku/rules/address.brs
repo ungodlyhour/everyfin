@@ -28,6 +28,37 @@ function addressCandidates(input as string) as object
     return [https, usual, http]
 end function
 
+''' Why nobody can sign in there. Empty when somebody can.
+function serverProblem(status as integer, data as dynamic, words as object) as string
+    if status = 503 then return words.connect_error_not_ready
+    if status < 200 then return words.connect_error_unreachable
+    if not isMap(data) then return words.connect_error_not_jellyfin
+    parts = data.version.split(".")
+    if val(parts[0]) < 10 or (val(parts[0]) = 10 and (parts[1] = invalid or val(parts[1]) < 11)) then return words.connect_error_too_old
+    if data.startupWizardCompleted <> true then return words.connect_error_not_set_up
+    return ""
+end function
+
+' The servers to choose from: those somebody here is signed in to, those that answered at home, and any other.
+function serverRows(people as object, found as object, words as object) as object
+    rows = []
+    known = {}
+    for each person in people
+        id = person.server
+        if knownServer(person) then id = person.serverId
+        if known[id] <> invalid then continue for
+        known[id] = true
+        name = person.serverName
+        if not usableText(name) then name = person.server
+        rows.push({key:"server", icon:"server", name:name, detail:person.server, address:person.server})
+    end for
+    for each server in found
+        if known[server.id] = invalid then rows.push({key:"server", icon:"server", name:server.name, detail:server.address, address:server.address})
+    end for
+    rows.push({key:"typed", icon:"add", name:words.connect_enter_address, detail:words.connect_enter_address_detail})
+    return rows
+end function
+
 ' What the QR code for signing in says, as DeviceRequest in packages/core. A phone opens the app with it.
 function deviceRequest(server as string, code as string, serverId as string) as string
     return "https://everyfin.org/in#" + server + "?code=" + code + "&at=" + left(serverId, 8).encodeUriComponent() + "&on=Roku"

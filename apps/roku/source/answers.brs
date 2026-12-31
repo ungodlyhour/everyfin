@@ -146,7 +146,7 @@ function completePlan(data as object) as boolean
 end function
 
 function acceptAnswer(kind as string, data as dynamic) as boolean
-    if kind = "songMark" or kind = "entryChange" then return true
+    if kind = "songMark" or kind = "entryChange" or kind = "neighbour" or kind = "looked" then return true
     if kind = "lyrics" then return isMap(data) and type(data.lyrics) = "roArray"
     if kind = "queue" or kind = "gather" or kind = "songs" or kind = "recordPart" or kind = "shelf" or kind = "genreRow" or kind = "mixed" or kind = "surprise" or kind = "playList" or kind = "public" or kind = "row" or kind = "segments"
         if type(data) = "roArray" then return true
@@ -163,7 +163,7 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
     if kind = "software" then return usableText(data.version)
     if kind = "report" then return usableText(data.fileName)
     if kind = "pin" then return usableText(data.id)
-    if kind = "probe" then return usableText(data.id) and usableText(data.version) and data.startupWizardCompleted = true
+    if kind = "probe" then return usableText(data.id) and usableText(data.version)
     if kind = "pinIdentity" then return usableText(data.id) and usableText(data.serverId)
     if kind = "poll" then return data.authenticated <> invalid
     if kind = "tvAccess" or kind = "hints" then return isMap(data.policy)

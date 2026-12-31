@@ -50,6 +50,7 @@
   <script type="text/brightscript" uri="pkg:/components/Favorites.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/people.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pin.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Connect.brs"/>
   <script type="text/brightscript" uri="pkg:/components/SignIn.brs"/>
   <script type="text/brightscript" uri="pkg:/rules/qr.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Qr.brs"/>

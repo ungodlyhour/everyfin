@@ -22,6 +22,7 @@ sub main()
     entryChecks()
     qrChecks()
     journalChecks()
+    neighbourChecks()
     for each test in parseJson(readAsciiFile("pkg:/conformance/address_candidates.json"))
         check(addressCandidates(test.input).join("|") = test.expected.join("|"), "addresses for " + test.input)
     end for
@@ -1844,4 +1845,21 @@ sub journalChecks()
     ]}
     check(describeFile({file:file,heard:1,shown:3}) = "mkv, hevc Main 10 3840x2160 HDR10, sound dts 5.1, subtitles subrip, because of AudioCodecNotSupported,Subtitle","a file in one line")
     check(describeFile({file:{}}) = "","one without facts says nothing")
+end sub
+
+sub neighbourChecks()
+    words = parseJson(readAsciiFile("pkg:/apps/client/assets/i18n/en.json"))
+    q = chr(34)
+    found = neighbourOf("{"+q+"Address"+q+":"+q+"http://192.168.1.10:8096"+q+","+q+"Id"+q+":"+q+"a"+q+","+q+"Name"+q+":"+q+"Home"+q+",\"+q+"EndpointAddress\"+q+":null}")
+    check(found = invalid,"a broken answer is none")
+    found = neighbourOf("{"+q+"Address"+q+":"+q+"http://192.168.1.10:8096"+q+","+q+"Id"+q+":"+q+"a"+q+","+q+"Name"+q+":"+q+"Home"+q+","+q+"EndpointAddress"+q+":null}")
+    check(found.id = "a" and found.name = "Home" and found.address = "http://192.168.1.10:8096","a server at home says who and where it is")
+    for each text in ["","[]","{}","{"+q+"Address"+q+":"+q+"javascript:x"+q+","+q+"Id"+q+":"+q+"a"+q+","+q+"Name"+q+":"+q+"b"+q+"}"]
+        check(neighbourOf(text) = invalid,"no server: " + text)
+    end for
+    look = {index:4,asked:3,seen:{},port:invalid}
+    check(askNeighbours(look,5999) = invalid and askNeighbours(look,6000).kind = "looked","a search ends after three questions")
+    check(serverProblem(200,{version:"10.10.7",startupWizardCompleted:true},words) = words.connect_error_too_old and serverProblem(200,{version:"9.9",startupWizardCompleted:true},words) = words.connect_error_too_old,"an old server says so")
+    check(serverProblem(200,{version:"10.11.0",startupWizardCompleted:true},words) = "" and serverProblem(200,{version:"12.4.0",startupWizardCompleted:true},words) = "","newer ones are fine")
+    check(serverProblem(200,{version:"12.4.0"},words) = words.connect_error_not_set_up and serverProblem(503,invalid,words) = words.connect_error_not_ready and serverProblem(-6,invalid,words) = words.connect_error_unreachable,"the rest has its own words")
 end sub
