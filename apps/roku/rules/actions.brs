@@ -151,6 +151,17 @@ function failureWords(status as integer, words as object) as string
     return words.error_unexpected
 end function
 
+' The same for a whole page: describeError in load_view.dart. Nobody expected what is not named there.
+function loadWords(status as integer, words as object) as string
+    if status = 403 then return words.error_server_forbids
+    if isOdd(status) then return words.error_unexpected
+    return words.error_server_unreachable
+end function
+
+function isOdd(status as integer) as boolean
+    return status > 0 and status <> 403
+end function
+
 function wholeName(item as object) as string
     names = []
     if usableText(item.seriesName) then names.push(item.seriesName)

@@ -155,14 +155,6 @@ sub waiting()
     finsBelow(0)
 end sub
 
-sub trouble(message as string)
-    '@trial trialError(m.pageName)
-    newPage("error")
-    centred(message, m.s.rowsTop - m.s.topBar - m.s.cardGap, m.t.title, 2)
-    if m.change = invalid and m.grid = invalid and canForget(m.token, m.item, m.rows) then centred("*  " + m.words.people_title, m.s.titleLine, m.t.label)
-    highlight(button(m.words.try_again, (m.s.canvas.w - m.s.buttonWidth) / 2, m.s.rowsTop + m.s.navHeight), true)
-end sub
-
 sub selectButton(index as integer)
     m.selected = index
     for i = 0 to m.buttons.count() - 1

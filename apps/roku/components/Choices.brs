@@ -60,6 +60,10 @@ sub useChoice(option as object)
         switchTrack(option)
         return
     end if
+    if m.pageName = "error"
+        tryWay(option.value)
+        return
+    end if
     if stationOn() and chosenInMore(option) then return
     pickOption(m.item, option)
     rememberTrack(m.item, option)

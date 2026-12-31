@@ -124,7 +124,7 @@ sub beginVideo(answer as object)
             nextIntro()
             return
         end if
-        trouble(m.words.player_error_unplayable)
+        videoFailed(answer.errorCode)
         return
     end if
     if m.plan.method <> "DirectPlay"
@@ -221,9 +221,12 @@ sub onVideoState()
         nextIntro()
     else if state = "error" and playsOtherwise()
         return
-    else if state = "stopped" or state = "error"
+    else if state = "error"
+        noteProgress(false)
+        endVideo()
+        videoFailed()
+    else if state = "stopped"
         stopFilm(false)
-        if state = "error" then trouble(m.words.player_error_unplayable)
     end if
 end sub
 
@@ -316,6 +319,7 @@ function playsOtherwise() as boolean
     m.way = invalid
     m.delivery = delivery
     reopenVideo()
+    notify(m.words.player_notice_delivery)
     return true
 end function
 
@@ -359,7 +363,23 @@ sub stopFilm(finished as boolean, following = invalid as dynamic, queue = invali
     '@trial trialStopped()
 end sub
 
+' It stays what plays, so that it can be tried again from the same place.
+sub videoFailed(code = invalid as dynamic)
+    m.turn++
+    if usableText(code) and lcase(code) = "notallowed"
+        trouble(m.words.player_error_not_allowed)
+    else
+        trouble(m.words.player_error_unplayable, {odd:true, video:true})
+    end if
+end sub
+
 sub closeFilm(finished as boolean)
+    noteProgress(finished)
+    endVideo()
+    m.playItem = invalid
+end sub
+
+sub noteProgress(finished as boolean)
     if m.playing
         if m.video.position > 0 then m.position = m.video.position
         if finished and m.video.duration > 0 then m.position = m.video.duration
@@ -375,6 +395,4 @@ sub closeFilm(finished as boolean)
             if seriesTitle(m.item) then advanceSeries(m.details, m.playItem, finished)
         end if
     end if
-    endVideo()
-    m.playItem = invalid
 end sub

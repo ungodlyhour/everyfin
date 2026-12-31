@@ -27,7 +27,7 @@ sub recordReply(reply as object, ok as boolean)
     end if
     if not ok and m.item.type = "MusicAlbum"
         m.details = invalid
-        trouble(m.words.page_failed)
+        pageFailed(reply.status)
         return
     end if
     page.songs = musicCards(reply.data,true)

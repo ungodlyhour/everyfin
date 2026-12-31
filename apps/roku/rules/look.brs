@@ -302,6 +302,8 @@ function clientLook() as object
             "sleepIcon": 44
             "chapterRow": 84
             "chapterPicture": {"w": 120, "h": 68}
+            "errorSign": 52
+            "errorGap": 20
             "controlsHeight": 230
             "liveControlsHeight": 286
             "offerWidth": 470
@@ -428,6 +430,7 @@ function clientLook() as object
             "verse": {"color": "#F1F4F9", "height": 1.25, "fontSize": 28, "fontWeight": 700}
             "cover": {"color": "#9BA6B8", "height": 1, "fontSize": 96, "fontWeight": 0}
             "sleep": {"color": "#6FE0CF", "height": 1, "fontSize": 44, "fontWeight": 0}
+            "error": {"color": "#9BA6B8", "height": 1, "fontSize": 52, "fontWeight": 0}
             "track": {"color": "#9BA6B8", "height": 1.25, "fontSize": 17, "fontWeight": 500}
             "playing": {"color": "#6FE0CF", "height": 1, "fontSize": 24, "fontWeight": 0}
             "heart": {"color": "#9BA6B8", "height": 1, "fontSize": 18, "fontWeight": 0}

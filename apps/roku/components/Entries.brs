@@ -71,7 +71,7 @@ sub entriesArrived(page as object, reply as object, ok as boolean)
         paintEntries()
     else if not ok
         m.details = invalid
-        trouble(m.words.page_failed)
+        pageFailed(reply.status)
     else if m.autoPlay
         m.autoPlay = false
         showTitle()

@@ -227,7 +227,8 @@ function acceptAnswer(kind as string, data as dynamic) as boolean
         return true
     else if kind = "stream"
         cleanMedia(data)
-        return itemsOf(data.mediaSources).count() > 0
+        ' Without any the server says why.
+        return itemsOf(data.mediaSources).count() > 0 or usableText(data.errorCode)
     else if kind = "timeline" or kind = "version" or kind = "versionPlace"
         cleanMedia(data)
         return usableText(data.id)

@@ -274,16 +274,53 @@ sub retryChecks()
     check(m.pageName = "home" and m.retry = invalid, "Back from a failed title keeps Home")
 
     m.item = {id:"film", type:"Movie", name:"Film"}
-    m.playItem = m.item
-    ask("stream", "/Items/film/PlaybackInfo", {StartTimeTicks:0,MediaSourceId:"other"})
+    m.item.sourceId = "other"
+    m.info = deviceFixture()
+    m.here = {}
+    m.memory = {kept:{}}
+    startFilm(true)
     answer("stream", 503)
+    check(troubleNames() = "again report","what nobody expected can be told to whoever runs the server")
+    answer("intros", 200, {items:[]})
     turn = m.turn
     onKeyEvent("OK", true)
     check(m.top.request.kind = "stream" and m.top.request.body.startTimeTicks = 0 and m.top.request.body.mediaSourceId = "other" and m.turn > turn, "a stream retry keeps the cut and Play from the start")
     answer("stream", 503)
     onKeyEvent("back", true)
     check(m.pageName = "title" and m.retry = invalid, "Back from failed playback keeps the film")
+
+    ' The page about a failure.
+    m.playItem = invalid
+    m.item = invalid
+    m.rows = []
+    pageFailed(0)
+    check(m.trouble.message = m.words.error_server_unreachable and troubleNames() = "again people","without a server there is nothing to report, but somebody else may be there")
+    onKeyEvent("right", true)
+    onKeyEvent("right", true)
+    check(m.trouble.index = 1 and m.trouble.buttons[1].lit and not m.trouble.buttons[0].lit,"Right goes to the last one")
+    onKeyEvent("left", true)
+    check(m.trouble.index = 0,"and Left back")
+    pageFailed(403)
+    check(m.trouble.message = m.words.error_server_forbids and troubleNames() = "again people","a server that does not allow it is no surprise")
+    m.rows = [{}]
+    pageFailed(500)
+    onKeyEvent("right", true)
+    onKeyEvent("OK", true)
+    check(m.top.request.kind = "software" and m.pageName = "error","a report asks for the server's version first")
+    answer("report", 200, {fileName:"log_1"})
+    check(m.menu.title = m.words.report_sent,"it says where it is")
+    onKeyEvent("back", true)
+    check(m.menu = invalid and m.pageName = "error","Back leads to the page again")
+    m.rows = []
 end sub
+
+function troubleNames() as string
+    names = []
+    for each b in m.trouble.buttons
+        names.push(b.key)
+    end for
+    return names.join(" ")
+end function
 
 sub homeChecks()
     m.item = invalid
@@ -411,10 +448,6 @@ end sub
 
 sub waiting()
     m.pageName = "loading"
-end sub
-
-sub trouble(message as string)
-    m.pageName = "error"
 end sub
 
 sub drawHome(initial = false as boolean)
@@ -3150,6 +3183,7 @@ sub refusalChecks()
     m.video.state = "error"
     onVideoState()
     check(m.pageName = "loading" and m.top.request.kind = "stream" and not m.top.request.body.enableDirectPlay and m.top.request.body.allowVideoStreamCopy,"one that the player refuses comes in other packaging")
+    check(m.notice <> invalid,"and says that the server is at work")
     source.supportsDirectPlay = false
     streams("two",source)
     check(m.pageName = "video" and m.plan.kept,"with the same picture")
@@ -3173,7 +3207,33 @@ sub refusalChecks()
     streams("four",source)
     m.video.state = "error"
     onVideoState()
-    check(m.pageName = "error","then there is nothing left to try")
+    check(m.pageName = "error" and troubleNames() = "again way report","then there is nothing left to try by itself")
+    check(m.playItem.id = "film","it stays what plays")
+    onKeyEvent("OK",true)
+    check(m.pageName = "loading" and m.top.request.kind = "stream" and m.top.request.body.startTimeTicks = 50000000,"Try again goes on from there")
+    streams("five",source)
+    m.video.state = "error"
+    onVideoState()
+    onKeyEvent("right",true)
+    onKeyEvent("OK",true)
+    check(m.menu.title = m.words.how_played and m.menu.choices.count() = 4,"there is another way to choose")
+    takes("The original file")
+    check(m.way = "original" and m.top.request.body.enableDirectPlay and m.top.request.body.startTimeTicks = 50000000,"which is what comes")
+    streams("six",source)
+    check(m.plan.method = "DirectPlay","whatever the server thinks of it")
+    m.video.state = "error"
+    onVideoState()
+    streams("seven",source)
+    streams("seven",source)
+    m.video.state = "error"
+    onVideoState()
+    onVideoState()
+    onKeyEvent("back",true)
+    check(m.pageName = "title" and m.playItem = invalid,"Back leads to the title")
+    plays(film)
+    onReplyOf("intros",{items:[]})
+    onReplyOf("stream",{errorCode:"NotAllowed",mediaSources:[]})
+    check(troubleNames() = "again" and m.trouble.message = m.words.player_error_not_allowed,"what the account may not play is no matter for a report")
     m.item = film
     plays(film)
     onReplyOf("intros",{items:[]})

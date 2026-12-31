@@ -35,7 +35,7 @@ sub showReply(reply as object, ok as boolean)
         episodes = episodesOf(reply.data, page.seriesId)
         if not ok and m.pageName <> "title"
             m.details = invalid
-            trouble(m.words.page_failed)
+            pageFailed(reply.status)
             return
         end if
         if m.pageName = "title" and (not ok or episodes.count() = 0)

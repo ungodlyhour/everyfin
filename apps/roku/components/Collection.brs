@@ -20,7 +20,7 @@ sub contentsReply(reply as object, ok as boolean)
         takeContents(page,reply.data)
     else if page.order = invalid
         m.details = invalid
-        trouble(m.words.page_failed)
+        pageFailed(reply.status)
     end if
 end sub
 

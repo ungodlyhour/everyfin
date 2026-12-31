@@ -450,6 +450,8 @@ def read(client=CLIENT):
         chapterRow=measure("screens/player/playing_choices", r"rowHeight: hasPictures \? (\d+) :", "row of a chapter"),
         chapterPicture=dict(w=measure("screens/player/playing_choices", r"picture = Size\((\d+), \d+\)", "picture of a chapter"),
                             h=measure("screens/player/playing_choices", r"picture = Size\(\d+, (\d+)\)", "height of the picture of a chapter")),
+        errorSign=measure("components/load_view", r"Icon\(AppIcons.error, size: (\d+)", "sign of a failure"),
+        errorGap=measure("components/load_view", r"mainAxisSize: MainAxisSize.min,\s+spacing: (\d+),\s+children: \[\s+if \(!Room", "lines about a failure"),
         controlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls"),
         liveControlsHeight=measure(controls, r"const height = (\d+)\.0;", "height of the controls")
         + measure("screens/live_tv/live_controls", r"height = PlayerControls.height \+ (\d+);", "height of the controls of a channel"),
@@ -627,6 +629,7 @@ def read(client=CLIENT):
     typefaces["verse"] = dict(typefaces["title"], fontSize=measure("screens/music/lyrics_panel", r"title.copyWith\(fontSize: (\d+)", "lyrics type size"))
     typefaces["cover"] = dict(typefaces["icon"], fontSize=measure("components/artwork_image", r"_ => (\d+),\s+\};", "icon of a large picture"), color=palette["textMuted"])
     typefaces["sleep"] = dict(typefaces["icon"], fontSize=sizes["sleepIcon"], color=palette["accent"])
+    typefaces["error"] = dict(typefaces["icon"], fontSize=sizes["errorSign"], color=palette["textMuted"])
     typefaces["track"] = dict(typefaces["small"], fontSize=measure(songs, r"faint.copyWith\(fontSize: (\d+)\)", "number of a song"))
     typefaces["playing"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.playing, size: (\d+)", "sign of what plays"), color=palette["accent"])
     typefaces["heart"] = dict(typefaces["icon"], fontSize=measure(songs, r"AppIcons.favorite,\s+size: (\d+)", "heart in a row"), color=palette["textMuted"])

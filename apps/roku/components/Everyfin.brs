@@ -206,6 +206,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 end function
 
 function pressKey(key as string) as boolean
+    if m.pageName = "error" and troubleKey(key) then return true
     if m.pageName = "servers" then return serversKey(key)
     if m.pageName = "pin" then return pinKey(key)
     if m.pageName = "typing" then return typingKey(key)
@@ -272,19 +273,6 @@ function pressKey(key as string) as boolean
         end if
     else if m.pageName = "error" and key = "options" and m.grid = invalid and canForget(m.token, m.item, m.rows)
         showPeople()
-    else if m.pageName = "error" and key = "OK"
-        if m.retry <> invalid
-            m.turn++
-            waiting()
-            if m.opening <> invalid then askIntros()
-            ask(m.retry.kind, m.retry.path, m.retry.body)
-        else if m.token = ""
-            signIn()
-        else if m.item <> invalid
-            returnToTitle()
-        else
-            loadHome()
-        end if
     else
         return false
     end if

@@ -20,6 +20,7 @@
   <script type="text/brightscript" uri="pkg:/rules/stream.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Device.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Pages.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Trouble.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Fins.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Facts.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Server.brs"/>

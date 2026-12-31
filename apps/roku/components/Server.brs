@@ -370,7 +370,7 @@ sub onReply()
         if m.door <> invalid
             signInFailed(reply.status)
         else
-            trouble(m.words.page_failed)
+            pageFailed(reply.status)
         end if
     else if reply.status = 401 and m.token <> ""
         index = personIndex(m.people, m.current)
@@ -432,7 +432,7 @@ sub onReply()
             if m.backgroundRows and m.received < m.parts.count()
                 m.parts = invalid
             else if m.received = 0
-                trouble(m.words.page_failed)
+                pageFailed(reply.status)
             else
                 useRows(m.parts)
             end if
@@ -459,7 +459,7 @@ sub onReply()
         nextIntro()
     else if not ok or not isMap(data)
         '@trial recordError(kind, reply.status)
-        trouble(m.words.page_failed)
+        pageFailed(reply.status)
     else if kind = "signIn"
         account = newAccount(data, m)
         if m.persist
@@ -502,7 +502,7 @@ sub onReply()
     else if kind = "stream"
         beginVideo(data)
     else
-        trouble(m.words.page_failed)
+        pageFailed(reply.status)
     end if
 end sub
 
